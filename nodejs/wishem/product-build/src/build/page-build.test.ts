@@ -33,7 +33,9 @@ describe('the page of the sample views', () => {
 
   const files = async (): Promise<string[]> => {
     const entries = await readdir(join(root, 'page'), { recursive: true, withFileTypes: true })
-    return entries.filter((entry) => entry.isFile()).map((entry) => relative(join(root, 'page'), join(entry.parentPath, entry.name)))
+    return entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(join(root, 'page'), join(entry.parentPath, entry.name)))
   }
 
   it('has index.html and JavaScript files, and no source map and no TypeScript file', async () => {

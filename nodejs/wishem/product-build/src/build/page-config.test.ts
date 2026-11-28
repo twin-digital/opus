@@ -8,9 +8,12 @@ import { pageConfig, VIEWS_MODULE_ID } from './page-config.js'
 const RESOLVED = `\0${VIEWS_MODULE_ID}`
 
 const viewsPlugin = (views: string): Plugin => {
-  const found = pageConfig(views, join(views, 'out')).plugins?.flat().find(
-    (plugin): plugin is Plugin => typeof plugin === 'object' && plugin !== null && 'name' in plugin && plugin.name === 'wishem-product-views',
-  )
+  const found = pageConfig(views, join(views, 'out'))
+    .plugins?.flat()
+    .find(
+      (plugin): plugin is Plugin =>
+        typeof plugin === 'object' && plugin !== null && 'name' in plugin && plugin.name === 'wishem-product-views',
+    )
   if (!found) {
     throw new Error('no views plugin')
   }

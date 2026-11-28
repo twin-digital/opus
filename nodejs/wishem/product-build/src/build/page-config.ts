@@ -42,7 +42,9 @@ const viewsPlugin = (views: string): Plugin => ({
       `import sidecar${String(index)} from ${JSON.stringify(join(views, `${base}${SIDECAR_SUFFIX}`))}`,
       `import * as view${String(index)} from ${JSON.stringify(join(views, `${base}.tsx`))}`,
     ])
-    const sidecarTable = sidecars.map((base, i) => `${JSON.stringify(`./${base}${SIDECAR_SUFFIX}`)}: { default: sidecar${String(i)} }`)
+    const sidecarTable = sidecars.map(
+      (base, i) => `${JSON.stringify(`./${base}${SIDECAR_SUFFIX}`)}: { default: sidecar${String(i)} }`,
+    )
     const viewTable = sidecars.map((base, i) => `${JSON.stringify(`./${base}.tsx`)}: view${String(i)}`)
     return [
       `import { collectViews } from '@thrashplay/wishem-renderer-react'`,
