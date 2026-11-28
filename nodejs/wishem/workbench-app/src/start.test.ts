@@ -543,7 +543,7 @@ describe('the start script of the workbench', () => {
             close: () => Promise.resolve(),
           })
           breakManagerClose()
-          const handlers: Record<string, () => void> = {}
+          const handlers: Partial<Record<string, () => void>> = {}
           const exits: unknown[] = []
           const errors: string[] = []
           const logs: string[] = []
