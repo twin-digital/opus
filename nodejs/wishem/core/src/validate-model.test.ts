@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIELD_TYPES } from './model.js'
+import { isEqual } from './equality.js'
 import { validateModel } from './validate-model.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
@@ -15,6 +16,8 @@ const ENT3 = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
 const MISSING = 'e_00000000-0000-4000-8000-000000000000'
 const CT3 = 'ct_55555555-6666-4777-8888-999999999999'
 const CT4 = 'ct_66666666-7777-4888-9999-aaaaaaaaaaaa'
+const C1 = 'c_7a1e4b2d-9c3f-4e58-b6a0-1d2c3e4f5a6b'
+const C2 = 'c_8b2f5c3e-0d4a-4f69-8c71-2e3d4f5a6b7c'
 
 const appBar = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: CT,
@@ -23,10 +26,21 @@ const appBar = (overrides: Record<string, unknown> = {}): Record<string, unknown
   ...overrides,
 })
 
-const entity = (components: unknown = { [CT]: { [FLD]: 'Wishem' } }, id = ENT): Record<string, unknown> => ({
-  id,
-  components,
-})
+let componentCount = 0
+
+const componentId = (): string => `c_00000000-0000-4000-8000-${String(++componentCount).padStart(12, '0')}`
+
+const component = (
+  fields: Record<string, unknown> = { [FLD]: 'Wishem' },
+  type: string = CT,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> => ({ id: componentId(), type, fields, ...extra })
+
+const entity = (
+  components: unknown = [component()],
+  id = ENT,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> => ({ id, components, ...extra })
 
 const model = (definitions: unknown[] = [appBar()], entities: unknown[] = [entity()]) => ({ definitions, entities })
 
@@ -138,10 +152,14 @@ describe('validateModel', () => {
 
   describe('IDs and labels', () => {
     it('accepts a change of label with no change to the entities', () => {
-      const result = validateModel(model([appBar({ label: 'Header' })]))
+      const result = validateModel(
+        model([appBar({ label: 'Header' })], [entity([component({ [FLD]: 'Wishem' }, CT, { id: C1 })])]),
+      )
       expect(result.ok && result.model.definitions[0]?.label).toBe('Header')
       expect(result.ok && result.model.definitions[0]?.id).toBe(CT)
-      expect(result.ok && result.model.entities).toEqual([{ id: ENT, components: { [CT]: { [FLD]: 'Wishem' } } }])
+      expect(result.ok && result.model.entities).toEqual([
+        { id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: 'Wishem' } }] },
+      ])
     })
 
     it('names an ID with no prefix', () => {
@@ -195,7 +213,7 @@ describe('validateModel', () => {
         () => model([appBar({ fields: [{ id: 42, label: 'title', type: 'string' }] })], []),
         ['definitions', 0, 'fields', 0, 'id'],
       ],
-      ['an entity', () => model([appBar()], [entity({}, 42 as unknown as string)]), ['entities', 0, 'id']],
+      ['an entity', () => model([appBar()], [entity([], 42 as unknown as string)]), ['entities', 0, 'id']],
     ])('rejects an ID that is not a string for %s', (_name, build, path) => {
       const problems = errors(build())
       expect(problems).toHaveLength(1)
@@ -203,7 +221,7 @@ describe('validateModel', () => {
     })
 
     it('names the entity ID when it has the wrong prefix', () => {
-      const problems = errors(model([appBar()], [entity({}, FLD)]))
+      const problems = errors(model([appBar()], [entity([], FLD)]))
       expect(problems[0]?.path).toEqual(['entities', 0, 'id'])
       expect(problems[0]?.message).toContain('e_')
     })
@@ -298,23 +316,24 @@ describe('validateModel', () => {
 
     it('names the entity and the key for a component type that is not defined', () => {
       const key = 'ct_9a9a9a9a-0000-4000-8000-000000000000'
-      const problems = errors(model([appBar()], [entity({ [key]: {} })]))
-      expect(problems[0]?.path).toEqual(['entities', 0, 'components', key])
+      const problems = errors(model([appBar()], [entity([component({}, key, { id: C1 })])]))
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'type'])
       expect(problems[0]?.message).toContain(ENT)
+      expect(problems[0]?.message).toContain(C1)
       expect(problems[0]?.message).toContain(key)
     })
 
     it('names the entity, the component type, and the key for a field that is not declared', () => {
-      const problems = errors(model([appBar()], [entity({ [CT]: { [FLD2]: 'x' } })]))
-      expect(problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD2])
+      const problems = errors(model([appBar()], [entity([component({ [FLD2]: 'x' })])]))
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD2])
       expect(problems[0]?.message).toContain(ENT)
       expect(problems[0]?.message).toContain('AppBar')
       expect(problems[0]?.message).toContain(FLD2)
     })
 
     it('names the entity and the field for a value of the wrong type', () => {
-      const problems = errors(model([appBar()], [entity({ [CT]: { [FLD]: 42 } })]))
-      expect(problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD])
+      const problems = errors(model([appBar()], [entity([component({ [FLD]: 42 })])]))
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD])
       expect(problems[0]?.message).toContain(ENT)
       expect(problems[0]?.message).toContain('title')
     })
@@ -328,12 +347,12 @@ describe('validateModel', () => {
       ]
       const typed = appBar({ fields })
       const withValues = (values: Record<string, unknown>, others: unknown[] = []) =>
-        model([typed], [entity({ [CT]: values }), ...others])
+        model([typed], [entity([component(values)]), ...others])
 
       it('accepts a value of each type', () => {
         const result = validateModel(withValues({ [FLD]: 'x', [FLD2]: -2.5, [FLD3]: false, [FLD4]: ENT }))
         expect(result.ok).toBe(true)
-        expect(result.ok && result.model.entities[0]?.components[CT]).toEqual({
+        expect(result.ok && result.model.entities[0]?.components[0]?.fields).toEqual({
           [FLD]: 'x',
           [FLD2]: -2.5,
           [FLD3]: false,
@@ -351,7 +370,7 @@ describe('validateModel', () => {
       ])('names the entity, the field, and the type for %s', (_name, field, value, type) => {
         const problems = errors(withValues({ [field]: value }))
         expect(problems).toHaveLength(1)
-        expect(problems[0]?.path).toEqual(['entities', 0, 'components', CT, field])
+        expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', field])
         const label = fields.find((candidate) => candidate.id === field)?.label
         expect(problems[0]?.message).toContain(ENT)
         expect(problems[0]?.message).toContain(`for the field "${label}" of "AppBar"`)
@@ -365,7 +384,7 @@ describe('validateModel', () => {
       ])('rejects %s for a number field', (name, value) => {
         const problems = errors(withValues({ [FLD2]: value }))
         expect(problems).toHaveLength(1)
-        expect(problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD2])
+        expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD2])
         expect(problems[0]?.message).toContain(`has the value ${name} for the field`)
       })
 
@@ -382,15 +401,15 @@ describe('validateModel', () => {
       })
 
       it('accepts a reference to a later entity and a reference of an entity to itself', () => {
-        const later = entity({ [CT]: { [FLD4]: ENT2 } }, ENT)
-        const self = entity({ [CT]: { [FLD4]: ENT2 } }, ENT2)
-        expect(validateModel(model([typed], [later, entity({}, ENT2)])).ok).toBe(true)
+        const later = entity([component({ [FLD4]: ENT2 })], ENT)
+        const self = entity([component({ [FLD4]: ENT2 })], ENT2)
+        expect(validateModel(model([typed], [later, entity([], ENT2)])).ok).toBe(true)
         expect(validateModel(model([typed], [self])).ok).toBe(true)
       })
 
       it('accepts a reference to an earlier entity', () => {
-        const first = entity({}, ENT)
-        const second = entity({ [CT]: { [FLD4]: ENT } }, ENT2)
+        const first = entity([], ENT)
+        const second = entity([component({ [FLD4]: ENT })], ENT2)
         expect(validateModel(model([typed], [first, second])).ok).toBe(true)
       })
 
@@ -398,7 +417,7 @@ describe('validateModel', () => {
         const missing = 'e_00000000-0000-4000-8000-000000000000'
         const problems = errors(withValues({ [FLD4]: missing }))
         expect(problems).toHaveLength(1)
-        expect(problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD4])
+        expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD4])
         expect(problems[0]?.message).toContain(ENT)
         expect(problems[0]?.message).toContain('the field "d" of "AppBar"')
         expect(problems[0]?.message).toContain(missing)
@@ -407,11 +426,11 @@ describe('validateModel', () => {
       it('names each reference to an entity that does not exist', () => {
         const missing = 'e_00000000-0000-4000-8000-000000000000'
         const other = 'e_00000000-0000-4000-8000-000000000001'
-        const second = entity({ [CT]: { [FLD4]: other } }, ENT2)
+        const second = entity([component({ [FLD4]: other })], ENT2)
         const problems = errors(withValues({ [FLD4]: missing }, [second]))
         expect(problems.map((problem) => problem.path)).toEqual([
-          ['entities', 0, 'components', CT, FLD4],
-          ['entities', 1, 'components', CT, FLD4],
+          ['entities', 0, 'components', 0, 'fields', FLD4],
+          ['entities', 1, 'components', 0, 'fields', FLD4],
         ])
         expect(problems[0]?.message).toContain(missing)
         expect(problems[1]?.message).toContain(other)
@@ -420,7 +439,7 @@ describe('validateModel', () => {
       it('names the entity and the field for a reference that is not an entity ID', () => {
         const problems = errors(withValues({ [FLD4]: 'hero' }))
         expect(problems).toHaveLength(1)
-        expect(problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD4])
+        expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD4])
         expect(problems[0]?.message).toContain(ENT)
         expect(problems[0]?.message).toContain('"hero"')
         expect(problems[0]?.message).toContain('the field "d" of "AppBar"')
@@ -429,7 +448,7 @@ describe('validateModel', () => {
       it('names the prefix e_ for a reference with the prefix ct_', () => {
         const problems = errors(withValues({ [FLD4]: CT }))
         expect(problems).toHaveLength(1)
-        expect(problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD4])
+        expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD4])
         expect(problems[0]?.message).toContain('"e_"')
         expect(problems[0]?.message).toContain('"ct_"')
       })
@@ -438,26 +457,26 @@ describe('validateModel', () => {
         const missing = 'e_00000000-0000-4000-8000-000000000000'
         const problems = errors(withValues({ [FLD2]: 'x', [FLD4]: missing }))
         expect(problems.map((problem) => problem.path)).toEqual([
-          ['entities', 0, 'components', CT, FLD2],
-          ['entities', 0, 'components', CT, FLD4],
+          ['entities', 0, 'components', 0, 'fields', FLD2],
+          ['entities', 0, 'components', 0, 'fields', FLD4],
         ])
       })
     })
 
     describe('values of the type reference-list', () => {
       const typed = appBar({ fields: [{ id: FLD5, label: 'cards', type: 'reference-list' }] })
-      const holder = (value: unknown, id = ENT) => entity({ [CT]: { [FLD5]: value } }, id)
-      const withList = (value: unknown) => model([typed], [holder(value), entity({}, ENT2), entity({}, ENT3)])
-      const listPath = (...rest: number[]) => ['entities', 0, 'components', CT, FLD5, ...rest]
+      const holder = (value: unknown, id = ENT) => entity([component({ [FLD5]: value })], id)
+      const withList = (value: unknown) => model([typed], [holder(value), entity([], ENT2), entity([], ENT3)])
+      const listPath = (...rest: number[]) => ['entities', 0, 'components', 0, 'fields', FLD5, ...rest]
 
       it('accepts a list of two entities in that order', () => {
         const result = validateModel(withList([ENT3, ENT2]))
-        expect(result.ok && result.model.entities[0]?.components[CT]?.[FLD5]).toEqual([ENT3, ENT2])
+        expect(result.ok && result.model.entities[0]?.components[0]?.fields[FLD5]).toEqual([ENT3, ENT2])
       })
 
       it('accepts an empty list and keeps it', () => {
         const result = validateModel(withList([]))
-        expect(result.ok && result.model.entities[0]?.components[CT]).toEqual({ [FLD5]: [] })
+        expect(result.ok && result.model.entities[0]?.components[0]?.fields).toEqual({ [FLD5]: [] })
       })
 
       it('accepts a list that names its own entity', () => {
@@ -465,8 +484,8 @@ describe('validateModel', () => {
       })
 
       it('accepts an omitted field', () => {
-        const result = validateModel(model([typed], [entity({ [CT]: {} })]))
-        expect(result.ok && result.model.entities[0]?.components[CT]).toEqual({})
+        const result = validateModel(model([typed], [entity([component({})])]))
+        expect(result.ok && result.model.entities[0]?.components[0]?.fields).toEqual({})
       })
 
       it('names the entity, the field, and the type for a string', () => {
@@ -529,23 +548,30 @@ describe('validateModel', () => {
     })
 
     it('accepts an omitted field', () => {
-      expect(validateModel(model([appBar()], [entity({ [CT]: {} })])).ok).toBe(true)
+      expect(validateModel(model([appBar()], [entity([component({})])])).ok).toBe(true)
     })
 
-    it('rejects an entity with no `components` record', () => {
+    it('rejects an entity with no `components` list', () => {
       const problems = errors(model([appBar()], [{ id: ENT }]))
       expect(problems[0]?.path).toEqual(['entities', 0, 'components'])
       expect(problems[0]?.message).toContain(ENT)
     })
 
     it.each([
-      ['a list', []],
       ['a string', 'x'],
       ['null', null],
-    ])('rejects `components` that is %s', (_name, components) => {
+      ['a record by component type', { [CT]: { [FLD]: 'x' } }],
+      ['an empty record', {}],
+    ])('names the entity and says that `components` is not a list for %s', (_name, components) => {
       const problems = errors(model([appBar()], [{ id: ENT, components }]))
       expect(problems).toHaveLength(1)
       expect(problems[0]?.path).toEqual(['entities', 0, 'components'])
+      expect(problems[0]?.message).toContain(ENT)
+      expect(problems[0]?.message).toContain('is not a list')
+    })
+
+    it('accepts an empty list of components', () => {
+      expect(validateModel(model([appBar()], [entity([])])).ok).toBe(true)
     })
 
     it('rejects an entity that is not an object', () => {
@@ -554,12 +580,11 @@ describe('validateModel', () => {
       expect(problems[0]?.path).toEqual(['entities', 0])
     })
 
-    it('names the entity and the component type for a component that is not an object', () => {
-      const problems = errors(model([appBar()], [entity({ [CT]: 'x' })]))
+    it('names the entity and the index for a component that is not an object', () => {
+      const problems = errors(model([appBar()], [entity([component(), 'x'])]))
       expect(problems).toHaveLength(1)
-      expect(problems[0]?.path).toEqual(['entities', 0, 'components', CT])
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 1])
       expect(problems[0]?.message).toContain(ENT)
-      expect(problems[0]?.message).toContain('AppBar')
     })
 
     it.each([
@@ -568,23 +593,23 @@ describe('validateModel', () => {
       ['an object', {}],
       ['a list', ['a']],
     ])('rejects the value %s for a string field', (_name, value) => {
-      const problems = errors(model([appBar()], [entity({ [CT]: { [FLD]: value } })]))
+      const problems = errors(model([appBar()], [entity([component({ [FLD]: value })])]))
       expect(problems).toHaveLength(1)
-      expect(problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD])
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD])
     })
 
     it('gives every problem of a model with more than one', () => {
-      const entities = [entity({ [CT]: { [FLD]: 1 } }), entity({ [CT]: { [FLD]: 2 } }, ENT2)]
+      const entities = [entity([component({ [FLD]: 1 })]), entity([component({ [FLD]: 2 })], ENT2)]
       expect(errors(model([appBar()], entities))).toHaveLength(2)
     })
 
     it('accepts two entities with different IDs', () => {
-      expect(validateModel(model([appBar()], [entity(), entity({}, ENT2)])).ok).toBe(true)
+      expect(validateModel(model([appBar()], [entity(), entity([], ENT2)])).ok).toBe(true)
     })
 
     it('keeps the order of the definitions and of the entities', () => {
       const other = appBar({ id: CT2, label: 'Other' })
-      const result = validateModel(model([appBar(), other], [entity({}, ENT2), entity()]))
+      const result = validateModel(model([appBar(), other], [entity([], ENT2), entity()]))
       expect(result.ok && result.model.definitions.map((d) => d.id)).toEqual([CT, CT2])
       expect(result.ok && result.model.entities.map((e) => e.id)).toEqual([ENT2, ENT])
     })
@@ -661,11 +686,11 @@ describe('validateModel', () => {
     it('gives a new array with the same IDs in the same order', () => {
       const list = [ENT2, ENT]
       const definitions = [{ id: CT, label: 'Deck', fields: [{ id: FLD5, label: 'cards', type: 'reference-list' }] }]
-      const entities = [entity({ [CT]: { [FLD5]: list } }), entity({}, ENT2)]
+      const entities = [entity([component({ [FLD5]: list })]), entity([], ENT2)]
       const result = validateModel({ definitions, entities })
       expect(result.ok).toBe(true)
       if (result.ok) {
-        const copy = result.model.entities[0]?.components[CT]?.[FLD5]
+        const copy = result.model.entities[0]?.components[0]?.fields[FLD5]
         expect(copy).toEqual([ENT2, ENT])
         expect(copy).not.toBe(list)
       }
@@ -673,13 +698,202 @@ describe('validateModel', () => {
     it('gives a new array for an empty list', () => {
       const list: string[] = []
       const definitions = [{ id: CT, label: 'Deck', fields: [{ id: FLD5, label: 'cards', type: 'reference-list' }] }]
-      const result = validateModel({ definitions, entities: [entity({ [CT]: { [FLD5]: list } })] })
+      const result = validateModel({ definitions, entities: [entity([component({ [FLD5]: list })])] })
       expect(result.ok).toBe(true)
       if (result.ok) {
-        const copy = result.model.entities[0]?.components[CT]?.[FLD5]
+        const copy = result.model.entities[0]?.components[0]?.fields[FLD5]
         expect(copy).toEqual([])
         expect(copy).not.toBe(list)
       }
+    })
+  })
+})
+
+describe('validateModel: the order, the IDs, and the flag enabled of components', () => {
+  const colorType = appBar({ id: CT2, label: 'Color', fields: [{ id: FLD2, label: 'color', type: 'string' }] })
+
+  describe('the components of an entity are an ordered list', () => {
+    it('accepts the entity of the list form and gives each key', () => {
+      const data = model(
+        [appBar()],
+        [entity([component({ [FLD]: 'Wishem' }, CT, { id: C1, enabled: true })], ENT, { enabled: true })],
+      )
+      const result = validateModel(data)
+      expect(result.ok && result.model.entities[0]).toEqual({
+        id: ENT,
+        enabled: true,
+        components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: 'Wishem' } }],
+      })
+    })
+
+    it('accepts two components of one type, each with its own value, in order', () => {
+      const data = model(
+        [colorType],
+        [
+          entity([
+            component({ [FLD2]: '#1d4ed8' }, CT2, { id: C1 }),
+            component({ [FLD2]: '#b91c1c' }, CT2, { id: C2 }),
+          ]),
+        ],
+      )
+      const result = validateModel(data)
+      expect(result.ok && result.model.entities[0]?.components.map((c) => [c.id, c.fields[FLD2]])).toEqual([
+        [C1, '#1d4ed8'],
+        [C2, '#b91c1c'],
+      ])
+    })
+
+    it('keeps the order of the components', () => {
+      const first = component({ [FLD]: 'a' }, CT, { id: C1 })
+      const second = component({ [FLD]: 'b' }, CT, { id: C2 })
+      const result = validateModel(model([appBar()], [entity([second, first])]))
+      expect(result.ok && result.model.entities[0]?.components.map((c) => c.id)).toEqual([C2, C1])
+    })
+  })
+
+  describe('the ID of a component', () => {
+    it('names the component and the prefix c_ for the ID of an entity', () => {
+      const problems = errors(model([appBar()], [entity([component({}, CT, { id: ENT2 })])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'id'])
+      expect(problems[0]?.message).toContain(ENT2)
+      expect(problems[0]?.message).toContain('"c_" is necessary')
+    })
+
+    it('names the prefix e_ for an entity that has the ID of a component', () => {
+      const problems = errors(model([appBar()], [entity([], C1)]))
+      expect(problems[0]?.path).toEqual(['entities', 0, 'id'])
+      expect(problems[0]?.message).toContain('"e_" is necessary')
+    })
+
+    it('rejects a component ID with no prefix and an ID that is not a string', () => {
+      const bare = '7a1e4b2d-9c3f-4e58-b6a0-1d2c3e4f5a6b'
+      expect(errors(model([appBar()], [entity([component({}, CT, { id: bare })])]))[0]?.message).toContain(bare)
+      const problems = errors(model([appBar()], [entity([component({}, CT, { id: 7 })])]))
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'id'])
+    })
+
+    it('names the second entity and the ID for one ID in two entities', () => {
+      const data = model(
+        [appBar()],
+        [entity([component({}, CT, { id: C1 })]), entity([component({}, CT, { id: C1 })], ENT2)],
+      )
+      const problems = errors(data)
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 1, 'components', 0, 'id'])
+      expect(problems[0]?.message).toContain(ENT2)
+      expect(problems[0]?.message).toContain(C1)
+    })
+
+    it('names the second component for one ID in one entity', () => {
+      const data = model([appBar()], [entity([component({}, CT, { id: C1 }), component({}, CT, { id: C1 })])])
+      const problems = errors(data)
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 1, 'id'])
+    })
+  })
+
+  describe('the flag enabled', () => {
+    it('gives enabled true for an entity and a component that have no flag', () => {
+      const result = validateModel(model())
+      expect(result.ok && result.model.entities[0]?.enabled).toBe(true)
+      expect(result.ok && result.model.entities[0]?.components[0]?.enabled).toBe(true)
+    })
+
+    it('keeps enabled false of a component and of an entity', () => {
+      const data = model(
+        [appBar()],
+        [entity([component({}, CT, { enabled: false }), component()], ENT, { enabled: false })],
+      )
+      const result = validateModel(data)
+      expect(result.ok && result.model.entities[0]?.enabled).toBe(false)
+      expect(result.ok && result.model.entities[0]?.components.map((c) => c.enabled)).toEqual([false, true])
+    })
+
+    it('names the entity and enabled for a flag that is not a boolean', () => {
+      const problems = errors(model([appBar()], [entity([], ENT, { enabled: 'no' })]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 0, 'enabled'])
+      expect(problems[0]?.message).toContain(ENT)
+      expect(problems[0]?.message).toContain('enabled')
+    })
+
+    it.each([
+      ['a string', 'yes'],
+      ['a number', 1],
+      ['null', null],
+    ])('names the component and enabled for a component flag that is %s', (_name, enabled) => {
+      const problems = errors(model([appBar()], [entity([component({}, CT, { id: C1, enabled })])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'enabled'])
+      expect(problems[0]?.message).toContain(C1)
+      expect(problems[0]?.message).toContain('enabled')
+    })
+  })
+
+  describe('the problems of a component have the path of D17', () => {
+    it('names the type of a component that has no defined type', () => {
+      const missing = 'ct_9a9a9a9a-0000-4000-8000-000000000000'
+      const problems = errors(model([appBar()], [entity([component(), component({}, missing)])]))
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 1, 'type'])
+    })
+
+    it('names the type of a component with no type key', () => {
+      const bare = { id: C1, fields: {} }
+      const problems = errors(model([appBar()], [entity([bare])]))
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'type'])
+    })
+
+    it('names the field key of a field that is not declared', () => {
+      const problems = errors(model([appBar()], [entity([component(), component({ [FLD2]: 'x' })])]))
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 1, 'fields', FLD2])
+    })
+  })
+
+  describe('a component with no fields record', () => {
+    it.each([
+      ['no key', undefined],
+      ['a list', []],
+      ['null', null],
+      ['a string', 'x'],
+    ])('names the entity and the component for %s', (_name, fields) => {
+      const bare = { id: C1, type: CT, enabled: true, ...(fields === undefined ? {} : { fields }) }
+      const problems = errors(model([appBar()], [entity([bare])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields'])
+      expect(problems[0]?.message).toContain(ENT)
+      expect(problems[0]?.message).toContain(C1)
+    })
+  })
+
+  describe('isEqual with the order of the components', () => {
+    const first = component({ [FLD]: 'a' }, CT, { id: C1 })
+    const second = component({ [FLD]: 'b' }, CT, { id: C2 })
+
+    it('gives false for a new order of the components', () => {
+      const a = validateModel(model([appBar()], [entity([first, second])]))
+      const b = validateModel(model([appBar()], [entity([second, first])]))
+      expect(a.ok && b.ok && isEqual(a.model, b.model)).toBe(false)
+    })
+
+    it('gives false for a new order of the entities', () => {
+      const a = validateModel(model([appBar()], [entity([first]), entity([second], ENT2)]))
+      const b = validateModel(model([appBar()], [entity([second], ENT2), entity([first])]))
+      expect(a.ok && b.ok && isEqual(a.model, b.model)).toBe(false)
+    })
+
+    it('gives true when only the order of the keys of fields differs', () => {
+      const one = component({ [FLD]: 'a', [FLD2]: 'b' }, CT, { id: C1 })
+      const two = { ...one, fields: { [FLD2]: 'b', [FLD]: 'a' } }
+      const type = appBar({
+        fields: [
+          { id: FLD, label: 'a', type: 'string' },
+          { id: FLD2, label: 'b', type: 'string' },
+        ],
+      })
+      const a = validateModel(model([type], [entity([one])]))
+      const b = validateModel(model([type], [entity([two])]))
+      expect(a.ok && b.ok && isEqual(a.model, b.model)).toBe(true)
     })
   })
 })
