@@ -35,7 +35,7 @@ Fix round 1 (Task 4): 7c295ec0 (product count line in start.ts; tests red then g
 Fix round 1 (Task 4) re-review (sonnet): FIXED, no new breakage.
 Task 4: complete (commits 81a0418..7c295ec, review clean after 1 round)
 Task 5: dispatched (implementer: sonnet), base 7c295ec0
-Task 5: implementer DONE, commit 3037b6aa (test:ui 10 pass incl. Godot 13.5 s; break runs shown). Guide: step 2 one line; step 10 six lines. Steps 5-9 partly by hand. Concerns: turbo passThroughEnv DOCKER__/SSH_* for workbench-archive#test:ui; dist test files still ship. Review dispatched (sonnet).
+Task 5: implementer DONE, commit 3037b6aa (test:ui 10 pass incl. Godot 13.5 s; break runs shown). Guide: step 2 one line; step 10 six lines. Steps 5-9 partly by hand. Concerns: turbo passThroughEnv the DOCKER and SSH variables for workbench-archive#test:ui; dist test files still ship. Review dispatched (sonnet).
 Task 5: review (sonnet): spec ✅, Needs fixes. Important: godot.ui.test.ts skips with exit 0 when docker info fails, so CI can pass with no Godot test; it must fail when CI is set. Minor (deferred): new concepts.md Distribution lines lack the Proposed label. Fix round 1 dispatched (sonnet, fresh).
 Fix round 1 (Task 5): ab9cb136 (Godot test fails when CI is set and Docker is missing; skip with reason locally; Proposed labels). Re-review dispatched (sonnet).
 Fix round 1 (Task 5) re-review (sonnet): both FIXED, no new breakage.
