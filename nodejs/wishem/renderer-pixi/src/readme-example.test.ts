@@ -28,7 +28,11 @@ const clearColor: PixiView<{ readonly color?: string }, Sprite> = {
 }
 
 // The test gives the modules that `import.meta.glob` gives in a Vite application.
-const sidecarModules = { './views/ClearColor.view.json': { default: { kind: 'pixi', componentType: CLEAR_COLOR } } }
+const sidecarModules = {
+  './views/ClearColor.view.json': {
+    default: { kind: 'pixi', componentType: CLEAR_COLOR, props: { color: COLOR_FIELD } },
+  },
+}
 const viewModules = { './views/ClearColor.ts': { default: clearColor } }
 
 it('runs the example of the README', () => {
