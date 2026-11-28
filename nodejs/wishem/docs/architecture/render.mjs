@@ -167,7 +167,10 @@ const shapeStyle = (c, shape, focus) => {
   if (focus) {
     return { fill: c.maker, stroke: 'none', ink: c.night, muted: c.night }
   }
-  const fill = shape === 'person' ? c.tint : c.surface
+  const fill =
+    shape === 'person' ? c.tint
+    : shape === 'external' ? mix(c.surface, c.fgMuted, 0.2)
+    : c.surface
   const stroke = shape === 'component' ? c.componentBorder : c.border
   return { fill, stroke, ink: c.fg, muted: c.fgMuted }
 }
@@ -200,7 +203,7 @@ const wrap = (line, maxWidth, maxLines) => {
 
 /**
  * An element: a name, a type and technology in brackets, and an optional description.
- * `shape` is `person`, `system`, `container`, `store`, or `component`.
+ * `shape` is `person`, `system`, `external`, `container`, `store`, or `component`.
  */
 const element = (c, item) => {
   const { x, y, w, h, shape, name, type, description, pkg, focus = false } = item
@@ -678,45 +681,103 @@ const rel = (tone, points, line, at) => ({ kind: 'arrow', tone, points, label: {
 
 const SYSTEM = 'Wishem [Software System]'
 
-// System context: the persons and the software system. Wishem connects to no external system.
-const contextDesigner = el('person', LEFT, 72, 'Designer', '[Person]', 'Makes a product with the workbench.', {
+// System context: the persons, the software system, and the external systems that Wishem connects to.
+// The two arrows to the external systems leave the top of the designer and run above the system.
+const CONTEXT_TOP = 150
+const CONTEXT_WIDTH = 1130
+const EXTERNAL_X = 870
+const EXTERNAL_W = 200
+const contextDesigner = el('person', LEFT, CONTEXT_TOP, 'Designer', '[Person]', 'Makes a product with the workbench.', {
   h: 200,
 })
-const contextEndUser = el('person', LEFT, 304, 'End user', '[Person]', 'Runs a product build.', { h: 130 })
-const contextWishem = el('system', RIGHT, 72, 'Wishem', '[Software System]', 'Holds a model and draws it.', {
+const contextEndUser = el('person', LEFT, CONTEXT_TOP + 232, 'End user', '[Person]', 'Runs a product build.', {
+  h: 130,
+})
+const contextWishem = el('system', RIGHT, CONTEXT_TOP, 'Wishem', '[Software System]', 'Holds a model and draws it.', {
   h: 362,
   focus: true,
 })
-const contextArrow = (y, line) => rel('quiet', [right(contextDesigner, y), left(contextWishem, y)], line, [440, y])
+const contextGithub = el(
+  'external',
+  EXTERNAL_X,
+  CONTEXT_TOP + 40,
+  'GitHub releases',
+  '[External system]',
+  'Holds the workbench archive.',
+  { w: EXTERNAL_W },
+)
+const contextNpm = el(
+  'external',
+  EXTERNAL_X,
+  CONTEXT_TOP + 190,
+  'npm registry',
+  '[External system]',
+  'Holds the third-party packages.',
+  { w: EXTERNAL_W },
+)
+const contextArrow = (y, line) =>
+  rel('quiet', [right(contextDesigner, CONTEXT_TOP + y), left(contextWishem, CONTEXT_TOP + y)], line, [
+    440,
+    CONTEXT_TOP + y,
+  ])
+const GITHUB_LANE_Y = CONTEXT_TOP - 42
+const NPM_LANE_Y = CONTEXT_TOP - 86
+const NPM_LANE_X = EXTERNAL_X + EXTERNAL_W + 30
 
 const context = {
   name: 'context',
   title: 'System context diagram: Wishem',
   description:
-    'The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. Wishem connects to no external system.',
-  width: WIDTH_PX,
-  height: 534,
+    'The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. The designer downloads the workbench archive from GitHub releases with npm, and npm gets the third-party packages from the npm registry. Wishem connects to no other external system.',
+  width: CONTEXT_WIDTH,
+  height: CONTEXT_TOP + 362 + 100,
   items: [
     contextDesigner,
     contextEndUser,
     contextWishem,
-    contextArrow(108, 'Starts the workbench [terminal]'),
-    contextArrow(172, 'Edits the model files [text editor]'),
-    contextArrow(236, 'Looks at the page [web browser]'),
+    contextGithub,
+    contextNpm,
+    contextArrow(36, 'Starts the workbench [terminal]'),
+    contextArrow(100, 'Edits the model files [text editor]'),
+    contextArrow(164, 'Looks at the page [web browser]'),
     rel(
       'quiet',
-      [right(contextEndUser, 369), left(contextWishem, 369)],
+      [right(contextEndUser, CONTEXT_TOP + 297), left(contextWishem, CONTEXT_TOP + 297)],
       'Runs a product\nbuild and looks\nat it [terminal,\nweb browser, Godot]',
-      [440, 369],
+      [440, CONTEXT_TOP + 297],
+    ),
+    rel(
+      'quiet',
+      [
+        top(contextDesigner, 200),
+        [200, GITHUB_LANE_Y],
+        [EXTERNAL_X + EXTERNAL_W / 2, GITHUB_LANE_Y],
+        top(contextGithub, EXTERNAL_X + EXTERNAL_W / 2),
+      ],
+      'Downloads the workbench archive [npm, HTTPS]',
+      [590, GITHUB_LANE_Y],
+    ),
+    rel(
+      'quiet',
+      [
+        top(contextDesigner, 110),
+        [110, NPM_LANE_Y],
+        [NPM_LANE_X, NPM_LANE_Y],
+        [NPM_LANE_X, contextNpm.y + 52],
+        right(contextNpm, contextNpm.y + 52),
+      ],
+      'Gets the third-party packages [npm, HTTPS]',
+      [590, NPM_LANE_Y],
     ),
     {
       kind: 'legend',
       x: 24,
-      y: 466,
-      w: 832,
+      y: CONTEXT_TOP + 362 + 32,
+      w: CONTEXT_WIDTH - 48,
       entries: [
         ['person', 'Person'],
         ['focus', 'Software system'],
+        ['external', 'External system'],
         ['quiet', 'Relationship'],
       ],
     },
@@ -896,7 +957,25 @@ const cBuildGodot = el(
   'Draws the product in a Godot window.',
   { pkg: 'Package: renderer-godot' },
 )
-const GROUP_BOTTOM = cBuildGodot.y + CARD_H + 30
+const cWriter = el(
+  'container',
+  COLUMN,
+  cBuildGodot.y + CARD_H + UNIT_GAP,
+  'Archive writer',
+  '[Container: Node.js]',
+  'Writes the workbench archive.',
+  { pkg: 'Package: workbench-archive' },
+)
+const cArchive = el(
+  'store',
+  COLUMN,
+  cWriter.y + CARD_H + 110,
+  'Workbench archive',
+  '[Container: files]',
+  'Holds the Wishem packages and the guide.',
+  { h: STORE_H, pkg: 'Package: workbench-archive' },
+)
+const GROUP_BOTTOM = cArchive.y + STORE_H + 30
 const cEndUser = el('person', COLUMN, GROUP_BOTTOM + 24, 'End user', '[Person]', 'Runs a product build.', {
   h: 124,
 })
@@ -932,13 +1011,14 @@ const LANE_TCP_X = 370
 const BUILD_LANE_X = 345
 const COMMAND_BUILD_X = 770
 const COMMAND_EXPORT_X = 714
+const ARCHIVE_LANE_X = 830
 const LEGEND_Y = cEndUser.y + cEndUser.h + 62
 
 const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has seventeen containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which reads the product build and serves the product page and the link, and starts the Godot app of a build. The product page and the Godot app of a build connect to the hub over a WebSocket link. The end user looks at the product page and the Godot app of a build.',
+    'Wishem has nineteen containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which reads the product build and serves the product page and the link, and starts the Godot app of a build. The product page and the Godot app of a build connect to the hub over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, and the designer installs the workbench archive with npm.',
   width: WIDTH_PX,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -962,6 +1042,8 @@ const containers = {
     cProductPage,
     cProductProcess,
     cBuildGodot,
+    cWriter,
+    cArchive,
     cEndUser,
 
     // The designer
@@ -1086,6 +1168,14 @@ const containers = {
     stacked('flow', cProductPage, cProductProcess, 250, 'Connects to the hub [WebSocket link]'),
     stacked('quiet', cProductProcess, cBuildGodot, 100, 'Starts [child process]'),
     stacked('flow', cBuildGodot, cProductProcess, 255, 'Connects to the hub [WebSocket link]'),
+    // The archive writer and the workbench archive
+    stacked('quiet', cWriter, cArchive, 100, 'Writes [file system]'),
+    rel(
+      'quiet',
+      [right(cDesigner, 66), [ARCHIVE_LANE_X, 66], [ARCHIVE_LANE_X, cArchive.y + 64], right(cArchive, cArchive.y + 64)],
+      'Installs [npm]',
+      [720, cArchive.y + 64],
+    ),
     endUserArrow(0, 'flow', cBuildGodot, cBuildGodot.y + 52, 'Looks at [Godot window]'),
     endUserArrow(1, 'quiet', cProductProcess, cProductProcess.y + 52, 'Runs node run.mjs [terminal]'),
     endUserArrow(2, 'flow', cProductPage, cProductPage.y + 52, 'Looks at [web browser]'),
@@ -1654,7 +1744,7 @@ const packageLayers = [
   },
   { name: 'Commands', packages: ['command', 'product-build'] },
   { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
-  { name: 'Checks', packages: ['docs-check'] },
+  { name: 'Checks and releases', packages: ['docs-check', 'workbench-archive'] },
 ]
 
 const PACKAGE_PREFIX = '@thrashplay/wishem-'

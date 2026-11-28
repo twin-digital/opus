@@ -3,4 +3,4 @@ export type { ProductProcess, ProductProcessOptions } from './run/product-proces
 export { buildProduct, BuildError } from './build/build-product.js'
 export type { BuildErrorReason, BuildProductOptions, ProductBuild } from './build/build-product.js'
 export { writeArchive } from './build/archive.js'
-export { writeNotices } from './build/notices.js'
+export { writeNotices, type NoticeOptions } from './build/notices.js'

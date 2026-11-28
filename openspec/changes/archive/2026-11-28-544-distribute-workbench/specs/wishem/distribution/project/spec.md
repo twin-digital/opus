@@ -1,0 +1,105 @@
+# Spec Delta
+
+## Purpose
+
+Defines the project of a designer on disk: the command `wishem new` that makes a new project with an empty product, the layout of the project, and the command `wishem workbench` that starts the workbench for a project.
+
+## ADDED Requirements
+
+### Requirement: One command makes a new project
+
+The command `wishem new <folder>` SHALL make the folder of a new project and print its absolute path. The folder SHALL hold `README.txt`, `.gitignore`, `workbench/model/` (a copy of the model folder of the base workbench), `product/model/definitions/`, `product/model/state.json`, `product/views/react/`, and `product/behaviors.mjs`. The command SHALL end with exit code 0.
+
+#### Scenario: A new project
+
+- **WHEN** the designer runs `wishem new my-game` in a folder that has no `my-game`
+- **THEN** the terminal shows `wishem: project at <absolute path>/my-game`, and the folder `my-game` holds each file and folder of the layout
+
+#### Scenario: The README of the project
+
+- **WHEN** the designer reads `README.txt` of a new project
+- **THEN** it gives the commands `wishem workbench` and `wishem build` with the paths of the project
+
+### Requirement: A new project has an empty product
+
+The product of a new project SHALL have no component type and no entity: `product/model/definitions/` is empty, and `product/model/state.json` holds `{ "entities": [] }`. `product/views/react/` SHALL be empty. `product/behaviors.mjs` SHALL export an empty list `behaviors`.
+
+#### Scenario: The empty product in the workbench
+
+- **WHEN** the designer starts the workbench for a new project
+- **THEN** the workbench prints `wishem: product: 0 component types, 0 entities`, the part `product` of the link has no definition and no entity, and the list `/@wishem/product-views.json` is empty
+
+#### Scenario: A build of the empty product
+
+- **WHEN** the designer runs `wishem build` with `--product-views product/views/react` in a new project
+- **THEN** the command prints `wishem: the folder <absolute path>/product/views/react holds no React view`, writes no file, and ends with exit code 1
+
+### Requirement: The command does not change a folder that exists
+
+`wishem new` SHALL refuse a folder that exists and is not empty. It SHALL print `wishem: <absolute path> exists and is not empty`, change no file, and end with exit code 1. With no folder, it SHALL print the usage lines and end with exit code 2. A stop of the command during the write SHALL leave no part of a project at `<folder>`.
+
+#### Scenario: The folder exists
+
+- **WHEN** the designer runs `wishem new my-game` two times
+- **THEN** the second run prints the line of the folder, ends with exit code 1, and the files of the first run do not change
+
+#### Scenario: No folder
+
+- **WHEN** the designer runs `wishem new`
+- **THEN** the command prints the usage lines and ends with exit code 2
+
+### Requirement: One command starts the workbench for a project
+
+The command `wishem workbench [<folder>]` SHALL start the workbench for the project in `<folder>`, or in the current folder with no `<folder>`. It SHALL mount `product/model` as the product, use `workbench/model` as the model of the workbench, `product/views/react` as the product views, and `product/behaviors.mjs` as the product code when the file exists. It SHALL print the lines of the `start` script of `workbench-app`, with the address of the page.
+
+#### Scenario: Start the workbench of a new project
+
+- **WHEN** the designer runs `wishem workbench --port 0 --hub-port 0` in a new project
+- **THEN** the terminal shows the model folder, the product folder, the product code, the product views, and the address of the page, and a link through the address of the page gets the parts `store`, `product`, and `constructs`
+
+#### Scenario: Each module of the page loads
+
+- **WHEN** a client gets the page and each module that the page imports, through the page server of an installed workbench
+- **THEN** each answer has the status 200
+
+#### Scenario: A change of the workbench model stays after a restart
+
+- **WHEN** the designer changes the title of the app bar to `My game` in the page, stops the workbench, and starts it again
+- **THEN** `workbench/model/state.json` of the project holds `My game`, and the page shows `My game` and not `Wishem`
+
+#### Scenario: A product view and product code that the designer adds
+
+- **WHEN** the designer adds the component types, the entity, and the React views of the sample product to the project, and product code with a behavior that adds 1 to the count, while the workbench runs, and then starts the product construct `play`
+- **THEN** the product panel shows the entity with no restart, `/@wishem/product-views.json` lists the views, and the count of `play` goes up at each tick
+
+### Requirement: The workbench of a project writes nothing in the installed workbench
+
+`wishem workbench` SHALL write no file in the folder of the installed workbench. The cache of the page server SHALL be in `.wishem/` of the project. The generated types of the views of the workbench SHALL not be written.
+
+#### Scenario: A start and a stop
+
+- **WHEN** the designer starts and stops the workbench of a project
+- **THEN** no file in the folder of the installed workbench changed, and `.wishem/` of the project exists
+
+### Requirement: The command refuses a folder that is not a project
+
+`wishem workbench` SHALL refuse a folder that has no `workbench/model/` or no `product/model/`. It SHALL print `wishem: <absolute path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and end with exit code 1.
+
+#### Scenario: A folder that is not a project
+
+- **WHEN** the designer runs `wishem workbench` in a folder with no `product/model/`
+- **THEN** the command prints the line that names `product/model`, starts no process, and ends with exit code 1
+
+### Requirement: The workbench of a project stops on a signal
+
+`wishem workbench` SHALL stop the page server, the product constructs, and the workbench construct, and end with exit code 0, on `SIGINT` or `SIGTERM`. This SHALL also be true for a signal that arrives during the start.
+
+#### Scenario: A stop after the start
+
+- **WHEN** the workbench of a project runs with the product construct `play`, and the process gets `SIGTERM`
+- **THEN** the command ends with exit code 0, and no process of the workbench or of `play` stays
+
+#### Scenario: A signal during the start
+
+- **WHEN** the process gets `SIGTERM` while the start is held before the page server listens
+- **THEN** the command ends with exit code 0, and no process of the workbench stays

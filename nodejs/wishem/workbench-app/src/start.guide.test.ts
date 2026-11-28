@@ -166,14 +166,15 @@ describe('the test guide: run, pause, step, and step back through the page serve
   it('does the steps 1, 3, 4, 5, 6, 7, 9, 10, and 11', { timeout: 40000 }, async () => {
     // Step 1: the lines of the start, and a 404 for a construct that does not run.
     const lines = text.split('\n')
-    expect(lines.slice(0, 4)).toEqual([
+    expect(lines.slice(0, 5)).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
       `wishem: product code ${SAMPLE_CODE}`,
       `wishem: product views ${sampleViews}`,
+      'wishem: product: 2 component types, 1 entity',
     ])
-    expect(lines[4]).toMatch(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/)
-    expect(lines[5]).toBe(`wishem: workbench at ${page}`)
+    expect(lines[5]).toMatch(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/)
+    expect(lines[6]).toBe(`wishem: workbench at ${page}`)
     const workbench = await connect('link')
     expect(Object.keys(workbench.port.read()).sort()).toEqual(['constructs', 'product', 'store'])
     expect(await upgradeStatus(new URL('constructs/play/link', page))).toBe(404)

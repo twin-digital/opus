@@ -41,6 +41,11 @@ packages:
     # comes from tsc.
     rules:
       vite: false
+  '@thrashplay/wishem-workbench-archive':
+    # The writer and the launcher run in Node.js. Vite is a library here (the build of `start.js`),
+    # so there is no static Vite application to build, serve or preview.
+    rules:
+      vite: false
   '@thrashplay/wishem-workbench-app':
     # Nothing imports a browser application: what it publishes is a built asset tree, so the
     # generated exports would offer its internals to a consumer that does not exist.

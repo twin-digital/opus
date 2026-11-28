@@ -32,6 +32,7 @@ Text with no label has no status. It is explanation, an example, or the reading 
 | Task                                         | Read                                                               |
 | -------------------------------------------- | ------------------------------------------------------------------ |
 | Learn what Wishem is                         | `vision.md`                                                        |
+| Install the workbench and make a project     | `designer-guide.md`                                                |
 | Design how Wishem looks or how it talks      | `brand.md`                                                         |
 | See the look of the workbench UI             | `design-system/style-guide-preview.html`                           |
 | Use the correct words                        | `glossary.md`                                                      |
@@ -47,6 +48,7 @@ Text with no label has no status. It is explanation, an example, or the reading 
 ## Files
 
 - `vision.md`: what Wishem is, what makes it different, what it does, what it is not, and where the name comes from.
+- `designer-guide.md`: the guide for a designer: install the workbench, make a project, start the workbench, build a product, run a build, and remove the workbench.
 - `brand.md`: the colors, type, and voice of Wishem, and how to tell the story of the name. This file uses the brand voice, not the plain style of the other files, and it has no status labels.
 - `design-system/style-guide-preview.html`: a static page that shows the design tokens, the typography, and the components of the brainstorm for [Workbench design system](https://github.com/twin-digital/opus/issues/496). It is the record of that brainstorm, not a specification. The style guide of `workbench-app` shows each component of the workbench.
 - `../workbench-app/`: the workbench application. Its style guide is the record of how the colors and the type are implemented. It shows the design tokens, the typography, and each component in each state. To start it, run `pnpm --filter @thrashplay/wishem-workbench-app style-guide`.

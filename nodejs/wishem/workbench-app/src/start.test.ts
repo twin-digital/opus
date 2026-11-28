@@ -1,7 +1,17 @@
 // @vitest-environment node
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { request as httpRequest } from 'node:http'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer, connect, type Server } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -25,7 +35,10 @@ vi.mock('@thrashplay/wishem-construct-manager/node', async (importActual) => {
   return { ...actual, attachConstructManager: managerModule.attachConstructManager }
 })
 
-vi.mock('vite', () => ({ createServer: vite.createServer }))
+vi.mock('vite', async (importActual) => {
+  const actual = await importActual<typeof import('vite')>()
+  return { searchForWorkspaceRoot: actual.searchForWorkspaceRoot, createServer: vite.createServer }
+})
 vi.mock('@thrashplay/wishem-host-nodejs', async (importActual) => {
   const actual = await importActual<typeof import('@thrashplay/wishem-host-nodejs')>()
   hostModule.startConstruct.mockImplementation(actual.startConstruct)
@@ -661,6 +674,33 @@ describe('the start script of the workbench', () => {
         expect([definitions.length, entities.length]).toEqual([2, 1])
       } finally {
         await construct.close()
+      }
+    })
+
+    it('prints the counts of the product after the product views', async () => {
+      vite.createServer.mockResolvedValue({
+        listen: () => Promise.resolve(),
+        httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
+        close: () => Promise.resolve(),
+      })
+      const lines: string[] = []
+      const workbench = await startWorkbench({
+        model,
+        product: sampleProduct,
+        views,
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: (line) => lines.push(line),
+      })
+      try {
+        expect(lines.slice(0, 3)).toEqual([
+          `wishem: model ${model}`,
+          `wishem: product ${sampleProduct}`,
+          'wishem: product: 2 component types, 1 entity',
+        ])
+      } finally {
+        await workbench.close()
       }
     })
 
@@ -1564,6 +1604,80 @@ describe('the start script of the workbench', () => {
     await workbench.close()
 
     expect(closed).toEqual(['view-types'])
+  })
+
+  describe('the options cacheDir and serveFolders', () => {
+    const useRealVite = async () => {
+      const actual = await vi.importActual<typeof import('vite')>('vite')
+      vite.createServer.mockImplementation((config: Parameters<typeof actual.createServer>[0]) =>
+        actual.createServer(config),
+      )
+    }
+
+    it('writes the cache of the page server in cacheDir', { timeout: 60000 }, async () => {
+      await useRealVite()
+      const cacheDir = join(folder, 'vite-cache')
+      const defaultCache = join(import.meta.dirname, '..', 'node_modules', '.vite')
+      const listDefault = () =>
+        existsSync(defaultCache) ? readdirSync(defaultCache).filter((n) => n.startsWith('deps')) : []
+      const before = listDefault()
+      const workbench = await startWorkbench({
+        model,
+        views,
+        port: 0,
+        hubPort: 0,
+        viewTypes: false,
+        cacheDir,
+        log: () => undefined,
+      })
+      try {
+        expect((await fetch(workbench.pageUrl)).status).toBe(200)
+        const entry = /<script type="module" src="([^"]+)"/.exec(await (await fetch(workbench.pageUrl)).text())?.[1]
+        expect(entry).toBeDefined()
+        expect((await fetch(new URL(entry as string, workbench.pageUrl))).status).toBe(200)
+
+        await until(
+          () => existsSync(cacheDir) && readdirSync(cacheDir).length > 0,
+          () => `no file in ${cacheDir}`,
+        )
+        expect(listDefault()).toEqual(before)
+      } finally {
+        await workbench.close()
+      }
+    })
+
+    it(
+      'serves a file of a serve folder through /@fs/ and refuses a file of another folder',
+      { timeout: 60000 },
+      async () => {
+        await useRealVite()
+        const served = join(folder, 'served')
+        const other = join(folder, 'other')
+        mkdirSync(served)
+        mkdirSync(other)
+        writeFileSync(join(served, 'a.txt'), 'served text')
+        writeFileSync(join(other, 'b.txt'), 'other text')
+        const workbench = await startWorkbench({
+          model,
+          views,
+          port: 0,
+          hubPort: 0,
+          viewTypes: false,
+          serveFolders: [served],
+          log: () => undefined,
+        })
+        try {
+          const allowed = await fetch(new URL(`/@fs${join(served, 'a.txt')}?raw`, workbench.pageUrl))
+          const refused = await fetch(new URL(`/@fs${join(other, 'b.txt')}?raw`, workbench.pageUrl))
+
+          expect(allowed.status).toBe(200)
+          expect(await allowed.text()).toContain('served text')
+          expect(refused.status).toBe(403)
+        } finally {
+          await workbench.close()
+        }
+      },
+    )
   })
 
   it('has a start script that names an existing file', () => {

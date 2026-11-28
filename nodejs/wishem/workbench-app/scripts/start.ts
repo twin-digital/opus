@@ -17,8 +17,8 @@ import {
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import { ModelError, type Model } from '@thrashplay/wishem-core'
-import { startConstruct } from '@thrashplay/wishem-host-nodejs'
-import { formatProblem } from '@thrashplay/wishem-host-nodejs/format'
+import { PRODUCT_ID, startConstruct } from '@thrashplay/wishem-host-nodejs'
+import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
@@ -41,6 +41,10 @@ export interface WorkbenchOptions {
   views?: string
   /** Default `true`. */
   viewTypes?: boolean
+  /** The cache folder of the page server. Default: the default of Vite. */
+  cacheDir?: string
+  /** More folders that the page server can serve. Default: none. */
+  serveFolders?: readonly string[]
   /** Default: write to the terminal. */
   log?: (line: string) => void
 }
@@ -331,6 +335,8 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     hubPort = DEFAULT_HUB_PORT,
     views = resolve(packageRoot, 'src', 'views'),
     viewTypes = true,
+    cacheDir,
+    serveFolders = [],
   } = options
   const log =
     options.log ??
@@ -390,6 +396,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  if (product !== undefined) {
+    log(`wishem: product: ${describeCounts(construct.hub.read()[PRODUCT_ID] as Model)}`)
+  }
+
   let manager: ConstructManager | undefined
   try {
     manager =
@@ -405,6 +415,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  const allowedFolders =
+    productViews === undefined && serveFolders.length === 0 ?
+      undefined
+    : [searchForWorkspaceRoot(packageRoot), ...(productViews === undefined ? [] : [productViews]), ...serveFolders]
   const proxy = { target: construct.url, ws: true, changeOrigin: false }
   let server: ViteDevServer | undefined
   let links: { close: () => void } | undefined
@@ -412,11 +426,14 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     server = await withoutAddedExitHandlers(() =>
       createServer({
         root: packageRoot,
+        // The runner loads the config with no temporary file in a node_modules folder.
+        configLoader: 'runner',
+        ...(cacheDir === undefined ? {} : { cacheDir }),
         logLevel: 'warn',
         plugins: [productViewsPlugin(productViews)],
         ...(productViews === undefined ? {} : { resolve: { dedupe: ['react', 'react-dom'] } }),
         server: {
-          ...(productViews === undefined ? {} : { fs: { allow: [searchForWorkspaceRoot(packageRoot), productViews] } }),
+          ...(allowedFolders === undefined ? {} : { fs: { allow: allowedFolders } }),
           host: PAGE_ADDRESS,
           port,
           strictPort: true,
@@ -478,7 +495,58 @@ const parsePort = (name: string, value: string | undefined, fallback: number) =>
   return number
 }
 
+const exitAfter = (error: unknown): never => {
+  if (!(error instanceof StartError)) {
+    console.error(error instanceof Error ? `wishem: ${error.message}` : error)
+  }
+  process.exit(1)
+}
+
+/**
+ * Starts the workbench and keeps it until SIGINT or SIGTERM. The signal handlers are in place before the start.
+ * Ends the process: exit code 0 after a stop, 1 after a start that failed.
+ */
+export const runWorkbench = async (options: WorkbenchOptions): Promise<void> => {
+  try {
+    // The handler is in place before the start prints the addresses.
+    const stopState: { requested: boolean; run?: () => void } = { requested: false }
+    const stop = () => {
+      if (stopState.requested) {
+        return
+      }
+      process.exitCode = 0 // Vite keeps an exit code that is set
+      stopState.requested = true
+      stopState.run?.()
+    }
+    process.on('SIGINT', stop)
+    process.on('SIGTERM', stop)
+    const workbench = await startWorkbench(options)
+    const stopWorkbench = () => {
+      workbench.close().then(
+        () => process.exit(0),
+        (error: unknown) => {
+          console.error(`wishem: cannot stop: ${String(error)}`)
+          process.exit(1)
+        },
+      )
+    }
+    // Removes the exit handler of Vite, so that one handler stops both parts.
+    for (const other of process.listeners('SIGTERM')) {
+      if (other !== stop) {
+        process.removeListener('SIGTERM', other)
+      }
+    }
+    stopState.run = stopWorkbench
+    if (stopState.requested) {
+      stopWorkbench()
+    }
+  } catch (error) {
+    exitAfter(error)
+  }
+}
+
 const main = async () => {
+  let options: WorkbenchOptions
   try {
     const { values } = parseArgs({
       options: {
@@ -501,19 +569,7 @@ const main = async () => {
     if (values['product-code'] === '') {
       throw new Error('--product-code must be a module')
     }
-    // The handler is in place before the start prints the addresses.
-    const stopState: { requested: boolean; run?: () => void } = { requested: false }
-    const stop = () => {
-      if (stopState.requested) {
-        return
-      }
-      process.exitCode = 0 // Vite keeps an exit code that is set
-      stopState.requested = true
-      stopState.run?.()
-    }
-    process.on('SIGINT', stop)
-    process.on('SIGTERM', stop)
-    const workbench = await startWorkbench({
+    options = {
       // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
       model: values.model === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.model),
       product:
@@ -527,32 +583,11 @@ const main = async () => {
       hubPort: parsePort('--hub-port', values['hub-port'], DEFAULT_HUB_PORT),
       views: values.views === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.views),
       viewTypes: values['no-view-types'] !== true,
-    })
-    const stopWorkbench = () => {
-      workbench.close().then(
-        () => process.exit(0),
-        (error: unknown) => {
-          console.error(`wishem: cannot stop: ${String(error)}`)
-          process.exit(1)
-        },
-      )
-    }
-    // Removes the exit handler of Vite, so that one handler stops both parts.
-    for (const other of process.listeners('SIGTERM')) {
-      if (other !== stop) {
-        process.removeListener('SIGTERM', other)
-      }
-    }
-    stopState.run = stopWorkbench
-    if (stopState.requested) {
-      stopWorkbench()
     }
   } catch (error) {
-    if (!(error instanceof StartError)) {
-      console.error(error instanceof Error ? `wishem: ${error.message}` : error)
-    }
-    process.exit(1)
+    return exitAfter(error)
   }
+  await runWorkbench(options)
 }
 
 if (import.meta.filename === process.argv[1]) {
