@@ -2,15 +2,15 @@ import { isEqual, storeInputs } from '@thrashplay/wishem-core'
 import type { Component, Entity, Model } from '@thrashplay/wishem-core'
 import type { Input } from '@thrashplay/wishem-hub'
 
-/** True when the components have the same IDs, types, and flags, in the same order. */
+/** True when the components have the same IDs and types, in the same order. */
 const sameComponents = (a: Entity, b: Entity): boolean =>
   a.components.length === b.components.length &&
   a.components.every((component, index) => {
     const other = b.components[index]
-    return component.id === other.id && component.type === other.type && component.enabled === other.enabled
+    return component.id === other.id && component.type === other.type
   })
 
-/** True when the entities that both models hold are in the same order and have the same components and flags. */
+/** True when the entities that both models hold are in the same order and have the same components. */
 const commonEntitiesMatch = (before: Model, after: Model): boolean => {
   const beforeIds = new Set(before.entities.map((entity) => entity.id))
   const afterIds = new Set(after.entities.map((entity) => entity.id))
@@ -18,7 +18,7 @@ const commonEntitiesMatch = (before: Model, after: Model): boolean => {
   const next = after.entities.filter((entity) => beforeIds.has(entity.id))
   return kept.every((entity, index) => {
     const other = next[index] as Entity | undefined
-    return entity.id === other?.id && entity.enabled === other.enabled && sameComponents(entity, other)
+    return entity.id === other?.id && sameComponents(entity, other)
   })
 }
 
@@ -58,11 +58,13 @@ const namedBy = (model: Model, componentType: string, field: string, value: unkn
 
 /**
  * The inputs that change a product construct from the model `before` to the model `after`.
- * When the definitions, the order of the common entities, and their component IDs, types, and flags are equal, and no
+ * When the definitions, the order of the common entities, and their component IDs and types are equal, and no
  * added entity holds the component ID of a removed entity, the inputs are
- * in three phases: one `<storeId>/add-entity` for each added entity (with an `index` unless it goes last), then
- * the `<storeId>/set-field` and `<storeId>/clear-field` inputs of the values, then `<storeId>/clear-field` for the
- * references between removed entities and one `<storeId>/remove-entity` for each removed entity.
+ * in four phases: one `<storeId>/add-entity` for each added entity (with an `index` unless it goes last), then
+ * the `<storeId>/set-field` and `<storeId>/clear-field` inputs of the values, then one
+ * `<storeId>/set-entity-enabled` or `<storeId>/set-component-enabled` for each changed flag, then
+ * `<storeId>/clear-field` for the references between removed entities and one `<storeId>/remove-entity` for each
+ * removed entity.
  * A reference or a list that names an entity that a later input adds waits for a `set-field`.
  * Else one `<storeId>/replace-model`. An empty list when the models are equal. Default `storeId`: `store`.
  */
@@ -123,6 +125,23 @@ export const productChanges = (before: Model, after: Model, storeId = 'store'): 
     })
   })
 
+  const flags = after.entities.flatMap((entity) => {
+    const old = beforeById.get(entity.id)
+    if (!old) {
+      return []
+    }
+    return [
+      ...(entity.enabled === old.enabled ?
+        []
+      : [inputs.setEntityEnabled({ entity: entity.id, enabled: entity.enabled })]),
+      ...entity.components.flatMap((component, index) =>
+        component.enabled === old.components[index].enabled ?
+          []
+        : [inputs.setComponentEnabled({ component: component.id, enabled: component.enabled })],
+      ),
+    ]
+  })
+
   const removed = before.entities.filter((entity) => !afterIds.has(entity.id))
   const removedIds = new Set(removed.map((entity) => entity.id))
   const clears = removed.flatMap((entity) =>
@@ -135,5 +154,12 @@ export const productChanges = (before: Model, after: Model, storeId = 'store'): 
     ),
   )
 
-  return [...additions, ...values, ...later, ...clears, ...removed.map((entity) => inputs.removeEntity(entity.id))]
+  return [
+    ...additions,
+    ...values,
+    ...later,
+    ...flags,
+    ...clears,
+    ...removed.map((entity) => inputs.removeEntity(entity.id)),
+  ]
 }

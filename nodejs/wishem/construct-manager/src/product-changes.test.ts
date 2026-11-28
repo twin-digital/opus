@@ -154,6 +154,55 @@ describe('productChanges', () => {
     expect(productChanges(before, base())).toEqual([setField(E_2, CT_B, F_B, '2')])
   })
 
+  const setEntityEnabled = (entityId: string, enabled: boolean): Input => ({
+    type: 'store/set-entity-enabled',
+    payload: { entity: entityId, enabled },
+  })
+
+  const setComponentEnabled = (entityId: string, componentType: string, enabled: boolean): Input => ({
+    type: 'store/set-component-enabled',
+    payload: { component: cid(entityId, componentType), enabled },
+  })
+
+  it('gives one set-entity-enabled for a changed flag of an entity', () => {
+    const after = clone(base())
+    after.entities[1].enabled = false
+    expect(productChanges(base(), after)).toEqual([setEntityEnabled(E_2, false)])
+  })
+
+  it('gives one set-component-enabled for a changed flag of a component', () => {
+    const after = clone(base())
+    part(after, 0, CT_B).enabled = false
+    expect(productChanges(base(), after)).toEqual([setComponentEnabled(E_1, CT_B, false)])
+  })
+
+  it('gives the flag inputs after the field inputs, with the ID of the component in each', () => {
+    const after = clone(base())
+    after.entities[0].enabled = false
+    part(after, 0, CT_A).enabled = false
+    part(after, 1, CT_B).fields[F_B] = 'r'
+    expect(productChanges(base(), after)).toEqual([
+      setField(E_2, CT_B, F_B, 'r'),
+      setEntityEnabled(E_1, false),
+      setComponentEnabled(E_1, CT_A, false),
+    ])
+  })
+
+  it('gives set-component-enabled with true when the flag goes back to true', () => {
+    const before = base()
+    part(before, 0, CT_A).enabled = false
+    expect(productChanges(before, base())).toEqual([setComponentEnabled(E_1, CT_A, true)])
+  })
+
+  it('keeps the flags of an added entity in add-entity', () => {
+    const added = entity(E_3, 'n')
+    added.enabled = false
+    added.components[0].enabled = false
+    const after = clone(base())
+    after.entities.push(added)
+    expect(productChanges(base(), after)).toEqual([{ type: 'store/add-entity', payload: { entity: added } }])
+  })
+
   const replaced: [string, (model: Model) => void][] = [
     ['a changed label', (model) => (model.definitions[0].label = 'Renamed')],
     [
@@ -176,19 +225,13 @@ describe('productChanges', () => {
     ],
   ]
 
-  it('gives one replace-model for a new component ID, a new order of the components, and a new flag', () => {
+  it('gives one replace-model for a new component ID and a new order of the components', () => {
     const cases: ((model: Model) => void)[] = [
       (model) => {
         model.entities[0].components[0].id = 'c_99999999-9999-4999-8999-999999999999'
       },
       (model) => {
         model.entities[0].components.reverse()
-      },
-      (model) => {
-        model.entities[0].enabled = false
-      },
-      (model) => {
-        model.entities[0].components[1].enabled = false
       },
     ]
     for (const change of cases) {

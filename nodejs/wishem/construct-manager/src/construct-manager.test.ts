@@ -793,6 +793,43 @@ describe('attachConstructManager', () => {
     expect(record.some((input) => input.type === 'hub/rewind')).toBe(false)
   })
 
+  const componentOf = (hub: Hub, id: string) =>
+    (hub.read().store as Model).entities.flatMap((e) => e.components).find((component) => component.id === id)
+
+  it('sends one set-component-enabled for a disabled component, and keeps the count of a paused construct', async () => {
+    setup()
+    await start('play', false)
+    await send(setCount('store', 25))
+    await tester.submit({
+      type: 'product/set-component-enabled',
+      payload: { component: COUNTER_COMPONENT, enabled: false },
+    })
+    await eventually(() => componentOf(construct('play').hub, COUNTER_COMPONENT)?.enabled === false)
+    const record = construct('play').hub.record()
+    const flags = record.filter((input) => input.type === 'store/set-component-enabled')
+    expect(flags).toHaveLength(1)
+    expect(flags[0]?.source).toBe(CONSTRUCT_MANAGER_ID)
+    expect(record.some((input) => input.type === 'store/replace-model')).toBe(false)
+    expect(countOf(construct('play').hub)).toBe(25)
+  })
+
+  it('sends set-component-enabled with true after a rewind of the workbench', async () => {
+    setup()
+    await start()
+    const before = hub.seq
+    await tester.submit({
+      type: 'product/set-component-enabled',
+      payload: { component: COUNTER_COMPONENT, enabled: false },
+    })
+    await eventually(() => componentOf(construct('play').hub, COUNTER_COMPONENT)?.enabled === false)
+    await tester.submit(hubInputs.rewind(before))
+    await eventually(() => componentOf(construct('play').hub, COUNTER_COMPONENT)?.enabled === true)
+    const flags = construct('play')
+      .hub.record()
+      .filter((input) => input.type === 'store/set-component-enabled')
+    expect(flags.map((input) => (input.payload as { enabled: boolean }).enabled)).toEqual([false, true])
+  })
+
   describe('the entities of the product model', () => {
     /** The types of the store inputs that the construct got, from the record position `from`. */
     const storeTypes = (from = 0) =>
