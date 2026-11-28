@@ -1176,6 +1176,113 @@ describe('attachConstructManager', () => {
       expect(timeOf(construct('play').hub).ticks).toBe(11)
     })
 
+    /** A launcher that holds the events of the reader until the next submit of the manager, as a link can. */
+    const holdingLauncher = (gate: { holding: boolean }): ProductConstructLauncher => {
+      return async (start, hooks) => {
+        const launched = await inProcessLauncher({ behaviors, timer: clock.timer, now: clock.now })(start, hooks)
+        const held: (() => void)[] = []
+        const release = () => {
+          gate.holding = false
+          held.splice(0).forEach((deliver) => {
+            deliver()
+          })
+        }
+        return {
+          ...launched,
+          reader: {
+            ...launched.reader,
+            read: () => launched.reader.read(),
+            subscribe: (listener) =>
+              launched.reader.subscribe((event) => {
+                if (gate.holding) {
+                  held.push(() => {
+                    listener(event)
+                  })
+                } else {
+                  listener(event)
+                }
+              }),
+          },
+          input: {
+            ...launched.input,
+            submit: (input) => {
+              release()
+              return launched.input.submit(input)
+            },
+          },
+        }
+      }
+    }
+
+    it('restores a change of the product that the construct manager sent after a tick that it applied before', async () => {
+      const gate = { holding: false }
+      setup({ launch: holdingLauncher(gate) })
+      await start()
+      for (let i = 0; i < 3; i++) {
+        clock.fire(50)
+      }
+      await eventually(() => timeOf(construct('play').hub).ticks === 3)
+      const original = colorOf(construct('play').hub)
+      gate.holding = true
+      clock.fire(50)
+      expect(timeOf(construct('play').hub).ticks).toBe(4)
+      await tester.submit(setColor('#b91c1c'))
+      await eventually(() => colorOf(construct('play').hub) === '#b91c1c')
+      await send({ type: 'time/set-running', payload: { running: false } })
+      await back(1)
+      expect(timeOf(construct('play').hub).ticks).toBe(3)
+      expect(original).not.toBe('#b91c1c')
+      expect(colorOf(construct('play').hub)).toBe('#b91c1c')
+    })
+
+    it(
+      'changes nothing and sends no change when the target is before the record of the construct',
+      { timeout: 60000 },
+      async () => {
+        setup()
+        await start()
+        for (let i = 0; i < 100300; i++) {
+          clock.fire(50)
+        }
+        await send({ type: 'time/set-running', payload: { running: false } })
+        await tester.submit(setColor('#b91c1c'))
+        await eventually(() => colorOf(construct('play').hub) === '#b91c1c')
+        const ticks = timeOf(construct('play').hub).ticks
+        const from = construct('play').hub.record().length
+        await back(200000)
+        expect(entry('play')?.lastSend?.result).toMatchObject({ ok: false, reason: 'invalid' })
+        const types = construct('play')
+          .hub.record()
+          .slice(from)
+          .map((recorded) => recorded.type)
+        expect(types).not.toContain('store/set-field')
+        expect(timeOf(construct('play').hub).ticks).toBe(ticks)
+        expect(timeOf(construct('play').hub).running).toBe(false)
+        expect(colorOf(construct('play').hub)).toBe('#b91c1c')
+      },
+    )
+
+    it('uses the model of the target for the next change after a passed hub/rewind', async () => {
+      setup()
+      await start()
+      for (let i = 0; i < 2; i++) {
+        clock.fire(50)
+      }
+      await tester.submit(setColor('#b91c1c'))
+      await eventually(() => colorOf(construct('play').hub) === '#b91c1c')
+      clock.fire(50)
+      await tester.submit(addEntity(counter(SECOND, 1000)))
+      await eventually(() => idsOf(construct('play').hub).length === 2)
+      clock.fire(50)
+      const third = tickSeqs()[2]
+      await send({ type: 'hub/rewind', payload: { seq: third } })
+      expect(idsOf(construct('play').hub)).toEqual([SAMPLE_ENTITY])
+      await tester.submit({ ...setCountOf(SECOND, 7), type: 'product/set-field' })
+      await eventually(() => idsOf(construct('play').hub).length === 2)
+      expect(countOfEntity(construct('play').hub, SECOND)).toBe(7)
+      expect(entry('play')?.message).toBeUndefined()
+    })
+
     it('keeps running when the construct runs', async () => {
       setup()
       await start()
@@ -1251,6 +1358,7 @@ describe('attachConstructManager', () => {
       await start()
       await tester.submit(setColor('#b91c1c'))
       await eventually(() => colorOf(construct('play').hub) === '#b91c1c')
+      await settle()
       for (let i = 0; i < 3; i++) {
         clock.fire(50)
       }
@@ -1261,7 +1369,7 @@ describe('attachConstructManager', () => {
         .hub.record()
         .slice(from)
         .map((recorded) => recorded.type)
-      expect(types).toEqual(['hub/rewind', 'time/set-running'])
+      expect(types).toEqual(['hub/rewind', 'time/set-running', 'time/set-running'])
     })
 
     it('logs a change after the step back that the construct refuses', async () => {
@@ -1300,7 +1408,7 @@ describe('attachConstructManager', () => {
         .hub.record()
         .slice(from)
         .map((recorded) => recorded.type)
-      expect(types.slice(0, 3)).toEqual(['hub/rewind', 'store/add-entity', 'time/set-running'])
+      expect(types.slice(0, 4)).toEqual(['hub/rewind', 'time/set-running', 'store/add-entity', 'time/set-running'])
       expect(timeOf(construct('play').hub).ticks).toBe(4)
       expect(countOf(construct('play').hub)).toBe(4)
       expect(idsOf(construct('play').hub)).toEqual([SAMPLE_ENTITY, SECOND])
@@ -1327,7 +1435,7 @@ describe('attachConstructManager', () => {
         .hub.record()
         .slice(from)
         .map((recorded) => recorded.type)
-      expect(types.slice(0, 3)).toEqual(['hub/rewind', 'store/set-field', 'time/set-running'])
+      expect(types.slice(0, 4)).toEqual(['hub/rewind', 'time/set-running', 'store/set-field', 'time/set-running'])
       expect(timeOf(construct('play').hub).ticks).toBe(4)
     })
   })
