@@ -44,6 +44,7 @@
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-pixi-page": "workspace:*",
+    "@thrashplay/wishem-product-build": "workspace:*",
     "@thrashplay/wishem-renderer-godot": "workspace:*",
     "@thrashplay/wishem-renderer-pixi": "workspace:*",
     "@thrashplay/wishem-renderer-react": "workspace:*",

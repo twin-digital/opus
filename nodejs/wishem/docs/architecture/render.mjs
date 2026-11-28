@@ -575,7 +575,7 @@ const legend = (c, item) => {
 const BAND = { x: 24, w: 992, top: 64, pad: 14, spacing: 14 }
 const GRID = { columns: 3, left: 124, cardW: 176, gutter: 112 }
 const ROUTE = {
-  portGap: 14,
+  portGap: 13,
   stagger: 4,
   trackGap: 12,
   trackClear: 6,
@@ -678,12 +678,13 @@ const rel = (tone, points, line, at) => ({ kind: 'arrow', tone, points, label: {
 
 const SYSTEM = 'Wishem [Software System]'
 
-// System context: the person and the software system. Wishem connects to no external system.
+// System context: the persons and the software system. Wishem connects to no external system.
 const contextDesigner = el('person', LEFT, 72, 'Designer', '[Person]', 'Makes a product with the workbench.', {
   h: 200,
 })
+const contextEndUser = el('person', LEFT, 304, 'End user', '[Person]', 'Runs a product build.', { h: 130 })
 const contextWishem = el('system', RIGHT, 72, 'Wishem', '[Software System]', 'Holds a model and draws it.', {
-  h: 200,
+  h: 362,
   focus: true,
 })
 const contextArrow = (y, line) => rel('quiet', [right(contextDesigner, y), left(contextWishem, y)], line, [440, y])
@@ -692,19 +693,26 @@ const context = {
   name: 'context',
   title: 'System context diagram: Wishem',
   description:
-    'The designer is the one person who uses Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor, and looks at the page in a web browser. Wishem connects to no external system.',
+    'The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. Wishem connects to no external system.',
   width: WIDTH_PX,
-  height: 372,
+  height: 534,
   items: [
     contextDesigner,
+    contextEndUser,
     contextWishem,
     contextArrow(108, 'Starts the workbench [terminal]'),
     contextArrow(172, 'Edits the model files [text editor]'),
     contextArrow(236, 'Looks at the page [web browser]'),
+    rel(
+      'quiet',
+      [right(contextEndUser, 369), left(contextWishem, 369)],
+      'Runs a product\nbuild and looks\nat it [terminal,\nweb browser, Godot]',
+      [440, 369],
+    ),
     {
       kind: 'legend',
       x: 24,
-      y: 304,
+      y: 466,
       w: 832,
       entries: [
         ['person', 'Person'],
@@ -843,6 +851,55 @@ const cGodotRunner = el(
   { pkg: 'Package: renderer-godot' },
 )
 
+const cBuild = el(
+  'store',
+  COLUMN,
+  cGodotRunner.y + CARD_H + 110,
+  'Product build',
+  '[Container: files]',
+  'Holds run.mjs, the page, and the model.',
+  { h: STORE_H, pkg: 'Package: product-build' },
+)
+const cProductPage = el(
+  'container',
+  COLUMN,
+  cBuild.y + STORE_H + UNIT_GAP,
+  'Product page',
+  '[Container: React, web browser]',
+  'Draws the product and sends the inputs.',
+  { pkg: 'Package: product-build' },
+)
+const cProductProcess = el(
+  'container',
+  COLUMN,
+  cProductPage.y + CARD_H + 150,
+  'Product process',
+  '[Container: Node.js]',
+  'Runs the product and serves its page.',
+  { pkg: 'Package: product-build' },
+)
+const cBuildGodot = el(
+  'container',
+  COLUMN,
+  cProductProcess.y + CARD_H + 150,
+  'Godot app of a build',
+  '[Container: GDScript, Godot]',
+  'Draws the product in a Godot window.',
+  { pkg: 'Package: renderer-godot' },
+)
+const GROUP_BOTTOM = cBuildGodot.y + CARD_H + 30
+const cEndUser = el('person', COLUMN, GROUP_BOTTOM + 24, 'End user', '[Person]', 'Runs a product build.', {
+  h: 124,
+})
+
+// The arrow k of the end user: the mirror of the arrows of the designer. It leaves the right edge of the end user,
+// runs up a lane to the right, and enters the right edge of `target`. A higher target gets a lane farther to the right.
+const endUserArrow = (k, tone, target, at, line) => {
+  const x = 560 + 28 * k
+  const y = cEndUser.y + 30 + 14 * k
+  return rel(tone, [right(cEndUser, y), [x, y], [x, at], right(target, at)], line, [(x + CARD_W + COLUMN) / 2, at])
+}
+
 // The arrow k of the designer: it leaves the right edge of the designer at a height that depends on k, runs to a
 // position that depends on k, and enters the right edge of `target` at `at`. The label sits in the middle of the last line.
 const designerArrow = (k, tone, target, at, line) => {
@@ -863,18 +920,19 @@ const SKIP_X = 376
 const COMMAND_X = 550
 const LANE_SAMPLE_X = 330
 const LANE_TCP_X = 370
-const UNITS_BOTTOM = cGodotRunner.y + CARD_H
-const LEGEND_Y = UNITS_BOTTOM + 62
+const BUILD_LANE_X = 345
+const COMMAND_BUILD_X = 770
+const LEGEND_Y = cEndUser.y + cEndUser.h + 62
 
 const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has twelve containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process.',
+    'Wishem has sixteen containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build. The end user runs the product process, which reads the product build and serves the product page and the link, and starts the Godot app of a build. The product page and the Godot app of a build connect to the hub over a WebSocket link. The end user looks at the product page and the Godot app of a build.',
   width: WIDTH_PX,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
-    { kind: 'group', x: 24, y: 212, w: 832, h: UNITS_BOTTOM + 30 - 212, label: SYSTEM },
+    { kind: 'group', x: 24, y: 212, w: 832, h: GROUP_BOTTOM - 212, label: SYSTEM },
     cDesigner,
     cPage,
     cProcess,
@@ -889,6 +947,11 @@ const containers = {
     cPixiPage,
     cGodotApp,
     cGodotRunner,
+    cBuild,
+    cProductPage,
+    cProductProcess,
+    cBuildGodot,
+    cEndUser,
 
     // The designer
     designerArrow(0, 'flow', cPage, 340, 'Looks at [web browser]'),
@@ -973,6 +1036,37 @@ const containers = {
       'Carries the link [TCP]',
       [LANE_TCP_X, cGodotApp.y - UNIT_GAP / 2],
     ),
+
+    // The product build, the product process, the product page, and the Godot app of a build
+    rel(
+      'quiet',
+      [
+        right(cCommand, cCommand.y + 84),
+        [COMMAND_BUILD_X, cCommand.y + 84],
+        [COMMAND_BUILD_X, cBuild.y + 30],
+        right(cBuild, cBuild.y + 30),
+      ],
+      'Writes\n[file system]',
+      [COMMAND_BUILD_X, cBuild.y - UNIT_GAP / 2],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cProductProcess, cProductProcess.y + 20),
+        [BUILD_LANE_X, cProductProcess.y + 20],
+        [BUILD_LANE_X, cBuild.y + 90],
+        right(cBuild, cBuild.y + 90),
+      ],
+      'Reads\n[file system]',
+      [BUILD_LANE_X, cBuild.y + STORE_H + UNIT_GAP / 2],
+    ),
+    stacked('quiet', cProductPage, cProductProcess, 100, 'Gets page code [HTTP]'),
+    stacked('flow', cProductPage, cProductProcess, 250, 'Connects to the hub [WebSocket link]'),
+    stacked('quiet', cProductProcess, cBuildGodot, 100, 'Starts [child process]'),
+    stacked('flow', cBuildGodot, cProductProcess, 255, 'Connects to the hub [WebSocket link]'),
+    endUserArrow(0, 'flow', cBuildGodot, cBuildGodot.y + 52, 'Looks at [Godot window]'),
+    endUserArrow(1, 'quiet', cProductProcess, cProductProcess.y + 52, 'Runs node run.mjs [terminal]'),
+    endUserArrow(2, 'flow', cProductPage, cProductPage.y + 52, 'Looks at [web browser]'),
     {
       kind: 'legend',
       x: 24,
@@ -1536,7 +1630,7 @@ const packageLayers = [
       'sample-product',
     ],
   },
-  { name: 'Commands', packages: ['command'] },
+  { name: 'Commands', packages: ['command', 'product-build'] },
   { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
   { name: 'Checks', packages: ['docs-check'] },
 ]

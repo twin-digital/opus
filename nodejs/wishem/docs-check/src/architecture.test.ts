@@ -103,6 +103,14 @@ describe('render.mjs --check, with the real document', () => {
   })
 })
 
+describe('the system context diagram', () => {
+  it('shows the designer and the end user', () => {
+    const svg = readFileSync(join(architectureFolder, 'context-light.svg'), 'utf8')
+    expect(svg).toContain('Designer')
+    expect(svg).toContain('End user')
+  })
+})
+
 describe('the container diagram', () => {
   const svg = readFileSync(join(architectureFolder, 'containers-light.svg'), 'utf8')
 
@@ -114,6 +122,12 @@ describe('the container diagram', () => {
     expect(svg).not.toContain('[import]')
   })
 
+  it('shows the end user and the units of a product build', () => {
+    for (const name of ['End user', 'Product build', 'Product page', 'Product process', 'Godot app of a build']) {
+      expect(svg).toContain(name)
+    }
+  })
+
   it('names the package of each unit', () => {
     const lines = svg.match(/(?:Package|Example): [a-z-]+/g) ?? []
     expect(lines.sort()).toEqual([
@@ -122,6 +136,10 @@ describe('the container diagram', () => {
       'Package: construct-manager',
       'Package: pixi-page',
       'Package: pixi-page',
+      'Package: product-build',
+      'Package: product-build',
+      'Package: product-build',
+      'Package: renderer-godot',
       'Package: renderer-godot',
       'Package: renderer-godot',
       'Package: three-renderers',
