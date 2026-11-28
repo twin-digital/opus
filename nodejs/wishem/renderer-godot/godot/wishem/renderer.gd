@@ -33,7 +33,7 @@ func _init(port: Variant, views: Dictionary, root: Node, viewport_size: Callable
 	_sync(port)
 
 
-## Gives `{ "entity", "componentType" }` of the top visible node that holds the point, or an empty dictionary.
+## Gives `{ "entity", "component", "componentType" }` of the top visible node that holds the point, or an empty dictionary.
 func entity_at(point: Vector2) -> Dictionary:
 	if _stopped:
 		return {}
@@ -43,7 +43,7 @@ func entity_at(point: Vector2) -> Dictionary:
 			continue
 		if (node as Control).get_global_rect().has_point(point):
 			var entry: Dictionary = _entries[node.get_instance_id()]
-			return {"entity": entry["entity"], "componentType": entry["componentType"]}
+			return {"entity": entry["entity"], "component": entry["component"], "componentType": entry["componentType"]}
 	return {}
 
 
@@ -98,23 +98,34 @@ func _warn(store: Variant) -> void:
 		warnings.append(line)
 
 
-## One item for each component that has a view, in the order of the entities and then the definitions.
+## One item for each definition that has a view, with the first component of its type in each entity, in the order of the entities and then the definitions.
 func _wanted(store: Dictionary) -> Array:
 	var items: Array = []
 	for entity: Dictionary in store.get("entities", []):
 		for definition: Dictionary in store.get("definitions", []):
 			var type: String = definition["id"]
-			var components: Dictionary = entity.get("components", {})
-			if not components.has(type) or not _views.has(type):
+			if not _views.has(type):
+				continue
+			var component := _first_component(entity, type)
+			if component.is_empty():
 				continue
 			items.append({
-				"key": "%s:%s" % [entity["id"], type],
+				"key": component["id"],
 				"entity": entity["id"],
+				"component": component["id"],
 				"componentType": type,
 				"view": _views[type]["view"],
-				"props": Views.props(_views[type]["props"], definition, components[type]),
+				"props": Views.props(_views[type]["props"], definition, component.get("fields", {})),
 			})
 	return items
+
+
+## The first component of the entity with the type, or an empty dictionary.
+func _first_component(entity: Dictionary, type: String) -> Dictionary:
+	for component: Dictionary in entity.get("components", []):
+		if component.get("type") == type:
+			return component
+	return {}
 
 
 func _remove_others(kept: Dictionary) -> void:
@@ -146,6 +157,7 @@ func _node_for(item: Dictionary) -> Node:
 	_entries[(node as Node).get_instance_id()] = {
 		"key": item["key"],
 		"entity": item["entity"],
+		"component": item["component"],
 		"componentType": item["componentType"],
 		"node": node,
 	}

@@ -34,8 +34,17 @@ func _definition(id: String = CT, label: String = "Thing") -> Dictionary:
 	return {"id": id, "label": label, "fields": [{"id": COLOR, "label": "Color", "type": "string"}]}
 
 
+## The ID of the component of one type of one entity.
+func _cid(entity: String, type: String) -> String:
+	return "c_%s_%s" % [entity, type]
+
+
+## An entity with one component for each key of `components`, in the order of the keys.
 func _entity(id: String, components: Dictionary) -> Dictionary:
-	return {"id": id, "components": components}
+	var list: Array = []
+	for type: String in components:
+		list.append({"id": _cid(id, type), "type": type, "enabled": true, "fields": components[type]})
+	return {"id": id, "enabled": true, "components": list}
 
 
 func _store(entities: Array, definitions: Array = [_definition()]) -> Dictionary:
@@ -223,7 +232,7 @@ func test_entity_at_gives_the_top_visible_node() -> void:
 	var view := RectView.new()
 	var store := _store([_entity("e1", {CT: {}}), _entity("e2", {CT: {}})])
 	var renderer := Renderer.new(FakePort.new({"store": store}), _table(view), host, _size)
-	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e2", "componentType": CT})
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e2", "component": _cid("e2", CT), "componentType": CT})
 	renderer.stop()
 	host.free()
 
@@ -234,7 +243,7 @@ func test_entity_at_skips_a_hidden_node() -> void:
 	var port := FakePort.new({"store": _store([_entity("e1", {CT: {}}), _entity("e2", {CT: {}})])})
 	var renderer := Renderer.new(port, _table(view), host, _size)
 	(view.updates[1]["node"] as CanvasItem).visible = false
-	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "componentType": CT})
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "component": _cid("e1", CT), "componentType": CT})
 	(view.updates[0]["node"] as CanvasItem).visible = false
 	assert_equal(renderer.entity_at(Vector2(10, 10)), {})
 	renderer.stop()
@@ -247,7 +256,7 @@ func test_entity_at_gives_no_value_for_a_point_outside() -> void:
 	var store := _store([_entity("e1", {CT: {}})])
 	var renderer := Renderer.new(FakePort.new({"store": store}), _table(view), host, _size)
 	assert_equal(renderer.entity_at(Vector2(100, 100)), {})
-	assert_equal(renderer.entity_at(Vector2(99, 99)), {"entity": "e1", "componentType": CT})
+	assert_equal(renderer.entity_at(Vector2(99, 99)), {"entity": "e1", "component": _cid("e1", CT), "componentType": CT})
 	assert_equal(renderer.entity_at(Vector2(-1, 5)), {})
 	renderer.stop()
 	host.free()

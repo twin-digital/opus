@@ -17,7 +17,7 @@ func _updated(color: Variant, viewport: Vector2 = Vector2(640, 360)) -> ColorRec
 
 func _store(color: String) -> Dictionary:
 	var definition := {"id": TYPE, "label": "Clear color", "fields": [{"id": FIELD, "label": "Color", "type": "string"}]}
-	return {"definitions": [definition], "entities": [{"id": "e1", "components": {TYPE: {FIELD: color}}}]}
+	return {"definitions": [definition], "entities": [{"id": "e1", "enabled": true, "components": [{"id": "c1", "type": TYPE, "enabled": true, "fields": {FIELD: color}}]}]}
 
 
 func test_the_sidecar_attaches_the_view_to_the_component_type() -> void:
@@ -84,7 +84,7 @@ func test_the_renderer_draws_the_clear_color_and_gives_the_entity_at_a_point() -
 	var views: Dictionary = Views.collect_views("res://views")["views"]
 	var renderer := Renderer.new(FakePort.new({"store": _store("#b91c1c")}), views, host, func() -> Vector2: return Vector2(640, 360))
 	assert_equal(host.get_child(0).get_child_count(), 1)
-	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "componentType": TYPE})
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "component": "c1", "componentType": TYPE})
 	assert_equal((host.get_child(0).get_child(0) as ColorRect).color, Color.html("#b91c1c"))
 	assert_equal(renderer.warnings, [])
 	assert_equal(renderer.entity_at(Vector2(700, 10)), {})
