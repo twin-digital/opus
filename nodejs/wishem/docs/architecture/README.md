@@ -233,6 +233,7 @@ node nodejs/wishem/docs/architecture/render.mjs --check
 | `hub`               | 1     | The hub, the ports, the record, and the link. It uses no Node.js API.                                                                                             |
 | `core`              | 2     | The model types, the validation, `isEqual`, and the store. It uses no Node.js API.                                                                                |
 | `clock`             | 2     | The `time` subsystem and the clock. It uses no Node.js API.                                                                                                       |
+| `scripts`           | 2     | The contract of a script: the types, the check, the lookups, and `random`. The root entry uses no Node.js API.                                                    |
 | `update`            | 2     | The update subsystem. It runs the native behaviors of a product in each tick.                                                                                     |
 | `host-nodejs`       | 3     | Runs a construct in a Node.js process, serves the link, and writes `state.json`.                                                                                  |
 | `construct-manager` | 3     | The construct list and `productChanges`. The entry `node` holds the construct manager, the launchers, `checkProductCode`, and the product construct process.      |
@@ -306,6 +307,7 @@ The files of the model folder are `definitions/*.json` for the component types a
 - [`wishem/host-nodejs/model-folder`](../../../../openspec/specs/wishem/host-nodejs/model-folder/spec.md): the model folder, the storage subsystem, and `state.json`.
 - [`wishem/host-nodejs/server`](../../../../openspec/specs/wishem/host-nodejs/server/spec.md): the local server that carries the link as a WebSocket.
 - [`wishem/clock/time`](../../../../openspec/specs/wishem/clock/time/spec.md): the `time` subsystem and the clock.
+- [`wishem/scripts/script-contract`](../../../../openspec/specs/wishem/scripts/script-contract/spec.md): the contract of a script: its files, its sidecar, its handlers, its context, and the loader.
 - [`wishem/update/update-subsystem`](../../../../openspec/specs/wishem/update/update-subsystem/spec.md): the update subsystem and the native behaviors.
 - [`wishem/hub/construct`](../../../../openspec/specs/wishem/hub/construct/spec.md): the hub, the ports, and the record.
 - [`wishem/hub/link`](../../../../openspec/specs/wishem/hub/link/spec.md): the link between two processes.

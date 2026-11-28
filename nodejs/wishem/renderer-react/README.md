@@ -57,6 +57,8 @@ A view gets one prop for each name of the prop map, in the order of the map. The
 - The names `wishem` and `key` are reserved (`RESERVED_PROP_NAMES`). A reserved name in the map gives no prop, and the warning `reserved-name`.
 - `viewWarnings` also reports a sidecar whose component type has no definition (`component-type-not-defined`).
 
+The label rule (`fieldName`, `propNames`, `newPropMap`, `mappedProps`, `isPropName`) is in `@thrashplay/wishem-core`. This package calls it with the reserved names `wishem` and `key`.
+
 `mappedProps` gives the names of a map with their fields and the problems of the map. `newPropMap` makes the map of a new sidecar from the labels with `fieldName` and `propNames`: it gives the problems of a label (an empty name, a name that starts with a digit, a reserved name, the same name of two fields).
 
 ## Nested views

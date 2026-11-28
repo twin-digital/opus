@@ -1,0 +1,119 @@
+# @thrashplay/wishem-scripts
+
+The contract of a Wishem script. The package holds the types of a script, the check of the scripts of a folder, the lookups of the context of a handler, and `random`. The root entry uses no Node.js API. The command `pnpm build --filter @thrashplay/wishem-scripts` fails when a source file of the root entry uses a Node.js module or global.
+
+The package is private. It depends only on `@thrashplay/wishem-core`.
+
+## The files of a script
+
+A script is two files in one folder:
+
+- `<Name>.ts`: the code file. Its default export is an object of handlers.
+- `<Name>.script.json`: the sidecar. It holds the `componentType` (the ID of one component type) and the prop map `props`.
+
+A sidecar with no code file is an error. A `.ts` file with no sidecar, a file that ends with `.script.gen.ts`, and a file that ends with `.test.ts` are not scripts. A component type has one script or none.
+
+## The sidecar
+
+```json
+{
+  "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+  "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }
+}
+```
+
+The prop map maps the name of each prop to the ID of a field. Each name matches `^[A-Za-z][A-Za-z0-9]*$`. A script has no reserved name. `parseScriptSidecar(file, value)` returns the sidecar, or throws a `ScriptError` that starts with the name of the file.
+
+## The handlers
+
+The default export has one handler for each event that the script uses:
+
+```ts
+type Handler<Props> = (props: Readonly<Props>, context: ScriptContext) => Partial<Props> | undefined
+```
+
+The first argument holds one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A reference field gives the ID of an entity. A reference list gives a list of IDs. The props and the context are frozen.
+
+A handler returns the props that it changes, or `undefined`. A key of a different name is an error. A value of `undefined` clears the field.
+
+A handler is a pure function (rule R4). A script keeps no state at module level and does not use `Math.random` or `Date.now`, because a replay then gives a different result. Use `random()` of the context and the fields of the component.
+
+A key of the default export that is not the name of an event is kept, and a product construct does not call it. `checkScripts` fails when a value is not a function.
+
+## The events
+
+| Event          | `event`                                           |
+| -------------- | ------------------------------------------------- |
+| `time/advance` | `{ type, ms, ticks, now }`                        |
+| `start`        | `{ type }`                                        |
+| `enable`       | `{ type }`                                        |
+| `disable`      | `{ type }`                                        |
+| `changed`      | `{ type, props }`: the names of the changed props |
+
+`SCRIPT_EVENTS` lists the names in this order.
+
+## The context
+
+The context holds `event`, `self`, `random`, and four lookups.
+
+- `self`: `{ component, entity, componentType }` of the component of the handler.
+- `random()`: a number from 0 to less than 1. The sequence depends only on the sequence number of the input and the ID of the component. A replay and a rewind give the same values for the same input. A new input gets a new sequence number. For example, a `Step` after a `Step back` gets a new sequence number, and can give different values.
+- `entity(id)`: the entity with the flag `enabled` and its components, or `undefined`.
+- `component(id)`: the component with its `props`, or `undefined`. A component of a type with no script has `props: undefined`.
+- `components(entity, componentType)`: the components of one type, in order.
+- `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
+
+The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
+
+`createLookups(model, propMapOf)` makes the lookups of a model. `createRandom(seq, component)` makes a new generator.
+
+## The rules of the code file
+
+- A code file uses only TypeScript syntax that Node.js can strip. It imports types with `import type`.
+- A code file imports its generated types with a `.js` path (`./Color.script.gen.js`).
+- A value import of a helper file of the folder uses the `.ts` path (`./colors.ts`). The folder then needs `allowImportingTsExtensions` with `noEmit` in a tsconfig of its own.
+- A code file imports no package, except the type of `@thrashplay/wishem-scripts`.
+
+## Errors
+
+`errorText(error)` gives `<code>: <message>` for an error with a text `code`, the message for a different `Error`, and `String(error)` for a value that is not an `Error`.
+
+## Example
+
+```ts
+import { createLookups, createRandom, checkScripts, type Script } from '@thrashplay/wishem-scripts'
+
+const COUNTER = 'ct_11111111-1111-4111-8111-111111111111'
+const COUNT = 'fld_11111111-1111-4111-8111-111111111111'
+
+const script: Script<{ count: number }> = {
+  'time/advance': ({ count }, { random }) => ({ count: count + Math.floor(random() * 3) + 1 }),
+}
+
+const [loaded] = checkScripts([
+  { name: 'Count', sidecar: { componentType: COUNTER, props: { count: COUNT } }, code: { default: script } },
+])
+
+const model = {
+  definitions: [{ id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' as const }] }],
+  entities: [
+    {
+      id: 'e_11111111-1111-4111-8111-111111111111',
+      enabled: true,
+      components: [
+        { id: 'c_11111111-1111-4111-8111-111111111111', type: COUNTER, enabled: true, fields: { [COUNT]: 4 } },
+      ],
+    },
+  ],
+}
+
+const lookups = createLookups(model, (type) => (type === loaded.componentType ? loaded.props : undefined))
+const component = lookups.component('c_11111111-1111-4111-8111-111111111111')
+const result = loaded.handlers['time/advance'](component?.props ?? {}, {
+  ...lookups,
+  event: { type: 'time/advance', ms: 50, ticks: 1, now: 50 },
+  self: { component: component?.id ?? '', entity: component?.entity ?? '', componentType: COUNTER },
+  random: createRandom(1, 'c_11111111-1111-4111-8111-111111111111'),
+})
+// result: { count: 5 } to { count: 7 }, the same for the same input.
+```

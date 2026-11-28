@@ -109,6 +109,7 @@ const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-40
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
 - `enabledComponents(entity)`: gives the enabled components of an enabled entity, in their order.
+- `fieldName(label)`, `propNames(definition, reserved?)`, `newPropMap(definition, reserved?)`, `mappedProps(props, definition, reserved?)`, `isPropName(name)`, and the type `PropMap`: the label rule of the prop names of a sidecar. The names of a prop map come from the labels of the fields: `fieldName` joins the words of a label in camel case. `reserved` is a list of names that no field can use (default: none). A renderer and the scripts use this rule.
 - `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
 
 ## Migration of a model folder of the earlier form

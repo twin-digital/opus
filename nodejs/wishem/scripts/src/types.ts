@@ -1,0 +1,88 @@
+import type { Id, PropMap } from '@thrashplay/wishem-core'
+
+export const SCRIPT_EVENTS = ['time/advance', 'start', 'enable', 'disable', 'changed'] as const
+export type ScriptEventType = (typeof SCRIPT_EVENTS)[number]
+
+export type ScriptEvent =
+  | { readonly type: 'time/advance'; readonly ms: number; readonly ticks: number; readonly now: number }
+  | { readonly type: 'start' | 'enable' | 'disable' }
+  | { readonly type: 'changed'; readonly props: readonly string[] }
+
+export type PropValue = string | number | boolean | readonly string[] | undefined
+
+export interface ScriptSelf {
+  readonly component: Id
+  readonly entity: Id
+  readonly componentType: Id
+}
+
+export interface ComponentInfo {
+  readonly id: Id
+  readonly entity: Id
+  readonly componentType: Id
+  readonly enabled: boolean
+  /** No value when the component type has no script. */
+  readonly props: Readonly<Record<string, PropValue>> | undefined
+}
+
+export interface EntityInfo {
+  readonly id: Id
+  readonly enabled: boolean
+  /** In their order. */
+  readonly components: readonly ComponentInfo[]
+}
+
+export interface Lookups {
+  entity(id: Id): EntityInfo | undefined
+  component(id: Id): ComponentInfo | undefined
+  /** In the order of the components. Empty for an entity that does not exist. */
+  components(entity: Id, componentType: Id): readonly ComponentInfo[]
+  /** In the model order. */
+  entitiesWith(componentType: Id): readonly EntityInfo[]
+}
+
+export interface ScriptContext<E extends ScriptEvent = ScriptEvent> extends Lookups {
+  readonly event: E
+  readonly self: ScriptSelf
+  /** From 0 to less than 1. The same values in a replay. */
+  random(): number
+}
+
+export type Handler<P, E extends ScriptEvent = ScriptEvent> = (
+  props: Readonly<P>,
+  context: ScriptContext<E>,
+) => Partial<P> | undefined | void // eslint-disable-line @typescript-eslint/no-invalid-void-type -- a handler can return nothing
+
+export interface Script<P = Record<string, PropValue>> {
+  readonly 'time/advance'?: Handler<P, Extract<ScriptEvent, { type: 'time/advance' }>>
+  readonly start?: Handler<P, { readonly type: 'start' }>
+  readonly enable?: Handler<P, { readonly type: 'enable' }>
+  readonly disable?: Handler<P, { readonly type: 'disable' }>
+  readonly changed?: Handler<P, Extract<ScriptEvent, { type: 'changed' }>>
+}
+
+export interface ScriptSidecar {
+  readonly componentType: Id
+  readonly props: PropMap
+}
+
+/** The input of the check: what a loader or a bundle read. */
+export interface ScriptSource {
+  /** For example `Color`. */
+  readonly name: string
+  readonly sidecar: unknown
+  /** The module namespace of the code file. */
+  readonly code: unknown
+}
+
+export interface LoadedScript {
+  readonly name: string
+  readonly componentType: Id
+  readonly props: PropMap
+  /** Each own key of the default export whose value is a function. */
+  readonly handlers: Readonly<Record<string, Handler<Record<string, PropValue>>>>
+}
+
+export class ScriptError extends Error {
+  override name = 'ScriptError'
+}

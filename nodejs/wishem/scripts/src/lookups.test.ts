@@ -1,0 +1,132 @@
+import type { Model } from '@thrashplay/wishem-core'
+import { describe, expect, it } from 'vitest'
+import { createLookups } from './lookups.js'
+
+const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+const PLAIN = 'ct_00000000-0000-4000-8000-000000000009'
+const COUNT = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+const SHADE = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+const E1 = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
+const E2 = 'e_00000000-0000-4000-8000-000000000002'
+const E3 = 'e_00000000-0000-4000-8000-000000000003'
+const C_COUNT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+
+const model: Model = {
+  definitions: [
+    { id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' }] },
+    { id: COLOR, label: 'Color', fields: [{ id: SHADE, label: 'shade', type: 'string' }] },
+    { id: PLAIN, label: 'Plain', fields: [] },
+  ],
+  entities: [
+    {
+      id: E1,
+      enabled: true,
+      components: [
+        { id: C_COUNT, type: COUNTER, enabled: true, fields: { [COUNT]: 4 } },
+        { id: 'c_a', type: COLOR, enabled: true, fields: { [SHADE]: '#111111' } },
+        { id: 'c_b', type: COLOR, enabled: false, fields: {} },
+      ],
+    },
+    { id: E2, enabled: false, components: [{ id: 'c_d', type: COUNTER, enabled: true, fields: { [COUNT]: 9 } }] },
+    { id: E3, enabled: true, components: [{ id: 'c_p', type: PLAIN, enabled: true, fields: {} }] },
+  ],
+}
+
+const maps: Record<string, Record<string, string>> = {
+  [COUNTER]: { count: COUNT },
+  [COLOR]: { shade: SHADE },
+}
+const lookups = createLookups(model, (type) => maps[type])
+
+describe('createLookups', () => {
+  it('gives a component with its props through the prop map', () => {
+    expect(lookups.component(C_COUNT)).toEqual({
+      id: C_COUNT,
+      entity: E1,
+      componentType: COUNTER,
+      enabled: true,
+      props: { count: 4 },
+    })
+  })
+
+  it('gives undefined for a prop whose field has no value', () => {
+    const props = lookups.component('c_b')?.props
+    expect(props).toEqual({ shade: undefined })
+    expect(props && 'shade' in props).toBe(true)
+  })
+
+  it('gives props: undefined for a component type with no script', () => {
+    const component = lookups.component('c_p')
+    expect(component).toBeDefined()
+    expect(component?.props).toBeUndefined()
+  })
+
+  it('gives the components of one type in order', () => {
+    expect(lookups.components(E1, COLOR).map((component) => component.id)).toEqual(['c_a', 'c_b'])
+  })
+
+  it('gives an empty list for an entity that does not exist, and for a type the entity does not have', () => {
+    expect(lookups.components('e_missing', COLOR)).toEqual([])
+    expect(lookups.components(E1, PLAIN)).toEqual([])
+  })
+
+  it('gives the entities with a component type in the model order', () => {
+    const entities = lookups.entitiesWith(COUNTER)
+    expect(entities.map((entity) => entity.id)).toEqual([E1, E2])
+    expect(entities[0]).toEqual({
+      id: E1,
+      enabled: true,
+      components: [lookups.component(C_COUNT), lookups.component('c_a'), lookups.component('c_b')],
+    })
+  })
+
+  it('gives an entity with the list of all its components', () => {
+    expect(lookups.entity(E1)?.components.map((component) => component.id)).toEqual([C_COUNT, 'c_a', 'c_b'])
+  })
+
+  it('gives undefined for an ID that does not exist', () => {
+    expect(lookups.entity('e_00000000-0000-4000-8000-000000000000')).toBeUndefined()
+    expect(lookups.component('c_none')).toBeUndefined()
+  })
+
+  it('still gives a disabled entity and a disabled component', () => {
+    expect(lookups.entity(E2)?.enabled).toBe(false)
+    expect(lookups.component('c_d')).toMatchObject({ enabled: true, entity: E2, props: { count: 9 } })
+    expect(lookups.component('c_b')?.enabled).toBe(false)
+  })
+
+  it('gives no entity for a type that no entity has', () => {
+    expect(lookups.entitiesWith('ct_none')).toEqual([])
+  })
+
+  it('freezes each result', () => {
+    const component = lookups.component(C_COUNT)
+    const entity = lookups.entity(E1)
+    expect(Object.isFrozen(component)).toBe(true)
+    expect(Object.isFrozen(component?.props)).toBe(true)
+    expect(Object.isFrozen(entity)).toBe(true)
+    expect(Object.isFrozen(entity?.components)).toBe(true)
+    expect(Object.isFrozen(lookups.components(E1, COLOR))).toBe(true)
+    expect(Object.isFrozen(lookups.entitiesWith(COUNTER))).toBe(true)
+  })
+
+  it('does not change the model when it freezes a result', () => {
+    expect(Object.isFrozen(model.entities[0])).toBe(false)
+    expect(Object.isFrozen(model.entities[0].components)).toBe(false)
+  })
+
+  it('freezes a copy of a reference list', () => {
+    const list = ['e_x', 'e_y']
+    const refs: Model = {
+      definitions: [{ id: COLOR, label: 'Color', fields: [{ id: SHADE, label: 'shade', type: 'reference-list' }] }],
+      entities: [
+        { id: E1, enabled: true, components: [{ id: 'c_r', type: COLOR, enabled: true, fields: { [SHADE]: list } }] },
+      ],
+    }
+    const value = createLookups(refs, () => ({ shade: SHADE })).component('c_r')?.props?.shade
+    expect(value).toEqual(['e_x', 'e_y'])
+    expect(Object.isFrozen(value)).toBe(true)
+    expect(Object.isFrozen(list)).toBe(false)
+  })
+})

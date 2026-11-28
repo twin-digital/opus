@@ -578,7 +578,7 @@ const legend = (c, item) => {
 const BAND = { x: 24, w: 992, top: 64, pad: 14, spacing: 14 }
 const GRID = { columns: 3, left: 124, cardW: 176, gutter: 112 }
 const ROUTE = {
-  portGap: 13,
+  portGap: 12,
   stagger: 4,
   trackGap: 12,
   trackClear: 6,
@@ -1721,7 +1721,7 @@ const entitiesModelFolder = {
 // The layers, from the lowest to the highest. A runtime dependency goes to the same layer or a lower layer.
 const packageLayers = [
   { name: 'Hub', packages: ['hub'] },
-  { name: 'Model and subsystems', packages: ['core', 'clock', 'update'] },
+  { name: 'Model and subsystems', packages: ['core', 'clock', 'scripts', 'update'] },
   {
     name: 'Hosts, renderers, and products',
     packages: [
