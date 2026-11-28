@@ -11,10 +11,9 @@ import {
   BLUE,
   cleanup,
   extract,
-  GREEN,
+  EDIT_COLOR,
   openClient,
   RED,
-  sleep,
   start,
   tempFolder,
   waitFor,
@@ -148,7 +147,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     }
     for (const { fields } of state.entities[0].components) {
       if (COLOR_ID in fields) {
-        fields[COLOR_ID] = GREEN
+        fields[COLOR_ID] = EDIT_COLOR
       }
     }
     await writeFile(statePath, JSON.stringify(state))
@@ -164,12 +163,13 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     clients.push(editedClient)
     assert.deepEqual(
       { color: editedClient.picture().color, count: editedClient.picture().count },
-      { color: GREEN, count: 0 },
+      { color: EDIT_COLOR, count: 0 },
     )
-    await sleep(2000)
+    // The input is ordered after each tick that the product made before it: one tick in total means no tick ran alone.
+    assert.equal(await editedClient.advance(500), true)
     assert.deepEqual(
-      { color: editedClient.picture().color, count: editedClient.picture().count, ticks: editedClient.picture().ticks },
-      { color: GREEN, count: 0, ticks: 0 },
+      { count: editedClient.picture().count, ticks: editedClient.picture().ticks },
+      { count: 1, ticks: 1 },
     )
     editedClient.close()
     clients.length = 0
