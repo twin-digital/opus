@@ -102,7 +102,8 @@ test('text that is not valid JSON keeps the title, and a correct file shows the 
 test('two labels that give one name give one warning, and the app bar stays', async ({ page }) => {
   const warnings: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'warning') {
+    // Counts only the warnings of the sidecar of the test, so that the other view files of the folder change no result.
+    if (message.type() === 'warning' && message.text().includes('AppBar.view.json')) {
       warnings.push(message.text())
     }
   })
