@@ -74,30 +74,39 @@ The sample product release SHALL be a GitHub prerelease with the tag `wishem-sam
 
 ### Requirement: Each file is checked before a release
 
-Before a release is published, the release job SHALL install the workbench archive with npm in a new folder outside the checkout and run `wishem`, and SHALL extract the product build in a new folder and run `node run.mjs --port 0` until it prints the address of the page. When a check fails, the job SHALL publish no release of that version, print the reason, and end with exit code 1.
+Before a release is published, the release workflow SHALL install the workbench archive with npm in a new folder outside the checkout and run `wishem`, and SHALL extract the product build in a new folder and run `node run.mjs --port 0` until it prints the address of the page. When a check fails, the workflow SHALL publish no release of that version, print the reason, and end with exit code 1.
 
 #### Scenario: The workbench archive does not install
 
 - **WHEN** `npm install` of the workbench archive fails in the check
-- **THEN** the job prints `wishem-release: the check of wishem-workbench-v<version> failed: <reason>`, publishes no release, and ends with exit code 1
+- **THEN** `make` prints `wishem-release: the check of wishem-workbench-v<version> failed: <reason>`, no release is published, and `make` ends with exit code 1
 
 #### Scenario: The product build does not start
 
 - **WHEN** `node run.mjs --port 0` of the extracted product build ends before it prints the address of the page
-- **THEN** the job prints the check line with the tag `wishem-sample-product-v<version>` and the reason, publishes no release, and ends with exit code 1
+- **THEN** `make` prints the check line with the tag `wishem-sample-product-v<version>` and the reason, no release is published, and `make` ends with exit code 1
+
+### Requirement: A stopped make leaves nothing
+
+When `make` gets `SIGINT` or `SIGTERM`, it SHALL stop each process that it started, remove the staging folder, print `wishem-release: stopped`, and end with exit code 1.
+
+#### Scenario: A signal during the check of the product build
+
+- **WHEN** `make` gets `SIGINT` or `SIGTERM` while `node run.mjs` of the check runs
+- **THEN** `make` prints `wishem-release: stopped`, ends with exit code 1, leaves no staging folder, and no process of the process group of `run.mjs` stays
 
 ### Requirement: A release needs each Wishem package to be private
 
-The release job SHALL refuse to make a release when a `package.json` in `nodejs/wishem/` does not have `"private": true`. It SHALL print the name of the package, make no file, and end with exit code 1.
+The release workflow SHALL refuse to make a release when a `nodejs/wishem/*/package.json` (a workspace package of the folder) does not have `"private": true`. It SHALL print the name of the package, make no file, and end with exit code 1.
 
 #### Scenario: A package that is not private
 
 - **WHEN** `package.json` of `@thrashplay/wishem-hub` has `"private": false`
-- **THEN** the job prints `wishem-release: @thrashplay/wishem-hub is not private. A release needs each Wishem package to be private.`, makes no file, and ends with exit code 1
+- **THEN** `make` prints `wishem-release: @thrashplay/wishem-hub is not private. A release needs each Wishem package to be private.`, makes no file, and ends with exit code 1
 
 ### Requirement: An existing release does not change
 
-The release job SHALL not change a tag or a release that exists. When the tag of a release exists, the job SHALL print a line that names the tag, make no file and no release for it, and continue with the other releases. A second run of the same publish SHALL make no change.
+The release workflow SHALL not change a tag or a release that exists. When the tag of a release exists, the workflow SHALL print a line that names the tag, make no file and no release for it, and continue with the other releases. A second run of the same publish SHALL make no change.
 
 #### Scenario: A release by hand exists
 
@@ -106,37 +115,65 @@ The release job SHALL not change a tag or a release that exists. When the tag of
 
 #### Scenario: A second run
 
-- **WHEN** a person runs the failed or finished release job again for the same CI run
-- **THEN** each release that the first run published does not change, and the job makes only each release that the first run did not publish
+- **WHEN** a person runs the failed or finished release workflow again for the same CI run
+- **THEN** each release that the first run published does not change, and the workflow makes only each release that the first run did not publish
 
 ### Requirement: A release is complete or it is not published
 
-The release job SHALL make each release as a draft, upload each file, and make sure that the draft holds each file with its size, before it makes the draft a prerelease. When a step fails, the job SHALL delete the draft, print the reason, and end with exit code 1. No published release SHALL have a missing file.
+The release workflow SHALL make each release as a draft, upload each file, and make sure that the draft holds each file with its size, before it makes the draft a prerelease. When a step fails, the workflow SHALL delete the draft, print the reason, and end with exit code 1. No published release SHALL have a missing file.
 
 #### Scenario: An upload fails
 
 - **WHEN** the upload of `wishem-workbench-0.2.0.tgz` fails
-- **THEN** the job deletes the draft, no release `wishem-workbench-v0.2.0` is published, and the job ends with exit code 1
+- **THEN** `publish` deletes the draft, no release `wishem-workbench-v0.2.0` is published, and `publish` ends with exit code 1
 
 #### Scenario: A draft of an earlier run
 
 - **WHEN** a draft with the tag name `wishem-workbench-v0.2.0` stays from an earlier run that was stopped
-- **THEN** the job deletes that draft before it makes a new draft
+- **THEN** `publish` deletes that draft before it makes a new draft
 
-### Requirement: Only the publish step can write to the repository
+#### Scenario: A file differs from SHA256SUMS
 
-The release workflow SHALL run only as a part of the CI run of a push to `main`, after the checks of that run pass. No step that builds, makes, or checks the files SHALL have a token in its environment. Only the environment of the step that publishes SHALL hold a token with `contents: write`.
+- **WHEN** a file of a release folder does not agree with the `SHA256SUMS` of the folder
+- **THEN** `publish` names the file, makes no request to GitHub for that release, and ends with exit code 1
+
+### Requirement: Only the publish job can write to the repository
+
+The release workflow SHALL run only as a part of the CI run of a push to `main`, after the checks of that run pass. Only the publish job SHALL have `contents: write`. The jobs that build, make, and check the files SHALL have `contents: read`. No third-party install script other than those that `allowBuilds` of `pnpm-workspace.yaml` names SHALL run in the publish job.
 
 #### Scenario: The permissions of the workflow
 
 - **WHEN** a person reads `.github/workflows/wishem-release.yaml`
-- **THEN** its only trigger is `workflow_call`, the plan job has `contents: read`, each checkout has `persist-credentials: false`, and `GH_TOKEN` with write permission is only in the environment of the publish step
+- **THEN** its only trigger is `workflow_call`, the jobs `plan` and `make` have `contents: read`, only the job `publish` has `contents: write`, each checkout has `persist-credentials: false`, and an `env:` value that holds `github.token` or `secrets.` is only in the plan step and in the publish step
+
+### Requirement: The publish job publishes only the releases of the plan
+
+The publish job SHALL start from a new checkout, get the release folders as an artifact, and publish only the releases of the output `releases` of the plan job.
+
+#### Scenario: A release folder that is not in the plan
+
+- **WHEN** the artifact holds a release folder whose tag is not in the output `releases` of the plan job
+- **THEN** `publish` names the tag, makes no request to GitHub, and ends with exit code 1
+
+### Requirement: A release goes to the repository of its folder
+
+`make` SHALL write the repository (`<owner>/<name>`) into `release.json`. `publish` SHALL make each release in that repository, and SHALL name that repository in each `gh` call. `publish` SHALL refuse a release folder when `GH_REPO` is set and is not the repository of `release.json`, or when `GITHUB_SHA` is set and is not the commit of `release.json`.
+
+#### Scenario: A release folder for a fork
+
+- **WHEN** `make --repo someone/opus` wrote the folder, and a person runs `publish` with `GH_REPO=twin-digital/opus`
+- **THEN** `publish` prints `wishem-release: GH_REPO is twin-digital/opus, but <tag> is for someone/opus`, makes no request to GitHub, and ends with exit code 2
+
+#### Scenario: Each gh call names the repository
+
+- **WHEN** `publish` runs for a folder whose `release.json` has the repository `twin-digital/opus`
+- **THEN** each `gh release` call has `-R twin-digital/opus`, and each `gh api` call has a path that starts with `repos/twin-digital/opus/`
 
 ### Requirement: The release by hand stays possible
 
-The README of `@thrashplay/wishem-release` SHALL give the commands that make a release by hand, with the same command and the same result as the CI job. The command SHALL take `--dry-run`, which prints each `gh` command and changes nothing on GitHub.
+The README of `@thrashplay/wishem-release` SHALL give the commands that make a release by hand, with the same command and the same result as the CI workflow. The command SHALL take `--dry-run`, which prints each `gh` command and changes nothing on GitHub.
 
 #### Scenario: A dry run
 
 - **WHEN** a person runs `wishem-release publish --from <dir> --dry-run` after `make`
-- **THEN** the command prints the `gh release create` command with `--draft`, `--prerelease`, `--target <commit>`, and the title, prints the `gh release edit` command with `--draft=false`, makes no request that changes GitHub, and ends with exit code 0
+- **THEN** the command prints the `gh release create` command with `-R <repo>`, `--draft`, `--prerelease`, `--target <commit>`, and the title, prints the `gh api --method PATCH` command with `draft=false`, makes no request that changes GitHub, and ends with exit code 0

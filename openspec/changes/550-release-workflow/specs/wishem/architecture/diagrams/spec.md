@@ -28,8 +28,8 @@ The architecture document SHALL hold a C4 system context diagram of Wishem, in `
 
 #### Scenario: CI makes the releases
 
-- **WHEN** a change makes the release job of Wishem make the prereleases of the workbench and of the sample product on GitHub releases
-- **THEN** the system context diagram shows a relationship from Wishem to "GitHub releases" with the label "Makes the prereleases [GitHub API, HTTPS]", and the card of "GitHub releases" says that it holds the workbench archive and the product builds
+- **WHEN** a change makes the release workflow of Wishem make the prereleases of the workbench and of the sample product on GitHub releases, and the install check of the workflow gets the third-party packages from the npm registry
+- **THEN** the system context diagram shows a relationship from Wishem to "GitHub releases" with the label "Makes the prereleases [GitHub API, HTTPS]", a relationship from Wishem to "npm registry" with the label "Gets the third-party packages [npm, HTTPS]", and the card of "GitHub releases" says that it holds the workbench archive and the product builds
 
 ### Requirement: The container diagram of the runtime units
 
@@ -130,7 +130,7 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 - **WHEN** the designer runs `wishem workbench` or `wishem new` of an installed workbench
 - **THEN** the row of the workbench process in the table names `workbench-archive` (`wishem workbench`), and the row of the Wishem command process names `workbench-archive` (`wishem new`) and says that `wishem new` writes the model folder and the product model folder of a new project
 
-#### Scenario: The release job makes the releases
+#### Scenario: The release workflow makes the releases
 
-- **WHEN** the release job of `@thrashplay/wishem-release` runs in GitHub Actions, writes the workbench archive and the product build of the sample product, and publishes them
-- **THEN** the container diagram shows the release job as a Node.js container in GitHub Actions, a relationship from it to the workbench archive and to the product build with the label "Writes [file system]", a relationship from it to the Godot export with the label "Starts [Docker]", "GitHub releases" as an external system with a relationship from the release job with the label "Makes the prereleases [GitHub API, HTTPS]", the row of the release job in the table names the packages `workbench-archive` and `product-build`, and the row of the archive writer says that the lead agent runs it only for a release by hand
+- **WHEN** the release workflow of `@thrashplay/wishem-release` runs in GitHub Actions as the jobs `plan`, `make`, and `publish`, writes the workbench archive and the product build of the sample product, checks them, and publishes them
+- **THEN** the container diagram shows the release workflow as one Node.js container in GitHub Actions, a relationship from it to the workbench archive and to the product build with the label "Writes [file system]", a relationship from it to the Godot export with the label "Starts [Docker]", "npm registry" as an external system with a relationship from the release workflow with the label "Gets the third-party packages [npm, HTTPS]", "GitHub releases" as an external system with a relationship from the release workflow with the label "Makes the prereleases [GitHub API, HTTPS]", the row of the release workflow in the table names the jobs and the packages `workbench-archive` and `product-build`, and the row of the archive writer says that the lead agent runs it only for a release by hand

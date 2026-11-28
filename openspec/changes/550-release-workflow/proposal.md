@@ -24,11 +24,12 @@ After the permission of the owner, the implementation of this plan makes these c
 
 - A new private package `@thrashplay/wishem-release` (`nodejs/wishem/release`) with the command `wishem-release`. The command has three subcommands:
   - `plan` reads the packages that the publish of changesets released. It gives the Wishem releases to make, and it skips each release whose tag exists.
-  - `make` writes the files and the notes of each release. It also checks each file: it installs the workbench archive with npm and runs `wishem`, and it extracts the product build and runs `node run.mjs`. It refuses a release when a Wishem package is not private.
-  - `publish` makes each release as a draft, uploads the files, makes sure that each file is on the draft, and then makes the draft a prerelease. It never changes a release that exists.
+  - `make` writes the files and the notes of each release. It also checks each file: it installs the workbench archive with npm and runs `wishem`, and it extracts the product build and runs `node run.mjs`. It refuses a release when a Wishem package is not private. It writes the repository of each release into the release folder.
+  - `publish` checks each file against `SHA256SUMS`, makes each release as a draft in the repository of the release folder, uploads the files, makes sure that each file is on the draft, and then makes the draft a prerelease. It never changes a release that exists.
 - Two releases for each Wishem version, as the releases by hand: the workbench (`wishem-workbench-v<version>`, file `wishem-workbench-<version>.tgz`) and the sample product (`wishem-sample-product-v<version>`, file `sample-product.tar.gz` with the page and the Godot pack). Each release also has `SHA256SUMS`.
-- A new reusable workflow `.github/workflows/wishem-release.yaml`. The publish workflow calls it after a publish of changesets on `main`. Only the step that publishes holds the token that can write.
+- A new reusable workflow `.github/workflows/wishem-release.yaml` with the jobs `plan`, `make`, and `publish`. The publish workflow calls it after a publish of changesets on `main`. The `make` job builds and checks the files with a read token and gives them to the `publish` job as an artifact. Only the `publish` job has `contents: write`, and it runs no install of the archive and no Docker.
 - One version for all Wishem packages: a `fixed` group of `@thrashplay/wishem-*` in `.changeset/config.json`. A changeset of any Wishem package then makes a new Wishem version.
+- The turbo inputs of the tests of `release` in the Wishem entries of `turbo.json`.
 - The documents: the release steps in the READMEs of `workbench-archive` and `product-build`, the release line of `docs/autonomous-flow.md`, "Install a new version" in `docs/designer-guide.md`, the architecture document, and a section in `docs/CICD.md`.
 
 The choices that are for the owner (the trigger, the version, the tag form, and the releases) are in `design.md`, with a recommendation and the alternatives. The plan follows each recommendation.
@@ -41,11 +42,13 @@ The choices that are for the owner (the trigger, the version, the tag form, and 
 
 ### Modified Capabilities
 
-- `wishem/architecture/diagrams`: the system context diagram shows that Wishem makes the prereleases on GitHub releases. The container diagram shows the release job.
+- `wishem/architecture/diagrams`: the system context diagram shows that Wishem makes the prereleases on GitHub releases. The container diagram shows the release workflow and its relationship to the npm registry.
 
 ## Impact
 
 - New package `nodejs/wishem/release` (private), with dependencies on `workbench-archive`, `product-build`, `sample-product`, and `renderer-godot`. It goes into the layer "Checks and releases" of the package dependency view. `docs-check` gets it as a development dependency.
 - Files outside `nodejs/wishem/` that need the permission of the owner: `.github/workflows/wishem-release.yaml` (new), `.github/workflows/publish.yaml` (one new job), `.changeset/config.json` (the `fixed` group), and `docs/CICD.md` (a new section).
+- `turbo.json`: new Wishem entries `@thrashplay/wishem-release#test` and `@thrashplay/wishem-release#test:ui`. The owner permits changes to the Wishem entries.
+- A pull request that changes `release`, `workbench-archive`, `product-build`, `sample-product`, or `renderer-godot` runs `test:ui` of `release` in the job `ui-tests`: one more Godot export and one npm install of the archive.
 - Each release of Wishem after the merge is a prerelease that CI makes. The lead agent makes a release by hand only when the workflow fails.
-- When the Version Packages pull request merges, the CI run of `main` takes longer: the release job builds the Godot pack in Docker and installs the archive with npm.
+- When the Version Packages pull request merges, the CI run of `main` takes longer: the `make` job builds the Godot pack in Docker and installs the archive with npm.
