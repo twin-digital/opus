@@ -30,7 +30,11 @@ const markup = (color: FieldValue | undefined) => {
 describe('the ClearColor view', () => {
   it('has a sidecar of the kind react with the component type Color of the sample product', () => {
     expect(definition.label).toBe('Color')
-    expect(sidecar).toEqual({ kind: REACT_KIND, componentType: 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512' })
+    expect(sidecar).toEqual({
+      kind: REACT_KIND,
+      componentType: 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512',
+      props: { color: 'fld_694d6cb2-97e8-444e-961e-aa76744837fb' },
+    })
     expect(sidecar?.componentType).toBe(definition.id)
   })
 

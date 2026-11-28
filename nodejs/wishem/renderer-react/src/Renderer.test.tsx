@@ -13,6 +13,7 @@ import { act, StrictMode, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectViews, type ViewProps } from './collect-views.js'
+import type { PropMap } from './sidecar.js'
 import { Renderer, type PortReader } from './Renderer.js'
 import type { InputPort, ViewTools } from './view-tools.js'
 
@@ -93,15 +94,24 @@ const viewA = ({ title }: ViewProps) => (
 interface ViewSource {
   name: string
   componentType: string
+  /** With no value, the map of the component type in `DEFAULT_PROPS`. */
+  props?: PropMap
   view: (props: ViewProps) => unknown
+}
+
+const DEFAULT_PROPS: Partial<Record<string, PropMap>> = {
+  [CT_A]: { title: FLD_TITLE },
+  [CT_B]: { other: FLD_OTHER },
+  'ct_dddddddd-0000-4000-8000-000000000004': { first: 'fld_dddddddd-0000-4000-8000-000000000015' },
+  'ct_eeeeeeee-0000-4000-8000-000000000005': { cards: 'fld_eeeeeeee-0000-4000-8000-000000000016' },
 }
 
 const tableOf = (...sources: ViewSource[]) =>
   collectViews(
     Object.fromEntries(
-      sources.map(({ name, componentType }) => [
+      sources.map(({ name, componentType, props }) => [
         `./views/${name}.view.json`,
-        { default: { kind: 'react', componentType } },
+        { default: { kind: 'react', componentType, props: props ?? DEFAULT_PROPS[componentType] ?? {} } },
       ]),
     ),
     Object.fromEntries(sources.map(({ name, view }) => [`./views/${name}.tsx`, { default: view }])),
@@ -386,7 +396,7 @@ describe('Renderer', () => {
       expect(wrappers()).toHaveLength(2)
     })
 
-    it('gives the value under the new name when the label of a field changes while the page is open', async () => {
+    it('keeps the prop title when the label of the field changes to heading and then to ???', async () => {
       const { input, output } = startWorld(baseModel('One'))
       const keys: string[][] = []
       draw(
@@ -395,27 +405,34 @@ describe('Renderer', () => {
           ...sourceA,
           view: (props) => {
             keys.push(Object.keys(props))
-            return <span>{`heading:${text(props.heading)}`}</span>
+            return <span>{`title:${text(props.title)}|heading:${text(props.heading)}`}</span>
           },
         }),
       )
-      expect(wrappers()[0]?.textContent).toBe('heading:undefined')
+      expect(wrappers()[0]?.textContent).toBe('title:One|heading:undefined')
 
-      const model = baseModel('One')
-      await act(async () => {
-        await input.submit(
-          inputs.replaceModel({
-            ...model,
-            definitions: [
-              { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: 'heading', type: 'string' }] },
-              model.definitions[1],
-            ],
-          }),
-        )
-      })
+      const relabel = async (label: string) => {
+        const model = baseModel('One')
+        await act(async () => {
+          await input.submit(
+            inputs.replaceModel({
+              ...model,
+              definitions: [
+                { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label, type: 'string' }] },
+                model.definitions[1],
+              ],
+            }),
+          )
+        })
+      }
 
-      expect(wrappers()[0]?.textContent).toBe('heading:One')
-      expect(keys.at(-1)).toEqual(['heading', 'wishem'])
+      await relabel('heading')
+      expect(wrappers()[0]?.textContent).toBe('title:One|heading:undefined')
+      expect(keys.at(-1)).toEqual(['title', 'wishem'])
+
+      await relabel('???')
+      expect(wrappers()[0]?.textContent).toBe('title:One|heading:undefined')
+      expect(keys.at(-1)).toEqual(['title', 'wishem'])
     })
   })
 
@@ -445,7 +462,7 @@ describe('Renderer', () => {
       expect(wrappers()[0]?.textContent).toBe('none')
     })
 
-    it('gives a view one prop for each field of the definition, with the names of propNames', () => {
+    it('gives a view one prop for each name of the map, in the order of the map, and no prop for a field that the map does not name', () => {
       const received: ViewProps[] = []
       const model: Model = {
         definitions: [
@@ -455,16 +472,18 @@ describe('Renderer', () => {
             fields: [
               { id: FLD_TITLE, label: 'Max health', type: 'string' },
               { id: FLD_OTHER, label: 'other', type: 'string' },
+              { id: FLD_MAX_A, label: 'unnamed', type: 'string' },
             ],
           },
         ],
-        entities: [{ id: E1, components: { [CT_A]: { [FLD_TITLE]: '12' } } }],
+        entities: [{ id: E1, components: { [CT_A]: { [FLD_TITLE]: '12', [FLD_MAX_A]: 'x' } } }],
       }
 
       draw(
         startWorld(model).output,
         tableOf({
           ...sourceA,
+          props: { zed: FLD_OTHER, health: FLD_TITLE },
           view: (props) => {
             received.push(props)
             return null
@@ -472,8 +491,48 @@ describe('Renderer', () => {
         }),
       )
 
-      expect(received[0]).toEqual({ maxHealth: '12', other: undefined, wishem: expect.anything() })
-      expect(Object.keys(received[0] ?? {})).toEqual(['maxHealth', 'other', 'wishem'])
+      expect(received[0]).toEqual({ health: '12', zed: undefined, wishem: expect.anything() })
+      expect(Object.keys(received[0] ?? {})).toEqual(['zed', 'health', 'wishem'])
+    })
+
+    it('gives two props the value of one field', () => {
+      const received: ViewProps[] = []
+      draw(
+        startWorld(baseModel('One')).output,
+        tableOf({
+          ...sourceA,
+          props: { title: FLD_TITLE, heading: FLD_TITLE },
+          view: (props) => {
+            received.push(props)
+            return null
+          },
+        }),
+      )
+
+      expect(received[0]).toMatchObject({ title: 'One', heading: 'One' })
+    })
+
+    it('gives the prop with no value, and warns, for a name whose field the definition does not have', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const received: ViewProps[] = []
+      const GHOST = 'fld_aaaaaaaa-0000-4000-8000-0000000000ff'
+      draw(
+        startWorld(baseModel('One')).output,
+        tableOf({
+          ...sourceA,
+          props: { title: FLD_TITLE, subtitle: GHOST },
+          view: (props) => {
+            received.push(props)
+            return null
+          },
+        }),
+      )
+
+      expect(received[0]).toHaveProperty('subtitle', undefined)
+      expect(Object.keys(received[0] ?? {})).toEqual(['title', 'subtitle', 'wishem'])
+      expect(warn).toHaveBeenCalledWith(
+        `wishem: the sidecar A.view.json: the prop "subtitle" names the field ${GHOST}, which the component type ${CT_A} does not have. The prop has no value.`,
+      )
     })
 
     it('mounts the function of the view as a React component', async () => {
@@ -541,7 +600,7 @@ describe('Renderer', () => {
   })
 
   describe('warnings', () => {
-    it('writes one warning with the two field IDs for two labels that give the same name, and keeps drawing', () => {
+    it('writes no warning for two labels that give the same name, and gives the prop of the map', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
       const model: Model = {
         definitions: [
@@ -559,14 +618,15 @@ describe('Renderer', () => {
 
       draw(
         startWorld(model).output,
-        tableOf({ ...sourceA, view: ({ maxHealth }) => <span>{`max:${text(maxHealth)}`}</span> }),
+        tableOf({
+          ...sourceA,
+          props: { maxHealth: FLD_MAX_A },
+          view: ({ maxHealth }) => <span>{`max:${text(maxHealth)}`}</span>,
+        }),
       )
 
       expect(wrappers()[0]?.textContent).toBe('max:first')
-      expect(warn).toHaveBeenCalledTimes(1)
-      expect(String(warn.mock.calls[0]?.[0])).toContain('A.view.json')
-      expect(String(warn.mock.calls[0]?.[0])).toContain(FLD_MAX_A)
-      expect(String(warn.mock.calls[0]?.[0])).toContain(FLD_MAX_B)
+      expect(warn).not.toHaveBeenCalled()
     })
 
     it('writes the warnings when the set of warnings changes, and not again for the same set', async () => {
@@ -729,6 +789,18 @@ describe('Renderer', () => {
       expect(seen.at(-1)).not.toBe(first)
     })
 
+    it('gives a new wishem after a change of the prop map, and the same wishem for an equal map', () => {
+      const seen: ViewTools[] = []
+      const { input, output } = startWorld(baseModel())
+      const views = tableOf(SEEN_VIEW_SOURCE(seen))
+      render(output, views, input)
+      const first = seen.at(-1)
+      render(output, views, input)
+      expect(seen.at(-1)).toBe(first)
+      render(output, tableOf({ ...SEEN_VIEW_SOURCE(seen), props: { heading: FLD_TITLE } }), input)
+      expect(seen.at(-1)).not.toBe(first)
+    })
+
     it('gives a different wishem to each entity', () => {
       const seen: ViewTools[] = []
       render(startWorld(baseModel()).output, tableOf(SEEN_VIEW_SOURCE(seen)))
@@ -846,22 +918,15 @@ describe('Renderer', () => {
       expect(hub.record()).toHaveLength(1)
     })
 
-    it('gives the view no prop for a field with a reserved name, and warns', () => {
+    it('gives the view no prop for a reserved name of the map, and warns', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
       const seen: ViewProps[] = []
-      const model = baseModel()
-      const reserved: Model = {
-        ...model,
-        definitions: [
-          { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: 'Wishem', type: 'string' }] },
-          model.definitions[1],
-        ],
-      }
       render(
-        startWorld(reserved).output,
+        startWorld(baseModel()).output,
         tableOf({
           name: 'A',
           componentType: CT_A,
+          props: { wishem: FLD_TITLE, key: FLD_TITLE, title: FLD_TITLE },
           view: (props: ViewProps) => {
             seen.push(props)
             return null
@@ -869,37 +934,46 @@ describe('Renderer', () => {
         }),
       )
       expect(typeof seen[0]?.wishem.setField).toBe('function')
-      expect(warn).toHaveBeenCalledTimes(1)
-      expect(String(warn.mock.calls[0]?.[0])).toContain('reserved name "wishem"')
+      expect(Object.keys(seen[0] ?? {})).toEqual(['title', 'wishem'])
+      expect(warn.mock.calls.map((call) => String(call[0]))).toEqual([
+        'wishem: the sidecar A.view.json: the prop map has the reserved name "key". The view does not get that prop.',
+        'wishem: the sidecar A.view.json: the prop map has the reserved name "wishem". The view does not get that prop.',
+      ])
     })
 
-    it('gives the view no prop for a field with an empty name, and warns', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    it('keeps the tools in setField after the label of the field changes to ???', async () => {
+      const { hub, input, output } = startWorld(baseModel('One'))
       const seen: ViewProps[] = []
-      const model = baseModel()
-      const empty: Model = {
-        ...model,
-        definitions: [
-          { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: '???', type: 'string' }] },
-          model.definitions[1],
-        ],
-      }
       render(
-        startWorld(empty).output,
+        output,
         tableOf({
-          name: 'A',
-          componentType: CT_A,
+          ...sourceA,
           view: (props: ViewProps) => {
             seen.push(props)
             return null
           },
         }),
+        input,
       )
-      expect(seen[0]).toBeDefined()
-      expect(Object.keys(seen[0] ?? {})).not.toContain('')
-      expect(typeof seen[0]?.wishem.setField).toBe('function')
-      expect(warn).toHaveBeenCalledTimes(1)
-      expect(String(warn.mock.calls[0]?.[0])).toContain('gives an empty name')
+      const model = baseModel('One')
+      await act(async () => {
+        await input.submit(
+          inputs.replaceModel({
+            ...model,
+            definitions: [
+              { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: '???', type: 'string' }] },
+              model.definitions[1],
+            ],
+          }),
+        )
+      })
+
+      await act(async () => {
+        await seen.at(-1)?.wishem.setField('title', 'Changed')
+      })
+
+      const entity = (hub.read().store as Model).entities.find(({ id }) => id === E2)
+      expect(entity?.components[CT_A]?.[FLD_TITLE]).toBe('Changed')
     })
   })
 

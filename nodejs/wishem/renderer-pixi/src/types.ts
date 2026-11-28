@@ -24,6 +24,8 @@ export interface CollectedView {
   /** For example `ClearColor.view.json`. */
   sidecar: string
   componentType: Id
+  /** The name of each prop, mapped to the ID of a field. */
+  props: Readonly<Record<string, Id>>
   view: PixiView
 }
 

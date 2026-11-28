@@ -211,7 +211,7 @@ await test('the three renderers draw the state of the hub', async () => {
     assert.deepEqual(sampleFields(port.read().store as Model, COLOR_TYPE), {}, 'the Color component has no value')
     await colors(FALLBACK_COLOR, POLL_MS)
 
-    // Step 17: a label that gives an empty name gives the fallback color.
+    // Step 17: a label that gives an empty name does not change the props, so the new color is drawn.
     // A valid label and a color come first, so that the picture is not the fallback color before the step.
     await editModel((model) => {
       sampleFields(model, COLOR_TYPE)[COLOR_FIELD] = '#15803d'
@@ -221,7 +221,7 @@ await test('the three renderers draw the state of the hub', async () => {
       colorField(model).label = '???'
       sampleFields(model, COLOR_TYPE)[COLOR_FIELD] = '#1d4ed8'
     })
-    await colors(FALLBACK_COLOR, POLL_MS)
+    await colors('#1d4ed8', POLL_MS)
   } finally {
     // Step 11: close in this order.
     link?.close()

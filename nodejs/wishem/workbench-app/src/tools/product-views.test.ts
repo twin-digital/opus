@@ -7,7 +7,9 @@ const jsonResponse = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }))
 const answer = (body: unknown, status = 200) => (() => jsonResponse(body, status)) as unknown as Fetch
 
-const sidecar = (componentType: string) => ({ default: { kind: 'react', componentType } })
+const sidecar = (componentType: string) => ({
+  default: { kind: 'react', componentType, props: { color: 'fld_color' } },
+})
 const view = () => ({ default: () => null })
 
 describe('loadProductViews', () => {

@@ -42,7 +42,7 @@ describe('pageConfig', () => {
     await writeFile(join(folder, name), text)
   }
 
-  const react = (type: string) => JSON.stringify({ kind: 'react', componentType: type })
+  const react = (type: string) => JSON.stringify({ kind: 'react', componentType: type, props: {} })
 
   it('resolves the virtual module', async () => {
     const plugin = viewsPlugin(folder)

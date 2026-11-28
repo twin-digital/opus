@@ -59,7 +59,11 @@ const edit = async (outcome: Parameters<typeof stubViewTools<Values>>[0], text: 
 
 describe('the AppBar view', () => {
   it('has a sidecar with the ID of the definition file of the base workbench', () => {
-    expect(sidecar).toEqual({ kind: REACT_KIND, componentType: definition.id })
+    expect(sidecar).toEqual({
+      kind: REACT_KIND,
+      componentType: definition.id,
+      props: { title: 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62' },
+    })
   })
 
   it('is in the table of the views, under the ID of its component type', () => {

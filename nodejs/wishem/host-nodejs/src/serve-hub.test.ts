@@ -208,6 +208,7 @@ describe('serveHub', () => {
       hub.start()
       const response = await fetch(`${server.url}/`)
       expect(response.status).toBe(500)
+      expect(response.headers.get('content-type')).toBe('application/json')
       expect(typeof ((await response.json()) as { error: unknown }).error).toBe('string')
       expect((await welcomeOf(server)).status).toBe('running')
       expect(hub.status).toBe('running')
