@@ -72,17 +72,24 @@ interface StartModule {
 
 const APP_START = '@thrashplay/wishem-workbench-app/scripts/start'
 
+/** True for the error of a missing `start.js` file, not of a missing package that it imports. */
+const isMissingStartFile = (error: unknown) =>
+  (error as NodeJS.ErrnoException).code === 'ERR_MODULE_NOT_FOUND' &&
+  /Cannot find module '[^']*start\.js'/.test((error as Error).message)
+
 /** An installed workbench has `start.js`. A checkout has `start.ts`. */
-const loadStart = async (): Promise<StartModule> => {
+export const loadStartWith = async (load: (specifier: string) => Promise<unknown>): Promise<StartModule> => {
   try {
-    return (await import(`${APP_START}.js`)) as StartModule
+    return (await load(`${APP_START}.js`)) as StartModule
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND') {
+    if (!isMissingStartFile(error)) {
       throw error
     }
-    return (await import(`${APP_START}.ts`)) as StartModule
+    return (await load(`${APP_START}.ts`)) as StartModule
   }
 }
+
+const loadStart = () => loadStartWith((specifier) => import(specifier))
 
 const INSTALL_ROOT = resolve(import.meta.dirname, '..', '..')
 

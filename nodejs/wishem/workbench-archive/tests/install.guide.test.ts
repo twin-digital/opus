@@ -39,7 +39,7 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
 
   const listing = (await run('the listing', 'tar', ['-tzf', archive], WRITE_MS)).lines
   assert.deepEqual(
-    listing.filter((line) => /\.test\.tsx?$/.test(line)),
+    listing.filter((line) => /\.test\.(?:d\.)?[cm]?[jt]sx?(?:\.map)?$/.test(line)),
     [],
   )
   assert.deepEqual(

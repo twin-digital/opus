@@ -51,6 +51,14 @@ const tree = async (root: string, base = ''): Promise<string[]> => {
 }
 
 describe('newProject', () => {
+  it('quotes a path with a space in the cd lines of README.txt', async () => {
+    const target = join(await temp(), 'empty game')
+    await newProject(target)
+    const text = await readFile(join(target, 'README.txt'), 'utf8')
+    expect(text).toContain(`  cd '${target}'\n`)
+    expect(text).not.toContain(`  cd ${target}\n`)
+  })
+
   it('writes the layout with the exact files', async () => {
     const target = join(await temp(), 'my-game')
     const paths = await newProject(target)

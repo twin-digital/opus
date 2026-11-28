@@ -1,5 +1,5 @@
 // The `wishem` command of an installed workbench. Runs when the module loads.
-import { newProject } from './new-project.js'
+import { newProject, quote } from './new-project.js'
 import { nodeVersionProblem } from './node-version.js'
 import { ProjectError } from './project-paths.js'
 import { USAGE } from './usage.js'
@@ -10,8 +10,6 @@ if (problem !== undefined) {
   console.error(problem)
   process.exit(1)
 }
-
-const quote = (path: string) => (/^[\w./@%+=:,-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`)
 
 const runNew = async (args: readonly string[]) => {
   const folder = args.length === 1 ? args[0] : undefined

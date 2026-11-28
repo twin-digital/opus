@@ -5,7 +5,7 @@ import { needsDist } from './packages.js'
 import type { ArchivePackage } from './packages.js'
 
 /** The fields of `package.json` that the copy keeps. The copy has no dependency field and no script. */
-const KEPT_FIELDS = ['name', 'version', 'type', 'exports', 'bin', 'engines'] as const
+const KEPT_FIELDS = ['name', 'version', 'type', 'exports', 'bin', 'engines', 'private', 'license'] as const
 
 /** The files and folders that a package reads at run time, besides `package.json`, `dist/`, and `src/`. */
 const RUNTIME_FILES: Readonly<Record<string, readonly string[]>> = {
@@ -14,7 +14,7 @@ const RUNTIME_FILES: Readonly<Record<string, readonly string[]>> = {
   '@thrashplay/wishem-workbench-app': ['index.html', 'vite.config.ts', 'vite.config.d'],
 }
 
-const TEST_FILE = /\.test\.tsx?$/
+const TEST_FILE = /\.test\.(?:d\.)?[cm]?[jt]sx?(?:\.map)?$/
 
 /** Excludes the test files and the folder `tests/` of a copied folder. */
 const withoutTests = (source: string) => !TEST_FILE.test(source) && basename(source) !== 'tests'

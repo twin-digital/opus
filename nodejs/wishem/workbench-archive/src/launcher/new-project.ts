@@ -4,16 +4,19 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { modelFolder } from '@thrashplay/wishem-workbench'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
 
+/** Quotes a path for a shell. */
+export const quote = (path: string) => (/^[\w./@%+=:,-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`)
+
 const readme = (root: string, name: string) =>
   [
     'This is a Wishem project.',
     '',
     'Start the workbench:',
-    `  cd ${root}`,
+    `  cd ${quote(root)}`,
     '  wishem workbench',
     '',
     'Build the product:',
-    `  cd ${root}`,
+    `  cd ${quote(root)}`,
     `  wishem build --product product/model --product-code ./product/behaviors.mjs --product-views product/views/react --name ${name} --out build/${name}`,
     '',
   ].join('\n')
