@@ -432,11 +432,11 @@ The changesets, one for each distinct change:
 ## Open bugs and issues of the same files or behavior
 
 - **#685** (Bug, closed): `startProductConstruct` did not close the clock port when the start failed. This change does not touch that code path.
-- **#706** (Bug): two start scripts can lose a `SIGTERM` that arrives during the start. The product process uses the form of D10, and a test sends `SIGTERM` before the link line. The two scripts of #706 do not change.
+- **#706** (Bug, closed by #828): two start scripts lost a `SIGTERM` that arrived during the start. The fix is on `main`. The product process uses the form of D10, and a test sends `SIGTERM` before the link line. This change does not touch the two scripts of #706.
 - **#734** (Task): three packages copy the browser server code. The Playwright test of `product-build` needs the browser server too; it gets a fourth copy, and Task 6 adds a comment to #734 that names it.
 - **#765** (Task) and the Godot view `ClearColor`: the Godot view of the sample product is in `renderer-godot/godot/views/`, not in `sample-product/views/godot/`. The build takes any folder, and the tests give `renderer-godot/godot/views`. The move is a follow-up.
 - **#613** (Feature): an input subsystem in the Godot application. Not in this change.
-- **#757** (Bug, closed), **#692** (Bug): the workbench page and the view warnings test. Other files and behavior; no relation.
+- **#757** (Bug, closed), **#692** (Bug, open): the workbench page and the view warnings test. Other files and behavior; no relation.
 
 ## Overlaps
 
