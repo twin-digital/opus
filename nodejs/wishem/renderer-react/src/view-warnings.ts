@@ -1,15 +1,15 @@
 import type { ComponentTypeDefinition, Id, Model } from '@thrashplay/wishem-core'
 import type { ViewTable } from './collect-views.js'
-import { propNames } from './field-names.js'
+import { mappedProps } from './field-names.js'
 import { findHolds } from './hold.js'
 
 export interface ViewWarning {
-  kind: 'component-type-not-defined' | 'same-name' | 'reserved-name' | 'empty-name' | 'reference-cycle'
+  kind: 'component-type-not-defined' | 'field-not-defined' | 'reserved-name' | 'reference-cycle'
   sidecar: string
   componentType: Id
-  /** Set for `same-name`. One field for `reserved-name`, `empty-name`, and `reference-cycle`. */
+  /** One field for `field-not-defined` and `reference-cycle`. */
   fields?: [Id, Id] | [Id]
-  /** Set for `same-name` and `reserved-name`. */
+  /** Set for `field-not-defined` and `reserved-name`. */
   name?: string
   /** Set for `reference-cycle`: the entity that holds, and the entity that it names. */
   entities?: [Id, Id]
@@ -31,20 +31,18 @@ export const viewWarnings = (views: ViewTable, definitions: readonly ComponentTy
   const definitionsById = new Map(definitions.map((definition) => [definition.id, definition]))
   const warnings: ViewWarning[] = []
 
-  for (const { sidecar, componentType } of views.values()) {
+  for (const { sidecar, componentType, props } of views.values()) {
     const definition = definitionsById.get(componentType)
     if (!definition) {
       warnings.push({ kind: 'component-type-not-defined', sidecar, componentType })
       continue
     }
-    for (const problem of propNames(definition).problems) {
-      if (problem.kind === 'same-name') {
-        warnings.push({ kind: 'same-name', sidecar, componentType, name: problem.name, fields: problem.fields })
-      } else if (problem.kind === 'reserved-name') {
-        warnings.push({ kind: 'reserved-name', sidecar, componentType, name: problem.name, fields: [problem.field] })
-      } else if (problem.kind === 'empty-name') {
-        warnings.push({ kind: 'empty-name', sidecar, componentType, fields: [problem.field] })
-      }
+    for (const problem of mappedProps(props, definition).problems) {
+      warnings.push(
+        problem.kind === 'reserved-name' ?
+          { kind: 'reserved-name', sidecar, componentType, name: problem.name }
+        : { kind: 'field-not-defined', sidecar, componentType, name: problem.name, fields: [problem.field] },
+      )
     }
   }
 
@@ -69,12 +67,10 @@ export const describeWarning = (warning: ViewWarning): string => {
   switch (kind) {
     case 'component-type-not-defined':
       return `wishem: the sidecar ${sidecar} names the component type ${componentType}, which no definition has. No view is drawn for it.`
-    case 'same-name':
-      return `wishem: the sidecar ${sidecar}: the fields ${fields?.[0] ?? ''} and ${fields?.[1] ?? ''} of the component type ${componentType} give the same name "${name ?? ''}". The prop has the value of the first field.`
+    case 'field-not-defined':
+      return `wishem: the sidecar ${sidecar}: the prop "${name ?? ''}" names the field ${fields?.[0] ?? ''}, which the component type ${componentType} does not have. The prop has no value.`
     case 'reserved-name':
-      return `wishem: the sidecar ${sidecar}: the label of the field ${fields?.[0] ?? ''} of the component type ${componentType} gives the reserved name "${name ?? ''}". The view does not get the field.`
-    case 'empty-name':
-      return `wishem: the sidecar ${sidecar}: the label of the field ${fields?.[0] ?? ''} of the component type ${componentType} gives an empty name. The view does not get the field.`
+      return `wishem: the sidecar ${sidecar}: the prop map has the reserved name "${name ?? ''}". The view does not get that prop.`
     case 'reference-cycle':
       return `wishem: the sidecar ${sidecar}: the field ${fields?.[0] ?? ''} of the component type ${componentType} of the entity ${entities?.[0] ?? ''} names the entity ${entities?.[1] ?? ''}, which is already on the path of its picture. The view gets no picture for it.`
   }

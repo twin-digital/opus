@@ -31,16 +31,32 @@ The renderer knows no address, no link, no folder, and no workbench. The page, o
 A view has a sidecar, `<name>.view.json`:
 
 ```json
-{ "kind": "react", "componentType": "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34" }
+{
+  "kind": "react",
+  "componentType": "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34",
+  "props": { "title": "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62" }
+}
 ```
 
 This renderer uses the sidecars of the kind `react`. It ignores a sidecar of a different kind. The file `<name>.tsx` next to the sidecar holds the view as its default export.
 
+The entry `props` is the prop map. It maps the name of each prop to the ID of a field of the component type. A name has only ASCII letters and digits, and starts with a letter. Two names can map to one field. The empty map `{}` is correct. `parseSidecar` gives no value for an entry `props` that is not correct.
+
+A sidecar of the kind `react` with no prop map is an error: `collectViews` throws a `ViewCollectionError` that names the sidecar and tells the person to run the generator. No view is drawn. To write the map for a sidecar of a product, run this command from the root of the repository:
+
+```bash
+pnpm --filter @thrashplay/wishem-workbench-app generate --model <model folder> --views <views folder>
+```
+
 ## The names of props
 
-A view gets one prop for each field of the component type. `fieldName` makes the name of the prop from the label of the field. `propNames` gives the props of a definition.
+A view gets one prop for each name of the prop map, in the order of the map. The value is the value of the field that the map gives for that name. A label never gives the name of a prop, and a change of a label does not change the props. A field that the map does not name gives no prop.
 
-These cases are a problem: a label that gives an empty name, a name that starts with a digit, a reserved name, or the same name as another field. The names `wishem` and `key` are reserved (`RESERVED_PROP_NAMES`). A field with an empty name or a reserved name gives no prop. `viewWarnings` reports the same name of two fields, an empty name, and a reserved name: three of the four problems of a name. It also reports a sidecar whose component type has no definition. The generator reports each of the four problems as an error.
+- A name whose field the definition does not have gives the prop with no value, and the warning `field-not-defined`.
+- The names `wishem` and `key` are reserved (`RESERVED_PROP_NAMES`). A reserved name in the map gives no prop, and the warning `reserved-name`.
+- `viewWarnings` also reports a sidecar whose component type has no definition (`component-type-not-defined`).
+
+`mappedProps` gives the names of a map with their fields and the problems of the map. `newPropMap` makes the map of a new sidecar from the labels with `fieldName` and `propNames`: it gives the problems of a label (an empty name, a name that starts with a digit, a reserved name, the same name of two fields).
 
 ## Nested views
 
@@ -60,7 +76,7 @@ A cycle of references draws each entity one time on its path. When a reference o
 
 Each view gets the prop `wishem` with two functions:
 
-- `wishem.setField(name, value)` sends one `store/set-field` input for the field whose prop has that name, in the component of the view. The view states no ID. A name that no field has gives the outcome `invalid`, and sends no input.
+- `wishem.setField(name, value)` sends one `store/set-field` input for the field that the prop map gives for that name, in the component of the view. The view states no ID. A name that the map does not have, a reserved name, and a name whose field the definition does not have give the outcome `invalid`, and send no input.
 - `wishem.submit(input)` sends the input as it is.
 
 Each call gives a promise that never rejects. The promise resolves to an `InputOutcome`:
@@ -70,7 +86,7 @@ Each call gives a promise that never rejects. The promise resolves to an `InputO
 - `reason: 'unknown'`: the link ended before the result. The hub can have accepted the input or not. The renderer does not send the input again.
 - `reason: 'failed'`: the hub failed to apply the input.
 
-`wishem` is the same object while the entity, the definition, and the input port do not change. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
+`wishem` is the same object while the entity, the component type, the definition, the prop map, and the input port do not change. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
 
 ```tsx
 const AppBarView = ({ title, wishem }: Props) => (

@@ -63,7 +63,7 @@ const model: Model = {
 }
 const ColorView: ComponentType<{ color?: string }> = ({ color }) => <p>Color {color}</p>
 const views: ViewTable = new Map([
-  [TYPE, { sidecar: 'Color.view.json', componentType: TYPE, view: ColorView as never }],
+  [TYPE, { sidecar: 'Color.view.json', componentType: TYPE, props: { color: FIELD }, view: ColorView as never }],
 ])
 const withViews: ProductViews = { views }
 const noViews: ProductViews = { views: new Map() }
