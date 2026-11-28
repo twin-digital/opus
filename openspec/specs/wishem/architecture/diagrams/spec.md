@@ -25,6 +25,11 @@ The architecture document SHALL hold a C4 system context diagram of Wishem, in `
 - **WHEN** a change makes a product build that an end user runs with no workbench
 - **THEN** the system context diagram shows the end user as a person, with a relationship to Wishem with the label "Runs a product build and looks at it [terminal, web browser, Godot]"
 
+#### Scenario: A designer installs the workbench
+
+- **WHEN** a change makes the designer install the workbench from an archive on a GitHub release, and npm gets the third-party packages from the npm registry
+- **THEN** the system context diagram shows "GitHub releases" and "npm registry" as external systems, a relationship from the designer to "GitHub releases" with the label "Downloads the workbench archive [npm, HTTPS]", and a relationship from the designer to "npm registry" with the label "Gets the third-party packages [npm, HTTPS]"
+
 ### Requirement: The dynamic diagram of the path of a change
 
 The architecture document SHALL hold a C4 dynamic diagram of the primary path of Wishem, in `nodejs/wishem/docs/architecture/dynamic-change-light.svg` and `dynamic-change-dark.svg`. The primary path is the path from a change to the model to a new picture. The diagram SHALL number each relationship in the order of the flow.
@@ -194,6 +199,16 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 - **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build
 - **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process as a Node.js container with a relationship to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the product process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the product process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
+
+#### Scenario: The archive writer writes the workbench archive
+
+- **WHEN** a person runs the archive writer of `@thrashplay/wishem-workbench-archive`, and the designer installs the archive
+- **THEN** the container diagram shows the archive writer as a Node.js container, the workbench archive as a store of files, a relationship from the archive writer to the workbench archive with the label "Writes [file system]", and a relationship from the designer to the workbench archive with the label "Installs [npm]"
+
+#### Scenario: The designer starts the workbench of a project
+
+- **WHEN** the designer runs `wishem workbench` or `wishem new` of an installed workbench
+- **THEN** the row of the workbench process in the table names `workbench-archive` (`wishem workbench`), and the row of the Wishem command process names `workbench-archive` (`wishem new`) and says that `wishem new` writes the model folder and the product model folder of a new project
 
 ### Requirement: The package dependency view
 
