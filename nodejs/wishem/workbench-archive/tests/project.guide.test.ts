@@ -231,8 +231,9 @@ await test('the project of the installed workbench', async (t) => {
         `wishem: product ${join(project, 'product', 'model')}`,
         `wishem: product code ${join(project, 'product', 'behaviors.mjs')}`,
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
+        'wishem: product: 0 component types, 0 entities',
       ]
-      assert.deepEqual(first.lines.slice(0, 4), expected)
+      assert.deepEqual(first.lines.slice(0, 5), expected)
       assert.match(
         first.lines.find((line) => line.startsWith('wishem: link at ')) ?? '',
         /^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/,

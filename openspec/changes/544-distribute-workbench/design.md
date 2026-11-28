@@ -451,10 +451,9 @@ wishem: model /home/ana/games/my-game/workbench/model
 wishem: product /home/ana/games/my-game/product/model
 wishem: product code /home/ana/games/my-game/product/behaviors.mjs
 wishem: product views /home/ana/games/my-game/product/views/react
-wishem: 1 component type, 1 entity
 wishem: product: 0 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
-wishem: page at http://127.0.0.1:5173/
+wishem: workbench at http://127.0.0.1:5173/
 ^C
 $ echo $?
 0

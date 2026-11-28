@@ -677,6 +677,33 @@ describe('the start script of the workbench', () => {
       }
     })
 
+    it('prints the counts of the product after the product views', async () => {
+      vite.createServer.mockResolvedValue({
+        listen: () => Promise.resolve(),
+        httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
+        close: () => Promise.resolve(),
+      })
+      const lines: string[] = []
+      const workbench = await startWorkbench({
+        model,
+        product: sampleProduct,
+        views,
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: (line) => lines.push(line),
+      })
+      try {
+        expect(lines.slice(0, 3)).toEqual([
+          `wishem: model ${model}`,
+          `wishem: product ${sampleProduct}`,
+          'wishem: product: 2 component types, 1 entity',
+        ])
+      } finally {
+        await workbench.close()
+      }
+    })
+
     it('resolves a relative --product against INIT_CWD', { timeout: 30000 }, async () => {
       const child = spawn(
         'node',

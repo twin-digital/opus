@@ -17,8 +17,8 @@ import {
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import { ModelError, type Model } from '@thrashplay/wishem-core'
-import { startConstruct } from '@thrashplay/wishem-host-nodejs'
-import { formatProblem } from '@thrashplay/wishem-host-nodejs/format'
+import { PRODUCT_ID, startConstruct } from '@thrashplay/wishem-host-nodejs'
+import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
@@ -394,6 +394,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       throw new StartError('the port of the hub is in use')
     }
     throw error
+  }
+
+  if (product !== undefined) {
+    log(`wishem: product: ${describeCounts(construct.hub.read()[PRODUCT_ID] as Model)}`)
   }
 
   let manager: ConstructManager | undefined
