@@ -5,7 +5,7 @@ import { TIME_ID, createTime, startClock, timeInputs, type TimePart } from './in
 
 it('runs the example of the README', async () => {
   const hub = createHub({ subsystems: [createTime()] })
-  const clock = startClock(hub.attach({ id: 'clock', kind: 'input' }))
+  startClock(hub.attach({ id: 'clock', kind: 'input' }))
   const controls = hub.attach({ id: 'controls', kind: 'input' })
   hub.start()
 
@@ -16,5 +16,4 @@ it('runs the example of the README', async () => {
   expect(hub.read()[TIME_ID]).toEqual({ now: 50, ticks: 1, running: true } satisfies TimePart)
 
   hub.stop() // The clock stops.
-  clock.stop()
 })
