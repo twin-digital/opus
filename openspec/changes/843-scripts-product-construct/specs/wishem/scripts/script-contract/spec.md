@@ -172,12 +172,12 @@ A handler SHALL return an object of props or `undefined`. Each name SHALL be a n
 
 ### Requirement: The root entry of the package scripts uses no Node.js API
 
-The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API and SHALL compile with no Node.js types. The entry `node` SHALL hold the loader, and the entry `script-types` SHALL hold the generator. The package SHALL be private.
+The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API. The test `no-node-types.test.ts` SHALL compile the root entry with no Node.js types. The entry `node` SHALL hold the loader, and the entry `script-types` SHALL hold the generator. The package SHALL be private.
 
-#### Scenario: A source file of the root entry imports a Node.js module
+#### Scenario: A source file of the root entry uses a Node.js module or global
 
-- **WHEN** a source file of the root entry imports `node:path`
-- **THEN** the build of the package fails
+- **WHEN** a source file of the root entry imports `node:path` or uses `process`
+- **THEN** the test `no-node-types.test.ts` fails
 
 ### Requirement: The loader loads the scripts of a folder
 

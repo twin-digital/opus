@@ -99,7 +99,7 @@ The change uses the **Proposed** form of #839: `<Name>.ts` and `<Name>.script.js
 
 ### D2. A new private package `scripts` in the layer "Model and subsystems"
 
-`@thrashplay/wishem-scripts` holds the contract and the code that the update subsystem, the loaders, and the generator share: the types, the parse of a sidecar, the check, the lookups, and `random`. The root entry uses no Node.js API, so that a later view (#608) and the workbench page can use the lookups. The entry `node` holds `loadScripts` and `readScriptSources`. The entry `script-types` holds the generator. The package depends only on `core`.
+`@thrashplay/wishem-scripts` holds the contract and the code that the update subsystem, the loaders, and the generator share: the types, the parse of a sidecar, the check, the lookups, and `random`. The root entry uses no Node.js API, so that a later view (#608) and the workbench page can use the lookups. The test `no-node-types.test.ts` guards this rule: it compiles each file that the root entry imports with `"types": []`, and it fails when a file uses a Node.js module or global. The entries `node` and `script-types` load the Node.js types with a reference directive, so the build does not guard the rule. The entry `node` holds `loadScripts` and `readScriptSources`. The entry `script-types` holds the generator. The package depends only on `core`.
 
 - Alternative: the code in `update`. Rejected: the generator and the loader use Node.js, and the page must not import the update subsystem to get the lookups.
 - Alternative: the generator in `renderer-react` beside the generator of the views. Rejected: #839 says "A script does not belong to a renderer".
