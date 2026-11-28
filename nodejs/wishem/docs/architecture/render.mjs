@@ -851,10 +851,19 @@ const cGodotRunner = el(
   { pkg: 'Package: renderer-godot' },
 )
 
+const cGodotExport = el(
+  'container',
+  COLUMN,
+  cGodotRunner.y + CARD_H + 110,
+  'Godot export',
+  '[Container: Godot, Docker]',
+  'Exports the Godot pack of a build.',
+  { pkg: 'Package: renderer-godot' },
+)
 const cBuild = el(
   'store',
   COLUMN,
-  cGodotRunner.y + CARD_H + 110,
+  cGodotExport.y + CARD_H + 110,
   'Product build',
   '[Container: files]',
   'Holds run.mjs, the page, and the model.',
@@ -922,13 +931,14 @@ const LANE_SAMPLE_X = 330
 const LANE_TCP_X = 370
 const BUILD_LANE_X = 345
 const COMMAND_BUILD_X = 770
+const COMMAND_EXPORT_X = 714
 const LEGEND_Y = cEndUser.y + cEndUser.h + 62
 
 const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has sixteen containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build. The end user runs the product process, which reads the product build and serves the product page and the link, and starts the Godot app of a build. The product page and the Godot app of a build connect to the hub over a WebSocket link. The end user looks at the product page and the Godot app of a build.',
+    'Wishem has seventeen containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which reads the product build and serves the product page and the link, and starts the Godot app of a build. The product page and the Godot app of a build connect to the hub over a WebSocket link. The end user looks at the product page and the Godot app of a build.',
   width: WIDTH_PX,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -947,6 +957,7 @@ const containers = {
     cPixiPage,
     cGodotApp,
     cGodotRunner,
+    cGodotExport,
     cBuild,
     cProductPage,
     cProductProcess,
@@ -1038,6 +1049,17 @@ const containers = {
     ),
 
     // The product build, the product process, the product page, and the Godot app of a build
+    rel(
+      'quiet',
+      [
+        right(cCommand, cCommand.y + 104),
+        [COMMAND_EXPORT_X, cCommand.y + 104],
+        [COMMAND_EXPORT_X, cGodotExport.y + 40],
+        right(cGodotExport, cGodotExport.y + 40),
+      ],
+      'Exports the\nGodot pack\n[Docker]',
+      [COMMAND_EXPORT_X, cGodotExport.y - UNIT_GAP / 2],
+    ),
     rel(
       'quiet',
       [

@@ -14,6 +14,8 @@ const START = 'usage: wishem start <folder> [--product <folder>] [--product-code
 const BUILD =
   '       wishem build --product <folder> --out <folder> [--product-code <module>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]'
 const RUN_MS = 90_000
+// A refusal ends in less than 1 s.
+const QUICK_MS = 15_000
 
 interface Result {
   code: number | null
@@ -25,7 +27,7 @@ describe('wishem build (the real command)', () => {
   let root: string
   const groups: number[] = []
 
-  const run = async (args: string[]): Promise<Result> => {
+  const run = async (args: string[], limitMs = RUN_MS): Promise<Result> => {
     const child = spawn(process.execPath, [cli, ...args], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
     if (child.pid !== undefined) {
       groups.push(child.pid)
@@ -38,7 +40,7 @@ describe('wishem build (the real command)', () => {
       const timer = setTimeout(() => {
         killGroup(child.pid)
         resolve(null)
-      }, RUN_MS)
+      }, limitMs)
       child.on('close', (value) => {
         clearTimeout(timer)
         resolve(value)
@@ -123,48 +125,67 @@ describe('wishem build (the real command)', () => {
     RUN_MS + 10_000,
   )
 
-  it('prints the line and the usage and exits with 2 for no renderer', async () => {
-    const out = path.join(root, 'none')
+  it(
+    'prints the line and the usage and exits with 2 for no renderer',
+    async () => {
+      const out = path.join(root, 'none')
 
-    const result = await run(['build', '--product', MODEL, '--out', out])
+      const result = await run(['build', '--product', MODEL, '--out', out], QUICK_MS)
 
-    expect(result.code).toBe(2)
-    expect(result.stderr).toEqual(['wishem: a build needs --product-views or --godot-views', START, BUILD])
-  })
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual(['wishem: a build needs --product-views or --godot-views', START, BUILD])
+    },
+    QUICK_MS + 5_000,
+  )
 
-  it('prints the usage with start and build and exits with 2 for a subcommand that is not known', async () => {
-    const result = await run(['make'])
+  it(
+    'prints the usage with start and build and exits with 2 for a subcommand that is not known',
+    async () => {
+      const result = await run(['make'], QUICK_MS)
 
-    expect(result.code).toBe(2)
-    expect(result.stderr).toEqual([START, BUILD])
-  })
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual([START, BUILD])
+    },
+    QUICK_MS + 5_000,
+  )
 
-  it('exits with 1 and changes no file for an --out that exists', async () => {
-    const out = path.join(root, 'taken')
-    await mkdir(out)
-    await writeFile(path.join(out, 'keep.txt'), 'keep')
+  it(
+    'exits with 1 and changes no file for an --out that exists',
+    async () => {
+      const out = path.join(root, 'taken')
+      await mkdir(out)
+      await writeFile(path.join(out, 'keep.txt'), 'keep')
 
-    const result = await run(['build', '--product', MODEL, '--product-views', VIEWS, '--out', out])
+      const result = await run(['build', '--product', MODEL, '--product-views', VIEWS, '--out', out], QUICK_MS)
 
-    expect(result.code).toBe(1)
-    expect(result.stderr).toEqual([`wishem: ${out} exists`])
-    expect(await readFile(path.join(out, 'keep.txt'), 'utf8')).toBe('keep')
-  })
+      expect(result.code).toBe(1)
+      expect(result.stderr).toEqual([`wishem: ${out} exists`])
+      expect(await readFile(path.join(out, 'keep.txt'), 'utf8')).toBe('keep')
+    },
+    QUICK_MS + 5_000,
+  )
 
-  it('prints the line of the spec for product code that does not exist', async () => {
-    const result = await run([
-      'build',
-      '--product',
-      MODEL,
-      '--product-views',
-      VIEWS,
-      '--product-code',
-      './missing.js',
-      '--out',
-      path.join(root, 'x'),
-    ])
+  it(
+    'prints the line of the spec for product code that does not exist',
+    async () => {
+      const result = await run(
+        [
+          'build',
+          '--product',
+          MODEL,
+          '--product-views',
+          VIEWS,
+          '--product-code',
+          './missing.js',
+          '--out',
+          path.join(root, 'x'),
+        ],
+        QUICK_MS,
+      )
 
-    expect(result.code).toBe(1)
-    expect(result.stderr[0]).toMatch(/^wishem: the product code \.\/missing\.js cannot be loaded: /)
-  })
+      expect(result.code).toBe(1)
+      expect(result.stderr[0]).toMatch(/^wishem: the product code \.\/missing\.js cannot be loaded: /)
+    },
+    QUICK_MS + 5_000,
+  )
 })

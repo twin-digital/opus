@@ -76,5 +76,6 @@ export const pageConfig = (views: string, outDir: string): InlineConfig => ({
     outDir,
     emptyOutDir: true,
     sourcemap: false,
+    modulePreload: { polyfill: false },
   },
 })

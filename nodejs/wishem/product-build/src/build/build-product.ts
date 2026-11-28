@@ -1,10 +1,10 @@
-import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { checkProductCode } from '@thrashplay/wishem-construct-manager/node'
 import { validateModel } from '@thrashplay/wishem-core'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
-import { exportGodotPack } from '@thrashplay/wishem-renderer-godot'
+import { createDockerCli, DOCKER_REQUIRED_MESSAGE, exportGodotPack } from '@thrashplay/wishem-renderer-godot'
 import type { ExportGodotPackOptions } from '@thrashplay/wishem-renderer-godot'
 import { build } from 'vite'
 import type { Rolldown } from 'vite'
@@ -36,6 +36,8 @@ export interface BuildProductOptions {
   log?: ((line: string) => void) | undefined
   /** The export of the Godot pack. Default: `exportGodotPack`. */
   exportPack?: ((options: ExportGodotPackOptions) => Promise<void>) | undefined
+  /** Tells if Docker works. Default: `docker info` when `exportPack` is not set, else always true. */
+  isDockerAvailable?: (() => boolean) | undefined
 }
 
 export interface ProductBuild {
@@ -119,7 +121,19 @@ const moduleIds = (output: Awaited<ReturnType<typeof build>>): string[] => {
   )
 }
 
-/** Writes the product build and its archive. Each check runs before the first file is written. */
+const checkDocker = (options: BuildProductOptions): void => {
+  const available =
+    options.isDockerAvailable ??
+    (options.exportPack === undefined ? () => createDockerCli().run(['info']) !== undefined : () => true)
+  if (!available()) {
+    throw new BuildError('godot', DOCKER_REQUIRED_MESSAGE)
+  }
+}
+
+/**
+ * Writes the product build and its archive. Each check runs before the first file is written.
+ * When a later step fails, it removes the files that this run made.
+ */
 export const buildProduct = async (options: BuildProductOptions): Promise<ProductBuild> => {
   const log = options.log ?? (() => undefined)
   const folder = resolve(options.out)
@@ -135,10 +149,37 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
   }
   if (options.godotViews !== undefined) {
     await checkViews(options.godotViews, false)
+    checkDocker(options)
   }
   log(`wishem: ${counts}`)
 
+  // `checkOutput` made sure that the folder is missing or empty.
+  const hadFolder = await stat(folder).then(
+    () => true,
+    () => false,
+  )
   await mkdir(folder, { recursive: true })
+  try {
+    return await writeBuild(options, folder, archive, log)
+  } catch (error) {
+    await rm(archive, { force: true })
+    if (hadFolder) {
+      for (const name of await readdir(folder)) {
+        await rm(join(folder, name), { recursive: true, force: true })
+      }
+    } else {
+      await rm(folder, { recursive: true, force: true })
+    }
+    throw error
+  }
+}
+
+const writeBuild = async (
+  options: BuildProductOptions,
+  folder: string,
+  archive: string,
+  log: (line: string) => void,
+): Promise<ProductBuild> => {
   let pageModules: string[] = []
   if (options.productViews !== undefined) {
     pageModules = moduleIds(await build(pageConfig(options.productViews, join(folder, 'page'))))

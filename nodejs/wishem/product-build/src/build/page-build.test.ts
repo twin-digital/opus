@@ -46,6 +46,15 @@ describe('the page of the sample views', () => {
     expect(names.filter((name) => name.endsWith('.map') || name.endsWith('.ts') || name.endsWith('.tsx'))).toEqual([])
   })
 
+  it('holds no modulepreload polyfill of Vite', async () => {
+    const scripts = (await files()).filter((name) => name.endsWith('.js'))
+    expect(scripts.length).toBeGreaterThan(0)
+
+    for (const name of scripts) {
+      expect(await readFile(join(root, 'page', name), 'utf8'), name).not.toContain('relList')
+    }
+  })
+
   it('gets status 200 for / and for each file of the page', async () => {
     const base = product.pageUrl ?? ''
     const index = await fetch(base, { signal: AbortSignal.timeout(TEST_MS) })

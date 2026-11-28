@@ -74,5 +74,5 @@ Interfaces: consumes `wishem build` and `run.mjs` as real processes, `createDock
 
 - The finisher writes the five changesets of design.md (Package Impact).
 - Archive the change with `openspec-archive-change`, with the sync of the specs.
-- After the merge, the lead agent builds the sample product on `main` (page and Godot pack), checks that each Wishem package is private, and makes the prerelease `wishem-sample-product-v0.1.0` with `gh release create --prerelease` and the two archives (D11).
+- After the merge, a person builds the sample product on `main` (page and Godot pack), checks that each Wishem package is private, and makes the prerelease `wishem-sample-product-v0.1.0` with `gh release create --prerelease` and the two archives (D11).
 - Create the follow-up issues of design.md ("Follow-up"), and add the comments on #734, #544, and #550.

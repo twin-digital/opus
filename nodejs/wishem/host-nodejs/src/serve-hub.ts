@@ -25,10 +25,7 @@ export interface HubServer {
   close(): Promise<void>
 }
 
-/**
- * Listens on 127.0.0.1 and serves the link of the hub at `/link`. Other requests go to `handleRequest`. Does not start the hub.
- * Rejects with the error of the listen (for example `EADDRINUSE`), and then holds no socket.
- */
+/** Answers status 500, or closes the socket when the response has started. */
 const failRequest = (response: ServerResponse) => {
   if (response.headersSent) {
     response.destroy()
@@ -38,6 +35,10 @@ const failRequest = (response: ServerResponse) => {
   response.end(JSON.stringify({ error: 'Internal server error' }))
 }
 
+/**
+ * Listens on 127.0.0.1 and serves the link of the hub at `/link`. Other requests go to `handleRequest`. Does not start the hub.
+ * Rejects with the error of the listen (for example `EADDRINUSE`), and then holds no socket.
+ */
 export const serveHub = async (hub: Hub, options: ServeHubOptions): Promise<HubServer> => {
   const handle: (request: IncomingMessage, response: ServerResponse) => unknown =
     options.handleRequest ?? respondNotFound

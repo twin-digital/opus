@@ -101,6 +101,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     const processBundle = await readFile(join(root, 'run.mjs'), 'utf8')
     assert.equal(processBundle.includes('hub/src/hub.ts'), true, 'the process bundle holds the hub module')
     assert.equal(pageBundle.includes('hub/src/hub.ts'), false, 'the page bundle holds no hub module')
+    assert.equal(processBundle.includes('is reserved for the hub.'), true, 'the process bundle holds the hub code')
     assert.equal(pageBundle.includes('is reserved for the hub.'), false, 'the page bundle holds no hub code')
 
     // Step 5: a second process on the same port.

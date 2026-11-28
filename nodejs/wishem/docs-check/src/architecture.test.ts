@@ -128,6 +128,11 @@ describe('the container diagram', () => {
     }
   })
 
+  it('shows the Godot export container and the command process that exports', () => {
+    expect(svg).toContain('Godot export')
+    expect(svg).toContain('Exports the')
+  })
+
   it('names the package of each unit', () => {
     const lines = svg.match(/(?:Package|Example): [a-z-]+/g) ?? []
     expect(lines.sort()).toEqual([
@@ -139,6 +144,7 @@ describe('the container diagram', () => {
       'Package: product-build',
       'Package: product-build',
       'Package: product-build',
+      'Package: renderer-godot',
       'Package: renderer-godot',
       'Package: renderer-godot',
       'Package: renderer-godot',

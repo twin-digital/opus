@@ -185,19 +185,23 @@ describe('buildProduct', () => {
     expect(await exists(`${options.out}.tar.gz`)).toBe(false)
   })
 
-  it('refuses product code that cannot be loaded, and writes no file', async () => {
-    const options = base('no-code', {
-      productViews: VIEWS,
-      productCodeUrl: 'file:///does/not/exist.js',
-      productCodeName: './missing.js',
-    })
+  it(
+    'refuses product code that cannot be loaded, and writes no file',
+    async () => {
+      const options = base('no-code', {
+        productViews: VIEWS,
+        productCodeUrl: 'file:///does/not/exist.js',
+        productCodeName: './missing.js',
+      })
 
-    const error = await refused(options)
+      const error = await refused(options)
 
-    expect(error.reason).toBe('product-code')
-    expect(error.lines[0]).toMatch(/^wishem: the product code \.\/missing\.js cannot be loaded: /)
-    expect(await exists(options.out)).toBe(false)
-  })
+      expect(error.reason).toBe('product-code')
+      expect(error.lines[0]).toMatch(/^wishem: the product code \.\/missing\.js cannot be loaded: /)
+      expect(await exists(options.out)).toBe(false)
+    },
+    RUN_MS,
+  )
 
   it('refuses a views folder with no React view, and writes no file', async () => {
     const views = join(root, 'no-views')
@@ -260,7 +264,7 @@ describe('buildProduct', () => {
     'writes godot/product.pck with a Godot renderer only, and no page',
     async () => {
       const views = join(root, 'godot-views')
-      await mkdir(views)
+      await mkdir(views, { recursive: true })
       const options = base('godot-only', {
         godotViews: views,
         exportPack: async ({ viewsDir, outFile }) => {
@@ -286,6 +290,7 @@ describe('buildProduct', () => {
     'writes no archive when the export of the pack fails',
     async () => {
       const views = join(root, 'godot-views')
+      await mkdir(views, { recursive: true })
       const options = base('godot-fails', {
         godotViews: views,
         exportPack: () => Promise.reject(new Error('wishem-godot: Docker is required. `docker info` failed.')),
@@ -296,6 +301,71 @@ describe('buildProduct', () => {
       expect(error.reason).toBe('godot')
       expect(error.message).toContain('Docker is required')
       expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+      expect(await exists(options.out)).toBe(false)
+    },
+    BUILD_MS,
+  )
+
+  it('refuses when Docker is not available, and writes no file', async () => {
+    const views = join(root, 'godot-views')
+    await mkdir(views, { recursive: true })
+    let exported = false
+    const options = base('no-docker', {
+      godotViews: views,
+      isDockerAvailable: () => false,
+      exportPack: () => {
+        exported = true
+        return Promise.resolve()
+      },
+    })
+
+    const error = await refused(options)
+
+    expect(error.reason).toBe('godot')
+    expect(error.lines).toEqual(['wishem-godot: Docker is required. `docker info` failed.'])
+    expect(exported).toBe(false)
+    expect(await exists(options.out)).toBe(false)
+    expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+  })
+
+  it(
+    'removes the folder that it made when a build fails, and a second build can use the path',
+    async () => {
+      const views = join(root, 'godot-views')
+      await mkdir(views, { recursive: true })
+      const options = base('retry', {
+        godotViews: views,
+        exportPack: () => Promise.reject(new Error('the export failed')),
+      })
+      await refused(options)
+      expect(await exists(options.out)).toBe(false)
+
+      const built = await buildProduct({
+        ...options,
+        exportPack: async ({ outFile }) => {
+          await writeFile(outFile, 'pack')
+        },
+      })
+
+      expect(await exists(join(built.folder, 'godot', 'product.pck'))).toBe(true)
+    },
+    BUILD_MS,
+  )
+
+  it(
+    'keeps an existing empty output folder when a build fails',
+    async () => {
+      const views = join(root, 'godot-views')
+      await mkdir(views, { recursive: true })
+      const options = base('empty-out', {
+        godotViews: views,
+        exportPack: () => Promise.reject(new Error('the export failed')),
+      })
+      await mkdir(options.out)
+
+      await refused(options)
+
+      expect(await readdir(options.out)).toEqual([])
     },
     BUILD_MS,
   )

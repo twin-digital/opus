@@ -22,8 +22,11 @@ export interface ProductConstructOptions {
   running: boolean
   /** The port of the link. Default 0: the system selects a free port. */
   port?: number
-  /** Gives the server of the link each request that does not open a WebSocket. Default: status 404. */
-  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void
+  /**
+   * Gives the server of the link each request that does not open a WebSocket. Default: status 404.
+   * A handler that throws or rejects gives status 500.
+   */
+  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
   /** Default 50. */
   stepMs?: number
   /** For tests. Default: `setInterval` and `Date.now`. */

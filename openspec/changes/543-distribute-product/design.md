@@ -8,7 +8,7 @@ See `proposal.md` (Why) for the motivation, and for the rule R21 and how this ch
 - `startProductConstruct` of `construct-manager` (file `src/product-construct.ts`) makes a hub with the parts `time` and `store`, the update subsystem, and a clock, and serves its link with `serveHub` of `host-nodejs`. `serveHub` answers each request that is not the link with status 404. `attachLinkServer` checks the origin: a page on `127.0.0.1` or `localhost` can open the link.
 - The sample construct (`three-renderers`) is a product construct in a Node.js process. Its React page gets its files from a Vite development server, which passes `/link` to the construct. No part of Wishem makes static files of a page or a bundle of a Node.js entry.
 - The Godot application (`renderer-godot/godot/`) is one Godot project. It reads its views from `res://views`, takes `--link` and `--shots` after `--`, and writes a screenshot for each new picture, to `user://shots` when no `--shots` is given. Godot 4.7.2 runs only in the Docker image of `renderer-godot`.
-- Owner decisions (#545, 2026-11-27, recorded in `autonomous-flow.md`): no licence, each archive has the notice "All rights reserved"; a release is a GitHub prerelease that the lead agent makes by hand with `gh release create`; each Wishem npm package stays private; nothing is published to npm; the CI release workflow is a plan only (#550).
+- Owner decisions (#545, 2026-11-27, recorded in `autonomous-flow.md`): no licence, each archive has the notice "All rights reserved"; a release is a GitHub prerelease that a person makes by hand with `gh release create`; each Wishem npm package stays private; nothing is published to npm; the CI release workflow is a plan only (#550).
 
 ## Goals / Non-Goals
 
@@ -110,7 +110,7 @@ The product process keeps its own `SIGINT` and `SIGTERM` listeners from the firs
 
 ### D11. The release of the sample product
 
-After the merge, the lead agent builds the sample product on `main` (with the page and the Godot pack), and makes the prerelease `wishem-sample-product-v0.1.0` with `gh release create --prerelease`, with the archive as its file (#545). The README of `product-build` gives the steps, so that #550 can automate them. No file in `.github/workflows/` changes.
+After the merge, a person builds the sample product on `main` (with the page and the Godot pack), and makes the prerelease `wishem-sample-product-v0.1.0` with `gh release create --prerelease`, with the archive as its file (#545). The lead agent does not make the release. The README of `product-build` gives the steps, so that #550 can automate them. No file in `.github/workflows/` changes.
 
 ## C4 container diagram after the change
 
@@ -210,8 +210,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 export interface ServeHubOptions {
   /** Use 0 to let the system select a port. */
   port: number
-  /** Gets each request that does not open a WebSocket. Default: status 404 with a JSON error. */
-  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void
+  /** Gets each request that does not open a WebSocket. Default: status 404 with a JSON error. A handler that throws or rejects gives status 500. */
+  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
 }
 ```
 
@@ -220,8 +220,8 @@ export interface ServeHubOptions {
 ```ts
 export interface ProductConstructOptions {
   // …the current options…
-  /** Gives the server of the link each request that does not open a WebSocket. */
-  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void
+  /** Gives the server of the link each request that does not open a WebSocket. A handler that throws or rejects gives status 500. */
+  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
 }
 
 export interface ProductConstruct {
@@ -236,11 +236,13 @@ export interface ProductConstruct {
 ```ts
 export interface ExportGodotPackOptions {
   /** A folder of Godot views with sidecars of the kind `godot`. */
-  views: string
+  viewsDir: string
   /** The path of the `.pck` file to write. */
-  out: string
-  docker?: DockerCli
+  outFile: string
   log?: (line: string) => void
+  /** The time limit of the export in milliseconds. The default is 120000. */
+  limitMs?: number
+  docker?: DockerCli
 }
 
 /** Exports the Godot application with the views as one pack, in the pinned image. Rejects when Docker is not available or the export fails. */
@@ -262,6 +264,8 @@ export interface BuildProductOptions {
   /** The folder to write. It must not exist or must be empty. `<out>.tar.gz` must not exist. */
   out: string
   log?: (line: string) => void
+  /** For tests. Tells if Docker works. Default: `docker info`. */
+  isDockerAvailable?: () => boolean
 }
 
 export interface ProductBuild {
@@ -392,7 +396,7 @@ The product page has no tool and no component of the workbench catalog: the buil
 | The model is not correct at build                         | The lines of the problems, no file, exit code 1                                             | Correct the model and build again                            |
 | The product code cannot be loaded, or the check times out | The line of `wishem start`, no file, exit code 1                                            | Correct the code                                             |
 | A module of the workbench gets into a bundle              | The line that names the module, no archive, exit code 1. The folder can hold partial files. | Remove the import; remove the folder by hand and build again |
-| Docker is not available with `--godot-views`              | The Docker line, no archive, exit code 1                                                    | Start Docker                                                 |
+| Docker is not available with `--godot-views`              | The Docker line, no archive, exit code 1                                                    | Start Docker, and build again (no file was written)          |
 | The export of the pack fails                              | The output of Godot, no archive, exit code 1. The builder removes its container.            | Correct the views                                            |
 | The build is stopped (Ctrl+C) during the bundles          | No archive. The folder can hold partial files.                                              | Remove the folder by hand and build again                    |
 | `--out` or the archive exists                             | No change, exit code 1                                                                      | Give a new `--out`                                           |
@@ -427,12 +431,12 @@ The changesets, one for each distinct change:
 
 ## Open bugs and issues of the same files or behavior
 
-- **#685** (Bug): `startProductConstruct` does not close the clock port when the start fails. The product process uses this function. This change does not fix it (out of scope). The product process ends after a failed start, so the open port ends with the process. Task 1 changes `startProductConstruct` and keeps the fault as it is; it does not add to it.
+- **#685** (Bug, closed): `startProductConstruct` did not close the clock port when the start failed. This change does not touch that code path.
 - **#706** (Bug): two start scripts can lose a `SIGTERM` that arrives during the start. The product process uses the form of D10, and a test sends `SIGTERM` before the link line. The two scripts of #706 do not change.
 - **#734** (Task): three packages copy the browser server code. The Playwright test of `product-build` needs the browser server too; it gets a fourth copy, and Task 6 adds a comment to #734 that names it.
 - **#765** (Task) and the Godot view `ClearColor`: the Godot view of the sample product is in `renderer-godot/godot/views/`, not in `sample-product/views/godot/`. The build takes any folder, and the tests give `renderer-godot/godot/views`. The move is a follow-up.
 - **#613** (Feature): an input subsystem in the Godot application. Not in this change.
-- **#757**, **#692** (Bug): the workbench page and the view warnings test. Other files and behavior; no relation.
+- **#757** (Bug, closed), **#692** (Bug): the workbench page and the view warnings test. Other files and behavior; no relation.
 
 ## Overlaps
 
@@ -491,7 +495,7 @@ The results are the results after the change. No step exists on `main` now. Run 
 
     Result: `wishem: Godot pack at <OUT>/sample-godot/godot/product.pck`, then the lines of the build and of the archive. The build has no `page/`.
 
-11. Run the Godot build in the Godot image: `pnpm --filter @thrashplay/wishem-product-build run-in-godot-image "$OUT/sample-godot.tar.gz"`. The script extracts the archive in a container of the image and runs `node run.mjs --port 0 --godot godot -- --rendering-driver opengl3 --audio-driver Dummy` with the virtual display. Result: `wishem-godot: connected (link 1)`, then a `picture` line about two times each second, with the four colors of the sample product in order. Ctrl+C: exit code 0, and `docker ps -a` shows no container of the run.
+11. Run the Godot build in the Godot image: `node nodejs/wishem/product-build/scripts/run-in-godot-image.ts "$OUT/sample-godot.tar.gz"` (run it with `node`: `pnpm` ends by the signal on Ctrl+C, and the shell shows 130). The script extracts the archive in a container of the image and runs `node run.mjs --port 0 --godot godot -- --rendering-driver opengl3 --audio-driver Dummy` with the virtual display. Result: `wishem-godot: connected (link 1)`, then a `picture` line about two times each second, with the four colors of the sample product in order. Ctrl+C after the line `connected (link 1)`: exit code 0, and `docker ps -a` shows no container of the run. Ctrl+C before that line does nothing: wait for the line.
 
 12. Run `node run.mjs --godot godot` in the build of step 3. Result: `wishem: this build has no Godot application`, exit code 2.
 
@@ -508,7 +512,7 @@ Automated tests of these steps (Task 6): steps 1, 2, 3, 5, 6, 7, 8, 9, and 12 in
 
 ## Migration Plan
 
-No data and no consumer changes. The two library options are optional. After the merge, the lead agent makes the prerelease of D11.
+No data and no consumer changes. The two library options are optional. After the merge, a person makes the prerelease of D11.
 
 ## Follow-up
 

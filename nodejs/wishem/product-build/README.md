@@ -1,6 +1,6 @@
 # @thrashplay/wishem-product-build
 
-The product build of Wishem. This package holds the product process (the program that an end user runs with `node run.mjs` in a product build), the product page, and the builder that `wishem build` calls.
+The product build of Wishem. The builder reads `src/` of the checkout, so it runs only from a checkout of the repository. This package holds the product process (the program that an end user runs with `node run.mjs` in a product build), the product page, and the builder that `wishem build` calls.
 
 ## The product process
 
@@ -68,11 +68,11 @@ After a loss of the link, the page keeps the last picture and opens the link aga
 
 - Each test uses port 0, or the port of its own run. No fixed port is in use.
 - Each test builds the sample product once, extracts the archive in a folder outside the repository, and removes each process group and each container of its own run.
-- `scripts/run-in-godot-image.ts <archive> [--paused]` extracts a build in a container of the Godot image and runs `node run.mjs --godot godot` with a virtual display. `pnpm run-in-godot-image <archive>` calls it.
+- `scripts/run-in-godot-image.ts <archive> [--paused]` extracts a build in a container of the Godot image and runs `node run.mjs --godot godot` with a virtual display. Run it with `node scripts/run-in-godot-image.ts <archive>`: `pnpm run-in-godot-image` ends by the signal on Ctrl+C, and the shell shows 130. Ctrl+C before the line `connected (link 1)` does nothing.
 
 ## Release steps
 
-A release of a product build is a GitHub prerelease. The lead agent makes it by hand after the merge. No file in `.github/workflows/` makes it. The steps:
+A release of a product build is a GitHub prerelease. A person makes it by hand after the merge. The lead agent does not make it. No file in `.github/workflows/` makes it. The steps:
 
 1. Check out `main`, and run `pnpm install` and `pnpm build`.
 2. Build the sample product with the page and the Godot pack. Docker must run.
