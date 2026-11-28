@@ -3,6 +3,7 @@ import { createStore, isEqual, storeInputs, type Model } from '@thrashplay/wishe
 import { describe, expect, it } from 'vitest'
 import { startClock } from './clock.js'
 import { TIME_ID, createTime, timeInputs } from './time.js'
+import { cid, comp } from './test/components.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
@@ -11,7 +12,7 @@ const ENT2 = 'e_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 
 const model: Model = {
   definitions: [{ id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] }],
-  entities: [{ id: ENT, components: { [CT]: { [FLD]: 'Wishem' } } }],
+  entities: [{ id: ENT, enabled: true, components: [comp(ENT, CT, { [FLD]: 'Wishem' })] }],
 }
 
 const subsystems = () => [createStore({ model }), createTime()]
@@ -52,19 +53,19 @@ const run = (options: Pick<HubOptions, 'checkpointInterval' | 'recordLimit'>, re
   }
 
   return (async () => {
-    await send(storeInputs().addEntity({ id: ENT2, components: { [CT]: { [FLD]: 'Second' } } }))
-    await send(storeInputs().setField({ entity: ENT2, componentType: CT, field: FLD, value: 'Changed' }))
+    await send(storeInputs().addEntity({ id: ENT2, enabled: true, components: [comp(ENT2, CT, { [FLD]: 'Second' })] }))
+    await send(storeInputs().setField({ component: cid(ENT2, CT), field: FLD, value: 'Changed' }))
     await tick()
     await tick()
     await send(timeInputs.setRunning(false))
     await send(timeInputs.setRunning(true))
     await tick()
     // A store input after each rewind target, so the store before a rewind differs from the store at the target
-    await send(storeInputs().setField({ entity: ENT2, componentType: CT, field: FLD, value: 'Late' }))
+    await send(storeInputs().setField({ component: cid(ENT2, CT), field: FLD, value: 'Late' }))
     const before = hub.read()
     await send(hubInputs.rewind(rewindTarget))
     const afterRewind = hub.read()
-    await send(storeInputs().setField({ entity: ENT, componentType: CT, field: FLD, value: 'After' }))
+    await send(storeInputs().setField({ component: cid(ENT, CT), field: FLD, value: 'After' }))
     await tick()
     await tick()
     return { hub, states, before, afterRewind, target: states.get(rewindTarget) }
