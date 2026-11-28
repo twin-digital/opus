@@ -142,7 +142,7 @@ var renderer := Renderer.new(port, views, self, func() -> Vector2: return get_vi
 - When `create` gives no node, the renderer writes one error with `push_error` and keeps the text in `renderer.errors`. The other views draw.
 - The renderer keeps the text of each warning that it wrote with `push_warning` in `renderer.warnings`.
 
-`entity_at(point)` gives `{ "entity": String, "componentType": String }` for the top visible `Control` that holds the point. It gives an empty dictionary when no visible node holds the point, and after `stop()`.
+`entity_at(point)` gives `{ "entity": String, "component": String, "componentType": String }` for the top visible `Control` that holds the point. It gives an empty dictionary when no visible node holds the point, and after `stop()`.
 
 `stop()` removes the listener from the port and frees the nodes. It does not close the port. A second call does nothing.
 

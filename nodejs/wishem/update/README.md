@@ -14,7 +14,7 @@ A native behavior has three members:
 
 - `id`: text that is not empty, and unique in one list. Use the form `<package>/<name>`.
 - `componentType`: the ID of one component type.
-- `update(fields, tick)`: a pure function. It gets the fields of one component and the tick. It returns the new fields, or the same object.
+- `update(fields, tick)`: a pure function. It gets the fields of one component and the tick. For each entity, the behavior runs for the first component of its component type, and each change goes to the store as a `set-field` input with the ID of that component. It returns the new fields, or the same object.
 
 The tick holds `ms` (the length of the tick), and `ticks` and `now` of the part `time` after the tick.
 
@@ -49,7 +49,15 @@ const COUNT = 'fld_11111111-1111-4111-8111-111111111111'
 
 const model: Model = {
   definitions: [{ id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' }] }],
-  entities: [{ id: 'e_11111111-1111-4111-8111-111111111111', components: { [COUNTER]: { [COUNT]: 0 } } }],
+  entities: [
+    {
+      id: 'e_11111111-1111-4111-8111-111111111111',
+      enabled: true,
+      components: [
+        { id: 'c_11111111-1111-4111-8111-111111111111', type: COUNTER, enabled: true, fields: { [COUNT]: 0 } },
+      ],
+    },
+  ],
 }
 
 const count: NativeBehavior = {

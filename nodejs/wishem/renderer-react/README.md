@@ -11,7 +11,7 @@ The package is private. React is a peer dependency. The package uses `@thrashpla
 - `Renderer` gets a port, a table of views, and an optional input port `input`. It reads the part `store` of the joined state, and it draws one picture for each component that has a view.
 - `Renderer` calls only `read` and `subscribe` of `port`. It calls `submit` of `input` only when a view calls its tools. It sends no input when it draws. It attaches no subsystem. It does not close a port.
 - `Renderer` draws again only when the part `store` is a different object.
-- `Renderer` wraps each picture in an element with the attributes `data-wishem-entity` and `data-wishem-component-type`. A view does not add them.
+- `Renderer` wraps each picture in an element with the attributes `data-wishem-entity`, `data-wishem-component` (the ID of the component), and `data-wishem-component-type`. A view does not add them.
 - `Renderer` gives each view the prop `wishem` (see "The prop wishem").
 - `Renderer` draws a held entity in the picture of its holder (see "Nested views").
 - `collectViews` builds the table of views from the sidecars and the view modules that the page loads.
@@ -86,7 +86,7 @@ Each call gives a promise that never rejects. The promise resolves to an `InputO
 - `reason: 'unknown'`: the link ended before the result. The hub can have accepted the input or not. The renderer does not send the input again.
 - `reason: 'failed'`: the hub failed to apply the input.
 
-`wishem` is the same object while the entity, the component type, the definition, the prop map, and the input port do not change. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
+`wishem` is the same object while the component, the definition, the prop map, and the input port do not change. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
 
 ```tsx
 const AppBarView = ({ title, wishem }: Props) => (

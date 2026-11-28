@@ -1666,7 +1666,7 @@ const ROW_1 = 72
 const ROW_2 = 252
 const ROW_3 = 452
 
-// Card heights: one key, and two or three keys.
+// Card heights: one key, two keys, and three keys.
 const H_SHORT = 64
 const H_MID = 84
 const H_TALL = 104
@@ -1674,15 +1674,16 @@ const H_TALL = 104
 const ent = (x, y, h, name, keys) => ({ kind: 'entity', x, y, w: ENTITY_W, h, name, keys })
 const pk = (name) => ({ tag: 'PK', name })
 const pkfk = (name) => ({ tag: 'PK, FK', name })
+const fk = (name) => ({ tag: 'FK', name })
 
 const eType = ent(ENTITY_LEFT, ROW_1, H_MID, 'ComponentTypeDefinition', [pk('id')])
 const eField = ent(ENTITY_RIGHT, ROW_1, H_MID, 'FieldDefinition', [pkfk('ComponentTypeDefinition.id'), pk('id')])
-const eComponent = ent(ENTITY_LEFT, ROW_2, H_TALL, 'Component', [pkfk('Entity.id'), pkfk('ComponentTypeDefinition.id')])
-const eValue = ent(ENTITY_RIGHT, ROW_2, H_TALL, 'FieldValue', [
-  pkfk('Entity.id'),
-  pkfk('ComponentTypeDefinition.id'),
-  pkfk('FieldDefinition.id'),
+const eComponent = ent(ENTITY_LEFT, ROW_2, H_TALL, 'Component', [
+  pk('id'),
+  fk('Entity.id'),
+  fk('ComponentTypeDefinition.id'),
 ])
+const eValue = ent(ENTITY_RIGHT, ROW_2, H_MID, 'FieldValue', [pkfk('Component.id'), pkfk('FieldDefinition.id')])
 const eEntity = ent(ENTITY_LEFT, ROW_3, H_SHORT, 'Entity', [pk('id')])
 
 // A relationship from point `from` to point `to`, with a mark at each end: `one`, `many`, or `zero-or-one`.
@@ -1692,7 +1693,7 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has five entities. A component type has zero or more fields. An entity has zero or more components, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference-list has zero or more entities, and an entity has zero or more field values that refer to it.',
+    'The model folder has five entities. A component type has zero or more fields. An entity has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference-list has zero or more entities, and an entity has zero or more field values that refer to it.',
   width: WIDTH_PX,
   height: 632,
   items: [
@@ -1704,9 +1705,9 @@ const entitiesModelFolder = {
     link(right(eType), 'one', left(eField), 'many'),
     link(bottom(eType), 'one', top(eComponent), 'many'),
     link(top(eEntity), 'one', bottom(eComponent), 'many'),
-    link(right(eComponent), 'one', left(eValue), 'many'),
+    link(right(eComponent, ROW_2 + 42), 'one', left(eValue, ROW_2 + 42), 'many'),
     link(bottom(eField), 'one', top(eValue), 'many'),
-    link(bottom(eValue, 698), 'many', right(eEntity), 'many', { line: 'Refers to', at: [518, 420] }),
+    link(bottom(eValue, 698), 'many', right(eEntity), 'many', { line: 'Refers to', at: [518, 410] }),
     {
       kind: 'legend',
       x: 24,

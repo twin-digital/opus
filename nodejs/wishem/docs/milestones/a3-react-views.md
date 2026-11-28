@@ -68,14 +68,14 @@ node nodejs/wishem/docs/milestones/a3-react-views/render-from-port.mjs
 Result:
 
 ```text
-direct port: <div data-wishem-entity="e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2" data-wishem-component-type="ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34" style="display: contents;"><h1>Wishem</h1></div>
-remote port: <div data-wishem-entity="e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2" data-wishem-component-type="ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34" style="display: contents;"><h1>Wishem</h1></div>
+direct port: <div data-wishem-entity="e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2" data-wishem-component="c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05" data-wishem-component-type="ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34" style="display: contents;"><h1>Wishem</h1></div>
+remote port: <div data-wishem-entity="e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2" data-wishem-component="c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05" data-wishem-component-type="ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34" style="display: contents;"><h1>Wishem</h1></div>
 ```
 
 What the lines show:
 
 - The two lines are the same. The renderer does not know which kind of port it reads.
-- The renderer puts the view in a wrapper `div` with the attributes `data-wishem-entity` and `data-wishem-component-type`. The view does not add them. The wrapper has `display: contents`, so it does not change the layout.
+- The renderer puts the view in a wrapper `div` with the attributes `data-wishem-entity`, `data-wishem-component`, and `data-wishem-component-type`. The view does not add them. The wrapper has `display: contents`, so it does not change the layout.
 - The program started a construct in its own process, with the model of `nodejs/wishem/workbench/model`. It stopped the construct at the end.
 
 The README of the package has an example with a hub in the page. Run it as a test:
@@ -319,15 +319,19 @@ cat > /tmp/a3-model/definitions/ct_8e2f3a41-5b6c-4d7e-9f80-1b2c3d4e5f60.json <<'
 EOF
 cat > /tmp/a3-model/state.json <<'EOF'
 { "entities": [
-  { "id": "e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2", "components": { "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34": { "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62": "Wishem" } } },
-  { "id": "e_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", "components": { "ct_7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f": {
-    "fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d": "Today",
-    "fld_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e": "e_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
-    "fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f": "e_c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f" } } },
-  { "id": "e_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e", "components": { "ct_8e2f3a41-5b6c-4d7e-9f80-1b2c3d4e5f60": {
-    "fld_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f80": "Draw the goat", "fld_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8091": false, "fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102": 3 } } },
-  { "id": "e_c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f", "components": { "ct_8e2f3a41-5b6c-4d7e-9f80-1b2c3d4e5f60": {
-    "fld_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f80": "Name the goat", "fld_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8091": true, "fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102": 1 } } } ] }
+  { "id": "e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2", "components": [
+    { "id": "c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05", "type": "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34", "fields": { "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62": "Wishem" } } ] },
+  { "id": "e_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", "components": [
+    { "id": "c_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", "type": "ct_7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f", "fields": {
+      "fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d": "Today",
+      "fld_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e": "e_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f": "e_c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f" } } ] },
+  { "id": "e_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e", "components": [
+    { "id": "c_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e", "type": "ct_8e2f3a41-5b6c-4d7e-9f80-1b2c3d4e5f60", "fields": {
+      "fld_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f80": "Draw the goat", "fld_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8091": false, "fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102": 3 } } ] },
+  { "id": "e_c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f", "components": [
+    { "id": "c_c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f", "type": "ct_8e2f3a41-5b6c-4d7e-9f80-1b2c3d4e5f60", "fields": {
+      "fld_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f80": "Name the goat", "fld_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8091": true, "fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102": 1 } } ] } ] }
 EOF
 V=nodejs/wishem/workbench-app/src/views
 echo '{ "kind": "react", "componentType": "ct_7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f" }' > $V/List.view.json

@@ -79,7 +79,7 @@ The renderer writes no warning when the joined state has no part `store`.
 
 ## The entity at a point
 
-`entityAt(x, y)` gives the entity ID and the component type ID of the top visible display object that contains the point. It gives no value when no visible object contains the point, and after the stop.
+`entityAt(x, y)` gives the entity ID, the component ID, and the component type ID of the top visible display object that contains the point. It gives no value when no visible object contains the point, and after the stop.
 
 ## Errors of a view
 
@@ -108,7 +108,18 @@ const model: Model = {
     { id: CLEAR_COLOR, label: 'Clear color', fields: [{ id: COLOR_FIELD, label: 'Color', type: 'string' }] },
   ],
   entities: [
-    { id: 'e_5b0e2c4a-9d13-4f7e-8a26-3c1d4e5f6a7b', components: { [CLEAR_COLOR]: { [COLOR_FIELD]: '#1d4ed8' } } },
+    {
+      id: 'e_5b0e2c4a-9d13-4f7e-8a26-3c1d4e5f6a7b',
+      enabled: true,
+      components: [
+        {
+          id: 'c_3b6d1f4a-7c28-4e90-8a15-6d2e9f0b4c37',
+          type: CLEAR_COLOR,
+          enabled: true,
+          fields: { [COLOR_FIELD]: '#1d4ed8' },
+        },
+      ],
+    },
   ],
 }
 
@@ -122,7 +133,7 @@ const views = collectViews(
 const stage = new Container()
 const renderer = startRenderer({ port, views, stage, viewport: { width: 640, height: 360 } })
 
-renderer.entityAt(10, 10) // { entity: 'e_5b0e...', componentType: 'ct_...' }
+renderer.entityAt(10, 10) // { entity: 'e_5b0e...', component: 'c_3b6d...', componentType: 'ct_...' }
 renderer.stop()
 port.close()
 ```

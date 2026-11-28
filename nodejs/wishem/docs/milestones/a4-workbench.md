@@ -302,7 +302,15 @@ A running product construct holds live values (the count that the ticks changed)
    const s = JSON.parse(readFileSync(f, 'utf8'))
    s.entities.push({
      id: 'e_11111111-2222-4333-8444-555555555555',
-     components: { 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d': { 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705': 500 } },
+     enabled: true,
+     components: [
+       {
+         id: 'c_11111111-2222-4333-8444-555555555555',
+         type: 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d',
+         enabled: true,
+         fields: { 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705': 500 },
+       },
+     ],
    })
    writeFileSync(f, JSON.stringify(s, null, 2))
    ```

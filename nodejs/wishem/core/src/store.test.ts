@@ -18,6 +18,9 @@ const C1 = 'c_7a1e4b2d-9c3f-4e58-b6a0-1d2c3e4f5a6b'
 const C2 = 'c_8b2f5c3e-0d4a-4f69-8c71-2e3d4f5a6b7c'
 const C3 = 'c_9c3a6d4f-1e5b-4a7a-8d82-3f4e5a6b7c8d'
 const MISSING_C = 'c_00000000-0000-4000-8000-000000000000'
+/** The form of `components` that a model folder had before the list form. */
+const EMPTY_RECORD: unknown = JSON.parse('{}')
+const RECORD_FORM: unknown = JSON.parse(`{ "${CT}": {} }`)
 
 const definitions = () => [
   { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' as const }] },
@@ -392,12 +395,12 @@ describe('add-entity', () => {
     ['an entity with no components', { entity: { id: ENT2 } }, ['payload', 'entity', 'components']],
     [
       'an entity with components that are not a list',
-      { entity: { id: ENT2, components: {} } },
+      { entity: { id: ENT2, components: EMPTY_RECORD } },
       ['payload', 'entity', 'components'],
     ],
     [
       'an entity with components of the record form',
-      { entity: { id: ENT2, components: { [CT]: {} } } },
+      { entity: { id: ENT2, components: RECORD_FORM } },
       ['payload', 'entity', 'components'],
     ],
   ])('refuses %s', (_name, payload, path) => {
