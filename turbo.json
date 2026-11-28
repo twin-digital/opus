@@ -251,6 +251,30 @@
         "WISHEM_BROWSER_HOST"
       ]
     },
+    "@thrashplay/wishem-workbench-archive#test:ui": {
+      "dependsOn": ["upstream-sources", "^build", "build"],
+      "inputs": [
+        "package.json",
+        "scripts/**",
+        "bin/**",
+        "src/**",
+        "tests/**",
+        "tsconfig.json",
+        "tsconfig.*.json",
+        "$TURBO_ROOT$/nodejs/devtools/vite-config/src/**",
+        "$TURBO_ROOT$/nodejs/wishem/*/package.json",
+        "$TURBO_ROOT$/nodejs/wishem/*/src/**",
+        "$TURBO_ROOT$/nodejs/wishem/docs/designer-guide.md",
+        "$TURBO_ROOT$/nodejs/wishem/renderer-godot/docker/**",
+        "$TURBO_ROOT$/nodejs/wishem/renderer-godot/godot/**",
+        "$TURBO_ROOT$/nodejs/wishem/workbench-app/index.html",
+        "$TURBO_ROOT$/nodejs/wishem/workbench-app/scripts/**",
+        "$TURBO_ROOT$/nodejs/wishem/workbench-app/vite.config.*",
+        "$TURBO_ROOT$/nodejs/wishem/workbench/model/**",
+        "$TURBO_ROOT$/pnpm-workspace.yaml"
+      ],
+      "outputs": []
+    },
     "test:watch": {
       "dependsOn": ["@twin-digital/vitest-config#build"],
       "cache": false,

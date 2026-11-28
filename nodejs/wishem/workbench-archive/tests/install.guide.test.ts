@@ -1,0 +1,130 @@
+// Steps 2, 3, and 15 of the test guide of the change 544-distribute-workbench, and the launcher of the installed workbench.
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import { cleanup, PACKAGE, REPO, run, start, tempFolder, waitFor, within } from './support.ts'
+
+// Measured: the writer 0.5 s, the install 8.4 s, the launcher 0.3 s, the start of a construct 2 s.
+const WRITE_MS = 15_000
+const INSTALL_MS = 60_000
+const LAUNCHER_MS = 15_000
+const START_MS = 20_000
+const VERSION = '0.1.0-test'
+const NAME = `wishem-workbench-${VERSION}`
+
+after(cleanup)
+
+const gitStatus = async () => (await run('git status', 'git', ['status', '--short'], WRITE_MS, REPO)).lines.join('\n')
+
+await test('the archive, the install, the launcher, and the removal', { timeout: 120_000 }, async () => {
+  const out = await tempFolder()
+  const prefix = await tempFolder()
+  const archive = join(out, `${NAME}.tgz`)
+  const root = join(prefix, 'lib', 'node_modules', '@thrashplay', 'wishem')
+  const wishem = join(prefix, 'bin', 'wishem')
+
+  // Step 2: the writer.
+  const before = await gitStatus()
+  const written = await run(
+    'the writer',
+    process.execPath,
+    [join(PACKAGE, 'scripts', 'write-archive.ts'), '--version', VERSION, '--out', out],
+    WRITE_MS,
+  )
+  assert.equal(written.code, 0, written.lines.join('\n'))
+  assert.deepEqual(written.lines, [`wishem: archive at ${archive}`])
+  assert.equal(await gitStatus(), before, 'the writer changed the checkout')
+
+  const listing = (await run('the listing', 'tar', ['-tzf', archive], WRITE_MS)).lines
+  assert.deepEqual(
+    listing.filter((line) => /\.test\.tsx?$/.test(line)),
+    [],
+  )
+  assert.deepEqual(
+    listing.filter((line) => /\/node_modules\/(react|vite)\//.test(line)),
+    [],
+  )
+  for (const file of ['package.json', 'NOTICE.txt', 'GUIDE.md']) {
+    assert.ok(listing.includes(`${NAME}/${file}`), `${file} is not in the archive`)
+  }
+  for (const name of ['wishem-command', 'wishem-workbench-app', 'wishem-product-build', 'wishem-hub']) {
+    assert.ok(
+      listing.some((line) => line.startsWith(`${NAME}/node_modules/@thrashplay/${name}/package.json`)),
+      `${name} is not in the archive`,
+    )
+  }
+
+  const packageFiles = [
+    '@thrashplay/wishem-hub/src/index.ts',
+    '@thrashplay/wishem-product-build/src/run/main.ts',
+    '@thrashplay/wishem-workbench/model/state.json',
+    '@thrashplay/wishem-workbench-app/src/main.tsx',
+    '@thrashplay/wishem-workbench-app/index.html',
+    '@thrashplay/wishem-workbench-app/vite.config.ts',
+    '@thrashplay/wishem-workbench-app/scripts/start.js',
+    '@thrashplay/wishem-renderer-godot/godot/project.godot',
+  ]
+  for (const file of packageFiles) {
+    assert.ok(listing.includes(`${NAME}/node_modules/${file}`), `${file} is not in the archive`)
+  }
+  assert.deepEqual(
+    listing.filter((line) => /\/tsconfig[^/]*\.json$/.test(line)),
+    [],
+  )
+
+  const again = await run(
+    'the second write',
+    process.execPath,
+    [join(PACKAGE, 'scripts', 'write-archive.ts'), '--version', VERSION, '--out', out],
+    WRITE_MS,
+  )
+  assert.equal(again.code, 1)
+  assert.deepEqual(again.lines, [`wishem: ${archive} exists`])
+
+  // Step 3: the install outside the repository. The Wishem packages stay, npm gets the others.
+  const install = await run('the install', 'npm', ['install', '--global', '--prefix', prefix, archive], INSTALL_MS, out)
+  assert.equal(install.code, 0, install.lines.join('\n'))
+  for (const name of ['wishem-command', 'wishem-workbench-app', 'wishem-product-build', 'wishem-hub']) {
+    assert.ok(existsSync(join(root, 'node_modules', '@thrashplay', name, 'package.json')), `${name} is not installed`)
+  }
+  assert.ok(existsSync(join(root, 'node_modules', 'react', 'package.json')), 'npm did not install react')
+  const notice = await readFile(join(root, 'NOTICE.txt'), 'utf8')
+  assert.match(notice, /All rights reserved\./)
+  assert.match(notice, /Wishem/)
+
+  // The launcher: the usage lines and the exit codes.
+  const bare = await run('wishem', wishem, [], LAUNCHER_MS)
+  assert.equal(bare.code, 2)
+  assert.equal(bare.lines.length, 4)
+  assert.deepEqual(
+    bare.lines.map((line) => /^(?:usage: |\s+)(wishem \w+)/.exec(line)?.[1]),
+    ['wishem new', 'wishem workbench', 'wishem start', 'wishem build'],
+  )
+  const unknown = await run('wishem open', wishem, ['open'], LAUNCHER_MS)
+  assert.equal(unknown.code, 2)
+  assert.deepEqual(unknown.lines, bare.lines)
+
+  // The start of a construct for the base workbench model, and the stop on SIGTERM.
+  const model = join(root, 'node_modules', '@thrashplay', 'wishem-workbench', 'model')
+  const construct = start(wishem, ['start', model, '--port', '0'])
+  await waitFor(
+    'the line of the link',
+    () => construct.lines.find((line) => line.startsWith('wishem: link at ws://')),
+    START_MS,
+  )
+  construct.kill('SIGTERM')
+  assert.equal(await within('the stop', construct.exit, START_MS), 0, construct.lines.join('\n'))
+
+  // Step 15: the removal.
+  const removal = await run(
+    'the removal',
+    'npm',
+    ['uninstall', '--global', '--prefix', prefix, '@thrashplay/wishem'],
+    INSTALL_MS,
+    out,
+  )
+  assert.equal(removal.code, 0, removal.lines.join('\n'))
+  assert.equal(existsSync(wishem), false)
+})
