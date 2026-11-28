@@ -39,7 +39,7 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 ## The end
 
 - `verify` of the runner says that the protected files are equal to the state at `init`, and `git status` shows no change to a non-test source file.
-- Run the final check under the lock, format the changed files with `pnpm exec prettier --write`, and commit the new tests with `git commit --no-verify` and no attribution lines. Do not push.
+- Run the final check under the lock: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run lint typecheck test --filter <package>`. `finish-check.mjs` does not run lint. Reason: the break-test pull request #863 failed lint in CI. Then format the changed files with `pnpm exec prettier --write`, and commit the new tests with `git commit --no-verify` and no attribution lines. Do not push.
 - Write the full report of the skill, with each of its nine items, to `.superpowers/break-test/report.txt` of your worktree. A subagent cannot write a `.md` file there.
 - Reply to the lead agent with a summary of less than 350 words: the first-pass totals of the mutants and of the tests for each file, each survivor and each test that is not PROVEN with what you did, the list "Out of scope findings", each step of the skill that you did not do with the reason, and the commit SHA or "no commit".
 
@@ -47,4 +47,5 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 
 - When a break-test reports, run `verify` of the runner in that worktree before you continue. Look for a test process that stays alive and for a file with the name `core` in the package folder.
 - Read the list of steps that the agent did not do. A break-test with a step that is not done is not complete. Send the agent back, or tell the owner.
+- Push a break-test branch only when its report shows that the final check passed.
 - Put the totals of the two passes in the description of the pull request.
