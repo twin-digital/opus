@@ -1,0 +1,101 @@
+## MODIFIED Requirements
+
+### Requirement: One command builds a product
+
+The command `wishem build --product <folder> --out <folder>` SHALL read and check the model folder of the product and write one folder, the product build, at `--out`. It SHALL also write the archive `<out>.tar.gz`, which holds the folder under its own name. The options `--product-scripts`, `--product-views`, `--godot-views`, `--name`, and `--step-ms` SHALL be optional. The command SHALL print the path of the build and of the archive, and end with exit code 0.
+
+#### Scenario: The sample product
+
+- **WHEN** the designer runs `wishem build --product <sample model> --product-scripts <sample scripts> --product-views <sample views/react> --name sample-product --step-ms 500 --out <dir>/sample-product`
+- **THEN** the terminal shows `wishem: build at <dir>/sample-product` and `wishem: archive at <dir>/sample-product.tar.gz`, and the command ends with exit code 0
+
+#### Scenario: The archive holds the folder
+
+- **WHEN** a person extracts `sample-product.tar.gz` in an empty folder
+- **THEN** the folder holds one folder `sample-product` with the same files as the product build
+
+### Requirement: The product build holds the parts of a product
+
+The product build SHALL hold `run.mjs` (the product process, with the hub, the subsystems, the clock, and the scripts of the product), `model/` (a copy of the model folder of the product), `product.json` (the name and the step of the clock), `README.txt` (how to run it), `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. With `--product-views`, it SHALL hold `page/`. With `--godot-views`, it SHALL hold `godot/product.pck`.
+
+#### Scenario: A build with a page
+
+- **WHEN** the designer builds the sample product with `--product-views`
+- **THEN** the build holds `run.mjs`, `model/definitions/`, `model/state.json`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and `page/index.html`, and it holds no `godot/` folder
+
+#### Scenario: The name and the step
+
+- **WHEN** the designer gives `--name sample-product --step-ms 500`
+- **THEN** `product.json` holds the name `sample-product` and the step 500
+
+#### Scenario: No name and no step
+
+- **WHEN** the designer gives no `--name` and no `--step-ms`, and `--out` is `<dir>/game`
+- **THEN** `product.json` holds the name `game` and the step 50
+
+#### Scenario: The scripts are in run.mjs
+
+- **WHEN** the designer builds the sample product with `--product-scripts`, and a person removes the folder `scripts/` of the sample product after the build
+- **THEN** `node run.mjs` of the build runs the scripts `Color` and `Count`, and the build holds no `scripts/` folder
+
+### Requirement: The product build holds nothing of the workbench
+
+The command SHALL refuse a build in which a bundle holds a module of the workbench: a module of `workbench`, `workbench-app`, or `command`, a module of `construct-manager` other than the product construct, or a module of Vite. It SHALL print `wishem: the build holds <module>, which is not part of a product`, write no archive, and end with exit code 1. The page SHALL hold no hub.
+
+#### Scenario: The sample product
+
+- **WHEN** the designer builds the sample product
+- **THEN** no module of the bundles is in a package of the workbench, and the bundle of the page holds no module of the hub other than the link client
+
+#### Scenario: A module of the workbench gets into the build
+
+- **WHEN** a script of the product imports a module of `@thrashplay/wishem-workbench-app`
+- **THEN** the command prints the line with that module, writes no archive, and ends with exit code 1
+
+### Requirement: The command does not build a product that is not correct
+
+The command SHALL check the model, the product scripts, and the views before it writes a file. When a check fails, it SHALL print the reason, write no file, and end with exit code 1. A usage error SHALL end with exit code 2.
+
+#### Scenario: A model that is not correct
+
+- **WHEN** `state.json` of the product is not valid JSON
+- **THEN** the command prints a problem that names `state.json`, writes no file, and ends with exit code 1
+
+#### Scenario: Product code that cannot be loaded
+
+- **WHEN** `--product-scripts` names a folder in which a sidecar has no code file
+- **THEN** the command prints `wishem: the product scripts are not correct: <reason>`, writes no file, and ends with exit code 1
+
+#### Scenario: A views folder with no view
+
+- **WHEN** `--product-views` names a folder that holds no sidecar of the kind `react`
+- **THEN** the command prints `wishem: the folder <folder> holds no React view`, writes no file, and ends with exit code 1
+
+#### Scenario: No renderer
+
+- **WHEN** the designer gives neither `--product-views` nor `--godot-views`
+- **THEN** the command prints `wishem: a build needs --product-views or --godot-views` and the usage line, and ends with exit code 2
+
+#### Scenario: The output folder exists
+
+- **WHEN** `--out` names a folder that is not empty, or `<out>.tar.gz` exists
+- **THEN** the command prints `wishem: <path> exists`, changes no file, and ends with exit code 1
+
+### Requirement: The command builds a product from an installed workbench
+
+The `wishem build` of an installed workbench SHALL build a product of a project outside the repository, with no checkout and no pnpm. The product build SHALL be the same as a build from a checkout: the same files, the same check of the workbench modules, and the same notices.
+
+#### Scenario: A product of a project
+
+- **WHEN** the designer adds the component types, the entity, the React views, and the scripts of the sample product to a new project, and runs `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name my-game --out build/my-game` in the project
+- **THEN** the command prints `wishem: build at <project>/build/my-game` and `wishem: archive at <project>/build/my-game.tar.gz`, and ends with exit code 0
+
+#### Scenario: The build runs
+
+- **WHEN** a person extracts `my-game.tar.gz` in a folder outside the repository and runs `node run.mjs --port 0` in the folder `my-game`
+- **THEN** the product process prints the address of the page and of the link, and the count of the entity goes up at each tick
+
+#### Scenario: A Godot build from an installed workbench
+
+- **WHEN** Docker runs, and the designer builds a project with `--godot-views` and a folder of Godot views
+- **THEN** the build holds `godot/product.pck`, and the command ends with exit code 0
