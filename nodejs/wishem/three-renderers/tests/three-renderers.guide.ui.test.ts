@@ -11,7 +11,7 @@ import { runGodot } from '@thrashplay/wishem-renderer-godot'
 import type { GodotRun } from '@thrashplay/wishem-renderer-godot'
 import { storeInputs } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
-import { COLORS, COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import { COLORS, COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { FALLBACK_COLOR } from '@thrashplay/wishem-sample-product/color-cases'
 import {
   PACKAGE_DIR,
@@ -183,7 +183,7 @@ await test('the three renderers draw the state of the hub', async () => {
       assert.equal((await port.submit(input)).ok, true, `${input.type} is applied`)
     }
     const setColor = (value: string) =>
-      submitOk(store.setField({ entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD, value }))
+      submitOk(store.setField({ component: COLOR_COMPONENT, field: COLOR_FIELD, value }))
     await setColor('red')
     await colors(FALLBACK_COLOR, POLL_MS)
 
@@ -198,7 +198,9 @@ await test('the three renderers draw the state of the hub', async () => {
       return submitOk(store.replaceModel(model))
     }
     const sampleFields = (model: Model, type: string) => {
-      const fields = model.entities.find((e) => e.id === SAMPLE_ENTITY)?.components[type]
+      const fields = model.entities
+        .find((e) => e.id === SAMPLE_ENTITY)
+        ?.components.find((component) => component.type === type)?.fields
       assert.notEqual(fields, undefined, `the sample entity has the component ${type}`)
       return fields ?? {}
     }
@@ -207,7 +209,7 @@ await test('the three renderers draw the state of the hub', async () => {
       assert.notEqual(field, undefined, 'the color type has the color field')
       return field ?? { id: COLOR_FIELD, label: '' }
     }
-    await submitOk(store.clearField({ entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD }))
+    await submitOk(store.clearField({ component: COLOR_COMPONENT, field: COLOR_FIELD }))
     assert.deepEqual(sampleFields(port.read().store as Model, COLOR_TYPE), {}, 'the Color component has no value')
     await colors(FALLBACK_COLOR, POLL_MS)
 
