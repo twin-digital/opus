@@ -101,6 +101,23 @@ const validateRewindSources = (sources: readonly string[]): readonly string[] =>
   return [...sources]
 }
 
+const validateRecordedInput = (input: unknown, index: number) => {
+  const { seq, source, type } = (input ?? {}) as Partial<Record<keyof RecordedInput, unknown>>
+  const label = `The input at the position ${index} of the record`
+  if (typeof input !== 'object' || input === null) {
+    throw new HubConfigurationError(`${label} is not an object.`)
+  }
+  if (typeof seq !== 'number' || !Number.isInteger(seq)) {
+    throw new HubConfigurationError(`${label} has a sequence number that is not an integer.`)
+  }
+  if (typeof source !== 'string' || !isId(source)) {
+    throw new HubConfigurationError(`${label} has a source that is not a correct subsystem ID.`)
+  }
+  if (typeof type !== 'string' || !isInputType(type)) {
+    throw new HubConfigurationError(`${label} has a type that is not a correct input type.`)
+  }
+}
+
 const validateRecord = (record: HubRecord, subsystems: readonly ModelSubsystem[]) => {
   const keys = Object.keys(record.start.state)
   for (const key of keys) {
@@ -116,10 +133,16 @@ const validateRecord = (record: HubRecord, subsystems: readonly ModelSubsystem[]
   if (!Number.isInteger(record.start.seq) || record.start.seq < 0) {
     throw new HubConfigurationError('The sequence number of the start of the record must be a non-negative integer.')
   }
-  record.inputs.forEach((input, index) => {
-    if (input.seq !== record.start.seq + index + 1) {
+  if (!Array.isArray(record.inputs)) {
+    throw new HubConfigurationError('The inputs of the record must be an array.')
+  }
+  const inputs: readonly unknown[] = record.inputs
+  inputs.forEach((input, index) => {
+    validateRecordedInput(input, index)
+    const { seq } = input as RecordedInput
+    if (seq !== record.start.seq + index + 1) {
       throw new HubConfigurationError(
-        `The input number ${input.seq} of the record does not follow the number ${record.start.seq + index}.`,
+        `The input number ${seq} of the record does not follow the number ${record.start.seq + index}.`,
       )
     }
   })
@@ -237,11 +260,8 @@ export const createHub = (options: HubOptions): Hub => {
     if (replaying || lastSeq - checkpoints[0].seq <= recordLimit) {
       return
     }
-    // The last checkpoint is always valid and in range, so the index is at least 1.
+    // The last checkpoint is always valid and in range, and the first one is not, so the index is at least 1.
     const index = checkpoints.findIndex((c) => lastSeq - c.seq <= recordLimit && isValidStart(c))
-    if (index < 1) {
-      return
-    }
     record.splice(0, checkpoints[index].seq - checkpoints[0].seq)
     checkpoints.splice(0, index)
   }
@@ -270,16 +290,16 @@ export const createHub = (options: HubOptions): Hub => {
 
   const rewind = (recorded: RecordedInput): Applied => {
     const target = (recorded.payload as Partial<RewindPayload> | null)?.seq
-    if (!Number.isInteger(target) || (target as number) < checkpoints[0].seq || (target as number) > lastSeq) {
+    if (typeof target !== 'number' || !Number.isInteger(target) || target < checkpoints[0].seq || target > lastSeq) {
       const message = `The target must be an integer from ${checkpoints[0].seq} to ${lastSeq}.`
       return { ok: false, reason: 'invalid', problems: [{ message, path: ['payload', 'seq'] }] }
     }
-    const checkpoint = checkpoints.findLast((c) => c.seq <= (target as number)) as Checkpoint
+    const checkpoint = checkpoints.findLast((c) => c.seq <= target) as Checkpoint
     const start = checkpoints[0].seq
     let state = joined
     if (target !== lastSeq) {
       state = checkpoint.state
-      for (const input of record.slice(checkpoint.seq - start, (target as number) - start)) {
+      for (const input of record.slice(checkpoint.seq - start, target - start)) {
         state = applyTo(state, input)
       }
     }
@@ -384,7 +404,7 @@ export const createHub = (options: HubOptions): Hub => {
         result = apply(input.source, { type: input.type, payload: input.payload })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        throw new ReplayError(input.seq, [{ message }])
+        throw new ReplayError(input.seq, [{ message }], { cause: error })
       }
       if (!result.ok) {
         const problems = result.problems.length > 0 ? result.problems : [{ message: `Rejected: ${result.reason}.` }]
