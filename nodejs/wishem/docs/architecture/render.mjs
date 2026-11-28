@@ -1734,8 +1734,8 @@ const packageLayers = [
     ],
   },
   { name: 'Commands', packages: ['command', 'product-build'] },
-  { name: 'Applications', packages: ['browser-server', 'workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
-  { name: 'Checks and releases', packages: ['docs-check', 'workbench-archive'] },
+  { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
+  { name: 'Checks and releases', packages: ['browser-server', 'docs-check', 'workbench-archive'] },
 ]
 
 const PACKAGE_PREFIX = '@thrashplay/wishem-'
