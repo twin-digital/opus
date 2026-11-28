@@ -47,6 +47,26 @@ const OPTIONS = {
   out: { type: 'string' },
 } as const
 
+const START_OPTIONS: readonly string[] = ['port', 'product', 'product-code']
+const BUILD_OPTIONS: readonly string[] = [
+  'product',
+  'product-code',
+  'product-views',
+  'godot-views',
+  'name',
+  'step-ms',
+  'out',
+]
+
+/** Exits with a usage error for the first option that the subcommand does not accept. */
+const checkOptions = (command: 'start' | 'build', values: object): void => {
+  const accepted = command === 'start' ? START_OPTIONS : BUILD_OPTIONS
+  const foreign = Object.keys(values).find((name) => !accepted.includes(name))
+  if (foreign !== undefined) {
+    usageError(`--${foreign} is not an option of wishem ${command}`)
+  }
+}
+
 type Values = ReturnType<typeof parseArgs<{ allowPositionals: true; options: typeof OPTIONS }>>['values']
 
 /** Resolves the value of `--product-code`: a path, or a package name from the command package. */
@@ -135,6 +155,9 @@ const main = async () => {
   }
 
   const [command, folder] = parsed.positionals
+  if (command === 'build' || command === 'start') {
+    checkOptions(command, parsed.values)
+  }
   if (command === 'build') {
     return build(parsed.values, parsed.positionals)
   }

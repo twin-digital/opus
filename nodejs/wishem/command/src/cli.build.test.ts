@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { reapWhenParentDies } from '../test-support/reap.ts'
 
 const packageRoot = path.resolve(import.meta.dirname, '..')
 const cli = path.join(packageRoot, 'dist', 'cli.js')
@@ -35,6 +36,7 @@ describe('wishem build (the real command)', () => {
     })
     if (child.pid !== undefined) {
       groups.push(child.pid)
+      reapWhenParentDies(child.pid)
     }
     let out = ''
     let err = ''
@@ -138,6 +140,35 @@ describe('wishem build (the real command)', () => {
 
       expect(result.code).toBe(2)
       expect(result.stderr).toEqual(['wishem: a build needs --product-views or --godot-views', START, BUILD])
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it(
+    'refuses an option of start for build, with exit code 2',
+    async () => {
+      const out = path.join(root, 'with-port')
+
+      const result = await run(
+        ['build', '--product', MODEL, '--product-views', VIEWS, '--out', out, '--port', '4000'],
+        QUICK_MS,
+      )
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual(['wishem: --port is not an option of wishem build', START, BUILD])
+      expect(result.stdout).toEqual([])
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it(
+    'refuses an option of build for start, with exit code 2',
+    async () => {
+      const result = await run(['start', root, '--out', path.join(root, 'x')], QUICK_MS)
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual(['wishem: --out is not an option of wishem start', START, BUILD])
+      expect(result.stdout).toEqual([])
     },
     QUICK_MS + 5_000,
   )

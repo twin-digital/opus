@@ -39,14 +39,16 @@ const readNotice = async (folder: string): Promise<Notice | undefined> => {
   if (manifest.name.startsWith(WISHEM_PREFIX)) {
     return undefined
   }
-  const file = (await readdir(folder)).sort().find((name) => LICENSE_FILE.test(name))
-  if (file === undefined) {
+  const files = (await readdir(folder)).sort().filter((name) => LICENSE_FILE.test(name))
+  if (files.length === 0) {
     throw new BuildError('notice', `wishem: the package ${manifest.name} ${manifest.version} has no licence file`)
   }
   return {
     name: manifest.name,
     version: manifest.version,
-    license: (await readFile(join(folder, file), 'utf8')).trim(),
+    license: (await Promise.all(files.map(async (file) => (await readFile(join(folder, file), 'utf8')).trim()))).join(
+      '\n\n',
+    ),
   }
 }
 
