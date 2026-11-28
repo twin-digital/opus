@@ -33,10 +33,19 @@ The product build SHALL hold `run.mjs` (the product process), `construct.mjs` (t
 - **WHEN** the designer gives no `--name` and no `--step-ms`, and `--out` is `<dir>/game`
 - **THEN** `product.json` holds the name `game` and the step 50
 
-#### Scenario: The scripts are in run.mjs
+#### Scenario: The scripts are in construct.mjs
 
 - **WHEN** the designer builds the sample product with `--product-scripts`, and a person removes the folder `scripts/` of the sample product after the build
-- **THEN** `node run.mjs` of the build runs the scripts `Color` and `Count`, the build holds no `scripts/` folder, and `run.mjs` holds no code of a script
+- **THEN** `node run.mjs` of the build runs the scripts `Color` and `Count`, the build holds no `scripts/` folder, `construct.mjs` holds the code of the scripts, and `run.mjs` holds no code of a script
+
+### Requirement: The product build runs with no other file
+
+The product build SHALL run on a computer with Node.js 24 or later with no `node_modules` folder, no package manager, and no checkout of the repository. Each module that `run.mjs`, `construct.mjs`, and the page need SHALL be in the build.
+
+#### Scenario: A build outside the repository
+
+- **WHEN** a person extracts the archive in a folder outside the repository and runs `node run.mjs --port 0` in the folder `sample-product`
+- **THEN** the product process starts and prints the address of the page and of the link
 
 ### Requirement: The product build holds nothing of the workbench
 
@@ -49,7 +58,7 @@ The command SHALL refuse a build in which a bundle holds a module of the workben
 
 #### Scenario: A module of the workbench gets into the build
 
-- **WHEN** a script of the product imports a module of `@thrashplay/wishem-workbench-app`
+- **WHEN** a handler of a script of the product imports a module of `@thrashplay/wishem-workbench-app` with a dynamic `import()`, so that the check of the scripts loads the code file and the bundle holds the module
 - **THEN** the command prints the line with that module, writes no archive, and ends with exit code 1
 
 ### Requirement: The command does not build a product that is not correct

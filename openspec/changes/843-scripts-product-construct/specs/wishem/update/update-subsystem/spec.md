@@ -254,12 +254,17 @@ Each item of `writes` SHALL hold `script`, the name of the script of the handler
 
 ### Requirement: A fault of a handler is recorded and the input keeps no write of a handler
 
-When a handler throws, or returns a value that the store refuses or that is not correct, the update subsystem SHALL set `fault` of the part `update` to the name of the script, the event, the entity, the component, the message, and the sequence number of the input. The input SHALL be accepted with no write of any handler of that input. `begun` and `started` SHALL keep their values from before the input.
+When a handler throws, or returns a value that the store refuses or that is not correct, the update subsystem SHALL set `fault` of the part `update` to the name of the script, the event, the entity, the component, the message (`errorText` of the error), and the sequence number of the input. The input SHALL be accepted with no write of any handler of that input. `begun` and `started` SHALL keep their values from before the input.
 
 #### Scenario: A handler throws at a tick
 
 - **WHEN** the handler of `time/advance` of the script `Color` throws `Error('boom')`, and an input subsystem sends one tick
 - **THEN** the result is `ok`, the part `time` has one more tick, the part `store` does not change, and `fault` names `Color`, `time/advance`, the entity, the component, and the message `boom`
+
+#### Scenario: A thrown error with a code
+
+- **WHEN** the handler of `start` of a script throws an error with the code `E_TEST` and the message `boom`
+- **THEN** `fault` has the message `E_TEST: boom`
 
 #### Scenario: A value of the wrong type
 

@@ -4,7 +4,7 @@
 
 Defines a script of Wishem: its code file and its sidecar, its handlers, the context that a handler gets, the values that it returns, the check and the load of the scripts of a folder, the generated type of its props, and what a script can reach.
 
-A script is the trusted code of the designer. The permission model of Node.js does not give security against code that is written to attack. The rule of #839 also forbids a network connection. The requirements here do not enforce that part, because Node.js 24 has no stable permission for the network.
+A script is the trusted code of the designer. The permission model of Node.js does not give security against code that is written to attack. The rule of #839 also forbids a network connection. The requirements here do not enforce that part: Node.js 24 has no permission for the network, and on Node.js 25 and later the process that runs the scripts gets `--allow-net`, because it serves the link.
 
 ## ADDED Requirements
 
@@ -181,7 +181,7 @@ The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API and SHAL
 
 ### Requirement: The loader loads the scripts of a folder
 
-`loadScripts(folder)` of the entry `node` SHALL read each sidecar of the folder, import each code file with Node.js, and check each script. A code file SHALL use only TypeScript syntax that Node.js can strip, and SHALL import a type with `import type`. A code file SHALL import a value of a different file of the folder with the extension `.ts` in the path (for example `./colors.ts`). A code file that does not load SHALL fail the load with an error that names the file and the reason.
+`loadScripts(folder)` of the entry `node` SHALL read each sidecar of the folder, import each code file with Node.js, and check each script. A code file SHALL use only TypeScript syntax that Node.js can strip, and SHALL import a type with `import type`. A code file SHALL import a value of a different file of the folder with the extension `.ts` in the path (for example `./colors.ts`). A code file that does not load SHALL fail the load with an error that names the file and `errorText` of the error.
 
 #### Scenario: The sample product
 
@@ -202,6 +202,11 @@ The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API and SHAL
 
 - **WHEN** `Color.ts` imports `COLORS` from `./colors.js`, and the folder holds `colors.ts` and no `colors.js`
 - **THEN** the load fails with an error that starts with `Color.ts: the code file cannot be loaded:`
+
+#### Scenario: A code file that fails with a code
+
+- **WHEN** `Count.ts` throws an error with the code `ERR_ACCESS_DENIED` and the message `Access to this API has been restricted.` when it loads
+- **THEN** the load fails with the error `Count.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted.`
 
 #### Scenario: A folder that does not exist
 
@@ -279,7 +284,31 @@ Each process that loads product scripts SHALL run with `--permission` of Node.js
 - **WHEN** the handler of `start` of a script calls `spawnSync` of `node:child_process`
 - **THEN** the call throws an error with the code `ERR_ACCESS_DENIED`, and no process starts
 
+#### Scenario: A script starts a worker thread
+
+- **WHEN** the handler of `start` of a script calls `new Worker(...)` of `node:worker_threads`
+- **THEN** the call throws an error with the code `ERR_ACCESS_DENIED`, and the handler fails
+
 #### Scenario: A script reads an inherited secret
 
 - **WHEN** the process that starts the workbench has the environment variable `WISHEM_TEST_SECRET`, and the handler of `start` of a script writes `process.env.WISHEM_TEST_SECRET ?? 'none'` into a text field
 - **THEN** the field holds `none`
+
+### Requirement: The text of an error holds its code
+
+`errorText(error)` of the root entry SHALL give `<code>: <message>` when the error has a `code` of the type string, `<message>` for a different `Error`, and `String(error)` for a value that is not an `Error`. The text of a fault and of an error of the load SHALL be `errorText` of the error.
+
+#### Scenario: An error with a code
+
+- **WHEN** a handler throws an error with the code `ERR_ACCESS_DENIED` and the message `Access to this API has been restricted. Use --allow-fs-read to manage permissions.`
+- **THEN** the text is `ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`
+
+#### Scenario: An error with no code
+
+- **WHEN** a handler throws `Error('boom')`
+- **THEN** the text is `boom`
+
+#### Scenario: A value that is not an error
+
+- **WHEN** a handler throws the text `oops`
+- **THEN** the text is `oops`

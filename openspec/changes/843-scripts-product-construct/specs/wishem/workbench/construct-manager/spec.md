@@ -153,7 +153,7 @@ A product construct SHALL apply `update/start` after its hub starts and before t
 
 ### Requirement: Each process that loads product scripts runs with the permission model
 
-`childProcessLauncher` and `checkProductScripts` SHALL start each product construct process and each child process of the check with `--permission`, one `--allow-fs-read` for each folder of the code of the process and one for the folder of the product scripts, no other `--allow-*` flag, and an environment with no variable of the process that starts it. A script that reads a file outside these folders, writes a file, or starts a child process SHALL get the error `ERR_ACCESS_DENIED`.
+`childProcessLauncher` and `checkProductScripts` SHALL start each process with `--permission`, one `--allow-fs-read` for the real folder of each package that the process can import, one for the folder of the scripts, and no other `--allow-*` flag and no variable in the environment, except as the next requirement says. A script that reads a file outside these folders, writes a file, or starts a process or a worker SHALL get `ERR_ACCESS_DENIED`.
 
 #### Scenario: A handler reads a file
 
@@ -178,4 +178,33 @@ A product construct SHALL apply `update/start` after its hub starts and before t
 #### Scenario: The flags of a product construct process
 
 - **WHEN** the construct manager starts `play`
-- **THEN** `process.execArgv` of the process of `play` holds `--permission` and only `--allow-fs-read` flags, and `process.permission.has('child')` is `false` in that process
+- **THEN** `process.execArgv` of the process of `play` holds `--permission` and only `--allow-fs-read` flags on Node.js 24, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false` in that process
+
+#### Scenario: A handler starts a worker thread
+
+- **WHEN** the handler of `start` of a script calls `new Worker(...)` of `node:worker_threads`, and an input subsystem starts `play`
+- **THEN** the part `update` of `play` holds a fault whose message holds `ERR_ACCESS_DENIED`
+
+#### Scenario: A handler writes a file
+
+- **WHEN** the handler of `start` of a script writes a file in the folder of the product scripts, and an input subsystem starts `play`
+- **THEN** the part `update` of `play` holds a fault whose message holds `ERR_ACCESS_DENIED`, and the file does not exist
+
+#### Scenario: The read paths are the real folders of the packages
+
+- **WHEN** `scriptProcessOptions` makes the read paths in a checkout of the repository
+- **THEN** each read path is the real path of a package folder or of the folder of the product scripts, and no read path is the model folder, the home folder, or the root of the repository
+
+### Requirement: The network flag and the Windows variable of a process that loads product scripts
+
+On Node.js 25 or later, `scriptProcessOptions` SHALL add `--allow-net` for a product construct process, because the process serves its link, and SHALL NOT add it for a check. On Windows, the environment SHALL hold `SystemRoot` of the process that starts it, and no other variable.
+
+#### Scenario: The flags for each version of Node.js
+
+- **WHEN** `scriptProcessOptions` makes the flags for Node.js `24.16.0` and for Node.js `26.1.0`, for a product construct process and for a check
+- **THEN** only the flags of a product construct process for `26.1.0` hold `--allow-net`, and each list holds `--permission` and only `--allow-fs-read` flags other than that
+
+#### Scenario: The environment on Windows
+
+- **WHEN** `scriptProcessOptions` makes the environment on Windows, and the parent environment has `SystemRoot` and `WISHEM_TEST_SECRET`
+- **THEN** the environment holds only `SystemRoot`, and on Linux it holds no variable
