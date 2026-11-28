@@ -1,4 +1,11 @@
-import { createHub, REWIND_INPUT_TYPE, hubInputs, type HubOptions, type JoinedState } from '@thrashplay/wishem-hub'
+import {
+  createHub,
+  REWIND_INPUT_TYPE,
+  hubInputs,
+  type Hub,
+  type HubOptions,
+  type JoinedState,
+} from '@thrashplay/wishem-hub'
 import { createStore, isEqual, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
 import { startClock } from './clock.js'
@@ -46,8 +53,16 @@ const run = (options: Pick<HubOptions, 'checkpointInterval' | 'recordLimit'>, re
   }
   const tick = async () => {
     time += 50
+    const applied = new Promise<void>((resolve) => {
+      const unsubscribe = clockPort.subscribe((event) => {
+        if (event.type === 'applied' && event.input.type === 'time/advance') {
+          unsubscribe()
+          resolve()
+        }
+      })
+    })
     callback?.()
-    await Promise.resolve()
+    await applied
     keep()
   }
 
@@ -67,9 +82,16 @@ const run = (options: Pick<HubOptions, 'checkpointInterval' | 'recordLimit'>, re
     await send(storeInputs().setField({ entity: ENT, componentType: CT, field: FLD, value: 'After' }))
     await tick()
     await tick()
-    return { hub, states, before, afterRewind, target: states.get(rewindTarget) }
+    const target = states.get(rewindTarget)
+    if (target === undefined) {
+      throw new Error(`The scenario kept no state for the number ${rewindTarget}.`)
+    }
+    return { hub, states, before, afterRewind, target }
   })()
 }
+
+const copyOf = (hub: Hub) =>
+  createHub({ subsystems: subsystems(), record: { start: hub.recordStart(), inputs: hub.record() } })
 
 const expectSameState = (a: JoinedState, b: JoinedState) => {
   expect(isEqual(store(a), store(b))).toBe(true)
@@ -84,27 +106,25 @@ const expectRewindDiscriminates = (before: JoinedState, target: JoinedState) => 
 describe('a replay with the store and the time subsystem', () => {
   it('returns to the state at the target after a rewind', async () => {
     const { before, afterRewind, target, hub } = await run({}, 3)
-    expect(target).toBeDefined()
-    expectRewindDiscriminates(before, target!)
-    expectSameState(afterRewind, target!)
+    expectRewindDiscriminates(before, target)
+    expectSameState(afterRewind, target)
     expect(hub.record().some((input) => input.type === REWIND_INPUT_TYPE)).toBe(true)
   })
 
   it('gives the same joined state and the same seq in a new hub with the record of the first hub', async () => {
     const { hub } = await run({}, 3)
-    const copy = createHub({ subsystems: subsystems(), record: { start: hub.recordStart(), inputs: hub.record() } })
+    const copy = copyOf(hub)
     expectSameState(copy.read(), hub.read())
     expect(copy.seq).toBe(hub.seq)
   })
 
   it('replays a record with a start that is not 0 and holds a rewind', async () => {
     const { hub, before, afterRewind, target } = await run({ checkpointInterval: 3, recordLimit: 6 }, 6)
-    expect(target).toBeDefined()
-    expectRewindDiscriminates(before, target!)
-    expectSameState(afterRewind, target!)
+    expectRewindDiscriminates(before, target)
+    expectSameState(afterRewind, target)
     expect(hub.recordStart().seq).toBeGreaterThan(0)
     expect(hub.record().some((input) => input.type === REWIND_INPUT_TYPE)).toBe(true)
-    const copy = createHub({ subsystems: subsystems(), record: { start: hub.recordStart(), inputs: hub.record() } })
+    const copy = copyOf(hub)
     expectSameState(copy.read(), hub.read())
     expect(copy.seq).toBe(hub.seq)
     expect(copy.recordStart().seq).toBe(hub.recordStart().seq)

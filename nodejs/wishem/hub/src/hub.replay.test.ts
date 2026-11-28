@@ -192,6 +192,13 @@ describe('a record that does not apply stops the replay', () => {
     expect((error as ReplayError).problems.length).toBeGreaterThan(0)
   })
 
+  it('keeps the error that a model subsystem threw as the cause of the ReplayError', async () => {
+    const { hub } = await original(5)
+    const error = thrown(() => replayed(recordOf(hub), { applied: [], throwAt: 4 })) as ReplayError
+    expect(error.cause).toBeInstanceOf(Error)
+    expect((error.cause as Error).message).toBe('broken')
+  })
+
   it('throws a ReplayError for an input type that no subsystem applies', () => {
     const record: HubRecord = {
       start: { seq: 0, state: { counter: { count: 0 }, label: { text: 'none' }, other: { n: 0 } } },
@@ -230,6 +237,28 @@ describe('a record that does not apply stops the replay', () => {
   it.each([1.5, -1, Number.NaN])('throws a HubConfigurationError for the start number %s', (seq) => {
     const state = { counter: { count: 0 }, label: { text: 'none' }, other: { n: 0 } }
     expect(thrown(() => replayed({ start: { seq, state }, inputs: [] }))).toBeInstanceOf(HubConfigurationError)
+  })
+
+  it.each([
+    ['a null input', null],
+    ['a source that is not a string', { seq: 1, source: 7, type: 'counter/add', payload: null }],
+    ['a source that is not an ID', { seq: 1, source: 'Not An ID', type: 'counter/add', payload: null }],
+    ['a type that is not a string', { seq: 1, source: 'keyboard', type: 7, payload: null }],
+    ['a type that is not an input type', { seq: 1, source: 'keyboard', type: 'nothing', payload: null }],
+    ['a number that is not an integer', { seq: 1.5, source: 'keyboard', type: 'counter/add', payload: null }],
+    ['a number that is a string', { seq: '1', source: 'keyboard', type: 'counter/add', payload: null }],
+  ])('throws a HubConfigurationError for %s in the record', (_name, input) => {
+    const state = { counter: { count: 0 }, label: { text: 'none' }, other: { n: 0 } }
+    const record = { start: { seq: 0, state }, inputs: [input] } as unknown as HubRecord
+    const error = thrown(() => replayed(record))
+    expect(error).toBeInstanceOf(HubConfigurationError)
+    expect(error).not.toBeInstanceOf(ReplayError)
+  })
+
+  it('throws a HubConfigurationError for a list of inputs that is not an array', () => {
+    const state = { counter: { count: 0 }, label: { text: 'none' }, other: { n: 0 } }
+    const record = { start: { seq: 0, state }, inputs: {} } as unknown as HubRecord
+    expect(thrown(() => replayed(record))).toBeInstanceOf(HubConfigurationError)
   })
 
   it('throws a HubConfigurationError for a start with a key that is not a model subsystem', () => {
