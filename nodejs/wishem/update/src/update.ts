@@ -1,5 +1,5 @@
 import { TIME_ID } from '@thrashplay/wishem-clock'
-import { storeInputs, type FieldValue, type Id, type Model } from '@thrashplay/wishem-core'
+import { enabledComponents, storeInputs, type FieldValue, type Id, type Model } from '@thrashplay/wishem-core'
 import {
   InputRefusedError,
   type ApplyContext,
@@ -55,12 +55,17 @@ const readTick = (input: RecordedInput, context: ApplyContext): Tick => {
   return { ms: typeof ms === 'number' ? ms : 0, ticks, now }
 }
 
-const refuseBehavior = (behavior: NativeBehavior, entity: Id, problems: readonly InputProblem[]): never => {
-  const prefix = `The behavior "${behavior.id}" for the entity "${entity}": `
+const refuseBehavior = (
+  behavior: NativeBehavior,
+  entity: Id,
+  component: Id,
+  problems: readonly InputProblem[],
+): never => {
+  const prefix = `The behavior "${behavior.id}" for the entity "${entity}", component "${component}": `
   throw new InputRefusedError(
     problems.map((problem) => ({
       message: `${prefix}${problem.message}`,
-      path: ['behaviors', behavior.id, entity, ...(problem.path ?? [])],
+      path: ['behaviors', behavior.id, entity, component, ...(problem.path ?? [])],
     })),
   )
 }
@@ -85,25 +90,35 @@ export const createUpdate = (options: UpdateOptions): ModelSubsystem<Model> => {
     let part = start
     for (const { id: entity } of start.entities) {
       const current = part.entities.find((candidate) => candidate.id === entity)
-      const component = current?.components.find((candidate) => candidate.type === behavior.componentType)
-      if (component === undefined) {
+      if (current === undefined) {
         continue
       }
-      const { fields } = component
-      try {
-        const result = behavior.update(fields, tick)
-        for (const [field, value] of Object.entries(result)) {
-          if (fields[field] === value) {
-            continue
+      for (const { id: componentId } of enabledComponents(current).filter(
+        (candidate) => candidate.type === behavior.componentType,
+      )) {
+        const component = part.entities
+          .find((candidate) => candidate.id === entity)
+          ?.components.find((candidate) => candidate.id === componentId)
+        if (component === undefined) {
+          continue
+        }
+        const { fields } = component
+        try {
+          const result = behavior.update(fields, tick)
+          for (const [field, value] of Object.entries(result)) {
+            if (fields[field] === value) {
+              continue
+            }
+            const write = inputs.setField({ component: component.id, field, value })
+            part = store.apply(part, { ...input, type: write.type, payload: write.payload }, context)
           }
-          const write = inputs.setField({ component: component.id, field, value })
-          part = store.apply(part, { ...input, type: write.type, payload: write.payload }, context)
+        } catch (error) {
+          if (error instanceof InputRefusedError) {
+            return refuseBehavior(behavior, entity, component.id, error.problems)
+          }
+          const message = error instanceof Error ? error.message : String(error)
+          return refuseBehavior(behavior, entity, component.id, [{ message }])
         }
-      } catch (error) {
-        if (error instanceof InputRefusedError) {
-          return refuseBehavior(behavior, entity, error.problems)
-        }
-        return refuseBehavior(behavior, entity, [{ message: error instanceof Error ? error.message : String(error) }])
       }
     }
     return part

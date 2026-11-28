@@ -224,7 +224,7 @@ describe('createUpdate: behaviors', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 
-  it('writes each changed field with the ID of the first component of the type', () => {
+  it('writes each changed field with the ID of the component', () => {
     const { store, apply } = spyStore()
     const update = createUpdate({ store, behaviors: [addOne] })
     update.apply(update.initial, tickInput, timeContext)
@@ -278,6 +278,94 @@ describe('createUpdate: behaviors', () => {
   })
 })
 
+describe('createUpdate: enabled components', () => {
+  const twoCounters = (
+    second: Partial<{ enabled: boolean }> = {},
+    entity: Partial<{ enabled: boolean }> = {},
+  ): Model => ({
+    ...model(),
+    entities: [
+      {
+        ...entityOf(E1, [
+          component(C1, COUNTER, { [COUNT]: 0 }),
+          { ...component(C2, COUNTER, { [COUNT]: 10 }), ...second },
+        ]),
+        ...entity,
+      },
+    ],
+  })
+  const run = (start: Model, behaviors: NativeBehavior[]) => {
+    const hub = createHub({
+      subsystems: [createTime(), createUpdate({ store: createStore({ model: start }), behaviors })],
+    })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    const counts = () =>
+      (hub.read().store as Model).entities.flatMap((entity) => entity.components.map((c) => c.fields[COUNT]))
+    return { hub, input, counts }
+  }
+
+  it('runs a behavior for each of two components of one type in one entity', async () => {
+    const { input, counts } = run(twoCounters(), [addOne])
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([1, 11])
+  })
+
+  it('skips a disabled component', async () => {
+    const { input, counts } = run(twoCounters({ enabled: false }), [addOne])
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([1, 10])
+  })
+
+  it('skips the components of a disabled entity and keeps the same part object', async () => {
+    const { hub, input, counts } = run(twoCounters({}, { enabled: false }), [addOne])
+    const before = hub.read().store
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([0, 10])
+    expect(hub.read().store).toBe(before)
+  })
+
+  it('runs again after the entity is enabled again', async () => {
+    const { input, counts } = run(twoCounters({}, { enabled: false }), [addOne])
+    await input.submit(timeInputs.advance(50))
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([0, 10])
+    await input.submit(storeInputs().setEntityEnabled({ entity: E1, enabled: true }))
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([1, 11])
+  })
+
+  it('runs again after the component is enabled again', async () => {
+    const { input, counts } = run(twoCounters({ enabled: false }), [addOne])
+    await input.submit(timeInputs.advance(50))
+    await input.submit(storeInputs().setComponentEnabled({ component: C2, enabled: true }))
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([2, 11])
+  })
+
+  it('calls update in the order a, b, c', async () => {
+    const seen: number[] = []
+    const spy: NativeBehavior = {
+      id: 'test/order',
+      componentType: COUNTER,
+      update: (fields) => {
+        seen.push(fields[COUNT] as number)
+        return fields
+      },
+    }
+    const start: Model = {
+      ...model(),
+      entities: [
+        entityOf(E1, [component(C1, COUNTER, { [COUNT]: 1 }), component(C2, COUNTER, { [COUNT]: 2 })]),
+        entityOf(E2, [component(C3, COUNTER, { [COUNT]: 3 })]),
+      ],
+    }
+    const { input } = run(start, [spy])
+    await input.submit(timeInputs.advance(50))
+    expect(seen).toEqual([1, 2, 3])
+  })
+})
+
 describe('createUpdate: faults', () => {
   it('refuses the tick when a behavior throws', async () => {
     const boom: NativeBehavior = {
@@ -293,8 +381,8 @@ describe('createUpdate: faults', () => {
     const result = await input.submit(timeInputs.advance(50))
     expect(result).toMatchObject({ ok: false, reason: 'invalid' })
     const problems = result.ok ? [] : result.problems
-    expect(problems[0]?.message).toBe(`The behavior "boom" for the entity "${E1}": bad`)
-    expect(problems[0]?.path).toEqual(['behaviors', 'boom', E1])
+    expect(problems[0]?.message).toBe(`The behavior "boom" for the entity "${E1}", component "${C1}": bad`)
+    expect(problems[0]?.path).toEqual(['behaviors', 'boom', E1, C1])
     expect(part()).toBe(store)
     expect(hub.read()[TIME_ID]).toBe(time)
   })
@@ -312,8 +400,8 @@ describe('createUpdate: faults', () => {
     const problems = result.ok ? [] : result.problems
     expect(problems.length).toBeGreaterThan(0)
     for (const problem of problems) {
-      expect(problem.message).toContain(`The behavior "wrong" for the entity "${E1}": `)
-      expect(problem.path?.slice(0, 3)).toEqual(['behaviors', 'wrong', E1])
+      expect(problem.message).toContain(`The behavior "wrong" for the entity "${E1}", component "${C1}": `)
+      expect(problem.path?.slice(0, 4)).toEqual(['behaviors', 'wrong', E1, C1])
     }
     expect(JSON.stringify(problems)).toContain(COUNT)
     expect(part()).toBe(before)
@@ -347,8 +435,14 @@ describe('createUpdate: faults', () => {
     }
     expect(error).toBeInstanceOf(InputRefusedError)
     expect((error as InputRefusedError).problems).toEqual([
-      { message: `The behavior "many" for the entity "${E1}": one`, path: ['behaviors', 'many', E1, 'x'] },
-      { message: `The behavior "many" for the entity "${E1}": two`, path: ['behaviors', 'many', E1] },
+      {
+        message: `The behavior "many" for the entity "${E1}", component "${C1}": one`,
+        path: ['behaviors', 'many', E1, C1, 'x'],
+      },
+      {
+        message: `The behavior "many" for the entity "${E1}", component "${C1}": two`,
+        path: ['behaviors', 'many', E1, C1],
+      },
     ])
   })
 
@@ -364,7 +458,7 @@ describe('createUpdate: faults', () => {
     const { store } = spyStore()
     const update = createUpdate({ store, behaviors: [text] })
     expect(() => update.apply(update.initial, tickInput, timeContext)).toThrow(
-      `The behavior "text" for the entity "${E1}": oops`,
+      `The behavior "text" for the entity "${E1}", component "${C1}": oops`,
     )
   })
 

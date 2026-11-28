@@ -28,11 +28,11 @@ pnpm --filter @thrashplay/wishem-workbench exec wishem start "$PWD/nodejs/wishem
 
 ## The count behavior
 
-`countBehavior` is a native behavior with the ID `sample-product/count` and the component type `Counter`. The update subsystem runs it at each tick. It adds 1 to `count` when the value is a number. Other values stay. The behavior never refuses a tick.
+`countBehavior` is a native behavior with the ID `sample-product/count` and the component type `Counter`. The update subsystem runs it at each tick for each enabled `Counter` component. It adds 1 to `count` when the value is a number. Other values stay. A disabled `Counter` component keeps its count. The behavior never refuses a tick.
 
 ## The color behavior
 
-`colorBehavior` is a native behavior with the ID `sample-product/color` and the component type `Color`. The update subsystem runs it at each tick. It sets `color` to the color at the position `ticks` modulo 4 in `COLORS`: `#1d4ed8`, `#b91c1c`, `#15803d`, `#a16207`. Tick 1 gives `#b91c1c`. Tick 4 gives `#1d4ed8`. A color that a person sets stays until the next tick.
+`colorBehavior` is a native behavior with the ID `sample-product/color` and the component type `Color`. The update subsystem runs it at each tick for each enabled `Color` component. It sets `color` to the color at the position `ticks` modulo 4 in `COLORS`: `#1d4ed8`, `#b91c1c`, `#15803d`, `#a16207`. Tick 1 gives `#b91c1c`. Tick 4 gives `#1d4ed8`. A color that a person sets stays until the next tick.
 
 `behaviors` is the list `[countBehavior, colorBehavior]`. A product construct gets the code of the product from this export.
 

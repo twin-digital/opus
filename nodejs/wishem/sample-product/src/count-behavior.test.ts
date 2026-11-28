@@ -7,7 +7,15 @@ import color from '../model/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.
 import counter from '../model/definitions/ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d.json' with { type: 'json' }
 import state from '../model/state.json' with { type: 'json' }
 import { countBehavior } from './count-behavior.js'
-import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, COUNTER_TYPE, COUNT_FIELD, SAMPLE_ENTITY } from './ids.js'
+import {
+  COLOR_COMPONENT,
+  COLOR_FIELD,
+  COLOR_TYPE,
+  COUNTER_COMPONENT,
+  COUNTER_TYPE,
+  COUNT_FIELD,
+  SAMPLE_ENTITY,
+} from './ids.js'
 import { COLORS, colorBehavior } from './color-behavior.js'
 import * as rootEntry from './index.js'
 import { behaviors } from './index.js'
@@ -110,6 +118,17 @@ describe('countBehavior', () => {
     const hub = startHub(modelOf(entity(SAMPLE_ENTITY, value)))
     await tick(hub, 1)
     expect(counts(hub)).toEqual([expected])
+  })
+
+  it('keeps the count of a disabled Counter component, and the Color component still changes', async () => {
+    const hub = startHub()
+    const controls = hub.attach({ id: 'controls', kind: 'input' })
+    await controls.submit(storeInputs().setComponentEnabled({ component: COUNTER_COMPONENT, enabled: false }))
+    await tick(hub, 3)
+    const components = (hub.read().store as Model).entities[0]?.components
+    const fieldsOf = (type: string) => components.find((candidate) => candidate.type === type)?.fields
+    expect(fieldsOf(COUNTER_TYPE)?.[COUNT_FIELD]).toBe(0)
+    expect(fieldsOf(COLOR_TYPE)?.[COLOR_FIELD]).toBe(COLORS[3])
   })
 
   it('keeps a count that is not a number and accepts the tick', async () => {

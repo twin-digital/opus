@@ -552,6 +552,8 @@ A native behavior is not locked. The designer can give it a new prompt. The agen
 
 The count behavior of the sample product is a native behavior that the update subsystem runs. It stands in for the behavior feature (issue #481).
 
+The update subsystem runs a native behavior one time for each enabled component of its component type, in the order of the list of behaviors. It does not run the behavior for a disabled component, or for a component of a disabled entity.
+
 The agent starts the new version from the current code, as for each other prompt change (rule R11). A hand edit to code has the same problems as a hand edit to a generated room: the prompt does not describe it, and a later change can remove it. (**Proposed**)
 
 ### Asset prompts

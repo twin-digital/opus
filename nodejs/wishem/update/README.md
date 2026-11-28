@@ -14,7 +14,9 @@ A native behavior has three members:
 
 - `id`: text that is not empty, and unique in one list. Use the form `<package>/<name>`.
 - `componentType`: the ID of one component type.
-- `update(fields, tick)`: a pure function. It gets the fields of one component and the tick. For each entity, the behavior runs for the first component of its component type, and each change goes to the store as a `set-field` input with the ID of that component. It returns the new fields, or the same object.
+- `update(fields, tick)`: a pure function. It gets the fields of one component and the tick. The behavior runs one time for each enabled component of its component type, also for two components of that type in one entity. Each change goes to the store as a `set-field` input with the ID of that component. It returns the new fields, or the same object.
+
+The behavior does not run for a component that has `enabled: false`, or for a component of an entity that has `enabled: false`. `enabledComponents` of `@thrashplay/wishem-core` selects the components.
 
 The tick holds `ms` (the length of the tick), and `ticks` and `now` of the part `time` after the tick.
 
@@ -22,7 +24,7 @@ The update subsystem writes each field of the result whose value differs from th
 
 ## The order
 
-In each tick, the update subsystem runs the behaviors in the order of the list. For each behavior, it runs the behavior for each entity that has the component type, in the order of the entities in the store. Each run gets the fields after the writes of the runs before it in the same tick.
+In each tick, the update subsystem runs the behaviors in the order of the list. For each behavior, it runs the behavior for each enabled component of the component type, in the order of the entities in the store and, in one entity, in the order of its components. Each run gets the fields after the writes of the runs before it in the same tick.
 
 When no behavior changes a field, the update subsystem returns the same part object.
 
@@ -34,7 +36,7 @@ The update subsystem refuses the tick in these cases:
 - The store refuses a value that a behavior returns.
 - The joined state has no part `time` with the numbers `ticks` and `now`.
 
-The hub then refuses the input with the reason `invalid`, and no part changes. Each problem names the behavior and the entity: its message starts with `The behavior "<id>" for the entity "<entity>": `, and its path starts with `['behaviors', <id>, <entity>]`.
+The hub then refuses the input with the reason `invalid`, and no part changes. Each problem names the behavior, the entity, and the component: its message starts with `The behavior "<id>" for the entity "<entity>", component "<component>": `, and its path starts with `['behaviors', <id>, <entity>, <component>]`.
 
 ## Example
 
