@@ -320,7 +320,7 @@ export const startProductProcess: (options: ProductProcessOptions) => Promise<Pr
 ## Examples
 
 ```
-$ pnpm --filter @thrashplay/wishem-command exec wishem build \
+$ pnpm --filter @thrashplay/wishem-workbench exec wishem build \
     --product "$PWD/nodejs/wishem/sample-product/model" \
     --product-code @thrashplay/wishem-sample-product \
     --product-views "$PWD/nodejs/wishem/sample-product/views/react" \
@@ -447,7 +447,7 @@ The results are the results after the change. No step exists on `main` now. Run 
 
    ```bash
    OUT=$(mktemp -d)
-   pnpm --filter @thrashplay/wishem-command exec wishem build \
+   pnpm --filter @thrashplay/wishem-workbench exec wishem build \
      --product "$PWD/nodejs/wishem/sample-product/model" \
      --product-code @thrashplay/wishem-sample-product \
      --product-views "$PWD/nodejs/wishem/sample-product/views/react" \
@@ -456,7 +456,7 @@ The results are the results after the change. No step exists on `main` now. Run 
 
    Result: the lines of "Examples", then exit code 0. `ls "$OUT/sample-product"` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `model`, `page`, `product.json`, `run.mjs`.
 
-2. Build again with the same `--out`. Result: `wishem: <OUT>/sample-product exists`, exit code 1, and the files of step 1 do not change.
+2. Build again with the same `--out`. Result: `wishem: <OUT>/sample-product.tar.gz exists` (the check of the archive comes first) after the three lines about the inputs, exit code 1, and the files of step 1 do not change.
 
 3. Extract the archive outside the repository and run it:
 
@@ -482,7 +482,7 @@ The results are the results after the change. No step exists on `main` now. Run 
 10. Build with Godot (Docker is necessary):
 
     ```bash
-    pnpm --filter @thrashplay/wishem-command exec wishem build \
+    pnpm --filter @thrashplay/wishem-workbench exec wishem build \
       --product "$PWD/nodejs/wishem/sample-product/model" \
       --product-code @thrashplay/wishem-sample-product \
       --godot-views "$PWD/nodejs/wishem/renderer-godot/godot/views" \

@@ -31,7 +31,9 @@
     "clean": "clean",
     "lint": "lint",
     "lint:fix": "lint_fix",
+    "run-in-godot-image": "node scripts/run-in-godot-image.ts",
     "test": "opus-test",
+    "test:ui": "node --test tests/build.guide.test.ts tests/godot.ui.test.ts && node scripts/browser-server.ts playwright test",
     "test:watch": "opus-test-watch",
     "typecheck": "tsc --noEmit"
   },
@@ -50,6 +52,7 @@
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
+    "@playwright/test": "catalog:",
     "@thrashplay/wishem-clock": "workspace:*",
     "@thrashplay/wishem-sample-product": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",

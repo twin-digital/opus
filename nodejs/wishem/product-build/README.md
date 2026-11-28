@@ -56,6 +56,20 @@ After a loss of the link, the page keeps the last picture and opens the link aga
 - `writeNotices` (`src/build/notices.ts`) reads the licence file of each third-party package. A package with no licence file stops the build.
 - `writeArchive` (`src/build/archive.ts`) writes the `.tar.gz` archive with the folder under its own name. `tar` extracts it on Linux, macOS, and Windows 10 or later.
 
+## Tests of the test guide
+
+`pnpm test:ui` runs the tests that do the steps of the test guide with real processes. It needs Docker.
+
+| File                        | Runner        | Steps of the guide                                                                              |
+| --------------------------- | ------------- | ----------------------------------------------------------------------------------------------- |
+| `tests/build.guide.test.ts` | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs`                  |
+| `tests/page.ui.test.ts`     | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`) |
+| `tests/godot.ui.test.ts`    | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                    |
+
+- Each test uses port 0, or the port of its own run. No fixed port is in use.
+- Each test builds the sample product once, extracts the archive in a folder outside the repository, and removes each process group and each container of its own run.
+- `scripts/run-in-godot-image.ts <archive> [--paused]` extracts a build in a container of the Godot image and runs `node run.mjs --godot godot` with a virtual display. `pnpm run-in-godot-image <archive>` calls it.
+
 ## Release steps
 
 A release of a product build is a GitHub prerelease. The lead agent makes it by hand after the merge. No file in `.github/workflows/` makes it. The steps:
@@ -64,7 +78,7 @@ A release of a product build is a GitHub prerelease. The lead agent makes it by 
 2. Build the sample product with the page and the Godot pack. Docker must run.
 
    ```
-   pnpm --filter @thrashplay/wishem-command exec wishem build \
+   pnpm --filter @thrashplay/wishem-workbench exec wishem build \
      --product "$PWD/nodejs/wishem/sample-product/model" \
      --product-code @thrashplay/wishem-sample-product \
      --product-views "$PWD/nodejs/wishem/sample-product/views/react" \
