@@ -1389,6 +1389,38 @@ describe('the start script of the workbench', () => {
       expect(JSON.stringify(body)).not.toContain('.test.tsx')
     })
 
+    it('serves the restored view file after an edit and a quick restore', { timeout: 60000 }, async () => {
+      const quick = join(folder, 'quick-views')
+      mkdirSync(quick)
+      writeFileSync(join(quick, 'Probe.view.json'), '{}')
+      const file = join(quick, 'Probe.tsx')
+      writeFileSync(file, "export default 'start'\n")
+      const { page } = await startProduct(['--product-views', quick])
+      // A page load reads the list, then the file.
+      const module = async () => {
+        await fetch(new URL('/@wishem/product-views.json', page))
+        return (await fetch(new URL(`/@fs${file}`, page))).text()
+      }
+      const waitFor = async (text: string) => {
+        const deadline = Date.now() + 10000
+        while (!(await module()).includes(text)) {
+          if (Date.now() > deadline) {
+            throw new Error(`timeout: the module has no ${text}`)
+          }
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        }
+      }
+      await waitFor('start')
+
+      for (let cycle = 0; cycle < 8; cycle++) {
+        writeFileSync(file, `export default 'edited-${String(cycle)}'\n`)
+        await waitFor(`edited-${String(cycle)}`)
+        writeFileSync(file, `export default 'restored-${String(cycle)}'\n`)
+
+        expect(await module()).toContain(`restored-${String(cycle)}`)
+      }
+    })
+
     it('lists no view with no option', { timeout: 30000 }, async () => {
       const { page } = await startProduct([])
       const response = await fetch(new URL('/@wishem/product-views.json', page))

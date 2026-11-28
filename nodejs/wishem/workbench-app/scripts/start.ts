@@ -116,6 +116,15 @@ const productViewPairs = (folder: string): ProductViewPair[] => {
 const isProductViewFile = (path: string) =>
   path.endsWith(SIDECAR_SUFFIX) || (path.endsWith(VIEW_SUFFIX) && !path.endsWith(TEST_VIEW_SUFFIX))
 
+/** Drops the cached transforms of the files in the folder, because the watcher can miss a quick change. */
+const invalidateFolder = (server: ViteDevServer, folder: string) => {
+  for (const module of server.environments.client.moduleGraph.idToModuleMap.values()) {
+    if (module.file !== null && dirname(module.file) === folder) {
+      server.environments.client.moduleGraph.invalidateModule(module)
+    }
+  }
+}
+
 /** Answers the list of the product views and reloads the page when a sidecar or a view file appears or goes. */
 const productViewsPlugin = (folder: string | undefined): Plugin => ({
   name: 'wishem-product-views',
@@ -124,6 +133,9 @@ const productViewsPlugin = (folder: string | undefined): Plugin => ({
       if (request.method !== 'GET') {
         next()
         return
+      }
+      if (folder !== undefined) {
+        invalidateFolder(server, folder)
       }
       response.setHeader('Content-Type', 'application/json')
       response.setHeader('Cache-Control', 'no-store')
