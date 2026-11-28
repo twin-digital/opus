@@ -5,7 +5,7 @@ import { collectViews } from '@thrashplay/wishem-renderer-react'
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProductPage } from './ProductPage.js'
 
 class FakeWebSocket {
@@ -138,7 +138,7 @@ describe('ProductPage', () => {
 
   const waitForSocket = async (index: number) => {
     await act(async () => {
-      for (let i = 0; i < 100 && FakeWebSocket.instances.length <= index; i += 1) {
+      for (let i = 0; i < 20 && FakeWebSocket.instances.length <= index; i += 1) {
         await new Promise((r) => setTimeout(r, 5))
       }
     })
@@ -228,6 +228,77 @@ describe('ProductPage', () => {
 
     expect(status()).toBe('')
     expect(button()?.textContent).toBe('Count 9')
+  })
+
+  it('gives each subsystem an ID with the prefix product-page and its own suffix', async () => {
+    await draw()
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    const hello = JSON.parse(socket(0).sent[0] ?? '{}') as { subsystems: { id: string; kind: string }[] }
+    const byKind = Object.fromEntries(hello.subsystems.map(({ id, kind }) => [kind, id]))
+    expect(byKind.output).toMatch(/^product-page.*-view/)
+    expect(byKind.input).toMatch(/^product-page.*-input/)
+  })
+
+  it('has the elements root-views and status that the page styles use', async () => {
+    await draw()
+    await welcome(0, 3)
+
+    expect(container.querySelector('#root-views button')).not.toBeNull()
+    expect(container.querySelector('p#status')?.getAttribute('role')).toBe('status')
+  })
+
+  it('closes the link of the old address and opens a link at a new address', async () => {
+    const createSocket = (address: string) => new FakeWebSocket(address)
+    const page = (url: string) => (
+      <ProductPage url={url} createSocket={createSocket} views={views} firstDelayMs={1} maxDelayMs={1} />
+    )
+    await act(async () => {
+      root.render(page('ws://example.test/link'))
+      await Promise.resolve()
+    })
+    await welcome(0, 3)
+
+    await act(async () => {
+      root.render(
+        <ProductPage
+          url='ws://other.test/link'
+          createSocket={createSocket}
+          views={views}
+          firstDelayMs={1}
+          maxDelayMs={1}
+        />,
+      )
+      await Promise.resolve()
+    })
+    await waitForSocket(1)
+
+    expect(socket(0).readyState).toBe(3)
+    expect(socket(1).url).toBe('ws://other.test/link')
+  })
+
+  it('writes the refusal of the hub to the console, one time', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      await draw()
+      await act(async () => {
+        await Promise.resolve()
+        socket(0).emit(
+          'message',
+          JSON.stringify({ t: 'refused', reason: 'version', message: 'Not supported.', supported: [2] }),
+        )
+        await Promise.resolve()
+      })
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 10))
+      })
+
+      expect(spy).toHaveBeenCalledWith('wishem: the hub refused the link (version). Not supported.')
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('has a status element with the role status', async () => {

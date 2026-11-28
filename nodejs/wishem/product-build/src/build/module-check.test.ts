@@ -53,6 +53,12 @@ describe('findWorkbenchModule', () => {
     ).toBeUndefined()
   })
 
+  it('finds a module of construct-manager with a name that only ends like an allowed name', () => {
+    const id = `${REPO}/construct-manager/src/not-product-construct.ts`
+
+    expect(findWorkbenchModule([id])).toBe(id)
+  })
+
   it('passes the modules that a product holds, and the helpers of Vite', () => {
     expect(
       findWorkbenchModule([
