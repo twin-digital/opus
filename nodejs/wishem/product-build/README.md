@@ -1,6 +1,6 @@
 # @thrashplay/wishem-product-build
 
-The product build of Wishem. The builder reads `src/` of the checkout, so it runs only from a checkout of the repository. This package holds the product process (the program that an end user runs with `node run.mjs` in a product build), the product page, and the builder that `wishem build` calls.
+The product build of Wishem. The builder reads `src/` of its own package, so it runs from a checkout of the repository and from an installed workbench. This package holds the product process (the program that an end user runs with `node run.mjs` in a product build), the product page, and the builder that `wishem build` calls.
 
 ## The product process
 
@@ -53,7 +53,7 @@ After a loss of the link, the page keeps the last picture and opens the link aga
 
 - The page bundle uses `pageConfig`. The bundle of `run.mjs` uses `runConfig` (`src/build/run-config.ts`), an SSR build of `src/run/main.ts` with `ssr.noExternal: true`. The module `virtual:wishem-product-code` replaces `src/run/product-code.ts` with the behaviors of the product code, or with an empty list.
 - `findWorkbenchModule` (`src/build/module-check.ts`) checks the modules of both bundles. A module of `workbench`, `workbench-app`, `command`, `vite`, or of `construct-manager` other than `product-construct.ts` and `ids.ts` refuses the build before the archive.
-- `writeNotices` (`src/build/notices.ts`) reads the licence file of each third-party package. A package with no licence file stops the build.
+- `writeNotices` (`src/build/notices.ts`) reads the licence file of each third-party package. A package with no licence file stops the build. A package with a name that starts with `@thrashplay/wishem-` is not a third party and gets no entry. The option `notice` of `NoticeOptions` gives the text of `NOTICE.txt`. The default is the notice of a product build.
 - `writeArchive` (`src/build/archive.ts`) writes the `.tar.gz` archive with the folder under its own name. `tar` extracts it on Linux, macOS, and Windows 10 or later.
 
 ## Tests of the test guide

@@ -34,6 +34,21 @@ With `--product`, the script mounts the model of that folder as the store `produ
 pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model
 ```
 
+### Start from a program
+
+The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both take a `WorkbenchOptions` object. The options match the options of the command line, and also have two options that the command line does not have.
+
+- `runWorkbench` starts the workbench and keeps it until `SIGINT` or `SIGTERM`. It puts the signal handlers in place before the start. It ends the process: exit code 0 after a stop, and exit code 1 after a start that failed. The `start` script calls it after it reads the arguments.
+- `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, and `close()`. It does not end the process.
+- `cacheDir` is the cache folder of the page server. It goes to the option `cacheDir` of Vite. The default is the default of Vite, `node_modules/.vite` of the package. Set it when the folder of the package is read-only.
+- `serveFolders` is a list of more folders that the page server can serve through `/@fs/`. The default is none. The page server also serves the workspace root and `productViews`. A request for a file of a different folder gets the status 403.
+
+```ts
+import { runWorkbench } from '@thrashplay/wishem-workbench-app/scripts/start.js'
+
+await runWorkbench({ port: 0, hubPort: 0, cacheDir: '/project/.wishem/vite', serveFolders: ['/project'] })
+```
+
 ### Product constructs
 
 With `--product`, the script adds the construct list (the model subsystem `constructs`) to the construct of the workbench and attaches the construct manager. The `welcome` message of the link then has the parts `store`, `product`, and `constructs`. A client of the link starts a product construct with the input `constructs/start`. Each product construct runs in a product construct process, a child process of the script, with its own link on a port that the system selects. The script prints `wishem: construct <id> runs in the process <pid>` and then `wishem: construct <id> runs, link at <address>`. The script prints each line that the child writes to its output as `wishem: construct <id>: <line>`. A product construct process that ends or does not answer gives the status `failed` and the line `wishem: construct <id> failed: <message>`. When the script ends, each product construct process ends. The construct manager gives the product construct each later change of the product model. When the script stops, it stops the product constructs first.

@@ -1,0 +1,123 @@
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { WorkbenchArchiveError, writeWorkbenchArchive } from './write-workbench-archive.js'
+
+const folders: string[] = []
+
+afterEach(async () => {
+  for (const folder of folders.splice(0)) {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+const temp = async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'wishem-archive-unit-'))
+  folders.push(folder)
+  return folder
+}
+
+interface FixturePackage {
+  name: string
+  built?: boolean
+  dependencies?: Record<string, string>
+  /** The version that the folder of the package resolves for each third-party dependency. */
+  resolved?: Record<string, string>
+}
+
+const writeJson = (file: string, value: unknown) => writeFile(file, JSON.stringify(value))
+
+/** A launcher package and the Wishem packages that it depends on, in a temporary folder. */
+const fixture = async (packages: FixturePackage[]) => {
+  const base = await temp()
+  const root = join(base, 'launcher')
+  await mkdir(join(root, 'bin'), { recursive: true })
+  await mkdir(join(root, 'dist'), { recursive: true })
+  await writeFile(join(root, 'bin', 'wishem.js'), '')
+  await writeFile(join(root, 'dist', 'cli.js'), '')
+  await writeJson(join(root, 'package.json'), {
+    name: '@thrashplay/wishem-workbench-archive',
+    version: '0.0.0',
+    dependencies: Object.fromEntries(packages.map((entry) => [entry.name, 'workspace:*'])),
+  })
+  await mkdir(join(root, 'node_modules', '@thrashplay'), { recursive: true })
+  for (const entry of packages) {
+    const folder = join(base, entry.name.replace('/', '__'))
+    await mkdir(join(folder, 'src'), { recursive: true })
+    await writeFile(join(folder, 'src', 'index.ts'), '')
+    if (entry.built !== false) {
+      await mkdir(join(folder, 'dist'), { recursive: true })
+      await writeFile(join(folder, 'dist', 'index.js'), '')
+    }
+    await writeJson(join(folder, 'package.json'), {
+      name: entry.name,
+      version: '0.0.0',
+      type: 'module',
+      exports: { '.': './dist/index.js' },
+      dependencies: entry.dependencies,
+    })
+    for (const [name, version] of Object.entries(entry.resolved ?? {})) {
+      await mkdir(join(folder, 'node_modules', name), { recursive: true })
+      await writeJson(join(folder, 'node_modules', name, 'package.json'), { name, version })
+    }
+    await symlink(folder, join(root, 'node_modules', entry.name))
+  }
+  return { root, out: join(base, 'out') }
+}
+
+const failure = async (run: () => Promise<unknown>) => {
+  try {
+    await run()
+  } catch (error) {
+    return error as WorkbenchArchiveError
+  }
+  throw new Error('The writer did not refuse.')
+}
+
+describe('writeWorkbenchArchive refusals', () => {
+  it('refuses a version that is not correct and writes no file', async () => {
+    const { root, out } = await fixture([{ name: '@thrashplay/wishem-a' }])
+    const error = await failure(() => writeWorkbenchArchive({ version: '1.x', out, root }))
+    expect(error).toBeInstanceOf(WorkbenchArchiveError)
+    expect(error.reason).toBe('version')
+    expect(error.message).toBe('wishem: --version must be a version such as 0.1.0, not "1.x"')
+    expect(existsSync(out)).toBe(false)
+  })
+
+  it('refuses a package with no dist', async () => {
+    const { root, out } = await fixture([{ name: '@thrashplay/wishem-a', built: false }])
+    const error = await failure(() => writeWorkbenchArchive({ version: '0.1.0', out, root }))
+    expect(error.reason).toBe('not-built')
+    expect(error.message).toBe('wishem: @thrashplay/wishem-a is not built. Run pnpm build first.')
+    expect(existsSync(out)).toBe(false)
+  })
+
+  it('refuses an archive that exists and keeps the file', async () => {
+    const { root, out } = await fixture([{ name: '@thrashplay/wishem-a' }])
+    await mkdir(out)
+    const archive = join(out, 'wishem-workbench-0.1.0.tgz')
+    await writeFile(archive, 'old')
+    const error = await failure(() => writeWorkbenchArchive({ version: '0.1.0', out, root }))
+    expect(error.reason).toBe('exists')
+    expect(error.message).toBe(`wishem: ${archive} exists`)
+    expect(await readFile(archive, 'utf8')).toBe('old')
+    expect(await readdir(out)).toEqual(['wishem-workbench-0.1.0.tgz'])
+  })
+
+  it('refuses two versions of one third-party package and names both', async () => {
+    const { root, out } = await fixture([
+      { name: '@thrashplay/wishem-a', dependencies: { react: '^19.0.0' }, resolved: { react: '19.1.0' } },
+      { name: '@thrashplay/wishem-b', dependencies: { react: '^18.0.0' }, resolved: { react: '18.3.1' } },
+    ])
+    const error = await failure(() => writeWorkbenchArchive({ version: '0.1.0', out, root }))
+    expect(error.reason).toBe('version-conflict')
+    expect(error.message).toContain('react')
+    expect(error.message).toContain('19.1.0')
+    expect(error.message).toContain('18.3.1')
+    expect(error.message).toContain('@thrashplay/wishem-a')
+    expect(error.message).toContain('@thrashplay/wishem-b')
+    expect(existsSync(out)).toBe(false)
+  })
+})

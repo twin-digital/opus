@@ -75,4 +75,31 @@ describe('writeNotices', () => {
     expect((error as BuildError).reason).toBe('notice')
     expect((error as BuildError).message).toContain('nolicense')
   })
+
+  it('gives no entry and no error for a Wishem package in node_modules', async () => {
+    const hub = await pkg('@thrashplay/wishem-hub', '@thrashplay/wishem-hub', '1.0.0')
+    const core = await pkg('@thrashplay/wishem-core', '@thrashplay/wishem-core', '1.0.0')
+    const react = await pkg('react', 'react', '19.0.0', 'LICENSE OF REACT')
+
+    await writeNotices(out, [hub.replace('lib/index.js', 'src/index.ts'), core.replace('lib', 'dist'), react])
+
+    const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
+    expect(text).not.toContain('wishem-')
+    expect(text).toContain('react 19.0.0')
+    expect(text).toContain('LICENSE OF REACT')
+  })
+
+  it('writes the default notice when no option is given', async () => {
+    await writeNotices(out, [])
+
+    expect(await readFile(join(out, 'NOTICE.txt'), 'utf8')).toBe(
+      'Wishem and the code of this product.\nAll rights reserved.\n\nThe files of this folder also hold code of other packages. THIRD-PARTY-NOTICES.txt gives the licence of each package.\n',
+    )
+  })
+
+  it('writes the given notice as it is', async () => {
+    await writeNotices(out, [], { notice: 'Given text\n  as is' })
+
+    expect(await readFile(join(out, 'NOTICE.txt'), 'utf8')).toBe('Given text\n  as is')
+  })
 })

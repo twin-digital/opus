@@ -57,6 +57,7 @@ wishem: model /.../nodejs/wishem/workbench/model
 wishem: product /tmp/w1-product
 wishem: product code @thrashplay/wishem-sample-product
 wishem: product views /.../nodejs/wishem/sample-product/views/react
+wishem: product: 2 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```

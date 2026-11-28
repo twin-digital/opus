@@ -1,0 +1,375 @@
+// Steps 4 to 9, 13, and 14 of the test guide of the change 544-distribute-workbench, with the installed workbench.
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
+import { cleanup, PACKAGE, REPO, run, start, tempFolder, waitFor, waitForAsync, within } from './support.ts'
+import type { Proc } from './support.ts'
+
+// Measured: the writer 0.5 s, the install 8.4 s, the start of the workbench 2 s, the crawl 1 s.
+const WRITE_MS = 15_000
+const INSTALL_MS = 60_000
+const COMMAND_MS = 15_000
+const START_MS = 30_000
+const CRAWL_MS = 30_000
+const STOP_MS = 20_000
+const POLL_MS = 15_000
+
+const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
+const WORKBENCH_ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
+const WORKBENCH_TYPE = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
+const TITLE_FIELD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
+const COUNTER_TYPE = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+const SAMPLE_ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
+
+const BEHAVIORS = `const COUNTER_TYPE = '${COUNTER_TYPE}'
+const COUNT_FIELD = '${COUNT_FIELD}'
+export const behaviors = [
+  {
+    id: 'my-game/count',
+    componentType: COUNTER_TYPE,
+    update: (fields) => ({ ...fields, [COUNT_FIELD]: fields[COUNT_FIELD] + 1 }),
+  },
+]
+`
+
+interface Port {
+  read(): Record<string, unknown>
+  submit(input: unknown): Promise<{ ok: boolean }>
+}
+interface Link {
+  ports: Record<string, Port>
+  close(): void
+}
+interface Hub {
+  openLink(channel: unknown, ports: { id: string; kind: string }[]): Promise<Link>
+  webSocketChannel(socket: WebSocket): Promise<unknown>
+}
+
+let root = ''
+let wishem = ''
+let work = ''
+let project = ''
+let marker = ''
+let hub: Hub
+let storeInputs: (store?: string) => { setField(input: object): unknown }
+let constructInputs: { start(id: string): unknown }
+const sockets: WebSocket[] = []
+
+const setup = async () => {
+  const out = await tempFolder()
+  const prefix = await tempFolder()
+  work = await tempFolder()
+  project = join(work, 'my-game')
+  root = join(prefix, 'lib', 'node_modules', '@thrashplay', 'wishem')
+  wishem = join(prefix, 'bin', 'wishem')
+  const written = await run(
+    'the writer',
+    process.execPath,
+    [join(PACKAGE, 'scripts', 'write-archive.ts'), '--version', '0.1.0-test', '--out', out],
+    WRITE_MS,
+  )
+  assert.equal(written.code, 0, written.lines.join('\n'))
+  const install = await run(
+    'the install',
+    'npm',
+    ['install', '--global', '--prefix', prefix, join(out, 'wishem-workbench-0.1.0-test.tgz')],
+    INSTALL_MS,
+    out,
+  )
+  assert.equal(install.code, 0, install.lines.join('\n'))
+  marker = join(out, 'installed')
+  await writeFile(marker, '')
+  const packages = join(root, 'node_modules', '@thrashplay')
+  const load = (name: string) =>
+    import(pathToFileURL(join(packages, name, 'dist', 'index.js')).href) as Promise<unknown>
+  hub = (await load('wishem-hub')) as Hub
+  storeInputs = ((await load('wishem-core')) as { storeInputs: typeof storeInputs }).storeInputs
+  constructInputs = ((await load('wishem-construct-manager')) as { constructInputs: typeof constructInputs })
+    .constructInputs
+}
+
+const teardown = async () => {
+  for (const socket of sockets) {
+    socket.close()
+  }
+  await cleanup()
+}
+
+let linkCount = 0
+const connect = async (address: string): Promise<Link> => {
+  const socket = new WebSocket(address)
+  sockets.push(socket)
+  linkCount += 1
+  return hub.openLink(await hub.webSocketChannel(socket), [{ id: `guide-${String(linkCount)}`, kind: 'input' }])
+}
+
+/** The link client of an address: the first port of the link. */
+const port = (link: Link): Port => Object.values(link.ports)[0]
+
+const lineWith = (proc: Proc, prefix: string) => () => proc.lines.find((line) => line.startsWith(prefix))
+
+const groupGone = (pid: number) => () => {
+  try {
+    process.kill(-pid, 0)
+    return undefined
+  } catch {
+    return true
+  }
+}
+
+const startWorkbench = (cwd: string, env?: Record<string, string>) =>
+  start(wishem, ['workbench', '--port', '0', '--hub-port', '0'], cwd, env)
+
+const stop = async (proc: Proc) => {
+  const pid = proc.child.pid
+  assert.ok(pid !== undefined)
+  proc.kill('SIGTERM')
+  assert.equal(await within('the stop', proc.exit, STOP_MS), 0, proc.lines.join('\n'))
+  await waitFor('no process left', groupGone(pid), STOP_MS)
+}
+
+const addressesOf = async (proc: Proc) => {
+  const found = await waitFor('the page line', lineWith(proc, 'wishem: workbench at '), START_MS).catch(
+    (error: unknown) => {
+      throw new Error(`${String(error)}\n${proc.lines.join('\n')}`)
+    },
+  )
+  const page = found.slice('wishem: workbench at '.length)
+  return { page, ws: page.replace('http:', 'ws:') }
+}
+
+/** Gets a URL and gives the status and the text. */
+const get = async (url: string) => {
+  const response = await fetch(url)
+  return { status: response.status, text: await response.text() }
+}
+
+// A module of a page: a path with a file extension, or a path of Vite with `/@`.
+const MODULE = /^(?:[./].*\.(?:[cm]?[jt]sx?|css|json)(?:\?.*)?|\/@.*)$/
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bimport\s+)["']([^"']+)["']/g
+
+/** Gets the page and each module that it imports, through the page server. */
+const crawl = async (page: string) => {
+  const html = await get(page)
+  assert.equal(html.status, 200)
+  const seen = new Map<string, number>()
+  const queue = [...html.text.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((match) => new URL(match[1], page).href)
+  const texts = new Map<string, string>()
+  while (queue.length > 0) {
+    const url = queue.shift() as string
+    if (seen.has(url)) {
+      continue
+    }
+    const answer = await get(url)
+    seen.set(url, answer.status)
+    texts.set(url, answer.text)
+    if (answer.status !== 200 || /\.(?:css|svg|png|woff2?)(?:\?|$)/.test(url)) {
+      continue
+    }
+    for (const match of answer.text.matchAll(IMPORT)) {
+      const specifier = match[1]
+      if (MODULE.test(specifier)) {
+        queue.push(new URL(specifier, url).href)
+      }
+    }
+  }
+  return { seen, texts }
+}
+
+await test('the project of the installed workbench', async (t) => {
+  t.after(teardown)
+  await setup()
+
+  await t.test(
+    'step 4: wishem new makes the project, and refuses a folder that is not empty',
+    { timeout: 60_000 },
+    async () => {
+      const none = await run('wishem new', wishem, ['new'], COMMAND_MS, work)
+      assert.equal(none.code, 2)
+      assert.equal(none.lines.length, 4)
+
+      const made = await run('wishem new my-game', wishem, ['new', 'my-game'], COMMAND_MS, work)
+      assert.equal(made.code, 0, made.lines.join('\n'))
+      assert.deepEqual(made.lines, [
+        `wishem: project at ${project}`,
+        'wishem: start the workbench with: cd my-game && wishem workbench',
+      ])
+      for (const path of [
+        'README.txt',
+        '.gitignore',
+        'workbench/model/state.json',
+        'product/model/definitions',
+        'product/model/state.json',
+        'product/views/react',
+        'product/behaviors.mjs',
+      ]) {
+        assert.ok(existsSync(join(project, path)), `${path} is not in the project`)
+      }
+      const readme = await readFile(join(project, 'README.txt'), 'utf8')
+      assert.match(readme, new RegExp(`cd ${project}\\n {2}wishem workbench`))
+
+      const again = await run('wishem new my-game', wishem, ['new', 'my-game'], COMMAND_MS, work)
+      assert.equal(again.code, 1)
+      assert.deepEqual(again.lines, [`wishem: ${project} exists and is not empty`])
+      assert.equal(await readFile(join(project, 'README.txt'), 'utf8'), readme)
+    },
+  )
+
+  await t.test(
+    'steps 5 to 9: the workbench of the project, its page, the title, the restart, and the product',
+    { timeout: 120_000 },
+    async () => {
+      // Step 5: the start and its lines.
+      const first = startWorkbench(project)
+      const { page, ws } = await addressesOf(first)
+      const expected = [
+        `wishem: model ${join(project, 'workbench', 'model')}`,
+        `wishem: product ${join(project, 'product', 'model')}`,
+        `wishem: product code ${join(project, 'product', 'behaviors.mjs')}`,
+        `wishem: product views ${join(project, 'product', 'views', 'react')}`,
+        'wishem: product: 0 component types, 0 entities',
+      ]
+      assert.deepEqual(first.lines.slice(0, 5), expected)
+      assert.match(
+        first.lines.find((line) => line.startsWith('wishem: link at ')) ?? '',
+        /^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/,
+      )
+
+      // Step 5: a link client through the address of the page.
+      const link = await connect(`${ws}link`)
+      const reader = port(link)
+      assert.deepEqual(Object.keys(reader.read()).sort(), ['constructs', 'product', 'store'])
+      assert.match(JSON.stringify(reader.read().store), /"Wishem"/)
+      assert.match(JSON.stringify(reader.read().product), /"entities":\[\]/)
+
+      // Step 6: each module of the page loads, and the CSS has the classes of the app bar.
+      const { seen, texts } = await within('the crawl', crawl(page), CRAWL_MS)
+      assert.ok(seen.size > 20, `the crawl found ${String(seen.size)} modules`)
+      assert.deepEqual(
+        [...seen].filter(([, status]) => status !== 200),
+        [],
+      )
+      const cssUrl = [...seen.keys()].find((url) => /\.css(?:\?|$)/.test(url))
+      assert.ok(cssUrl !== undefined, 'the page imports no CSS')
+      const css = await get(`${cssUrl}${cssUrl.includes('?') ? '&' : '?'}direct`)
+      assert.equal(css.status, 200)
+      for (const name of ['border-line', 'bg-night', 'text-on-night', 'items-center']) {
+        assert.ok(css.text.includes(`.${name}`), `the CSS has no class ${name}: ${css.text.slice(0, 200)}`)
+      }
+      assert.ok(texts.size > 0)
+      // Each CSS file of the page, and each font that it names, loads.
+      const fonts: string[] = []
+      for (const [url, text] of texts) {
+        if (/\.css(?:\?|$)/.test(url)) {
+          const direct = await get(`${url}${url.includes('?') ? '&' : '?'}direct`)
+          for (const match of direct.text.matchAll(/url\(["']?([^)"']+\.woff2?)["']?\)/g)) {
+            fonts.push(new URL(match[1], url).href)
+          }
+        }
+        assert.ok(text.length > 0)
+      }
+      assert.ok(fonts.length > 0, 'the CSS names no font')
+      for (const font of fonts) {
+        assert.equal((await fetch(font)).status, 200, font)
+      }
+
+      // Step 7: the title through the input of the app bar, a stop, and a start that restores it.
+      const setTitle = await reader.submit(
+        storeInputs().setField({
+          entity: WORKBENCH_ENTITY,
+          componentType: WORKBENCH_TYPE,
+          field: TITLE_FIELD,
+          value: 'My game',
+        }),
+      )
+      assert.ok(setTitle.ok)
+      const stateFile = join(project, 'workbench', 'model', 'state.json')
+      await waitFor(
+        'the title in state.json',
+        () => (readFileSync(stateFile, 'utf8').includes('My game') ? true : undefined),
+        POLL_MS,
+      )
+      assert.equal(readFileSync(stateFile, 'utf8').split('My game').length - 1, 1)
+      link.close()
+      await stop(first)
+
+      const second = startWorkbench(project)
+      const again = await addressesOf(second)
+      const link2 = await connect(`${again.ws}link`)
+      const store = JSON.stringify(port(link2).read().store)
+      assert.match(store, /"My game"/)
+      assert.doesNotMatch(store, /"Wishem"/)
+
+      // Step 8: the sample product and the product code, while the workbench runs.
+      const product = join(project, 'product')
+      for (const file of await readdir(join(SAMPLE, 'model', 'definitions'))) {
+        await cp(join(SAMPLE, 'model', 'definitions', file), join(product, 'model', 'definitions', file))
+      }
+      await cp(join(SAMPLE, 'model', 'state.json'), join(product, 'model', 'state.json'))
+      await mkdir(join(product, 'views', 'react'), { recursive: true })
+      for (const name of ['ClearColor', 'Count']) {
+        for (const suffix of ['tsx', 'view.json']) {
+          await cp(
+            join(SAMPLE, 'views', 'react', `${name}.${suffix}`),
+            join(product, 'views', 'react', `${name}.${suffix}`),
+          )
+        }
+      }
+      await writeFile(join(product, 'behaviors.mjs'), BEHAVIORS)
+
+      const productPart = () => JSON.stringify(port(link2).read().product)
+      await waitFor(
+        'the entity in the part product',
+        () => (productPart().includes(SAMPLE_ENTITY) ? true : undefined),
+        POLL_MS,
+      )
+      const views = await waitForAsync(
+        'the two views',
+        async () => {
+          const list = JSON.parse((await get(`${again.page}@wishem/product-views.json`)).text) as { views: unknown[] }
+          return list.views.length === 2 ? list.views : undefined
+        },
+        POLL_MS,
+      )
+      assert.equal(views.length, 2, JSON.stringify(views))
+
+      const started = await port(link2).submit(constructInputs.start('play'))
+      assert.ok(started.ok)
+      await waitFor('the line of play', lineWith(second, 'wishem: construct play runs, link at '), START_MS)
+      const play = port(await connect(`${again.ws}constructs/play/link`))
+      const countOf = () => Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(play.read().store))?.[1])
+      const firstCount = await waitFor('a count', () => (Number.isNaN(countOf()) ? undefined : countOf()), POLL_MS)
+      await waitFor('a higher count', () => (countOf() > firstCount ? true : undefined), POLL_MS)
+
+      // Step 9: the stop, and no new file in the install folder.
+      await stop(second)
+      const newer = await run('find', 'find', [root, '-newer', marker], COMMAND_MS)
+      assert.deepEqual(newer.lines, [])
+      assert.ok((await readdir(join(project, '.wishem'))).includes('vite'))
+    },
+  )
+
+  await t.test('step 13: SIGTERM at the hold point of the start', { timeout: 60_000 }, async () => {
+    const held = startWorkbench(project, { WISHEM_TEST_HOLD_START: '1' })
+    await waitFor('the hold line', lineWith(held, 'wishem: the start is held'), START_MS)
+    await stop(held)
+  })
+
+  await t.test('step 14: a folder that is not a project', { timeout: 60_000 }, async () => {
+    const refused = await run(
+      'wishem workbench',
+      wishem,
+      ['workbench', '--port', '0', '--hub-port', '0'],
+      COMMAND_MS,
+      work,
+    )
+    assert.equal(refused.code, 1)
+    assert.deepEqual(refused.lines, [
+      `wishem: ${work} is not a Wishem project: workbench/model does not exist. Make one with: wishem new <folder>`,
+    ])
+  })
+})
