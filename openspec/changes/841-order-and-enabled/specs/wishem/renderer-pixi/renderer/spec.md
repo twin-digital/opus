@@ -2,7 +2,7 @@
 
 ### Requirement: The renderer draws each component that has a view
 
-The renderer SHALL keep one display object for each component, of each entity in the part `store`, whose component type has a view in the table of views. The order of the display objects in the container SHALL be the order of the entities, and for one entity the order of its components. A later display object SHALL be drawn over an earlier one. The renderer SHALL draw nothing for a component type that has no view, and this SHALL NOT be an error.
+The renderer SHALL keep one display object for each enabled component, of each entity in the part `store`, whose component type has a view in the table of views. The order of the display objects in the container SHALL be the order of the entities, and for one entity the order of its components. A later display object SHALL be drawn over an earlier one. The renderer SHALL draw nothing for a component type that has no view, and this SHALL NOT be an error.
 
 #### Scenario: Two entities
 

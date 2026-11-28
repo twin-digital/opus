@@ -195,7 +195,9 @@ The table of views stays one entry for each component type, as #842 made it: the
 | PixiJS   | `propsOf(entry.props, definition, component.fields)` in `renderer.ts`                  |
 | Godot    | `Views.props(_views[type]["props"], definition, component["fields"])` in `renderer.gd` |
 
-`hold.ts` reads the fields of the map (`mappedProps`) in each component that has a view, not only in the first component of its type (D11). The warnings of a view (`viewWarnings`, `map_problems`) compare a sidecar with a definition, not with a component, so they do not change.
+`hold.ts` reads the fields of the map (`mappedProps`) in each component that has a view, not only in the first component of its type (D11). The warnings of a view (`viewWarnings`, `map_problems`) compare a sidecar with a definition, not with a component, so they do not change. A reference cycle that two components of one type make gives one warning for each distinct sidecar, field, holder, and entity: `holdWarnings` removes the equal lines.
+
+A renderer draws each enabled component only (D7, D10). The requirement "The Godot renderer draws each enabled component" narrows "each component" of the requirement "A Godot view is attached by a sidecar" in the same way.
 
 This is the rule of Decision 11 of #842: "a prop of a component reads the map of the view of its type, for each component of that type".
 

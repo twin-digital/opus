@@ -1,5 +1,24 @@
 ## MODIFIED Requirements
 
+### Requirement: A view gets the tools to send inputs
+
+The renderer SHALL give each view the prop `wishem`. The names `wishem` and `key` SHALL be reserved, and no name of a prop map SHALL give a prop with them. The prop SHALL have two functions: `setField(name, value)` and `submit(input)`. The prop SHALL be the same object while the component, the definition, the prop map, and the input port do not change.
+
+#### Scenario: The prop of the app bar
+
+- **WHEN** the renderer draws the app bar
+- **THEN** the view gets the prop `title` and the prop `wishem`, and `wishem` has `setField` and `submit`
+
+#### Scenario: A new title with the same definition
+
+- **WHEN** the title changes, and the definition, the component, and the input port do not change
+- **THEN** the view gets the same `wishem` object as before
+
+#### Scenario: Two components of one type
+
+- **WHEN** an entity has two components of one type, and the renderer draws the view of each
+- **THEN** the two views get two different `wishem` objects
+
 ### Requirement: setField sends a set-field input for the component of the view
 
 `wishem.setField(name, value)` SHALL send one `store/set-field` input with the ID of the component of the view and the ID of the field that the prop map of its view gives for that name. When the prop map has no such name, when the name is reserved, or when the definition has no field with the ID that the map gives, it SHALL send no input and give a rejection with the reason `invalid` and a problem that names the name. The view SHALL state no ID.

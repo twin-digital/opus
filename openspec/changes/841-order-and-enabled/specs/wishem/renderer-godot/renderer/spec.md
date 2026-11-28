@@ -36,8 +36,8 @@ The renderer SHALL make one node for each component, also for two components of 
 
 #### Scenario: Two components of one type
 
-- **WHEN** the store holds one entity with two `Clear color` components
-- **THEN** the renderer makes two nodes, one for each component
+- **WHEN** the store holds one entity with two `Clear color` components with the colors `#1d4ed8` and `#b91c1c`
+- **THEN** the renderer makes two nodes, the node of `#b91c1c` after the node of `#1d4ed8`, each with the color of its own component
 
 #### Scenario: A disabled entity or component
 

@@ -1,19 +1,5 @@
 ## MODIFIED Requirements
 
-### Requirement: A native behavior acts on one component type
-
-A native behavior SHALL have an ID, the ID of one component type, and a function `update`. `update` SHALL get the fields of one component and the tick, and SHALL return the new fields. The tick SHALL hold `ms`, the length of the tick from the payload of `time/advance`, and `ticks` and `now` of the part `time` after the tick. The update subsystem SHALL write each field of the result whose value differs from the current value. A field that the result does not hold SHALL keep its value.
-
-#### Scenario: One behavior and three entities
-
-- **WHEN** a behavior for `Counter` adds 1 to `count`, the store holds two entities with a `Counter` component and one entity with no `Counter` component, and the hub applies one tick
-- **THEN** each `count` is 1 more, and the entity with no `Counter` component does not change
-
-#### Scenario: The tick
-
-- **WHEN** a behavior writes `ticks`, `now`, and `ms` of its tick into three number fields, and the hub applies two ticks of 50 milliseconds
-- **THEN** the fields hold `2`, `100`, and `50`
-
 ### Requirement: The behaviors run in the order of the list
 
 At each tick, the update subsystem SHALL run the behaviors in the order of the list. For each behavior, it SHALL run the behavior for each component of the component type of the behavior, in the order of the entities in the store, and for one entity in the order of its components. Each behavior SHALL get the fields after the writes of the behaviors that ran before it in the same tick.

@@ -2,7 +2,7 @@
 
 ### Requirement: The renderer draws each component that has a view
 
-The renderer SHALL draw at the top level one picture for each component, of each entity in the part `store` that is not held, whose component type has a view in the table of views. The order SHALL be the order of the entities, and for one entity the order of its components. The renderer SHALL draw nothing for a component type that has no view, and this SHALL NOT be an error.
+The renderer SHALL draw at the top level one picture for each enabled component, of each entity in the part `store` that is not held, whose component type has a view in the table of views. The order SHALL be the order of the entities, and for one entity the order of its components. The renderer SHALL draw nothing for a component type that has no view, and this SHALL NOT be an error.
 
 #### Scenario: Two entities
 
