@@ -8,7 +8,7 @@ See `proposal.md` (Why) for the motivation, and for the rule R21 and how this ch
 - `startProductConstruct` of `construct-manager` (file `src/product-construct.ts`) makes a hub with the parts `time` and `store`, the update subsystem, and a clock, and serves its link with `serveHub` of `host-nodejs`. `serveHub` answers each request that is not the link with status 404. `attachLinkServer` checks the origin: a page on `127.0.0.1` or `localhost` can open the link.
 - The sample construct (`three-renderers`) is a product construct in a Node.js process. Its React page gets its files from a Vite development server, which passes `/link` to the construct. No part of Wishem makes static files of a page or a bundle of a Node.js entry.
 - The Godot application (`renderer-godot/godot/`) is one Godot project. It reads its views from `res://views`, takes `--link` and `--shots` after `--`, and writes a screenshot for each new picture, to `user://shots` when no `--shots` is given. Godot 4.7.2 runs only in the Docker image of `renderer-godot`.
-- Owner decisions (#545, 2026-11-27, recorded in `autonomous-flow.md`): no licence, each archive has the notice "All rights reserved"; a release is a GitHub prerelease that a person makes by hand with `gh release create`; each Wishem npm package stays private; nothing is published to npm; the CI release workflow is a plan only (#550).
+- Owner decisions (#545, 2026-11-27, recorded in `autonomous-flow.md`): no licence, each archive has the notice "All rights reserved"; a release is a GitHub prerelease that the lead agent makes by hand with `gh release create`; each Wishem npm package stays private; nothing is published to npm; the CI release workflow is a plan only (#550).
 
 ## Goals / Non-Goals
 
@@ -110,7 +110,7 @@ The product process keeps its own `SIGINT` and `SIGTERM` listeners from the firs
 
 ### D11. The release of the sample product
 
-After the merge, a person builds the sample product on `main` (with the page and the Godot pack), and makes the prerelease `wishem-sample-product-v0.1.0` with `gh release create --prerelease`, with the archive as its file (#545). The lead agent does not make the release. The README of `product-build` gives the steps, so that #550 can automate them. No file in `.github/workflows/` changes.
+After the merge, the lead agent builds the sample product on `main` (with the page and the Godot pack), and makes the prerelease `wishem-sample-product-v0.1.0` with `gh release create --prerelease`, with the archive as its file (#545). The README of `product-build` gives the steps, so that #550 can automate them. No file in `.github/workflows/` changes.
 
 ## C4 container diagram after the change
 
@@ -512,7 +512,7 @@ Automated tests of these steps (Task 6): steps 1, 2, 3, 5, 6, 7, 8, 9, and 12 in
 
 ## Migration Plan
 
-No data and no consumer changes. The two library options are optional. After the merge, a person makes the prerelease of D11.
+No data and no consumer changes. The two library options are optional. After the merge, the lead agent makes the prerelease of D11.
 
 ## Follow-up
 

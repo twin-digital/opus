@@ -72,7 +72,7 @@ After a loss of the link, the page keeps the last picture and opens the link aga
 
 ## Release steps
 
-A release of a product build is a GitHub prerelease. A person makes it by hand after the merge. The lead agent does not make it. No file in `.github/workflows/` makes it. The steps:
+A release of a product build is a GitHub prerelease. The lead agent makes it by hand with `gh release create` after the merge. No file in `.github/workflows/` makes it. The steps:
 
 1. Check out `main`, and run `pnpm install` and `pnpm build`.
 2. Build the sample product with the page and the Godot pack. Docker must run.

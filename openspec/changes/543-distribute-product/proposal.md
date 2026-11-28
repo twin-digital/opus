@@ -30,7 +30,7 @@ The issue gets a comment and a note in its Result that say this.
 - The server of a hub can answer each request that does not open the link, with a handler that the program gives. A product construct passes such a handler to its server.
 - The Godot application writes a screenshot only with `--shots`. With no `--shots`, it shows one line for each new picture. An end user then gets no file on each tick.
 - A new private package `@thrashplay/wishem-product-build` holds the product process, the product page, and the builder.
-- A release of the sample product as a GitHub prerelease, made by a person by hand after the merge (decision of #545). No CI workflow makes a release (#550 is a plan only).
+- A release of the sample product as a GitHub prerelease, made by the lead agent by hand after the merge (decision of #545). No CI workflow makes a release (#550 is a plan only).
 
 ## Capabilities
 

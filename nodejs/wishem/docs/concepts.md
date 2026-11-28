@@ -490,7 +490,7 @@ A built-in subsystem needs no adapter. A library can replace a built-in subsyste
 - For the MVP, the hub of each construct is in a Node.js process, and each renderer reads it through a link. The product process holds the hub, and the page and the Godot application reach it through the link. (**Agreed**, owner, 2026-11-27)
 - The build holds no module of the workbench. The builder checks the module list of each bundle at each build.
 - Each archive holds the notice "All rights reserved." and the licence text of each third-party package that a bundle holds. Wishem has no licence. (**Agreed**, owner, 2026-11-27)
-- A release of a product build is a GitHub prerelease that a person makes by hand. The CI release workflow is a plan only ([#550](https://github.com/twin-digital/opus/issues/550)). (**Agreed**, owner, 2026-11-27)
+- A release of a product build is a GitHub prerelease that the lead agent makes by hand. The CI release workflow is a plan only ([#550](https://github.com/twin-digital/opus/issues/550)). (**Agreed**, owner, 2026-11-27)
 - The workbench is distributed as an archive on a GitHub release. (**Proposed**)
 - No package of Wishem is published to npm unless the owner agrees. (**Agreed**)
 
