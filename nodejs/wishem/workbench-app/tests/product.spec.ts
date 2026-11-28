@@ -3,7 +3,15 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
-import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import {
+  COLOR_COMPONENT,
+  COLOR_FIELD,
+  COLOR_TYPE,
+  COUNT_FIELD,
+  COUNTER_COMPONENT,
+  COUNTER_TYPE,
+  SAMPLE_ENTITY,
+} from '@thrashplay/wishem-sample-product'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-product')
 const statePath = join(productFolder, 'state.json')
@@ -12,6 +20,7 @@ const originalPath = join(import.meta.dirname, '..', '..', 'sample-product', 'mo
 const LINK_TYPE = 'ct_3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c6d'
 const TARGET_FIELD = 'fld_5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a'
 const LINK_ENTITY = 'e_7c1e2f3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a'
+const LINK_COMPONENT = 'c_7c1e2f3a-4b5c-4d6e-8f7a-9b0c1d2e3f4b'
 const linkDefinitionPath = join(productFolder, 'definitions', `${LINK_TYPE}.json`)
 
 const theme = ['light', 'dark'] as const
@@ -21,7 +30,11 @@ const stateWithCount = (count: number) =>
     entities: [
       {
         id: SAMPLE_ENTITY,
-        components: { [COLOR_TYPE]: { [COLOR_FIELD]: '#1d4ed8' }, [COUNTER_TYPE]: { [COUNT_FIELD]: count } },
+        enabled: true,
+        components: [
+          { id: COUNTER_COMPONENT, type: COUNTER_TYPE, enabled: true, fields: { [COUNT_FIELD]: count } },
+          { id: COLOR_COMPONENT, type: COLOR_TYPE, enabled: true, fields: { [COLOR_FIELD]: '#1d4ed8' } },
+        ],
       },
     ],
   })
@@ -29,9 +42,9 @@ const stateWithCount = (count: number) =>
 /** The count in the `state.json` of the product folder. */
 const countInFile = async (): Promise<unknown> => {
   const state = JSON.parse(await readFile(statePath, 'utf8')) as {
-    entities: { components: Record<string, Record<string, unknown>> }[]
+    entities: { components: { type: string; fields: Record<string, unknown> }[] }[]
   }
-  return state.entities[0]?.components[COUNTER_TYPE]?.[COUNT_FIELD]
+  return state.entities[0]?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 }
 
 /** Opens a link whose input port records each input that the hub applies. */
@@ -180,7 +193,11 @@ test('a reference blocks the removal of its entity until Clear target removes th
       }),
     )
     const state = JSON.parse(await readFile(statePath, 'utf8')) as { entities: unknown[] }
-    state.entities.push({ id: LINK_ENTITY, components: { [LINK_TYPE]: { [TARGET_FIELD]: SAMPLE_ENTITY } } })
+    state.entities.push({
+      id: LINK_ENTITY,
+      enabled: true,
+      components: [{ id: LINK_COMPONENT, type: LINK_TYPE, enabled: true, fields: { [TARGET_FIELD]: SAMPLE_ENTITY } }],
+    })
     await writeFile(statePath, JSON.stringify(state))
     await page.getByRole('button', { name: /^Link/ }).click()
     await expect(page.getByRole('combobox', { name: 'target' })).toBeVisible()

@@ -13,6 +13,7 @@ import {
   PRODUCT_SET_FIELD,
   ProductTool,
 } from './ProductTool.js'
+import { cid, comp } from '../test/components.js'
 
 const SECOND_ENTITY = 'e_5f0c1d2e-aaaa-4bbb-8ccc-0123456789ab'
 
@@ -24,9 +25,13 @@ const productModel: Model = {
   entities: [
     {
       id: SAMPLE_ENTITY,
-      components: { [COLOR_TYPE]: { [COLOR_FIELD]: '#1d4ed8' }, [COUNTER_TYPE]: { [COUNT_FIELD]: 0 } },
+      enabled: true,
+      components: [
+        comp(SAMPLE_ENTITY, COLOR_TYPE, { [COLOR_FIELD]: '#1d4ed8' }),
+        comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 }),
+      ],
     },
-    { id: SECOND_ENTITY, components: { [COUNTER_TYPE]: { [COUNT_FIELD]: 3 } } },
+    { id: SECOND_ENTITY, enabled: true, components: [comp(SECOND_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 3 })] },
   ],
 }
 
@@ -112,18 +117,16 @@ describe('ProductTool', () => {
 
   it('has the input type of the store `product`', () => {
     expect(PRODUCT_SET_FIELD).toBe(
-      storeInputs('product').setField({ entity: 'e', componentType: 'c', field: 'f', value: 1 }).type,
+      storeInputs('product').setField({ component: cid('e', 'c'), field: 'f', value: 1 }).type,
     )
   })
 
   it('has the clear input type of the store `product`', () => {
-    expect(PRODUCT_CLEAR_FIELD).toBe(
-      storeInputs('product').clearField({ entity: 'e', componentType: 'c', field: 'f' }).type,
-    )
+    expect(PRODUCT_CLEAR_FIELD).toBe(storeInputs('product').clearField({ component: cid('e', 'c'), field: 'f' }).type)
   })
 
   it('has the add-reference and remove-reference input types of the store `product`', () => {
-    const payload = { entity: 'e', componentType: 'c', field: 'f', reference: 'r' }
+    const payload = { component: cid('e', 'c'), field: 'f', reference: 'r' }
     expect(PRODUCT_ADD_REFERENCE).toBe(storeInputs('product').addReference(payload).type)
     expect(PRODUCT_REMOVE_REFERENCE).toBe(storeInputs('product').removeReference(payload).type)
   })
@@ -138,7 +141,7 @@ describe('ProductTool', () => {
         ...productModel.definitions,
       ],
       entities: [
-        { id: DECK, components: { [DECK_TYPE]: { [CARDS_FIELD]: [SAMPLE_ENTITY] } } },
+        { id: DECK, enabled: true, components: [comp(DECK, DECK_TYPE, { [CARDS_FIELD]: [SAMPLE_ENTITY] })] },
         ...productModel.entities,
       ],
     }
@@ -160,7 +163,9 @@ describe('ProductTool', () => {
         await new Promise((done) => setTimeout(done, 0))
       })
     }
-    const cards = (output: Port) => (output.read().product as Model).entities[0]?.components[DECK_TYPE]?.[CARDS_FIELD]
+    const cards = (output: Port) =>
+      (output.read().product as Model).entities[0]?.components.find((component) => component.type === DECK_TYPE)
+        ?.fields[CARDS_FIELD]
 
     it('sends one product/add-reference with the four keys, and shows the new item', async () => {
       const { hub, output, input } = setupList()
@@ -172,7 +177,7 @@ describe('ProductTool', () => {
       expect(record[0]).toMatchObject({
         type: PRODUCT_ADD_REFERENCE,
         source: 'screen-input',
-        payload: { entity: DECK, componentType: DECK_TYPE, field: CARDS_FIELD, reference: DECK },
+        payload: { component: cid(DECK, DECK_TYPE), field: CARDS_FIELD, reference: DECK },
       })
       expect(cards(output)).toEqual([SAMPLE_ENTITY, DECK])
       expect(container.querySelectorAll('[role="group"] li')).toHaveLength(2)
@@ -188,7 +193,7 @@ describe('ProductTool', () => {
       expect(record).toHaveLength(1)
       expect(record[0]).toMatchObject({
         type: PRODUCT_REMOVE_REFERENCE,
-        payload: { entity: DECK, componentType: DECK_TYPE, field: CARDS_FIELD, reference: SAMPLE_ENTITY },
+        payload: { component: cid(DECK, DECK_TYPE), field: CARDS_FIELD, reference: SAMPLE_ENTITY },
       })
       expect(cards(output)).toEqual([])
       expect(container.textContent).toContain('empty list')
@@ -239,9 +244,12 @@ describe('ProductTool', () => {
     expect(record[0]).toMatchObject({
       type: PRODUCT_CLEAR_FIELD,
       source: 'screen-input',
-      payload: { entity: SAMPLE_ENTITY, componentType: COUNTER_TYPE, field: COUNT_FIELD },
+      payload: { component: cid(SAMPLE_ENTITY, COUNTER_TYPE), field: COUNT_FIELD },
     })
-    expect((output.read().product as Model).entities[0]?.components[COUNTER_TYPE]).toEqual({})
+    expect(
+      (output.read().product as Model).entities[0]?.components.find((component) => component.type === COUNTER_TYPE)
+        ?.fields,
+    ).toEqual({})
     expect(textbox('count').value).toBe('')
     expect(container.querySelector('[role="alert"]')).toBeNull()
   })
@@ -275,9 +283,12 @@ describe('ProductTool', () => {
     expect(record[0]).toMatchObject({
       type: PRODUCT_SET_FIELD,
       source: 'screen-input',
-      payload: { entity: SAMPLE_ENTITY, componentType: COUNTER_TYPE, field: COUNT_FIELD, value: 7 },
+      payload: { component: cid(SAMPLE_ENTITY, COUNTER_TYPE), field: COUNT_FIELD, value: 7 },
     })
-    expect((output.read().product as Model).entities[0]?.components[COUNTER_TYPE]).toEqual({ [COUNT_FIELD]: 7 })
+    expect(
+      (output.read().product as Model).entities[0]?.components.find((component) => component.type === COUNTER_TYPE)
+        ?.fields,
+    ).toEqual({ [COUNT_FIELD]: 7 })
     expect(textbox('count').value).toBe('7')
     expect(container.querySelector('[role="alert"]')).toBeNull()
   })
@@ -319,8 +330,7 @@ describe('ProductTool', () => {
     await act(async () => {
       await input.submit(
         storeInputs('product').setField({
-          entity: SAMPLE_ENTITY,
-          componentType: COUNTER_TYPE,
+          component: cid(SAMPLE_ENTITY, COUNTER_TYPE),
           field: COUNT_FIELD,
           value: 9,
         }),

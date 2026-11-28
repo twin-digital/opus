@@ -3,6 +3,8 @@ import { FieldRow, type ChangeOutcome, type ListChange, type ReferenceOption } f
 import { ZeroState } from './ZeroState.js'
 
 export interface InspectedComponent {
+  /** The ID of the component. */
+  id: Id
   definition: ComponentTypeDefinition
   values: Readonly<Record<Id, FieldValue>>
 }
@@ -14,8 +16,8 @@ export interface EntityInspectorProps {
   /** With no value: the zero state "Select an entity to change it." */
   entity?: { id: Id; name: string; components: readonly InspectedComponent[] }
   options: readonly ReferenceOption[]
-  onChange?: (componentType: Id, field: Id, change: FieldChange) => Promise<ChangeOutcome>
-  onClear?: (componentType: Id, field: Id) => Promise<ChangeOutcome>
+  onChange?: (component: Id, field: Id, change: FieldChange) => Promise<ChangeOutcome>
+  onClear?: (component: Id, field: Id) => Promise<ChangeOutcome>
 }
 
 /** The name and the ID of an entity, and one group of field rows for each of its components. */
@@ -33,8 +35,8 @@ export const EntityInspector = ({ entity, options, onChange, onClear }: EntityIn
         <h2 className='text-ui font-semibold text-fg'>{entity.name}</h2>
         <p className='font-mono text-label font-medium break-all text-fg-muted uppercase'>{entity.id}</p>
       </div>
-      {entity.components.map(({ definition, values }) => (
-        <fieldset key={definition.id} className='min-w-0 pb-2'>
+      {entity.components.map(({ id, definition, values }) => (
+        <fieldset key={id} className='min-w-0 pb-2'>
           <legend className='px-4 py-2 text-ui font-semibold text-fg'>{definition.label}</legend>
           {definition.fields.map((field) => (
             <FieldRow
@@ -42,9 +44,9 @@ export const EntityInspector = ({ entity, options, onChange, onClear }: EntityIn
               field={field}
               value={values[field.id]}
               options={options}
-              onChange={onChange && ((value) => onChange(definition.id, field.id, { operation: 'set-field', value }))}
-              onListChange={onChange && ((change) => onChange(definition.id, field.id, change))}
-              onClear={onClear && (() => onClear(definition.id, field.id))}
+              onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
+              onListChange={onChange && ((change) => onChange(id, field.id, change))}
+              onClear={onClear && (() => onClear(id, field.id))}
             />
           ))}
         </fieldset>

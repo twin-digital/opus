@@ -1,5 +1,13 @@
 import type { FieldDefinition, Model } from '@thrashplay/wishem-core'
-import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import {
+  COLOR_COMPONENT,
+  COLOR_FIELD,
+  COLOR_TYPE,
+  COUNT_FIELD,
+  COUNTER_COMPONENT,
+  COUNTER_TYPE,
+  SAMPLE_ENTITY,
+} from '@thrashplay/wishem-sample-product'
 import { EntityInspector, type InspectedComponent } from '../../../components/EntityInspector.js'
 import { EntityList, type EntityListItem } from '../../../components/EntityList.js'
 import { FieldRow, type ChangeOutcome, type ReferenceOption } from '../../../components/FieldRow.js'
@@ -23,6 +31,7 @@ const keep = (): Promise<ChangeOutcome> => Promise.resolve({ saved: true })
 const SWITCH_TYPE = 'ct_3c1b7a52-0d4e-4f6a-9b8c-5e2d1f0a9c77'
 const TARGET_FIELD = 'fld_8a2f6d14-7b3c-4e90-a1d5-6c4b2e0f9d38'
 const SWITCH_ENTITY = 'e_5f0c1d2e-8b7a-4c63-9d14-2a6e0b3f7c91'
+const SWITCH_COMPONENT = 'c_4f7a1c92-6e3b-4d58-9a21-0b8c5d7e3f16'
 
 const colorType = {
   id: COLOR_TYPE,
@@ -45,9 +54,19 @@ const model: Model = {
   entities: [
     {
       id: SAMPLE_ENTITY,
-      components: { [COLOR_TYPE]: { [COLOR_FIELD]: '#1d4ed8' }, [COUNTER_TYPE]: { [COUNT_FIELD]: 0 } },
+      enabled: true,
+      components: [
+        { id: COUNTER_COMPONENT, type: COUNTER_TYPE, enabled: true, fields: { [COUNT_FIELD]: 0 } },
+        { id: COLOR_COMPONENT, type: COLOR_TYPE, enabled: true, fields: { [COLOR_FIELD]: '#1d4ed8' } },
+      ],
     },
-    { id: SWITCH_ENTITY, components: { [SWITCH_TYPE]: { [TARGET_FIELD]: SAMPLE_ENTITY } } },
+    {
+      id: SWITCH_ENTITY,
+      enabled: true,
+      components: [
+        { id: SWITCH_COMPONENT, type: SWITCH_TYPE, enabled: true, fields: { [TARGET_FIELD]: SAMPLE_ENTITY } },
+      ],
+    },
   ],
 }
 const listItems: EntityListItem[] = [
@@ -55,8 +74,8 @@ const listItems: EntityListItem[] = [
   { id: SWITCH_ENTITY, name: 'Switch', shortId: 'e_5f0c1d2e' },
 ]
 const sampleComponents: InspectedComponent[] = [
-  { definition: colorType, values: { [COLOR_FIELD]: '#1d4ed8' } },
-  { definition: counterType, values: { [COUNT_FIELD]: 0 } },
+  { id: COLOR_COMPONENT, definition: colorType, values: { [COLOR_FIELD]: '#1d4ed8' } },
+  { id: COUNTER_COMPONENT, definition: counterType, values: { [COUNT_FIELD]: 0 } },
 ]
 const select = (): void => undefined
 

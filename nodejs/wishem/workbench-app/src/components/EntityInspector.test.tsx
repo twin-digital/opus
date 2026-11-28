@@ -2,7 +2,15 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
-import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import {
+  COLOR_COMPONENT,
+  COLOR_FIELD,
+  COLOR_TYPE,
+  COUNT_FIELD,
+  COUNTER_COMPONENT,
+  COUNTER_TYPE,
+  SAMPLE_ENTITY,
+} from '@thrashplay/wishem-sample-product'
 import { EntityInspector, type EntityInspectorProps } from './EntityInspector.js'
 
 const color: ComponentTypeDefinition = {
@@ -23,8 +31,8 @@ const entity: NonNullable<EntityInspectorProps['entity']> = {
   id: SAMPLE_ENTITY,
   name: 'Color, Counter',
   components: [
-    { definition: color, values: { [COLOR_FIELD]: '#1d4ed8' } },
-    { definition: counter, values: { [COUNT_FIELD]: 0 } },
+    { id: COLOR_COMPONENT, definition: color, values: { [COLOR_FIELD]: '#1d4ed8' } },
+    { id: COUNTER_COMPONENT, definition: counter, values: { [COUNT_FIELD]: 0 } },
   ],
 }
 
@@ -104,7 +112,11 @@ describe('EntityInspector', () => {
       fields: [{ id: 'fld_target', label: 'target', type: 'reference' }],
     }
     draw({
-      entity: { id: 'e_1', name: 'Link', components: [{ definition: link, values: { fld_target: 'e_2' } }] },
+      entity: {
+        id: 'e_1',
+        name: 'Link',
+        components: [{ id: 'c_link', definition: link, values: { fld_target: 'e_2' } }],
+      },
       options: [
         { id: 'e_1', text: 'Link · e_1' },
         { id: 'e_2', text: 'Switch · e_2' },
@@ -118,7 +130,7 @@ describe('EntityInspector', () => {
     expect(select?.value).toBe('e_2')
   })
 
-  it('calls onChange with the component type, the field, and the value', async () => {
+  it('calls onChange with the component ID, the field, and the value', async () => {
     const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
     draw({ onChange })
     const input = text('count')
@@ -129,7 +141,10 @@ describe('EntityInspector', () => {
     await act(async () => {
       await Promise.resolve()
     })
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(COUNTER_TYPE, COUNT_FIELD, { operation: 'set-field', value: 5 })
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(COUNTER_COMPONENT, COUNT_FIELD, {
+      operation: 'set-field',
+      value: 5,
+    })
   })
 
   it('disables the controls with no onChange', () => {
@@ -137,7 +152,7 @@ describe('EntityInspector', () => {
     expect(text('count')?.disabled).toBe(true)
   })
 
-  it('calls onClear with the component type and the field', async () => {
+  it('calls onClear with the component ID and the field', async () => {
     const onClear = vi.fn(() => Promise.resolve({ saved: true as const }))
     draw({ onClear })
     const button = container.querySelector<HTMLButtonElement>('button[aria-label="Clear count"]')
@@ -147,7 +162,7 @@ describe('EntityInspector', () => {
     await act(async () => {
       await Promise.resolve()
     })
-    expect(onClear).toHaveBeenCalledExactlyOnceWith(COUNTER_TYPE, COUNT_FIELD)
+    expect(onClear).toHaveBeenCalledExactlyOnceWith(COUNTER_COMPONENT, COUNT_FIELD)
   })
 
   it('disables Clear with no onClear', () => {
@@ -174,7 +189,7 @@ describe('EntityInspector', () => {
         entity: {
           id: 'e_1',
           name: 'Deck',
-          components: [{ definition: deck, values: { fld_cards: ['e_2'], fld_name: 'x' } }],
+          components: [{ id: 'c_deck', definition: deck, values: { fld_cards: ['e_2'], fld_name: 'x' } }],
         },
         options,
         onChange,
@@ -193,7 +208,7 @@ describe('EntityInspector', () => {
       const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
       drawDeck(onChange)
       await press('[role="group"] button:not([aria-label])')
-      expect(onChange).toHaveBeenCalledExactlyOnceWith('ct_deck', 'fld_cards', {
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('c_deck', 'fld_cards', {
         operation: 'add-reference',
         reference: 'e_1',
       })
@@ -203,7 +218,7 @@ describe('EntityInspector', () => {
       const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
       drawDeck(onChange)
       await press('button[aria-label="Remove Card · e_2"]')
-      expect(onChange).toHaveBeenCalledExactlyOnceWith('ct_deck', 'fld_cards', {
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('c_deck', 'fld_cards', {
         operation: 'remove-reference',
         reference: 'e_2',
       })
@@ -220,7 +235,7 @@ describe('EntityInspector', () => {
       await act(async () => {
         await Promise.resolve()
       })
-      expect(onChange).toHaveBeenCalledExactlyOnceWith('ct_deck', 'fld_name', { operation: 'set-field', value: 'y' })
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('c_deck', 'fld_name', { operation: 'set-field', value: 'y' })
     })
 
     it('disables the list control with no onChange', () => {

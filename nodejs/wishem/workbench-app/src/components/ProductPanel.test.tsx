@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model } from '@thrashplay/wishem-core'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { ProductPanel, type ProductPanelProps } from './ProductPanel.js'
+import { cid, comp } from '../test/components.js'
 
 const SWITCH_TYPE = 'ct_switch'
 const TARGET_FIELD = 'fld_target'
@@ -18,9 +19,17 @@ const model: Model = {
   entities: [
     {
       id: SAMPLE_ENTITY,
-      components: { [COLOR_TYPE]: { [COLOR_FIELD]: '#1d4ed8' }, [COUNTER_TYPE]: { [COUNT_FIELD]: 0 } },
+      enabled: true,
+      components: [
+        comp(SAMPLE_ENTITY, COLOR_TYPE, { [COLOR_FIELD]: '#1d4ed8' }),
+        comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 }),
+      ],
     },
-    { id: SWITCH_ENTITY, components: { [SWITCH_TYPE]: { [TARGET_FIELD]: SAMPLE_ENTITY } } },
+    {
+      id: SWITCH_ENTITY,
+      enabled: true,
+      components: [comp(SWITCH_ENTITY, SWITCH_TYPE, { [TARGET_FIELD]: SAMPLE_ENTITY })],
+    },
   ],
 }
 
@@ -115,7 +124,7 @@ describe('ProductPanel', () => {
     })
     expect(onChange).toHaveBeenCalledExactlyOnceWith({
       operation: 'set-field',
-      payload: { entity: SAMPLE_ENTITY, componentType: COUNTER_TYPE, field: COUNT_FIELD, value: 3 },
+      payload: { component: cid(SAMPLE_ENTITY, COUNTER_TYPE), field: COUNT_FIELD, value: 3 },
     })
   })
 
@@ -130,8 +139,8 @@ describe('ProductPanel', () => {
         { id: COLOR_TYPE, label: 'Color', fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }] },
       ],
       entities: [
-        { id: DECK, components: { [LIST_TYPE]: { [CARDS_FIELD]: [CARD] } } },
-        { id: CARD, components: { [COLOR_TYPE]: { [COLOR_FIELD]: 'red' } } },
+        { id: DECK, enabled: true, components: [comp(DECK, LIST_TYPE, { [CARDS_FIELD]: [CARD] })] },
+        { id: CARD, enabled: true, components: [comp(CARD, COLOR_TYPE, { [COLOR_FIELD]: 'red' })] },
       ],
     }
     const drawDeck = (onChange: ProductPanelProps['onChange']) => {
@@ -148,23 +157,23 @@ describe('ProductPanel', () => {
       })
     }
 
-    it('calls onChange with add-reference and the four keys', async () => {
+    it('calls onChange with add-reference and the three keys', async () => {
       const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
       drawDeck(onChange)
       await press('[role="group"] button:not([aria-label])')
       expect(onChange).toHaveBeenCalledExactlyOnceWith({
         operation: 'add-reference',
-        payload: { entity: DECK, componentType: LIST_TYPE, field: CARDS_FIELD, reference: DECK },
+        payload: { component: cid(DECK, LIST_TYPE), field: CARDS_FIELD, reference: DECK },
       })
     })
 
-    it('calls onChange with remove-reference and the four keys', async () => {
+    it('calls onChange with remove-reference and the three keys', async () => {
       const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
       drawDeck(onChange)
       await press('button[aria-label^="Remove Color"]')
       expect(onChange).toHaveBeenCalledExactlyOnceWith({
         operation: 'remove-reference',
-        payload: { entity: DECK, componentType: LIST_TYPE, field: CARDS_FIELD, reference: CARD },
+        payload: { component: cid(DECK, LIST_TYPE), field: CARDS_FIELD, reference: CARD },
       })
     })
   })
@@ -179,8 +188,7 @@ describe('ProductPanel', () => {
       await Promise.resolve()
     })
     expect(onClear).toHaveBeenCalledExactlyOnceWith({
-      entity: SAMPLE_ENTITY,
-      componentType: COUNTER_TYPE,
+      component: cid(SAMPLE_ENTITY, COUNTER_TYPE),
       field: COUNT_FIELD,
     })
   })

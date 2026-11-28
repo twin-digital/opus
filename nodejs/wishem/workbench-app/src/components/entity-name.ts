@@ -2,7 +2,9 @@ import type { ComponentTypeDefinition, Entity, Id } from '@thrashplay/wishem-cor
 
 /** The labels of the component types of the entity, in the order of the definitions, or `No components`. */
 export const entityName = (entity: Entity, definitions: readonly ComponentTypeDefinition[]): string => {
-  const labels = definitions.filter((definition) => definition.id in entity.components).map(({ label }) => label)
+  const labels = definitions
+    .filter((definition) => entity.components.some((component) => component.type === definition.id))
+    .map(({ label }) => label)
   return labels.length === 0 ? 'No components' : labels.join(', ')
 }
 

@@ -13,6 +13,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductViews } from './product-views.js'
 import { RunTool } from './RunTool.js'
+import { comp } from '../test/components.js'
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = []
@@ -59,7 +60,7 @@ const TYPE = 'ct_color'
 const FIELD = 'fld_color'
 const model: Model = {
   definitions: [{ id: TYPE, label: 'Color', fields: [{ id: FIELD, label: 'color', type: 'string' }] }],
-  entities: [{ id: 'e_1', components: { [TYPE]: { [FIELD]: '#1d4ed8' } } }],
+  entities: [{ id: 'e_1', enabled: true, components: [comp('e_1', TYPE, { [FIELD]: '#1d4ed8' })] }],
 }
 const ColorView: ComponentType<{ color?: string }> = ({ color }) => <p>Color {color}</p>
 const views: ViewTable = new Map([

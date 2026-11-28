@@ -33,8 +33,8 @@ export const ProductPanel = ({ model, selected, onSelect, onChange, onClear }: P
       id: entity.id,
       name: entityName(entity, model.definitions),
       components: model.definitions.flatMap((definition): InspectedComponent[] => {
-        const values = entity.components[definition.id] as InspectedComponent['values'] | undefined
-        return values ? [{ definition, values }] : []
+        const component = entity.components.find((candidate) => candidate.type === definition.id)
+        return component ? [{ id: component.id, definition, values: component.fields }] : []
       }),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
 
@@ -50,20 +50,14 @@ export const ProductPanel = ({ model, selected, onSelect, onChange, onClear }: P
         onChange={
           onChange &&
           entity &&
-          ((componentType, field, change) =>
+          ((component, field, change) =>
             onChange(
               change.operation === 'set-field' ?
-                {
-                  operation: 'set-field',
-                  payload: { entity: entity.id, componentType, field, value: change.value },
-                }
-              : {
-                  operation: change.operation,
-                  payload: { entity: entity.id, componentType, field, reference: change.reference },
-                },
+                { operation: 'set-field', payload: { component, field, value: change.value } }
+              : { operation: change.operation, payload: { component, field, reference: change.reference } },
             ))
         }
-        onClear={onClear && entity && ((componentType, field) => onClear({ entity: entity.id, componentType, field }))}
+        onClear={onClear && entity && ((component, field) => onClear({ component, field }))}
       />
     </div>
   )

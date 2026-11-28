@@ -10,6 +10,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Page, type PageProps } from './Page.js'
 import { collectAppViews } from './views.js'
+import { cid, comp } from './test/components.js'
 
 const modelFolder = resolve(import.meta.dirname, '../../workbench/model')
 const readJson = (path: string): unknown => JSON.parse(readFileSync(resolve(modelFolder, path), 'utf8'))
@@ -110,7 +111,9 @@ describe('Page', () => {
       definitions: [
         { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
       ],
-      entities: [{ id: SAMPLE_ENTITY, components: { [COUNTER_TYPE]: { [COUNT_FIELD]: 0 } } }],
+      entities: [
+        { id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 })] },
+      ],
     }
     const productHub = (): Hub => {
       const hub = createHub({
@@ -160,8 +163,7 @@ describe('Page', () => {
       expect(record[0]?.source).toBe('screen-input')
       expect(record[0]?.type).toBe(
         storeInputs('product').setField({
-          entity: SAMPLE_ENTITY,
-          componentType: COUNTER_TYPE,
+          component: cid(SAMPLE_ENTITY, COUNTER_TYPE),
           field: COUNT_FIELD,
           value: 4,
         }).type,
@@ -180,7 +182,13 @@ describe('Page', () => {
               definitions: [
                 { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
               ],
-              entities: [{ id: SAMPLE_ENTITY, components: { [COUNTER_TYPE]: { [COUNT_FIELD]: 0 } } }],
+              entities: [
+                {
+                  id: SAMPLE_ENTITY,
+                  enabled: true,
+                  components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 })],
+                },
+              ],
             },
           }),
           createConstructList(),
