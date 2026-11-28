@@ -1,4 +1,5 @@
 # SDD ledger — plan: openspec/changes/544-distribute-workbench/tasks.md
+
 Spec: openspec/changes/544-distribute-workbench/ (design.md, specs/).
 Plan: a91f0215 (opus planner). Merged main at 0a8a20c4 before Task 1.
 
@@ -25,7 +26,7 @@ Task 2: complete (commits 762032d..39f3ea3, review clean)
 Task 3: dispatched (implementer: sonnet), base 39f3ea39
 Task 3: implementer DONE_WITH_CONCERNS, commit 81a0418f (D1 passes: npm install of the archive outside the repo, 8.4 s cold; 22 turbo tasks; docs-check 32). Concerns: new/workbench are stubs (Task 4); docs-check architecture.test.ts changed (outside list); docs/README.md does not name designer-guide.md; context diagram 1130 px; extra writer option root; launcher at dist/launcher/cli.js. Review dispatched (sonnet).
 Task 3: review (sonnet): spec ✅ (⚠ scripts/start.js only checked for existence → Task 4 runs it; ⚠ docs/README.md lacks designer-guide.md → Task 5 updates docs/README.md), quality Approved.
-Task 3: minor (deferred): no test reads the archive package.json (exact versions, bundleDependencies); install test does not clear env or check resolution under prefix; TEST_FILE misses compiled dist tests (product-build/dist/build/*.test.js ships); turbo test:ui inputs miss workbench-app/vite.config.d/**; root option public; fixture uses dist/cli.js; D7 says dist/cli.js; context diagram 1130 px; no check that vite-config is in the archive.
+Task 3: minor (deferred): no test reads the archive package.json (exact versions, bundleDependencies); install test does not clear env or check resolution under prefix; TEST_FILE misses compiled dist tests (product-build/dist/build/_.test.js ships); turbo test:ui inputs miss workbench-app/vite.config.d/\**; root option public; fixture uses dist/cli.js; D7 says dist/cli.js; context diagram 1130 px; no check that vite-config is in the archive.
 Task 3: complete (commits 39f3ea3..81a0418, review clean)
 Task 4: dispatched (implementer: sonnet), base 81a0418f
 Task 4: implementer DONE_WITH_CONCERNS, commit 2cd2cb86 (unit 25, test:ui 6, workbench-app 875). Concerns: configLoader 'runner' added to workbench-app start.ts (Vite wrote node_modules/.vite-temp in the install); spec/design line 'wishem: product: 0 component types, 0 entities' is not printed by start.ts; Tailwind needs no @source; a project view that imports a package at run time is untested. Review dispatched (sonnet).
@@ -34,7 +35,7 @@ Fix round 1 (Task 4): 7c295ec0 (product count line in start.ts; tests red then g
 Fix round 1 (Task 4) re-review (sonnet): FIXED, no new breakage.
 Task 4: complete (commits 81a0418..7c295ec, review clean after 1 round)
 Task 5: dispatched (implementer: sonnet), base 7c295ec0
-Task 5: implementer DONE, commit 3037b6aa (test:ui 10 pass incl. Godot 13.5 s; break runs shown). Guide: step 2 one line; step 10 six lines. Steps 5-9 partly by hand. Concerns: turbo passThroughEnv DOCKER_*/SSH_* for workbench-archive#test:ui; dist test files still ship. Review dispatched (sonnet).
+Task 5: implementer DONE, commit 3037b6aa (test:ui 10 pass incl. Godot 13.5 s; break runs shown). Guide: step 2 one line; step 10 six lines. Steps 5-9 partly by hand. Concerns: turbo passThroughEnv DOCKER__/SSH_* for workbench-archive#test:ui; dist test files still ship. Review dispatched (sonnet).
 Task 5: review (sonnet): spec ✅, Needs fixes. Important: godot.ui.test.ts skips with exit 0 when docker info fails, so CI can pass with no Godot test; it must fail when CI is set. Minor (deferred): new concepts.md Distribution lines lack the Proposed label. Fix round 1 dispatched (sonnet, fresh).
 Fix round 1 (Task 5): ab9cb136 (Godot test fails when CI is set and Docker is missing; skip with reason locally; Proposed labels). Re-review dispatched (sonnet).
 Fix round 1 (Task 5) re-review (sonnet): both FIXED, no new breakage.
