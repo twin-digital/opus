@@ -951,7 +951,7 @@ describe('attachConstructManager', () => {
     await send({ type: 'store/remove-entity', payload: { entity: SAMPLE_ENTITY } })
     await tester.submit(setColor('#b91c1c'))
     await eventually(() => entry('play')?.message !== undefined)
-    const refusal = `No entity has the ID "${SAMPLE_ENTITY}"`
+    const refusal = `No component has the ID "${COLOR_COMPONENT}"`
     expect(entry('play')?.message).toBe(refusal)
     expect(lines).toContain(`wishem: construct play: the change of the product was refused: ${refusal}`)
     await send({ type: 'store/replace-model', payload: { model } })
@@ -1003,13 +1003,13 @@ describe('attachConstructManager', () => {
     expect(timeOf(construct('play').hub).ticks).toBe(0)
   })
 
-  it('joins the problems of a refused change', async () => {
+  it('reports the problem of a refused change that names the component', async () => {
     setup()
     await start()
     await send({ type: 'store/replace-model', payload: { model: { definitions: [], entities: [] } } })
     await tester.submit(setColor('#b91c1c'))
     await eventually(() => entry('play')?.message !== undefined)
-    expect(entry('play')?.message).toMatch(/^No entity has the ID "[^"]+"; No component type has the ID "[^"]+"$/)
+    expect(entry('play')?.message).toBe(`No component has the ID "${COLOR_COMPONENT}"`)
   })
 
   it('reports the reason of a refused change that has no problem', async () => {
@@ -1462,7 +1462,7 @@ describe('attachConstructManager', () => {
       await eventually(() => entry('play')?.message !== undefined)
       await back(1)
       expect(lines).toContain(
-        `wishem: construct play: a change after the step back was refused: No entity has the ID "${SAMPLE_ENTITY}"`,
+        `wishem: construct play: a change after the step back was refused: No component has the ID "${COLOR_COMPONENT}"`,
       )
     })
 
