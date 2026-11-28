@@ -1,4 +1,4 @@
-import { createStore, storeInputs, type Entity, type Model } from '@thrashplay/wishem-core'
+import { createStore, storeInputs, type Component, type Entity, type Model } from '@thrashplay/wishem-core'
 import {
   createChannelPair,
   createHub,
@@ -29,14 +29,39 @@ const E2 = 'e_aaaaaaaa-0000-4000-8000-000000000022'
 
 const inputs = storeInputs()
 
+const componentIds = new Map<string, string>()
+
+/** A stable component ID for one component type of one entity. */
+const cid = (entity: string, type: string): string => {
+  const key = `${entity}|${type}`
+  const known = componentIds.get(key)
+  if (known !== undefined) {
+    return known
+  }
+  const id = `c_00000000-0000-4000-8000-${String(componentIds.size + 1).padStart(12, '0')}`
+  componentIds.set(key, id)
+  return id
+}
+
+const comp = (entity: string, type: string, fields: Component['fields'] = {}): Component => ({
+  id: cid(entity, type),
+  type,
+  enabled: true,
+  fields,
+})
+
 const baseModel = (titleOne: string | null = 'One'): Model => ({
   definitions: [
     { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: 'title', type: 'string' }] },
     { id: CT_B, label: 'B', fields: [{ id: FLD_OTHER, label: 'other', type: 'string' }] },
   ],
   entities: [
-    { id: E1, components: { [CT_A]: titleOne === null ? {} : { [FLD_TITLE]: titleOne } } },
-    { id: E2, components: { [CT_A]: { [FLD_TITLE]: 'Two' }, [CT_B]: { [FLD_OTHER]: 'x' } } },
+    { id: E1, enabled: true, components: [comp(E1, CT_A, titleOne === null ? {} : { [FLD_TITLE]: titleOne })] },
+    {
+      id: E2,
+      enabled: true,
+      components: [comp(E2, CT_A, { [FLD_TITLE]: 'Two' }), comp(E2, CT_B, { [FLD_OTHER]: 'x' })],
+    },
   ],
 })
 
@@ -57,7 +82,7 @@ const startWorld = (model: Model) => {
 }
 
 const setTitle = async (input: Port, entity: string, value: string) => {
-  const result = await input.submit(inputs.setField({ entity, componentType: CT_A, field: FLD_TITLE, value }))
+  const result = await input.submit(inputs.setField({ component: cid(entity, CT_A), field: FLD_TITLE, value }))
   expect(result.ok).toBe(true)
 }
 
@@ -338,7 +363,7 @@ describe('Renderer', () => {
       let seq = -1
       await act(async () => {
         const result = await input.submit(
-          inputs.setField({ entity: E1, componentType: CT_A, field: FLD_TITLE, value: 'Changed' }),
+          inputs.setField({ component: cid(E1, CT_A), field: FLD_TITLE, value: 'Changed' }),
         )
         seq = result.ok ? result.seq - 1 : -1
       })
@@ -445,6 +470,11 @@ describe('Renderer', () => {
       expect(found[0]?.style.display).toBe('contents')
     })
 
+    it('gives each wrapper the ID of its component in data-wishem-component', () => {
+      draw(startWorld(baseModel()).output)
+      expect(wrappers().map((wrapper) => wrapper.dataset.wishemComponent)).toEqual([cid(E1, CT_A), cid(E2, CT_A)])
+    })
+
     it('draws in the order of the entities', () => {
       draw(startWorld(baseModel()).output)
       expect(wrappers().map((wrapper) => wrapper.dataset.wishemEntity)).toEqual([E1, E2])
@@ -476,7 +506,7 @@ describe('Renderer', () => {
             ],
           },
         ],
-        entities: [{ id: E1, components: { [CT_A]: { [FLD_TITLE]: '12', [FLD_MAX_A]: 'x' } } }],
+        entities: [{ id: E1, enabled: true, components: [comp(E1, CT_A, { [FLD_TITLE]: '12', [FLD_MAX_A]: 'x' })] }],
       }
 
       draw(
@@ -576,8 +606,12 @@ describe('Renderer', () => {
       const model: Model = {
         ...baseModel(),
         entities: [
-          { id: E1, components: { [CT_B]: { [FLD_OTHER]: 'y' } } },
-          { id: E2, components: { [CT_A]: { [FLD_TITLE]: 'Two' }, [CT_B]: { [FLD_OTHER]: 'x' } } },
+          { id: E1, enabled: true, components: [comp(E1, CT_B, { [FLD_OTHER]: 'y' })] },
+          {
+            id: E2,
+            enabled: true,
+            components: [comp(E2, CT_A, { [FLD_TITLE]: 'Two' }), comp(E2, CT_B, { [FLD_OTHER]: 'x' })],
+          },
         ],
       }
 
@@ -613,7 +647,9 @@ describe('Renderer', () => {
             ],
           },
         ],
-        entities: [{ id: E1, components: { [CT_A]: { [FLD_MAX_A]: 'first', [FLD_MAX_B]: 'second' } } }],
+        entities: [
+          { id: E1, enabled: true, components: [comp(E1, CT_A, { [FLD_MAX_A]: 'first', [FLD_MAX_B]: 'second' })] },
+        ],
       }
 
       draw(
@@ -841,7 +877,7 @@ describe('Renderer', () => {
         expect.objectContaining({
           source: 'page-input',
           type: 'store/set-field',
-          payload: { entity: E1, componentType: CT_A, field: FLD_TITLE, value: 'Hello' },
+          payload: { component: cid(E1, CT_A), field: FLD_TITLE, value: 'Hello' },
         }),
       ])
       expect(wrappers()[0]?.textContent).toBe('Hello')
@@ -973,7 +1009,7 @@ describe('Renderer', () => {
       })
 
       const entity = (hub.read().store as Model).entities.find(({ id }) => id === E2)
-      expect(entity?.components[CT_A]?.[FLD_TITLE]).toBe('Changed')
+      expect(entity?.components.find((component) => component.type === CT_A)?.fields[FLD_TITLE]).toBe('Changed')
     })
   })
 
@@ -993,10 +1029,15 @@ describe('Renderer', () => {
       ],
       entities,
     })
-    const task = (id: string, title: string): Entity => ({ id, components: { [CT_A]: { [FLD_TITLE]: title } } })
+    const task = (id: string, title: string): Entity => ({
+      id,
+      enabled: true,
+      components: [comp(id, CT_A, { [FLD_TITLE]: title })],
+    })
     const list = (id: string, first?: string): Entity => ({
       id,
-      components: { [CT_LIST]: first === undefined ? {} : { [FLD_FIRST]: first } },
+      enabled: true,
+      components: [comp(id, CT_LIST, first === undefined ? {} : { [FLD_FIRST]: first })],
     })
     const topLevel = () => Array.from(container.children).map((child) => child.getAttribute('data-wishem-entity'))
     const entityTexts = (parent: ParentNode) =>
@@ -1048,7 +1089,11 @@ describe('Renderer', () => {
           { id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'reference' }] },
         ],
         entities: [
-          { id: E1, components: { [CT_B]: { [FLD_OTHER]: 'b' }, [CT_A]: { [FLD_TITLE]: 'a' } } },
+          {
+            id: E1,
+            enabled: true,
+            components: [comp(E1, CT_B, { [FLD_OTHER]: 'b' }), comp(E1, CT_A, { [FLD_TITLE]: 'a' })],
+          },
           list(E2, E1),
         ],
       }
@@ -1073,7 +1118,7 @@ describe('Renderer', () => {
     })
 
     it('gives a picture that draws nothing for a held entity with no view', () => {
-      const model = nested([{ id: E1, components: {} }, list(E2, E1)])
+      const model = nested([{ id: E1, enabled: true, components: [] }, list(E2, E1)])
       draw(startWorld(model).output, tableOf(listSource))
       expect(container.querySelector('.list')?.innerHTML).toBe('')
       expect(topLevel()).toEqual([E2])
@@ -1085,9 +1130,7 @@ describe('Renderer', () => {
       expect(topLevel()).toEqual([E3, E2])
 
       await act(async () => {
-        const result = await input.submit(
-          inputs.setField({ entity: E2, componentType: CT_LIST, field: FLD_FIRST, value: E3 }),
-        )
+        const result = await input.submit(inputs.setField({ component: cid(E2, CT_LIST), field: FLD_FIRST, value: E3 }))
         expect(result.ok).toBe(true)
       })
 
@@ -1132,7 +1175,7 @@ describe('Renderer', () => {
       })
 
       expect(submit).toHaveBeenCalledWith(
-        inputs.setField({ entity: E1, componentType: CT_A, field: FLD_TITLE, value: 'Renamed' }),
+        inputs.setField({ component: cid(E1, CT_A), field: FLD_TITLE, value: 'Renamed' }),
       )
     })
 
@@ -1177,7 +1220,10 @@ describe('Renderer', () => {
           { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: 'title', type: 'string' }] },
           { id: CT_DECK, label: 'Deck', fields: [{ id: FLD_CARDS, label: 'cards', type: 'reference-list' }] },
         ],
-        entities: [...others, { id: E2, components: { [CT_DECK]: cards === undefined ? {} : { [FLD_CARDS]: cards } } }],
+        entities: [
+          ...others,
+          { id: E2, enabled: true, components: [comp(E2, CT_DECK, cards === undefined ? {} : { [FLD_CARDS]: cards })] },
+        ],
       })
       const tableDeck = () => tableOf(sourceA, deckSource)
 
@@ -1198,7 +1244,7 @@ describe('Renderer', () => {
         draw(output, tableDeck())
         await act(async () => {
           const result = await input.submit(
-            inputs.setField({ entity: E2, componentType: CT_DECK, field: FLD_CARDS, value: [E3, E1] }),
+            inputs.setField({ component: cid(E2, CT_DECK), field: FLD_CARDS, value: [E3, E1] }),
           )
           expect(result.ok).toBe(true)
         })
@@ -1266,7 +1312,7 @@ describe('Renderer', () => {
         expect(topLevel()).toEqual([E2])
         await act(async () => {
           const result = await input.submit(
-            inputs.removeReference({ entity: E2, componentType: CT_DECK, field: FLD_CARDS, reference: E1 }),
+            inputs.removeReference({ component: cid(E2, CT_DECK), field: FLD_CARDS, reference: E1 }),
           )
           expect(result.ok).toBe(true)
         })
@@ -1335,7 +1381,7 @@ describe('Renderer', () => {
         expect(warn).toHaveBeenCalledTimes(1)
 
         await act(async () => {
-          await input.submit(inputs.setField({ entity: E3, componentType: CT_LIST, field: FLD_FIRST, value: E4 }))
+          await input.submit(inputs.setField({ component: cid(E3, CT_LIST), field: FLD_FIRST, value: E4 }))
         })
         expect(warn).toHaveBeenCalledTimes(1)
         expect(entityTexts(container)).toContain(`${E4}:title:y`)

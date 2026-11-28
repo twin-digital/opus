@@ -30,7 +30,8 @@ export interface RendererProps {
 
 interface ViewHostProps {
   view: ComponentType<ViewProps>
-  entity: Id
+  /** The ID of the component that the view draws. */
+  component: Id
   definition: ComponentTypeDefinition
   propMap: PropMap
   /** The props of the fields. */
@@ -38,18 +39,18 @@ interface ViewHostProps {
   input: InputPort | undefined
 }
 
-/** Gives a view its fields and its tools. The tools stay the same until the input port, the entity, the definition, or the prop map changes. */
-const ViewHost = ({ view: View, entity, definition, propMap, fields, input }: ViewHostProps) => {
+/** Gives a view its fields and its tools. The tools stay the same until the input port, the component, the definition, or the prop map changes. */
+const ViewHost = ({ view: View, component, definition, propMap, fields, input }: ViewHostProps) => {
   const wishem = useMemo(
-    () => createViewTools({ input, entity, componentType: definition.id, definition, props: propMap }),
-    [input, entity, definition, propMap],
+    () => createViewTools({ input, component, definition, props: propMap }),
+    [input, component, definition, propMap],
   )
   return createElement(View, Object.assign({}, fields, { wishem }))
 }
 
 /**
  * Draws each component that has a view, from the part `store` of the joined state of a port.
- * Each picture is in a wrapper that gives its entity and its component type.
+ * Each picture is in a wrapper that gives its entity, its component, and its component type.
  * A held entity is drawn only in the picture of its holder, as the prop of a `reference` field.
  * The renderer sends an input only when a view calls its tools, and only through `input`.
  * It attaches no subsystem and closes no port.
@@ -87,7 +88,7 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
   const draw = (entity: Entity, path: readonly Id[]): ReactNode[] => {
     const here = [...path, entity.id]
     return model.definitions.flatMap((definition) => {
-      const component = entity.components[definition.id] as Entity['components'][string] | undefined
+      const component = entity.components.find((candidate) => candidate.type === definition.id)
       const entry = views.get(definition.id)
       if (!component || !entry) {
         return []
@@ -100,7 +101,7 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
             if (!field) {
               return [name, undefined]
             }
-            const value: FieldValue | undefined = component[field.id]
+            const value: FieldValue | undefined = component.fields[field.id]
             const picture = (id: Id): ReactNode => {
               const named = entities.get(id)
               return named && !here.includes(id) ? draw(named, here) : null
@@ -122,14 +123,15 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
       )
       return [
         <div
-          key={`${entity.id}:${definition.id}`}
+          key={component.id}
           data-wishem-entity={entity.id}
+          data-wishem-component={component.id}
           data-wishem-component-type={definition.id}
           style={{ display: 'contents' }}
         >
           <ViewHost
             view={entry.view}
-            entity={entity.id}
+            component={component.id}
             definition={definition}
             propMap={entry.props}
             fields={fields}

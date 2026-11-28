@@ -29,13 +29,13 @@ export const findHolds = (views: ViewTable, model: Model): Holds => {
     const own: HoldCycle[] = []
     for (const definition of model.definitions) {
       const view = views.get(definition.id)
-      const component = components[definition.id] as (typeof components)[string] | undefined
+      const component = components.find((candidate) => candidate.type === definition.id)
       if (!view || !component) {
         continue
       }
       const fields = new Map(mappedProps(view.props, definition).props.map(({ field }) => [field.id, field]))
       for (const field of fields.values()) {
-        const value = component[field.id]
+        const value = component.fields[field.id]
         const names =
           field.type === 'reference' && typeof value === 'string' ? [value]
           : field.type === 'reference-list' && Array.isArray(value) ? (value as readonly Id[])

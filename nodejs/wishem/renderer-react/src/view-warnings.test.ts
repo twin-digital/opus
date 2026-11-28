@@ -1,4 +1,4 @@
-import type { ComponentTypeDefinition, Model } from '@thrashplay/wishem-core'
+import type { Component, ComponentTypeDefinition, Model } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
 import type { CollectedView, ViewTable } from './collect-views.js'
 import { describeWarning, holdWarnings, viewWarnings } from './view-warnings.js'
@@ -134,9 +134,34 @@ const FIELD_FIRST = 'fld_7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f'
 const E_A = 'e_11111111-0000-4000-8000-000000000001'
 const E_B = 'e_11111111-0000-4000-8000-000000000002'
 
+const componentIds = new Map<string, string>()
+
+/** A stable component ID for one component type of one entity. */
+const cid = (entity: string, type: string): string => {
+  const key = `${entity}|${type}`
+  const known = componentIds.get(key)
+  if (known !== undefined) {
+    return known
+  }
+  const id = `c_00000000-0000-4000-8000-${String(componentIds.size + 1).padStart(12, '0')}`
+  componentIds.set(key, id)
+  return id
+}
+
+const comp = (entity: string, type: string, fields: Component['fields'] = {}): Component => ({
+  id: cid(entity, type),
+  type,
+  enabled: true,
+  fields,
+})
+
 const listModel = (refs: Record<string, string>): Model => ({
   definitions: [{ id: LIST, label: 'List', fields: [{ id: FIELD_FIRST, label: 'first', type: 'reference' }] }],
-  entities: Object.entries(refs).map(([id, ref]) => ({ id, components: { [LIST]: { [FIELD_FIRST]: ref } } })),
+  entities: Object.entries(refs).map(([id, ref]) => ({
+    id,
+    enabled: true,
+    components: [comp(id, LIST, { [FIELD_FIRST]: ref })],
+  })),
 })
 
 describe('holdWarnings', () => {
@@ -179,8 +204,8 @@ describe('holdWarnings', () => {
         { id: OTHER, label: 'Other', fields: [{ id: FIELD_NEXT, label: 'next', type: 'reference' }] },
       ],
       entities: [
-        { id: E_A, components: { [LIST]: { [FIELD_FIRST]: E_A } } },
-        { id: E_B, components: { [OTHER]: { [FIELD_NEXT]: E_B } } },
+        { id: E_A, enabled: true, components: [comp(E_A, LIST, { [FIELD_FIRST]: E_A })] },
+        { id: E_B, enabled: true, components: [comp(E_B, OTHER, { [FIELD_NEXT]: E_B })] },
       ],
     }
     const both = tableOf(

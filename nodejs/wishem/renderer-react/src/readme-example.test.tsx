@@ -13,7 +13,20 @@ const model = {
   definitions: [
     { id: CT_APP_BAR, label: 'AppBar', fields: [{ id: FLD_TITLE, label: 'title', type: 'string' as const }] },
   ],
-  entities: [{ id: 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2', components: { [CT_APP_BAR]: { [FLD_TITLE]: 'Wishem' } } }],
+  entities: [
+    {
+      id: 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2',
+      enabled: true,
+      components: [
+        {
+          id: 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05',
+          type: CT_APP_BAR,
+          enabled: true,
+          fields: { [FLD_TITLE]: 'Wishem' },
+        },
+      ],
+    },
+  ],
 }
 
 it('runs the example of the README', async () => {
