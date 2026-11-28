@@ -1,0 +1,6 @@
+{
+  "compilerOptions": {
+    // The tests import their helpers with the `.ts` extension, and the source of renderer-godot does too.
+    "rewriteRelativeImportExtensions": true
+  }
+}

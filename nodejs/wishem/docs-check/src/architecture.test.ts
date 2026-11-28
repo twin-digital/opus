@@ -154,6 +154,8 @@ describe('the container diagram', () => {
       'Package: workbench',
       'Package: workbench-app',
       'Package: workbench-app',
+      'Package: workbench-archive',
+      'Package: workbench-archive',
     ])
   })
 })

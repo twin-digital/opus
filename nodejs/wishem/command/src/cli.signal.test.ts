@@ -16,25 +16,30 @@ vi.mock('@thrashplay/wishem-construct-manager/node', () => ({
 
 type Handler = () => void
 
-describe('the stop signal during the start of the wishem command', () => {
+// Each wait has a limit of at least 3 times its expected time and less than the test timeout.
+const WAIT = { timeout: 5000 }
+const TEST_TIMEOUT = 15_000
+
+describe('the stop signal during the start of the wishem command', { timeout: TEST_TIMEOUT }, () => {
   let handlers: Map<string, Handler>
   let output: string[]
   let exitCodes: (number | undefined)[]
   let close: ReturnType<typeof vi.fn<() => Promise<void>>>
   let finish: (construct: Construct) => void
   let fail: (error: Error) => void
+  let started: Promise<Construct>
+  let running: Promise<unknown> | undefined
+  let endCheck: ((result: ProductCodeCheck) => void) | undefined
   const argv = process.argv
 
-  const load = async (extra: string[] = []) => {
-    const { startConstruct } = await import('@thrashplay/wishem-host-nodejs')
-    vi.mocked(startConstruct).mockReturnValue(
-      new Promise<Construct>((resolve, reject) => {
-        finish = resolve
-        fail = reject
-      }),
-    )
-    process.argv = ['node', 'cli.js', 'start', '/model', '--port', '0', ...extra]
-    return import('./cli.js')
+  const load = (extra: string[] = []) => {
+    running = (async () => {
+      const { startConstruct } = await import('@thrashplay/wishem-host-nodejs')
+      vi.mocked(startConstruct).mockReturnValue(started)
+      process.argv = ['node', 'cli.js', 'start', '/model', '--port', '0', ...extra]
+      return import('./cli.js')
+    })()
+    return running
   }
 
   const construct = () =>
@@ -48,6 +53,12 @@ describe('the stop signal during the start of the wishem command', () => {
 
   beforeEach(() => {
     vi.resetModules()
+    running = undefined
+    endCheck = undefined
+    started = new Promise<Construct>((resolve, reject) => {
+      finish = resolve
+      fail = reject
+    })
     handlers = new Map()
     output = []
     exitCodes = []
@@ -67,16 +78,24 @@ describe('the stop signal during the start of the wishem command', () => {
     })
   })
 
-  afterEach(() => {
-    process.argv = argv
-    vi.restoreAllMocks()
+  afterEach(async () => {
+    // Settle a start that a failed test left open, so that it cannot write into the next test.
+    try {
+      endCheck?.({ ok: true, count: 1 })
+      finish(construct())
+      await running?.catch(() => undefined)
+    } finally {
+      handlers.clear()
+      process.argv = argv
+      vi.restoreAllMocks()
+    }
   })
 
   it('registers the handlers before the construct starts', async () => {
     const loaded = load()
     await vi.waitFor(() => {
       expect(output).toContain('wishem: model /model')
-    })
+    }, WAIT)
     expect([...handlers.keys()].sort()).toEqual(['SIGINT', 'SIGTERM'])
     finish(construct())
     await loaded
@@ -86,13 +105,13 @@ describe('the stop signal during the start of the wishem command', () => {
     const loaded = load()
     await vi.waitFor(() => {
       expect(handlers.get(signal)).toBeDefined()
-    })
+    }, WAIT)
     handlers.get(signal)?.()
     finish(construct())
     await loaded
     await vi.waitFor(() => {
       expect(exitCodes).toEqual([0])
-    })
+    }, WAIT)
     expect(close).toHaveBeenCalledTimes(1)
     expect(output.join('\n')).not.toContain('link at')
     expect(output.join('\n')).not.toContain('component type')
@@ -102,7 +121,7 @@ describe('the stop signal during the start of the wishem command', () => {
     const loaded = load()
     await vi.waitFor(() => {
       expect(handlers.get('SIGINT')).toBeDefined()
-    })
+    }, WAIT)
     handlers.get('SIGINT')?.()
     fail(new Error('boom'))
     await loaded
@@ -114,7 +133,7 @@ describe('the stop signal during the start of the wishem command', () => {
     const loaded = load()
     await vi.waitFor(() => {
       expect(output).toContain('wishem: model /model')
-    })
+    }, WAIT)
     finish(construct())
     await loaded
     expect(output).toContain('wishem: link at ws://127.0.0.1:1/link')
@@ -122,21 +141,21 @@ describe('the stop signal during the start of the wishem command', () => {
     handlers.get('SIGTERM')?.()
     await vi.waitFor(() => {
       expect(exitCodes).toEqual([0])
-    })
+    }, WAIT)
     expect(close).toHaveBeenCalledTimes(1)
   })
   it('closes the construct and then exits with code 1 after a watch error', async () => {
     const loaded = load()
     await vi.waitFor(() => {
       expect(output).toContain('wishem: model /model')
-    })
+    }, WAIT)
     finish(construct())
     await loaded
     const { startConstruct } = await import('@thrashplay/wishem-host-nodejs')
     vi.mocked(startConstruct).mock.lastCall?.[0].onWatchError?.(new Error('watch broke'))
     await vi.waitFor(() => {
       expect(exitCodes).toEqual([1])
-    })
+    }, WAIT)
     expect(close).toHaveBeenCalledTimes(1)
   })
 
@@ -144,7 +163,7 @@ describe('the stop signal during the start of the wishem command', () => {
     const loaded = load()
     await vi.waitFor(() => {
       expect(output).toContain('wishem: model /model')
-    })
+    }, WAIT)
     const { startConstruct } = await import('@thrashplay/wishem-host-nodejs')
     vi.mocked(startConstruct).mock.lastCall?.[0].onWatchError?.(new Error('watch broke'))
     expect(exitCodes).toEqual([1])
@@ -158,13 +177,13 @@ describe('the stop signal during the start of the wishem command', () => {
     const loaded = load()
     await vi.waitFor(() => {
       expect(output).toContain('wishem: model /model')
-    })
+    }, WAIT)
     finish(construct())
     await loaded
     handlers.get('SIGINT')?.()
     await vi.waitFor(() => {
       expect(exitCodes).toEqual([1])
-    })
+    }, WAIT)
     expect(output.join('\n')).toContain('close broke')
   })
 
@@ -195,7 +214,7 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load(['--product', '/product'])
       await vi.waitFor(() => {
         expect(output).toContain('wishem: product /product')
-      })
+      }, WAIT)
       finish(construct())
       await loaded
       const { startConstruct } = await import('@thrashplay/wishem-host-nodejs')
@@ -207,9 +226,8 @@ describe('the stop signal during the start of the wishem command', () => {
 
     it('exits with code 0 and starts no construct after a stop signal during the check of the product code', async () => {
       const { checkProductCode } = await import('@thrashplay/wishem-construct-manager/node')
-      let endCheck: (result: ProductCodeCheck) => void = () => undefined
       vi.mocked(checkProductCode).mockReturnValue(
-        new Promise((resolve) => {
+        new Promise<ProductCodeCheck>((resolve) => {
           endCheck = resolve
         }),
       )
@@ -218,11 +236,11 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load(['--product', '/product', '--product-code', '/code.mjs'])
       await vi.waitFor(() => {
         expect(vi.mocked(checkProductCode)).toHaveBeenCalled()
-      })
+      }, WAIT)
       expect(handlers.get('SIGINT')).toBeDefined()
       expect(handlers.get('SIGTERM')).toBeDefined()
       handlers.get('SIGINT')?.()
-      endCheck({ ok: true, count: 1 })
+      endCheck?.({ ok: true, count: 1 })
       await loaded
       expect(exitCodes).toEqual([0])
       expect(startConstruct).not.toHaveBeenCalled()
@@ -230,9 +248,8 @@ describe('the stop signal during the start of the wishem command', () => {
 
     it('exits with code 0 after a stop signal during a check that does not end', async () => {
       const { checkProductCode } = await import('@thrashplay/wishem-construct-manager/node')
-      let endCheck: (result: ProductCodeCheck) => void = () => undefined
       vi.mocked(checkProductCode).mockReturnValue(
-        new Promise((resolve) => {
+        new Promise<ProductCodeCheck>((resolve) => {
           endCheck = resolve
         }),
       )
@@ -242,9 +259,9 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load(['--product', '/product', '--product-code', '/code.mjs'])
       await vi.waitFor(() => {
         expect(vi.mocked(checkProductCode)).toHaveBeenCalled()
-      })
+      }, WAIT)
       handlers.get('SIGINT')?.()
-      endCheck({ ok: false, reason: 'load', message: 'The check did not end in 5 seconds.' })
+      endCheck?.({ ok: false, reason: 'load', message: 'The check did not end in 5 seconds.' })
       await loaded
       expect(exitCodes).toEqual([0])
       expect(startConstruct).not.toHaveBeenCalled()
@@ -254,13 +271,13 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load(['--product', '/product'])
       await vi.waitFor(() => {
         expect(handlers.get('SIGINT')).toBeDefined()
-      })
+      }, WAIT)
       handlers.get('SIGINT')?.()
       finish(construct())
       await loaded
       await vi.waitFor(() => {
         expect(exitCodes).toEqual([0])
-      })
+      }, WAIT)
       expect(await attached()).not.toHaveBeenCalled()
       expect(calls).toEqual(['construct'])
     })
@@ -269,13 +286,13 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load(['--product', '/product'])
       await vi.waitFor(() => {
         expect(output).toContain('wishem: product /product')
-      })
+      }, WAIT)
       finish(construct())
       await loaded
       handlers.get(signal)?.()
       await vi.waitFor(() => {
         expect(exitCodes).toEqual([0])
-      })
+      }, WAIT)
       expect(calls).toEqual(['manager', 'construct'])
     })
 
@@ -290,20 +307,20 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load(['--product', '/product'])
       await vi.waitFor(() => {
         expect(output).toContain('wishem: product /product')
-      })
+      }, WAIT)
       finish(construct())
       await loaded
       handlers.get('SIGINT')?.()
       await vi.waitFor(() => {
         expect(calls).toEqual(['manager'])
-      })
+      }, WAIT)
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(calls).toEqual(['manager'])
       expect(exitCodes).toEqual([])
       endManagerClose()
       await vi.waitFor(() => {
         expect(exitCodes).toEqual([0])
-      })
+      }, WAIT)
       expect(calls).toEqual(['manager', 'construct'])
     })
 
@@ -311,14 +328,14 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load(['--product', '/product'])
       await vi.waitFor(() => {
         expect(output).toContain('wishem: product /product')
-      })
+      }, WAIT)
       finish(construct())
       await loaded
       const { startConstruct } = await import('@thrashplay/wishem-host-nodejs')
       vi.mocked(startConstruct).mock.lastCall?.[0].onWatchError?.(new Error('watch broke'))
       await vi.waitFor(() => {
         expect(exitCodes).toEqual([1])
-      })
+      }, WAIT)
       expect(calls).toEqual(['manager', 'construct'])
     })
 
@@ -330,13 +347,13 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load(['--product', '/product'])
       await vi.waitFor(() => {
         expect(output).toContain('wishem: product /product')
-      })
+      }, WAIT)
       finish(construct())
       await loaded
       handlers.get('SIGINT')?.()
       await vi.waitFor(() => {
         expect(exitCodes).toEqual([1])
-      })
+      }, WAIT)
       expect(calls).toEqual(['manager', 'construct'])
       expect(output.join('\n')).toContain('manager broke')
     })
@@ -348,12 +365,12 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load(['--product', '/product'])
       await vi.waitFor(() => {
         expect(output).toContain('wishem: product /product')
-      })
+      }, WAIT)
       finish(construct())
       await loaded
       await vi.waitFor(() => {
         expect(exitCodes).toEqual([1])
-      })
+      }, WAIT)
       expect(calls).toEqual(['construct'])
       expect(output).toContain('wishem: attach broke')
     })
@@ -362,7 +379,7 @@ describe('the stop signal during the start of the wishem command', () => {
       const loaded = load()
       await vi.waitFor(() => {
         expect(output).toContain('wishem: model /model')
-      })
+      }, WAIT)
       finish(construct())
       await loaded
       expect(await attached()).not.toHaveBeenCalled()

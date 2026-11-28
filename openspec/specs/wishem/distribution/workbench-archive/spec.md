@@ -1,0 +1,100 @@
+# wishem/distribution/workbench-archive Specification
+
+## Purpose
+
+Defines the workbench archive: how the archive writer makes it from a checkout, what it holds, how a designer installs and removes it with npm, and the `wishem` command that the installed workbench gives.
+
+## Requirements
+
+### Requirement: The archive writer writes the workbench archive
+
+The archive writer SHALL write one file `wishem-workbench-<version>.tgz` in the output folder, and print its path. `<version>` SHALL be the value of `--version`, or the version of `@thrashplay/wishem-workbench-archive` when no `--version` is given. The writer SHALL not change a file of the checkout.
+
+#### Scenario: A release version
+
+- **WHEN** a person runs the archive writer with `--version 0.1.0 --out <dir>` after a build of the Wishem packages
+- **THEN** the terminal shows `wishem: archive at <dir>/wishem-workbench-0.1.0.tgz`, the command ends with exit code 0, and `git status` of the checkout shows no change
+
+#### Scenario: A version that is not correct
+
+- **WHEN** a person gives `--version 1.x`
+- **THEN** the writer prints `wishem: --version must be a version such as 0.1.0, not "1.x"`, writes no file, and ends with exit code 2
+
+### Requirement: The archive writer refuses an archive that is not complete
+
+The writer SHALL refuse to write the archive when a package that the archive holds has no `dist/` folder, or when the archive file exists. It SHALL print a line that names the package or the file, and end with exit code 1.
+
+#### Scenario: A package that is not built
+
+- **WHEN** `dist/` of `@thrashplay/wishem-hub` does not exist
+- **THEN** the writer prints `wishem: @thrashplay/wishem-hub is not built. Run pnpm build first.`, writes no archive, and ends with exit code 1
+
+#### Scenario: The archive exists
+
+- **WHEN** `<dir>/wishem-workbench-0.1.0.tgz` exists
+- **THEN** the writer prints `wishem: <dir>/wishem-workbench-0.1.0.tgz exists`, does not change the file, and ends with exit code 1
+
+### Requirement: The workbench archive holds the runtime packages of the workbench
+
+The archive SHALL be an npm package with the name `@thrashplay/wishem`, `"private": true`, the bin `wishem`, and the engine Node.js 24. It SHALL hold each Wishem package that the workbench uses at run time, with `package.json`, `dist/`, `src/`, and the other files that the package reads at run time. It SHALL hold no test file and no third-party package.
+
+#### Scenario: The files of the archive
+
+- **WHEN** a person lists the files of the archive
+- **THEN** the list holds `package.json`, `NOTICE.txt`, `GUIDE.md`, and the folders of `@thrashplay/wishem-command`, `@thrashplay/wishem-workbench-app`, `@thrashplay/wishem-product-build`, and `@thrashplay/wishem-hub` in `node_modules/`, and it holds no file whose name ends with `.test.ts` or `.test.tsx`, and no folder of `react` or `vite`
+
+#### Scenario: The third-party packages
+
+- **WHEN** a person reads `package.json` of the archive
+- **THEN** `dependencies` gives an exact version for each third-party package that a package of the archive needs at run time, and `bundleDependencies` names each Wishem package of the archive
+
+### Requirement: The workbench archive has the notices
+
+The archive SHALL hold `NOTICE.txt` with the line `All rights reserved.`, the name Wishem, and the sentence that npm installs the third-party packages from the npm registry under their own licences.
+
+#### Scenario: The notice of the archive
+
+- **WHEN** a person reads `NOTICE.txt` of an installed workbench
+- **THEN** the file holds `All rights reserved.` and names Wishem
+
+### Requirement: The designer installs the workbench with one command
+
+The command `npm install --global <archive>` SHALL install the workbench, where `<archive>` is the URL or the path of the archive. After the install, the command `wishem` SHALL be on the path of the designer. The install SHALL need no checkout of the repository, no pnpm, and no package of Wishem on the npm registry.
+
+#### Scenario: An install outside the repository
+
+- **WHEN** a person runs `npm install --global --prefix <dir> <path of the archive>` in a folder outside the repository, and adds `<dir>/bin` to the path
+- **THEN** npm ends with exit code 0, and `wishem` prints the usage lines and ends with exit code 2
+
+#### Scenario: The removal
+
+- **WHEN** a person runs `npm uninstall --global --prefix <dir> @thrashplay/wishem`
+- **THEN** `<dir>/bin/wishem` does not exist
+
+### Requirement: The installed wishem command has four subcommands
+
+The `wishem` command of an installed workbench SHALL have the subcommands `new`, `workbench`, `start`, and `build`. The usage lines SHALL name all four. `start` and `build` SHALL behave as the specifications `wishem/host-nodejs/cli` and `wishem/distribution/product-build` give. The specification `wishem/distribution/project` gives `new` and `workbench`. No subcommand, or a different subcommand, SHALL print the usage lines and end with exit code 2.
+
+#### Scenario: No subcommand
+
+- **WHEN** the designer runs `wishem` with no argument
+- **THEN** the command prints four usage lines that start with `wishem new`, `wishem workbench`, `wishem start`, and `wishem build`, and ends with exit code 2
+
+#### Scenario: A subcommand that is not known
+
+- **WHEN** the designer runs `wishem open`
+- **THEN** the command prints the four usage lines and ends with exit code 2
+
+#### Scenario: The start of a construct
+
+- **WHEN** the designer runs `wishem start workbench/model --port 0` in a new project
+- **THEN** the command prints the address of the link, as the `wishem` command of a checkout does
+
+### Requirement: The installed workbench needs Node.js 24
+
+The installed `wishem` command SHALL refuse to run on a Node.js with a major version other than 24. It SHALL print `wishem: the workbench needs Node.js 24. This is Node.js <version>.` and end with exit code 1.
+
+#### Scenario: A different Node.js
+
+- **WHEN** the designer runs `wishem` with Node.js 22
+- **THEN** the command prints the line with the version and ends with exit code 1

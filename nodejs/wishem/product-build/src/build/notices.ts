@@ -3,11 +3,13 @@ import { join } from 'node:path'
 import { BuildError } from './build-error.js'
 import { cleanModuleId } from './module-check.js'
 
-const NOTICE = `Wishem and the code of this product.
+const PRODUCT_NOTICE = `Wishem and the code of this product.
 All rights reserved.
 
 The files of this folder also hold code of other packages. THIRD-PARTY-NOTICES.txt gives the licence of each package.
 `
+
+const WISHEM_PREFIX = '@thrashplay/wishem-'
 
 const LICENSE_FILE = /^(?:licen[sc]e|copying)(?:[.-].*)?$/i
 
@@ -29,10 +31,13 @@ interface Notice {
   license: string
 }
 
-const readNotice = async (folder: string): Promise<Notice> => {
+const readNotice = async (folder: string): Promise<Notice | undefined> => {
   const manifest = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')) as {
     name: string
     version: string
+  }
+  if (manifest.name.startsWith(WISHEM_PREFIX)) {
+    return undefined
   }
   const file = (await readdir(folder)).sort().find((name) => LICENSE_FILE.test(name))
   if (file === undefined) {
@@ -45,8 +50,20 @@ const readNotice = async (folder: string): Promise<Notice> => {
   }
 }
 
-/** Writes `NOTICE.txt` and `THIRD-PARTY-NOTICES.txt` for the packages that the modules come from. */
-export const writeNotices = async (out: string, moduleIds: readonly string[]): Promise<void> => {
+export interface NoticeOptions {
+  /** The text of `NOTICE.txt`. The default is the notice of a product build. */
+  notice?: string
+}
+
+/**
+ * Writes `NOTICE.txt` and `THIRD-PARTY-NOTICES.txt` for the packages that the modules come from.
+ * A package with a name that starts with `@thrashplay/wishem-` is not a third party.
+ */
+export const writeNotices = async (
+  out: string,
+  moduleIds: readonly string[],
+  options: NoticeOptions = {},
+): Promise<void> => {
   const folders = new Set(
     moduleIds.flatMap((id) => {
       const folder = packageFolder(cleanModuleId(id))
@@ -56,6 +73,9 @@ export const writeNotices = async (out: string, moduleIds: readonly string[]): P
   const notices = new Map<string, Notice>()
   for (const folder of folders) {
     const notice = await readNotice(folder)
+    if (notice === undefined) {
+      continue
+    }
     notices.set(`${notice.name}@${notice.version}`, notice)
   }
   const entries = [...notices.values()].sort(
@@ -65,6 +85,6 @@ export const writeNotices = async (out: string, moduleIds: readonly string[]): P
     entries.length === 0 ?
       'This product holds no third-party package.\n'
     : entries.map((entry) => `${entry.name} ${entry.version}\n\n${entry.license}\n`).join(`\n${'-'.repeat(60)}\n\n`)
-  await writeFile(join(out, 'NOTICE.txt'), NOTICE)
+  await writeFile(join(out, 'NOTICE.txt'), options.notice ?? PRODUCT_NOTICE)
   await writeFile(join(out, 'THIRD-PARTY-NOTICES.txt'), text)
 }

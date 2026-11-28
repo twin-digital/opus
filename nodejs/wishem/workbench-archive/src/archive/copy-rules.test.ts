@@ -1,0 +1,80 @@
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { copyPackage } from './copy-rules.js'
+
+const folders: string[] = []
+
+afterEach(async () => {
+  for (const folder of folders.splice(0)) {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+const fixture = async () => {
+  const root = await mkdtemp(join(tmpdir(), 'wishem-copy-rules-'))
+  folders.push(root)
+  const from = join(root, 'from')
+  await mkdir(join(from, 'dist'), { recursive: true })
+  await mkdir(join(from, 'src'), { recursive: true })
+  await writeFile(
+    join(from, 'package.json'),
+    JSON.stringify({
+      name: 'x',
+      version: '1.0.0',
+      type: 'module',
+      private: true,
+      license: 'ISC',
+      scripts: { build: 'x' },
+      dependencies: { y: '1' },
+      exports: { '.': './dist/index.js' },
+    }),
+  )
+  return { root, from }
+}
+
+const entry = (folder: string) => ({
+  name: 'x',
+  folder,
+  manifest: { name: 'x', version: '1.0.0', exports: { '.': './dist/index.js' } },
+})
+
+describe('copyPackage', () => {
+  it('leaves out every kind of test file', async () => {
+    const { root, from } = await fixture()
+    const kept = ['index.js', 'index.d.ts', 'index.js.map']
+    const dropped = ['a.test.js', 'a.test.d.ts', 'a.test.d.ts.map', 'a.test.js.map', 'a.test.mjs', 'a.test.cts']
+    for (const name of [...kept, ...dropped]) {
+      await writeFile(join(from, 'dist', name), '')
+    }
+    await writeFile(join(from, 'src', 'a.test.ts'), '')
+    await writeFile(join(from, 'src', 'a.ts'), '')
+    const to = join(root, 'to')
+    await copyPackage(entry(from), to)
+    for (const name of kept) {
+      expect(existsSync(join(to, 'dist', name))).toBe(true)
+    }
+    for (const name of dropped) {
+      expect(existsSync(join(to, 'dist', name))).toBe(false)
+    }
+    expect(existsSync(join(to, 'src', 'a.test.ts'))).toBe(false)
+    expect(existsSync(join(to, 'src', 'a.ts'))).toBe(true)
+  })
+
+  it('keeps private and license and drops the dependency fields and scripts', async () => {
+    const { root, from } = await fixture()
+    const to = join(root, 'to')
+    await copyPackage(entry(from), to)
+    const copy = JSON.parse(await readFile(join(to, 'package.json'), 'utf8')) as Record<string, unknown>
+    expect(copy).toEqual({
+      name: 'x',
+      version: '1.0.0',
+      type: 'module',
+      private: true,
+      license: 'ISC',
+      exports: { '.': './dist/index.js' },
+    })
+  })
+})
