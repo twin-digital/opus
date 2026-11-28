@@ -54,4 +54,4 @@ The milestone `[WSH] Scripts` (#839) makes each behavior a script: a code file w
 - New package `scripts`. Changed packages: `core`, `update`, `sample-product`, `construct-manager`, `renderer-react`, `workbench-app`, `command`, `product-build`, `workbench-archive`, `three-renderers`, `pixi-page`, `renderer-godot`, `docs-check`.
 - New dependencies: `update`, `construct-manager`, `product-build`, `three-renderers`, `pixi-page`, and `workbench-app` use `scripts`. `sample-product` uses `scripts` (the generated files import the type `Script`; its tests use `loadScripts` and `generateScriptTypes`), and uses `update` only in its tests. `renderer-godot` uses `scripts` in its sample construct of the tests. `hub` changes its spec only.
 - One new process: the construct process of a product build (`construct.mjs`), a child of `run.mjs`. No new store. The product construct process and the construct process load scripts in place of product code.
-- The change builds on the design of #841 (in apply). See `design.md`, "What this change takes from #841".
+- The change builds on #841, which is on `main` (PR #866). See `design.md`, "What this change takes from #841".

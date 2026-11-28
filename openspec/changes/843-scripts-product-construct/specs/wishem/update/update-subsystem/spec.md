@@ -11,7 +11,7 @@ The package `@thrashplay/wishem-update` SHALL make two model subsystems from one
 
 #### Scenario: An input that the store refuses
 
-- **WHEN** an input subsystem sends `store/set-field` for an entity that does not exist
+- **WHEN** an input subsystem sends `store/set-field` for a component that does not exist
 - **THEN** the hub refuses the input with the reason `invalid`, as with the store alone
 
 #### Scenario: A store with a different ID
@@ -88,6 +88,11 @@ The state after the handlers SHALL depend only on the first state and the inputs
 
 **Reason**: The loader checks the scripts of a folder. See `wishem/scripts/script-contract`.
 **Migration**: Give `createUpdate` the result of `loadScripts` or `checkScripts`.
+
+### Requirement: A native behavior runs for each enabled component of its type
+
+**Reason**: A script replaces the native behavior. Its handlers run for each enabled component of the type of the script, in the model order.
+**Migration**: See "The handlers run in the model order" (two components of one type in one entity) and "A disabled entity or component gets no event" (a disabled component, a disabled entity, and an entity that is enabled again).
 
 ## ADDED Requirements
 
