@@ -3,30 +3,18 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { modelFolder } from '@thrashplay/wishem-workbench'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { newProject, writeLayout } from './new-project.js'
+import { ProjectError } from './project-paths.js'
 
-const fault = vi.hoisted(() => ({ on: false }))
-
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const original = await importOriginal<typeof import('node:fs/promises')>()
-  return {
-    ...original,
-    writeFile: (async (...args: Parameters<typeof original.writeFile>) => {
-      if (fault.on && typeof args[0] === 'string' && args[0].endsWith('behaviors.mjs')) {
-        throw new Error('injected fault')
-      }
-      return original.writeFile(...args)
-    }) as typeof original.writeFile,
-  }
-})
-
-const { newProject } = await import('./new-project.js')
-const { ProjectError } = await import('./project-paths.js')
+const failAfterLayout = async (staging: string, root: string) => {
+  await writeLayout(staging, root)
+  throw new Error('injected fault')
+}
 
 const folders: string[] = []
 
 afterEach(async () => {
-  fault.on = false
   for (const folder of folders.splice(0)) {
     await rm(folder, { recursive: true, force: true })
   }
@@ -141,9 +129,48 @@ describe('newProject', () => {
   it('leaves no folder after a write that fails in the middle', async () => {
     const parent = await temp()
     const target = join(parent, 'my-game')
-    fault.on = true
-    await expect(newProject(target)).rejects.toThrow('injected fault')
+    await expect(newProject(target, { write: failAfterLayout })).rejects.toThrow('injected fault')
     expect(existsSync(target)).toBe(false)
     expect(await readdir(parent)).toEqual([])
+  })
+
+  it('removes the parent folders that it made after a write that fails', async () => {
+    const base = await temp()
+    const target = join(base, 'a', 'b', 'my-game')
+    await expect(newProject(target, { write: failAfterLayout })).rejects.toThrow('injected fault')
+    expect(await readdir(base)).toEqual([])
+  })
+
+  it('keeps a parent folder that exists after a write that fails', async () => {
+    const base = await temp()
+    await mkdir(join(base, 'a'))
+    await writeFile(join(base, 'a', 'mine.txt'), 'keep')
+    await expect(newProject(join(base, 'a', 'b', 'my-game'), { write: failAfterLayout })).rejects.toThrow()
+    expect(await tree(base)).toEqual(['a/', 'a/mine.txt'])
+  })
+
+  it('makes the parent folders of a new project', async () => {
+    const base = await temp()
+    const paths = await newProject(join(base, 'a', 'b', 'my-game'))
+    expect(existsSync(join(paths.root, 'product', 'behaviors.mjs'))).toBe(true)
+  })
+
+  it('refuses a file with a ProjectError and changes nothing', async () => {
+    const base = await temp()
+    const file = join(base, 'game')
+    await writeFile(file, 'keep')
+    const error = await newProject(file).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(ProjectError)
+    expect((error as ProjectError).reason).toBe('exists')
+    expect((error as Error).message).toBe(`${file} is not a folder, or a part of its path is a file`)
+    expect(await readdir(base)).toEqual(['game'])
+  })
+
+  it('refuses a path below a file with a ProjectError', async () => {
+    const base = await temp()
+    await writeFile(join(base, 'game'), 'keep')
+    const error = await newProject(join(base, 'game', 'sub')).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(ProjectError)
+    expect(await readdir(base)).toEqual(['game'])
   })
 })

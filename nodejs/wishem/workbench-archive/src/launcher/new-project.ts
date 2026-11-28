@@ -21,7 +21,8 @@ const readme = (root: string, name: string) =>
     '',
   ].join('\n')
 
-const writeLayout = async (staging: string, root: string) => {
+/** Writes the files of a project into `staging`. */
+export const writeLayout = async (staging: string, root: string) => {
   await mkdir(join(staging, 'product', 'model', 'definitions'), { recursive: true })
   await mkdir(join(staging, 'product', 'views', 'react'), { recursive: true })
   await cp(modelFolder, join(staging, 'workbench', 'model'), { recursive: true })
@@ -31,27 +32,57 @@ const writeLayout = async (staging: string, root: string) => {
   await writeFile(join(staging, 'product', 'behaviors.mjs'), 'export const behaviors = []\n')
 }
 
-/** Writes a new project with an empty product. Rejects with `exists` for a folder that is not empty. */
-export const newProject = async (folder: string): Promise<ProjectPaths> => {
+export interface NewProjectOptions {
+  /** Writes the files into the staging folder. Default: `writeLayout`. */
+  write?: (staging: string, root: string) => Promise<void>
+}
+
+const errorCode = (error: unknown) => (error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined)
+
+/** Removes the folders from `from` up to `top`, as far as they are empty. */
+const removeEmptyFolders = async (from: string, top: string) => {
+  for (let folder = from; ; folder = dirname(folder)) {
+    try {
+      await rmdir(folder)
+    } catch {
+      return
+    }
+    if (folder === top) {
+      return
+    }
+  }
+}
+
+/** Writes a new project with an empty product. Rejects with `exists` for a folder that is not empty or not a folder. */
+export const newProject = async (folder: string, options: NewProjectOptions = {}): Promise<ProjectPaths> => {
+  const { write = writeLayout } = options
   const root = resolve(folder)
   const entries = await readdir(root).catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (errorCode(error) === 'ENOENT') {
       return undefined
+    }
+    if (errorCode(error) === 'ENOTDIR') {
+      throw new ProjectError('exists', `${root} is not a folder, or a part of its path is a file`)
     }
     throw error
   })
   if (entries !== undefined && entries.length > 0) {
     throw new ProjectError('exists', `${root} exists and is not empty`)
   }
-  const staging = join(dirname(root), `${basename(root)}.new-${randomBytes(4).toString('hex')}`)
+  const parent = dirname(root)
+  const madeFirst = await mkdir(parent, { recursive: true })
+  const staging = join(parent, `${basename(root)}.new-${randomBytes(4).toString('hex')}`)
   try {
-    await writeLayout(staging, root)
+    await write(staging, root)
     if (entries !== undefined) {
       await rmdir(root)
     }
     await rename(staging, root)
   } catch (error) {
     await rm(staging, { recursive: true, force: true })
+    if (madeFirst !== undefined) {
+      await removeEmptyFolders(parent, madeFirst)
+    }
     throw error
   }
   return projectPaths(root)

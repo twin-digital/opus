@@ -19,15 +19,15 @@ describe('writeNotices', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const pkg = async (path: string, name: string, version: string, license?: string) => {
+  const pkg = async (path: string, name: string, version: string, license?: string, folder = 'lib') => {
     const dir = join(root, 'node_modules', path)
-    await mkdir(join(dir, 'lib'), { recursive: true })
+    await mkdir(join(dir, folder), { recursive: true })
     await writeFile(join(dir, 'package.json'), JSON.stringify({ name, version }))
-    await writeFile(join(dir, 'lib', 'index.js'), '')
+    await writeFile(join(dir, folder, 'index.js'), '')
     if (license !== undefined) {
       await writeFile(join(dir, 'LICENSE'), license)
     }
-    return join(dir, 'lib', 'index.js')
+    return join(dir, folder, 'index.js')
   }
 
   it('writes NOTICE.txt with the line All rights reserved. and the name Wishem', async () => {
@@ -77,16 +77,35 @@ describe('writeNotices', () => {
   })
 
   it('gives no entry and no error for a Wishem package in node_modules', async () => {
-    const hub = await pkg('@thrashplay/wishem-hub', '@thrashplay/wishem-hub', '1.0.0')
-    const core = await pkg('@thrashplay/wishem-core', '@thrashplay/wishem-core', '1.0.0')
+    const hub = await pkg('@thrashplay/wishem-hub', '@thrashplay/wishem-hub', '1.0.0', undefined, 'src')
+    const core = await pkg('@thrashplay/wishem-core', '@thrashplay/wishem-core', '1.0.0', undefined, 'dist')
     const react = await pkg('react', 'react', '19.0.0', 'LICENSE OF REACT')
 
-    await writeNotices(out, [hub.replace('lib/index.js', 'src/index.ts'), core.replace('lib', 'dist'), react])
+    await writeNotices(out, [hub, core, react])
 
     const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
     expect(text).not.toContain('wishem-')
     expect(text).toContain('react 19.0.0')
     expect(text).toContain('LICENSE OF REACT')
+  })
+
+  it('gives an entry to a package with a name that only looks like the Wishem prefix', async () => {
+    const near = await pkg('@thrashplay/wishem', '@thrashplay/wishem', '1.0.0', 'LICENSE OF NEAR')
+    const other = await pkg('@other/wishem-hub', '@other/wishem-hub', '2.0.0', 'LICENSE OF OTHER')
+    const bare = await pkg('wishem-hub', 'wishem-hub', '3.0.0', 'LICENSE OF BARE')
+
+    await writeNotices(out, [near, other, bare])
+
+    const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
+    expect(text).toContain('@thrashplay/wishem 1.0.0')
+    expect(text).toContain('@other/wishem-hub 2.0.0')
+    expect(text).toContain('wishem-hub 3.0.0')
+  })
+
+  it('writes the given note when no package gives an entry', async () => {
+    await writeNotices(out, [], { noThirdPartyNote: 'The archive holds none.\n' })
+
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toBe('The archive holds none.\n')
   })
 
   it('writes the default notice when no option is given', async () => {

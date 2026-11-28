@@ -1,6 +1,7 @@
 // Helpers of the guide tests: real processes in their own process groups, and temporary folders.
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
+import { rmSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,11 +29,34 @@ const killGroup = (pid: number, signal: NodeJS.Signals) => {
   }
 }
 
-/** Starts a program in its own process group. `cleanup` kills each group that is left. */
-export const start = (command: string, args: string[], cwd?: string, env?: Record<string, string>): Proc => {
+const SIGNAL_CODES = { SIGINT: 130, SIGTERM: 143 } as const
+
+// A signal that ends the test run (the timeout of a script) still kills the groups and removes the folders.
+for (const signal of Object.keys(SIGNAL_CODES) as (keyof typeof SIGNAL_CODES)[]) {
+  process.on(signal, () => {
+    for (const pid of groups) {
+      killGroup(pid, 'SIGKILL')
+    }
+    for (const folder of folders) {
+      rmSync(folder, { recursive: true, force: true })
+    }
+    process.exit(SIGNAL_CODES[signal])
+  })
+}
+
+/** Starts a program in its own process group. `cleanup` kills each group that is left. `inheritEnv: false` gives the program only `env`. */
+export const start = (
+  command: string,
+  args: string[],
+  cwd?: string,
+  env?: Record<string, string>,
+  inheritEnv = true,
+): Proc => {
+  // NODE_TEST_CONTEXT makes a Node.js child behave as a child of the test runner.
+  const inherited = inheritEnv ? Object.entries(process.env).filter(([name]) => name !== 'NODE_TEST_CONTEXT') : []
   const child = spawn(command, args, {
     cwd,
-    env: env === undefined ? process.env : { ...process.env, ...env },
+    env: { ...Object.fromEntries(inherited), ...env },
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -70,6 +94,12 @@ export const start = (command: string, args: string[], cwd?: string, env?: Recor
     },
   }
 }
+
+/** The environment of a designer: no `NODE_PATH`, no `NODE_OPTIONS`, and no variable of the repository. */
+export const launcherEnv = (): Record<string, string> => ({
+  PATH: process.env.PATH ?? '',
+  HOME: process.env.HOME ?? tmpdir(),
+})
 
 /** Kills each process group of the test, and removes each folder that `tempFolder` made. */
 export const cleanup = async () => {
@@ -151,8 +181,10 @@ export const run = async (
   args: string[],
   ms: number,
   cwd?: string,
+  env?: Record<string, string>,
+  inheritEnv = true,
 ): Promise<Finished> => {
-  const proc = start(command, args, cwd)
+  const proc = start(command, args, cwd, env, inheritEnv)
   try {
     const code = await within(what, proc.exit, ms)
     return { code, lines: proc.lines }

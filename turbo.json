@@ -267,6 +267,8 @@
         "$TURBO_ROOT$/nodejs/wishem/docs/designer-guide.md",
         "$TURBO_ROOT$/nodejs/wishem/renderer-godot/docker/**",
         "$TURBO_ROOT$/nodejs/wishem/renderer-godot/godot/**",
+        "$TURBO_ROOT$/nodejs/wishem/sample-product/model/**",
+        "$TURBO_ROOT$/nodejs/wishem/sample-product/views/**",
         "$TURBO_ROOT$/nodejs/wishem/workbench-app/index.html",
         "$TURBO_ROOT$/nodejs/wishem/workbench-app/scripts/**",
         "$TURBO_ROOT$/nodejs/wishem/workbench-app/vite.config.*",

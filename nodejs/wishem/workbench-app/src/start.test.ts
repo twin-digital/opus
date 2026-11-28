@@ -1700,11 +1700,24 @@ describe('the start script of the workbench', () => {
   })
 
   describe('the options cacheDir and serveFolders', () => {
+    /** Uses the real Vite. The lines that Vite logs go to the array that this gives, not to the console. */
     const useRealVite = async () => {
       const actual = await vi.importActual<typeof import('vite')>('vite')
+      const logged: string[] = []
+      const record = (message: string) => {
+        logged.push(message)
+      }
+      const customLogger = {
+        ...actual.createLogger('warn'),
+        info: record,
+        warn: record,
+        warnOnce: record,
+        error: record,
+      }
       vite.createServer.mockImplementation((config: Parameters<typeof actual.createServer>[0]) =>
-        actual.createServer(config),
+        actual.createServer({ ...config, customLogger }),
       )
+      return logged
     }
 
     it('writes the cache of the page server in cacheDir', { timeout: 60000 }, async () => {
@@ -1743,7 +1756,7 @@ describe('the start script of the workbench', () => {
       'serves a file of a serve folder through /@fs/ and refuses a file of another folder',
       { timeout: 60000 },
       async () => {
-        await useRealVite()
+        const logged = await useRealVite()
         const served = join(folder, 'served')
         const other = join(folder, 'other')
         mkdirSync(served)
@@ -1766,6 +1779,7 @@ describe('the start script of the workbench', () => {
           expect(allowed.status).toBe(200)
           expect(await allowed.text()).toContain('served text')
           expect(refused.status).toBe(403)
+          expect(logged.filter((line) => line.includes('b.txt'))).toHaveLength(1)
         } finally {
           await workbench.close()
         }

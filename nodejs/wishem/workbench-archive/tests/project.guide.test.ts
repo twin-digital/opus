@@ -216,6 +216,13 @@ await test('the project of the installed workbench', async (t) => {
       assert.equal(again.code, 1)
       assert.deepEqual(again.lines, [`wishem: ${project} exists and is not empty`])
       assert.equal(await readFile(join(project, 'README.txt'), 'utf8'), readme)
+
+      const file = join(work, 'a-file')
+      await writeFile(file, 'keep')
+      const onFile = await run('wishem new a-file', wishem, ['new', 'a-file'], COMMAND_MS, work)
+      assert.equal(onFile.code, 1)
+      assert.deepEqual(onFile.lines, [`wishem: ${file} is not a folder, or a part of its path is a file`])
+      assert.equal(await readFile(file, 'utf8'), 'keep')
     },
   )
 
@@ -336,6 +343,17 @@ await test('the project of the installed workbench', async (t) => {
         POLL_MS,
       )
       assert.equal(views.length, 2, JSON.stringify(views))
+
+      // A view of the project that imports a package at run time: the page server resolves it from the install.
+      await writeFile(
+        join(product, 'views', 'react', 'Packaged.tsx'),
+        "import { useState } from 'react'\nexport const Packaged = () => useState(0)[0]\n",
+      )
+      const packaged = await get(new URL(`/@fs${join(product, 'views', 'react', 'Packaged.tsx')}`, again.page).href)
+      assert.equal(packaged.status, 200, packaged.text.slice(0, 300))
+      const reactImport = /from\s+"([^"]*react[^"]*)"/.exec(packaged.text)?.[1]
+      assert.ok(reactImport !== undefined, packaged.text.slice(0, 300))
+      assert.equal((await get(new URL(reactImport, again.page).href)).status, 200)
 
       const started = await port(link2).submit(constructInputs.start('play'))
       assert.ok(started.ok)
