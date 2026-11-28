@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
-import { quietLinkErrors } from '../scripts/proxy-errors.js'
+import { quietLinkErrors } from './proxy-errors.js'
 
 const URL = 'ws://127.0.0.1:4750/link'
 
