@@ -14,6 +14,7 @@ const WAIT_MS = 15_000
 
 const main = join(import.meta.dirname, 'main.ts')
 const register = join(import.meta.dirname, 'ts-register.ts')
+const holdListen = join(import.meta.dirname, 'hold-listen.ts')
 
 const children: ChildProcess[] = []
 const folders: string[] = []
@@ -43,12 +44,16 @@ const build = async (options: Parameters<typeof makeFixtureBuild>[0] = {}) => {
   return root
 }
 
-/** Runs `node main.ts` in its own process group. */
-const run = (args: string[]) => {
-  const child = spawn('node', ['--conditions=source', '--import', register, main, ...args], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    detached: true,
-  })
+/** Runs `node main.ts` in its own process group; `hold` keeps the listen call until a signal arrives. */
+const run = (args: string[], hold = false) => {
+  const child = spawn(
+    'node',
+    ['--conditions=source', '--import', register, ...(hold ? ['--import', holdListen] : []), main, ...args],
+    {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
+    },
+  )
   children.push(child)
   let text = ''
   child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
@@ -121,18 +126,40 @@ describe('run.mjs as a process', () => {
     expect(await isFree(port)).toBe(true)
   })
 
-  it('ends with exit code 0 and a free port for SIGTERM during the start', { timeout: TEST_MS }, async () => {
+  it('ends with exit code 0 and a free port for SIGTERM before the link line', { timeout: TEST_MS }, async () => {
     const port = await freePort()
-    const started = run(['--root', await build(), '--port', String(port)])
+    const started = run(['--root', await build(), '--port', String(port)], true)
     await until(
       () => started.output().includes('wishem: product fixture'),
       () => started.output(),
     )
 
+    expect(linkOf(started.output())).toBeUndefined()
     started.child.kill('SIGTERM')
 
     expect(await started.exit).toBe(0)
     expect(await isFree(port)).toBe(true)
+    expect(() => process.kill(-(started.child.pid ?? 0), 0)).toThrow()
+  })
+
+  it('ends with exit code 0 when the start fails after a SIGTERM', { timeout: TEST_MS }, async () => {
+    const blocker = createServer()
+    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+    const port = (blocker.address() as { port: number }).port
+    try {
+      const started = run(['--root', await build(), '--port', String(port)], true)
+      await until(
+        () => started.output().includes('wishem: product fixture'),
+        () => started.output(),
+      )
+
+      started.child.kill('SIGTERM')
+
+      expect(await started.exit).toBe(0)
+      expect(started.output()).not.toContain('is in use')
+    } finally {
+      await new Promise((resolve) => blocker.close(resolve))
+    }
   })
 
   it('names the port and ends with exit code 1 when the port is in use', { timeout: TEST_MS }, async () => {
