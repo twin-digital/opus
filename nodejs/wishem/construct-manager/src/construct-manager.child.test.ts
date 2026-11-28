@@ -319,7 +319,7 @@ describe('attachConstructManager with product construct processes', () => {
       expect(at).toBeGreaterThanOrEqual(0)
       const rest = types.slice(at)
       expect(rest).not.toContain('time/advance')
-      expect(rest.slice(0, 2)).toEqual(['hub/rewind', 'store/add-entity'])
+      expect(rest.slice(0, 3)).toEqual(['hub/rewind', 'time/set-running', 'store/add-entity'])
     })
 
     it('steps back n - 1 ticks to 1 tick after a run of 1 second', { timeout: 30000 }, async () => {
