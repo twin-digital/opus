@@ -1,8 +1,16 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import {
+  hubInputs,
+  openLink,
+  webSocketChannel,
+  type Input,
+  type Port,
+  type RecordedInput,
+} from '@thrashplay/wishem-hub'
 import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, COUNTER_COMPONENT } from '@thrashplay/wishem-sample-product'
 
 const statePath = join(import.meta.dirname, '..', '.e2e-run-product', 'state.json')
@@ -27,22 +35,41 @@ interface StateFile {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const poll = async (check: () => boolean, ms = 15_000) => {
+const poll = async (name: string, check: () => boolean, ms = 15_000) => {
   const deadline = Date.now() + ms
   while (!check()) {
     if (Date.now() > deadline) {
-      throw new Error('timeout')
+      throw new Error(`Timeout of ${ms} ms while waiting for: ${name}`)
     }
     await wait(25)
   }
 }
 
+/** Gives a promise its own time limit, below the test timeout. */
+const within = async <T>(name: string, promise: Promise<T>, ms = 15_000) => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Timeout of ${ms} ms while waiting for: ${name}`))
+    }, ms)
+  })
+  try {
+    return await Promise.race([promise, limit])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** A link client of the workbench, with an input port. */
 const workbenchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'order-guide', kind: 'input' }])
+  const link = await within(
+    'the link to the workbench',
+    openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'order-guide', kind: 'input' }]),
+  )
   const port: Port = link.ports['order-guide']
+  const submit = (input: Input) => within(`the result of the input ${input.type}`, port.submit(input))
   const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
-  return { link, port, entry }
+  return { link, port, entry, submit }
 }
 
 const readState = async () => JSON.parse(await readFile(statePath, 'utf8')) as StateFile
@@ -67,15 +94,16 @@ const writeGuideState = async () => {
 
 /** Stops `play` and restores the original `state.json`. */
 const reset = async () => {
-  const { link, port, entry } = await workbenchLink()
+  const { link, port, entry, submit } = await workbenchLink()
   try {
     if (entry() !== undefined && entry()?.status !== 'stopped') {
-      await port.submit(constructInputs.stop('play'))
-      await poll(() => entry()?.status === 'stopped')
+      await submit(constructInputs.stop('play'))
+      await poll('the construct play is stopped', () => entry()?.status === 'stopped')
     }
-    await writeFile(statePath, await readFile(originalPath, 'utf8'))
-    // The hub reads the file through a watcher.
-    await wait(300)
+    // A stopped construct has no watcher, so the write is the last change of the file.
+    const original = await readFile(originalPath, 'utf8')
+    await writeFile(statePath, original)
+    await poll('the file state.json holds the original state', () => readFileSync(statePath, 'utf8') === original)
   } finally {
     link.close()
   }
@@ -149,22 +177,30 @@ test('steps 2, 4, 5: the panel lists the components in order, and the stage draw
   page,
 }) => {
   await openPaused(page)
-  const { stage, marked, pictures } = parts(page)
+  const { stage, marked, pictures, tick } = parts(page)
   for (const name of [ENTITY_BOX, COUNTER_BOX, FIRST_COLOR_BOX, SECOND_COLOR_BOX]) {
     await expect(checkbox(page, name)).toBeChecked(WAIT)
   }
   await expect(page.getByRole('group', { name: /^Counter c_3b9f1d2e/ })).toBeVisible(WAIT)
   await expect(page.getByRole('group', { name: /^Color c_5e0c2f6a/ })).toBeVisible(WAIT)
   await expect(marked).toHaveCount(3, WAIT)
+  // The inspector lists one group for each component, in order.
+  const legends = await page
+    .getByRole('group', { name: /^(Counter|Color) c_/ })
+    .evaluateAll((all) =>
+      all.map((group) => /c_[0-9a-f]{8}/.exec(group.querySelector('legend')?.textContent ?? '')?.[0]),
+    )
+  expect(legends).toEqual(ORDER.map((id) => id.slice(0, 10)))
   expect(await markIds(marked)).toEqual(ORDER)
   expect((await readState()).entities[0].components.map((component) => component.id)).toEqual(ORDER)
   await expect(pictures).toHaveCount(2, WAIT)
-  expect(await count(stage)).toBeGreaterThanOrEqual(0)
+  expect(await count(stage)).toBe(await tick())
 })
 
 test('steps 6, 7: a disabled component has no picture, and the color behavior does not change it', async ({ page }) => {
   await openPaused(page)
   const { stage, marked, pictures, control, tick } = parts(page)
+  await expect(pictures).toHaveCount(2, WAIT)
   const before = await colors(pictures)
   expect(before[0]).toBe(before[1])
   await toggle(page, SECOND_COLOR_BOX, false)
@@ -253,7 +289,7 @@ test('step 10: a stop and a start of play keep the flags', async ({ page }) => {
 test('a rewind of the workbench before the change of a flag restores the flag', async ({ page }) => {
   await openPaused(page)
   const { marked, pictures } = parts(page)
-  const { link, port } = await workbenchLink()
+  const { link, port, submit } = await workbenchLink()
   const applied: RecordedInput[] = []
   port.subscribe((event) => {
     if (event.type === 'applied') {
@@ -268,7 +304,7 @@ test('a rewind of the workbench before the change of a flag restores the flag', 
     await expect.poll(() => applied.some(isChange), WAIT).toBe(true)
     const change = applied.find(isChange)
 
-    expect(await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))).toMatchObject({ ok: true })
+    expect(await submit(hubInputs.rewind((change?.seq ?? 1) - 1))).toMatchObject({ ok: true })
     // The restored flag (true) differs from the current flag (false).
     await expect(checkbox(page, SECOND_COLOR_BOX)).toBeChecked(WAIT)
     await expect(marked).toHaveCount(3, WAIT)
