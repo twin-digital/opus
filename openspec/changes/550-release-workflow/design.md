@@ -135,7 +135,7 @@ The check of a download from GitHub is the comparison of D9 step 4: the size and
 
 ### D9. The publish: a draft first, and no change to an existing release
 
-`publish` reads each `<from>/<tag>/release.json`. Before it calls GitHub, it refuses (reason `check`) a folder whose files do not agree with its `SHA256SUMS`. With `--expect <json>`, it refuses (reason `check`) a folder whose tag is not in the JSON, and a tag of the JSON with no folder. It refuses (reason `usage`) when `GH_REPO` is set and is not the `repo` of `release.json`, and when `GITHUB_SHA` is set and is not the `commit` of `release.json`. Each `gh release` call has `-R <repo>`. Each `gh api` call uses `repos/<repo>/...`.
+`publish` reads each `<from>/<tag>/release.json`. Before it calls GitHub, it refuses (reason `check`) a folder whose files do not agree with its `SHA256SUMS`. It also refuses (reason `check`) a folder whose name is not the `tag` of its `release.json`, and a file name in `release.json` that is not one of the expected names of the release unit (the constants of D3). A file name with a path part, a leading `-`, or a `#` suffix is not an expected name. The `SHA256SUMS` check covers damage in transport only (see "Risks / Trade-offs"). With `--expect <json>`, it refuses (reason `check`) a folder whose tag is not in the JSON, and a tag of the JSON with no folder. It refuses (reason `usage`) when `GH_REPO` is set and is not the `repo` of `release.json`, and when `GITHUB_SHA` is set and is not the `commit` of `release.json`. Each `gh release` call has `-R <repo>`. Each `gh api` call uses `repos/<repo>/...`.
 
 For each release, `publish`:
 
@@ -230,7 +230,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm exec turbo run build --filter @thrashplay/wishem-release
-      - uses: actions/download-artifact@<a SHA pin of a v7 release> # v7
+      - uses: actions/download-artifact@<the SHA pin of the v7 release> # v7.x.y
         with:
           name: wishem-release
           path: ${{ runner.temp }}/wishem-release
@@ -257,7 +257,8 @@ wishem-release:
 
 - `plan --github-output <file>` appends `releases=<json>` and `has-releases=<true|false>` to the file, as `release-asset-packages.js` does in its step.
 - The `plan` and `make` jobs have `contents: read`. Only the `publish` job has `contents: write`. In the `publish` job, the only install is `pnpm install` of the setup action, which runs only the install scripts that `allowBuilds` names. The `uses:` steps get `github.token` as a default input. Only the `Publish` step has `GH_TOKEN` in its environment.
-- A script of a third-party package that the check installs in the `make` job cannot change the code that the `publish` job runs, because the `publish` job builds `release` from a new checkout. It can change the files of the artifact before `make` writes `SHA256SUMS` (see "Risks / Trade-offs").
+- A script of a third-party package that the check installs in the `make` job cannot change the code that the `publish` job runs, because the `publish` job builds `release` from a new checkout. It can also rewrite the files, `SHA256SUMS`, and `release.json` of the artifact, because it runs as the same user (see "Risks / Trade-offs").
+- `ci.yaml` pins `actions/upload-artifact` as a full commit SHA with the version in a comment. The implementer pins `actions/download-artifact` the same way: a full commit SHA of a v7 release, read from the GitHub API at the time of the implementation, with the version in a comment.
 - `GH_REPO` in the `Publish` step makes `publish` refuse a `release.json` of a different repository. `GITHUB_SHA` is set by GitHub, so `publish` refuses a `release.json` of a different commit.
 - The release uses `GITHUB_TOKEN`, not the App token. A release that `GITHUB_TOKEN` makes starts no other workflow, and no workflow needs to start.
 - `ci.yaml` does not change. Its `publish` job gives the ceiling `contents: write`. The calls are ci → publish → wishem-release, three levels. GitHub permits four.
@@ -669,7 +670,7 @@ The changesets of the implementation, one for each distinct change. `wishem-rele
 2. `@thrashplay/wishem-release` minor (Task 1): "`wishem-release plan` gives the Wishem releases of a publish of changesets, and skips each release whose tag exists."
 3. `@thrashplay/wishem-docs-check` patch (Task 1): "The check of the architecture document covers `release`."
 4. `@thrashplay/wishem-release` minor (Task 2): "`wishem-release make` writes and checks the files and the notes of each release."
-5. `@thrashplay/wishem-release` minor (Task 3): "`wishem-release publish` makes each release as a draft, checks its files, and then makes it a prerelease."
+5. `@thrashplay/wishem-release` minor (Task 3): "`wishem-release publish` makes each release as a draft, checks its files, and then sets `draft=false`."
 6. Empty (Task 4): "A new Wishem version on `main` makes the prereleases of the workbench and of the sample product in CI."
 7. Empty (Task 4): "All Wishem packages have one version."
 
@@ -789,13 +790,13 @@ Steps 3, 10, and 11 use GitHub and are for the final reviewer and the owner.
 - **Folders.** Each test makes its `--out` folder and each check folder in a new temporary folder outside the repository, and removes it in an `after` hook. A stopped run leaves no folder in the checkout.
 - **GitHub.** No automated test calls GitHub. The fake `gh` is the only `gh` of the tests.
 - **Turbo.** Each file outside `src/` that a test reads is an input of its turbo task (D12).
-- **Break the code.** For each test with real processes, the implementer breaks the code on purpose (for example, `publish` makes the draft a prerelease before it compares the assets, `make` skips the npm check, or the signal handler does not kill the group of `run.mjs`), shows that the test fails, and restores the code. The report gives the failing run.
+- **Break the code.** For each test with real processes, the implementer breaks the code on purpose (for example, `publish` sets `draft=false` before it compares the assets, `make` skips the npm check, or the signal handler does not kill the group of `run.mjs`), shows that the test fails, and restores the code. The report gives the failing run.
 
 ## Risks / Trade-offs
 
 - [`fixed` does not accept a glob] → Task 4 checks it with `pnpm exec changeset status --verbose`. If it fails, the group names each package, and `src/fixed-group.test.ts` checks that each Wishem package is in the group.
 - [The Godot image build in the `make` job takes long] → the job has a limit of 60 minutes. Task 2 measures the export. #614 can add a cache.
-- [The install check runs the install scripts of third-party packages] → it runs in the `make` job, which has `contents: read` and no token in the environment of a `run:` step. The `publish` job builds `release` from a new checkout and runs no install of the archive. A script in the `make` job can still change the files before `make` writes `SHA256SUMS`, and `publish` then publishes the changed files. The archive holds the same third-party packages that the designer installs, so the check adds no new source of code to the designer's install. The owner tests in step 11.
+- [The install check runs the install scripts of third-party packages] → it runs in the `make` job, which has `contents: read` and no token in the environment of a `run:` step. The `publish` job builds `release` from a new checkout and runs no install of the archive. A script in the `make` job can also rewrite the files, `SHA256SUMS`, and `release.json`, and `publish` then publishes what it finds. The `SHA256SUMS` check in `publish` covers damage in transport only. It does not protect against a changed `make` job. The archive holds the same third-party packages that the designer installs, so the check adds no new source of code to the designer's install. The owner tests in step 11.
 - [`gh` finds a release by its tag name, and a draft has no tag] → `publish` uses the `id` of the release from the API after step 2 (D9). Task 3.4 checks the path in a fork before Task 4.
 - [A release depends on a merge of the Version Packages pull request, which is not merged often] → the owner merges it when a release is wanted. The release by hand with `wishem-release` stays possible.
 - [The changesets releases of each Wishem package (17 or more for each version) fill the list of the releases] → not changed here (Q6). The Wishem prereleases have a short tag that a search finds.

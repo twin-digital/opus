@@ -120,7 +120,7 @@ The release workflow SHALL not change a tag or a release that exists. When the t
 
 ### Requirement: A release is complete or it is not published
 
-The release workflow SHALL make each release as a draft, upload each file, and make sure that the draft holds each file with its size, before it makes the draft a prerelease. When a step fails, the workflow SHALL delete the draft, print the reason, and end with exit code 1. No published release SHALL have a missing file.
+The release workflow SHALL make each release as a draft, upload each file, and make sure that the draft holds each file with its size, before it sets `draft=false` on the draft. The draft is a prerelease from its creation. When a step fails, the workflow SHALL delete the draft, print the reason, and end with exit code 1. No published release SHALL have a missing file.
 
 #### Scenario: An upload fails
 
@@ -136,6 +136,11 @@ The release workflow SHALL make each release as a draft, upload each file, and m
 
 - **WHEN** a file of a release folder does not agree with the `SHA256SUMS` of the folder
 - **THEN** `publish` names the file, makes no request to GitHub for that release, and ends with exit code 1
+
+#### Scenario: A release folder holds an unexpected file name or folder name
+
+- **WHEN** the `release.json` of a release folder names a file that is not one of the expected names of the release unit (a file name with a path part, a leading `-`, or a `#` suffix), or the name of the folder is not the `tag` of `release.json`
+- **THEN** `publish` names the file or the folder, makes no request to GitHub for that release, and ends with exit code 1
 
 ### Requirement: Only the publish job can write to the repository
 
