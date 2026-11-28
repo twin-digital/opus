@@ -4,7 +4,8 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { cleanup, PACKAGE, REPO, run, start, tempFolder, waitFor, within } from './support.ts'
+import { pathToFileURL } from 'node:url'
+import { cleanup, launcherEnv, PACKAGE, REPO, run, start, tempFolder, waitFor, within } from './support.ts'
 
 // Measured: the writer 0.5 s, the install 8.4 s, the launcher 0.3 s, the start of a construct 2 s.
 const WRITE_MS = 15_000
@@ -63,6 +64,8 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
     '@thrashplay/wishem-workbench-app/src/main.tsx',
     '@thrashplay/wishem-workbench-app/index.html',
     '@thrashplay/wishem-workbench-app/vite.config.ts',
+    '@thrashplay/wishem-workbench-app/vite.config.d/50-react.js',
+    '@twin-digital/vite-config/package.json',
     '@thrashplay/wishem-workbench-app/scripts/start.js',
     '@thrashplay/wishem-renderer-godot/godot/project.godot',
   ]
@@ -94,21 +97,41 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
   assert.match(notice, /All rights reserved\./)
   assert.match(notice, /Wishem/)
 
+  // The launcher and the packages resolve under the prefix, with an environment that has no NODE_PATH and no NODE_OPTIONS.
+  const resolution = await run(
+    'the resolution',
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      "for (const name of ['@thrashplay/wishem-command/cli', 'react', 'vite', '@twin-digital/vite-config']) console.log(import.meta.resolve(name))",
+    ],
+    LAUNCHER_MS,
+    root,
+    launcherEnv(),
+    false,
+  )
+  assert.equal(resolution.code, 0, resolution.lines.join('\n'))
+  assert.equal(resolution.lines.length, 4)
+  for (const line of resolution.lines) {
+    assert.ok(line.startsWith(pathToFileURL(root).href), `${line} is not under ${root}`)
+  }
+
   // The launcher: the usage lines and the exit codes.
-  const bare = await run('wishem', wishem, [], LAUNCHER_MS)
+  const bare = await run('wishem', wishem, [], LAUNCHER_MS, undefined, launcherEnv(), false)
   assert.equal(bare.code, 2)
   assert.equal(bare.lines.length, 4)
   assert.deepEqual(
     bare.lines.map((line) => /^(?:usage: |\s+)(wishem \w+)/.exec(line)?.[1]),
     ['wishem new', 'wishem workbench', 'wishem start', 'wishem build'],
   )
-  const unknown = await run('wishem open', wishem, ['open'], LAUNCHER_MS)
+  const unknown = await run('wishem open', wishem, ['open'], LAUNCHER_MS, undefined, launcherEnv(), false)
   assert.equal(unknown.code, 2)
   assert.deepEqual(unknown.lines, bare.lines)
 
   // The start of a construct for the base workbench model, and the stop on SIGTERM.
   const model = join(root, 'node_modules', '@thrashplay', 'wishem-workbench', 'model')
-  const construct = start(wishem, ['start', model, '--port', '0'])
+  const construct = start(wishem, ['start', model, '--port', '0'], undefined, launcherEnv(), false)
   await waitFor(
     'the line of the link',
     () => construct.lines.find((line) => line.startsWith('wishem: link at ws://')),

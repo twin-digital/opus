@@ -19,15 +19,15 @@ describe('writeNotices', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const pkg = async (path: string, name: string, version: string, license?: string) => {
+  const pkg = async (path: string, name: string, version: string, license?: string, folder = 'lib') => {
     const dir = join(root, 'node_modules', path)
-    await mkdir(join(dir, 'lib'), { recursive: true })
+    await mkdir(join(dir, folder), { recursive: true })
     await writeFile(join(dir, 'package.json'), JSON.stringify({ name, version }))
-    await writeFile(join(dir, 'lib', 'index.js'), '')
+    await writeFile(join(dir, folder, 'index.js'), '')
     if (license !== undefined) {
       await writeFile(join(dir, 'LICENSE'), license)
     }
-    return join(dir, 'lib', 'index.js')
+    return join(dir, folder, 'index.js')
   }
 
   it('writes NOTICE.txt with the line All rights reserved. and the name Wishem', async () => {
@@ -60,10 +60,78 @@ describe('writeNotices', () => {
     expect(text).not.toContain('hub')
   })
 
+  it('writes the entries in the order of name and version, with the layout of the file', async () => {
+    const b2 = await pkg('b2', 'b', '2.0.0', 'LICENSE B2\n')
+    const b10 = await pkg('b10', 'b', '10.0.0', 'LICENSE B10')
+    const a = await pkg('a', 'a', '9.0.0', 'LICENSE A')
+
+    await writeNotices(out, [b2, b10, a])
+
+    const separator = `\n${'-'.repeat(60)}\n\n`
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toBe(
+      ['a 9.0.0\n\nLICENSE A\n', 'b 10.0.0\n\nLICENSE B10\n', 'b 2.0.0\n\nLICENSE B2\n'].join(separator),
+    )
+  })
+
+  it('writes one entry for each version of a package', async () => {
+    const one = await pkg('x1', 'x', '1.0.0', 'LICENSE ONE')
+    const two = await pkg('x2', 'x', '2.0.0', 'LICENSE TWO')
+
+    await writeNotices(out, [one, two])
+
+    const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
+    expect(text).toContain('x 1.0.0')
+    expect(text).toContain('x 2.0.0')
+  })
+
+  it('lists a package of a scope that only starts like the Wishem scope', async () => {
+    const other = await pkg('@thrashplay/other', '@thrashplay/other', '1.0.0', 'LICENSE OTHER')
+    const near = await pkg('@thrashplay/wishemx', '@thrashplay/wishemx', '1.0.0', 'LICENSE NEAR')
+
+    await writeNotices(out, [other, near])
+
+    const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
+    expect(text).toContain('@thrashplay/other 1.0.0')
+    expect(text).toContain('@thrashplay/wishemx 1.0.0')
+  })
+
+  it.each([['COPYING'], ['LICENSE.md'], ['LICENCE-MIT'], ['license.txt']])(
+    'reads the licence file %s',
+    async (file) => {
+      const id = await pkg('p', 'p', '1.0.0')
+      await writeFile(join(root, 'node_modules', 'p', file), `TEXT OF ${file}`)
+
+      await writeNotices(out, [id])
+
+      expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toContain(`TEXT OF ${file}`)
+    },
+  )
+
+  it('reads the first licence file in the order of the names', async () => {
+    const id = await pkg('p', 'p', '1.0.0')
+    for (const file of ['COPYING.txt', 'LICENSE', 'LICENSE-MIT', 'LICENSE.md']) {
+      await writeFile(join(root, 'node_modules', 'p', file), `TEXT OF ${file}`)
+    }
+
+    await writeNotices(out, [id])
+
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toContain('TEXT OF COPYING.txt')
+  })
+
+  it('names the version of a package with no licence file', async () => {
+    const id = await pkg('nolicense', 'nolicense', '0.1.0')
+
+    const error = await writeNotices(out, [id]).catch((caught: unknown) => caught)
+
+    expect((error as BuildError).lines).toEqual(['wishem: the package nolicense 0.1.0 has no licence file'])
+  })
+
   it('writes a note with no third-party package', async () => {
     await writeNotices(out, [])
 
-    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toContain('no third-party')
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toBe(
+      'This product holds no third-party package.\n',
+    )
   })
 
   it('rejects with the reason notice for a package with no licence file', async () => {
@@ -77,16 +145,35 @@ describe('writeNotices', () => {
   })
 
   it('gives no entry and no error for a Wishem package in node_modules', async () => {
-    const hub = await pkg('@thrashplay/wishem-hub', '@thrashplay/wishem-hub', '1.0.0')
-    const core = await pkg('@thrashplay/wishem-core', '@thrashplay/wishem-core', '1.0.0')
+    const hub = await pkg('@thrashplay/wishem-hub', '@thrashplay/wishem-hub', '1.0.0', undefined, 'src')
+    const core = await pkg('@thrashplay/wishem-core', '@thrashplay/wishem-core', '1.0.0', undefined, 'dist')
     const react = await pkg('react', 'react', '19.0.0', 'LICENSE OF REACT')
 
-    await writeNotices(out, [hub.replace('lib/index.js', 'src/index.ts'), core.replace('lib', 'dist'), react])
+    await writeNotices(out, [hub, core, react])
 
     const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
     expect(text).not.toContain('wishem-')
     expect(text).toContain('react 19.0.0')
     expect(text).toContain('LICENSE OF REACT')
+  })
+
+  it('gives an entry to a package with a name that only looks like the Wishem prefix', async () => {
+    const near = await pkg('@thrashplay/wishem', '@thrashplay/wishem', '1.0.0', 'LICENSE OF NEAR')
+    const other = await pkg('@other/wishem-hub', '@other/wishem-hub', '2.0.0', 'LICENSE OF OTHER')
+    const bare = await pkg('wishem-hub', 'wishem-hub', '3.0.0', 'LICENSE OF BARE')
+
+    await writeNotices(out, [near, other, bare])
+
+    const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
+    expect(text).toContain('@thrashplay/wishem 1.0.0')
+    expect(text).toContain('@other/wishem-hub 2.0.0')
+    expect(text).toContain('wishem-hub 3.0.0')
+  })
+
+  it('writes the given note when no package gives an entry', async () => {
+    await writeNotices(out, [], { noThirdPartyNote: 'The archive holds none.\n' })
+
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toBe('The archive holds none.\n')
   })
 
   it('writes the default notice when no option is given', async () => {

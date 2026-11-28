@@ -4,21 +4,28 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOCKER_REQUIRED_MESSAGE, type ChildProcessLike, type DockerCli } from './docker.js'
-import { exportGodotPack } from './export-pack.js'
+import { exportGodotPack, packLabel } from './export-pack.js'
 
-/** A child process that prints the output and ends with the exit code. */
+const host = vi.hoisted(() => ({ name: 'host-a' }))
+
+vi.mock('node:os', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:os')>()),
+  hostname: () => host.name,
+}))
+
+/** A child process that prints the output and ends with the exit code (or null for a signal). */
 class FakeChild extends EventEmitter implements ChildProcessLike {
   readonly stdin = new PassThrough()
   readonly stdout = new PassThrough()
   readonly stderr = new PassThrough()
 
-  constructor(output: string, code: number) {
+  constructor(output: string, code: number | null, errorOutput = '') {
     super()
     setImmediate(() => {
       this.stdout.end(output)
-      this.stderr.end()
+      this.stderr.end(errorOutput)
       setImmediate(() => this.emit('exit', code))
     })
   }
@@ -41,6 +48,7 @@ class HangingChild extends EventEmitter implements ChildProcessLike {
 }
 
 interface Copy {
+  stage: string
   files: string[]
   preset: string
   view: string
@@ -52,8 +60,12 @@ describe('exportGodotPack', () => {
   let outFile: string
   let events: string[]
   let copies: Copy[]
-  let exitCode: number
+  let exitCode: number | null
   let output: string
+  let errorOutput: string
+  let psOutput: string | undefined
+  let createWorks: boolean
+  let projectCopyWorks: boolean
   let infoWorks: boolean
   let packCopyWorks: boolean
   let hangs: HangingChild | undefined
@@ -68,6 +80,10 @@ describe('exportGodotPack', () => {
     copies = []
     exitCode = 0
     output = ''
+    errorOutput = ''
+    psOutput = 'old1\n'
+    createWorks = true
+    projectCopyWorks = true
     infoWorks = true
     packCopyWorks = true
     hangs = undefined
@@ -84,11 +100,18 @@ describe('exportGodotPack', () => {
         return infoWorks ? 'ok' : undefined
       }
       if (args[0] === 'ps') {
-        return 'old1\n'
+        return psOutput
+      }
+      if (args[0] === 'create' && !createWorks) {
+        return undefined
       }
       if (args[0] === 'cp' && args[2].endsWith(':/srv/godot')) {
+        if (!projectCopyWorks) {
+          return undefined
+        }
         const dir = args[1]
         copies.push({
+          stage: dir,
           files: readdirSync(dir, { recursive: true, withFileTypes: true })
             .filter((entry) => entry.isFile())
             .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
@@ -110,11 +133,15 @@ describe('exportGodotPack', () => {
       if (hangs !== undefined) {
         return hangs
       }
-      return new FakeChild(output, exitCode)
+      return new FakeChild(output, exitCode, errorOutput)
     },
   })
 
   const exportPack = () => exportGodotPack({ viewsDir, outFile, docker: fakeDocker(), log: () => undefined })
+
+  const createEvent = () => events.find((e) => e.startsWith('run create')) ?? ''
+  const containerName = () => /--name (wishem-godot-pack-[0-9a-f]{8})/.exec(createEvent())?.[1] ?? ''
+  const labelOf = () => /--label (\S+)/.exec(createEvent())?.[1] ?? ''
 
   it('copies the project with no tests and with the views folder as views', async () => {
     await exportPack()
@@ -170,6 +197,149 @@ describe('exportGodotPack', () => {
     ).rejects.toThrow(/did not end within 50 ms[\s\S]*Godot is busy/)
     expect(hangs.killed).toBe(true)
     expect(events.at(-1)).toMatch(/^run rm --force wishem-godot-pack-[0-9a-f]{8}$/)
+  })
+
+  it('names the container and starts it with attached output', async () => {
+    await exportPack()
+    expect(containerName()).not.toBe('')
+    expect(events).toContain(`spawn start --attach ${containerName()}`)
+    expect(events.at(-1)).toBe(`run rm --force ${containerName()}`)
+  })
+
+  it('makes the out folder and imports the project before it exports the pack', async () => {
+    await exportPack()
+    const command = createEvent()
+    expect(command.indexOf('mkdir -p /out')).toBeGreaterThan(-1)
+    expect(command.indexOf('--import')).toBeGreaterThan(command.indexOf('mkdir -p /out'))
+    expect(command.indexOf('--export-pack')).toBeGreaterThan(command.indexOf('--import'))
+  })
+
+  it('removes the old containers of the same out file, and only them', async () => {
+    await exportPack()
+    expect(events).toContain(`run ps -aq --filter label=${labelOf()}`)
+    expect(events).toContain('run rm --force old1')
+  })
+
+  it('removes no old container when there is none', async () => {
+    psOutput = ''
+    await exportPack()
+    expect(events.filter((e) => e.startsWith('run rm'))).toEqual([`run rm --force ${containerName()}`])
+  })
+
+  it('goes on when the list of old containers fails', async () => {
+    psOutput = undefined
+    await exportPack()
+    expect(events.filter((e) => e.startsWith('run rm'))).toEqual([`run rm --force ${containerName()}`])
+  })
+
+  it('gives the container the label of the out file', async () => {
+    await exportPack()
+    expect(labelOf()).toBe(packLabel(outFile))
+    expect(packLabel(outFile)).not.toBe(packLabel(join(work, 'out', 'other.pck')))
+    expect(packLabel(`${work}/out/../out/product.pck`)).toBe(packLabel(outFile))
+    const onHostA = packLabel(outFile)
+    host.name = 'host-b'
+    try {
+      expect(packLabel(outFile)).not.toBe(onHostA)
+    } finally {
+      host.name = 'host-a'
+    }
+  })
+
+  it('copies the pack with the name of the out file', async () => {
+    outFile = join(work, 'out', 'my-game.pck')
+    await exportPack()
+    expect(createEvent()).toContain('--export-pack Pack /out/my-game.pck')
+    expect(events).toContain(`run cp ${containerName()}:/out/my-game.pck ${outFile}`)
+    expect(readFileSync(outFile, 'utf8')).toBe('PACK')
+  })
+
+  it('makes each missing folder of the out file', async () => {
+    outFile = join(work, 'a', 'b', 'product.pck')
+    await exportPack()
+    expect(existsSync(outFile)).toBe(true)
+  })
+
+  it('removes the staged copy of the project after a pass and after a failure', async () => {
+    await exportPack()
+    expect(existsSync(copies[0].stage)).toBe(false)
+    exitCode = 1
+    await expect(exportPack()).rejects.toThrow('failed')
+    expect(existsSync(copies[1].stage)).toBe(false)
+  })
+
+  it('rejects when the creation of the container fails', async () => {
+    createWorks = false
+    await expect(exportPack()).rejects.toThrow('The creation of the container failed.')
+    expect(events.some((e) => e.startsWith('run cp'))).toBe(false)
+  })
+
+  it('removes the container and rejects when the copy of the project fails', async () => {
+    projectCopyWorks = false
+    await expect(exportPack()).rejects.toThrow('The copy of the Godot project failed.')
+    expect(events.some((e) => e.startsWith('spawn'))).toBe(false)
+    expect(events.at(-1)).toBe(`run rm --force ${containerName()}`)
+  })
+
+  it('includes the error output of Godot in the message of a failed export', async () => {
+    exitCode = 1
+    errorOutput = 'ERROR: from the error stream'
+    await expect(exportPack()).rejects.toThrow('ERROR: from the error stream')
+  })
+
+  it('rejects when Godot ends with no exit code', async () => {
+    exitCode = null
+    await expect(exportPack()).rejects.toThrow('failed (exit code 1)')
+  })
+
+  it('reports the exit code of a failed export', async () => {
+    exitCode = 2
+    await expect(exportPack()).rejects.toThrow('exit code 2')
+  })
+
+  it('logs the image and the file of the pack', async () => {
+    const lines: string[] = []
+    await exportGodotPack({ viewsDir, outFile, docker: fakeDocker(), log: (line) => lines.push(line) })
+    expect(lines.some((line) => /^wishem-godot: image wishem-godot:4\.7\.2-[0-9a-f]{12} is ready$/.test(line))).toBe(
+      true,
+    )
+    expect(lines.at(-1)).toBe(`wishem-godot: pack ${outFile} is ready`)
+  })
+
+  it('logs to the console when it has no log function', async () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    try {
+      await exportGodotPack({ viewsDir, outFile, docker: fakeDocker() })
+      expect(spy).toHaveBeenCalledWith(`wishem-godot: pack ${outFile} is ready`)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  describe('the time limit', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('clears the timer when the export ends', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      await exportPack()
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('is 120000 ms when the options give none', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      hangs = new HangingChild()
+      let message = ''
+      const pending = exportPack().catch((error: unknown) => {
+        message = (error as Error).message
+      })
+      await vi.advanceTimersByTimeAsync(119_999)
+      expect(message).toBe('')
+      await vi.advanceTimersByTimeAsync(1)
+      await pending
+      expect(message).toContain('did not end within 120000 ms')
+    })
   })
 
   it('rejects when Docker is not available', async () => {

@@ -27,4 +27,21 @@ describe('loadStartWith', () => {
     const error = notFound("Cannot find package 'vite' imported from /w/app/scripts/start.js")
     await expect(loadStartWith(() => Promise.reject(error))).rejects.toBe(error)
   })
+
+  it.each([[null], [undefined], ['text'], [{ code: 'ERR_MODULE_NOT_FOUND' }]])(
+    'gives a rejection that is not an Error as it is: %j',
+    async (value) => {
+      let caught: unknown = 'none'
+      await loadStartWith(
+        () =>
+          new Promise((_resolve, reject) => {
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- rejects with a value that is not an Error
+            reject(value)
+          }),
+      ).catch((error: unknown) => {
+        caught = error
+      })
+      expect(caught).toBe(value)
+    },
+  )
 })

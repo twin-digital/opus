@@ -21,7 +21,7 @@ import { storeInputs } from '@thrashplay/wishem-core'
 import type { startConstruct } from '@thrashplay/wishem-host-nodejs'
 import { hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
-import { startWorkbench, StartError } from '../scripts/start.js'
+import { runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
 
@@ -382,6 +382,28 @@ describe('the start script of the workbench', () => {
     await workbench.close()
   })
 
+  it('gives the page server the runner config loader and no fs list by default', { timeout: 30000 }, async () => {
+    vite.createServer.mockResolvedValue({
+      listen: () => Promise.resolve(),
+      httpServer: { address: () => ({ port: 5173 }), on: () => undefined },
+      close: () => Promise.resolve(),
+    })
+
+    const workbench = await startWorkbench({
+      model,
+      views,
+      viewTypes: false,
+      port: 0,
+      hubPort: 0,
+      log: () => undefined,
+    })
+    await workbench.close()
+
+    const config = vite.createServer.mock.calls[0]?.[0] as { configLoader?: string; server: { fs?: unknown } }
+    expect(config.configLoader).toBe('runner')
+    expect(config.server.fs).toBeUndefined()
+  })
+
   it('names the port and fails when the hub port is in use', { timeout: 30000 }, async () => {
     const blocker = createServer()
     blockers.push(blocker)
@@ -510,6 +532,61 @@ describe('the start script of the workbench', () => {
         expect(await refuses('127.0.0.1', hubPort)).toBe(true)
       },
     )
+
+    describe('runWorkbench with a manager that cannot close', () => {
+      it(
+        'sets exit code 0 at a signal, and reports a failed stop once with exit code 1',
+        { timeout: 30000 },
+        async () => {
+          vite.createServer.mockResolvedValue({
+            listen: () => Promise.resolve(),
+            httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
+            close: () => Promise.resolve(),
+          })
+          breakManagerClose()
+          const handlers: Partial<Record<string, () => void>> = {}
+          const exits: unknown[] = []
+          const errors: string[] = []
+          const logs: string[] = []
+          const previousExitCode = process.exitCode
+          vi.spyOn(process, 'on').mockImplementation(((event: string, listener: () => void) => {
+            handlers[event] = listener
+            return process
+          }) as never)
+          vi.spyOn(process, 'listeners').mockReturnValue([])
+          vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+            exits.push(code)
+          }) as never)
+          vi.spyOn(console, 'error').mockImplementation((line: unknown) => {
+            errors.push(String(line))
+          })
+          vi.spyOn(console, 'log').mockImplementation((line: unknown) => {
+            logs.push(String(line))
+          })
+          try {
+            await runWorkbench({ model, product, views, viewTypes: false, port: 0, hubPort: 0 })
+            process.exitCode = 5
+
+            handlers.SIGTERM?.()
+            handlers.SIGTERM?.()
+            await until(
+              () => exits.length > 0,
+              () => 'no exit',
+            )
+            await new Promise((resolve) => setTimeout(resolve, 300))
+
+            expect(Object.keys(handlers).sort()).toEqual(['SIGINT', 'SIGTERM'])
+            expect(process.exitCode).toBe(0)
+            expect(exits).toEqual([1])
+            expect(errors).toEqual(['wishem: cannot stop: Error: manager failed'])
+            expect(logs.some((line) => line.includes('cannot stop'))).toBe(false)
+          } finally {
+            vi.restoreAllMocks()
+            process.exitCode = previousExitCode
+          }
+        },
+      )
+    })
 
     it(
       'closes the construct and reports the start error when the page server cannot start',
@@ -1624,11 +1701,24 @@ describe('the start script of the workbench', () => {
   })
 
   describe('the options cacheDir and serveFolders', () => {
+    /** Uses the real Vite. The lines that Vite logs go to the array that this gives, not to the console. */
     const useRealVite = async () => {
       const actual = await vi.importActual<typeof import('vite')>('vite')
+      const logged: string[] = []
+      const record = (message: string) => {
+        logged.push(message)
+      }
+      const customLogger = {
+        ...actual.createLogger('warn'),
+        info: record,
+        warn: record,
+        warnOnce: record,
+        error: record,
+      }
       vite.createServer.mockImplementation((config: Parameters<typeof actual.createServer>[0]) =>
-        actual.createServer(config),
+        actual.createServer({ ...config, customLogger }),
       )
+      return logged
     }
 
     it('writes the cache of the page server in cacheDir', { timeout: 60000 }, async () => {
@@ -1667,7 +1757,7 @@ describe('the start script of the workbench', () => {
       'serves a file of a serve folder through /@fs/ and refuses a file of another folder',
       { timeout: 60000 },
       async () => {
-        await useRealVite()
+        const logged = await useRealVite()
         const served = join(folder, 'served')
         const other = join(folder, 'other')
         mkdirSync(served)
@@ -1690,6 +1780,7 @@ describe('the start script of the workbench', () => {
           expect(allowed.status).toBe(200)
           expect(await allowed.text()).toContain('served text')
           expect(refused.status).toBe(403)
+          expect(logged.filter((line) => line.includes('b.txt'))).toHaveLength(1)
         } finally {
           await workbench.close()
         }

@@ -1,6 +1,7 @@
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
+import { USAGE } from './usage.js'
 
 /** The options of `runWorkbench` that the launcher sets. */
 export interface ProjectWorkbenchOptions {
@@ -74,8 +75,9 @@ const APP_START = '@thrashplay/wishem-workbench-app/scripts/start'
 
 /** True for the error of a missing `start.js` file, not of a missing package that it imports. */
 const isMissingStartFile = (error: unknown) =>
+  error instanceof Error &&
   (error as NodeJS.ErrnoException).code === 'ERR_MODULE_NOT_FOUND' &&
-  /Cannot find module '[^']*start\.js'/.test((error as Error).message)
+  /Cannot find module '[^']*start\.js'/.test(error.message)
 
 /** An installed workbench has `start.js`. A checkout has `start.ts`. */
 export const loadStartWith = async (load: (specifier: string) => Promise<unknown>): Promise<StartModule> => {
@@ -93,7 +95,7 @@ const loadStart = () => loadStartWith((specifier) => import(specifier))
 
 const INSTALL_ROOT = resolve(import.meta.dirname, '..', '..')
 
-/** Runs `wishem workbench`. Ends the process with exit code 2 for bad arguments and 1 for a folder that is not a project. */
+/** Runs `wishem workbench`. Ends the process with exit code 2 and the usage for bad arguments and 1 for a folder that is not a project. */
 export const runWorkbenchCommand = async (args: readonly string[]): Promise<void> => {
   let project: ProjectPaths
   let ports: { port: number; hubPort: number }
@@ -103,6 +105,9 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
     project = projectPaths(parsed.folder ?? '.')
   } catch (error) {
     console.error(`wishem: ${error instanceof Error ? error.message : String(error)}`)
+    if (!(error instanceof ProjectError)) {
+      console.error(USAGE)
+    }
     process.exit(error instanceof ProjectError ? 1 : 2)
   }
   const { runWorkbench } = await loadStart()
