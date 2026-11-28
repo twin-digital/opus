@@ -55,9 +55,9 @@ const makeClock = () => {
 }
 
 const countOf = (hub: Hub): FieldValue | undefined =>
-  (hub.read().store as Model).entities.find((entity) => entity.id === SAMPLE_ENTITY)?.components[COUNTER_TYPE]?.[
-    COUNT_FIELD
-  ]
+  (hub.read().store as Model).entities
+    .find((entity) => entity.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
 const timeOf = (hub: Hub) => hub.read()[TIME_ID] as TimePart
 

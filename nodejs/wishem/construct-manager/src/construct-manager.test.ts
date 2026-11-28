@@ -7,9 +7,11 @@ import { createHub, hubInputs, openLink, webSocketChannel } from '@thrashplay/wi
 import type { Hub, HubEvent, Input, Port, RemoteLink } from '@thrashplay/wishem-hub'
 import type { NativeBehavior } from '@thrashplay/wishem-update'
 import {
+  COLOR_COMPONENT,
   COLOR_FIELD,
   COLOR_TYPE,
   COUNT_FIELD,
+  COUNTER_COMPONENT,
   COUNTER_TYPE,
   SAMPLE_ENTITY,
   behaviors,
@@ -86,21 +88,25 @@ const canListen = (port: number) =>
 const portOf = (link: string) => Number(new URL(link).port)
 
 const colorOf = (hub: Hub) =>
-  (hub.read().store as Model).entities.find((e) => e.id === SAMPLE_ENTITY)?.components[COLOR_TYPE]?.[COLOR_FIELD]
+  (hub.read().store as Model).entities
+    .find((e) => e.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COLOR_TYPE)?.fields[COLOR_FIELD]
 
 const countOf = (hub: Hub) =>
-  (hub.read().store as Model).entities.find((e) => e.id === SAMPLE_ENTITY)?.components[COUNTER_TYPE]?.[COUNT_FIELD]
+  (hub.read().store as Model).entities
+    .find((e) => e.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
 const timeOf = (hub: Hub) => hub.read()[TIME_ID] as TimePart
 
 const setColor = (value: string): Input => ({
   type: 'product/set-field',
-  payload: { entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD, value },
+  payload: { component: COLOR_COMPONENT, field: COLOR_FIELD, value },
 })
 
 const setCount = (store: string, value: number): Input => ({
   type: `${store}/set-field`,
-  payload: { entity: SAMPLE_ENTITY, componentType: COUNTER_TYPE, field: COUNT_FIELD, value },
+  payload: { component: COUNTER_COMPONENT, field: COUNT_FIELD, value },
 })
 
 const duplicates = [behaviors[0], behaviors[0]]
@@ -111,16 +117,34 @@ const LINK_TYPE = 'ct_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const TARGET_FIELD = 'fld_dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const TARGETS_FIELD = 'fld_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
 
+/** The ID of the one component of an entity that `counter` or `linkTo` makes. */
+const componentIdOf = (entity: string): string => `c_${entity.slice(2)}`
+
 const counter = (id: string, count: number): Entity => ({
   id,
-  components: { [COUNTER_TYPE]: { [COUNT_FIELD]: count } },
+  enabled: true,
+  components: [{ id: componentIdOf(id), type: COUNTER_TYPE, enabled: true, fields: { [COUNT_FIELD]: count } }],
 })
+
+const componentOfType = (entity: Entity, type: string) => {
+  const found = entity.components.find((component) => component.type === type)
+  if (found === undefined) {
+    throw new Error(`The entity has no component of the type ${type}`)
+  }
+  return found
+}
 
 const linkTo = (id: string, other?: string): Entity => ({
   id,
-  components: {
-    [LINK_TYPE]: other === undefined ? {} : { [TARGET_FIELD]: other, [TARGETS_FIELD]: [other] },
-  },
+  enabled: true,
+  components: [
+    {
+      id: componentIdOf(id),
+      type: LINK_TYPE,
+      enabled: true,
+      fields: other === undefined ? {} : { [TARGET_FIELD]: other, [TARGETS_FIELD]: [other] },
+    },
+  ],
 })
 
 const withEntities = (base: Model, ...entities: Entity[]): Model => ({ ...structuredClone(base), entities })
@@ -128,7 +152,9 @@ const withEntities = (base: Model, ...entities: Entity[]): Model => ({ ...struct
 const idsOf = (hub: Hub) => (hub.read().store as Model).entities.map((e) => e.id)
 
 const countOfEntity = (hub: Hub, id: string) =>
-  (hub.read().store as Model).entities.find((e) => e.id === id)?.components[COUNTER_TYPE]?.[COUNT_FIELD]
+  (hub.read().store as Model).entities
+    .find((e) => e.id === id)
+    ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
 const addEntity = (entity: Entity): Input => ({ type: 'product/add-entity', payload: { entity } })
 
@@ -138,7 +164,7 @@ const replaceModel = (next: Model): Input => ({ type: 'product/replace-model', p
 
 const setCountOf = (id: string, value: number): Input => ({
   type: 'store/set-field',
-  payload: { entity: id, componentType: COUNTER_TYPE, field: COUNT_FIELD, value },
+  payload: { component: componentIdOf(id), field: COUNT_FIELD, value },
 })
 
 const sampleEntity = (): Entity => structuredClone(model.entities.find((e) => e.id === SAMPLE_ENTITY) as Entity)
@@ -660,7 +686,7 @@ describe('attachConstructManager', () => {
     await send(setCount('store', 25))
     await tester.submit({
       type: 'product/clear-field',
-      payload: { entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD },
+      payload: { component: COLOR_COMPONENT, field: COLOR_FIELD },
     })
     await eventually(() =>
       construct('play')
@@ -681,8 +707,9 @@ describe('attachConstructManager', () => {
     const edited: Model = structuredClone(model)
     const sample = edited.entities.find((e) => e.id === SAMPLE_ENTITY)
     if (sample) {
-      const { [COLOR_FIELD]: _color, ...rest } = sample.components[COLOR_TYPE]
-      sample.components[COLOR_TYPE] = rest
+      const color = componentOfType(sample, COLOR_TYPE)
+      const { [COLOR_FIELD]: _color, ...rest } = color.fields
+      color.fields = rest
     }
     await tester.submit({ type: 'product/replace-model', payload: { model: edited } })
     await eventually(() =>
@@ -700,7 +727,7 @@ describe('attachConstructManager', () => {
     const before = hub.seq
     await tester.submit({
       type: 'product/clear-field',
-      payload: { entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD },
+      payload: { component: COLOR_COMPONENT, field: COLOR_FIELD },
     })
     await eventually(() => colorOf(construct('play').hub) === undefined)
     await tester.submit(hubInputs.rewind(before))
@@ -710,7 +737,8 @@ describe('attachConstructManager', () => {
       .filter((input) => input.type === 'store/set-field')
     expect(sets).toHaveLength(1)
     expect((sets[0]?.payload as { value: unknown }).value).toBe(
-      model.entities.find((e) => e.id === SAMPLE_ENTITY)?.components[COLOR_TYPE]?.[COLOR_FIELD],
+      model.entities.find((e) => e.id === SAMPLE_ENTITY)?.components.find((component) => component.type === COLOR_TYPE)
+        ?.fields[COLOR_FIELD],
     )
   })
 
@@ -719,7 +747,7 @@ describe('attachConstructManager', () => {
     await start()
     await tester.submit({
       type: 'product/clear-field',
-      payload: { entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD },
+      payload: { component: COLOR_COMPONENT, field: COLOR_FIELD },
     })
     await eventually(() => colorOf(construct('play').hub) === undefined)
     const before = hub.seq
@@ -863,7 +891,7 @@ describe('attachConstructManager', () => {
       await live([SAMPLE_ENTITY, SECOND])
       const from = recordLength()
       const changed = withEntities(model, sampleEntity(), counter(THIRD, 3000))
-      changed.entities[0].components[COLOR_TYPE] = { [COLOR_FIELD]: '#b91c1c' }
+      componentOfType(changed.entities[0], COLOR_TYPE).fields = { [COLOR_FIELD]: '#b91c1c' }
       await tester.submit(replaceModel(changed))
       await live([SAMPLE_ENTITY, THIRD])
       await eventually(() => colorOf(construct('play').hub) === '#b91c1c')
