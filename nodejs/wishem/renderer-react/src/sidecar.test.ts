@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseSidecar, REACT_KIND } from './sidecar.js'
+import { isPropName, parseSidecar, REACT_KIND } from './sidecar.js'
 
 describe('parseSidecar', () => {
   it('gives a sidecar for a correct object', () => {
@@ -13,6 +13,54 @@ describe('parseSidecar', () => {
       kind: 'react',
       componentType: 'ct_1',
     })
+  })
+
+  it('gives props for a correct map, in the order of the map', () => {
+    const sidecar = parseSidecar({ kind: 'react', componentType: 'ct_1', props: { title: 'fld_1', subTitle: 'fld_2' } })
+
+    expect(sidecar).toEqual({ kind: 'react', componentType: 'ct_1', props: { title: 'fld_1', subTitle: 'fld_2' } })
+    expect(Object.keys(sidecar?.props ?? {})).toEqual(['title', 'subTitle'])
+  })
+
+  it('gives an empty map for the entry props {}', () => {
+    expect(parseSidecar({ kind: 'react', componentType: 'ct_1', props: {} })).toEqual({
+      kind: 'react',
+      componentType: 'ct_1',
+      props: {},
+    })
+  })
+
+  it('gives no props for a sidecar with no entry props', () => {
+    const sidecar = parseSidecar({ kind: 'react', componentType: 'ct_1' })
+
+    expect(sidecar).toBeDefined()
+    expect(sidecar).not.toHaveProperty('props')
+  })
+
+  it.each([
+    ['an array', []],
+    ['null', null],
+    ['text', 'title'],
+    ['a value that is not text', { title: 7 }],
+    ['a name that starts with a digit', { '2ndLine': 'fld_1' }],
+    ['a name with an underscore', { max_health: 'fld_1' }],
+    ['an empty name', { '': 'fld_1' }],
+  ])('gives no value for an entry props that is %s', (_name, props) => {
+    expect(parseSidecar({ kind: 'react', componentType: 'ct_1', props })).toBeUndefined()
+  })
+
+  it.each([
+    ['title', true],
+    ['maxHealth2', true],
+    ['A', true],
+    ['2ndLine', false],
+    ['max_health', false],
+    ['max-health', false],
+    ['', false],
+    ['é', false],
+    ['title\n', false],
+  ])('isPropName(%j) is %s', (name, expected) => {
+    expect(isPropName(name)).toBe(expected)
   })
 
   it.each([

@@ -73,6 +73,8 @@ The folder `views/react/` holds two React views with their sidecars. The root en
 
 A view with no value draws nothing.
 
+Each sidecar holds a prop map. `ClearColor.view.json` maps `color` to the field `color`, and `Count.view.json` maps `count` to the field `count`. A new label of a field does not change the props of a view.
+
 The workbench loads the views with the option `--product-views`. Give it the path of the folder:
 
 ```sh

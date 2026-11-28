@@ -8,7 +8,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 const script = join(import.meta.dirname, '..', 'scripts', 'generate.ts')
 const baseModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
 const APP_BAR = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
+const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
+const sampleModel = join(import.meta.dirname, '..', '..', 'sample-product', 'model')
+const sampleViews = join(import.meta.dirname, '..', '..', 'sample-product', 'views', 'react')
+const COUNT = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const definitionPath = (model: string) => join(model, 'definitions', `${APP_BAR}.json`)
+
+/** Limits for a child process: spawnSync blocks the event loop, so the test timeout cannot stop it. */
+const SPAWN_OPTIONS = { encoding: 'utf8', timeout: 30_000, killSignal: 'SIGKILL' } as const
 
 describe('the generate script', () => {
   let folder = ''
@@ -16,11 +24,20 @@ describe('the generate script', () => {
   let views = ''
 
   const generate = (...args: string[]) => {
-    const run = spawnSync('node', [script, '--model', model, '--views', views, ...args], { encoding: 'utf8' })
+    const run = spawnSync('node', [script, '--model', model, '--views', views, ...args], SPAWN_OPTIONS)
+    expect(run.error).toBeUndefined()
     return { code: run.status, lines: run.stdout.split('\n').filter((line) => line !== ''), stderr: run.stderr }
   }
+  /** A sidecar that has a prop map. */
   const sidecar = (name: string, componentType = APP_BAR) => {
-    writeFileSync(join(views, `${name}.view.json`), JSON.stringify({ kind: 'react', componentType }))
+    writeFileSync(
+      join(views, `${name}.view.json`),
+      JSON.stringify({ kind: 'react', componentType, props: { title: TITLE } }),
+    )
+  }
+  /** A sidecar that has no prop map. */
+  const bare = (name: string, kind = 'react', componentType = APP_BAR) => {
+    writeFileSync(join(views, `${name}.view.json`), `${JSON.stringify({ kind, componentType })}\n`)
   }
   const setLabel = (label: string) => {
     const path = definitionPath(model)
@@ -47,9 +64,69 @@ describe('the generate script', () => {
     expect(existsSync(join(views, 'AppBar.view.gen.ts'))).toBe(true)
   })
 
+  it('writes the prop map of a new sidecar, and prints one line for the sidecar', () => {
+    bare('Header')
+    const run = generate()
+    expect(run.code).toBe(0)
+    expect(run.lines).toEqual([
+      `wishem: model ${model}`,
+      'wishem: wrote Header.view.gen.ts: added title',
+      'wishem: changed Header.view.json: added title',
+    ])
+    expect(readFileSync(join(views, 'Header.view.json'), 'utf8')).toBe(
+      `{\n  "kind": "react",\n  "componentType": "${APP_BAR}",\n  "props": {\n    "title": "${TITLE}"\n  }\n}\n`,
+    )
+  })
+
+  it('keeps the prop map after a new label, and changes only the comment of the generated file', () => {
+    bare('Header')
+    generate()
+    const before = readFileSync(join(views, 'Header.view.json'), 'utf8')
+    setLabel('Heading')
+    const run = generate()
+    expect(run.code).toBe(0)
+    expect(run.lines).toEqual([`wishem: model ${model}`, 'wishem: changed Header.view.gen.ts'])
+    expect(readFileSync(join(views, 'Header.view.json'), 'utf8')).toBe(before)
+    const text = readFileSync(join(views, 'Header.view.gen.ts'), 'utf8')
+    expect(text).toContain('readonly title: string | undefined')
+    expect(text).toContain('The field "Heading"')
+    expect(text).not.toContain('readonly heading')
+    const check = generate('--check')
+    expect(check.code).toBe(0)
+    expect(check.lines).toEqual([`wishem: model ${model}`, 'wishem: the generated files of 1 view are current'])
+  })
+
+  it('writes the prop map of a sidecar of the kind pixi, and no generated file', () => {
+    bare('ClearColor', 'pixi', COLOR)
+    const second = spawnSync('node', [script, '--model', sampleModel, '--views', views], SPAWN_OPTIONS)
+    expect(second.status).toBe(0)
+    expect(second.stdout.split('\n').filter((line) => line !== '')).toEqual([
+      `wishem: model ${sampleModel}`,
+      'wishem: changed ClearColor.view.json: added color',
+    ])
+    expect(readdirSync(views)).toEqual(['ClearColor.view.json'])
+    expect(JSON.parse(readFileSync(join(views, 'ClearColor.view.json'), 'utf8'))).toEqual({
+      kind: 'pixi',
+      componentType: COLOR,
+      props: { color: 'fld_694d6cb2-97e8-444e-961e-aa76744837fb' },
+    })
+  })
+
+  it('writes the prop map of a sidecar of a copy of the views of the sample product', () => {
+    cpSync(sampleViews, views, { recursive: true })
+    bare('Count', 'react', COUNT)
+    const run = spawnSync('node', [script, '--model', sampleModel, '--views', views], SPAWN_OPTIONS)
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain('wishem: changed Count.view.json: added count')
+    expect(JSON.parse(readFileSync(join(views, 'Count.view.json'), 'utf8'))).toMatchObject({
+      props: { count: expect.any(String) },
+    })
+    expect(existsSync(join(views, 'Count.view.gen.ts'))).toBe(true)
+  })
+
   it('prints an error and exits with code 1 for a views folder that does not exist', () => {
     const missing = join(folder, 'typo')
-    const run = spawnSync('node', [script, '--model', model, '--views', missing, '--check'], { encoding: 'utf8' })
+    const run = spawnSync('node', [script, '--model', model, '--views', missing, '--check'], SPAWN_OPTIONS)
     expect(run.status).toBe(1)
     expect(run.stdout).toContain(`wishem: error: ${missing}: the views folder cannot be read`)
     expect(run.stdout).not.toContain('are current')
@@ -65,17 +142,38 @@ describe('the generate script', () => {
     expect(readFileSync(join(views, 'AppBar.view.gen.ts'), 'utf8')).toBe(before)
   })
 
-  it('prints the name of the file for a field that was added', () => {
+  it('prints a warning for a field that the prop map does not name, and changes no file', () => {
     sidecar('AppBar')
     generate()
+    const before = readFileSync(join(views, 'AppBar.view.json'), 'utf8')
     const path = definitionPath(model)
     const definition = JSON.parse(readFileSync(path, 'utf8')) as { fields: object[] }
     definition.fields.push({ id: 'fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03', label: 'subtitle', type: 'string' })
     writeFileSync(path, JSON.stringify(definition))
     const run = generate()
     expect(run.code).toBe(0)
-    expect(run.lines).toEqual([`wishem: model ${model}`, 'wishem: changed AppBar.view.gen.ts: added subtitle'])
-    expect(readFileSync(join(views, 'AppBar.view.gen.ts'), 'utf8')).toContain('readonly subtitle')
+    expect(run.lines[1]).toContain(
+      'wishem: warning: AppBar.view.json: the field fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03 ("subtitle")',
+    )
+    expect(run.lines).toHaveLength(3)
+    expect(readFileSync(join(views, 'AppBar.view.json'), 'utf8')).toBe(before)
+    expect(readFileSync(join(views, 'AppBar.view.gen.ts'), 'utf8')).not.toContain('subtitle')
+  })
+
+  it('prints a warning for a name whose field does not exist, and stops with exit code 0', () => {
+    writeFileSync(
+      join(views, 'AppBar.view.json'),
+      JSON.stringify({
+        kind: 'react',
+        componentType: APP_BAR,
+        props: { title: TITLE, subtitle: 'fld_00000000-0000-4000-8000-000000000000' },
+      }),
+    )
+    const run = generate()
+    expect(run.code).toBe(0)
+    expect(run.lines[1]).toBe(
+      `wishem: warning: AppBar.view.json: the prop "subtitle" names the field fld_00000000-0000-4000-8000-000000000000, which the component type ${APP_BAR} does not have, so the type Props has no member for it`,
+    )
   })
 
   it('prints a line for a removed file', () => {
@@ -106,7 +204,7 @@ describe('the generate script', () => {
   })
 
   it('prints each error of the generator and stops with a non-zero exit code', () => {
-    sidecar('AppBar')
+    bare('AppBar')
     const path = definitionPath(model)
     const definition = JSON.parse(readFileSync(path, 'utf8')) as { fields: object[] }
     definition.fields.push({ id: 'fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03', label: 'Title', type: 'string' })
@@ -146,10 +244,25 @@ describe('the generate script', () => {
       expect(run.code).toBe(1)
       expect(run.lines).toEqual([
         `wishem: model ${model}`,
-        'wishem: AppBar.view.gen.ts is not current: added heading, removed title',
+        'wishem: AppBar.view.gen.ts is not current',
         'wishem: run the generate script, then correct each view that the type check names',
       ])
       expect(readFileSync(join(views, 'AppBar.view.gen.ts'), 'utf8')).toBe(before)
+    })
+
+    it('names a sidecar with no prop map, changes no file, and stops with a non-zero exit code', () => {
+      bare('Footer')
+      const before = readFileSync(join(views, 'Footer.view.json'), 'utf8')
+      const run = generate('--check')
+      expect(run.code).toBe(1)
+      expect(run.lines).toEqual([
+        `wishem: model ${model}`,
+        'wishem: Footer.view.gen.ts is not current: added title',
+        'wishem: Footer.view.json is not current: added title',
+        'wishem: run the generate script, then correct each view that the type check names',
+      ])
+      expect(readFileSync(join(views, 'Footer.view.json'), 'utf8')).toBe(before)
+      expect(readdirSync(views)).toEqual(['Footer.view.json'])
     })
   })
 })

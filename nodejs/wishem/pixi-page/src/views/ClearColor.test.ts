@@ -1,6 +1,6 @@
 import { Sprite } from 'pixi.js'
 import { describe, expect, it } from 'vitest'
-import { COLOR_TYPE } from '@thrashplay/wishem-sample-product'
+import { COLOR_FIELD, COLOR_TYPE } from '@thrashplay/wishem-sample-product'
 import { COLOR_CASES } from '@thrashplay/wishem-sample-product/color-cases'
 import sidecar from './ClearColor.view.json'
 import view from './ClearColor.js'
@@ -44,6 +44,6 @@ describe('the ClearColor view', () => {
   })
 
   it('belongs to the Color component type of the sample product', () => {
-    expect(sidecar).toEqual({ kind: 'pixi', componentType: COLOR_TYPE })
+    expect(sidecar).toEqual({ kind: 'pixi', componentType: COLOR_TYPE, props: { color: COLOR_FIELD } })
   })
 })

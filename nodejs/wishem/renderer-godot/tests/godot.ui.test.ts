@@ -131,14 +131,12 @@ const waitForWarnings = (lines: string[], from: number, expected: string[]) =>
     warningLines(lines, from).length >= expected.length ? true : undefined,
   )
 
-const sameNameLine =
-  `WARNING: wishem: the sidecar ${SIDECAR}: the fields fld_694d6cb2-97e8-444e-961e-aa76744837fb and ` +
-  `fld_5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f of the component type ${COLOR_TYPE} give the same name "color". ` +
-  'The prop has the value of the first field.'
+const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+const MAGENTA = '#ff00ff'
 
-const emptyNameLine =
-  `WARNING: wishem: the sidecar ${SIDECAR}: the label of the field fld_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d ` +
-  `of the component type ${COLOR_TYPE} gives an empty name. The view does not get the field.`
+const fieldNotDefinedLine =
+  `WARNING: wishem: the sidecar ${SIDECAR}: the prop "color" names the field ${COLOR_FIELD}, ` +
+  `which the component type ${COLOR_TYPE} does not have. The prop has no value.`
 
 const notDefinedLine =
   `WARNING: wishem: the sidecar ${SIDECAR} names the component type ${COLOR_TYPE}, ` +
@@ -184,8 +182,42 @@ await test('the Godot application writes the view warnings', async () => {
     assert.deepEqual(warningLines(lines, tick1), [], 'the tick writes no warning')
     closeClient()
 
-    // Phase 2: an empty name and a same name.
+    // Phase 2: the definition has no field that the prop map names.
     let from = lines.length
+    await construct.close()
+    await waitFor('the loss of the link', () => lines.slice(from).find((line) => line.includes('not reachable')))
+    from = lines.length
+    construct = await startSampleConstruct({
+      port: hubPort,
+      paused: true,
+      edit: (model) => ({
+        definitions: model.definitions.map((definition) =>
+          definition.id === COLOR_TYPE ?
+            { ...definition, fields: definition.fields.filter((field) => field.id !== COLOR_FIELD) }
+          : definition,
+        ),
+        entities: model.entities.map((entity) => ({
+          ...entity,
+          components: Object.fromEntries(
+            Object.entries(entity.components).map(([id, value]) => [
+              id,
+              id === COLOR_TYPE ?
+                Object.fromEntries(Object.entries(value).filter(([field]) => field !== COLOR_FIELD))
+              : value,
+            ]),
+          ),
+        })),
+      }),
+    })
+    await waitFor('connected (link 2)', () => lines.slice(from).find((line) => line.includes('connected (link 2)')))
+    const second = await waitFor('shot seq 0 (link 2)', () => shotsAfter(lines, from).find((shot) => shot.seq === 0))
+    assertAllPixels(second.file, MAGENTA)
+    await waitForWarnings(lines, from, [fieldNotDefinedLine])
+    assert.deepEqual(warningLines(lines, from), [fieldNotDefinedLine])
+    closeClient()
+
+    // Phase 3: new labels keep the prop, and no label gives a warning.
+    from = lines.length
     await construct.close()
     await waitFor('the loss of the link', () => lines.slice(from).find((line) => line.includes('not reachable')))
     from = lines.length
@@ -199,8 +231,8 @@ await test('the Godot application writes the view warnings', async () => {
             {
               ...definition,
               fields: [
-                ...definition.fields,
-                { id: 'fld_5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f', label: 'Color', type: 'string' },
+                ...definition.fields.map((field) => (field.id === COLOR_FIELD ? { ...field, label: '???' } : field)),
+                { id: 'fld_5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f', label: '???', type: 'string' },
                 { id: 'fld_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', label: '???', type: 'string' },
               ],
             }
@@ -208,32 +240,30 @@ await test('the Godot application writes the view warnings', async () => {
         ),
       }),
     })
-    await waitFor('connected (link 2)', () => lines.slice(from).find((line) => line.includes('connected (link 2)')))
-    const second = await waitFor('shot seq 0 (link 2)', () => shotsAfter(lines, from).find((shot) => shot.seq === 0))
-    assertAllPixels(second.file, BLUE)
-    await waitForWarnings(lines, from, [emptyNameLine, sameNameLine])
-    assert.deepEqual(warningLines(lines, from), [emptyNameLine, sameNameLine])
+    await waitFor('connected (link 3)', () => lines.slice(from).find((line) => line.includes('connected (link 3)')))
+    const third = await waitFor('shot seq 0 (link 3)', () => shotsAfter(lines, from).find((shot) => shot.seq === 0))
+    assertAllPixels(third.file, BLUE)
     const tick2 = lines.length
     await advance(construct.linkUrl)
-    const ticked = await waitFor('shot seq 1 (link 2)', () => shotsAfter(lines, tick2).find((shot) => shot.seq === 1))
+    const ticked = await waitFor('shot seq 1 (link 3)', () => shotsAfter(lines, tick2).find((shot) => shot.seq === 1))
     assertAllPixels(ticked.file, RED)
     // The shot of the tick proves that the renderer handled the tick.
-    assert.deepEqual(warningLines(lines, tick2), [], 'the tick writes no warning')
+    assert.deepEqual(warningLines(lines, from), [], 'new labels write no warning')
     closeClient()
 
-    // Phase 3: the model of the model folder.
+    // Phase 4: the model of the model folder.
     from = lines.length
     await construct.close()
     await waitFor('the loss of the link', () => lines.slice(from).find((line) => line.includes('not reachable')))
     from = lines.length
     construct = await startSampleConstruct({ port: hubPort, paused: true })
-    await waitFor('connected (link 3)', () => lines.slice(from).find((line) => line.includes('connected (link 3)')))
-    const third = await waitFor('shot seq 0 (link 3)', () => shotsAfter(lines, from).find((shot) => shot.seq === 0))
-    assertAllPixels(third.file, BLUE)
+    await waitFor('connected (link 4)', () => lines.slice(from).find((line) => line.includes('connected (link 4)')))
+    const fourth = await waitFor('shot seq 0 (link 4)', () => shotsAfter(lines, from).find((shot) => shot.seq === 0))
+    assertAllPixels(fourth.file, BLUE)
     const tick3 = lines.length
     await advance(construct.linkUrl)
     // The shot of the tick proves that the renderer handled the model.
-    await waitFor('shot seq 1 (link 3)', () => shotsAfter(lines, tick3).find((shot) => shot.seq === 1))
+    await waitFor('shot seq 1 (link 4)', () => shotsAfter(lines, tick3).find((shot) => shot.seq === 1))
     assert.deepEqual(warningLines(lines, from), [], 'a plain model gives no warning')
 
     // The container is gone after close.

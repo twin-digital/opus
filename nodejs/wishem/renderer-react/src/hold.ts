@@ -1,6 +1,6 @@
 import type { Id, Model } from '@thrashplay/wishem-core'
 import type { ViewTable } from './collect-views.js'
-import { propNames } from './field-names.js'
+import { mappedProps } from './field-names.js'
 
 /** A reference that names an entity that is already on the path from the top level. */
 export interface HoldCycle {
@@ -33,7 +33,8 @@ export const findHolds = (views: ViewTable, model: Model): Holds => {
       if (!view || !component) {
         continue
       }
-      for (const { field } of propNames(definition).props) {
+      const fields = new Map(mappedProps(view.props, definition).props.map(({ field }) => [field.id, field]))
+      for (const field of fields.values()) {
         const value = component[field.id]
         const names =
           field.type === 'reference' && typeof value === 'string' ? [value]

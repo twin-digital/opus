@@ -14,9 +14,12 @@ const definition = (id: string, ...labels: string[]): ComponentTypeDefinition =>
   fields: labels.map((label, index) => ({ id: index === 0 ? FIELD_A : FIELD_B, label, type: 'string' })),
 })
 
-const entry = (sidecar: string, componentType: string): CollectedView => ({
+const GHOST = 'fld_00000000-0000-4000-8000-000000000000'
+
+const entry = (sidecar: string, componentType: string, props: Record<string, string> = {}): CollectedView => ({
   sidecar,
   componentType,
+  props,
   view: () => null,
 })
 
@@ -41,59 +44,63 @@ describe('viewWarnings', () => {
     ])
   })
 
-  it('gives one warning with the two field IDs for two labels that give one name', () => {
-    const views = tableOf(entry('AppBar.view.json', APP_BAR))
+  it('gives no warning for two labels that give one name', () => {
+    const views = tableOf(entry('AppBar.view.json', APP_BAR, { maxHealth: FIELD_A }))
 
-    expect(viewWarnings(views, [definition(APP_BAR, 'Max health', 'max-health')])).toEqual([
+    expect(viewWarnings(views, [definition(APP_BAR, 'Max health', 'max-health')])).toEqual([])
+  })
+
+  it('gives no warning for a label that gives an empty name, or a reserved name, or a digit', () => {
+    const views = tableOf(entry('AppBar.view.json', APP_BAR, { title: FIELD_A, other: FIELD_B }))
+
+    expect(viewWarnings(views, [definition(APP_BAR, '???', 'Wishem')])).toEqual([])
+    expect(viewWarnings(views, [definition(APP_BAR, '1st', 'Key')])).toEqual([])
+  })
+
+  it('gives no warning for a field that the map does not name', () => {
+    const views = tableOf(entry('AppBar.view.json', APP_BAR, { title: FIELD_A }))
+
+    expect(viewWarnings(views, [definition(APP_BAR, 'title', 'subtitle')])).toEqual([])
+  })
+
+  it('gives one warning for a name whose field the definition does not have', () => {
+    const views = tableOf(entry('AppBar.view.json', APP_BAR, { title: FIELD_A, subtitle: GHOST }))
+
+    expect(viewWarnings(views, [definition(APP_BAR, 'title')])).toEqual([
       {
-        kind: 'same-name',
+        kind: 'field-not-defined',
         sidecar: 'AppBar.view.json',
         componentType: APP_BAR,
-        name: 'maxHealth',
-        fields: [FIELD_A, FIELD_B],
+        name: 'subtitle',
+        fields: [GHOST],
       },
     ])
   })
 
-  it('gives one warning with the field ID and the name for a label that gives a reserved name', () => {
-    const views = tableOf(entry('AppBar.view.json', APP_BAR))
+  it('gives one warning for each reserved name of the map', () => {
+    const views = tableOf(entry('AppBar.view.json', APP_BAR, { wishem: FIELD_A, key: FIELD_A }))
 
-    expect(viewWarnings(views, [definition(APP_BAR, 'title', 'Wishem')])).toEqual([
-      {
-        kind: 'reserved-name',
-        sidecar: 'AppBar.view.json',
-        componentType: APP_BAR,
-        name: 'wishem',
-        fields: [FIELD_B],
-      },
+    expect(viewWarnings(views, [definition(APP_BAR, 'title')])).toEqual([
+      { kind: 'reserved-name', sidecar: 'AppBar.view.json', componentType: APP_BAR, name: 'key' },
+      { kind: 'reserved-name', sidecar: 'AppBar.view.json', componentType: APP_BAR, name: 'wishem' },
     ])
   })
 
-  it('gives one warning with the field ID for a label that gives an empty name', () => {
-    const views = tableOf(entry('AppBar.view.json', APP_BAR))
+  it('gives no warning about the map for a component type that has no definition', () => {
+    const views = tableOf(entry('Header.view.json', HEADER, { title: GHOST }))
 
-    expect(viewWarnings(views, [definition(APP_BAR, 'title', '---')])).toEqual([
-      { kind: 'empty-name', sidecar: 'AppBar.view.json', componentType: APP_BAR, fields: [FIELD_B] },
-    ])
-  })
-
-  it('gives one warning for each of two empty names, and no same-name warning', () => {
-    const views = tableOf(entry('AppBar.view.json', APP_BAR))
-    const result = viewWarnings(views, [definition(APP_BAR, '???', '---')])
-
-    expect(result.map((warning) => warning.kind)).toEqual(['empty-name', 'empty-name'])
-  })
-
-  it('gives no warning for a name that starts with a digit', () => {
-    const views = tableOf(entry('AppBar.view.json', APP_BAR))
-
-    expect(viewWarnings(views, [definition(APP_BAR, '1st')])).toEqual([])
+    expect(viewWarnings(views, []).map((warning) => warning.kind)).toEqual(['component-type-not-defined'])
   })
 
   it('sorts the result by sidecar, so that the order is stable', () => {
     const forward = tableOf(entry('AppBar.view.json', APP_BAR), entry('Header.view.json', HEADER))
     const backward = tableOf(entry('Header.view.json', HEADER), entry('AppBar.view.json', APP_BAR))
     const definitions = [definition(APP_BAR, 'a', 'A'), definition(HEADER, 'b', 'B')]
+    for (const table of [forward, backward]) {
+      for (const item of table.values()) {
+        item.props = { x: GHOST }
+      }
+    }
 
     const result = viewWarnings(forward, definitions)
 
@@ -113,18 +120,10 @@ describe('viewWarnings', () => {
     expect(viewWarnings(views, []).map((warning) => warning.componentType)).toEqual([APP_BAR, HEADER])
   })
 
-  it('sorts a warning with no name before the warnings with a name', () => {
-    const views = tableOf(entry('AppBar.view.json', APP_BAR))
-
-    const result = viewWarnings(views, [definition(APP_BAR, 'b', 'B', '---')])
-
-    expect(result.map((warning) => warning.kind)).toEqual(['empty-name', 'same-name'])
-  })
-
   it('sorts the warnings of one sidecar by name', () => {
-    const views = tableOf(entry('AppBar.view.json', APP_BAR))
+    const views = tableOf(entry('AppBar.view.json', APP_BAR, { b: GHOST, a: GHOST }))
 
-    const result = viewWarnings(views, [definition(APP_BAR, 'b', 'B', 'a', 'A')])
+    const result = viewWarnings(views, [definition(APP_BAR, 'title')])
 
     expect(result.map((warning) => warning.name)).toEqual(['a', 'b'])
   })
@@ -141,7 +140,7 @@ const listModel = (refs: Record<string, string>): Model => ({
 })
 
 describe('holdWarnings', () => {
-  const views = tableOf(entry('List.view.json', LIST))
+  const views = tableOf(entry('List.view.json', LIST, { first: FIELD_FIRST }))
 
   it('gives no warning for references with no cycle', () => {
     expect(holdWarnings(views, listModel({ [E_A]: E_B }))).toEqual([])
@@ -184,7 +183,10 @@ describe('holdWarnings', () => {
         { id: E_B, components: { [OTHER]: { [FIELD_NEXT]: E_B } } },
       ],
     }
-    const both = tableOf(entry('List.view.json', LIST), entry('A.view.json', OTHER))
+    const both = tableOf(
+      entry('List.view.json', LIST, { first: FIELD_FIRST }),
+      entry('A.view.json', OTHER, { next: FIELD_NEXT }),
+    )
 
     expect(holdWarnings(both, model).map((warning) => warning.sidecar)).toEqual(['A.view.json', 'List.view.json'])
   })
@@ -212,33 +214,26 @@ describe('describeWarning', () => {
     expect(line).toContain('The view gets no picture for it.')
   })
 
-  it('names the sidecar file, the field, the component type, and the name for a reserved name', () => {
-    const line = describeWarning({
-      kind: 'reserved-name',
-      sidecar: 'AppBar.view.json',
-      componentType: APP_BAR,
-      name: 'wishem',
-      fields: [FIELD_B],
-    })
-    expect(line).toContain('AppBar.view.json')
-    expect(line).toContain(FIELD_B)
-    expect(line).toContain(APP_BAR)
-    expect(line).toContain('reserved name "wishem"')
-    expect(line).toContain('The view does not get the field.')
+  it('gives the text of design decision 6 for a reserved name', () => {
+    expect(
+      describeWarning({ kind: 'reserved-name', sidecar: 'AppBar.view.json', componentType: APP_BAR, name: 'wishem' }),
+    ).toBe(
+      'wishem: the sidecar AppBar.view.json: the prop map has the reserved name "wishem". The view does not get that prop.',
+    )
   })
 
-  it('names the sidecar file, the field, and the component type for an empty name', () => {
-    const line = describeWarning({
-      kind: 'empty-name',
-      sidecar: 'AppBar.view.json',
-      componentType: APP_BAR,
-      fields: [FIELD_B],
-    })
-    expect(line).toContain('AppBar.view.json')
-    expect(line).toContain(FIELD_B)
-    expect(line).toContain(APP_BAR)
-    expect(line).toContain('empty name')
-    expect(line).toContain('The view does not get the field.')
+  it('gives the text of design decision 6 for a name whose field is not defined', () => {
+    expect(
+      describeWarning({
+        kind: 'field-not-defined',
+        sidecar: 'AppBar.view.json',
+        componentType: APP_BAR,
+        name: 'subtitle',
+        fields: [GHOST],
+      }),
+    ).toBe(
+      `wishem: the sidecar AppBar.view.json: the prop "subtitle" names the field ${GHOST}, which the component type ${APP_BAR} does not have. The prop has no value.`,
+    )
   })
 
   it('names the sidecar file and the ID for a component type that is not defined', () => {
@@ -247,21 +242,5 @@ describe('describeWarning', () => {
     ).toBe(
       `wishem: the sidecar Header.view.json names the component type ${HEADER}, which no definition has. No view is drawn for it.`,
     )
-  })
-
-  it('names the sidecar file, the component type, and the two field IDs for the same name', () => {
-    const line = describeWarning({
-      kind: 'same-name',
-      sidecar: 'AppBar.view.json',
-      componentType: APP_BAR,
-      name: 'maxHealth',
-      fields: [FIELD_A, FIELD_B],
-    })
-    expect(line).toContain('AppBar.view.json')
-    expect(line).toContain(FIELD_A)
-    expect(line).toContain(FIELD_B)
-    expect(line).toContain(APP_BAR)
-    expect(line).toContain('same name "maxHealth"')
-    expect(line).toContain('The prop has the value of the first field.')
   })
 })

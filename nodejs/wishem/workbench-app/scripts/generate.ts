@@ -59,7 +59,7 @@ const main = async (): Promise<number> => {
     console.log('wishem: run the generate script, then correct each view that the type check names')
   }
   if (!changed && result.errors.length === 0) {
-    const count = result.files.length
+    const count = result.files.filter((file) => file.file.endsWith('.view.gen.ts')).length
     console.log(`wishem: the generated files of ${String(count)} ${count === 1 ? 'view are' : 'views are'} current`)
   }
   return result.errors.length > 0 || notCurrent ? 1 : 0
