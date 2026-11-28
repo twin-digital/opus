@@ -485,11 +485,14 @@ A built-in subsystem needs no adapter. A library can replace a built-in subsyste
 
 ## Distribution
 
-- A product is distributed as a build that holds the hub, the subsystems, the model, and the page. (**Proposed**)
-- For the MVP, the hub of each construct is in a Node.js process, and each renderer reads it through a link. (**Agreed**, owner, 2026-11-27)
+- A product is distributed as a product build: a folder and its `.tar.gz` archive that `wishem build` writes. The build holds `run.mjs` (the product process, with the hub, the subsystems, the clock, and the product code), the model, and optionally the page and a Godot pack. (**Agreed**, owner, 2026-11-27)
+- An end user runs the build with `node run.mjs` on a computer with Node.js 24. The build needs no checkout, no package manager, and no `node_modules`. A Godot renderer runs with the Godot 4.7.2 of the end user. (**Agreed**, owner, 2026-11-27)
+- For the MVP, the hub of each construct is in a Node.js process, and each renderer reads it through a link. The product process holds the hub, and the page and the Godot application reach it through the link. (**Agreed**, owner, 2026-11-27)
+- The build holds no module of the workbench. The builder checks the module list of each bundle at each build.
+- Each archive holds the notice "All rights reserved." and the licence text of each third-party package that a bundle holds. Wishem has no licence. (**Agreed**, owner, 2026-11-27)
+- A release of a product build is a GitHub prerelease that the lead agent makes by hand. The CI release workflow is a plan only ([#550](https://github.com/twin-digital/opus/issues/550)). (**Agreed**, owner, 2026-11-27)
 - The workbench is distributed as an archive on a GitHub release. (**Proposed**)
 - No package of Wishem is published to npm unless the owner agrees. (**Agreed**)
-- The licence and the release channel are **Open**.
 
 ## Directives
 

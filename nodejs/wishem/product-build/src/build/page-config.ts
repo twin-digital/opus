@@ -8,7 +8,8 @@ export const VIEWS_MODULE_ID = 'virtual:wishem-product-views'
 
 const SIDECAR_SUFFIX = '.view.json'
 
-const PAGE_ROOT = resolve(import.meta.dirname, '..', 'page')
+// Two folders below the package root in `src/build` and in `dist/build`.
+const PAGE_ROOT = resolve(import.meta.dirname, '..', '..', 'src', 'page')
 
 const isReactSidecar = async (file: string): Promise<boolean> => {
   try {
@@ -20,6 +21,21 @@ const isReactSidecar = async (file: string): Promise<boolean> => {
   }
 }
 
+/** Gives the base name of each sidecar of the kind react in a folder. Throws when there is none. */
+export const reactViewNames = async (views: string): Promise<string[]> => {
+  const names = (await readdir(views)).filter((name) => name.endsWith(SIDECAR_SUFFIX)).sort()
+  const sidecars: string[] = []
+  for (const name of names) {
+    if (await isReactSidecar(join(views, name))) {
+      sidecars.push(name.slice(0, name.length - SIDECAR_SUFFIX.length))
+    }
+  }
+  if (sidecars.length === 0) {
+    throw new Error(`wishem: the folder ${views} holds no React view`)
+  }
+  return sidecars
+}
+
 /** The module `virtual:wishem-product-views`: the views table of the React views of a folder. */
 const viewsPlugin = (views: string): Plugin => ({
   name: 'wishem-product-views',
@@ -28,16 +44,7 @@ const viewsPlugin = (views: string): Plugin => ({
     if (id !== `\0${VIEWS_MODULE_ID}`) {
       return undefined
     }
-    const names = (await readdir(views)).filter((name) => name.endsWith(SIDECAR_SUFFIX)).sort()
-    const sidecars: string[] = []
-    for (const name of names) {
-      if (await isReactSidecar(join(views, name))) {
-        sidecars.push(name.slice(0, name.length - SIDECAR_SUFFIX.length))
-      }
-    }
-    if (sidecars.length === 0) {
-      throw new Error(`wishem: the folder ${views} holds no React view`)
-    }
+    const sidecars = await reactViewNames(views)
     const imports = sidecars.flatMap((base, index) => [
       `import sidecar${String(index)} from ${JSON.stringify(join(views, `${base}${SIDECAR_SUFFIX}`))}`,
       `import * as view${String(index)} from ${JSON.stringify(join(views, `${base}.tsx`))}`,

@@ -1,0 +1,78 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { BuildError } from './build-error.js'
+import { writeNotices } from './notices.js'
+
+describe('writeNotices', () => {
+  let root: string
+  let out: string
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'wishem-notices-'))
+    out = join(root, 'out')
+    await mkdir(out)
+  })
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  const pkg = async (path: string, name: string, version: string, license?: string) => {
+    const dir = join(root, 'node_modules', path)
+    await mkdir(join(dir, 'lib'), { recursive: true })
+    await writeFile(join(dir, 'package.json'), JSON.stringify({ name, version }))
+    await writeFile(join(dir, 'lib', 'index.js'), '')
+    if (license !== undefined) {
+      await writeFile(join(dir, 'LICENSE'), license)
+    }
+    return join(dir, 'lib', 'index.js')
+  }
+
+  it('writes NOTICE.txt with the line All rights reserved. and the name Wishem', async () => {
+    await writeNotices(out, [])
+
+    const text = await readFile(join(out, 'NOTICE.txt'), 'utf8')
+    expect(text).toContain('Wishem')
+    expect(text.split('\n')).toContain('All rights reserved.')
+  })
+
+  it('writes one entry for each third-party package, with name, version, and licence text', async () => {
+    const a = await pkg('a', 'a', '1.2.3', 'LICENSE OF A')
+    const b = await pkg('@s/b', '@s/b', '4.5.6', 'LICENSE OF B')
+    const workspace = join(root, 'nodejs', 'wishem', 'hub', 'src', 'hub.ts')
+
+    await writeNotices(out, [
+      a,
+      `\0${a}?commonjs-proxy`,
+      a.replace('index', 'other'),
+      b,
+      workspace,
+      '\0vite/preload-helper.js',
+    ])
+
+    const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
+    expect(text.match(/^a 1\.2\.3$/gm)).toHaveLength(1)
+    expect(text).toContain('@s/b 4.5.6')
+    expect(text).toContain('LICENSE OF A')
+    expect(text).toContain('LICENSE OF B')
+    expect(text).not.toContain('hub')
+  })
+
+  it('writes a note with no third-party package', async () => {
+    await writeNotices(out, [])
+
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toContain('no third-party')
+  })
+
+  it('rejects with the reason notice for a package with no licence file', async () => {
+    const id = await pkg('nolicense', 'nolicense', '0.1.0')
+
+    const error = await writeNotices(out, [id]).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(BuildError)
+    expect((error as BuildError).reason).toBe('notice')
+    expect((error as BuildError).message).toContain('nolicense')
+  })
+})

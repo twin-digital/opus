@@ -1,0 +1,302 @@
+// @vitest-environment node
+import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import type { Readable } from 'node:stream'
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
+import { pathToFileURL } from 'node:url'
+import { extract } from 'tar'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { BuildError } from './build-error.js'
+import { buildProduct } from './build-product.js'
+import type { BuildProductOptions, ProductBuild } from './build-product.js'
+
+const SAMPLE = resolve(import.meta.dirname, '..', '..', '..', 'sample-product')
+const MODEL = join(SAMPLE, 'model')
+const VIEWS = join(SAMPLE, 'views', 'react')
+// The product code runs in plain Node.js, so it needs the built files.
+const CODE = pathToFileURL(join(SAMPLE, 'dist', 'index.js')).href
+const MANAGER_INDEX = resolve(SAMPLE, '..', 'construct-manager', 'dist', 'index.js')
+const BUILD_MS = 120_000
+const RUN_MS = 30_000
+
+const exists = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false,
+  )
+
+const names = async (folder: string) =>
+  (await readdir(folder, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(folder.length + 1))
+    .sort()
+
+describe('buildProduct', () => {
+  let root: string
+  let build: ProductBuild
+  let lines: string[]
+  const base = (name: string, extra: Partial<BuildProductOptions> = {}): BuildProductOptions => ({
+    product: MODEL,
+    name,
+    stepMs: 50,
+    out: join(root, name),
+    log: (line) => lines.push(line),
+    ...extra,
+  })
+  const refused = async (options: BuildProductOptions) => {
+    const error = await buildProduct(options).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(BuildError)
+    return error as BuildError
+  }
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'wishem-build-product-'))
+    lines = []
+    build = await buildProduct(
+      base('sample-product', {
+        productCodeUrl: CODE,
+        productViews: VIEWS,
+        stepMs: 500,
+        out: join(root, 'sample-product'),
+      }),
+    )
+  }, BUILD_MS)
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('writes the files of a build with a page, and no godot folder', async () => {
+    const files = await names(build.folder)
+
+    expect(files).toEqual(
+      expect.arrayContaining([
+        'run.mjs',
+        'product.json',
+        'README.txt',
+        'NOTICE.txt',
+        'THIRD-PARTY-NOTICES.txt',
+        'page/index.html',
+        'model/state.json',
+      ]),
+    )
+    expect(files.some((file) => file.startsWith('model/definitions/'))).toBe(true)
+    expect(files.some((file) => file.startsWith('godot/'))).toBe(false)
+    expect(build.archive).toBe(`${build.folder}.tar.gz`)
+    expect(lines).toContain('wishem: 2 component types, 1 entity')
+  })
+
+  it('writes product.json with the name and the step', async () => {
+    expect(JSON.parse(await readFile(join(build.folder, 'product.json'), 'utf8'))).toEqual({
+      name: 'sample-product',
+      stepMs: 500,
+      page: true,
+      godot: false,
+    })
+  })
+
+  it('holds no module of the workbench, and no hub in the page', () => {
+    const all = [...build.modules.page, ...build.modules.run]
+
+    expect(all.length).toBeGreaterThan(0)
+    expect(all.filter((id) => /\/(?:workbench|workbench-app|command)\//.test(id))).toEqual([])
+    expect(build.modules.page.some((id) => id.endsWith('/hub/src/hub.ts'))).toBe(false)
+    expect(build.modules.run.some((id) => id.endsWith('/product-construct.ts'))).toBe(true)
+    expect(build.modules.run.some((id) => id.includes('/sample-product/'))).toBe(true)
+  })
+
+  it('names react, react-dom, and ws in the third-party notices', async () => {
+    const text = await readFile(join(build.folder, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
+
+    expect(text).toMatch(/^react \d/m)
+    expect(text).toMatch(/^react-dom \d/m)
+    expect(text).toMatch(/^ws \d/m)
+    expect(await readFile(join(build.folder, 'NOTICE.txt'), 'utf8')).toContain('All rights reserved.')
+  })
+
+  it(
+    'runs from the archive outside the repository, with no node_modules',
+    async () => {
+      const target = join(root, 'extracted')
+      await mkdir(target)
+      await extract({ file: build.archive, cwd: target })
+      expect(await readdir(target)).toEqual(['sample-product'])
+      const folder = join(target, 'sample-product')
+      expect(await exists(join(folder, 'node_modules'))).toBe(false)
+
+      const child: ChildProcess = spawn(process.execPath, ['run.mjs', '--port', '0'], {
+        cwd: folder,
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      const exited = new Promise<void>((done) =>
+        child.once('close', () => {
+          done()
+        }),
+      )
+      try {
+        const pageUrl = await new Promise<string>((done, fail) => {
+          const timer = setTimeout(() => {
+            fail(new Error('no page line'))
+          }, RUN_MS / 2)
+          child.once('close', () => {
+            fail(new Error('the process ended'))
+          })
+          createInterface({ input: child.stdout as Readable }).on('line', (line) => {
+            const match = /^wishem: page at (\S+)$/.exec(line)
+            if (match?.[1] !== undefined) {
+              clearTimeout(timer)
+              done(match[1])
+            }
+          })
+        })
+        const response = await fetch(pageUrl, { signal: AbortSignal.timeout(RUN_MS / 2) })
+
+        expect(response.status).toBe(200)
+        expect(await response.text()).toContain('<html')
+      } finally {
+        if (child.pid !== undefined) {
+          try {
+            process.kill(-child.pid, 'SIGKILL')
+          } catch {
+            // The group has ended.
+          }
+        }
+        await exited
+      }
+    },
+    RUN_MS * 2,
+  )
+
+  it('refuses a model that is not correct, and writes no file', async () => {
+    const model = join(root, 'bad-model')
+    await mkdir(model)
+    await writeFile(join(model, 'state.json'), '{ not json')
+    const options = base('bad-model-out', { product: model, productViews: VIEWS })
+
+    const error = await refused(options)
+
+    expect(error.reason).toBe('model')
+    expect(error.message).toContain('state.json')
+    expect(await exists(options.out)).toBe(false)
+    expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+  })
+
+  it('refuses product code that cannot be loaded, and writes no file', async () => {
+    const options = base('no-code', {
+      productViews: VIEWS,
+      productCodeUrl: 'file:///does/not/exist.js',
+      productCodeName: './missing.js',
+    })
+
+    const error = await refused(options)
+
+    expect(error.reason).toBe('product-code')
+    expect(error.lines[0]).toMatch(/^wishem: the product code \.\/missing\.js cannot be loaded: /)
+    expect(await exists(options.out)).toBe(false)
+  })
+
+  it('refuses a views folder with no React view, and writes no file', async () => {
+    const views = join(root, 'no-views')
+    await mkdir(views)
+    await writeFile(join(views, 'G.view.json'), JSON.stringify({ kind: 'godot', componentType: 'ct' }))
+    const options = base('no-views-out', { productViews: views })
+
+    const error = await refused(options)
+
+    expect(error.reason).toBe('views')
+    expect(error.lines).toEqual([`wishem: the folder ${views} holds no React view`])
+    expect(await exists(options.out)).toBe(false)
+  })
+
+  it('refuses an output folder that is not empty, and changes no file', async () => {
+    const out = join(root, 'full')
+    await mkdir(out)
+    await writeFile(join(out, 'keep.txt'), 'keep')
+
+    const error = await refused(base('full', { productViews: VIEWS }))
+
+    expect(error.reason).toBe('exists')
+    expect(error.lines).toEqual([`wishem: ${out} exists`])
+    expect(await readdir(out)).toEqual(['keep.txt'])
+  })
+
+  it('refuses an archive that exists, and writes no folder', async () => {
+    await writeFile(join(root, 'taken.tar.gz'), 'keep')
+    const options = base('taken', { productViews: VIEWS })
+
+    const error = await refused(options)
+
+    expect(error.reason).toBe('exists')
+    expect(error.lines).toEqual([`wishem: ${options.out}.tar.gz exists`])
+    expect(await exists(options.out)).toBe(false)
+  })
+
+  it(
+    'writes no archive when the product code holds a module of the workbench',
+    async () => {
+      const code = join(root, 'workbench-code.js')
+      await writeFile(
+        code,
+        `import { createConstructList } from ${JSON.stringify(MANAGER_INDEX)}\nexport const behaviors = (createConstructList.name, [])\n`,
+      )
+      const options = base('with-workbench', { productViews: VIEWS, productCodeUrl: `file://${code}` })
+
+      const error = await refused(options)
+
+      expect(error.reason).toBe('workbench-module')
+      expect(error.lines[0]).toMatch(
+        /^wishem: the build holds \S*construct-manager\/\S+, which is not part of a product$/,
+      )
+      expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+    },
+    BUILD_MS,
+  )
+
+  it(
+    'writes godot/product.pck with a Godot renderer only, and no page',
+    async () => {
+      const views = join(root, 'godot-views')
+      await mkdir(views)
+      const options = base('godot-only', {
+        godotViews: views,
+        exportPack: async ({ viewsDir, outFile }) => {
+          expect(viewsDir).toBe(views)
+          await writeFile(outFile, 'pack')
+        },
+      })
+
+      const built = await buildProduct(options)
+
+      expect(JSON.parse(await readFile(join(built.folder, 'product.json'), 'utf8'))).toMatchObject({
+        page: false,
+        godot: true,
+      })
+      expect(await readFile(join(built.folder, 'godot', 'product.pck'), 'utf8')).toBe('pack')
+      expect(await exists(join(built.folder, 'page'))).toBe(false)
+      expect(lines).toContain(`wishem: Godot pack at ${join(built.folder, 'godot', 'product.pck')}`)
+    },
+    BUILD_MS,
+  )
+
+  it(
+    'writes no archive when the export of the pack fails',
+    async () => {
+      const views = join(root, 'godot-views')
+      const options = base('godot-fails', {
+        godotViews: views,
+        exportPack: () => Promise.reject(new Error('wishem-godot: Docker is required. `docker info` failed.')),
+      })
+
+      const error = await refused(options)
+
+      expect(error.reason).toBe('godot')
+      expect(error.message).toContain('Docker is required')
+      expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+    },
+    BUILD_MS,
+  )
+})

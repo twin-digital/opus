@@ -3272,6 +3272,9 @@ importers:
       '@thrashplay/wishem-host-nodejs':
         specifier: workspace:*
         version: link:../host-nodejs
+      '@thrashplay/wishem-product-build':
+        specifier: workspace:*
+        version: link:../product-build
     devDependencies:
       '@eslint/js':
         specifier: 'catalog:'
@@ -3748,6 +3751,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-renderer-godot':
+        specifier: workspace:*
+        version: link:../renderer-godot
       '@thrashplay/wishem-renderer-react':
         specifier: workspace:*
         version: link:../renderer-react
@@ -3760,6 +3766,9 @@ importers:
       react-dom:
         specifier: ^19.2.0
         version: 19.2.8(react@19.2.8)
+      tar:
+        specifier: ^7.5.22
+        version: 7.5.22
       vite:
         specifier: 'catalog:'
         version: 8.3.4(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.44.1)(tsx@4.23.13)(yaml@2.9.1)
