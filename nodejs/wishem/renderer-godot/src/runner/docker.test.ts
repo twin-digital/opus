@@ -107,11 +107,11 @@ describe('createDockerCli', () => {
     )
   })
 
-  it('limits each command to 30 s, except a build', () => {
+  it('limits each command to 30 s, and a build to 15 min', () => {
     createDockerCli().run(['cp', 'a', 'b'])
     createDockerCli().run(['build', '--tag', 't', 'dir'])
     expect(child.execFileSync.mock.calls[0][2]).toMatchObject({ timeout: 30_000 })
-    expect((child.execFileSync.mock.calls[1][2] as { timeout?: number }).timeout).toBeUndefined()
+    expect(child.execFileSync.mock.calls[1][2]).toMatchObject({ timeout: 900_000 })
   })
 
   it('shows the error output of a build only', () => {

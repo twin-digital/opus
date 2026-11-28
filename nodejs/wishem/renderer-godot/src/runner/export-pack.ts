@@ -4,6 +4,8 @@ import { hostname, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { createDockerCli, ensureImage, type DockerCli } from './docker.ts'
 
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM'] as const
+
 const packageDir = join(import.meta.dirname, '..', '..')
 
 export interface ExportGodotPackOptions {
@@ -73,12 +75,28 @@ export const exportGodotPack = async (options: ExportGodotPackOptions): Promise<
   const label = packLabel(options.outFile)
   const container = `wishem-godot-pack-${randomBytes(4).toString('hex')}`
 
+  const removeContainers = (ids: string[]) => {
+    if (docker.run(['rm', '--force', ...ids]) === undefined) {
+      log(`wishem-godot: the container ${ids.join(' ')} was not removed. Run: docker rm --force ${ids.join(' ')}`)
+    }
+  }
+
   const old = (docker.run(['ps', '-aq', '--filter', `label=${label}`]) ?? '').split('\n').filter((id) => id !== '')
   if (old.length > 0) {
-    docker.run(['rm', '--force', ...old])
+    removeContainers(old)
   }
 
   const stage = mkdtempSync(join(tmpdir(), 'wishem-godot-pack-'))
+  const onSignal = (signal: NodeJS.Signals) => {
+    rmSync(stage, { recursive: true, force: true })
+    docker.run(['rm', '--force', container])
+    removeSignalHandlers()
+    process.kill(process.pid, signal)
+  }
+  const removeSignalHandlers = () => {
+    STOP_SIGNALS.forEach((signal) => process.removeListener(signal, onSignal))
+  }
+  STOP_SIGNALS.forEach((signal) => process.once(signal, onSignal))
   try {
     stageProject(stage, options.viewsDir)
     const created = docker.run([
@@ -112,9 +130,10 @@ export const exportGodotPack = async (options: ExportGodotPackOptions): Promise<
         throw new Error('The copy of the pack failed.')
       }
     } finally {
-      docker.run(['rm', '--force', container])
+      removeContainers([container])
     }
   } finally {
+    removeSignalHandlers()
     rmSync(stage, { recursive: true, force: true })
   }
   log(`wishem-godot: pack ${options.outFile} is ready`)

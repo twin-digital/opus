@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { timeInputs } from '@thrashplay/wishem-clock'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
+import { reapWhenParentDies } from '../src/run/reap.ts'
 
 export const WISHEM = join(import.meta.dirname, '..', '..', 'command', 'dist', 'cli.js')
 export const SAMPLE = join(import.meta.dirname, '..', '..', 'sample-product')
@@ -43,6 +44,7 @@ export const start = (command: string, args: string[], cwd?: string): Proc => {
   const pid = child.pid
   if (pid !== undefined) {
     groups.add(pid)
+    reapWhenParentDies(pid)
   }
   const lines: string[] = []
   const stderr: string[] = []

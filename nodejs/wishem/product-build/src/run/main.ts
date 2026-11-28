@@ -1,6 +1,7 @@
 // The entry of run.mjs. Usage: node run.mjs [--port <number>] [--paused] [--godot <path>] [-- <godot argument>...]
 // The first lines register the signal listeners and load nothing else, so that a signal during the start is not lost.
 import { parseArgs } from 'node:util'
+import { nodeVersionProblem } from './node-version.js'
 import type { ProductProcess } from './product-process.js'
 
 const USAGE = 'usage: node run.mjs [--port <number>] [--paused] [--godot <path> [-- <godot argument>...]]'
@@ -51,8 +52,9 @@ process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
 
 const main = async () => {
-  if (Number(process.versions.node.split('.')[0]) < 24) {
-    complain('wishem: this product needs Node.js 24 or later')
+  const versionProblem = nodeVersionProblem(process.versions.node)
+  if (versionProblem !== undefined) {
+    complain(versionProblem)
     process.exit(1)
   }
 

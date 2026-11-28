@@ -14,7 +14,6 @@ import {
   GREEN,
   openClient,
   RED,
-  sleep,
   start,
   tempFolder,
   waitFor,
@@ -166,10 +165,11 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
       { color: editedClient.picture().color, count: editedClient.picture().count },
       { color: GREEN, count: 0 },
     )
-    await sleep(2000)
+    // The input is ordered after each tick that the product made before it: one tick in total means no tick ran alone.
+    assert.equal(await editedClient.advance(500), true)
     assert.deepEqual(
-      { color: editedClient.picture().color, count: editedClient.picture().count, ticks: editedClient.picture().ticks },
-      { color: GREEN, count: 0, ticks: 0 },
+      { count: editedClient.picture().count, ticks: editedClient.picture().ticks },
+      { count: 1, ticks: 1 },
     )
     editedClient.close()
     clients.length = 0

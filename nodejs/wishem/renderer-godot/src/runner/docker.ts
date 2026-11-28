@@ -3,6 +3,8 @@ import { execFileSync, spawn } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+const BUILD_LIMIT_MS = 15 * 60_000
+
 const GODOT_VERSION = '4.7.2'
 
 export const DOCKER_REQUIRED_MESSAGE = 'wishem-godot: Docker is required. `docker info` failed.'
@@ -28,7 +30,7 @@ export const createDockerCli = (): DockerCli => ({
       return execFileSync('docker', [...args], {
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
-        timeout: args[0] === 'build' ? undefined : 30_000,
+        timeout: args[0] === 'build' ? BUILD_LIMIT_MS : 30_000,
         stdio: ['ignore', 'pipe', args[0] === 'build' ? 'inherit' : 'ignore'],
       })
     } catch {

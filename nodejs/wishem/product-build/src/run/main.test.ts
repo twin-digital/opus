@@ -8,6 +8,7 @@ import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeFixtureBuild, writeFakeGodot } from './fixture-build.js'
+import { reapWhenParentDies } from './reap.js'
 
 const TEST_MS = 40_000
 const WAIT_MS = 15_000
@@ -55,6 +56,9 @@ const run = (args: string[], hold = false) => {
     },
   )
   children.push(child)
+  if (child.pid !== undefined) {
+    reapWhenParentDies(child.pid)
+  }
   let text = ''
   child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
   child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
