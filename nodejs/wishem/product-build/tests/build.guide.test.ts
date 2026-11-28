@@ -143,9 +143,9 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     // Step 7: an edited state.json, a start on the same port, and a picture that stays.
     const statePath = join(root, 'model', 'state.json')
     const state = JSON.parse(await readFile(statePath, 'utf8')) as {
-      entities: { components: Record<string, Record<string, unknown>> }[]
+      entities: { components: { fields: Record<string, unknown> }[] }[]
     }
-    for (const fields of Object.values(state.entities[0].components)) {
+    for (const { fields } of state.entities[0].components) {
       if (COLOR_ID in fields) {
         fields[COLOR_ID] = EDIT_COLOR
       }

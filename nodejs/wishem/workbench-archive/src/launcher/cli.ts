@@ -1,15 +1,8 @@
-// The `wishem` command of an installed workbench. Runs when the module loads.
+// The `wishem` command of an installed workbench. Runs when the module loads. `bin/wishem.js` checks the Node.js version first.
 import { newProject, quote } from './new-project.js'
-import { nodeVersionProblem } from './node-version.js'
 import { ProjectError } from './project-paths.js'
 import { USAGE } from './usage.js'
 import { runWorkbenchCommand } from './workbench.js'
-
-const problem = nodeVersionProblem(process.versions.node)
-if (problem !== undefined) {
-  console.error(problem)
-  process.exit(1)
-}
 
 const runNew = async (args: readonly string[]) => {
   const folder = args.length === 1 ? args[0] : undefined

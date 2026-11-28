@@ -44,6 +44,7 @@ export interface RendererOptions {
 
 export interface DrawnComponent {
   entity: Id
+  component: Id
   componentType: Id
 }
 

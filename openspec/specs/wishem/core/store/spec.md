@@ -118,7 +118,7 @@ The input `remove-entity` SHALL hold the ID of one entity. The store SHALL remov
 
 ### Requirement: An input sets a field value
 
-The input `set-field` SHALL hold the ID of an entity, the ID of a component type, the ID of a field, and a value. The store SHALL set that value in the component of the entity. When the entity has no component of that type, the store SHALL add the component with that one value. The store SHALL refuse the input when the entity does not exist, when the component type is not defined, when the field is not a field of the component type, or when the value does not agree with the type of the field.
+The input `set-field` SHALL hold the ID of a component, the ID of a field, and a value. The store SHALL set that value in the `fields` of that component. The store SHALL refuse the input when no component of the model has that ID, when the field is not a field of the component type of the component, or when the value does not agree with the type of the field. The store SHALL NOT add a component.
 
 #### Scenario: A new title
 
@@ -127,12 +127,12 @@ The input `set-field` SHALL hold the ID of an entity, the ID of a component type
 
 #### Scenario: A component that the entity does not have
 
-- **WHEN** an entity has no `AppBar` component, and the store gets `set-field` for the `title` field of `AppBar` on that entity
-- **THEN** the entity has an `AppBar` component with that one value
+- **WHEN** an entity has no `AppBar` component, and the store gets `set-field` with a component ID that no component of the model has
+- **THEN** the store refuses the input with a problem at the path `payload`, `component` that names the ID, and the part is the same object as before
 
 #### Scenario: A field of a different component type
 
-- **WHEN** the store gets `set-field` with a field ID that is not a field of the named component type
+- **WHEN** the store gets `set-field` with a field ID that is not a field of the component type of the named component
 - **THEN** the store refuses the input with a problem that names the field
 
 #### Scenario: A value of an incorrect type
@@ -149,6 +149,16 @@ The input `set-field` SHALL hold the ID of an entity, the ID of a component type
 
 - **WHEN** the store gets `set-field` for a reference field with an entity ID that no entity has
 - **THEN** the store refuses the input with a problem that names the ID, and the part is the same object as before
+
+#### Scenario: Two components of one type
+
+- **WHEN** an entity has two `Color` components, and the store gets `set-field` for the color of the second component with the value `#15803d`
+- **THEN** the second component holds `#15803d`, and the first component is the same object as before
+
+#### Scenario: A payload in the earlier form
+
+- **WHEN** the store gets `set-field` with the keys `entity`, `componentType`, `field`, and `value`, and no key `component`
+- **THEN** the store refuses the input with a problem at the path `payload`, `component`
 
 ### Requirement: The store refuses an input that makes the model incorrect
 
@@ -241,7 +251,7 @@ When `set-field` holds the value that the field holds now, the store SHALL accep
 
 ### Requirement: An input clears a field value
 
-The input `clear-field` SHALL hold the ID of an entity, the ID of a component type, and the ID of a field. The store SHALL remove the value of that field from the component of the entity. The component SHALL stay in the entity, also when it then holds no value. Each other value SHALL stay. The store SHALL refuse the input when the entity does not exist, when the component type is not defined, or when the field is not a field of the component type.
+The input `clear-field` SHALL hold the ID of a component and the ID of a field. The store SHALL remove the value of that field from the `fields` of that component. The component SHALL stay in the entity, also when it then holds no value. Each other value SHALL stay. The store SHALL refuse the input when no component of the model has that ID, or when the field is not a field of the component type of the component.
 
 #### Scenario: A count is cleared
 
@@ -260,17 +270,17 @@ The input `clear-field` SHALL hold the ID of an entity, the ID of a component ty
 
 #### Scenario: An entity that does not exist
 
-- **WHEN** the store gets `clear-field` with an entity ID that no entity has
-- **THEN** the store refuses the input with a problem at the path `payload`, `entity` that names the ID, and the part is the same object as before
+- **WHEN** the store removed an entity, and then gets `clear-field` with the ID of a component of that entity
+- **THEN** the store refuses the input with a problem at the path `payload`, `component` that names the ID, and the part is the same object as before
 
 #### Scenario: A component type that is not defined
 
-- **WHEN** the store gets `clear-field` with a component type ID that no definition has
-- **THEN** the store refuses the input with a problem at the path `payload`, `componentType` that names the ID
+- **WHEN** the store gets `clear-field` with the keys `entity` and `componentType` of the earlier form, and no string `component` key
+- **THEN** the store refuses the input with a problem at the path `payload`, `component`
 
 #### Scenario: A field of a different component type
 
-- **WHEN** the store gets `clear-field` with a field ID that is not a field of the named component type
+- **WHEN** the store gets `clear-field` with a field ID that is not a field of the component type of the named component
 - **THEN** the store refuses the input with a problem at the path `payload`, `field` that names the field
 
 #### Scenario: A payload with a missing key
@@ -285,7 +295,7 @@ The input `clear-field` SHALL hold the ID of an entity, the ID of a component ty
 
 ### Requirement: A clear of a value that does not exist keeps the part
 
-When the component of the entity has no value for the field, or the entity has no component of the type, the store SHALL accept `clear-field` and SHALL give the same part object. The entity SHALL NOT get a component of that type.
+When the component has no value for the field, the store SHALL accept `clear-field` and SHALL give the same part object. When no component has the ID, the store SHALL refuse the input and SHALL NOT add a component.
 
 #### Scenario: A field with no value
 
@@ -294,8 +304,13 @@ When the component of the entity has no value for the field, or the entity has n
 
 #### Scenario: A component that the entity does not have
 
-- **WHEN** an entity has no `AppBar` component, and the store gets `clear-field` for the `title` field of `AppBar` on that entity
-- **THEN** the hub accepts the input, the part is the same object as before, and the entity has no `AppBar` component
+- **WHEN** an entity has no `AppBar` component, and the store gets `clear-field` with a component ID that no component of the model has
+- **THEN** the store refuses the input, the part is the same object as before, and the entity has no `AppBar` component
+
+#### Scenario: A component with no value
+
+- **WHEN** a component has an empty `fields` record, and the store gets `clear-field` for a field of its component type
+- **THEN** the hub accepts the input, the part is the same object as before, and the component still has an empty `fields` record
 
 #### Scenario: Two clears
 
@@ -304,7 +319,7 @@ When the component of the entity has no value for the field, or the entity has n
 
 ### Requirement: An input adds a reference to a list
 
-The input `add-reference` SHALL hold the ID of an entity, the ID of a component type, the ID of a `reference-list` field of that component type, and the entity ID `reference`. The store SHALL add `reference` at the end of the list. When the component or the field has no value, the store SHALL set the list with that one ID. When the list holds `reference`, the store SHALL accept the input and SHALL give the same part object.
+The input `add-reference` SHALL hold the ID of a component, the ID of a `reference-list` field of the component type of that component, and the entity ID `reference`. The store SHALL add `reference` at the end of the list. When the field has no value, the store SHALL set the list with that one ID. When the list holds `reference`, the store SHALL accept the input and SHALL give the same part object.
 
 #### Scenario: A third card
 
@@ -342,7 +357,7 @@ The input `remove-reference` SHALL hold the same keys as `add-reference`. The st
 
 ### Requirement: The store refuses a list input that it cannot apply
 
-The store SHALL refuse `add-reference` and `remove-reference` when a key of the payload is not a string, when the entity does not exist, when the component type is not defined, when the field is not a field of the component type, or when the field does not have the type `reference-list`. The store SHALL refuse `add-reference` when `reference` is not the ID of an entity of the model. Each problem SHALL name the key of the payload or the place in the model.
+The store SHALL refuse `add-reference` and `remove-reference` when a key of the payload is not a string, when no component of the model has the ID `component`, when the field is not a field of the component type of the component, or when the field does not have the type `reference-list`. The store SHALL refuse `add-reference` when `reference` is not the ID of an entity of the model. Each problem SHALL name the key of the payload or the place in the model.
 
 #### Scenario: A field of a different type
 
@@ -358,3 +373,75 @@ The store SHALL refuse `add-reference` and `remove-reference` when a key of the 
 
 - **WHEN** an input subsystem sends `store/remove-reference` with a payload that has no `reference` key
 - **THEN** the result of the hub is a rejection with the reason `invalid` and a problem whose path is `payload` and `reference`
+
+#### Scenario: A component that does not exist
+
+- **WHEN** the store gets `remove-reference` with a component ID that no component of the model has
+- **THEN** the store refuses the input with a problem at the path `payload`, `component` that names the ID
+
+### Requirement: An input sets the flag enabled of an entity
+
+The input `set-entity-enabled` SHALL hold the ID of an entity and `enabled`, a boolean. The store SHALL set the flag `enabled` of that entity. The flags of its components SHALL NOT change. When the entity already has that value, the store SHALL accept the input and SHALL give the same part object. The store SHALL refuse the input when no entity has the ID, or when `enabled` is not a boolean.
+
+#### Scenario: An entity is disabled
+
+- **WHEN** the store holds the sample entity with `enabled: true`, and gets `set-entity-enabled` with its ID and `false`
+- **THEN** the part holds the sample entity with `enabled: false`, each of its components keeps `enabled: true`, and its fields do not change
+
+#### Scenario: The same value
+
+- **WHEN** an entity has `enabled: true`, and the store gets `set-entity-enabled` with `true`
+- **THEN** the hub accepts the input, and the part is the same object as before
+
+#### Scenario: An entity that does not exist
+
+- **WHEN** the store gets `set-entity-enabled` with an ID that no entity has
+- **THEN** the store refuses the input with a problem at the path `payload`, `entity` that names the ID
+
+#### Scenario: A value that is not a boolean
+
+- **WHEN** the store gets `set-entity-enabled` with `enabled: "false"`
+- **THEN** the store refuses the input with a problem at the path `payload`, `enabled`, and the part is the same object as before
+
+#### Scenario: A rewind restores the flag
+
+- **WHEN** a hub with a store applies `set-entity-enabled` with `false`, and then `hub/rewind` to the sequence number before that input
+- **THEN** the entity has `enabled: true` again
+
+### Requirement: An input sets the flag enabled of a component
+
+The input `set-component-enabled` SHALL hold the ID of a component and `enabled`, a boolean. The store SHALL set the flag `enabled` of that component. Each other component SHALL be the same object as before. When the component already has that value, the store SHALL accept the input and SHALL give the same part object. The store SHALL refuse the input when no component of the model has the ID, or when `enabled` is not a boolean.
+
+#### Scenario: One of two components of one type is disabled
+
+- **WHEN** an entity has two `Color` components, and the store gets `set-component-enabled` with the ID of the second one and `false`
+- **THEN** the second component has `enabled: false`, the first component is the same object as before, and the entity keeps `enabled: true`
+
+#### Scenario: The same value
+
+- **WHEN** a component has `enabled: false`, and the store gets `set-component-enabled` with `false`
+- **THEN** the hub accepts the input, and the part is the same object as before
+
+#### Scenario: A component that does not exist
+
+- **WHEN** the store gets `set-component-enabled` with an ID that no component of the model has
+- **THEN** the store refuses the input with a problem at the path `payload`, `component` that names the ID
+
+#### Scenario: A change of the flag is in the record
+
+- **WHEN** an input subsystem sends `store/set-component-enabled`, and the hub applies it
+- **THEN** the record of the hub holds the input with its source, and a replay of the record gives the same part
+
+### Requirement: A new entity has components with new IDs and flags
+
+The store SHALL refuse `add-entity` when a component of the model has the ID of one of the components of the new entity. An entity or a component of `add-entity` with no `enabled` SHALL be added with `enabled: true`.
+
+#### Scenario: A component ID that exists
+
+- **WHEN** the store gets `add-entity` with a new entity whose component has the ID of a component of a different entity
+- **THEN** the store refuses the input with a problem that names the ID, and the part is the same object as before
+
+#### Scenario: An entity with no flag
+
+- **WHEN** the store gets `add-entity` with an entity and a component that have no `enabled` key
+- **THEN** the part holds the entity and the component with `enabled: true`

@@ -45,6 +45,11 @@ A renderer draws a picture of the live state of a construct and owns none of tha
 - A **component** is a declared set of fields with optional behavior. An entity is the set of its components.
 - A **component type** is the declaration of a component: its label and its fields. The declaration is data in the model, not code. A component type can have behaviors.
 - Each component has a component type. No component exists without a type. A component type that only one entity uses is normal.
+- The entities of a model are in an order, and the components of an entity are in an order. The order is part of the model. (**Agreed**)
+- An entity can have more than one component of one component type. Each one is a separate component, with its own ID and its own fields. (**Agreed**)
+- An entity and a component each have the flag `enabled`. The default is `true`. A change of `enabled` is an input, so the record holds it. (**Agreed**)
+- A component takes part in the construct only when the component and its entity are enabled. A disabled entity has no component that takes part. (**Agreed**)
+- An input addresses a component by its ID. (**Agreed**)
 
 This is the model that Unity developers know: game objects with attached components that carry state and behavior. Making a game is mostly the work of creating and managing the correct components. That is also the work of the agent.
 
@@ -537,7 +542,7 @@ Two kinds of problem have two different fixes (rule R9):
 
 **Names are links.** "Shift whistle", "goat", and "docile" in a prompt point at registered things. If the meaning of `docile` changes, the agent knows which behaviors to check again. The tools show these links to the designer. See "Recognized names in text". (**Agreed**. The details are open.)
 
-**IDs and labels (Agreed for a component type, a field, and an entity).** A component type, a field, and an entity each have an ID that does not change. The ID has a prefix for the kind of thing, an underscore, and a UUID. A component type and a field each have a label. The designer sees the label and can change it at any time. Code and links use the ID. The authored state refers to component types and fields by ID. The ID is not usually shown.
+**IDs and labels (Agreed for a component type, a field, an entity, and a component).** A component type, a field, an entity, and a component each have an ID that does not change. The ID has a prefix for the kind of thing, an underscore, and a UUID. A component type and a field each have a label. The designer sees the label and can change it at any time. Code and links use the ID. The authored state refers to component types and fields by ID. The ID is not usually shown.
 
 ### Native behaviors
 
@@ -546,6 +551,8 @@ A person can view and edit the code behind a behavior. The edit makes a new vers
 A native behavior is not locked. The designer can give it a new prompt. The agent then writes a new version, and the behavior is not native. (**Agreed**)
 
 The count behavior of the sample product is a native behavior that the update subsystem runs. It stands in for the behavior feature (issue #481).
+
+The update subsystem runs a native behavior one time for each enabled component of its component type, in the order of the list of behaviors. It does not run the behavior for a disabled component, or for a component of a disabled entity.
 
 The agent starts the new version from the current code, as for each other prompt change (rule R11). A hand edit to code has the same problems as a hand edit to a generated room: the prompt does not describe it, and a later change can remove it. (**Proposed**)
 

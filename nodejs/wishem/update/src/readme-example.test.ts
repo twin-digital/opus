@@ -11,7 +11,15 @@ const COUNT = 'fld_11111111-1111-4111-8111-111111111111'
 it('runs the example of the README', async () => {
   const model: Model = {
     definitions: [{ id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' }] }],
-    entities: [{ id: 'e_11111111-1111-4111-8111-111111111111', components: { [COUNTER]: { [COUNT]: 0 } } }],
+    entities: [
+      {
+        id: 'e_11111111-1111-4111-8111-111111111111',
+        enabled: true,
+        components: [
+          { id: 'c_11111111-1111-4111-8111-111111111111', type: COUNTER, enabled: true, fields: { [COUNT]: 0 } },
+        ],
+      },
+    ],
   }
 
   const count: NativeBehavior = {
@@ -28,5 +36,5 @@ it('runs the example of the README', async () => {
   await controls.submit(timeInputs.advance(50))
   await controls.submit(timeInputs.advance(50))
 
-  expect((hub.read().store as Model).entities[0]?.components[COUNTER]).toEqual({ [COUNT]: 2 })
+  expect((hub.read().store as Model).entities[0]?.components[0]?.fields).toEqual({ [COUNT]: 2 })
 })

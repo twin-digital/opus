@@ -422,7 +422,7 @@ The construct manager SHALL print `wishem: construct <id> runs in the process <p
 
 ### Requirement: The construct manager sends an added or removed entity
 
-When the definitions of the two product models are equal, and the entities that the two models both hold have the same order and the same component types, the construct manager SHALL send one `store/add-entity` for each added entity, with its position in the new model, and one `store/remove-entity` for each removed entity. The entities that the two models both hold SHALL keep their live values, except the values that the change changes.
+When the definitions of the two product models are equal, and the entities that the two models both hold have the same order and the same list of component IDs and component types in the same order, the construct manager SHALL send one `store/add-entity` for each added entity, with its position in the new model, and one `store/remove-entity` for each removed entity. The entities that the two models both hold SHALL keep their live values, except the values that the change changes.
 
 #### Scenario: An added entity
 
@@ -505,12 +505,22 @@ The construct manager SHALL send the inputs of a change that adds or removes ent
 
 ### Requirement: A change that cannot keep the live values replaces the model
 
-When a change of the product model changes the definitions, the order of the entities that the two models both hold, or the component types of such an entity, the construct manager SHALL send one `store/replace-model` with the new model to each running product construct. This SHALL also be true when the same change adds or removes an entity.
+When a change of the product model changes the definitions, the order of the entities that the two models both hold, or the IDs, the component types, or the order of the components of such an entity, the construct manager SHALL send one `store/replace-model` with the new model to each running product construct. This SHALL also be true when the same change adds or removes an entity.
 
 #### Scenario: A new order of the entities
 
 - **WHEN** a construct runs with two entities, and a person changes the order of the two entities in the `state.json` of the product folder
 - **THEN** the construct gets one `store/replace-model` with the product model
+
+#### Scenario: A new order of the components
+
+- **WHEN** a construct runs, and a person changes the order of the `Counter` component and the `Color` component of the sample entity in the `state.json` of the product folder
+- **THEN** the construct gets one `store/replace-model` with the product model
+
+#### Scenario: A second component of one type
+
+- **WHEN** a construct runs, and a person adds a second `Color` component to the sample entity in the `state.json` of the product folder
+- **THEN** the construct gets one `store/replace-model` with the product model, and its store holds the two `Color` components
 
 #### Scenario: An added entity and a change of a definition
 
@@ -530,3 +540,22 @@ The function that starts a product construct SHALL take an optional request hand
 
 - **WHEN** the construct manager starts the construct `play`
 - **THEN** `GET /` at the address of its link gets status 404
+
+### Requirement: The construct manager sends each change of a flag enabled
+
+For a changed flag `enabled` of an entity or of a component, the construct manager SHALL send one `store/set-entity-enabled` or `store/set-component-enabled` to each running product construct, with the source `construct-manager`. Each other flag and each value SHALL keep its live value. A field input SHALL hold the ID of its component.
+
+#### Scenario: A disabled component
+
+- **WHEN** a construct of the sample product is paused with a count of `25`, and an input subsystem sends `product/set-component-enabled` with the ID of the `Counter` component and `false` in the workbench
+- **THEN** the construct gets one `store/set-component-enabled` with the source `construct-manager` and no `store/replace-model`, and its store still holds the count `25`
+
+#### Scenario: A hand edit of the flag of an entity
+
+- **WHEN** a construct of the sample product runs, and a person changes `enabled` of the sample entity to `false` in the `state.json` of the product folder
+- **THEN** the construct gets one `store/set-entity-enabled` with `false`, and its count stops at its live value
+
+#### Scenario: A rewind of the workbench after a change of a flag
+
+- **WHEN** an input set `enabled` of a component to `false`, and `hub/rewind` of the workbench returns the part `product` to the state before that input
+- **THEN** the construct gets one `store/set-component-enabled` with `true`

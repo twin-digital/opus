@@ -11,25 +11,27 @@ const fixturePath = join(import.meta.dirname, 'fixtures', 'list-product', 'state
 const DECK_TYPE = 'ct_4a1b2c3d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
 const CARDS_FIELD = 'fld_5b2c3d4e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
 const DECK = 'e_1f2a3b4c-5d6e-4f7a-8b9c-0d1e2f3a4b5c'
+const DECK_COMPONENT = 'c_6c3d4e5f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
 const GOAT = 'e_2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d'
 const OWL = 'e_3b4c5d6e-7f8a-4b9c-8d0e-2f3a4b5c6d7e'
 const WOLF = 'e_4c5d6e7f-8a9b-4c0d-9e1f-3a4b5c6d7e8f'
 
 interface State {
-  entities: { id: string; components: Record<string, Record<string, unknown>> }[]
+  entities: { id: string; components: { type: string; fields: Record<string, unknown> }[] }[]
 }
 
 const readState = async () => JSON.parse(await readFile(statePath, 'utf8')) as State
 
 /** The list of the deck in the `state.json` of the copy. */
-const cardsInFile = async () => (await readState()).entities[0]?.components[DECK_TYPE]?.[CARDS_FIELD]
+const cardsInFile = async () =>
+  (await readState()).entities[0]?.components.find((component) => component.type === DECK_TYPE)?.fields[CARDS_FIELD]
 
 /** Writes the list of the deck, with each other part of the fixture state. */
 const writeCards = async (cards: string[]) => {
   const state = JSON.parse(await readFile(fixturePath, 'utf8')) as State
-  const deck = state.entities[0]?.components[DECK_TYPE] as Record<string, unknown> | undefined
+  const deck = state.entities[0]?.components.find((component) => component.type === DECK_TYPE)
   if (deck) {
-    deck[CARDS_FIELD] = cards
+    deck.fields[CARDS_FIELD] = cards
   }
   await writeFile(statePath, JSON.stringify(state))
 }
@@ -96,7 +98,7 @@ test('Add gives three items, one product/add-reference with the source of the pa
     await expect.poll(() => applied.filter((input) => input.type === 'product/add-reference').length).toBe(1)
     const input = applied.find((recorded) => recorded.type === 'product/add-reference')
     expect(input?.source).toMatch(/^page-[0-9a-f]{16}-input$/)
-    expect(input?.payload).toEqual({ entity: DECK, componentType: DECK_TYPE, field: CARDS_FIELD, reference: WOLF })
+    expect(input?.payload).toEqual({ component: DECK_COMPONENT, field: CARDS_FIELD, reference: WOLF })
   } finally {
     link.close()
   }

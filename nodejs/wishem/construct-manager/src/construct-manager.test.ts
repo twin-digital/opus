@@ -7,9 +7,11 @@ import { createHub, hubInputs, openLink, webSocketChannel } from '@thrashplay/wi
 import type { Hub, HubEvent, Input, Port, RemoteLink } from '@thrashplay/wishem-hub'
 import type { NativeBehavior } from '@thrashplay/wishem-update'
 import {
+  COLOR_COMPONENT,
   COLOR_FIELD,
   COLOR_TYPE,
   COUNT_FIELD,
+  COUNTER_COMPONENT,
   COUNTER_TYPE,
   SAMPLE_ENTITY,
   behaviors,
@@ -86,21 +88,25 @@ const canListen = (port: number) =>
 const portOf = (link: string) => Number(new URL(link).port)
 
 const colorOf = (hub: Hub) =>
-  (hub.read().store as Model).entities.find((e) => e.id === SAMPLE_ENTITY)?.components[COLOR_TYPE]?.[COLOR_FIELD]
+  (hub.read().store as Model).entities
+    .find((e) => e.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COLOR_TYPE)?.fields[COLOR_FIELD]
 
 const countOf = (hub: Hub) =>
-  (hub.read().store as Model).entities.find((e) => e.id === SAMPLE_ENTITY)?.components[COUNTER_TYPE]?.[COUNT_FIELD]
+  (hub.read().store as Model).entities
+    .find((e) => e.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
 const timeOf = (hub: Hub) => hub.read()[TIME_ID] as TimePart
 
 const setColor = (value: string): Input => ({
   type: 'product/set-field',
-  payload: { entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD, value },
+  payload: { component: COLOR_COMPONENT, field: COLOR_FIELD, value },
 })
 
 const setCount = (store: string, value: number): Input => ({
   type: `${store}/set-field`,
-  payload: { entity: SAMPLE_ENTITY, componentType: COUNTER_TYPE, field: COUNT_FIELD, value },
+  payload: { component: COUNTER_COMPONENT, field: COUNT_FIELD, value },
 })
 
 const duplicates = [behaviors[0], behaviors[0]]
@@ -111,16 +117,34 @@ const LINK_TYPE = 'ct_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const TARGET_FIELD = 'fld_dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const TARGETS_FIELD = 'fld_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
 
+/** The ID of the one component of an entity that `counter` or `linkTo` makes. */
+const componentIdOf = (entity: string): string => `c_${entity.slice(2)}`
+
 const counter = (id: string, count: number): Entity => ({
   id,
-  components: { [COUNTER_TYPE]: { [COUNT_FIELD]: count } },
+  enabled: true,
+  components: [{ id: componentIdOf(id), type: COUNTER_TYPE, enabled: true, fields: { [COUNT_FIELD]: count } }],
 })
+
+const componentOfType = (entity: Entity, type: string) => {
+  const found = entity.components.find((component) => component.type === type)
+  if (found === undefined) {
+    throw new Error(`The entity has no component of the type ${type}`)
+  }
+  return found
+}
 
 const linkTo = (id: string, other?: string): Entity => ({
   id,
-  components: {
-    [LINK_TYPE]: other === undefined ? {} : { [TARGET_FIELD]: other, [TARGETS_FIELD]: [other] },
-  },
+  enabled: true,
+  components: [
+    {
+      id: componentIdOf(id),
+      type: LINK_TYPE,
+      enabled: true,
+      fields: other === undefined ? {} : { [TARGET_FIELD]: other, [TARGETS_FIELD]: [other] },
+    },
+  ],
 })
 
 const withEntities = (base: Model, ...entities: Entity[]): Model => ({ ...structuredClone(base), entities })
@@ -128,7 +152,9 @@ const withEntities = (base: Model, ...entities: Entity[]): Model => ({ ...struct
 const idsOf = (hub: Hub) => (hub.read().store as Model).entities.map((e) => e.id)
 
 const countOfEntity = (hub: Hub, id: string) =>
-  (hub.read().store as Model).entities.find((e) => e.id === id)?.components[COUNTER_TYPE]?.[COUNT_FIELD]
+  (hub.read().store as Model).entities
+    .find((e) => e.id === id)
+    ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
 const addEntity = (entity: Entity): Input => ({ type: 'product/add-entity', payload: { entity } })
 
@@ -138,7 +164,7 @@ const replaceModel = (next: Model): Input => ({ type: 'product/replace-model', p
 
 const setCountOf = (id: string, value: number): Input => ({
   type: 'store/set-field',
-  payload: { entity: id, componentType: COUNTER_TYPE, field: COUNT_FIELD, value },
+  payload: { component: componentIdOf(id), field: COUNT_FIELD, value },
 })
 
 const sampleEntity = (): Entity => structuredClone(model.entities.find((e) => e.id === SAMPLE_ENTITY) as Entity)
@@ -660,7 +686,7 @@ describe('attachConstructManager', () => {
     await send(setCount('store', 25))
     await tester.submit({
       type: 'product/clear-field',
-      payload: { entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD },
+      payload: { component: COLOR_COMPONENT, field: COLOR_FIELD },
     })
     await eventually(() =>
       construct('play')
@@ -681,8 +707,9 @@ describe('attachConstructManager', () => {
     const edited: Model = structuredClone(model)
     const sample = edited.entities.find((e) => e.id === SAMPLE_ENTITY)
     if (sample) {
-      const { [COLOR_FIELD]: _color, ...rest } = sample.components[COLOR_TYPE]
-      sample.components[COLOR_TYPE] = rest
+      const color = componentOfType(sample, COLOR_TYPE)
+      const { [COLOR_FIELD]: _color, ...rest } = color.fields
+      color.fields = rest
     }
     await tester.submit({ type: 'product/replace-model', payload: { model: edited } })
     await eventually(() =>
@@ -700,7 +727,7 @@ describe('attachConstructManager', () => {
     const before = hub.seq
     await tester.submit({
       type: 'product/clear-field',
-      payload: { entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD },
+      payload: { component: COLOR_COMPONENT, field: COLOR_FIELD },
     })
     await eventually(() => colorOf(construct('play').hub) === undefined)
     await tester.submit(hubInputs.rewind(before))
@@ -710,7 +737,8 @@ describe('attachConstructManager', () => {
       .filter((input) => input.type === 'store/set-field')
     expect(sets).toHaveLength(1)
     expect((sets[0]?.payload as { value: unknown }).value).toBe(
-      model.entities.find((e) => e.id === SAMPLE_ENTITY)?.components[COLOR_TYPE]?.[COLOR_FIELD],
+      model.entities.find((e) => e.id === SAMPLE_ENTITY)?.components.find((component) => component.type === COLOR_TYPE)
+        ?.fields[COLOR_FIELD],
     )
   })
 
@@ -719,7 +747,7 @@ describe('attachConstructManager', () => {
     await start()
     await tester.submit({
       type: 'product/clear-field',
-      payload: { entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD },
+      payload: { component: COLOR_COMPONENT, field: COLOR_FIELD },
     })
     await eventually(() => colorOf(construct('play').hub) === undefined)
     const before = hub.seq
@@ -763,6 +791,65 @@ describe('attachConstructManager', () => {
     const record = construct('play').hub.record()
     expect(record.filter((input) => input.type === 'store/set-field')).toHaveLength(2)
     expect(record.some((input) => input.type === 'hub/rewind')).toBe(false)
+  })
+
+  const componentOf = (hub: Hub, id: string) =>
+    (hub.read().store as Model).entities.flatMap((e) => e.components).find((component) => component.id === id)
+
+  it('sends one set-component-enabled for a disabled component, and keeps the count of a paused construct', async () => {
+    setup()
+    await start('play', false)
+    await send(setCount('store', 25))
+    await tester.submit({
+      type: 'product/set-component-enabled',
+      payload: { component: COUNTER_COMPONENT, enabled: false },
+    })
+    await eventually(() => componentOf(construct('play').hub, COUNTER_COMPONENT)?.enabled === false)
+    const record = construct('play').hub.record()
+    const flags = record.filter((input) => input.type === 'store/set-component-enabled')
+    expect(flags).toHaveLength(1)
+    expect(flags[0]?.source).toBe(CONSTRUCT_MANAGER_ID)
+    expect(record.some((input) => input.type === 'store/replace-model')).toBe(false)
+    expect(countOf(construct('play').hub)).toBe(25)
+  })
+
+  it('sends one set-entity-enabled for a hand edit of the flag of an entity, and keeps the count', async () => {
+    setup()
+    await start('play', false)
+    await send(setCount('store', 25))
+    const edited: Model = structuredClone(model)
+    const sample = edited.entities.find((e) => e.id === SAMPLE_ENTITY)
+    if (sample) {
+      sample.enabled = false
+    }
+    await tester.submit({ type: 'product/replace-model', payload: { model: edited } })
+    await eventually(
+      () =>
+        (construct('play').hub.read().store as Model).entities.find((e) => e.id === SAMPLE_ENTITY)?.enabled === false,
+    )
+    const record = construct('play').hub.record()
+    const flags = record.filter((input) => input.type === 'store/set-entity-enabled')
+    expect(flags).toHaveLength(1)
+    expect(flags[0]?.source).toBe(CONSTRUCT_MANAGER_ID)
+    expect(record.some((input) => input.type === 'store/replace-model')).toBe(false)
+    expect(countOf(construct('play').hub)).toBe(25)
+  })
+
+  it('sends set-component-enabled with true after a rewind of the workbench', async () => {
+    setup()
+    await start()
+    const before = hub.seq
+    await tester.submit({
+      type: 'product/set-component-enabled',
+      payload: { component: COUNTER_COMPONENT, enabled: false },
+    })
+    await eventually(() => componentOf(construct('play').hub, COUNTER_COMPONENT)?.enabled === false)
+    await tester.submit(hubInputs.rewind(before))
+    await eventually(() => componentOf(construct('play').hub, COUNTER_COMPONENT)?.enabled === true)
+    const flags = construct('play')
+      .hub.record()
+      .filter((input) => input.type === 'store/set-component-enabled')
+    expect(flags.map((input) => (input.payload as { enabled: boolean }).enabled)).toEqual([false, true])
   })
 
   describe('the entities of the product model', () => {
@@ -827,6 +914,16 @@ describe('attachConstructManager', () => {
       expect(countOf(construct('play').hub)).toBe(25)
     })
 
+    it('sends replace-model and holds the new entity when an entity changes its ID and keeps its component IDs', async () => {
+      await startWith25()
+      await tester.submit(replaceModel(withEntities(model, { ...sampleEntity(), id: SECOND })))
+      await live([SECOND])
+      expect(storeInputsOf('store/replace-model')).toHaveLength(1)
+      expect(storeInputsOf('store/add-entity')).toHaveLength(0)
+      expect(storeInputsOf('store/remove-entity')).toHaveLength(0)
+      expect(entry('play')?.message).toBeUndefined()
+    })
+
     it('puts a removed entity back at its index after a rewind, with the authored values and the live counts', async () => {
       await startWith25()
       await tester.submit(addEntity(counter(SECOND, 1000)))
@@ -863,7 +960,7 @@ describe('attachConstructManager', () => {
       await live([SAMPLE_ENTITY, SECOND])
       const from = recordLength()
       const changed = withEntities(model, sampleEntity(), counter(THIRD, 3000))
-      changed.entities[0].components[COLOR_TYPE] = { [COLOR_FIELD]: '#b91c1c' }
+      componentOfType(changed.entities[0], COLOR_TYPE).fields = { [COLOR_FIELD]: '#b91c1c' }
       await tester.submit(replaceModel(changed))
       await live([SAMPLE_ENTITY, THIRD])
       await eventually(() => colorOf(construct('play').hub) === '#b91c1c')
@@ -923,7 +1020,7 @@ describe('attachConstructManager', () => {
     await send({ type: 'store/remove-entity', payload: { entity: SAMPLE_ENTITY } })
     await tester.submit(setColor('#b91c1c'))
     await eventually(() => entry('play')?.message !== undefined)
-    const refusal = `No entity has the ID "${SAMPLE_ENTITY}"`
+    const refusal = `No component has the ID "${COLOR_COMPONENT}"`
     expect(entry('play')?.message).toBe(refusal)
     expect(lines).toContain(`wishem: construct play: the change of the product was refused: ${refusal}`)
     await send({ type: 'store/replace-model', payload: { model } })
@@ -962,7 +1059,9 @@ describe('attachConstructManager', () => {
     const manager2 = construct('play').hub.attach({ id: 'probe', kind: 'input' })
     const result = await manager2.submit({ type: 'time/advance', payload: { ms: 50 } })
     expect(result).toMatchObject({ ok: false, reason: 'invalid' })
-    expect(result).toMatchObject({ problems: [{ path: ['behaviors', 'test/broken', expect.any(String)] }] })
+    expect(result).toMatchObject({
+      problems: [{ path: ['behaviors', 'test/broken', expect.any(String), expect.any(String)] }],
+    })
   })
 
   it('passes a pause, and reports the time state and the result under the sequence number', async () => {
@@ -975,13 +1074,33 @@ describe('attachConstructManager', () => {
     expect(timeOf(construct('play').hub).ticks).toBe(0)
   })
 
-  it('joins the problems of a refused change', async () => {
+  it('reports the problem of a refused change that names the component', async () => {
     setup()
     await start()
     await send({ type: 'store/replace-model', payload: { model: { definitions: [], entities: [] } } })
     await tester.submit(setColor('#b91c1c'))
     await eventually(() => entry('play')?.message !== undefined)
-    expect(entry('play')?.message).toMatch(/^No entity has the ID "[^"]+"; No component type has the ID "[^"]+"$/)
+    expect(entry('play')?.message).toBe(`No component has the ID "${COLOR_COMPONENT}"`)
+  })
+
+  it('joins the problems of a refused change with "; "', async () => {
+    setup()
+    await start()
+    await send({ type: 'store/replace-model', payload: { model: { definitions: [], entities: [] } } })
+    const two: Entity = {
+      id: SECOND,
+      enabled: true,
+      components: [
+        { id: 'c_00000000-0000-4000-8000-0000000000b1', type: COUNTER_TYPE, enabled: true, fields: {} },
+        { id: 'c_00000000-0000-4000-8000-0000000000b2', type: COLOR_TYPE, enabled: true, fields: {} },
+      ],
+    }
+    await tester.submit(addEntity(two))
+    await eventually(() => entry('play')?.message !== undefined)
+    const message = entry('play')?.message ?? ''
+    expect(message.split('; ')).toHaveLength(2)
+    expect(message).toContain(COUNTER_TYPE)
+    expect(message).toContain(COLOR_TYPE)
   })
 
   it('reports the reason of a refused change that has no problem', async () => {
@@ -1434,7 +1553,7 @@ describe('attachConstructManager', () => {
       await eventually(() => entry('play')?.message !== undefined)
       await back(1)
       expect(lines).toContain(
-        `wishem: construct play: a change after the step back was refused: No entity has the ID "${SAMPLE_ENTITY}"`,
+        `wishem: construct play: a change after the step back was refused: No component has the ID "${COLOR_COMPONENT}"`,
       )
     })
 

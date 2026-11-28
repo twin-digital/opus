@@ -25,13 +25,13 @@ const summarize = (model) => {
   }
   const types = model.definitions.map((definition) => definition.label).join(', ')
   const entities = model.entities.map((entity) => {
-    const components = Object.entries(entity.components).map(([typeId, component]) => {
-      const definition = model.definitions.find((candidate) => candidate.id === typeId)
-      const fields = Object.entries(component).map(([fieldId, value]) => {
+    const components = entity.components.map((component) => {
+      const definition = model.definitions.find((candidate) => candidate.id === component.type)
+      const fields = Object.entries(component.fields).map(([fieldId, value]) => {
         const field = definition?.fields.find((candidate) => candidate.id === fieldId)
         return `${field?.label ?? fieldId}=${JSON.stringify(value)}`
       })
-      return `${definition?.label ?? typeId}{${fields.join(', ')}}`
+      return `${definition?.label ?? component.type}{${fields.join(', ')}}`
     })
     return `${entity.id.slice(0, 10)} ${components.join(' ')}`
   })
@@ -59,9 +59,9 @@ const model = reader.read().store
 let input
 if (values.title !== undefined) {
   const entity = model.entities[0]
-  const [componentType] = Object.keys(entity.components)
-  const [field] = Object.keys(entity.components[componentType])
-  input = { type: 'store/set-field', payload: { entity: entity.id, componentType, field, value: values.title } }
+  const [component] = entity.components
+  const [field] = Object.keys(component.fields)
+  input = { type: 'store/set-field', payload: { component: component.id, field, value: values.title } }
 } else if (values.label !== undefined) {
   const [first, ...others] = model.definitions
   input = {

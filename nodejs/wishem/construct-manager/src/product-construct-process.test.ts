@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { timeInputs } from '@thrashplay/wishem-clock'
 import type { TimePart } from '@thrashplay/wishem-clock'
-import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { createStore, storeInputs } from '@thrashplay/wishem-core'
 import type { FieldValue, Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
@@ -53,7 +53,9 @@ beforeAll(async () => {
 })
 
 const countOf = (state: Readonly<Record<string, unknown>>): FieldValue | undefined =>
-  (state.store as Model).entities.find((entity) => entity.id === SAMPLE_ENTITY)?.components[COUNTER_TYPE]?.[COUNT_FIELD]
+  (state.store as Model).entities
+    .find((entity) => entity.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
 const canListen = (port: number) =>
   new Promise<boolean>((resolve) => {
@@ -319,12 +321,7 @@ describe('the product construct process', () => {
         record.push({ type: event.input.type, seq: event.input.seq })
       }
     })
-    const set = storeInputs().setField({
-      entity: SAMPLE_ENTITY,
-      componentType: COUNTER_TYPE,
-      field: COUNT_FIELD,
-      value: 0,
-    })
+    const set = storeInputs().setField({ component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 0 })
     for (let run = 0; run < 20; run++) {
       await construct.input.submit(timeInputs.setRunning(true))
       const before = record.length

@@ -14,6 +14,14 @@ const MS = 'fld_44444444-4444-4444-8444-444444444444'
 const E1 = 'e_11111111-1111-4111-8111-111111111111'
 const E2 = 'e_22222222-2222-4222-8222-222222222222'
 const E3 = 'e_33333333-3333-4333-8333-333333333333'
+const C1 = 'c_11111111-1111-4111-8111-111111111111'
+const C2 = 'c_22222222-2222-4222-8222-222222222222'
+const C3 = 'c_33333333-3333-4333-8333-333333333333'
+
+const component = (id: string, type: string, fields: Record<string, number>) => ({ id, type, enabled: true, fields })
+const entityOf = (id: string, components: ReturnType<typeof component>[]) => ({ id, enabled: true, components })
+const fieldsOf = (entity: Model['entities'][number] | undefined, type: string) =>
+  entity?.components.find((candidate) => candidate.type === type)?.fields
 
 const model = (count = 0): Model => ({
   definitions: [
@@ -30,9 +38,9 @@ const model = (count = 0): Model => ({
     { id: OTHER, label: 'Other', fields: [{ id: COUNT, label: 'count', type: 'number' }] },
   ],
   entities: [
-    { id: E1, components: { [COUNTER]: { [COUNT]: count, [TICKS]: 0, [NOW]: 0, [MS]: 0 } } },
-    { id: E2, components: { [COUNTER]: { [COUNT]: count, [TICKS]: 0, [NOW]: 0, [MS]: 0 } } },
-    { id: E3, components: { [OTHER]: { [COUNT]: 100 } } },
+    entityOf(E1, [component(C1, COUNTER, { [COUNT]: count, [TICKS]: 0, [NOW]: 0, [MS]: 0 })]),
+    entityOf(E2, [component(C2, COUNTER, { [COUNT]: count, [TICKS]: 0, [NOW]: 0, [MS]: 0 })]),
+    entityOf(E3, [component(C3, OTHER, { [COUNT]: 100 })]),
   ],
 })
 
@@ -73,7 +81,7 @@ const setup = (
   const input = hub.attach({ id: 'input', kind: 'input' })
   hub.start()
   const part = () => hub.read().store as Model
-  const counts = () => part().entities.map((entity) => (entity.components[COUNTER] as Fields | undefined)?.[COUNT])
+  const counts = () => part().entities.map((entity) => fieldsOf(entity, COUNTER)?.[COUNT])
   return { hub, input, part, counts, subsystems }
 }
 
@@ -97,17 +105,17 @@ describe('createUpdate: the store', () => {
       'product/clear-field',
       'product/add-reference',
       'product/remove-reference',
+      'product/set-entity-enabled',
+      'product/set-component-enabled',
       'time/advance',
     ])
     await input.submit(timeInputs.advance(50))
-    expect((hub.read().product as Model).entities[0]?.components[COUNTER]?.[COUNT]).toBe(1)
+    expect(fieldsOf((hub.read().product as Model).entities[0], COUNTER)?.[COUNT]).toBe(1)
   })
 
   it('applies an input of the store', async () => {
     const { input, counts } = setup([])
-    const result = await input.submit(
-      storeInputs().setField({ entity: E1, componentType: COUNTER, field: COUNT, value: 9 }),
-    )
+    const result = await input.submit(storeInputs().setField({ component: C1, field: COUNT, value: 9 }))
     expect(result).toMatchObject({ ok: true })
     expect(counts()).toEqual([9, 0, undefined])
   })
@@ -115,7 +123,7 @@ describe('createUpdate: the store', () => {
   it('declares store/clear-field and applies it to its store', async () => {
     const { input, counts, subsystems } = setup([])
     expect(subsystems[1]?.inputs).toContain('store/clear-field')
-    const result = await input.submit(storeInputs().clearField({ entity: E1, componentType: COUNTER, field: COUNT }))
+    const result = await input.submit(storeInputs().clearField({ component: C1, field: COUNT }))
     expect(result).toMatchObject({ ok: true })
     expect(counts()).toEqual([undefined, 0, undefined])
   })
@@ -127,7 +135,7 @@ describe('createUpdate: the store', () => {
       update: (fields) => (typeof fields[COUNT] === 'number' ? { ...fields, [COUNT]: fields[COUNT] + 1 } : fields),
     }
     const { input, counts } = setup([keep])
-    await input.submit(storeInputs().clearField({ entity: E1, componentType: COUNTER, field: COUNT }))
+    await input.submit(storeInputs().clearField({ component: C1, field: COUNT }))
     await input.submit(timeInputs.advance(50))
     expect(counts()).toEqual([undefined, 1, undefined])
   })
@@ -135,9 +143,7 @@ describe('createUpdate: the store', () => {
   it('refuses an input of the store that the store refuses', async () => {
     const { input, part } = setup([])
     const before = part()
-    const result = await input.submit(
-      storeInputs().setField({ entity: 'e_missing', componentType: COUNTER, field: COUNT, value: 9 }),
-    )
+    const result = await input.submit(storeInputs().setField({ component: 'c_missing', field: COUNT, value: 9 }))
     expect(result).toMatchObject({ ok: false, reason: 'invalid' })
     expect(part()).toBe(before)
   })
@@ -161,7 +167,7 @@ describe('createUpdate: behaviors', () => {
     const { input, part } = setup([write])
     await input.submit(timeInputs.advance(50))
     await input.submit(timeInputs.advance(50))
-    expect(part().entities[0]?.components[COUNTER]).toMatchObject({ [TICKS]: 2, [NOW]: 100, [MS]: 50 })
+    expect(fieldsOf(part().entities[0], COUNTER)).toMatchObject({ [TICKS]: 2, [NOW]: 100, [MS]: 50 })
   })
 
   it('runs the list in order: double, then add 1', async () => {
@@ -199,7 +205,7 @@ describe('createUpdate: behaviors', () => {
     }
     const { input, part } = setup([partial], { count: 2 })
     await input.submit(timeInputs.advance(50))
-    expect(part().entities[0]?.components[COUNTER]).toEqual({ [COUNT]: 5, [TICKS]: 0, [NOW]: 0, [MS]: 0 })
+    expect(fieldsOf(part().entities[0], COUNTER)).toEqual({ [COUNT]: 5, [TICKS]: 0, [NOW]: 0, [MS]: 0 })
   })
 
   it('keeps the part with no behavior', async () => {
@@ -216,6 +222,16 @@ describe('createUpdate: behaviors', () => {
     const update = createUpdate({ store, behaviors: [same] })
     expect(update.apply(update.initial, tickInput, timeContext)).toBe(update.initial)
     expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('writes each changed field with the ID of the component', () => {
+    const { store, apply } = spyStore()
+    const update = createUpdate({ store, behaviors: [addOne] })
+    update.apply(update.initial, tickInput, timeContext)
+    expect(apply.mock.calls.map((call) => call[1].payload)).toEqual([
+      { component: C1, field: COUNT, value: 1 },
+      { component: C2, field: COUNT, value: 1 },
+    ])
   })
 
   it('writes each changed field with the seq and the source of the tick', () => {
@@ -262,6 +278,94 @@ describe('createUpdate: behaviors', () => {
   })
 })
 
+describe('createUpdate: enabled components', () => {
+  const twoCounters = (
+    second: Partial<{ enabled: boolean }> = {},
+    entity: Partial<{ enabled: boolean }> = {},
+  ): Model => ({
+    ...model(),
+    entities: [
+      {
+        ...entityOf(E1, [
+          component(C1, COUNTER, { [COUNT]: 0 }),
+          { ...component(C2, COUNTER, { [COUNT]: 10 }), ...second },
+        ]),
+        ...entity,
+      },
+    ],
+  })
+  const run = (start: Model, behaviors: NativeBehavior[]) => {
+    const hub = createHub({
+      subsystems: [createTime(), createUpdate({ store: createStore({ model: start }), behaviors })],
+    })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    const counts = () =>
+      (hub.read().store as Model).entities.flatMap((entity) => entity.components.map((c) => c.fields[COUNT]))
+    return { hub, input, counts }
+  }
+
+  it('runs a behavior for each of two components of one type in one entity', async () => {
+    const { input, counts } = run(twoCounters(), [addOne])
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([1, 11])
+  })
+
+  it('skips a disabled component', async () => {
+    const { input, counts } = run(twoCounters({ enabled: false }), [addOne])
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([1, 10])
+  })
+
+  it('skips the components of a disabled entity and keeps the same part object', async () => {
+    const { hub, input, counts } = run(twoCounters({}, { enabled: false }), [addOne])
+    const before = hub.read().store
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([0, 10])
+    expect(hub.read().store).toBe(before)
+  })
+
+  it('runs again after the entity is enabled again', async () => {
+    const { input, counts } = run(twoCounters({}, { enabled: false }), [addOne])
+    await input.submit(timeInputs.advance(50))
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([0, 10])
+    await input.submit(storeInputs().setEntityEnabled({ entity: E1, enabled: true }))
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([1, 11])
+  })
+
+  it('runs again after the component is enabled again', async () => {
+    const { input, counts } = run(twoCounters({ enabled: false }), [addOne])
+    await input.submit(timeInputs.advance(50))
+    await input.submit(storeInputs().setComponentEnabled({ component: C2, enabled: true }))
+    await input.submit(timeInputs.advance(50))
+    expect(counts()).toEqual([2, 11])
+  })
+
+  it('calls update in the order a, b, c', async () => {
+    const seen: number[] = []
+    const spy: NativeBehavior = {
+      id: 'test/order',
+      componentType: COUNTER,
+      update: (fields) => {
+        seen.push(fields[COUNT] as number)
+        return fields
+      },
+    }
+    const start: Model = {
+      ...model(),
+      entities: [
+        entityOf(E1, [component(C1, COUNTER, { [COUNT]: 1 }), component(C2, COUNTER, { [COUNT]: 2 })]),
+        entityOf(E2, [component(C3, COUNTER, { [COUNT]: 3 })]),
+      ],
+    }
+    const { input } = run(start, [spy])
+    await input.submit(timeInputs.advance(50))
+    expect(seen).toEqual([1, 2, 3])
+  })
+})
+
 describe('createUpdate: faults', () => {
   it('refuses the tick when a behavior throws', async () => {
     const boom: NativeBehavior = {
@@ -277,8 +381,8 @@ describe('createUpdate: faults', () => {
     const result = await input.submit(timeInputs.advance(50))
     expect(result).toMatchObject({ ok: false, reason: 'invalid' })
     const problems = result.ok ? [] : result.problems
-    expect(problems[0]?.message).toBe(`The behavior "boom" for the entity "${E1}": bad`)
-    expect(problems[0]?.path).toEqual(['behaviors', 'boom', E1])
+    expect(problems[0]?.message).toBe(`The behavior "boom" for the entity "${E1}", component "${C1}": bad`)
+    expect(problems[0]?.path).toEqual(['behaviors', 'boom', E1, C1])
     expect(part()).toBe(store)
     expect(hub.read()[TIME_ID]).toBe(time)
   })
@@ -296,8 +400,8 @@ describe('createUpdate: faults', () => {
     const problems = result.ok ? [] : result.problems
     expect(problems.length).toBeGreaterThan(0)
     for (const problem of problems) {
-      expect(problem.message).toContain(`The behavior "wrong" for the entity "${E1}": `)
-      expect(problem.path?.slice(0, 3)).toEqual(['behaviors', 'wrong', E1])
+      expect(problem.message).toContain(`The behavior "wrong" for the entity "${E1}", component "${C1}": `)
+      expect(problem.path?.slice(0, 4)).toEqual(['behaviors', 'wrong', E1, C1])
     }
     expect(JSON.stringify(problems)).toContain(COUNT)
     expect(part()).toBe(before)
@@ -331,8 +435,14 @@ describe('createUpdate: faults', () => {
     }
     expect(error).toBeInstanceOf(InputRefusedError)
     expect((error as InputRefusedError).problems).toEqual([
-      { message: `The behavior "many" for the entity "${E1}": one`, path: ['behaviors', 'many', E1, 'x'] },
-      { message: `The behavior "many" for the entity "${E1}": two`, path: ['behaviors', 'many', E1] },
+      {
+        message: `The behavior "many" for the entity "${E1}", component "${C1}": one`,
+        path: ['behaviors', 'many', E1, C1, 'x'],
+      },
+      {
+        message: `The behavior "many" for the entity "${E1}", component "${C1}": two`,
+        path: ['behaviors', 'many', E1, C1],
+      },
     ])
   })
 
@@ -348,7 +458,7 @@ describe('createUpdate: faults', () => {
     const { store } = spyStore()
     const update = createUpdate({ store, behaviors: [text] })
     expect(() => update.apply(update.initial, tickInput, timeContext)).toThrow(
-      `The behavior "text" for the entity "${E1}": oops`,
+      `The behavior "text" for the entity "${E1}", component "${C1}": oops`,
     )
   })
 

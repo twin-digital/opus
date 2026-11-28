@@ -1,9 +1,15 @@
+import { useEffect, useRef, useState } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
+import { Checkbox } from './Checkbox.js'
+import { shortId } from './entity-name.js'
 import { FieldRow, type ChangeOutcome, type ListChange, type ReferenceOption } from './FieldRow.js'
 import { ZeroState } from './ZeroState.js'
 
 export interface InspectedComponent {
+  /** The ID of the component. */
+  id: Id
   definition: ComponentTypeDefinition
+  enabled: boolean
   values: Readonly<Record<Id, FieldValue>>
 }
 
@@ -12,14 +18,123 @@ export type FieldChange = { operation: 'set-field'; value: FieldValue } | ListCh
 
 export interface EntityInspectorProps {
   /** With no value: the zero state "Select an entity to change it." */
-  entity?: { id: Id; name: string; components: readonly InspectedComponent[] }
+  entity?: { id: Id; name: string; enabled: boolean; components: readonly InspectedComponent[] }
   options: readonly ReferenceOption[]
-  onChange?: (componentType: Id, field: Id, change: FieldChange) => Promise<ChangeOutcome>
-  onClear?: (componentType: Id, field: Id) => Promise<ChangeOutcome>
+  /** With no value, the check box `Enabled` of the entity is disabled. */
+  onSetEntityEnabled?: (enabled: boolean) => Promise<ChangeOutcome>
+  /** With no value, the check box `Enabled` of each component is disabled. */
+  onSetComponentEnabled?: (component: Id, enabled: boolean) => Promise<ChangeOutcome>
+  /** The first state of the check box of the entity, for the style guide. */
+  initialFlag?: InitialFlag
+  onChange?: (component: Id, field: Id, change: FieldChange) => Promise<ChangeOutcome>
+  onClear?: (component: Id, field: Id) => Promise<ChangeOutcome>
 }
 
-/** The name and the ID of an entity, and one group of field rows for each of its components. */
-export const EntityInspector = ({ entity, options, onChange, onClear }: EntityInspectorProps) => {
+/** The first state of the check box of the entity, for the style guide. */
+export interface InitialFlag {
+  state: 'saving' | 'not-saved'
+  reason?: string
+}
+
+const FAILED = 'The workbench failed to apply the change.'
+
+interface EnabledBoxProps {
+  name: string
+  /** The flag of the part `product`. */
+  checked: boolean
+  onSet?: (enabled: boolean) => Promise<ChangeOutcome>
+  /** The first state, for the style guide. */
+  initial?: InitialFlag
+}
+
+/** The check box `Enabled`: disabled and busy while its change waits, with an alert line after a rejection. */
+const EnabledBox = ({ name, checked, onSet, initial }: EnabledBoxProps) => {
+  const [saving, setSaving] = useState(initial?.state === 'saving')
+  const [reason, setReason] = useState<string | undefined>(
+    initial?.state === 'not-saved' ? (initial.reason ?? '') : undefined,
+  )
+  const box = useRef<HTMLInputElement>(null)
+  const mounted = useRef(true)
+  const refocus = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  // A disabled box loses the focus. The focus returns to the box when its change ends.
+  useEffect(() => {
+    if (!saving && refocus.current) {
+      refocus.current = false
+      box.current?.focus()
+    }
+  }, [saving])
+
+  const change = (enabled: boolean) => {
+    if (!onSet || saving) {
+      return
+    }
+    refocus.current = document.activeElement === box.current
+    setReason(undefined)
+    setSaving(true)
+    const done = (message?: string) => {
+      if (mounted.current) {
+        setReason(message)
+        setSaving(false)
+      }
+    }
+    let sent: Promise<ChangeOutcome>
+    try {
+      sent = onSet(enabled)
+    } catch (error) {
+      console.error(error)
+      done(FAILED)
+      return
+    }
+    void sent.then(
+      (outcome) => {
+        done(outcome.saved ? undefined : outcome.reason)
+      },
+      (error: unknown) => {
+        console.error(error)
+        done(FAILED)
+      },
+    )
+  }
+
+  return (
+    <div className='grid gap-1 px-4 py-1'>
+      <Checkbox
+        ref={box}
+        checked={checked}
+        disabled={!onSet || saving}
+        aria-label={name}
+        aria-busy={saving ? true : undefined}
+        onChange={change}
+      >
+        Enabled
+      </Checkbox>
+      {reason !== undefined && (
+        <p role='alert' className='text-ui text-danger-text'>
+          The change is not saved. {reason}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** The name and the ID of an entity, its flag, and one group of field rows for each of its components. */
+export const EntityInspector = ({
+  entity,
+  options,
+  onChange,
+  onClear,
+  onSetEntityEnabled,
+  onSetComponentEnabled,
+  initialFlag,
+}: EntityInspectorProps) => {
   if (!entity) {
     return (
       <div className='h-32'>
@@ -33,18 +148,27 @@ export const EntityInspector = ({ entity, options, onChange, onClear }: EntityIn
         <h2 className='text-ui font-semibold text-fg'>{entity.name}</h2>
         <p className='font-mono text-label font-medium break-all text-fg-muted uppercase'>{entity.id}</p>
       </div>
-      {entity.components.map(({ definition, values }) => (
-        <fieldset key={definition.id} className='min-w-0 pb-2'>
-          <legend className='px-4 py-2 text-ui font-semibold text-fg'>{definition.label}</legend>
+      <EnabledBox name='Entity enabled' checked={entity.enabled} onSet={onSetEntityEnabled} initial={initialFlag} />
+      {entity.components.map(({ id, definition, enabled, values }) => (
+        <fieldset key={id} className='min-w-0 pb-2'>
+          <legend className='px-4 py-2 text-ui font-semibold text-fg'>
+            {definition.label}{' '}
+            <span className='font-mono text-label font-medium text-fg-muted uppercase'>{shortId(id)}</span>
+          </legend>
+          <EnabledBox
+            name={`${definition.label} ${shortId(id)} enabled`}
+            checked={enabled}
+            onSet={onSetComponentEnabled && ((next) => onSetComponentEnabled(id, next))}
+          />
           {definition.fields.map((field) => (
             <FieldRow
               key={field.id}
               field={field}
               value={values[field.id]}
               options={options}
-              onChange={onChange && ((value) => onChange(definition.id, field.id, { operation: 'set-field', value }))}
-              onListChange={onChange && ((change) => onChange(definition.id, field.id, change))}
-              onClear={onClear && (() => onClear(definition.id, field.id))}
+              onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
+              onListChange={onChange && ((change) => onChange(id, field.id, change))}
+              onClear={onClear && (() => onClear(id, field.id))}
             />
           ))}
         </fieldset>

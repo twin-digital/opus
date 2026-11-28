@@ -1,5 +1,13 @@
 import type { FieldDefinition, Model } from '@thrashplay/wishem-core'
-import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import {
+  COLOR_COMPONENT,
+  COLOR_FIELD,
+  COLOR_TYPE,
+  COUNT_FIELD,
+  COUNTER_COMPONENT,
+  COUNTER_TYPE,
+  SAMPLE_ENTITY,
+} from '@thrashplay/wishem-sample-product'
 import { EntityInspector, type InspectedComponent } from '../../../components/EntityInspector.js'
 import { EntityList, type EntityListItem } from '../../../components/EntityList.js'
 import { FieldRow, type ChangeOutcome, type ReferenceOption } from '../../../components/FieldRow.js'
@@ -8,7 +16,7 @@ import { Specimen } from '../../Specimen.js'
 
 const field = (id: string, type: FieldDefinition['type']): FieldDefinition => ({ id: `f_${id}`, label: id, type })
 const options: ReferenceOption[] = [
-  { id: 'e_99969ed3', text: 'Color, Counter · e_99969ed3' },
+  { id: 'e_99969ed3', text: 'Counter, Color · e_99969ed3' },
   { id: 'e_5f0c1d2e', text: 'Switch · e_5f0c1d2e' },
 ]
 const cardOptions: ReferenceOption[] = [
@@ -23,6 +31,7 @@ const keep = (): Promise<ChangeOutcome> => Promise.resolve({ saved: true })
 const SWITCH_TYPE = 'ct_3c1b7a52-0d4e-4f6a-9b8c-5e2d1f0a9c77'
 const TARGET_FIELD = 'fld_8a2f6d14-7b3c-4e90-a1d5-6c4b2e0f9d38'
 const SWITCH_ENTITY = 'e_5f0c1d2e-8b7a-4c63-9d14-2a6e0b3f7c91'
+const SWITCH_COMPONENT = 'c_4f7a1c92-6e3b-4d58-9a21-0b8c5d7e3f16'
 
 const colorType = {
   id: COLOR_TYPE,
@@ -45,19 +54,36 @@ const model: Model = {
   entities: [
     {
       id: SAMPLE_ENTITY,
-      components: { [COLOR_TYPE]: { [COLOR_FIELD]: '#1d4ed8' }, [COUNTER_TYPE]: { [COUNT_FIELD]: 0 } },
+      enabled: true,
+      components: [
+        { id: COUNTER_COMPONENT, type: COUNTER_TYPE, enabled: true, fields: { [COUNT_FIELD]: 0 } },
+        { id: COLOR_COMPONENT, type: COLOR_TYPE, enabled: true, fields: { [COLOR_FIELD]: '#1d4ed8' } },
+      ],
     },
-    { id: SWITCH_ENTITY, components: { [SWITCH_TYPE]: { [TARGET_FIELD]: SAMPLE_ENTITY } } },
+    {
+      id: SWITCH_ENTITY,
+      enabled: true,
+      components: [
+        { id: SWITCH_COMPONENT, type: SWITCH_TYPE, enabled: true, fields: { [TARGET_FIELD]: SAMPLE_ENTITY } },
+      ],
+    },
   ],
 }
 const listItems: EntityListItem[] = [
-  { id: SAMPLE_ENTITY, name: 'Color, Counter', shortId: 'e_99969ed3' },
-  { id: SWITCH_ENTITY, name: 'Switch', shortId: 'e_5f0c1d2e' },
+  { id: SAMPLE_ENTITY, name: 'Counter, Color', shortId: 'e_99969ed3', enabled: true },
+  { id: SWITCH_ENTITY, name: 'Switch', shortId: 'e_5f0c1d2e', enabled: true },
 ]
+const disabledItems: EntityListItem[] = [{ ...listItems[0], enabled: false }, listItems[1]]
+const SECOND_COLOR_COMPONENT = 'c_5e0c2f6a-1d4b-4c8e-9a7f-3b2d1e0f9a8c'
 const sampleComponents: InspectedComponent[] = [
-  { definition: colorType, values: { [COLOR_FIELD]: '#1d4ed8' } },
-  { definition: counterType, values: { [COUNT_FIELD]: 0 } },
+  { id: COUNTER_COMPONENT, definition: counterType, enabled: true, values: { [COUNT_FIELD]: 0 } },
+  { id: COLOR_COMPONENT, definition: colorType, enabled: true, values: { [COLOR_FIELD]: '#1d4ed8' } },
 ]
+const twoColors: InspectedComponent[] = [
+  ...sampleComponents,
+  { id: SECOND_COLOR_COMPONENT, definition: colorType, enabled: true, values: { [COLOR_FIELD]: '#b91c1c' } },
+]
+const reject = 'The workbench does not run. Start it, and try again.'
 const select = (): void => undefined
 
 /**
@@ -78,6 +104,11 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Entity list, empty'>
       <div className='w-[288px]'>
         <EntityList items={[]} onSelect={select} />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, disabled entity'>
+      <div className='w-[288px]'>
+        <EntityList items={disabledItems} onSelect={select} />
       </div>
     </Specimen>
     <Specimen label='Field row, string'>
@@ -177,10 +208,59 @@ export const ProductPanelSpecimens = () => (
     </Specimen>
     <Specimen label='Inspector, an entity'>
       <EntityInspector
-        entity={{ id: SAMPLE_ENTITY, name: 'Color, Counter', components: sampleComponents }}
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
         options={options}
         onChange={keep}
         onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+      />
+    </Specimen>
+    <Specimen label='Inspector, two components of one type'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color, Color', enabled: true, components: twoColors }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+      />
+    </Specimen>
+    <Specimen label='Inspector, disabled component'>
+      <EntityInspector
+        entity={{
+          id: SAMPLE_ENTITY,
+          name: 'Counter, Color',
+          enabled: true,
+          components: [sampleComponents[0], { ...sampleComponents[1], enabled: false }],
+        }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+      />
+    </Specimen>
+    <Specimen label='Inspector, flag saving'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+        initialFlag={{ state: 'saving' }}
+      />
+    </Specimen>
+    <Specimen label='Inspector, flag not saved'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+        initialFlag={{ state: 'not-saved', reason: reject }}
       />
     </Specimen>
     <Specimen label='Product panel'>

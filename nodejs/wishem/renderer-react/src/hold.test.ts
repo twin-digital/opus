@@ -1,4 +1,4 @@
-import type { Entity, Model } from '@thrashplay/wishem-core'
+import type { Component, Model } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
 import type { CollectedView, ViewTable } from './collect-views.js'
 import { findHolds } from './hold.js'
@@ -10,6 +10,27 @@ const FLD_PLAIN_NEXT = 'fld_bbbbbbbb-0000-4000-8000-000000000012'
 const A = 'e_aaaaaaaa-0000-4000-8000-000000000021'
 const B = 'e_aaaaaaaa-0000-4000-8000-000000000022'
 const C = 'e_aaaaaaaa-0000-4000-8000-000000000023'
+
+const componentIds = new Map<string, string>()
+
+/** A stable component ID for one component type of one entity. */
+const cid = (entity: string, type: string): string => {
+  const key = `${entity}|${type}`
+  const known = componentIds.get(key)
+  if (known !== undefined) {
+    return known
+  }
+  const id = `c_00000000-0000-4000-8000-${String(componentIds.size + 1).padStart(12, '0')}`
+  componentIds.set(key, id)
+  return id
+}
+
+const comp = (entity: string, type: string, fields: Component['fields'] = {}): Component => ({
+  id: cid(entity, type),
+  type,
+  enabled: true,
+  fields,
+})
 
 const entry = (sidecar: string, componentType: string, props: Record<string, string> = {}): CollectedView => ({
   sidecar,
@@ -28,9 +49,10 @@ const model = (refs: Record<string, string | undefined>): Model => ({
     { id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'reference' }] },
     { id: CT_PLAIN, label: 'Plain', fields: [{ id: FLD_PLAIN_NEXT, label: 'next', type: 'reference' }] },
   ],
-  entities: Object.entries(refs).map(([id, ref]): Entity => ({
+  entities: Object.entries(refs).map(([id, ref]) => ({
     id,
-    components: { [CT_LIST]: ref === undefined ? {} : { [FLD_FIRST]: ref } },
+    enabled: true,
+    components: [comp(id, CT_LIST, ref === undefined ? {} : { [FLD_FIRST]: ref })],
   })),
 })
 
@@ -81,8 +103,8 @@ describe('findHolds', () => {
     const plain: Model = {
       ...model({ [A]: undefined, [B]: undefined }),
       entities: [
-        { id: A, components: { [CT_PLAIN]: { [FLD_PLAIN_NEXT]: B } } },
-        { id: B, components: { [CT_LIST]: {} } },
+        { id: A, enabled: true, components: [comp(A, CT_PLAIN, { [FLD_PLAIN_NEXT]: B })] },
+        { id: B, enabled: true, components: [comp(B, CT_LIST)] },
       ],
     }
     expect([...findHolds(withView, plain).held]).toEqual([])
@@ -126,8 +148,8 @@ describe('findHolds', () => {
     const text: Model = {
       definitions: [{ id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'string' }] }],
       entities: [
-        { id: A, components: { [CT_LIST]: { [FLD_FIRST]: B } } },
-        { id: B, components: { [CT_LIST]: {} } },
+        { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
+        { id: B, enabled: true, components: [comp(B, CT_LIST)] },
       ],
     }
     expect([...findHolds(withView, text).held]).toEqual([])
@@ -136,9 +158,9 @@ describe('findHolds', () => {
   it('gives one cycle when two paths reach the same cycle', () => {
     const FLD_SECOND = 'fld_aaaaaaaa-0000-4000-8000-000000000013'
     const D = 'e_aaaaaaaa-0000-4000-8000-000000000024'
-    const refs = (first: string, second?: string) => ({
-      [CT_LIST]: { [FLD_FIRST]: first, ...(second === undefined ? {} : { [FLD_SECOND]: second }) },
-    })
+    const refs = (holder: string, first: string, second?: string): Component[] => [
+      comp(holder, CT_LIST, { [FLD_FIRST]: first, ...(second === undefined ? {} : { [FLD_SECOND]: second }) }),
+    ]
     const diamond: Model = {
       definitions: [
         {
@@ -151,10 +173,10 @@ describe('findHolds', () => {
         },
       ],
       entities: [
-        { id: A, components: refs(B, C) },
-        { id: B, components: refs(D) },
-        { id: C, components: refs(D) },
-        { id: D, components: refs(B) },
+        { id: A, enabled: true, components: refs(A, B, C) },
+        { id: B, enabled: true, components: refs(B, D) },
+        { id: C, enabled: true, components: refs(C, D) },
+        { id: D, enabled: true, components: refs(D, B) },
       ],
     }
 
@@ -188,9 +210,13 @@ describe('findHolds', () => {
         { id: componentType, label: 'Deck', fields: [{ id: FLD_CARDS, label: 'cards', type: 'reference-list' }] },
       ],
       entities: [
-        { id: A, components: { [componentType]: cards === undefined ? {} : { [FLD_CARDS]: cards } } },
-        { id: B, components: {} },
-        { id: C, components: {} },
+        {
+          id: A,
+          enabled: true,
+          components: [comp(A, componentType, cards === undefined ? {} : { [FLD_CARDS]: cards })],
+        },
+        { id: B, enabled: true, components: [] },
+        { id: C, enabled: true, components: [] },
       ],
     })
 
@@ -215,6 +241,44 @@ describe('findHolds', () => {
 
     it('holds nothing for a list in a component type with no view', () => {
       expect([...findHolds(withView, deck([B, C], CT_PLAIN)).held]).toEqual([])
+    })
+  })
+
+  describe('two components of one type', () => {
+    const second = (ref?: string): Component => ({
+      id: 'c_00000000-0000-4000-8000-0000000000b2',
+      type: CT_LIST,
+      enabled: true,
+      fields: ref === undefined ? {} : { [FLD_FIRST]: ref },
+    })
+    const twin = (extra: Component): Model => ({
+      ...model({ [A]: B, [B]: undefined }),
+      entities: [
+        { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
+        { id: B, enabled: true, components: [comp(B, CT_LIST), extra] },
+        { id: C, enabled: true, components: [] },
+      ],
+    })
+
+    it('holds the entity that the second component names', () => {
+      expect([...findHolds(withView, twin(second(C))).held].sort()).toEqual([B, C])
+    })
+
+    it('gives one cycle for each component that closes a cycle', () => {
+      const cyclic: Model = {
+        ...model({}),
+        entities: [
+          { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
+          {
+            id: B,
+            enabled: true,
+            components: [comp(B, CT_LIST, { [FLD_FIRST]: A }), second(A)],
+          },
+        ],
+      }
+      const { cycles } = findHolds(withView, cyclic)
+      expect(cycles).toHaveLength(2)
+      expect(cycles.every(({ holder, entity }) => holder === B && entity === A)).toBe(true)
     })
   })
 })

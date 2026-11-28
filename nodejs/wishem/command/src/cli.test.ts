@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { comp } from './test/components.js'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const cli = path.join(packageRoot, 'dist', 'cli.js')
@@ -80,7 +81,7 @@ describe('wishem command', () => {
     )
     await writeFile(
       path.join(folder, 'state.json'),
-      JSON.stringify({ entities: [{ id: E, components: { [CT]: { [FLD]: 'Wishem' } } }] }),
+      JSON.stringify({ entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: 'Wishem' })] }] }),
     )
     await mkdir(path.join(productFolder, 'definitions'))
     for (const [id, label, field] of [
@@ -94,7 +95,9 @@ describe('wishem command', () => {
     }
     await writeFile(
       path.join(productFolder, 'state.json'),
-      JSON.stringify({ entities: [{ id: PRODUCT_E, components: { [PRODUCT_CT]: { [PRODUCT_FLD]: '0' } } }] }),
+      JSON.stringify({
+        entities: [{ id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, PRODUCT_CT, { [PRODUCT_FLD]: '0' })] }],
+      }),
     )
   })
 
@@ -303,7 +306,7 @@ describe('wishem command', () => {
     expect(process_.stdout()).toContain('problem in state.json')
     await writeFile(
       path.join(folder, 'state.json'),
-      JSON.stringify({ entities: [{ id: E, components: { [CT]: { [FLD]: 'Again' } } }] }),
+      JSON.stringify({ entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: 'Again' })] }] }),
     )
     await until(() => process_.stdout().includes('wishem: the model is correct: 1 component type, 1 entity'))
   })
@@ -391,7 +394,11 @@ describe('wishem command', () => {
       expect(process_.stdout()).toContain(`wishem: problem in ${path.join(productFolder, 'state.json')}: `)
       await writeFile(
         path.join(productFolder, 'state.json'),
-        JSON.stringify({ entities: [{ id: PRODUCT_E, components: { [PRODUCT_CT]: { [PRODUCT_FLD]: '1' } } }] }),
+        JSON.stringify({
+          entities: [
+            { id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, PRODUCT_CT, { [PRODUCT_FLD]: '1' })] },
+          ],
+        }),
       )
       await until(() =>
         process_.stdout().includes('wishem: product: the model is correct: 2 component types, 1 entity'),

@@ -8,15 +8,17 @@ The package is private. The root entry uses no Node.js API.
 
 The folder `model/` is a model folder. It holds two files in `definitions/` and `state.json`.
 
-| Name       | ID                                         | Constant        |
-| ---------- | ------------------------------------------ | --------------- |
-| `Color`    | `ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512`  | `COLOR_TYPE`    |
-| `color`    | `fld_694d6cb2-97e8-444e-961e-aa76744837fb` | `COLOR_FIELD`   |
-| `Counter`  | `ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d`  | `COUNTER_TYPE`  |
-| `count`    | `fld_ef085a2e-22ef-4409-bac4-9cd5648d0705` | `COUNT_FIELD`   |
-| The entity | `e_99969ed3-f499-4dbb-bf6d-958db4542884`   | `SAMPLE_ENTITY` |
+| Name                    | ID                                         | Constant            |
+| ----------------------- | ------------------------------------------ | ------------------- |
+| `Color`                 | `ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512`  | `COLOR_TYPE`        |
+| `color`                 | `fld_694d6cb2-97e8-444e-961e-aa76744837fb` | `COLOR_FIELD`       |
+| `Counter`               | `ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d`  | `COUNTER_TYPE`      |
+| `count`                 | `fld_ef085a2e-22ef-4409-bac4-9cd5648d0705` | `COUNT_FIELD`       |
+| The entity              | `e_99969ed3-f499-4dbb-bf6d-958db4542884`   | `SAMPLE_ENTITY`     |
+| The `Counter` component | `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`   | `COUNTER_COMPONENT` |
+| The `Color` component   | `c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94`   | `COLOR_COMPONENT`   |
 
-The one entity has the color `#1d4ed8` and the count `0` at the start. The color is a string. The count is a number.
+The one entity has the color `#1d4ed8` and the count `0` at the start. The color is a string. The count is a number. The `components` list of the entity holds the `Counter` component first and the `Color` component second, the order of the definitions. Each component and the entity have `"enabled": true`.
 
 The path of the model folder is `nodejs/wishem/sample-product/model`. To start it alone, run this command from the root of the repository:
 
@@ -26,11 +28,11 @@ pnpm --filter @thrashplay/wishem-workbench exec wishem start "$PWD/nodejs/wishem
 
 ## The count behavior
 
-`countBehavior` is a native behavior with the ID `sample-product/count` and the component type `Counter`. The update subsystem runs it at each tick. It adds 1 to `count` when the value is a number. Other values stay. The behavior never refuses a tick.
+`countBehavior` is a native behavior with the ID `sample-product/count` and the component type `Counter`. The update subsystem runs it at each tick for each enabled `Counter` component. It adds 1 to `count` when the value is a number. Other values stay. A disabled `Counter` component keeps its count. The behavior never refuses a tick.
 
 ## The color behavior
 
-`colorBehavior` is a native behavior with the ID `sample-product/color` and the component type `Color`. The update subsystem runs it at each tick. It sets `color` to the color at the position `ticks` modulo 4 in `COLORS`: `#1d4ed8`, `#b91c1c`, `#15803d`, `#a16207`. Tick 1 gives `#b91c1c`. Tick 4 gives `#1d4ed8`. A color that a person sets stays until the next tick.
+`colorBehavior` is a native behavior with the ID `sample-product/color` and the component type `Color`. The update subsystem runs it at each tick for each enabled `Color` component. It sets `color` to the color at the position `ticks` modulo 4 in `COLORS`: `#1d4ed8`, `#b91c1c`, `#15803d`, `#a16207`. Tick 1 gives `#b91c1c`. Tick 4 gives `#1d4ed8`. A color that a person sets stays until the next tick.
 
 `behaviors` is the list `[countBehavior, colorBehavior]`. A product construct gets the code of the product from this export.
 

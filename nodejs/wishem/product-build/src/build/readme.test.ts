@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_PORT } from '../run/product-process.js'
+
+const text = readFileSync(join(import.meta.dirname, 'readme.txt'), 'utf8')
+
+describe('the readme of a product build', () => {
+  it('gives the command, the Node.js version, and the default port of the product', () => {
+    expect(text).toContain('node run.mjs')
+    expect(text).toContain('Node.js 24 or later')
+    expect(text).toContain(`Default ${String(DEFAULT_PORT)}.`)
+    expect(text).toContain(`http://127.0.0.1:${String(DEFAULT_PORT)}/`)
+  })
+
+  it.each(['--port <number>', '--paused', '--godot <path>'])('names the option %s of run.mjs', (option) => {
+    expect(text).toContain(option)
+  })
+
+  it('names each file of a build', () => {
+    for (const file of [
+      'run.mjs',
+      'model/',
+      'product.json',
+      'page/',
+      'godot/product.pck',
+      'NOTICE.txt',
+      'THIRD-PARTY-NOTICES.txt',
+    ]) {
+      expect(text).toContain(file)
+    }
+  })
+})

@@ -10,6 +10,8 @@ const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const SECOND_ENTITY = 'e_5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
 const APP_BAR = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
+/** The ID of the `AppBar` component in the state.json of the base workbench. */
+const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const SECOND_FIELD = 'fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03'
 
 const model = join(import.meta.dirname, '..', '.e2e-model')
@@ -17,12 +19,23 @@ const statePath = join(model, 'state.json')
 const definitionPath = join(model, 'definitions', `${APP_BAR}.json`)
 const viewPath = join(import.meta.dirname, '..', 'src', 'views', 'AppBar.tsx')
 
+/** The ID of the one `AppBar` component of an entity. */
+const componentIdOf = (entity: string) => `c_${entity.slice(2)}`
+
 /** Each entity has an `AppBar` component. A `null` title omits the field. */
 const stateOf = (...entities: { id: string; title: string | null }[]) =>
   JSON.stringify({
     entities: entities.map(({ id, title }) => ({
       id,
-      components: { [APP_BAR]: title === null ? {} : { [TITLE]: title } },
+      enabled: true,
+      components: [
+        {
+          id: componentIdOf(id),
+          type: APP_BAR,
+          enabled: true,
+          fields: title === null ? {} : { [TITLE]: title },
+        },
+      ],
     })),
   })
 
@@ -196,7 +209,7 @@ test('an input through the link shows on the page and in state.json', async ({ p
   ])
   try {
     const result = await link.ports['e2e-input'].submit(
-      storeInputs().setField({ entity: ENTITY, componentType: APP_BAR, field: TITLE, value: 'Through the link' }),
+      storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE, value: 'Through the link' }),
     )
     expect(result.ok).toBe(true)
     await expect(heading(page, 'Through the link')).toBeVisible()

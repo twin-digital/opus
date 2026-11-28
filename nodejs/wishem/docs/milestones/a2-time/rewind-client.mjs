@@ -24,6 +24,6 @@ const port = link.ports[`rewinder-${id}`]
 const result = await port.submit(hubInputs.rewind(Number(values.seq)))
 console.log('result:', JSON.stringify(result))
 const [entity] = port.read().store.entities
-console.log('title now:', JSON.stringify(Object.values(Object.values(entity.components)[0])[0]))
+console.log('title now:', JSON.stringify(Object.values(entity.components[0].fields)[0]))
 link.close()
 await link.closed

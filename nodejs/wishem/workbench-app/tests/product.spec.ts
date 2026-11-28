@@ -3,7 +3,15 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
-import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import {
+  COLOR_COMPONENT,
+  COLOR_FIELD,
+  COLOR_TYPE,
+  COUNT_FIELD,
+  COUNTER_COMPONENT,
+  COUNTER_TYPE,
+  SAMPLE_ENTITY,
+} from '@thrashplay/wishem-sample-product'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-product')
 const statePath = join(productFolder, 'state.json')
@@ -12,6 +20,7 @@ const originalPath = join(import.meta.dirname, '..', '..', 'sample-product', 'mo
 const LINK_TYPE = 'ct_3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c6d'
 const TARGET_FIELD = 'fld_5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a'
 const LINK_ENTITY = 'e_7c1e2f3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a'
+const LINK_COMPONENT = 'c_7c1e2f3a-4b5c-4d6e-8f7a-9b0c1d2e3f4b'
 const linkDefinitionPath = join(productFolder, 'definitions', `${LINK_TYPE}.json`)
 
 const theme = ['light', 'dark'] as const
@@ -21,7 +30,11 @@ const stateWithCount = (count: number) =>
     entities: [
       {
         id: SAMPLE_ENTITY,
-        components: { [COLOR_TYPE]: { [COLOR_FIELD]: '#1d4ed8' }, [COUNTER_TYPE]: { [COUNT_FIELD]: count } },
+        enabled: true,
+        components: [
+          { id: COUNTER_COMPONENT, type: COUNTER_TYPE, enabled: true, fields: { [COUNT_FIELD]: count } },
+          { id: COLOR_COMPONENT, type: COLOR_TYPE, enabled: true, fields: { [COLOR_FIELD]: '#1d4ed8' } },
+        ],
       },
     ],
   })
@@ -29,9 +42,9 @@ const stateWithCount = (count: number) =>
 /** The count in the `state.json` of the product folder. */
 const countInFile = async (): Promise<unknown> => {
   const state = JSON.parse(await readFile(statePath, 'utf8')) as {
-    entities: { components: Record<string, Record<string, unknown>> }[]
+    entities: { components: { type: string; fields: Record<string, unknown> }[] }[]
   }
-  return state.entities[0]?.components[COUNTER_TYPE]?.[COUNT_FIELD]
+  return state.entities[0]?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 }
 
 /** Opens a link whose input port records each input that the hub applies. */
@@ -119,7 +132,7 @@ test('a rewind through a client of the link restores the value and the file', as
     await expect.poll(countInFile).toBe(7)
     await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-field')).toBe(true)
     const change = applied.find((recorded) => recorded.type === 'product/set-field')
-    const result = await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))
+    const result = await within('the result of the rewind', port.submit(hubInputs.rewind((change?.seq ?? 1) - 1)))
     expect(result.ok).toBe(true)
     await expect(countField(page)).toHaveValue('0')
     await expect.poll(countInFile).toBe(0)
@@ -158,7 +171,7 @@ test('a rewind through a client of the link restores a cleared value and the fil
     await expect.poll(countInFile).toBeUndefined()
     await expect.poll(() => applied.some((recorded) => recorded.type === 'product/clear-field')).toBe(true)
     const change = applied.find((recorded) => recorded.type === 'product/clear-field')
-    const result = await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))
+    const result = await within('the result of the rewind', port.submit(hubInputs.rewind((change?.seq ?? 1) - 1)))
     expect(result.ok).toBe(true)
     await expect(countField(page)).toHaveValue('0')
     await expect(page.getByText('no value')).toHaveCount(0)
@@ -180,7 +193,11 @@ test('a reference blocks the removal of its entity until Clear target removes th
       }),
     )
     const state = JSON.parse(await readFile(statePath, 'utf8')) as { entities: unknown[] }
-    state.entities.push({ id: LINK_ENTITY, components: { [LINK_TYPE]: { [TARGET_FIELD]: SAMPLE_ENTITY } } })
+    state.entities.push({
+      id: LINK_ENTITY,
+      enabled: true,
+      components: [{ id: LINK_COMPONENT, type: LINK_TYPE, enabled: true, fields: { [TARGET_FIELD]: SAMPLE_ENTITY } }],
+    })
     await writeFile(statePath, JSON.stringify(state))
     await page.getByRole('button', { name: /^Link/ }).click()
     await expect(page.getByRole('combobox', { name: 'target' })).toBeVisible()
@@ -211,6 +228,86 @@ test('text that is not a number gives an alert and sends no input', async ({ pag
     await page.waitForTimeout(500)
     expect(applied.filter((recorded) => recorded.type === 'product/set-field')).toEqual([])
     expect(await countInFile()).toBe(0)
+  } finally {
+    link.close()
+  }
+})
+
+/** The flags of the components in the `state.json` of the product folder, in order. */
+const flagsInFile = async (): Promise<boolean[]> => {
+  const state = JSON.parse(await readFile(statePath, 'utf8')) as {
+    entities: { enabled: boolean; components: { enabled: boolean }[] }[]
+  }
+  return state.entities[0]?.components.map((component) => component.enabled) ?? []
+}
+
+/** Gives a promise its own time limit, below the test timeout. */
+const within = async <T>(name: string, promise: Promise<T>, ms = 15_000) => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Timeout of ${ms} ms while waiting for: ${name}`))
+    }, ms)
+  })
+  try {
+    return await Promise.race([promise, limit])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const colorBox = (page: Page) => page.getByRole('checkbox', { name: `Color ${COLOR_COMPONENT.slice(0, 10)} enabled` })
+
+test('a check box sets the flag enabled in the page, in state.json, and in the record with the source of the page', async ({
+  page,
+}) => {
+  const { link, applied } = await watchLink()
+  try {
+    await selectSample(page)
+    await expect(colorBox(page)).toBeChecked()
+    await colorBox(page).click()
+    await expect(colorBox(page)).not.toBeChecked()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect.poll(flagsInFile).toEqual([true, false])
+    await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-component-enabled')).toBe(true)
+    const input = applied.find((recorded) => recorded.type === 'product/set-component-enabled')
+    expect(input?.source).toMatch(/^page-[0-9a-f]{16}-input$/)
+    expect(input?.payload).toEqual({ component: COLOR_COMPONENT, enabled: false })
+
+    await page.getByRole('checkbox', { name: 'Entity enabled' }).click()
+    await expect(page.getByRole('button', { name: /Counter, Color/ })).toContainText('Disabled')
+    await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-entity-enabled')).toBe(true)
+  } finally {
+    link.close()
+  }
+})
+
+test('a hand edit of the flag shows with no reload', async ({ page }) => {
+  await selectSample(page)
+  await page.evaluate(() => {
+    ;(window as unknown as { kept: boolean }).kept = true
+  })
+  const counterBox = page.getByRole('checkbox', { name: `Counter ${COUNTER_COMPONENT.slice(0, 10)} enabled` })
+  await expect(counterBox).toBeChecked()
+  const state = JSON.parse(await readFile(statePath, 'utf8')) as { entities: { components: { enabled: boolean }[] }[] }
+  state.entities[0].components[0].enabled = false
+  await writeFile(statePath, JSON.stringify(state))
+  await expect(counterBox).not.toBeChecked()
+  expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true)
+})
+
+test('a rewind of the workbench is an undo of a change of a flag', async ({ page }) => {
+  const { link, port, applied } = await watchLink()
+  try {
+    await selectSample(page)
+    await colorBox(page).click()
+    await expect.poll(flagsInFile).toEqual([true, false])
+    await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-component-enabled')).toBe(true)
+    const change = applied.find((recorded) => recorded.type === 'product/set-component-enabled')
+    const result = await within('the result of the rewind', port.submit(hubInputs.rewind((change?.seq ?? 1) - 1)))
+    expect(result.ok).toBe(true)
+    await expect(colorBox(page)).toBeChecked()
+    await expect.poll(flagsInFile).toEqual([true, true])
   } finally {
     link.close()
   }

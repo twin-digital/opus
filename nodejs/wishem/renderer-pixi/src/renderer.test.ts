@@ -1,7 +1,7 @@
 import { Container, Sprite, Texture } from 'pixi.js'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createStore, storeInputs } from '@thrashplay/wishem-core'
-import type { Entity, Model } from '@thrashplay/wishem-core'
+import type { Component, Entity, Model } from '@thrashplay/wishem-core'
 import { createChannelPair, createHub, openLink, serveLink } from '@thrashplay/wishem-hub'
 import type { HubEvent, JoinedState, ModelSubsystem, Port } from '@thrashplay/wishem-hub'
 import { collectViews } from './collect-views.js'
@@ -20,9 +20,31 @@ const BLUE = '#1d4ed8'
 const RED = '#b91c1c'
 const GREEN = '#15803d'
 
+const componentIds = new Map<string, string>()
+
+/** A stable component ID for one component type of one entity. */
+const cid = (entity: string, type: string): string => {
+  const key = `${entity}|${type}`
+  const known = componentIds.get(key)
+  if (known !== undefined) {
+    return known
+  }
+  const id = `c_00000000-0000-4000-8000-${String(componentIds.size + 1).padStart(12, '0')}`
+  componentIds.set(key, id)
+  return id
+}
+
+const comp = (entity: string, type: string, fields: Component['fields'] = {}): Component => ({
+  id: cid(entity, type),
+  type,
+  enabled: true,
+  fields,
+})
+
 const entity = (id: string, color?: string): Entity => ({
   id,
-  components: { [CLEAR_COLOR]: color === undefined ? {} : { [COLOR_FIELD]: color } },
+  enabled: true,
+  components: [comp(id, CLEAR_COLOR, color === undefined ? {} : { [COLOR_FIELD]: color })],
 })
 
 const modelOf = (...entities: Entity[]): Model => ({
@@ -162,9 +184,7 @@ describe('startRenderer: drawing', () => {
     const stage = new Container()
     startRenderer({ port: link.ports['remote-screen'], views: tableOf(makeView()), stage, viewport: VIEWPORT })
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
 
     await vi.waitFor(() => {
       expect(tintsOf(stage)).toEqual([hex(RED)])
@@ -182,7 +202,7 @@ describe('startRenderer: drawing', () => {
   })
 
   it('adds no object for a component type with no view, and reports no error', () => {
-    const model = modelOf({ id: E1, components: { [OTHER_TYPE]: {} } })
+    const model = modelOf({ id: E1, enabled: true, components: [comp(E1, OTHER_TYPE)] })
     const { screen } = makeHub(model)
     const onError = vi.fn()
     const stage = new Container()
@@ -206,8 +226,12 @@ describe('startRenderer: drawing', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('draws each component that has a view, in the order of the definitions', () => {
-    const both: Entity = { id: E1, components: { [OTHER_TYPE]: {}, [CLEAR_COLOR]: { [COLOR_FIELD]: BLUE } } }
+  it('draws each component that has a view, in the order of the components', () => {
+    const both: Entity = {
+      id: E1,
+      enabled: true,
+      components: [comp(E1, OTHER_TYPE), comp(E1, CLEAR_COLOR, { [COLOR_FIELD]: BLUE })],
+    }
     const { screen } = makeHub(modelOf(both))
     const other = makeView()
     other.update.mockImplementation((display) => {
@@ -215,13 +239,16 @@ describe('startRenderer: drawing', () => {
     })
     const views: ViewTable = new Map([
       ...tableOf(makeView()),
-      [OTHER_TYPE, { sidecar: 'Other.view.json', componentType: OTHER_TYPE, props: {}, view: other }],
+      [
+        OTHER_TYPE,
+        { sidecar: 'Other.view.json', componentType: OTHER_TYPE, props: { color: COLOR_FIELD }, view: other },
+      ],
     ])
     const stage = new Container()
 
     startRenderer({ port: screen, views, stage, viewport: VIEWPORT })
 
-    expect(tintsOf(stage)).toEqual([hex(BLUE), hex(GREEN)])
+    expect(tintsOf(stage)).toEqual([hex(GREEN), hex(BLUE)])
   })
 
   it('calls create one time for each component', async () => {
@@ -229,11 +256,94 @@ describe('startRenderer: drawing', () => {
     const view = makeView()
     startRenderer({ port: screen, views: tableOf(view), stage: new Container(), viewport: VIEWPORT })
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: GREEN }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: GREEN }))
 
     expect(view.create).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('startRenderer: order and enabled', () => {
+  const C1 = 'c_aaaaaaaa-0000-4000-8000-000000000001'
+  const C2 = 'c_aaaaaaaa-0000-4000-8000-000000000002'
+  const pair = (enabled = true, first = true, second = true): Model =>
+    modelOf({
+      id: E1,
+      enabled,
+      components: [
+        { id: C1, type: CLEAR_COLOR, enabled: first, fields: { [COLOR_FIELD]: BLUE } },
+        { id: C2, type: CLEAR_COLOR, enabled: second, fields: { [COLOR_FIELD]: RED } },
+      ],
+    })
+
+  it('draws two components of one type in the order of the components, each with its own fields', () => {
+    const { screen } = makeHub(pair())
+    const view = makeView()
+    const stage = new Container()
+
+    startRenderer({ port: screen, views: tableOf(view), stage, viewport: VIEWPORT })
+
+    expect(tintsOf(stage)).toEqual([hex(BLUE), hex(RED)])
+    expect(view.create).toHaveBeenCalledTimes(2)
+  })
+
+  it('draws no object for a disabled entity', () => {
+    const { screen } = makeHub(pair(false))
+    const onError = vi.fn()
+    const stage = new Container()
+
+    startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT, onError })
+
+    expect(objectsOf(stage)).toHaveLength(0)
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('draws no object for a disabled component', () => {
+    const { screen } = makeHub(pair(true, true, false))
+    const stage = new Container()
+
+    startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+
+    expect(tintsOf(stage)).toEqual([hex(BLUE)])
+  })
+
+  it('destroys the object of a component that is disabled and draws a new one, in order, when it is enabled again', async () => {
+    const { editor, screen } = makeHub(pair())
+    const stage = new Container()
+    startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+    const [first, second] = objectsOf(stage)
+
+    await editor.submit(storeInputs().setComponentEnabled({ component: C1, enabled: false }))
+    expect(objectsOf(stage)).toEqual([second])
+    expect(first.destroyed).toBe(true)
+
+    await editor.submit(storeInputs().setComponentEnabled({ component: C1, enabled: true }))
+    const objects = objectsOf(stage)
+    expect(objects).toHaveLength(2)
+    expect(objects[0]).not.toBe(first)
+    expect(objects[1]).toBe(second)
+    expect(tintsOf(stage)).toEqual([hex(BLUE), hex(RED)])
+  })
+
+  it('removes the objects of an entity that is disabled', async () => {
+    const { editor, screen } = makeHub(pair())
+    const stage = new Container()
+    startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+
+    await editor.submit(storeInputs().setEntityEnabled({ entity: E1, enabled: false }))
+
+    expect(objectsOf(stage)).toHaveLength(0)
+  })
+
+  it('gives the component of the top object from entityAt', () => {
+    const { screen } = makeHub(pair())
+    const renderer = startRenderer({
+      port: screen,
+      views: tableOf(makeView()),
+      stage: new Container(),
+      viewport: VIEWPORT,
+    })
+
+    expect(renderer.entityAt(10, 10)).toEqual({ entity: E1, component: C2, componentType: CLEAR_COLOR })
   })
 })
 
@@ -269,7 +379,9 @@ describe('startRenderer: props and viewport', () => {
           ],
         },
       ],
-      entities: [{ id: E1, components: { [CLEAR_COLOR]: { [COLOR_FIELD]: BLUE, [SECOND_FIELD]: RED } } }],
+      entities: [
+        { id: E1, enabled: true, components: [comp(E1, CLEAR_COLOR, { [COLOR_FIELD]: BLUE, [SECOND_FIELD]: RED })] },
+      ],
     }
     const { screen } = makeHub(model)
     const view = makeView()
@@ -334,9 +446,7 @@ describe('startRenderer: props and viewport', () => {
 
     viewport.width = 300
     viewport.height = 200
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
 
     const sprite = objectsOf(stage)[0] as Sprite
     expect([sprite.width, sprite.height]).toEqual([300, 200])
@@ -353,7 +463,11 @@ describe('startRenderer: a reference-list field', () => {
       { id: CLEAR_COLOR, label: 'Clear color', fields: [{ id: COLOR_FIELD, label: 'Color', type: 'string' }] },
       { id: DECK_TYPE, label: 'Deck', fields: [{ id: CARDS_FIELD, label: 'Cards', type: 'reference-list' }] },
     ],
-    entities: [entity(E1, BLUE), entity(E2, RED), { id: DECK, components: { [DECK_TYPE]: { [CARDS_FIELD]: cards } } }],
+    entities: [
+      entity(E1, BLUE),
+      entity(E2, RED),
+      { id: DECK, enabled: true, components: [comp(DECK, DECK_TYPE, { [CARDS_FIELD]: cards })] },
+    ],
   })
 
   const deckViews = (colorView: PixiView, deckView: PixiView): ViewTable =>
@@ -404,9 +518,7 @@ describe('startRenderer: following the part store', () => {
     startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
     const before = objectsOf(stage)[0]
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
 
     const after = objectsOf(stage)
     expect(after).toHaveLength(1)
@@ -480,6 +592,57 @@ describe('startRenderer: following the part store', () => {
     expect(objects).toHaveLength(2)
     expect(objects[0]).toBe(first)
     expect((objects[1] as Sprite).tint).toBe(hex(RED))
+  })
+
+  it('draws a new object for a component that keeps its ID and gets a new type', async () => {
+    const shared = 'c_00000000-0000-4000-8000-0000000000aa'
+    const of = (type: string, entityId = E1): Model =>
+      modelOf({
+        id: entityId,
+        enabled: true,
+        components: [{ id: shared, type, enabled: true, fields: type === CLEAR_COLOR ? { [COLOR_FIELD]: BLUE } : {} }],
+      })
+    const { editor, screen } = makeHub(of(CLEAR_COLOR))
+    const stage = new Container()
+    const other = makeView()
+    other.update.mockImplementation((display, _props, viewport) => {
+      display.width = viewport.width
+      display.height = viewport.height
+    })
+    const views: ViewTable = new Map([
+      ...tableOf(makeView()),
+      [
+        OTHER_TYPE,
+        { sidecar: 'Other.view.json', componentType: OTHER_TYPE, props: { color: COLOR_FIELD }, view: other },
+      ],
+    ])
+    const renderer = startRenderer({ port: screen, views, stage, viewport: VIEWPORT })
+    const [first] = objectsOf(stage)
+
+    await editor.submit(storeInputs().replaceModel(of(OTHER_TYPE)))
+
+    const objects = objectsOf(stage)
+    expect(objects).toHaveLength(1)
+    expect(objects[0]).not.toBe(first)
+    expect(other.create).toHaveBeenCalledTimes(1)
+    expect(renderer.entityAt(10, 10)).toEqual({ entity: E1, component: shared, componentType: OTHER_TYPE })
+  })
+
+  it('reports the current entity of a component that moves to another entity', async () => {
+    const shared = 'c_00000000-0000-4000-8000-0000000000ab'
+    const holder = (entityId: string, withShared: boolean): Entity => ({
+      id: entityId,
+      enabled: true,
+      components: withShared ? [{ id: shared, type: CLEAR_COLOR, enabled: true, fields: { [COLOR_FIELD]: BLUE } }] : [],
+    })
+    const { editor, screen } = makeHub(modelOf(holder(E1, true), holder(E2, false)))
+    const stage = new Container()
+    const renderer = startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+
+    await editor.submit(storeInputs().replaceModel(modelOf(holder(E1, false), holder(E2, true))))
+
+    expect(objectsOf(stage)).toHaveLength(1)
+    expect(renderer.entityAt(10, 10)).toEqual({ entity: E2, component: shared, componentType: CLEAR_COLOR })
   })
 
   it('puts three objects in the new order of the entities', async () => {
@@ -562,9 +725,7 @@ describe('startRenderer: a view that fails', () => {
     const object = objectsOf(stage)[0] as Sprite
     expect(object.visible).toBe(false)
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: GREEN }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: GREEN }))
 
     expect(objectsOf(stage)[0]).toBe(object)
     expect(object.visible).toBe(true)
@@ -584,9 +745,7 @@ describe('startRenderer: a view that fails', () => {
     startRenderer({ port: screen, views: tableOf(view), stage, viewport: VIEWPORT, onError: vi.fn() })
     const object = objectsOf(stage)[0] as Sprite
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: GREEN }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: GREEN }))
 
     expect(view.update).toHaveBeenCalledTimes(2)
     expect(object.visible).toBe(false)
@@ -603,9 +762,7 @@ describe('startRenderer: a view that fails', () => {
     const object = objectsOf(stage)[0] as Sprite
     object.visible = false
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: GREEN }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: GREEN }))
 
     expect(object.tint).toBe(hex(GREEN))
     expect(object.visible).toBe(false)
@@ -641,15 +798,11 @@ describe('startRenderer: a view that fails', () => {
     const stage = new Container()
     startRenderer({ port: screen, views: tableOf(view), stage, viewport: VIEWPORT, onError: vi.fn() })
     const object = objectsOf(stage)[0] as Sprite
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: GREEN }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: GREEN }))
     expect(object.visible).toBe(true)
     object.visible = false
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: BLUE }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: BLUE }))
 
     expect(object.tint).toBe(hex(BLUE))
     expect(object.visible).toBe(false)
@@ -675,7 +828,11 @@ describe('startRenderer: a view that fails', () => {
       onError: vi.fn(),
     })
 
-    expect(renderer.entityAt(10, 10)).toEqual({ entity: E1, componentType: CLEAR_COLOR })
+    expect(renderer.entityAt(10, 10)).toEqual({
+      entity: E1,
+      component: cid(E1, CLEAR_COLOR),
+      componentType: CLEAR_COLOR,
+    })
   })
 
   it('gives the entity of the first object when the create of the second object throws', () => {
@@ -696,7 +853,11 @@ describe('startRenderer: a view that fails', () => {
     })
 
     expect(objectsOf(stage)).toHaveLength(1)
-    expect(renderer.entityAt(10, 10)).toEqual({ entity: E1, componentType: CLEAR_COLOR })
+    expect(renderer.entityAt(10, 10)).toEqual({
+      entity: E1,
+      component: cid(E1, CLEAR_COLOR),
+      componentType: CLEAR_COLOR,
+    })
   })
 
   it('adds no object for a view whose create throws, and reports the error one time', () => {
@@ -754,9 +915,7 @@ describe('startRenderer: reading only', () => {
     startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
     expect(hub.record()).toEqual([])
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
 
     expect(hub.record().map((input) => input.source)).toEqual(['editor'])
   })
@@ -878,9 +1037,7 @@ describe('startRenderer: stop', () => {
     startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT, onError })
     stage.destroy({ children: true })
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
 
     expect(onError).not.toHaveBeenCalled()
   })
@@ -896,7 +1053,11 @@ describe('startRenderer: entityAt', () => {
       viewport: VIEWPORT,
     })
 
-    expect(renderer.entityAt(10, 10)).toEqual({ entity: E2, componentType: CLEAR_COLOR })
+    expect(renderer.entityAt(10, 10)).toEqual({
+      entity: E2,
+      component: cid(E2, CLEAR_COLOR),
+      componentType: CLEAR_COLOR,
+    })
   })
 
   it('gives the object below when the top object is hidden', () => {
@@ -908,7 +1069,11 @@ describe('startRenderer: entityAt', () => {
       viewport: VIEWPORT,
     })
 
-    expect(renderer.entityAt(10, 10)).toEqual({ entity: E1, componentType: CLEAR_COLOR })
+    expect(renderer.entityAt(10, 10)).toEqual({
+      entity: E1,
+      component: cid(E1, CLEAR_COLOR),
+      componentType: CLEAR_COLOR,
+    })
   })
 
   it('gives no value when the only object is hidden', () => {
@@ -982,9 +1147,7 @@ describe('startRenderer: two renderers on one stage', () => {
     expect(firstObject.destroyed).toBe(true)
     expect(secondObject.destroyed).toBe(false)
     expect(listeners.count).toBe(1)
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
     expect(tintsOf(stage, 0)).toEqual([hex(RED)])
   })
 })
@@ -1012,9 +1175,7 @@ describe('startRenderer: warnings', () => {
     const { editor, screen } = makeHub(modelOf(entity(E1, BLUE)))
     startRenderer({ port: screen, views: tableOf(makeView(), gone), stage: new Container(), viewport: VIEWPORT })
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
 
     expect(warn).toHaveBeenCalledTimes(1)
   })
@@ -1089,9 +1250,7 @@ describe('startRenderer: warnings', () => {
       const { editor, screen } = makeHub(modelOf(entity(E1, BLUE)))
       startRenderer({ port: screen, views: tableOf(makeView(), two), stage: new Container(), viewport: VIEWPORT })
 
-      await editor.submit(
-        storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
-      )
+      await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
 
       expect(warn).toHaveBeenCalledTimes(2)
     })
@@ -1123,9 +1282,7 @@ describe('startRenderer: warnings through a link', () => {
     expect(warn.mock.calls).toEqual([[LINE]])
     expect(objectsOf(stage)).toHaveLength(0)
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
     await vi.waitFor(() => {
       expect(link.ports['remote-screen'].read().store).not.toBe(model)
     })
@@ -1133,7 +1290,7 @@ describe('startRenderer: warnings through a link', () => {
 
     const defined: Model = {
       definitions: [...model.definitions, { id: MISSING_TYPE, label: 'Missing', fields: [] }],
-      entities: [{ id: E1, components: { [MISSING_TYPE]: {} } }],
+      entities: [{ id: E1, enabled: true, components: [comp(E1, MISSING_TYPE)] }],
     }
     await editor.submit(storeInputs().replaceModel(defined))
     await vi.waitFor(() => {
@@ -1166,9 +1323,7 @@ describe('startRenderer: warnings through a link', () => {
       ],
     ])
 
-    await editor.submit(
-      storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: GREEN }),
-    )
+    await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: GREEN }))
     await vi.waitFor(() => {
       expect(view.update.mock.calls.at(-1)?.[1]).toEqual({ color: GREEN })
     })

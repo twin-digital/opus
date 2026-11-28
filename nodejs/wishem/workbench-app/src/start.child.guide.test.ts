@@ -9,7 +9,7 @@ import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
-import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 
 const script = join(import.meta.dirname, '..', 'scripts', 'start.ts')
 const workbenchModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
@@ -255,8 +255,7 @@ describe('the test guide: each product construct runs in a process of its own', 
     const started = Date.now()
     const setField = await workbench.port.submit(
       storeInputs('product').setField({
-        entity: SAMPLE_ENTITY,
-        componentType: COUNTER_TYPE,
+        component: COUNTER_COMPONENT,
         field: COUNT_FIELD,
         value: 7,
       }),

@@ -46,10 +46,18 @@ const build = async (options: Parameters<typeof makeFixtureBuild>[0] = {}) => {
 }
 
 /** Runs `node main.ts` in its own process group; `hold` keeps the listen call until a signal arrives. */
-const run = (args: string[], hold = false) => {
+const run = (args: string[], hold = false, imports: string[] = []) => {
   const child = spawn(
     'node',
-    ['--conditions=source', '--import', register, ...(hold ? ['--import', holdListen] : []), main, ...args],
+    [
+      '--conditions=source',
+      '--import',
+      register,
+      ...(hold ? ['--import', holdListen] : []),
+      ...imports.flatMap((item) => ['--import', item]),
+      main,
+      ...args,
+    ],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
@@ -139,9 +147,11 @@ describe('run.mjs as a process', () => {
     )
 
     expect(linkOf(started.output())).toBeUndefined()
+    const signalled = Date.now()
     started.child.kill('SIGTERM')
 
     expect(await started.exit).toBe(0)
+    expect(Date.now() - signalled).toBeLessThan(5000)
     expect(await isFree(port)).toBe(true)
     expect(() => process.kill(-(started.child.pid ?? 0), 0)).toThrow()
   })
@@ -187,6 +197,99 @@ describe('run.mjs as a process', () => {
 
     expect(await started.exit).toBe(1)
     expect(started.output()).toContain('wishem: problem in state.json: the text is not valid JSON')
+    expect(started.output()).toContain('wishem: the model is not correct, so the product did not start')
+    expect(linkOf(started.output())).toBeUndefined()
+  })
+
+  it(
+    'ends with exit code 0 for SIGINT before the link line, with no wait for the hold',
+    { timeout: TEST_MS },
+    async () => {
+      const started = run(['--root', await build(), '--port', '0'], true)
+      await until(
+        () => started.output().includes('wishem: product fixture'),
+        () => started.output(),
+      )
+      const signalled = Date.now()
+      started.child.kill('SIGINT')
+
+      expect(await started.exit).toBe(0)
+      expect(Date.now() - signalled).toBeLessThan(5000)
+    },
+  )
+
+  it('starts the time of the product paused with --paused', { timeout: TEST_MS }, async () => {
+    const started = run(['--root', await build(), '--port', '0', '--paused'])
+    await until(
+      () => linkOf(started.output()) !== undefined,
+      () => started.output(),
+    )
+
+    expect(started.output()).toContain('wishem: the time of the product starts paused')
+    started.child.kill('SIGINT')
+    expect(await started.exit).toBe(0)
+  })
+
+  it.each([
+    ['an empty port', ['--port', '']],
+    ['a port of 65536', ['--port', '65536']],
+    ['a port with a sign', ['--port', '-1']],
+    ['an empty path of Godot', ['--godot', '']],
+    ['arguments for Godot with no --godot', ['--', '--x']],
+    ['an option that does not exist', ['--bogus']],
+  ])('ends with exit code 2 and the usage line for %s', { timeout: TEST_MS }, async (_name, args) => {
+    const started = run(['--root', await build(), ...args])
+
+    expect(await started.exit).toBe(2)
+    expect(started.output()).toContain('usage: node run.mjs')
+    expect(started.output()).toMatch(/^wishem: \S/m)
+    expect(linkOf(started.output())).toBeUndefined()
+  })
+
+  it('accepts the port 65535', { timeout: TEST_MS }, async () => {
+    const started = run(['--root', await build(), '--port', '65535'])
+    await until(
+      () => linkOf(started.output()) !== undefined,
+      () => started.output(),
+    )
+
+    expect(linkOf(started.output())).toBe('ws://127.0.0.1:65535/link')
+    started.child.kill('SIGINT')
+    expect(await started.exit).toBe(0)
+  })
+
+  it(
+    'names the port 4770 and ends with exit code 1 when it gets no port and 4770 is in use',
+    { timeout: TEST_MS },
+    async () => {
+      const blocker = createServer()
+      const held = await new Promise<boolean>((resolve) => {
+        blocker.once('error', () => {
+          resolve(false)
+        })
+        blocker.listen(4770, '127.0.0.1', () => {
+          resolve(true)
+        })
+      })
+      try {
+        const started = run(['--root', await build()])
+
+        expect(await started.exit).toBe(1)
+        expect(started.output()).toContain('wishem: port 4770 is in use')
+      } finally {
+        if (held) {
+          await new Promise((resolve) => blocker.close(resolve))
+        }
+      }
+    },
+  )
+
+  it('refuses a Node.js older than 24 with exit code 1', { timeout: TEST_MS }, async () => {
+    const fake = "data:text/javascript,Object.defineProperty(process.versions,'node',{value:'20.1.0'})"
+    const started = run(['--root', await build(), '--port', '0'], false, [fake])
+
+    expect(await started.exit).toBe(1)
+    expect(started.output()).toContain('wishem: this product needs Node.js 24 or later')
     expect(linkOf(started.output())).toBeUndefined()
   })
 
@@ -208,7 +311,16 @@ describe('run.mjs as a process', () => {
       expect(await started.exit).toBe(0)
       expect(started.output()).toContain('wishem-godot: hello')
       expect(started.output()).toContain('wishem: the Godot application ended (exit code 4)')
-      expect(started.output()).toContain('"--rendering-driver","opengl3","--","--link","ws://127.0.0.1:')
+      const line = /^args (.*)$/m.exec(started.output())?.[1] ?? 'null'
+      expect(JSON.parse(line)).toEqual([
+        '--main-pack',
+        join(root, 'godot', 'product.pck'),
+        '--rendering-driver',
+        'opengl3',
+        '--',
+        '--link',
+        expect.stringMatching(/^ws:\/\/127\.0\.0\.1:\d+\/link$/),
+      ])
     },
   )
 

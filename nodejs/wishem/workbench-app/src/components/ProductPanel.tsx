@@ -1,4 +1,12 @@
-import type { ClearFieldPayload, Id, Model, ReferencePayload, SetFieldPayload } from '@thrashplay/wishem-core'
+import type {
+  ClearFieldPayload,
+  Id,
+  Model,
+  ReferencePayload,
+  SetComponentEnabledPayload,
+  SetEntityEnabledPayload,
+  SetFieldPayload,
+} from '@thrashplay/wishem-core'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
@@ -8,6 +16,8 @@ import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 export type ProductChange =
   | { operation: 'set-field'; payload: SetFieldPayload }
   | { operation: 'add-reference' | 'remove-reference'; payload: ReferencePayload }
+  | { operation: 'set-entity-enabled'; payload: SetEntityEnabledPayload }
+  | { operation: 'set-component-enabled'; payload: SetComponentEnabledPayload }
 
 export interface ProductPanelProps {
   model: Model
@@ -23,6 +33,7 @@ export const ProductPanel = ({ model, selected, onSelect, onChange, onClear }: P
     id: entity.id,
     name: entityName(entity, model.definitions),
     shortId: shortId(entity.id),
+    enabled: entity.enabled,
   }))
   const options: ReferenceOption[] = items.map((item) => ({ id: item.id, text: `${item.name} · ${item.shortId}` }))
 
@@ -32,9 +43,12 @@ export const ProductPanel = ({ model, selected, onSelect, onChange, onClear }: P
     ({
       id: entity.id,
       name: entityName(entity, model.definitions),
-      components: model.definitions.flatMap((definition): InspectedComponent[] => {
-        const values = entity.components[definition.id] as InspectedComponent['values'] | undefined
-        return values ? [{ definition, values }] : []
+      enabled: entity.enabled,
+      components: entity.components.flatMap((component): InspectedComponent[] => {
+        const definition = model.definitions.find((candidate) => candidate.id === component.type)
+        return definition ?
+            [{ id: component.id, definition, enabled: component.enabled, values: component.fields }]
+          : []
       }),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
 
@@ -50,20 +64,24 @@ export const ProductPanel = ({ model, selected, onSelect, onChange, onClear }: P
         onChange={
           onChange &&
           entity &&
-          ((componentType, field, change) =>
+          ((component, field, change) =>
             onChange(
               change.operation === 'set-field' ?
-                {
-                  operation: 'set-field',
-                  payload: { entity: entity.id, componentType, field, value: change.value },
-                }
-              : {
-                  operation: change.operation,
-                  payload: { entity: entity.id, componentType, field, reference: change.reference },
-                },
+                { operation: 'set-field', payload: { component, field, value: change.value } }
+              : { operation: change.operation, payload: { component, field, reference: change.reference } },
             ))
         }
-        onClear={onClear && entity && ((componentType, field) => onClear({ entity: entity.id, componentType, field }))}
+        onSetEntityEnabled={
+          onChange &&
+          entity &&
+          ((enabled) => onChange({ operation: 'set-entity-enabled', payload: { entity: entity.id, enabled } }))
+        }
+        onSetComponentEnabled={
+          onChange &&
+          entity &&
+          ((component, enabled) => onChange({ operation: 'set-component-enabled', payload: { component, enabled } }))
+        }
+        onClear={onClear && entity && ((component, field) => onClear({ component, field }))}
       />
     </div>
   )

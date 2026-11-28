@@ -1,6 +1,7 @@
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { parseWorkbenchArgs, workbenchOptions } from './workbench.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { USAGE } from './usage.js'
+import { parseWorkbenchArgs, runWorkbenchCommand, workbenchOptions } from './workbench.js'
 
 const root = '/install/root'
 
@@ -60,5 +61,42 @@ describe('parseWorkbenchArgs', () => {
 
   it('refuses a second folder', () => {
     expect(() => parseWorkbenchArgs(['a', 'b'])).toThrow()
+  })
+})
+
+describe('runWorkbenchCommand', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const failure = async (args: string[]) => {
+    const lines: string[] = []
+    vi.spyOn(console, 'error').mockImplementation((line: string) => {
+      lines.push(line)
+    })
+    vi.spyOn(process, 'exit').mockImplementation((code) => {
+      throw new Error(`exit ${String(code)}`)
+    })
+    const error = await runWorkbenchCommand(args).catch((caught: unknown) => caught)
+    return { lines, error }
+  }
+
+  it('prints the error and the usage for an unknown option, and ends with exit code 2', async () => {
+    const { lines, error } = await failure(['--nope'])
+    expect((error as Error).message).toBe('exit 2')
+    expect(lines[0]).toMatch(/^wishem: Unknown option '--nope'/)
+    expect(lines.slice(1)).toEqual([USAGE])
+  })
+
+  it('prints the error and the usage for a port that is not a number', async () => {
+    const { lines, error } = await failure(['--port', 'x'])
+    expect((error as Error).message).toBe('exit 2')
+    expect(lines).toEqual(['wishem: --port must be a number from 0 to 65535', USAGE])
+  })
+
+  it('prints no usage for a folder that is not a project', async () => {
+    const { lines, error } = await failure(['/nonexistent-wishem-folder'])
+    expect((error as Error).message).toBe('exit 1')
+    expect(lines).toHaveLength(1)
   })
 })

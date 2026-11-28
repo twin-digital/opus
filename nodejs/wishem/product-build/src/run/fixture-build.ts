@@ -30,13 +30,15 @@ export const makeFixtureBuild = async (options: FixtureOptions = {}): Promise<st
  */
 export const writeFakeGodot = async (
   folder: string,
-  behavior: 'exit' | 'wait' | 'ignore-term',
+  behavior: 'exit' | 'wait' | 'ignore-term' | 'stderr' | 'signal',
   exitCode = 0,
 ): Promise<string> => {
   const file = join(folder, 'fake-godot')
   const body = {
     exit: `console.log('wishem-godot: hello')\nprocess.exit(${String(exitCode)})`,
     wait: `process.on('SIGTERM', () => { console.log('got SIGTERM'); process.exit(0) })\nconsole.log('ready')\nsetTimeout(() => process.exit(9), 60000)`,
+    stderr: `console.error('wishem-godot: on stderr')\nsetTimeout(() => process.exit(0), 60000)`,
+    signal: `console.log('ready')\nprocess.kill(process.pid, 'SIGKILL')`,
     'ignore-term': `process.on('SIGTERM', () => { console.log('got SIGTERM') })\nconsole.log('ready')\nsetTimeout(() => process.exit(9), 60000)`,
   }[behavior]
   await writeFile(file, `#!/usr/bin/env node\nconsole.log('args ' + JSON.stringify(process.argv.slice(2)))\n${body}\n`)

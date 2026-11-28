@@ -21,7 +21,10 @@ describe('the base workbench model', () => {
     expect(type.fields[0]).toMatchObject({ label: 'title', type: 'string' })
 
     expect(result.model.entities).toHaveLength(1)
-    expect(Object.keys(result.model.entities[0].components)).toEqual([type.id])
+    expect(result.model.entities[0].enabled).toBe(true)
+    expect(result.model.entities[0].components.map((component) => component.type)).toEqual([type.id])
+    expect(result.model.entities[0].components[0].id).toBe('c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05')
+    expect(result.model.entities[0].components[0].enabled).toBe(true)
   })
 
   it('gives the app bar the title Wishem', async () => {
@@ -33,6 +36,6 @@ describe('the base workbench model', () => {
 
     const type = result.model.definitions[0]
     const title = type.fields[0]
-    expect(result.model.entities[0].components[type.id]).toEqual({ [title.id]: 'Wishem' })
+    expect(result.model.entities[0].components[0].fields).toEqual({ [title.id]: 'Wishem' })
   })
 })

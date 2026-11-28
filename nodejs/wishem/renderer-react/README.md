@@ -8,10 +8,11 @@ The package is private. React is a peer dependency. The package uses `@thrashpla
 
 ## What the package does
 
-- `Renderer` gets a port, a table of views, and an optional input port `input`. It reads the part `store` of the joined state, and it draws one picture for each component that has a view.
+- `Renderer` gets a port, a table of views, and an optional input port `input`. It reads the part `store` of the joined state, and it draws one picture for each enabled component that has a view. The order is the order of the entities, and for one entity the order of its components. Two components of one type in one entity get two pictures. Each picture uses the view and the prop map of the component type, and the field values of its own component.
+- `Renderer` draws nothing for a component with `enabled: false`, and nothing for each component of an entity with `enabled: false`. A held entity with `enabled: false` is drawn nowhere. A holder holds its entities also when the holder is disabled, so a disabled holder does not move its held entities to the top level.
 - `Renderer` calls only `read` and `subscribe` of `port`. It calls `submit` of `input` only when a view calls its tools. It sends no input when it draws. It attaches no subsystem. It does not close a port.
 - `Renderer` draws again only when the part `store` is a different object.
-- `Renderer` wraps each picture in an element with the attributes `data-wishem-entity` and `data-wishem-component-type`. A view does not add them.
+- `Renderer` wraps each picture in an element with the attributes `data-wishem-entity`, `data-wishem-component` (the ID of the component), and `data-wishem-component-type`. A view does not add them. The key of the element is the ID of the component.
 - `Renderer` gives each view the prop `wishem` (see "The prop wishem").
 - `Renderer` draws a held entity in the picture of its holder (see "Nested views").
 - `collectViews` builds the table of views from the sidecars and the view modules that the page loads.
@@ -60,7 +61,7 @@ A view gets one prop for each name of the prop map, in the order of the map. The
 
 ## Nested views
 
-The prop of a `reference` field is the picture of the entity that the field names: one wrapper for each component of that entity that has a view, in the order of the definitions. The view decides where it puts the picture. The prop has no value when the component omits the field. The picture draws nothing when the entity has no component with a view.
+The prop of a `reference` field is the picture of the entity that the field names: one wrapper for each enabled component of that entity that has a view, in the order of its components. The picture of an entity with `enabled: false` draws nothing. The view decides where it puts the picture. The prop has no value when the component omits the field. The picture draws nothing when the entity has no component with a view.
 
 The prop of a `reference-list` field is a list with one picture for each ID of the value, in the order of the value. Item `i` is the picture of the ID at index `i`. Each picture is in a fragment with the ID of its entity as key. The prop is an empty list for an empty value, and has no value when the component omits the field. An item whose entity is on the path from the top level is `null`.
 
@@ -76,7 +77,7 @@ A cycle of references draws each entity one time on its path. When a reference o
 
 Each view gets the prop `wishem` with two functions:
 
-- `wishem.setField(name, value)` sends one `store/set-field` input for the field that the prop map gives for that name, in the component of the view. The view states no ID. A name that the map does not have, a reserved name, and a name whose field the definition does not have give the outcome `invalid`, and send no input.
+- `wishem.setField(name, value)` sends one `store/set-field` input for the field that the prop map gives for that name, in the component of the view (the ID of that component). The view states no ID. A name that the map does not have, a reserved name, and a name whose field the definition does not have give the outcome `invalid`, and send no input.
 - `wishem.submit(input)` sends the input as it is.
 
 Each call gives a promise that never rejects. The promise resolves to an `InputOutcome`:
@@ -86,7 +87,7 @@ Each call gives a promise that never rejects. The promise resolves to an `InputO
 - `reason: 'unknown'`: the link ended before the result. The hub can have accepted the input or not. The renderer does not send the input again.
 - `reason: 'failed'`: the hub failed to apply the input.
 
-`wishem` is the same object while the entity, the component type, the definition, the prop map, and the input port do not change. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
+`wishem` is the same object while the component, the definition, the prop map, and the input port do not change. Two components of one type get two different objects. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
 
 ```tsx
 const AppBarView = ({ title, wishem }: Props) => (

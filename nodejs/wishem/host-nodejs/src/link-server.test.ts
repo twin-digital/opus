@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { attachLinkServer, isAllowedOrigin, respondNotFound } from './link-server.js'
 import type { LinkServer } from './link-server.js'
+import { cid, comp } from './test/components.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
@@ -55,7 +56,7 @@ describe('the server of the link', () => {
   const model = (): Model => {
     const result = validateModel({
       definitions: [{ id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] }],
-      entities: [{ id: E, components: { [CT]: { [FLD]: 'Wishem' } } }],
+      entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: 'Wishem' })] }],
     })
     if (!result.ok) {
       throw new Error('the fixture is not correct')
@@ -97,7 +98,7 @@ describe('the server of the link', () => {
   const sendTitle = (value: string) =>
     hub
       .attach({ id: `sender-${Math.random().toString(16).slice(2)}`, kind: 'input' })
-      .submit(inputs.setField({ entity: E, componentType: CT, field: FLD, value }))
+      .submit(inputs.setField({ component: cid(E, CT), field: FLD, value }))
 
   beforeEach(async () => {
     sockets = []
@@ -161,7 +162,7 @@ describe('the server of the link', () => {
       await one.closed
       await sendTitle('After close')
       await eventually(() => events.some(({ type }) => type === 'applied'))
-      expect((two.ports['page-b'].read().store as Model).entities[0].components[CT][FLD]).toBe('After close')
+      expect((two.ports['page-b'].read().store as Model).entities[0].components[0].fields[FLD]).toBe('After close')
     })
   })
 

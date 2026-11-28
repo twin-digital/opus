@@ -199,7 +199,7 @@ Each component of the workbench SHALL be in the components section of the style 
 #### Scenario: The states of the components of the product panel
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Entity list", "Entity list, selected", "Entity list, empty", "Field row, string", "Field row, number", "Field row, boolean", "Field row, reference", "Field row, reference list", "Field row, reference list, empty", "Field row, reference list, saving", "Field row, reference list, not saved", "Field row, reference list, disabled", "Field row, no value", "Field row, saving", "Field row, not saved", "Field row, disabled", "Inspector, nothing selected", "Inspector, an entity", and "Product panel"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Entity list", "Entity list, selected", "Entity list, empty", "Field row, string", "Field row, number", "Field row, boolean", "Field row, reference", "Field row, reference list", "Field row, reference list, empty", "Field row, reference list, saving", "Field row, reference list, not saved", "Field row, reference list, disabled", "Field row, no value", "Field row, saving", "Field row, not saved", "Field row, disabled", "Inspector, nothing selected", "Inspector, an entity", "Entity list, disabled entity", "Inspector, two components of one type", "Inspector, disabled component", "Inspector, flag saving", "Inspector, flag not saved", and "Product panel"
 
 ### Requirement: The style guide is not in the workbench page
 
@@ -732,7 +732,7 @@ While a rename waits for its outcome, the field SHALL be read-only, SHALL have `
 
 ### Requirement: The entity list
 
-The entity list SHALL show one button for each entity that it gets, with the name in UI text in `fg` and the short ID as a mono label in `fg-muted`. The selected item SHALL have `aria-current="true"`, a bar in `accent` at its start edge, and its name in `accent-text`. A list with no entity SHALL show the zero state with the label `Entities` and the text `No entities yet.`.
+The entity list SHALL show one button for each entity that it gets, with the name in UI text in `fg` and the short ID as a mono label in `fg-muted`. The selected item SHALL have `aria-current="true"`, a bar in `accent` at its start edge, and its name in `accent-text`. An item of a disabled entity SHALL show the neutral badge `Disabled` after its name. A list with no entity SHALL show the zero state with the label `Entities` and the text `No entities yet.`.
 
 #### Scenario: The selected item
 
@@ -743,6 +743,11 @@ The entity list SHALL show one button for each entity that it gets, with the nam
 
 - **WHEN** the focus is on an item, and the person presses Enter or Space
 - **THEN** the list calls its select function one time with the ID of that entity, and the focus stays on the item
+
+#### Scenario: A disabled entity
+
+- **WHEN** the entity list gets an item of a disabled entity
+- **THEN** the button shows the name, the badge `Disabled` in the neutral variant, and the short ID, and the accessible name of the button holds the name and `Disabled`
 
 ### Requirement: The field row
 
@@ -789,12 +794,12 @@ While a change of a field row waits for its outcome, the control SHALL be read-o
 
 ### Requirement: The inspector
 
-The inspector SHALL show the name of the entity as a heading, the full ID as a mono label in `fg-muted`, and one group for each component, with the label of the component type as the legend of the group and one field row for each field. With no entity, it SHALL show the zero state with the label `Inspector` and the text `Select an entity to change it.`.
+The inspector SHALL show the name of the entity as a heading, the full ID as a mono label in `fg-muted`, and one group for each component, with the label of the component type and the short ID of the component as the legend of the group and one field row for each field. With no entity, it SHALL show the zero state with the label `Inspector` and the text `Select an entity to change it.`.
 
 #### Scenario: The groups of the sample entity
 
 - **WHEN** the inspector gets the sample entity
-- **THEN** it shows the heading `Color, Counter`, the groups `Color` and `Counter` in this order, and one field row in each group
+- **THEN** it shows the heading `Counter, Color`, the checkbox `Enabled` of the entity, the groups `Counter` and `Color` in this order, each with the short ID of its component and its checkbox `Enabled`, and one field row in each group
 
 ### Requirement: The product panel
 
@@ -902,3 +907,17 @@ The list control SHALL show each item as UI text with the short ID as a mono lab
 
 - **WHEN** the list control gets no change function
 - **THEN** each button and the select are disabled, and the row shows the items
+
+### Requirement: The checkboxes Enabled of the inspector
+
+The inspector SHALL show the catalog checkbox `Enabled` of the entity below its ID, and the catalog checkbox `Enabled` of each component below the legend of its group. The short ID in a legend SHALL be a mono label in `fg-muted`. A disabled component SHALL NOT dim its field rows.
+
+#### Scenario: A disabled component
+
+- **WHEN** the inspector gets an entity whose `Color` component has `enabled: false`
+- **THEN** the checkbox `Enabled` of the `Color` group is off, the field rows of the group stay active, and the checkbox of the entity is on
+
+#### Scenario: A flag that is not saved
+
+- **WHEN** the change function of a checkbox `Enabled` gives a rejection with the reason text `The workbench does not run. Start it, and try again.`
+- **THEN** the line below the checkbox shows `The change is not saved. The workbench does not run. Start it, and try again.` in `danger-text`, in an element with the role `alert`
