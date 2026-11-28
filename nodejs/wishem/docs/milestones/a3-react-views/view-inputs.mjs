@@ -50,7 +50,7 @@ const AppBar = ({ title, wishem }) => {
   )
 }
 const views = collectViews(
-  { './AppBar.view.json': { default: { kind: 'react', componentType: CT } } },
+  { './AppBar.view.json': { default: { kind: 'react', componentType: CT, props: { title: FLD } } } },
   { './AppBar.tsx': { default: AppBar } },
 )
 
