@@ -74,13 +74,31 @@ func test_record_with_no_shots_folder_shows_the_picture_and_writes_no_file() -> 
 	var rig := Rig.new()
 	var image := Image.create(4, 4, false, Image.FORMAT_RGB8)
 	image.fill(Color.html("#1d4ed8"))
-	var folder := "user://test_main_no_shots"
-	DirAccess.make_dir_recursive_absolute(folder)
+	var before := rig.lines.size()
 	rig.main.record(image, 1, 7, "")
+	assert_equal(rig.lines.size(), before + 1, "one line, and no write attempt")
 	assert_equal(rig.lines.back(), "wishem-godot: picture 1 seq 7 color #1d4ed8")
-	assert_equal(DirAccess.get_files_at(folder).size(), 0, "no file")
-	assert_true(not DirAccess.dir_exists_absolute("user://shots"), "no default folder")
-	DirAccess.remove_absolute(folder)
+	rig.finish()
+
+
+func test_record_gives_the_color_of_the_center_pixel() -> void:
+	var rig := Rig.new()
+	var image := Image.create(4, 6, false, Image.FORMAT_RGB8)
+	image.fill(Color.html("#ff0000"))
+	image.set_pixel(2, 3, Color.html("#00ff00"))
+	rig.main.record(image, 1, 0, "")
+	assert_equal(rig.lines.back(), "wishem-godot: picture 1 seq 0 color #00ff00")
+	rig.finish()
+
+
+func test_record_says_when_it_cannot_write_the_file() -> void:
+	var rig := Rig.new()
+	var image := Image.create(4, 4, false, Image.FORMAT_RGB8)
+	var folder := "user://test_main_missing_folder"
+	var before := rig.lines.size()
+	rig.main.record(image, 1, 0, folder)
+	assert_equal(rig.lines.size(), before + 1, "only the error line")
+	assert_equal(rig.lines.back(), "wishem-godot: cannot write %s/0001.png" % folder)
 	rig.finish()
 
 
@@ -93,6 +111,8 @@ func test_record_with_a_shots_folder_writes_the_file_and_the_shot_line() -> void
 	rig.main.record(image, 2, 3, folder)
 	assert_equal(rig.lines.back(), "wishem-godot: shot 2 seq 3 color #b91c1c file %s/0002.png" % folder)
 	assert_true(FileAccess.file_exists(folder + "/0002.png"), "the file")
+	var header := FileAccess.get_file_as_bytes(folder + "/0002.png").slice(1, 4).get_string_from_ascii()
+	assert_equal(header, "PNG", "a PNG file")
 	DirAccess.remove_absolute(folder + "/0002.png")
 	DirAccess.remove_absolute(folder)
 	rig.finish()
