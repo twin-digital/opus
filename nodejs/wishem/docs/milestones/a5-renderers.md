@@ -273,6 +273,8 @@ The pages and the Godot application stay connected and keep their pictures. The 
 
 ## 11. A field with an empty name
 
+> The prop map of the sidecar (#842) now gives the names of the props, not the labels. This section describes the names from labels and their warnings before that change. See `wishem/renderer-html/views` for the current rules.
+
 A field with a label that gives an empty name (for example `???`) gives no prop to a view. The React page and the PixiJS page write one warning in the console of the browser. The Godot application gives no prop and writes no warning (see "What the milestone did not build").
 
 1. Stop the construct (terminal 1: Ctrl+C). Keep the pages and the Godot application running.

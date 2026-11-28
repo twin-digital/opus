@@ -25,7 +25,11 @@ it('runs the example of the README', async () => {
   const port = hub.attach({ id: 'screen', kind: 'output' })
   const input = hub.attach({ id: 'screen-input', kind: 'input' })
   const views = collectViews(
-    { './views/AppBar.view.json': { default: { kind: 'react', componentType: CT_APP_BAR } } },
+    {
+      './views/AppBar.view.json': {
+        default: { kind: 'react', componentType: CT_APP_BAR, props: { title: FLD_TITLE } },
+      },
+    },
     {
       './views/AppBar.tsx': {
         default: ({ title, wishem }: ViewProps) => (

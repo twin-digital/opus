@@ -585,6 +585,8 @@ Result: terminal 3 prints `applied #4 store/replace-model from files`. The page 
 
 ## 8. The warnings for bad field names
 
+> The prop map of the sidecar (#842) now gives the names of the props, not the labels. This section describes the names from labels and their warnings before that change. See `wishem/renderer-html/views` for the current rules.
+
 A view gets one prop for each field. The name of the prop comes from the label: the words are cut at each run of characters that are not ASCII letters or digits. The first word starts in lower case, and each other word starts in upper case. These labels give a problem: an empty name (`???`), a reserved name (`wishem` and `key`), a name that starts with a digit, and the same name as another field. A field with an empty name or a reserved name gives no prop. The renderer writes a warning to the console of the browser for an empty name, a reserved name, and the same name. The generator writes an error, and it keeps the old generated file.
 
 ### 8.1 In a program

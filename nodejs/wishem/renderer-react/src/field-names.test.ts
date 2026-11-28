@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
-import { fieldName, propNames } from './field-names.js'
+import { fieldName, mappedProps, newPropMap, propNames } from './field-names.js'
 
 const definition = (...labels: string[]): ComponentTypeDefinition => ({
   id: 'ct_00000000-0000-4000-8000-000000000001',
@@ -113,5 +113,90 @@ describe('propNames', () => {
   it('has no relative import', () => {
     const source = readFileSync(join(import.meta.dirname, 'field-names.ts'), 'utf8')
     expect(source).not.toMatch(/(?:from|import)\s*['"]\.{1,2}\//)
+  })
+})
+
+describe('newPropMap', () => {
+  it('gives the names of the labels, in the order of the fields', () => {
+    const result = newPropMap(definition('Zeta', 'alpha', 'Mid value'))
+
+    expect(result.props).toEqual({ zeta: 'fld_0', alpha: 'fld_1', midValue: 'fld_2' })
+    expect(Object.keys(result.props)).toEqual(['zeta', 'alpha', 'midValue'])
+    expect(result.problems).toEqual([])
+  })
+
+  it('gives an empty map and no problem for a definition with no field', () => {
+    expect(newPropMap(definition())).toEqual({ props: {}, problems: [] })
+  })
+
+  it('gives the problem empty-name', () => {
+    expect(newPropMap(definition('title', '???')).problems).toEqual([{ kind: 'empty-name', field: 'fld_1' }])
+  })
+
+  it('gives the problem name-starts-with-digit', () => {
+    expect(newPropMap(definition('2nd line')).problems).toEqual([
+      { kind: 'name-starts-with-digit', field: 'fld_0', name: '2ndLine' },
+    ])
+  })
+
+  it('gives the problem reserved-name', () => {
+    expect(newPropMap(definition('title', 'Key')).problems).toEqual([
+      { kind: 'reserved-name', field: 'fld_1', name: 'key' },
+    ])
+  })
+
+  it('gives the problem same-name, and maps the name to the first field', () => {
+    const result = newPropMap(definition('Max health', 'max-health'))
+
+    expect(result.problems).toEqual([{ kind: 'same-name', name: 'maxHealth', fields: ['fld_0', 'fld_1'] }])
+    expect(result.props).toEqual({ maxHealth: 'fld_0' })
+  })
+})
+
+describe('mappedProps', () => {
+  it('gives the entries in the order of the map, not of the definition', () => {
+    const result = mappedProps({ second: 'fld_1', first: 'fld_0' }, definition('One', 'Two'))
+
+    expect(result.props.map(({ name, field }) => [name, field.id])).toEqual([
+      ['second', 'fld_1'],
+      ['first', 'fld_0'],
+    ])
+    expect(result.problems).toEqual([])
+  })
+
+  it('does not use the label of a field', () => {
+    const result = mappedProps({ title: 'fld_0' }, definition('Heading'))
+
+    expect(result.props.map(({ name }) => name)).toEqual(['title'])
+  })
+
+  it('gives field-not-defined and no entry for a field that the definition does not have', () => {
+    const result = mappedProps({ title: 'fld_0', subtitle: 'fld_9' }, definition('Title'))
+
+    expect(result.props.map(({ name }) => name)).toEqual(['title'])
+    expect(result.problems).toEqual([{ kind: 'field-not-defined', name: 'subtitle', field: 'fld_9' }])
+  })
+
+  it('gives reserved-name and no entry for wishem and key', () => {
+    const result = mappedProps({ wishem: 'fld_0', key: 'fld_0', title: 'fld_0' }, definition('Title'))
+
+    expect(result.props.map(({ name }) => name)).toEqual(['title'])
+    expect(result.problems).toEqual([
+      { kind: 'reserved-name', name: 'wishem' },
+      { kind: 'reserved-name', name: 'key' },
+    ])
+  })
+
+  it('gives two entries for two names of one field', () => {
+    const result = mappedProps({ title: 'fld_0', heading: 'fld_0' }, definition('Title'))
+
+    expect(result.props.map(({ name, field }) => [name, field.id])).toEqual([
+      ['title', 'fld_0'],
+      ['heading', 'fld_0'],
+    ])
+  })
+
+  it('gives no entry and no problem for an empty map', () => {
+    expect(mappedProps({}, definition('Title'))).toEqual({ props: [], problems: [] })
   })
 })

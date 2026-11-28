@@ -11,9 +11,16 @@ const A = 'e_aaaaaaaa-0000-4000-8000-000000000021'
 const B = 'e_aaaaaaaa-0000-4000-8000-000000000022'
 const C = 'e_aaaaaaaa-0000-4000-8000-000000000023'
 
-const entry = (sidecar: string, componentType: string): CollectedView => ({ sidecar, componentType, view: () => null })
+const entry = (sidecar: string, componentType: string, props: Record<string, string> = {}): CollectedView => ({
+  sidecar,
+  componentType,
+  props,
+  view: () => null,
+})
 const views = (...items: CollectedView[]): ViewTable => new Map(items.map((item) => [item.componentType, item]))
-const withView = views(entry('List.view.json', CT_LIST))
+const withView = views(
+  entry('List.view.json', CT_LIST, { first: FLD_FIRST, cards: 'fld_aaaaaaaa-0000-4000-8000-000000000031' }),
+)
 
 /** Each entity has a `List` component that names the entity given for it, or no field. */
 const model = (refs: Record<string, string | undefined>): Model => ({
@@ -28,6 +35,42 @@ const model = (refs: Record<string, string | undefined>): Model => ({
 })
 
 describe('findHolds', () => {
+  describe('the prop map', () => {
+    it('holds the entity of a field that the map names under a name that is not its label', () => {
+      const named = views(entry('List.view.json', CT_LIST, { child: FLD_FIRST }))
+
+      expect([...findHolds(named, model({ [A]: B, [B]: undefined })).held]).toEqual([B])
+    })
+
+    it('holds nothing for a reference field that the map does not name', () => {
+      const unnamed = views(entry('List.view.json', CT_LIST, {}))
+
+      expect([...findHolds(unnamed, model({ [A]: B, [B]: undefined })).held]).toEqual([])
+    })
+
+    it('holds nothing for a name whose field the definition does not have', () => {
+      const ghost = views(entry('List.view.json', CT_LIST, { child: 'fld_aaaaaaaa-0000-4000-8000-0000000000ff' }))
+
+      expect([...findHolds(ghost, model({ [A]: B, [B]: undefined })).held]).toEqual([])
+    })
+
+    it('gives one cycle for two names of one field', () => {
+      const twice = views(entry('List.view.json', CT_LIST, { first: FLD_FIRST, again: FLD_FIRST }))
+
+      expect(findHolds(twice, model({ [A]: A })).cycles).toHaveLength(1)
+    })
+
+    it('keeps the holds after a new label', () => {
+      const named = views(entry('List.view.json', CT_LIST, { first: FLD_FIRST }))
+      const relabeled: Model = {
+        ...model({ [A]: B, [B]: undefined }),
+        definitions: [{ id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: '???', type: 'reference' }] }],
+      }
+
+      expect([...findHolds(named, relabeled).held]).toEqual([B])
+    })
+  })
+
   it('holds the entity that a reference of a component with a view names', () => {
     const { held, cycles } = findHolds(withView, model({ [A]: B, [B]: undefined }))
     expect([...held]).toEqual([B])

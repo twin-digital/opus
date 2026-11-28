@@ -43,7 +43,7 @@ func _store(entities: Array, definitions: Array = [_definition()]) -> Dictionary
 
 
 func _table(view: Object, type: String = CT) -> Dictionary:
-	return {type: {"sidecar": "X.view.json", "view": view}}
+	return {type: {"sidecar": "X.view.json", "view": view, "props": {"color": COLOR}}}
 
 
 func _host() -> Node:
@@ -79,7 +79,7 @@ func test_a_reference_list_prop_is_the_array_of_ids_and_the_entities_draw_at_the
 	var deck := {"id": "deck", "label": "Deck", "fields": [{"id": "fld_cards", "label": "Cards", "type": "reference-list"}]}
 	var table := _table(view)
 	var deck_view := RectView.new()
-	table["ct_deck"] = {"sidecar": "Deck.view.json", "view": deck_view}
+	table["ct_deck"] = {"sidecar": "Deck.view.json", "view": deck_view, "props": {"cards": "fld_cards"}}
 	deck["id"] = "ct_deck"
 	var entities := [
 		_entity("goat", {CT: {COLOR: "#111111"}}),
@@ -316,44 +316,82 @@ func test_the_viewport_size_comes_from_the_callable_at_each_update() -> void:
 	host.free()
 
 
-func _warning_line(field: String) -> String:
-	return "wishem: the sidecar Box.view.json: the label of the field %s of the component type %s gives an empty name. The view does not get the field." % [field, CT]
+func _warning_line(name: String, field: String) -> String:
+	return "wishem: the sidecar Box.view.json: the prop \"%s\" names the field %s, which the component type %s does not have. The prop has no value." % [name, field, CT]
 
 
-func _two_field_definition() -> Dictionary:
-	return {"id": CT, "label": "Thing", "fields": [{"id": COLOR, "label": "Color", "type": "string"}, {"id": "fld_bad", "label": "???", "type": "string"}]}
-
-
-func _box_table(view: Object) -> Dictionary:
+func _box_table(view: Object, props: Dictionary = {"color": COLOR}) -> Dictionary:
 	var table: Dictionary = Views.collect_from("res://tests/views/ok", ["Box.view.json"])["views"]
 	table[CT]["view"] = view
+	table[CT]["props"] = props
 	return table
 
 
-func test_warns_for_a_label_with_an_empty_name_and_draws() -> void:
+func test_warns_for_a_name_whose_field_does_not_exist_and_draws() -> void:
 	var host := _host()
 	var view := RectView.new()
-	var entity := _entity("e1", {CT: {COLOR: "#111111", "fld_bad": "x"}})
-	var port := FakePort.new({"store": _store([entity], [_two_field_definition()])})
-	var renderer := Renderer.new(port, _box_table(view), host, _size)
-	var line := _warning_line("fld_bad")
+	var map := {"color": COLOR, "gone": "fld_gone"}
+	var port := FakePort.new({"store": _store([_entity("e1", {CT: {COLOR: "#111111"}})])})
+	var renderer := Renderer.new(port, _box_table(view, map), host, _size)
+	var line := _warning_line("gone", "fld_gone")
 	assert_equal(renderer.warnings, [line])
 	assert_equal(view.updates[0]["props"], {"color": "#111111"})
-	port.apply(_store([_entity("e1", {CT: {COLOR: "#222222", "fld_bad": "x"}})], [_two_field_definition()]))
-	assert_equal(renderer.warnings, [line], "a changed value writes no line")
 	port.apply(_store([_entity("e1", {CT: {COLOR: "#222222"}})]))
+	assert_equal(renderer.warnings, [line], "a changed value writes no line")
+	var three_fields := {"id": CT, "label": "Thing", "fields": [{"id": COLOR, "label": "Color", "type": "string"}, {"id": "fld_gone", "label": "Gone", "type": "string"}]}
+	port.apply(_store([_entity("e1", {CT: {COLOR: "#222222"}})], [three_fields]))
 	assert_equal(renderer.warnings, [line], "a definition with no problem writes no line")
-	port.apply(_store([_entity("e1", {CT: {COLOR: "#222222"}})], [_two_field_definition()]))
+	port.apply(_store([_entity("e1", {CT: {COLOR: "#222222"}})]))
 	assert_equal(renderer.warnings, [line, line], "the problem again writes the line again")
 	renderer.stop()
 	host.free()
 
 
+func test_warns_sorted_by_name_and_a_new_renderer_writes_the_lines_again() -> void:
+	var host := _host()
+	var map := {"color": COLOR, "zeta": "fld_z", "alpha": "fld_a"}
+	var store := _store([_entity("e1", {CT: {COLOR: "#111111"}})])
+	var first := Renderer.new(FakePort.new({"store": store}), _box_table(RectView.new(), map), host, _size)
+	var lines := [_warning_line("alpha", "fld_a"), _warning_line("zeta", "fld_z")]
+	assert_equal(first.warnings, lines)
+	first.stop()
+	var second := Renderer.new(FakePort.new({"store": store}), _box_table(RectView.new(), map), host, _size)
+	assert_equal(second.warnings, lines)
+	second.stop()
+	host.free()
+
+
 func test_warns_for_a_component_type_with_no_component() -> void:
 	var host := _host()
-	var port := FakePort.new({"store": _store([], [_two_field_definition()])})
-	var renderer := Renderer.new(port, _box_table(RectView.new()), host, _size)
-	assert_equal(renderer.warnings, [_warning_line("fld_bad")])
+	var port := FakePort.new({"store": _store([], [_definition()])})
+	var renderer := Renderer.new(port, _box_table(RectView.new(), {"gone": "fld_gone"}), host, _size)
+	assert_equal(renderer.warnings, [_warning_line("gone", "fld_gone")])
+	renderer.stop()
+	host.free()
+
+
+func test_a_new_label_keeps_the_prop_and_writes_no_warning() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var port := FakePort.new({"store": _store([_entity("e1", {CT: {COLOR: "#111111"}})])})
+	var renderer := Renderer.new(port, _table(view), host, _size)
+	for label in ["???", "2nd line", "Hue"]:
+		var definition := {"id": CT, "label": "Thing", "fields": [{"id": COLOR, "label": label, "type": "string"}]}
+		port.apply(_store([_entity("e1", {CT: {COLOR: "#111111"}})], [definition]))
+		assert_equal(view.updates.back()["props"], {"color": "#111111"}, label)
+	assert_equal(renderer.warnings, [])
+	renderer.stop()
+	host.free()
+
+
+func test_a_field_that_the_map_does_not_name_gives_no_prop() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var definition := {"id": CT, "label": "Thing", "fields": [{"id": COLOR, "label": "Color", "type": "string"}, {"id": "fld_other", "label": "Other", "type": "string"}]}
+	var port := FakePort.new({"store": _store([_entity("e1", {CT: {COLOR: "#111111", "fld_other": "x"}})], [definition])})
+	var renderer := Renderer.new(port, _table(view), host, _size)
+	assert_equal(view.updates[0]["props"], {"color": "#111111"})
+	assert_equal(renderer.warnings, [])
 	renderer.stop()
 	host.free()
 
@@ -380,23 +418,5 @@ func test_warns_for_a_sidecar_with_no_definition_and_draws_the_other_views() -> 
 	port.apply(_store([_entity("e1", {OTHER: {COLOR: "b"}, CT: {COLOR: "c"}})], [_definition(OTHER), _definition(CT, "Color")]))
 	assert_equal(renderer.warnings, [line], "a new definition writes no line")
 	assert_equal(_children(host).size(), 2)
-	renderer.stop()
-	host.free()
-
-
-func test_warns_for_two_labels_with_one_name_and_keeps_the_first_value() -> void:
-	var host := _host()
-	var view := RectView.new()
-	var definition := {"id": CT, "label": "Thing", "fields": [{"id": COLOR, "label": "Color", "type": "string"}, {"id": "fld_dup", "label": "color", "type": "string"}]}
-	var port := FakePort.new({"store": _store([_entity("e1", {CT: {COLOR: "#111111", "fld_dup": "#999999"}})], [definition])})
-	var renderer := Renderer.new(port, _box_table(view), host, _size)
-	var line := "wishem: the sidecar Box.view.json: the fields %s and fld_dup of the component type %s give the same name \"color\". The prop has the value of the first field." % [COLOR, CT]
-	assert_equal(renderer.warnings, [line])
-	assert_equal(view.updates[0]["props"], {"color": "#111111"})
-	port.apply(_store([_entity("e1", {CT: {COLOR: "#222222", "fld_dup": "#999999"}})], [definition]))
-	assert_equal(view.updates[1]["props"], {"color": "#222222"})
-	assert_equal(renderer.warnings, [line], "a changed value writes no line")
-	port.apply(_store([_entity("e1", {CT: {COLOR: "#222222"}})], [_definition(CT, "Color")]))
-	assert_equal(renderer.warnings, [line], "a definition with no problem writes no line")
 	renderer.stop()
 	host.free()

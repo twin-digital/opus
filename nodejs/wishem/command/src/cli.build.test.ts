@@ -27,8 +27,12 @@ describe('wishem build (the real command)', () => {
   let root: string
   const groups: number[] = []
 
-  const run = async (args: string[], limitMs = RUN_MS): Promise<Result> => {
-    const child = spawn(process.execPath, [cli, ...args], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  const run = async (args: string[], limitMs = RUN_MS, cwd?: string): Promise<Result> => {
+    const child = spawn(process.execPath, [cli, ...args], {
+      cwd,
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
     if (child.pid !== undefined) {
       groups.push(child.pid)
     }
@@ -185,6 +189,162 @@ describe('wishem build (the real command)', () => {
 
       expect(result.code).toBe(1)
       expect(result.stderr[0]).toMatch(/^wishem: the product code \.\/missing\.js cannot be loaded: /)
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it(
+    'takes the name from --name before the name of --out',
+    async () => {
+      const out = path.join(root, 'game')
+
+      const result = await run(
+        ['build', '--product', MODEL, '--product-views', VIEWS, '--name', 'custom', '--out', out],
+        RUN_MS,
+      )
+
+      expect(result.code).toBe(0)
+      expect(JSON.parse(await readFile(path.join(out, 'product.json'), 'utf8'))).toMatchObject({ name: 'custom' })
+    },
+    RUN_MS + 10_000,
+  )
+
+  it(
+    'prints the absolute path of each folder that is given as a relative path',
+    async () => {
+      const relative = (folder: string) => path.relative(root, folder)
+
+      const result = await run(
+        ['build', '--product', relative(MODEL), '--product-views', relative(VIEWS), '--out', 'built'],
+        RUN_MS,
+        root,
+      )
+
+      expect(result.stderr).toEqual([])
+      expect(result.stdout.slice(0, 2)).toEqual([`wishem: product ${MODEL}`, `wishem: views ${VIEWS}`])
+      expect(result.stdout.slice(-2)).toEqual([
+        `wishem: build at ${path.join(root, 'built')}`,
+        `wishem: archive at ${path.join(root, 'built')}.tar.gz`,
+      ])
+      expect(result.code).toBe(0)
+    },
+    RUN_MS + 10_000,
+  )
+
+  it(
+    'accepts --godot-views with no --product-views and prints its absolute path',
+    async () => {
+      const result = await run(['build', '--product', MODEL, '--godot-views', './gv', '--out', 'built'], QUICK_MS, root)
+
+      expect(result.code).toBe(1)
+      expect(result.stdout).toEqual([`wishem: product ${MODEL}`, `wishem: Godot views ${path.join(root, 'gv')}`])
+      expect(result.stderr).toEqual([`wishem: the folder ${path.join(root, 'gv')} does not exist`])
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it(
+    'prints each line of a build error and exits with 1',
+    async () => {
+      const empty = path.join(root, 'empty')
+      await mkdir(empty)
+
+      const result = await run(
+        ['build', '--product', empty, '--product-views', VIEWS, '--out', path.join(root, 'x')],
+        QUICK_MS,
+      )
+
+      expect(result.code).toBe(1)
+      expect(result.stderr).toEqual([
+        'wishem: problem in state.json: the file does not exist',
+        'wishem: the model is not correct, so nothing was built',
+      ])
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it(
+    'exits with 1 and names the product code that no package provides',
+    async () => {
+      const result = await run(
+        [
+          'build',
+          '--product',
+          MODEL,
+          '--product-views',
+          VIEWS,
+          '--product-code',
+          '@nope/nothing',
+          '--out',
+          path.join(root, 'x'),
+        ],
+        QUICK_MS,
+      )
+
+      expect(result.code).toBe(1)
+      expect(result.stdout).toEqual([`wishem: product ${MODEL}`, 'wishem: product code @nope/nothing'])
+      expect(result.stderr).toHaveLength(1)
+      expect(result.stderr[0]).toMatch(/^wishem: the product code @nope\/nothing cannot be loaded: /)
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it(
+    'exits with 2 and the usage for a second positional argument',
+    async () => {
+      const result = await run(
+        ['build', 'extra', '--product', MODEL, '--product-views', VIEWS, '--out', root],
+        QUICK_MS,
+      )
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual([START, BUILD])
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it.each([
+    ['--out', ['--product', MODEL, '--product-views', VIEWS]],
+    ['--product', ['--product-views', VIEWS, '--out', '/nowhere/x']],
+  ])(
+    'prints the line and the usage and exits with 2 when %s is absent',
+    async (_name, args) => {
+      const result = await run(['build', ...args], QUICK_MS)
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual(['wishem: a build needs --product and --out', START, BUILD])
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it.each(['--product', '--out', '--product-code', '--product-views', '--godot-views', '--name'])(
+    'prints the usage and exits with 2 for an empty value of %s',
+    async (option) => {
+      const args = new Map([
+        ['--product', MODEL],
+        ['--product-views', VIEWS],
+        ['--out', path.join(root, 'x')],
+      ])
+      args.set(option, '')
+
+      const result = await run(['build', ...[...args].flat()], QUICK_MS)
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual([START, BUILD])
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it.each(['abc', '', '0', '-5', '1.5', '1e3', '0x10', ' 5', '9007199254740993'])(
+    'prints the line and the usage and exits with 2 for --step-ms "%s"',
+    async (value) => {
+      const result = await run(
+        ['build', '--product', MODEL, '--product-views', VIEWS, '--out', path.join(root, 'x'), `--step-ms=${value}`],
+        QUICK_MS,
+      )
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual([`wishem: --step-ms must be a number above 0, not "${value}"`, START, BUILD])
     },
     QUICK_MS + 5_000,
   )

@@ -76,7 +76,7 @@ The page server runs with `server.ws: false`. The Vite client does not open its 
 ## Add a PixiJS view
 
 1. Add `src/views/<Name>.ts` with a default export of `{ create, update }`. See `src/views/ClearColor.ts`.
-2. Add the sidecar `src/views/<Name>.view.json`: `{ "kind": "pixi", "componentType": "<ID of the component type>" }`.
+2. Add the sidecar `src/views/<Name>.view.json`: `{ "kind": "pixi", "componentType": "<ID of the component type>", "props": { "<name>": "<ID of a field>" } }`. To write the prop map, run the `generate` command of `@thrashplay/wishem-workbench-app` (see the README of `@thrashplay/wishem-renderer-pixi`).
 3. Add a test in `src/views/<Name>.test.ts`.
 
 `src/views.ts` collects each view of the folder. The README of `@thrashplay/wishem-renderer-pixi` describes the contract of a view.

@@ -122,7 +122,7 @@ A value of the field `color` of the component type `Color` SHALL be a color when
 
 ### Requirement: The three renderers draw one fallback color
 
-For no value of the field `color`, and for a value that is not a color, the `ClearColor` view of the React page, of the PixiJS page, and of the Godot application SHALL fill the full viewport with the fallback color `#ff00ff`. A field whose label gives an empty name gives no prop, so the view SHALL draw the fallback color for it too. No view SHALL be hidden, and no error SHALL occur.
+For no value of the field `color`, and for a value that is not a color, the `ClearColor` view of the React page, of the PixiJS page, and of the Godot application SHALL fill the full viewport with the fallback color `#ff00ff`. The prop map of each sidecar gives the name of the prop, so a new label of the field `color` SHALL NOT change the picture. No view SHALL be hidden, and no error SHALL occur.
 
 #### Scenario: No value
 
@@ -136,8 +136,8 @@ For no value of the field `color`, and for a value that is not a color, the `Cle
 
 #### Scenario: A label that gives an empty name
 
-- **WHEN** the label of the field `color` is `???`
-- **THEN** no view gets the prop `color`, and each pixel of the picture of each of the three renderers is `#ff00ff`
+- **WHEN** the label of the field `color` is `???`, and the color of the sample entity is `#1d4ed8`
+- **THEN** each view gets the prop `color`, and each pixel of the picture of each of the three renderers is `#1d4ed8`
 
 #### Scenario: A color after a value that is not a color
 

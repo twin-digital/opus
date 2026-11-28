@@ -1,6 +1,6 @@
 import { Container } from 'pixi.js'
 import type { ComponentTypeDefinition, Entity, Id, Model } from '@thrashplay/wishem-core'
-import { propNames } from './field-names.js'
+import { mappedProps } from './sidecar.js'
 import type { DrawnComponent, PixiRenderer, RendererOptions, ViewProps } from './types.js'
 import { describeWarning, viewWarnings } from './view-warnings.js'
 
@@ -12,8 +12,12 @@ interface Drawn extends DrawnComponent {
 
 const NOT_READ = Symbol('not read')
 
-const propsOf = (definition: ComponentTypeDefinition, component: Entity['components'][string]): ViewProps =>
-  Object.fromEntries(propNames(definition).props.map(({ name, field }) => [name, component[field.id]]))
+const propsOf = (
+  map: Readonly<Record<string, Id>>,
+  definition: ComponentTypeDefinition,
+  component: Entity['components'][string],
+): ViewProps =>
+  Object.fromEntries(mappedProps(map, definition).props.map(({ name, field }) => [name, component[field.id]]))
 
 const keyOf = (entity: Id, componentType: Id): string => `${entity}:${componentType}`
 
@@ -104,7 +108,7 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
         }
         if (
           attempt(() => {
-            entry.view.update(target.display, propsOf(definition, component), viewport)
+            entry.view.update(target.display, propsOf(entry.props, definition, component), viewport)
           })
         ) {
           target.failed = false

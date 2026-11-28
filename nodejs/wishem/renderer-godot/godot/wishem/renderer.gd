@@ -112,7 +112,7 @@ func _wanted(store: Dictionary) -> Array:
 				"entity": entity["id"],
 				"componentType": type,
 				"view": _views[type]["view"],
-				"props": Views.props(definition, components[type]),
+				"props": Views.props(_views[type]["props"], definition, components[type]),
 			})
 	return items
 
