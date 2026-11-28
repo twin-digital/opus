@@ -38,7 +38,7 @@ The milestone has four later changes. #842 maps the prop names of a view in its 
 
 ## Approaches
 
-This change is a migration of a form that 17 packages read. Three ways were considered.
+This change is a migration of a form that most of the 18 Wishem packages read. Three ways were considered.
 
 1. **One change of all at once.** One task changes the form and each consumer. It is the shortest path. Its diff is too large for one implementer and one review, and a reviewer cannot reject one renderer and approve the others.
 2. **A mechanical migration first, then the behavior of each consumer (selected).** Task 1 changes the form, the store, and the data, and changes each consumer only as much as the new types force, with no change of behavior: a consumer that read `entity.components[type]` reads the first component of that type. Each later task gives one consumer its new behavior: the order of the components, one view for each component, and the flag `enabled`. Each task leaves each package green, and each renderer and the product panel has its own task and its own review.
@@ -479,6 +479,7 @@ Each package is private. The version of each is `0.0.0`. A break before `1.0.0` 
 | `@thrashplay/wishem-product-build`     | patch | Builds model folders of the new form                                                                                                              |
 | `@thrashplay/wishem-pixi-page`         | patch | Draws the sample construct of the new form                                                                                                        |
 | `@thrashplay/wishem-three-renderers`   | patch | The sample construct of the new form                                                                                                              |
+| `@thrashplay/wishem-workbench-archive` | patch | The workbench archive holds the packages and the workbench model of the new form                                                                  |
 
 The packages `hub`, `clock`, and `docs-check` change only tests and fixtures, and get no bump.
 
@@ -489,7 +490,7 @@ The changesets, one for each distinct change:
 3. `core` minor: the inputs `set-entity-enabled` and `set-component-enabled`.
 4. `core` minor: `enabledComponents`.
 5. `sample-product` minor: the exports `COUNTER_COMPONENT` and `COLOR_COMPONENT`.
-6. `sample-product`, `workbench`, `host-nodejs`, `command`, `product-build`, `pixi-page`, `three-renderers` patch: the model folders and the constructs use the new form of the model.
+6. `sample-product`, `workbench`, `host-nodejs`, `command`, `product-build`, `pixi-page`, `three-renderers`, `workbench-archive` patch: the model folders and the constructs use the new form of the model.
 7. `update` minor: a native behavior runs for each enabled component of its type.
 8. `construct-manager` minor: a change of a flag goes to each product construct as an input.
 9. `renderer-react` minor: one picture for each enabled component, in the order of the components, with the mark of the component.
@@ -502,15 +503,16 @@ The changesets, one for each distinct change:
 
 No open issue of the type `Bug` has the label `app:wishem` (checked on 2026-11-28). These open issues touch the same files or behavior:
 
-| Issue            | What this change does                                                                                                                                          |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #713             | Not done. This change removes the addition of a component by `set-field` (D6); #713 adds the inputs that add a component. The finisher adds a comment to #713. |
-| #840             | Not done. The panel shows the order; #840 adds the control.                                                                                                    |
-| #557             | Not done. The paths of the problems of a component get a new form (D17); the rule of #557 is still open.                                                       |
-| #774             | Not done. A `clearField` tool of a view then sends the ID of the component (D13). The finisher adds a comment to #774.                                         |
-| #608             | Not done. A view still gets the picture of a held entity; a disabled held entity draws nothing (D11).                                                          |
-| #759, #831       | Not done. The Godot view `ClearColor` gets one node for each enabled component.                                                                                |
-| #822, #716, #710 | Not done. The panel changes stay inside the current components.                                                                                                |
+| Issue            | What this change does                                                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #713             | Not done. This change removes the addition of a component by `set-field` (D6); #713 adds the inputs that add a component. The finisher adds a comment to #713.         |
+| #840             | Not done. The panel shows the order; #840 adds the control.                                                                                                            |
+| #557             | Not done. The paths of the problems of a component get a new form (D17); the rule of #557 is still open.                                                               |
+| #774             | Not done. A `clearField` tool of a view then sends the ID of the component (D13). The finisher adds a comment to #774.                                                 |
+| #608             | Not done. A view still gets the picture of a held entity; a disabled held entity draws nothing (D11).                                                                  |
+| #759, #831       | Not done. The Godot view `ClearColor` gets one node for each enabled component.                                                                                        |
+| #822, #716, #710 | Not done. The panel changes stay inside the current components.                                                                                                        |
+| #842             | Not on `main` (PR #861 is open). It changes the sidecars and the files of Tasks 4, 5, 6, and the guide test of `three-renderers`. Reconcile this plan after it merges. |
 
 ## The test guide
 
@@ -538,7 +540,7 @@ cp -r nodejs/wishem/sample-product/model/. "$GUIDE"
    pnpm --filter @thrashplay/wishem-workbench-app start --product "$GUIDE" --product-code @thrashplay/wishem-sample-product --product-views nodejs/wishem/sample-product/views/react
    ```
 
-   Result: the lines `wishem: product <GUIDE>`, `wishem: product code @thrashplay/wishem-sample-product`, `wishem: product views …`, `wishem: link at ws://…`, and `wishem: workbench at http://localhost:5173/`.
+   Result: the lines `wishem: product <GUIDE>`, `wishem: product code @thrashplay/wishem-sample-product`, `wishem: product views …`, `wishem: product: 2 component types, 1 entity`, `wishem: link at ws://…`, and `wishem: workbench at http://localhost:5173/`.
 
 4. Open `http://localhost:5173/` in a web browser. Result: the product panel lists one entity `Counter, Color, Color`. Select it. The inspector shows the checkbox `Enabled` (on), the group `Counter C_3B9F1D2E` with `count` `0`, the group `Color C_8E2A5C71` with `#1d4ed8`, and the group `Color C_5E0C2F6A` with `#b91c1c`, each with its checkbox `Enabled` on.
 5. Run the product construct, then stop the time: press `Run`, then `Pause`. Note the count `N` that the stage shows. Result: the stage shows `Count N`, then a block `Color <color>`, then a block `Color <color>`, in this order: one picture for each component, in the order of the components. In the developer tools of the web browser, `[...document.querySelectorAll('[data-wishem-component]')].map((e) => e.dataset.wishemComponent).filter((id) => id !== 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05')` (all marks of the page, less the app bar of the workbench) gives the three IDs of the components in the order of `state.json`.

@@ -46,7 +46,7 @@ None.
 
 ## Impact
 
-- Packages: `core`, `update`, `sample-product`, `workbench`, `construct-manager`, `renderer-react`, `renderer-pixi`, `renderer-godot`, `workbench-app`. The tests and the fixtures of `host-nodejs`, `command`, `clock`, `hub`, `product-build`, `pixi-page`, `three-renderers`, and `docs-check` change to the new form.
+- Packages: `core`, `update`, `sample-product`, `workbench`, `construct-manager`, `renderer-react`, `renderer-pixi`, `renderer-godot`, `workbench-app`. The tests and the fixtures of `host-nodejs`, `command`, `clock`, `hub`, `product-build`, `pixi-page`, `three-renderers`, `workbench-archive`, and `docs-check` change to the new form.
 - Each model folder that a person made before this change is not correct after it. The change migrates each model folder of the repository. Wishem has no user outside the repository.
 - No package, process, or dependency between packages is added or removed.
 - #713 adds the inputs that add and remove a component. #840 adds a control that changes the order.
