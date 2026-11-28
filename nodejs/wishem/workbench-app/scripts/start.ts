@@ -1,7 +1,7 @@
 // Starts the construct of the workbench and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-code <module>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types]
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -117,25 +117,29 @@ const isProductViewFile = (path: string) =>
   path.endsWith(SIDECAR_SUFFIX) || (path.endsWith(VIEW_SUFFIX) && !path.endsWith(TEST_VIEW_SUFFIX))
 
 /** Drops the cached transforms of the files in the folder, because the watcher can miss a quick change. */
-const invalidateFolder = (server: ViteDevServer, folder: string) => {
+const invalidateFolder = (server: ViteDevServer, folders: string[]) => {
   for (const module of server.environments.client.moduleGraph.idToModuleMap.values()) {
-    if (module.file !== null && dirname(module.file) === folder) {
+    if (module.file !== null && folders.includes(dirname(module.file))) {
       server.environments.client.moduleGraph.invalidateModule(module)
     }
   }
 }
 
-/** Answers the list of the product views and reloads the page when a sidecar or a view file appears or goes. */
+/**
+ * Answers the list of the product views and reloads the page when a sidecar or a view file appears or goes.
+ * A request of the list also clears the cached transforms of the files of the views folder.
+ */
 const productViewsPlugin = (folder: string | undefined): Plugin => ({
   name: 'wishem-product-views',
   configureServer: (server) => {
+    const folders = folder === undefined ? [] : [folder, realpathSync(folder)]
     server.middlewares.use(PRODUCT_VIEWS_PATH, (request, response, next) => {
       if (request.method !== 'GET') {
         next()
         return
       }
       if (folder !== undefined) {
-        invalidateFolder(server, folder)
+        invalidateFolder(server, folders)
       }
       response.setHeader('Content-Type', 'application/json')
       response.setHeader('Cache-Control', 'no-store')
