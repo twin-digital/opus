@@ -6,7 +6,7 @@ import { createChannelPair, createHub, openLink, serveLink } from '@thrashplay/w
 import type { HubEvent, JoinedState, ModelSubsystem, Port } from '@thrashplay/wishem-hub'
 import { collectViews } from './collect-views.js'
 import { startRenderer } from './renderer.js'
-import type { PixiView, PortReader, ViewProps, ViewTable, Viewport } from './types.js'
+import type { CollectedView, PixiView, PortReader, ViewProps, ViewTable, Viewport } from './types.js'
 
 const CLEAR_COLOR = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const OTHER_TYPE = 'ct_7c1e2a9f-1b47-4d0a-9e51-6c2f7a1b0d35'
@@ -59,8 +59,8 @@ const makeView = (): TestView => ({
   }),
 })
 
-const tableOf = (view: PixiView): ViewTable =>
-  new Map([[CLEAR_COLOR, { sidecar: 'ClearColor.view.json', componentType: CLEAR_COLOR, view }]])
+const tableOf = (view: PixiView, props: Record<string, string> = { color: COLOR_FIELD }): ViewTable =>
+  new Map([[CLEAR_COLOR, { sidecar: 'ClearColor.view.json', componentType: CLEAR_COLOR, props, view }]])
 
 /** The display objects of the one renderer on the stage. */
 const objectsOf = (stage: Container, index = 0): Container[] => [...stage.children[index].children]
@@ -215,7 +215,7 @@ describe('startRenderer: drawing', () => {
     })
     const views: ViewTable = new Map([
       ...tableOf(makeView()),
-      [OTHER_TYPE, { sidecar: 'Other.view.json', componentType: OTHER_TYPE, view: other }],
+      [OTHER_TYPE, { sidecar: 'Other.view.json', componentType: OTHER_TYPE, props: {}, view: other }],
     ])
     const stage = new Container()
 
@@ -256,7 +256,7 @@ describe('startRenderer: props and viewport', () => {
     expect(view.update.mock.calls[0][1]).toEqual({ color: undefined })
   })
 
-  it('gives the value of the first field when two labels have one name', () => {
+  it('gives the value of the field of the map when two labels have one name, and no warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const model: Model = {
       definitions: [
@@ -274,14 +274,56 @@ describe('startRenderer: props and viewport', () => {
     const { screen } = makeHub(model)
     const view = makeView()
 
+    startRenderer({
+      port: screen,
+      views: tableOf(view, { color: SECOND_FIELD }),
+      stage: new Container(),
+      viewport: VIEWPORT,
+    })
+
+    expect(view.update.mock.calls[0][1]).toEqual({ color: RED })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it.each(['???', '2nd line'])('keeps the prop color after the label changes to "%s"', async (label) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { editor, screen } = makeHub(modelOf(entity(E1, BLUE)))
+    const view = makeView()
     startRenderer({ port: screen, views: tableOf(view), stage: new Container(), viewport: VIEWPORT })
 
+    await editor.submit(
+      storeInputs().replaceModel({
+        definitions: [{ id: CLEAR_COLOR, label: 'Clear color', fields: [{ id: COLOR_FIELD, label, type: 'string' }] }],
+        entities: [entity(E1, RED)],
+      }),
+    )
+
+    expect(view.update.mock.calls.at(-1)?.[1]).toEqual({ color: RED })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('gives no prop for a field that the map does not name', () => {
+    const { screen } = makeHub(modelOf(entity(E1, BLUE)))
+    const view = makeView()
+
+    startRenderer({ port: screen, views: tableOf(view, {}), stage: new Container(), viewport: VIEWPORT })
+
+    expect(view.update.mock.calls[0][1]).toEqual({})
+  })
+
+  it('gives no value for a name whose field does not exist', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { screen } = makeHub(modelOf(entity(E1, BLUE)))
+    const view = makeView()
+
+    startRenderer({
+      port: screen,
+      views: tableOf(view, { color: COLOR_FIELD, gone: 'fld_gone' }),
+      stage: new Container(),
+      viewport: VIEWPORT,
+    })
+
     expect(view.update.mock.calls[0][1]).toEqual({ color: BLUE })
-    expect(warn.mock.calls).toEqual([
-      [
-        `wishem: the sidecar ClearColor.view.json: the fields ${COLOR_FIELD} and ${SECOND_FIELD} of the component type ${CLEAR_COLOR} give the same name "color". The prop has the value of the first field.`,
-      ],
-    ])
   })
 
   it('reads the viewport at each update', async () => {
@@ -315,9 +357,15 @@ describe('startRenderer: a reference-list field', () => {
   })
 
   const deckViews = (colorView: PixiView, deckView: PixiView): ViewTable =>
-    new Map([
-      [CLEAR_COLOR, { sidecar: 'ClearColor.view.json', componentType: CLEAR_COLOR, view: colorView }],
-      [DECK_TYPE, { sidecar: 'Deck.view.json', componentType: DECK_TYPE, view: deckView }],
+    new Map<string, CollectedView>([
+      [
+        CLEAR_COLOR,
+        { sidecar: 'ClearColor.view.json', componentType: CLEAR_COLOR, props: { color: COLOR_FIELD }, view: colorView },
+      ],
+      [
+        DECK_TYPE,
+        { sidecar: 'Deck.view.json', componentType: DECK_TYPE, props: { cards: CARDS_FIELD }, view: deckView },
+      ],
     ])
 
   const start = (cards: string[]) => {
@@ -942,28 +990,18 @@ describe('startRenderer: two renderers on one stage', () => {
 })
 
 describe('startRenderer: warnings', () => {
-  const emptyNameModel = (...entities: Entity[]): Model => ({
-    definitions: [
-      {
-        id: CLEAR_COLOR,
-        label: 'Clear color',
-        fields: [
-          { id: COLOR_FIELD, label: 'Color', type: 'string' },
-          { id: SECOND_FIELD, label: '???', type: 'string' },
-        ],
-      },
-    ],
-    entities,
-  })
-  const LINE = `wishem: the sidecar ClearColor.view.json: the label of the field ${SECOND_FIELD} of the component type ${CLEAR_COLOR} gives an empty name. The view does not get the field.`
+  const GONE = 'fld_3a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c60'
+  const gone = { color: COLOR_FIELD, subtitle: GONE }
+  const lineOf = (field: string, name = 'subtitle'): string =>
+    `wishem: the sidecar ClearColor.view.json: the prop "${name}" names the field ${field}, which the component type ${CLEAR_COLOR} does not have. The prop has no value.`
+  const LINE = lineOf(GONE)
 
-  it('gives the view no prop for a field with an empty name, and warns one time', () => {
+  it('gives the view no value for a name whose field does not exist, and warns one time', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const component = { [COLOR_FIELD]: BLUE, [SECOND_FIELD]: RED }
-    const { screen } = makeHub(emptyNameModel({ id: E1, components: { [CLEAR_COLOR]: component } }))
+    const { screen } = makeHub(modelOf(entity(E1, BLUE)))
     const view = makeView()
 
-    startRenderer({ port: screen, views: tableOf(view), stage: new Container(), viewport: VIEWPORT })
+    startRenderer({ port: screen, views: tableOf(view, gone), stage: new Container(), viewport: VIEWPORT })
 
     expect(view.update.mock.calls[0][1]).toEqual({ color: BLUE })
     expect(warn.mock.calls).toEqual([[LINE]])
@@ -971,9 +1009,8 @@ describe('startRenderer: warnings', () => {
 
   it('gives no new warning after an input that changes a value and keeps the definitions', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const component = { [COLOR_FIELD]: BLUE }
-    const { editor, screen } = makeHub(emptyNameModel({ id: E1, components: { [CLEAR_COLOR]: component } }))
-    startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
+    const { editor, screen } = makeHub(modelOf(entity(E1, BLUE)))
+    startRenderer({ port: screen, views: tableOf(makeView(), gone), stage: new Container(), viewport: VIEWPORT })
 
     await editor.submit(
       storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
@@ -984,14 +1021,14 @@ describe('startRenderer: warnings', () => {
 
   it('warns for a definition that has no component and a view', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const { screen } = makeHub(emptyNameModel())
+    const { screen } = makeHub(modelOf())
 
-    startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
+    startRenderer({ port: screen, views: tableOf(makeView(), gone), stage: new Container(), viewport: VIEWPORT })
 
     expect(warn.mock.calls).toEqual([[LINE]])
   })
 
-  it('does not warn for a model with no field with an empty name', () => {
+  it('does not warn when each name of the map has a field', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { screen } = makeHub(modelOf(entity(E1, BLUE)))
 
@@ -1002,72 +1039,61 @@ describe('startRenderer: warnings', () => {
 
   it('writes the warning again for a second renderer', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const { screen } = makeHub(emptyNameModel())
+    const { screen } = makeHub(modelOf())
 
-    startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT }).stop()
-    startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
+    startRenderer({ port: screen, views: tableOf(makeView(), gone), stage: new Container(), viewport: VIEWPORT }).stop()
+    startRenderer({ port: screen, views: tableOf(makeView(), gone), stage: new Container(), viewport: VIEWPORT })
 
     expect(warn.mock.calls).toEqual([[LINE], [LINE]])
   })
 
-  it('writes the warning again after a model that has no empty name, then one that has', async () => {
+  it('writes the line again after a model with no problem, then one with the problem', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const { editor, screen } = makeHub(emptyNameModel())
-    startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
-
-    await editor.submit(storeInputs().replaceModel(modelOf()))
-    await editor.submit(storeInputs().replaceModel(emptyNameModel()))
-
-    expect(warn.mock.calls).toEqual([[LINE], [LINE]])
-  })
-
-  describe('with two fields that have an empty name', () => {
-    const THIRD_FIELD = 'fld_2a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5f'
-    const twoEmptyModel = (...ids: string[]): Model => ({
+    const withField: Model = {
       definitions: [
         {
           id: CLEAR_COLOR,
           label: 'Clear color',
           fields: [
             { id: COLOR_FIELD, label: 'Color', type: 'string' },
-            ...ids.map((id) => ({ id, label: '???', type: 'string' as const })),
+            { id: GONE, label: 'Subtitle', type: 'string' },
           ],
         },
       ],
-      entities: [entity(E1, BLUE)],
-    })
-    const lineOf = (field: string): string =>
-      `wishem: the sidecar ClearColor.view.json: the label of the field ${field} of the component type ${CLEAR_COLOR} gives an empty name. The view does not get the field.`
+      entities: [],
+    }
+    const { editor, screen } = makeHub(modelOf())
+    startRenderer({ port: screen, views: tableOf(makeView(), gone), stage: new Container(), viewport: VIEWPORT })
 
-    it('writes one line for each field, in the order of the fields', () => {
+    await editor.submit(storeInputs().replaceModel(withField))
+    await editor.submit(storeInputs().replaceModel(modelOf()))
+
+    expect(warn.mock.calls).toEqual([[LINE], [LINE]])
+  })
+
+  describe('with two names whose fields do not exist', () => {
+    const THIRD = 'fld_third'
+    const two = { color: COLOR_FIELD, b: GONE, a: THIRD }
+
+    it('writes one line for each name, sorted by name', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-      const { screen } = makeHub(twoEmptyModel(SECOND_FIELD, THIRD_FIELD))
+      const { screen } = makeHub(modelOf(entity(E1, BLUE)))
 
-      startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
+      startRenderer({ port: screen, views: tableOf(makeView(), two), stage: new Container(), viewport: VIEWPORT })
 
-      expect(warn.mock.calls).toEqual([[lineOf(SECOND_FIELD)], [lineOf(THIRD_FIELD)]])
+      expect(warn.mock.calls).toEqual([[lineOf(THIRD, 'a')], [lineOf(GONE, 'b')]])
     })
 
     it('gives no new warning after an input that keeps the definitions', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-      const { editor, screen } = makeHub(twoEmptyModel(SECOND_FIELD, THIRD_FIELD))
-      startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
+      const { editor, screen } = makeHub(modelOf(entity(E1, BLUE)))
+      startRenderer({ port: screen, views: tableOf(makeView(), two), stage: new Container(), viewport: VIEWPORT })
 
       await editor.submit(
         storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: RED }),
       )
 
       expect(warn).toHaveBeenCalledTimes(2)
-    })
-
-    it('writes the lines again when other fields have an empty name, with the same count', async () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-      const { editor, screen } = makeHub(twoEmptyModel(SECOND_FIELD))
-      startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
-
-      await editor.submit(storeInputs().replaceModel(twoEmptyModel(THIRD_FIELD)))
-
-      expect(warn.mock.calls).toEqual([[lineOf(SECOND_FIELD)], [lineOf(THIRD_FIELD)]])
     })
   })
 })
@@ -1079,7 +1105,7 @@ describe('startRenderer: warnings through a link', () => {
   it('warns one time for a component type with no definition, and not again after an input or the new definition', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const views = collectViews(
-      { './ClearColor.view.json': { default: { kind: 'pixi', componentType: MISSING_TYPE } } },
+      { './ClearColor.view.json': { default: { kind: 'pixi', componentType: MISSING_TYPE, props: {} } } },
       { './ClearColor.ts': { default: makeView() } },
     )
     const model = modelOf(entity(E1, BLUE))
@@ -1116,22 +1142,9 @@ describe('startRenderer: warnings through a link', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
-  it('warns one time for two labels with one name, and not again after an input or a model without the second field', async () => {
+  it('warns one time for a name whose field does not exist, and not again after an input', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const model: Model = {
-      definitions: [
-        {
-          id: CLEAR_COLOR,
-          label: 'Clear color',
-          fields: [
-            { id: COLOR_FIELD, label: 'Color', type: 'string' },
-            { id: SECOND_FIELD, label: 'color', type: 'string' },
-          ],
-        },
-      ],
-      entities: [{ id: E1, components: { [CLEAR_COLOR]: { [COLOR_FIELD]: BLUE, [SECOND_FIELD]: RED } } }],
-    }
-    const { hub, editor } = makeHub(model)
+    const { hub, editor } = makeHub(modelOf(entity(E1, BLUE)))
     const [clientChannel, hubChannel] = createChannelPair()
     serveLink(hub, hubChannel)
     const link = await openLink(clientChannel, [{ id: 'remote-screen', kind: 'output' }])
@@ -1142,29 +1155,22 @@ describe('startRenderer: warnings through a link', () => {
 
     startRenderer({
       port: link.ports['remote-screen'],
-      views: tableOf(view),
+      views: tableOf(view, { color: COLOR_FIELD, subtitle: SECOND_FIELD }),
       stage: new Container(),
       viewport: VIEWPORT,
     })
 
     expect(warn.mock.calls).toEqual([
       [
-        `wishem: the sidecar ClearColor.view.json: the fields ${COLOR_FIELD} and ${SECOND_FIELD} of the component type ${CLEAR_COLOR} give the same name "color". The prop has the value of the first field.`,
+        `wishem: the sidecar ClearColor.view.json: the prop "subtitle" names the field ${SECOND_FIELD}, which the component type ${CLEAR_COLOR} does not have. The prop has no value.`,
       ],
     ])
-    expect(view.update.mock.calls.at(-1)?.[1]).toEqual({ color: BLUE })
 
     await editor.submit(
       storeInputs().setField({ entity: E1, componentType: CLEAR_COLOR, field: COLOR_FIELD, value: GREEN }),
     )
     await vi.waitFor(() => {
       expect(view.update.mock.calls.at(-1)?.[1]).toEqual({ color: GREEN })
-    })
-    expect(warn).toHaveBeenCalledTimes(1)
-
-    await editor.submit(storeInputs().replaceModel(modelOf(entity(E1, RED))))
-    await vi.waitFor(() => {
-      expect(view.update.mock.calls.at(-1)?.[1]).toEqual({ color: RED })
     })
     expect(warn).toHaveBeenCalledTimes(1)
   })

@@ -2,8 +2,8 @@
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ComponentTypeDefinition, FieldType, Id } from '@thrashplay/wishem-core'
-import { propNames, type NameProblem } from './field-names.js'
-import { parseSidecar, REACT_KIND } from './sidecar.js'
+import { mappedProps, newPropMap, type NameProblem } from './field-names.js'
+import { parseSidecar, REACT_KIND, type PropMap } from './sidecar.js'
 
 export interface ViewTypesOptions {
   definitions: readonly ComponentTypeDefinition[]
@@ -13,6 +13,8 @@ export interface ViewTypesOptions {
   command: string
   /** Change no file. Default `false`. */
   check?: boolean
+  /** Runs after the generator reads a sidecar and before it writes the prop map. For tests. */
+  beforeSidecarWrite?: (file: string) => void | Promise<void>
 }
 
 export interface ViewTypesFile {
@@ -29,6 +31,24 @@ export interface ViewTypesResult {
   errors: string[]
 }
 
+/** The text of a sidecar. No `text`: the sidecar has a prop map, so the file stays. */
+interface SidecarOutput {
+  file: string
+  original: string
+  text?: string
+  addedProps?: string[]
+}
+
+/** A generated file, and the sidecar that gets a prop map before it. */
+interface Output {
+  file?: string
+  text?: string
+  sidecar?: SidecarOutput
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 const SIDECAR_SUFFIX = '.view.json'
 const GENERATED_SUFFIX = '.view.gen.ts'
 
@@ -44,12 +64,13 @@ const propType = (type: FieldType): string =>
   : type === 'reference-list' ? 'readonly ReactNode[] | undefined'
   : `${type} | undefined`
 
-/** The text of a generated file. No definition gives `Props` with only `wishem`, and `Values` with no member. */
+/** The text of a generated file. The prop map defaults to the map of the labels. No definition gives `Props` with only `wishem`, and `Values` with no member. */
 export const renderViewTypes = (
   sidecarFile: string,
   componentType: Id,
   command: string,
   definition?: ComponentTypeDefinition,
+  propMap?: PropMap,
 ): string => {
   const hasReference = definition?.fields.some(({ type }) => type === 'reference' || type === 'reference-list') === true
   const header =
@@ -63,7 +84,7 @@ export const renderViewTypes = (
     return `${header}export type Values = object\n\nexport interface Props {\n${wishem}}\n`
   }
   const quote = (text: string) => JSON.stringify(text).replaceAll('*/', '*\\/')
-  const props = propNames(definition).props
+  const props = mappedProps(propMap ?? newPropMap(definition).props, definition).props
   const doc = (label: string, id: string) => `  /** The field ${quote(label)} (${id}). */\n`
   const values = props.map(
     ({ name, field }) => `${doc(field.label, field.id)}  readonly ${name}: ${valueType(field.type)}\n`,
@@ -125,7 +146,7 @@ const readIfExists = async (path: string): Promise<string | undefined> => {
 const describeFailure = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export const generateViewTypes = async (options: ViewTypesOptions): Promise<ViewTypesResult> => {
-  const { definitions, views, command, check = false } = options
+  const { definitions, views, command, check = false, beforeSidecarWrite } = options
   const result: ViewTypesResult = { files: [], warnings: [], errors: [] }
 
   let names: string[]
@@ -141,13 +162,41 @@ export const generateViewTypes = async (options: ViewTypesOptions): Promise<View
 
   // The generated file of each sidecar that has a file, or that has an error.
   const expected = new Set<string>()
-  const outputs: { file: string; text: string }[] = []
+  const outputs: Output[] = []
+
+  /** Writes a new prop map when the file is unchanged since the read. No value: do not write the generated file. */
+  const settleSidecar = async ({ file, original, text, addedProps = [] }: SidecarOutput): Promise<boolean> => {
+    if (text === undefined) {
+      result.files.push({ file, status: 'current', addedProps: [], removedProps: [] })
+      return true
+    }
+    if (check) {
+      result.files.push({ file, status: 'not-current', addedProps, removedProps: [] })
+      return true
+    }
+    try {
+      await beforeSidecarWrite?.(file)
+      const path = join(views, file)
+      if ((await readFile(path, 'utf8')) !== original) {
+        result.errors.push(`${file}: the file changed while the generator ran, so the prop map is not written`)
+        return false
+      }
+      await writeFile(path, text)
+      result.files.push({ file, status: 'changed', addedProps, removedProps: [] })
+      return true
+    } catch (error) {
+      result.errors.push(`${file}: the file cannot be written (${describeFailure(error)})`)
+      return false
+    }
+  }
 
   for (const sidecarFile of sidecars) {
     const file = `${base(sidecarFile, SIDECAR_SUFFIX)}${GENERATED_SUFFIX}`
+    let original: string
     let data: unknown
     try {
-      data = JSON.parse(await readFile(join(views, sidecarFile), 'utf8')) as unknown
+      original = await readFile(join(views, sidecarFile), 'utf8')
+      data = JSON.parse(original) as unknown
     } catch (error) {
       expected.add(file)
       result.errors.push(
@@ -158,32 +207,92 @@ export const generateViewTypes = async (options: ViewTypesOptions): Promise<View
       continue
     }
     const sidecar = parseSidecar(data)
+    const isReact = isObject(data) && data.kind === REACT_KIND
     if (!sidecar) {
       expected.add(file)
-      result.errors.push(`${sidecarFile}: the sidecar needs a "kind" and a "componentType" that are text`)
+      result.errors.push(
+        isObject(data) && typeof data.kind === 'string' && typeof data.componentType === 'string' ?
+          `${sidecarFile}: the entry "props" is not a map from names to field IDs`
+        : `${sidecarFile}: the sidecar needs a "kind" and a "componentType" that are text`,
+      )
       continue
     }
-    if (sidecar.kind !== REACT_KIND) {
-      continue
+    if (isReact) {
+      expected.add(file)
     }
-    expected.add(file)
 
     const definition = definitions.find((candidate) => candidate.id === sidecar.componentType)
     if (!definition) {
-      result.warnings.push(
-        `${sidecarFile}: the component type ${sidecar.componentType} has no definition, so the type Props has no member`,
-      )
+      if (isReact) {
+        result.warnings.push(
+          `${sidecarFile}: the component type ${sidecar.componentType} has no definition, so the type Props has no member`,
+        )
+        outputs.push({ file, text: renderViewTypes(sidecarFile, sidecar.componentType, command, undefined) })
+      } else if (!sidecar.props) {
+        result.warnings.push(
+          `${sidecarFile}: the component type ${sidecar.componentType} has no definition, so the prop map is not written`,
+        )
+      }
+      continue
+    }
+
+    let propMap = sidecar.props
+    let sidecarOutput: SidecarOutput = { file: sidecarFile, original }
+    if (!propMap) {
+      const created = newPropMap(definition)
+      if (created.problems.length > 0) {
+        result.errors.push(
+          ...created.problems.map((problem) => describeProblem(sidecarFile, sidecar.componentType, problem)),
+        )
+        continue
+      }
+      propMap = created.props
+      sidecarOutput = {
+        file: sidecarFile,
+        original,
+        text: `${JSON.stringify({ ...(data as object), props: propMap }, null, 2)}\n`,
+        addedProps: Object.keys(propMap),
+      }
     } else {
-      const { problems } = propNames(definition)
-      if (problems.length > 0) {
-        result.errors.push(...problems.map((problem) => describeProblem(sidecarFile, sidecar.componentType, problem)))
+      const { problems } = mappedProps(propMap, definition)
+      const named = new Set(Object.values(propMap))
+      for (const field of definition.fields.filter((candidate) => !named.has(candidate.id))) {
+        result.warnings.push(
+          `${sidecarFile}: the field ${field.id} ("${field.label}") of the component type ${sidecar.componentType} has no name in the prop map, so the view does not get it. Add a name to "props" to give it to the view.`,
+        )
+      }
+      let reserved = false
+      for (const problem of problems) {
+        if (problem.kind === 'field-not-defined') {
+          result.warnings.push(
+            `${sidecarFile}: the prop "${problem.name}" names the field ${problem.field}, which the component type ${sidecar.componentType} does not have, so ${isReact ? 'the type Props has no member for it' : 'the prop has no value'}`,
+          )
+        } else if (isReact) {
+          reserved = true
+          result.errors.push(`${sidecarFile}: the prop map has the reserved name "${problem.name}"`)
+        }
+      }
+      if (reserved) {
         continue
       }
     }
-    outputs.push({ file, text: renderViewTypes(sidecarFile, sidecar.componentType, command, definition) })
+    outputs.push({
+      file: isReact ? file : undefined,
+      text: isReact ? renderViewTypes(sidecarFile, sidecar.componentType, command, definition, propMap) : undefined,
+      sidecar: sidecarOutput,
+    })
   }
 
-  for (const { file, text } of outputs) {
+  for (const { file, text, sidecar } of outputs) {
+    if (sidecar) {
+      const written = await settleSidecar(sidecar)
+      if (!written) {
+        continue
+      }
+    }
+    if (file === undefined || text === undefined) {
+      continue
+    }
     const path = join(views, file)
     try {
       const old = await readIfExists(path)

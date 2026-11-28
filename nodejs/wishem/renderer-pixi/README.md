@@ -35,37 +35,39 @@ A view file `<name>.ts` has a default export with two functions:
 The sidecar of the view file is `<name>.view.json`:
 
 ```json
-{ "kind": "pixi", "componentType": "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34" }
+{
+  "kind": "pixi",
+  "componentType": "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34",
+  "props": { "color": "fld_9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d" }
+}
 ```
+
+The entry `props` is the prop map. It maps the name of each prop to the ID of a field. A name matches `^[A-Za-z][A-Za-z0-9]*$`. Two names can map to one field. The generator of `@thrashplay/wishem-renderer-react/view-types` writes the prop map of a new sidecar from the labels. To write it, run `pnpm --filter @thrashplay/wishem-workbench-app generate --model <model folder> --views <views folder>`.
 
 `collectViews(sidecars, modules)` takes the results of `import.meta.glob` with `eager: true`. It ignores a sidecar of a different kind. It throws a `ViewCollectionError` that names the sidecar files when:
 
 - a sidecar is not a JSON object with a `kind` and a `componentType` that are text;
+- a sidecar of the kind `pixi` has no prop map (`wishem: the sidecar <sidecar> has no prop map. Run the generator to write it. No view is drawn.`);
+- a sidecar of the kind `pixi` has an entry `props` that is not a map from names to field IDs;
 - a sidecar of the kind `pixi` has no view file;
 - the default export of a view file has no `create` function or no `update` function;
 - two sidecars of the kind `pixi` name the same component type.
 
 A file with the name `*.test.ts` is never a view file.
 
-## The names of the props
+## The props
 
-A view gets one prop for each field in the definition of its component type. The name of a prop comes from the label of the field. The words of the label are joined in camel case, and the first letter is a small letter. For example, the label `Max health` gives the prop `maxHealth`.
+A view gets one prop for each name of the prop map of its sidecar, in the order of the map. The prop has the value of the field that the map names. A label never gives the name of a prop, so a new label does not change the props. A field that the map does not name gives no prop.
 
-A prop has no value when the component omits the field. The prop of a `reference` field is the ID of the entity. The prop of a `reference-list` field is the list of IDs, in the order of the value. The renderer holds no entity, and draws each entity that a field names at the top level. For two fields with one name, the prop has the value of the first field. The renderer writes one warning with `console.warn` for each later field of that name. The line of a warning is:
+A prop has no value when the component omits the field. The prop of a `reference` field is the ID of the entity. The prop of a `reference-list` field is the list of IDs, in the order of the value. The renderer holds no entity, and draws each entity that a field names at the top level.
 
-```text
-wishem: the sidecar <sidecar>: the fields <first field ID> and <later field ID> of the component type <component type ID> give the same name "<name>". The prop has the value of the first field.
-```
-
-A field whose label gives an empty name (for example `???`) gives no prop. The renderer writes one warning with `console.warn` for each such field. The renderer writes the warnings again only when they change. The line of a warning is:
+A name whose field the component type does not have gives no value. The renderer writes one warning with `console.warn` for each such name. The renderer writes the warnings again only when they change. The line of a warning is:
 
 ```text
-wishem: the sidecar <sidecar>: the label of the field <field ID> of the component type <component type ID> gives an empty name. The view does not get the field.
+wishem: the sidecar <sidecar>: the prop "<name>" names the field <field ID>, which the component type <component type ID> does not have. The prop has no value.
 ```
 
 The renderer sorts the warnings by sidecar, component type, name, and kind.
-
-## Warnings for a view that has no definition
 
 A view whose sidecar names a component type that has no definition draws nothing. The renderer writes one warning with `console.warn` for it. The line of the warning is:
 

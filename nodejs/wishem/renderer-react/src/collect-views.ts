@@ -1,6 +1,6 @@
 import type { FieldValue, Id } from '@thrashplay/wishem-core'
 import type { ComponentType, ReactNode } from 'react'
-import { parseSidecar, REACT_KIND } from './sidecar.js'
+import { parseSidecar, REACT_KIND, type PropMap } from './sidecar.js'
 import type { ViewTools } from './view-tools.js'
 
 /** The fields by prop name, and the tools in `wishem`. A `reference` field is a `ReactNode`, and a `reference-list` field is a list of them. */
@@ -10,6 +10,7 @@ export interface CollectedView {
   /** The file name of the sidecar, for example `AppBar.view.json`. */
   sidecar: string
   componentType: Id
+  props: PropMap
   view: ComponentType<ViewProps>
 }
 
@@ -39,8 +40,19 @@ export const collectViews = (sidecars: Record<string, unknown>, modules: Record<
   for (const path of Object.keys(sidecars).sort()) {
     const sidecarFile = fileName(path)
     const module = sidecars[path]
-    const sidecar = parseSidecar(isRecord(module) ? module.default : undefined)
+    const data = isRecord(module) ? module.default : undefined
+    const sidecar = parseSidecar(data)
     if (!sidecar) {
+      const raw = isRecord(data) && !Array.isArray(data) ? data : undefined
+      if (typeof raw?.kind === 'string' && typeof raw.componentType === 'string') {
+        if (raw.kind === REACT_KIND) {
+          throw new ViewCollectionError(
+            `wishem: the sidecar ${sidecarFile} has an entry "props" that is not a map from names to field IDs. No view is drawn.`,
+            [sidecarFile],
+          )
+        }
+        continue
+      }
       throw new ViewCollectionError(
         `wishem: the sidecar ${sidecarFile} is not a JSON object with a "kind" and a "componentType" that are text. No view is drawn.`,
         [sidecarFile],
@@ -48,6 +60,12 @@ export const collectViews = (sidecars: Record<string, unknown>, modules: Record<
     }
     if (sidecar.kind !== REACT_KIND) {
       continue
+    }
+    if (!sidecar.props) {
+      throw new ViewCollectionError(
+        `wishem: the sidecar ${sidecarFile} has no prop map. Run the generator to write it. No view is drawn.`,
+        [sidecarFile],
+      )
     }
 
     const viewPath = `${path.slice(0, path.length - SIDECAR_SUFFIX.length)}.tsx`
@@ -77,6 +95,7 @@ export const collectViews = (sidecars: Record<string, unknown>, modules: Record<
     table.set(sidecar.componentType, {
       sidecar: sidecarFile,
       componentType: sidecar.componentType,
+      props: sidecar.props,
       view: view as ComponentType<ViewProps>,
     })
   }

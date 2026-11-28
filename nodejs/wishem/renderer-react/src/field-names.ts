@@ -54,3 +54,34 @@ export const propNames = (definition: ComponentTypeDefinition): PropNames => {
 
   return { props, problems }
 }
+
+/** The prop map of a new sidecar, from the labels. A problem means: write no map. */
+export const newPropMap = (
+  definition: ComponentTypeDefinition,
+): { props: Record<string, Id>; problems: NameProblem[] } => {
+  const { props, problems } = propNames(definition)
+  return { props: Object.fromEntries(props.map(({ name, field }) => [name, field.id])), problems }
+}
+
+export type MapProblem =
+  { kind: 'field-not-defined'; name: string; field: Id } | { kind: 'reserved-name'; name: string }
+
+/** The names of a map with their fields, in the order of the map. A name with a problem has no entry. */
+export const mappedProps = (
+  props: Readonly<Record<string, Id>>,
+  definition: ComponentTypeDefinition,
+): { props: { name: string; field: FieldDefinition }[]; problems: MapProblem[] } => {
+  const entries: { name: string; field: FieldDefinition }[] = []
+  const problems: MapProblem[] = []
+  for (const [name, id] of Object.entries(props)) {
+    const field = definition.fields.find((candidate) => candidate.id === id)
+    if (isReserved(name)) {
+      problems.push({ kind: 'reserved-name', name })
+    } else if (field) {
+      entries.push({ name, field })
+    } else {
+      problems.push({ kind: 'field-not-defined', name, field: id })
+    }
+  }
+  return { props: entries, problems }
+}

@@ -76,7 +76,9 @@ const remote = async (hub: Hub) => {
   return { link, port: link.ports['remote-input'], sent, server }
 }
 
-const toolsFor = (input?: InputPort) => createViewTools({ input, entity: E1, componentType: CT, definition })
+const props = { title: FLD_TITLE, done: FLD_DONE, other: FLD_DUP, ghost: 'fld_aaaaaaaa-0000-4000-8000-0000000000ff' }
+
+const toolsFor = (input?: InputPort) => createViewTools({ input, entity: E1, componentType: CT, definition, props })
 
 const titleOf = (hub: Hub) =>
   ((hub.read().store as Model).entities[0]?.components[CT] as Record<string, unknown> | undefined)?.[FLD_TITLE]
@@ -96,13 +98,28 @@ describe('createViewTools with a direct port', () => {
     ])
   })
 
-  it('gives the first field of two fields that give one name', async () => {
+  it('finds the field through the prop map, not through the label', async () => {
     const { hub, input } = world()
-    await toolsFor(input).setField('title', 'Changed')
+    await toolsFor(input).setField('other', 'Changed')
+
+    expect(hub.record()).toEqual([
+      expect.objectContaining({ payload: { entity: E1, componentType: CT, field: FLD_DUP, value: 'Changed' } }),
+    ])
+  })
+
+  it('keeps working after a new label', async () => {
+    const { hub, input } = world()
+    const relabeled: ComponentTypeDefinition = {
+      ...definition,
+      fields: definition.fields.map((field) => ({ ...field, label: `New ${field.label}` })),
+    }
+    const tools = createViewTools({ input, entity: E1, componentType: CT, definition: relabeled, props })
+
+    expect((await tools.setField('title', 'Changed')).ok).toBe(true)
     expect(titleOf(hub)).toBe('Changed')
   })
 
-  it('gives invalid with a problem that names the name, and sends no input, for a name that no field has', async () => {
+  it('gives invalid with a problem that names the name, and sends no input, for a name that the map does not have', async () => {
     const { hub, input } = world()
     const outcome = await toolsFor(input).setField('colour', 'red')
 
@@ -111,17 +128,31 @@ describe('createViewTools with a direct port', () => {
     expect(hub.record()).toEqual([])
   })
 
-  it('gives invalid for a reserved name', async () => {
+  it('gives invalid, and sends no input, for a name whose field the definition does not have', async () => {
     const { hub, input } = world()
-    const reserved: ComponentTypeDefinition = {
-      id: CT,
-      label: 'Task',
-      fields: [
-        { id: FLD_TITLE, label: 'Wishem', type: 'string' },
-        { id: FLD_DONE, label: 'Key', type: 'string' },
-      ],
-    }
-    const tools = createViewTools({ input, entity: E1, componentType: CT, definition: reserved })
+    const outcome = await toolsFor(input).setField('ghost', 'x')
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(outcome.ok ? '' : outcome.problems.map((problem) => problem.message).join()).toContain('ghost')
+    expect(hub.record()).toEqual([])
+  })
+
+  it('gives invalid for a label that has the form of a name when the map does not have it', async () => {
+    const { hub, input } = world()
+
+    expect(await toolsFor(input).setField('Title', 'x')).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(hub.record()).toEqual([])
+  })
+
+  it('gives invalid for a reserved name in the map', async () => {
+    const { hub, input } = world()
+    const tools = createViewTools({
+      input,
+      entity: E1,
+      componentType: CT,
+      definition,
+      props: { wishem: FLD_TITLE, key: FLD_DONE },
+    })
 
     expect(await tools.setField('wishem', 'x')).toMatchObject({ ok: false, reason: 'invalid' })
     expect(await tools.setField('key', 'x')).toMatchObject({ ok: false, reason: 'invalid' })
@@ -130,10 +161,8 @@ describe('createViewTools with a direct port', () => {
 
   it('gives invalid for an empty name, and sends no input', async () => {
     const { hub, input } = world()
-    const empty: ComponentTypeDefinition = { ...definition, fields: [{ id: FLD_TITLE, label: '???', type: 'string' }] }
-    const tools = createViewTools({ input, entity: E1, componentType: CT, definition: empty })
 
-    expect(await tools.setField('', 'x')).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(await toolsFor(input).setField('' as 'title', 'x')).toMatchObject({ ok: false, reason: 'invalid' })
     expect(hub.record()).toEqual([])
   })
 
