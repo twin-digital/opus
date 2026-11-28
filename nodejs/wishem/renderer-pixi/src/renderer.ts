@@ -1,4 +1,5 @@
 import { Container } from 'pixi.js'
+import { enabledComponents } from '@thrashplay/wishem-core'
 import type { Component, ComponentTypeDefinition, Id, Model } from '@thrashplay/wishem-core'
 import { mappedProps } from './sidecar.js'
 import type { DrawnComponent, PixiRenderer, RendererOptions, ViewProps } from './types.js'
@@ -78,14 +79,15 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
 
     const next: Drawn[] = []
     const wanted = new Set<string>()
+    const definitions = new Map((part?.definitions ?? []).map((definition) => [definition.id, definition]))
     for (const entity of part?.entities ?? []) {
-      for (const definition of part?.definitions ?? []) {
-        const component = entity.components.find((candidate) => candidate.type === definition.id)
-        const entry = views.get(definition.id)
-        if (!component || !entry) {
+      for (const component of enabledComponents(entity)) {
+        const definition = definitions.get(component.type)
+        const entry = views.get(component.type)
+        if (!definition || !entry) {
           continue
         }
-        const key = `${component.id}:${definition.id}`
+        const key = `${component.id}:${component.type}`
         wanted.add(key)
 
         let item = drawn.get(key)
@@ -97,7 +99,7 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
           item = {
             entity: entity.id,
             component: component.id,
-            componentType: definition.id,
+            componentType: component.type,
             display: created.value,
             failed: false,
           }

@@ -226,7 +226,7 @@ describe('startRenderer: drawing', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('draws each component that has a view, in the order of the definitions', () => {
+  it('draws each component that has a view, in the order of the components', () => {
     const both: Entity = {
       id: E1,
       enabled: true,
@@ -248,7 +248,7 @@ describe('startRenderer: drawing', () => {
 
     startRenderer({ port: screen, views, stage, viewport: VIEWPORT })
 
-    expect(tintsOf(stage)).toEqual([hex(BLUE), hex(GREEN)])
+    expect(tintsOf(stage)).toEqual([hex(GREEN), hex(BLUE)])
   })
 
   it('calls create one time for each component', async () => {
@@ -259,6 +259,91 @@ describe('startRenderer: drawing', () => {
     await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: GREEN }))
 
     expect(view.create).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('startRenderer: order and enabled', () => {
+  const C1 = 'c_aaaaaaaa-0000-4000-8000-000000000001'
+  const C2 = 'c_aaaaaaaa-0000-4000-8000-000000000002'
+  const pair = (enabled = true, first = true, second = true): Model =>
+    modelOf({
+      id: E1,
+      enabled,
+      components: [
+        { id: C1, type: CLEAR_COLOR, enabled: first, fields: { [COLOR_FIELD]: BLUE } },
+        { id: C2, type: CLEAR_COLOR, enabled: second, fields: { [COLOR_FIELD]: RED } },
+      ],
+    })
+
+  it('draws two components of one type in the order of the components, each with its own fields', () => {
+    const { screen } = makeHub(pair())
+    const view = makeView()
+    const stage = new Container()
+
+    startRenderer({ port: screen, views: tableOf(view), stage, viewport: VIEWPORT })
+
+    expect(tintsOf(stage)).toEqual([hex(BLUE), hex(RED)])
+    expect(view.create).toHaveBeenCalledTimes(2)
+  })
+
+  it('draws no object for a disabled entity', () => {
+    const { screen } = makeHub(pair(false))
+    const onError = vi.fn()
+    const stage = new Container()
+
+    startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT, onError })
+
+    expect(objectsOf(stage)).toHaveLength(0)
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('draws no object for a disabled component', () => {
+    const { screen } = makeHub(pair(true, true, false))
+    const stage = new Container()
+
+    startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+
+    expect(tintsOf(stage)).toEqual([hex(BLUE)])
+  })
+
+  it('destroys the object of a component that is disabled and draws a new one, in order, when it is enabled again', async () => {
+    const { editor, screen } = makeHub(pair())
+    const stage = new Container()
+    startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+    const [first, second] = objectsOf(stage)
+
+    await editor.submit(storeInputs().setComponentEnabled({ component: C1, enabled: false }))
+    expect(objectsOf(stage)).toEqual([second])
+    expect(first.destroyed).toBe(true)
+
+    await editor.submit(storeInputs().setComponentEnabled({ component: C1, enabled: true }))
+    const objects = objectsOf(stage)
+    expect(objects).toHaveLength(2)
+    expect(objects[0]).not.toBe(first)
+    expect(objects[1]).toBe(second)
+    expect(tintsOf(stage)).toEqual([hex(BLUE), hex(RED)])
+  })
+
+  it('removes the objects of an entity that is disabled', async () => {
+    const { editor, screen } = makeHub(pair())
+    const stage = new Container()
+    startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+
+    await editor.submit(storeInputs().setEntityEnabled({ entity: E1, enabled: false }))
+
+    expect(objectsOf(stage)).toHaveLength(0)
+  })
+
+  it('gives the component of the top object from entityAt', () => {
+    const { screen } = makeHub(pair())
+    const renderer = startRenderer({
+      port: screen,
+      views: tableOf(makeView()),
+      stage: new Container(),
+      viewport: VIEWPORT,
+    })
+
+    expect(renderer.entityAt(10, 10)).toEqual({ entity: E1, component: C2, componentType: CLEAR_COLOR })
   })
 })
 

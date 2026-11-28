@@ -1,6 +1,6 @@
 # @thrashplay/wishem-renderer-pixi
 
-The PixiJS renderer of Wishem. It reads the joined state of a construct through a port and draws one PixiJS display object for each component that has a PixiJS view.
+The PixiJS renderer of Wishem. It reads the joined state of a construct through a port and draws one PixiJS display object for each enabled component that has a PixiJS view.
 
 The package uses no Node.js API. The lint of the package fails when a source file, other than a test file, imports a `node:` module. The tests run in Node.js with no web browser and no graphics card.
 
@@ -55,6 +55,14 @@ The entry `props` is the prop map. It maps the name of each prop to the ID of a 
 
 A file with the name `*.test.ts` is never a view file.
 
+## The order and `enabled`
+
+The renderer draws each enabled component of each entity in the part `store`. A component is enabled when it has `enabled: true` and its entity has `enabled: true`. The renderer makes no display object for any other component.
+
+The order of the display objects in the root container is the order of the entities, and for one entity the order of its components. A later object is drawn over an earlier one. One entity can have two components of one type. Each gets its own display object, and its own props from its own fields through the prop map of the view of the type.
+
+The key of a display object is `<component ID>:<component type ID>`. A component that moves to another entity keeps its object. A component that gets a new type gets a new object. When a component is disabled, the renderer removes and destroys its object. When the component is enabled again, the renderer makes a new object in the order of the components.
+
 ## The props
 
 A view gets one prop for each name of the prop map of its sidecar, in the order of the map. The prop has the value of the field that the map names. A label never gives the name of a prop, so a new label does not change the props. A field that the map does not name gives no prop.
@@ -79,7 +87,7 @@ The renderer writes no warning when the joined state has no part `store`.
 
 ## The entity at a point
 
-`entityAt(x, y)` gives the entity ID, the component ID, and the component type ID of the top visible display object that contains the point. It gives no value when no visible object contains the point, and after the stop.
+`entityAt(x, y)` gives `{ entity, component, componentType }`: the entity ID, the component ID, and the component type ID of the top visible display object that contains the point. The entity is the current entity of the component. It gives no value when no visible object contains the point, and after the stop.
 
 ## Errors of a view
 
