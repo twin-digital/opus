@@ -15,9 +15,11 @@ import type { SampleConstruct } from './sample-construct.js'
 const STATE_FILE = fileURLToPath(new URL('../../sample-product/model/state.json', import.meta.url))
 
 const componentOf = (state: JoinedState, type: string, field: string) =>
-  (state.store as { entities: { id: string; components: Record<string, Record<string, unknown>> }[] }).entities.find(
-    (entity) => entity.id === SAMPLE_ENTITY,
-  )?.components[type]?.[field]
+  (
+    state.store as { entities: { id: string; components: { type: string; fields: Record<string, unknown> }[] }[] }
+  ).entities
+    .find((entity) => entity.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === type)?.fields[field]
 
 const colorOf = (state: JoinedState) => componentOf(state, COLOR_TYPE, COLOR_FIELD)
 const countOf = (state: JoinedState) => componentOf(state, COUNTER_TYPE, COUNT_FIELD)

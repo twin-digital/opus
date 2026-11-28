@@ -49,17 +49,20 @@ export const viewWarnings = (views: ViewTable, definitions: readonly ComponentTy
   return warnings.sort(compareWarnings)
 }
 
-/** The warnings of the cycles of held entities, sorted as `viewWarnings` sorts. */
-export const holdWarnings = (views: ViewTable, model: Model): ViewWarning[] =>
-  findHolds(views, model)
-    .cycles.map(({ sidecar, componentType, field, holder, entity }): ViewWarning => ({
+/** The warnings of the cycles of held entities, one for each distinct sidecar, field, holder, and entity, sorted as `viewWarnings` sorts. */
+export const holdWarnings = (views: ViewTable, model: Model): ViewWarning[] => {
+  const distinct = new Map<string, ViewWarning>()
+  for (const { sidecar, componentType, field, holder, entity } of findHolds(views, model).cycles) {
+    distinct.set(JSON.stringify([sidecar, field, holder, entity]), {
       kind: 'reference-cycle',
       sidecar,
       componentType,
       fields: [field],
       entities: [holder, entity],
-    }))
-    .sort(compareWarnings)
+    })
+  }
+  return [...distinct.values()].sort(compareWarnings)
+}
 
 /** One line for the browser console. */
 export const describeWarning = (warning: ViewWarning): string => {

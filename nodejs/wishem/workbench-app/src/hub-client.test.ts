@@ -10,6 +10,7 @@ import {
 } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { connectHub, type HubClient, type HubClientOptions, type HubPorts } from './hub-client.js'
+import { cid, comp } from './test/components.js'
 
 const CT = 'ct_aaaaaaaa-0000-4000-8000-000000000001'
 const FLD = 'fld_aaaaaaaa-0000-4000-8000-000000000011'
@@ -18,7 +19,7 @@ const WARNING = expect.stringContaining('not reachable')
 
 const modelOf = (title: string): Model => ({
   definitions: [{ id: CT, label: 'A', fields: [{ id: FLD, label: 'title', type: 'string' }] }],
-  entities: [{ id: E1, components: { [CT]: { [FLD]: title } } }],
+  entities: [{ id: E1, enabled: true, components: [comp(E1, CT, { [FLD]: title })] }],
 })
 
 const inputs = storeInputs()
@@ -31,7 +32,7 @@ const startHub = (title: string): Hub => {
 
 const setTitle = async (hub: Hub, title: string) => {
   const port = hub.attach({ id: 'tester', kind: 'input' })
-  const result = await port.submit(inputs.setField({ entity: E1, componentType: CT, field: FLD, value: title }))
+  const result = await port.submit(inputs.setField({ component: cid(E1, CT), field: FLD, value: title }))
   port.close()
   expect(result.ok).toBe(true)
 }
@@ -328,7 +329,7 @@ describe('connectHub', () => {
       const { output, input } = portPairs[0] ?? (undefined as never)
       expect(output.subsystem.kind).toBe('output')
       expect(input.subsystem.kind).toBe('input')
-      const result = await input.submit(inputs.setField({ entity: E1, componentType: CT, field: FLD, value: 'Two' }))
+      const result = await input.submit(inputs.setField({ component: cid(E1, CT), field: FLD, value: 'Two' }))
       expect(result.ok).toBe(true)
       expect(env.hub.record().at(-1)?.source).toBe(input.subsystem.id)
       expect(storeOf(output)).toEqual(modelOf('Two'))

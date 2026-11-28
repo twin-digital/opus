@@ -1,5 +1,6 @@
 import { Container } from 'pixi.js'
-import type { ComponentTypeDefinition, Entity, Id, Model } from '@thrashplay/wishem-core'
+import { enabledComponents } from '@thrashplay/wishem-core'
+import type { Component, ComponentTypeDefinition, Id, Model } from '@thrashplay/wishem-core'
 import { mappedProps } from './sidecar.js'
 import type { DrawnComponent, PixiRenderer, RendererOptions, ViewProps } from './types.js'
 import { describeWarning, viewWarnings } from './view-warnings.js'
@@ -15,11 +16,9 @@ const NOT_READ = Symbol('not read')
 const propsOf = (
   map: Readonly<Record<string, Id>>,
   definition: ComponentTypeDefinition,
-  component: Entity['components'][string],
+  fields: Component['fields'],
 ): ViewProps =>
-  Object.fromEntries(mappedProps(map, definition).props.map(({ name, field }) => [name, component[field.id]]))
-
-const keyOf = (entity: Id, componentType: Id): string => `${entity}:${componentType}`
+  Object.fromEntries(mappedProps(map, definition).props.map(({ name, field }) => [name, fields[field.id]]))
 
 const destroy = (display: Container): void => {
   if (!display.destroyed) {
@@ -80,14 +79,15 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
 
     const next: Drawn[] = []
     const wanted = new Set<string>()
+    const definitions = new Map((part?.definitions ?? []).map((definition) => [definition.id, definition]))
     for (const entity of part?.entities ?? []) {
-      for (const definition of part?.definitions ?? []) {
-        const component = entity.components[definition.id] as Entity['components'][string] | undefined
-        const entry = views.get(definition.id)
-        if (!component || !entry) {
+      for (const component of enabledComponents(entity)) {
+        const definition = definitions.get(component.type)
+        const entry = views.get(component.type)
+        if (!definition || !entry) {
           continue
         }
-        const key = keyOf(entity.id, definition.id)
+        const key = `${component.id}:${component.type}`
         wanted.add(key)
 
         let item = drawn.get(key)
@@ -96,19 +96,26 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
           if (!created) {
             continue
           }
-          item = { entity: entity.id, componentType: definition.id, display: created.value, failed: false }
+          item = {
+            entity: entity.id,
+            component: component.id,
+            componentType: component.type,
+            display: created.value,
+            failed: false,
+          }
           drawn.set(key, item)
           root.addChild(created.value)
         }
 
         const target = item
+        target.entity = entity.id
         if (target.failed) {
           // The view decides the visibility again.
           target.display.visible = true
         }
         if (
           attempt(() => {
-            entry.view.update(target.display, propsOf(entry.props, definition, component), viewport)
+            entry.view.update(target.display, propsOf(entry.props, definition, component.fields), viewport)
           })
         ) {
           target.failed = false
@@ -149,9 +156,9 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
         return undefined
       }
       for (let index = order.length - 1; index >= 0; index -= 1) {
-        const { display, entity, componentType } = order[index]
+        const { display, entity, component, componentType } = order[index]
         if (display.visible && !display.destroyed && display.getBounds().containsPoint(x, y)) {
-          return { entity, componentType }
+          return { entity, component, componentType }
         }
       }
       return undefined

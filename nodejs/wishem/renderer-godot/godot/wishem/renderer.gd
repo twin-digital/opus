@@ -1,7 +1,7 @@
 extends RefCounted
 ## Draws the Godot views from the part `store` of a port. It reads and subscribes only. It never closes the port.
 ##
-## It adds one `Control` to `root` and keeps one node in it for each drawn component.
+## It adds one `Control` to `root` and keeps one node in it for each drawn enabled component.
 ## `views` is the table of `Views.collect_views`. `viewport_size` is a `Callable` that gives a `Vector2`.
 
 const Views = preload("res://wishem/views.gd")
@@ -33,7 +33,7 @@ func _init(port: Variant, views: Dictionary, root: Node, viewport_size: Callable
 	_sync(port)
 
 
-## Gives `{ "entity", "componentType" }` of the top visible node that holds the point, or an empty dictionary.
+## Gives `{ "entity", "component", "componentType" }` of the top visible node that holds the point, or an empty dictionary.
 func entity_at(point: Vector2) -> Dictionary:
 	if _stopped:
 		return {}
@@ -43,7 +43,7 @@ func entity_at(point: Vector2) -> Dictionary:
 			continue
 		if (node as Control).get_global_rect().has_point(point):
 			var entry: Dictionary = _entries[node.get_instance_id()]
-			return {"entity": entry["entity"], "componentType": entry["componentType"]}
+			return {"entity": entry["entity"], "component": entry["component"], "componentType": entry["componentType"]}
 	return {}
 
 
@@ -98,21 +98,26 @@ func _warn(store: Variant) -> void:
 		warnings.append(line)
 
 
-## One item for each component that has a view, in the order of the entities and then the definitions.
+## One item for each enabled component that has a view, in the order of the entities and then of the components.
 func _wanted(store: Dictionary) -> Array:
+	var definitions := {}
+	for definition: Dictionary in store.get("definitions", []):
+		definitions[definition["id"]] = definition
 	var items: Array = []
 	for entity: Dictionary in store.get("entities", []):
-		for definition: Dictionary in store.get("definitions", []):
-			var type: String = definition["id"]
-			var components: Dictionary = entity.get("components", {})
-			if not components.has(type) or not _views.has(type):
+		if not entity.get("enabled", false):
+			continue
+		for component: Dictionary in entity.get("components", []):
+			var type: String = component.get("type", "")
+			if not component.get("enabled", false) or not _views.has(type) or not definitions.has(type):
 				continue
 			items.append({
-				"key": "%s:%s" % [entity["id"], type],
+				"key": "%s:%s" % [component["id"], type],
 				"entity": entity["id"],
+				"component": component["id"],
 				"componentType": type,
 				"view": _views[type]["view"],
-				"props": Views.props(_views[type]["props"], definition, components[type]),
+				"props": Views.props(_views[type]["props"], definitions[type], component.get("fields", {})),
 			})
 	return items
 
@@ -132,6 +137,7 @@ func _remove_others(kept: Dictionary) -> void:
 func _node_for(item: Dictionary) -> Node:
 	for entry: Dictionary in _entries.values():
 		if entry["key"] == item["key"]:
+			entry["entity"] = item["entity"]
 			return entry["node"]
 	if _failed.has(item["key"]):
 		return null
@@ -146,6 +152,7 @@ func _node_for(item: Dictionary) -> Node:
 	_entries[(node as Node).get_instance_id()] = {
 		"key": item["key"],
 		"entity": item["entity"],
+		"component": item["component"],
 		"componentType": item["componentType"],
 		"node": node,
 	}

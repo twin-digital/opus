@@ -682,11 +682,13 @@ const rel = (tone, points, line, at) => ({ kind: 'arrow', tone, points, label: {
 const SYSTEM = 'Wishem [Software System]'
 
 // System context: the persons, the software system, and the external systems that Wishem connects to.
-// The two arrows to the external systems leave the top of the designer and run above the system.
-const CONTEXT_TOP = 150
-const CONTEXT_WIDTH = 1130
-const EXTERNAL_X = 870
-const EXTERNAL_W = 200
+// The external systems stand in two rows above the system. The two arrows to them leave the top of the designer,
+// run up in their own lanes, and enter the left edge of each system.
+const CONTEXT_TOP = 270
+const CONTEXT_WIDTH = 880
+const EXTERNAL_H = 76
+const GITHUB_Y = 56
+const NPM_Y = 152
 const contextDesigner = el('person', LEFT, CONTEXT_TOP, 'Designer', '[Person]', 'Makes a product with the workbench.', {
   h: 200,
 })
@@ -699,30 +701,29 @@ const contextWishem = el('system', RIGHT, CONTEXT_TOP, 'Wishem', '[Software Syst
 })
 const contextGithub = el(
   'external',
-  EXTERNAL_X,
-  CONTEXT_TOP + 40,
+  RIGHT,
+  GITHUB_Y,
   'GitHub releases',
   '[External system]',
   'Holds the workbench archive.',
-  { w: EXTERNAL_W },
+  { h: EXTERNAL_H },
 )
 const contextNpm = el(
   'external',
-  EXTERNAL_X,
-  CONTEXT_TOP + 190,
+  RIGHT,
+  NPM_Y,
   'npm registry',
   '[External system]',
   'Holds the third-party packages.',
-  { w: EXTERNAL_W },
+  { h: EXTERNAL_H },
 )
 const contextArrow = (y, line) =>
   rel('quiet', [right(contextDesigner, CONTEXT_TOP + y), left(contextWishem, CONTEXT_TOP + y)], line, [
     440,
     CONTEXT_TOP + y,
   ])
-const GITHUB_LANE_Y = CONTEXT_TOP - 42
-const NPM_LANE_Y = CONTEXT_TOP - 86
-const NPM_LANE_X = EXTERNAL_X + EXTERNAL_W + 30
+const GITHUB_LANE_Y = GITHUB_Y + EXTERNAL_H / 2
+const NPM_LANE_Y = NPM_Y + EXTERNAL_H / 2
 
 const context = {
   name: 'context',
@@ -748,26 +749,15 @@ const context = {
     ),
     rel(
       'quiet',
-      [
-        top(contextDesigner, 200),
-        [200, GITHUB_LANE_Y],
-        [EXTERNAL_X + EXTERNAL_W / 2, GITHUB_LANE_Y],
-        top(contextGithub, EXTERNAL_X + EXTERNAL_W / 2),
-      ],
+      [top(contextDesigner, 110), [110, GITHUB_LANE_Y], left(contextGithub, GITHUB_LANE_Y)],
       'Downloads the workbench archive [npm, HTTPS]',
-      [590, GITHUB_LANE_Y],
+      [346, GITHUB_LANE_Y],
     ),
     rel(
       'quiet',
-      [
-        top(contextDesigner, 110),
-        [110, NPM_LANE_Y],
-        [NPM_LANE_X, NPM_LANE_Y],
-        [NPM_LANE_X, contextNpm.y + 52],
-        right(contextNpm, contextNpm.y + 52),
-      ],
+      [top(contextDesigner, 200), [200, NPM_LANE_Y], left(contextNpm, NPM_LANE_Y)],
       'Gets the third-party packages [npm, HTTPS]',
-      [590, NPM_LANE_Y],
+      [391, NPM_LANE_Y],
     ),
     {
       kind: 'legend',
@@ -1292,7 +1282,7 @@ const pPanel = el(
   P_ROW(4),
   'Product panel',
   '[Component: React]',
-  'Lists the entities of the product and changes a field value.',
+  'Lists the entities of the product and changes a field value or a flag.',
 )
 const pRun = el(
   'component',
@@ -1331,7 +1321,7 @@ const componentsPage = {
   name: 'components-page',
   title: 'Component diagram: the page of the workbench',
   description:
-    'The page has ten components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product and sends product/set-field, product/clear-field, product/add-reference, and product/remove-reference. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The views, the product panel, the run controls, and the stage draw with the catalog.',
+    'The page has ten components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product and sends product/set-field, product/clear-field, product/add-reference, product/remove-reference, product/set-entity-enabled, and product/set-component-enabled. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The views, the product panel, the run controls, and the stage draw with the catalog.',
   width: WIDTH_PX,
   height: P_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1376,7 +1366,7 @@ const componentsPage = {
     rel(
       'quiet',
       [left(pPanel), [P_LANE.panel, P_MID(4)], [P_LANE.panel, P_PANEL_Y], [620, P_PANEL_Y], top(pClient, 620)],
-      'Reads part product and sends the field inputs [ports]',
+      'Reads part product and sends the field and enabled inputs [ports]',
       [380, P_PANEL_Y],
     ),
     rel('quiet', [right(pPanel), left(pCatalog, P_MID(4))], 'Draws with', [478, P_MID(4)]),
@@ -1666,7 +1656,7 @@ const ROW_1 = 72
 const ROW_2 = 252
 const ROW_3 = 452
 
-// Card heights: one key, and two or three keys.
+// Card heights: one key, two keys, and three keys.
 const H_SHORT = 64
 const H_MID = 84
 const H_TALL = 104
@@ -1674,15 +1664,16 @@ const H_TALL = 104
 const ent = (x, y, h, name, keys) => ({ kind: 'entity', x, y, w: ENTITY_W, h, name, keys })
 const pk = (name) => ({ tag: 'PK', name })
 const pkfk = (name) => ({ tag: 'PK, FK', name })
+const fk = (name) => ({ tag: 'FK', name })
 
 const eType = ent(ENTITY_LEFT, ROW_1, H_MID, 'ComponentTypeDefinition', [pk('id')])
 const eField = ent(ENTITY_RIGHT, ROW_1, H_MID, 'FieldDefinition', [pkfk('ComponentTypeDefinition.id'), pk('id')])
-const eComponent = ent(ENTITY_LEFT, ROW_2, H_TALL, 'Component', [pkfk('Entity.id'), pkfk('ComponentTypeDefinition.id')])
-const eValue = ent(ENTITY_RIGHT, ROW_2, H_TALL, 'FieldValue', [
-  pkfk('Entity.id'),
-  pkfk('ComponentTypeDefinition.id'),
-  pkfk('FieldDefinition.id'),
+const eComponent = ent(ENTITY_LEFT, ROW_2, H_TALL, 'Component', [
+  pk('id'),
+  fk('Entity.id'),
+  fk('ComponentTypeDefinition.id'),
 ])
+const eValue = ent(ENTITY_RIGHT, ROW_2, H_MID, 'FieldValue', [pkfk('Component.id'), pkfk('FieldDefinition.id')])
 const eEntity = ent(ENTITY_LEFT, ROW_3, H_SHORT, 'Entity', [pk('id')])
 
 // A relationship from point `from` to point `to`, with a mark at each end: `one`, `many`, or `zero-or-one`.
@@ -1692,7 +1683,7 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has five entities. A component type has zero or more fields. An entity has zero or more components, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference-list has zero or more entities, and an entity has zero or more field values that refer to it.',
+    'The model folder has five entities. A component type has zero or more fields. An entity has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference-list has zero or more entities, and an entity has zero or more field values that refer to it.',
   width: WIDTH_PX,
   height: 632,
   items: [
@@ -1704,9 +1695,9 @@ const entitiesModelFolder = {
     link(right(eType), 'one', left(eField), 'many'),
     link(bottom(eType), 'one', top(eComponent), 'many'),
     link(top(eEntity), 'one', bottom(eComponent), 'many'),
-    link(right(eComponent), 'one', left(eValue), 'many'),
+    link(right(eComponent, ROW_2 + 42), 'one', left(eValue, ROW_2 + 42), 'many'),
     link(bottom(eField), 'one', top(eValue), 'many'),
-    link(bottom(eValue, 698), 'many', right(eEntity), 'many', { line: 'Refers to', at: [518, 420] }),
+    link(bottom(eValue, 698), 'many', right(eEntity), 'many', { line: 'Refers to', at: [518, 410] }),
     {
       kind: 'legend',
       x: 24,

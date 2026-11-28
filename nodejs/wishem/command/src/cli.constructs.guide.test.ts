@@ -205,11 +205,13 @@ describe('the test guide: the command runs the product constructs', () => {
     // Step 5: a hand edit of the product folder reaches play and the store product.
     const stateFile = path.join(product, 'state.json')
     const state = JSON.parse(readFileSync(stateFile, 'utf8')) as {
-      entities: { id: string; components: Record<string, Record<string, unknown>> }[]
+      entities: { id: string; components: { type: string; fields: Record<string, unknown> }[] }[]
     }
     const entity = state.entities.find((candidate) => candidate.id === SAMPLE_ENTITY)
-    const components = entity?.components ?? {}
-    components[COLOR_TYPE] = { ...components[COLOR_TYPE], [COLOR_FIELD]: '#15803d' }
+    const color = entity?.components.find((component) => component.type === COLOR_TYPE)
+    if (color) {
+      color.fields[COLOR_FIELD] = '#15803d'
+    }
     writeFileSync(stateFile, JSON.stringify(state, null, 2))
     const hasColor = (client: Client, part: string) => JSON.stringify(client.port.read()[part]).includes('#15803d')
     await until(

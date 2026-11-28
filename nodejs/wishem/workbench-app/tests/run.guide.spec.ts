@@ -193,13 +193,12 @@ test('step 6: a clear of the color while play is paused keeps the count and send
     await expect.poll(() => applied.filter((input) => input.type === 'store/clear-field').length).toBe(1)
     const input = applied.find((recorded) => recorded.type === 'store/clear-field')
     expect(input?.source).toBe('construct-manager')
-    const model = play.ports['guide-play'].read().store as {
-      entities: { components: Record<string, Record<string, unknown>> }[]
-    }
-    const fields = model.entities[0].components
-    expect(fields[COLOR_TYPE]).toEqual({})
-    expect(fields[COLOR_TYPE]).not.toHaveProperty(COLOR_FIELD)
-    expect(fields[COUNTER_TYPE][COUNT_FIELD]).toBe(pausedCount)
+    const model = play.ports['guide-play'].read().store as StateFile
+    const fieldsOf = (type: string) =>
+      model.entities[0].components.find((component) => component.type === type)?.fields ?? {}
+    expect(fieldsOf(COLOR_TYPE)).toEqual({})
+    expect(fieldsOf(COLOR_TYPE)).not.toHaveProperty(COLOR_FIELD)
+    expect(fieldsOf(COUNTER_TYPE)[COUNT_FIELD]).toBe(pausedCount)
     expect(applied.filter((recorded) => recorded.type === 'store/replace-model')).toHaveLength(0)
     expect(await tick()).toBe(pausedTick)
     expect(await count(stage)).toBe(pausedCount)
@@ -214,12 +213,19 @@ const SECOND = 'e_2b8f4c6d-1a3e-4f5b-9c7d-8e0f1a2b3c4d'
 const THIRD = 'e_3c9a5d7e-2b4f-4a6c-8d8e-9f1a2b3c4d5e'
 
 interface StateFile {
-  entities: { id: string; components: Record<string, Record<string, unknown>> }[]
+  entities: { id: string; components: { id: string; type: string; fields: Record<string, unknown> }[] }[]
 }
+
+const fieldsOfType = (entity: StateFile['entities'][number] | undefined, type: string) =>
+  entity?.components.find((component) => component.type === type)?.fields
 
 const WAIT = { timeout: 10_000 }
 
-const counterEntity = (id: string, value: number) => ({ id, components: { [COUNTER_TYPE]: { [COUNT_FIELD]: value } } })
+const counterEntity = (id: string, value: number) => ({
+  id,
+  enabled: true,
+  components: [{ id: `c_${id.slice(2)}`, type: COUNTER_TYPE, enabled: true, fields: { [COUNT_FIELD]: value } }],
+})
 
 test('steps 2, 3, 5, 6, 7: an edit of the entities while paused keeps the count and the tick, and a rewind adds the entity', async ({
   page,
@@ -260,7 +266,12 @@ test('steps 2, 3, 5, 6, 7: an edit of the entities while paused keeps the count 
   }
   const expectUnchanged = async () => {
     expect(applied.filter((input) => input.type === 'store/replace-model')).toHaveLength(0)
-    expect(stored().find((entity) => entity.id === SAMPLE)?.components[COUNTER_TYPE][COUNT_FIELD]).toBe(pausedCount)
+    expect(
+      fieldsOfType(
+        stored().find((entity) => entity.id === SAMPLE),
+        COUNTER_TYPE,
+      )?.[COUNT_FIELD],
+    ).toBe(pausedCount)
     expect(await tick()).toBe(pausedTick)
   }
   try {
@@ -298,7 +309,7 @@ test('steps 2, 3, 5, 6, 7: an edit of the entities while paused keeps the count 
     await expect.poll(() => ofType('store/add-entity').length, WAIT).toBe(3)
     expect(ofType('store/add-entity')[2].source).toBe('construct-manager')
     expect(stored().map((entity) => entity.id)).toEqual([THIRD, SAMPLE, SECOND])
-    expect(stored()[2].components[COUNTER_TYPE][COUNT_FIELD]).toBe(1000)
+    expect(fieldsOfType(stored()[2], COUNTER_TYPE)?.[COUNT_FIELD]).toBe(1000)
     await expectUnchanged()
     await expect
       .poll(async () => (JSON.parse(await readFile(statePath, 'utf8')) as StateFile).entities.map((e) => e.id), WAIT)

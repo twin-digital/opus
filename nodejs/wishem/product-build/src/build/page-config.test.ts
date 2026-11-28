@@ -72,6 +72,46 @@ describe('pageConfig', () => {
     expect(code).toContain('collectViews')
   })
 
+  it('gives the tables of sidecars and views in the order of the names, with the keys of collectViews', async () => {
+    await write('A.view.json', react('ct_a'))
+    await write('A.tsx', 'export default () => null')
+    await write('B.view.json', react('ct_b'))
+    await write('B.tsx', 'export default () => null')
+
+    const code = String(await call(viewsPlugin(folder).load, RESOLVED))
+
+    expect(code.split('\n').at(-1)).toBe(
+      'export default collectViews({ "./A.view.json": { default: sidecar0 }, "./B.view.json": { default: sidecar1 } }, { "./A.tsx": view0, "./B.tsx": view1 })',
+    )
+    expect(code).toContain(`import * as view0 from ${JSON.stringify(join(folder, 'A.tsx'))}`)
+    expect(code).toContain(`import sidecar1 from ${JSON.stringify(join(folder, 'B.view.json'))}`)
+  })
+
+  it('counts a sidecar that is not JSON as a React view, so that the import stops the build', async () => {
+    await write('A.view.json', '{ not json')
+
+    const code = String(await call(viewsPlugin(folder).load, RESOLVED))
+
+    expect(code).toContain(JSON.stringify(join(folder, 'A.view.json')))
+  })
+
+  it('gives no code for a module that is not the views module', async () => {
+    await write('A.view.json', react('ct_a'))
+
+    expect(await call(viewsPlugin(folder).load, 'other')).toBeUndefined()
+  })
+
+  it('builds a relative page, clears the output folder, and bundles one copy of React', () => {
+    const config = pageConfig(folder, join(folder, 'out'))
+
+    expect(config.base).toBe('./')
+    expect(config.build?.emptyOutDir).toBe(true)
+    expect(config.resolve?.dedupe).toEqual(['react', 'react-dom'])
+    expect(config.resolve?.conditions?.[0]).toBe('source')
+    const names = (config.plugins ?? []).flat().map((plugin) => (plugin as { name?: string } | null)?.name ?? '')
+    expect(names.some((name) => name.includes('react'))).toBe(true)
+  })
+
   it('rejects a folder with no React view, with the line of the spec', async () => {
     await write('G.view.json', JSON.stringify({ kind: 'godot', componentType: 'ct_g' }))
 

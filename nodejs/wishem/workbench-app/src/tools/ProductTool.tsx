@@ -11,11 +11,15 @@ export const PRODUCT_SET_FIELD = 'product/set-field'
 export const PRODUCT_CLEAR_FIELD = 'product/clear-field'
 export const PRODUCT_ADD_REFERENCE = 'product/add-reference'
 export const PRODUCT_REMOVE_REFERENCE = 'product/remove-reference'
+export const PRODUCT_SET_ENTITY_ENABLED = 'product/set-entity-enabled'
+export const PRODUCT_SET_COMPONENT_ENABLED = 'product/set-component-enabled'
 
 const INPUT_TYPES = {
   'set-field': PRODUCT_SET_FIELD,
   'add-reference': PRODUCT_ADD_REFERENCE,
   'remove-reference': PRODUCT_REMOVE_REFERENCE,
+  'set-entity-enabled': PRODUCT_SET_ENTITY_ENABLED,
+  'set-component-enabled': PRODUCT_SET_COMPONENT_ENABLED,
 } as const
 
 export interface ProductToolProps {
@@ -24,8 +28,8 @@ export interface ProductToolProps {
   input: InputPort | undefined
 }
 
-const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>): ChangeOutcome =>
-  outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, 'the value') }
+const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
+  outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
 
 /** Draws nothing when the port reads no part `product`. */
 export const ProductTool = ({ port, input }: ProductToolProps): ReactNode => {
@@ -78,7 +82,7 @@ export const ProductTool = ({ port, input }: ProductToolProps): ReactNode => {
           input &&
           (async (change) => {
             const outcome = await sendInput(input, { type: INPUT_TYPES[change.operation], payload: change.payload })
-            return toChange(outcome)
+            return toChange(outcome, change.operation.endsWith('-enabled') ? 'the flag' : 'the value')
           })
         }
         onClear={

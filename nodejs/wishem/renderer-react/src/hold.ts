@@ -13,7 +13,7 @@ export interface HoldCycle {
 }
 
 export interface Holds {
-  /** The entities that a reference field or reference-list field of a component with a view names, not counting a reference to itself. */
+  /** The entities that a reference field or reference-list field of each component with a view names, not counting a reference to itself. */
   held: ReadonlySet<Id>
   /** The references that close a cycle, found from the entities that are not held and then from the others. */
   cycles: HoldCycle[]
@@ -22,20 +22,21 @@ export interface Holds {
 /** The held entities and the cycles of references, for a table of views and a model. */
 export const findHolds = (views: ViewTable, model: Model): Holds => {
   const ids = new Set(model.entities.map(({ id }) => id))
+  const definitions = new Map(model.definitions.map((definition) => [definition.id, definition]))
   const edges = new Map<Id, HoldCycle[]>()
   const held = new Set<Id>()
 
   for (const { id: holder, components } of model.entities) {
     const own: HoldCycle[] = []
-    for (const definition of model.definitions) {
-      const view = views.get(definition.id)
-      const component = components[definition.id] as (typeof components)[string] | undefined
-      if (!view || !component) {
+    for (const component of components) {
+      const definition = definitions.get(component.type)
+      const view = views.get(component.type)
+      if (!definition || !view) {
         continue
       }
       const fields = new Map(mappedProps(view.props, definition).props.map(({ field }) => [field.id, field]))
       for (const field of fields.values()) {
-        const value = component[field.id]
+        const value = component.fields[field.id]
         const names =
           field.type === 'reference' && typeof value === 'string' ? [value]
           : field.type === 'reference-list' && Array.isArray(value) ? (value as readonly Id[])

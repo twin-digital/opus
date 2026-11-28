@@ -1,4 +1,4 @@
-import { createStore, storeInputs, type Entity, type Model } from '@thrashplay/wishem-core'
+import { createStore, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { createTime, timeInputs } from '@thrashplay/wishem-clock'
 import { createHub, hubInputs, type Hub } from '@thrashplay/wishem-hub'
 import { createUpdate } from '@thrashplay/wishem-update'
@@ -8,13 +8,15 @@ import counter from '../model/definitions/ct_6af38bd9-a91d-49d9-9370-fa4e6c04769
 import state from '../model/state.json' with { type: 'json' }
 import { COLORS, colorBehavior } from './color-behavior.js'
 import { countBehavior } from './count-behavior.js'
-import { COLOR_FIELD, COLOR_TYPE, COUNTER_TYPE, COUNT_FIELD, SAMPLE_ENTITY } from './ids.js'
+import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, COUNTER_TYPE, COUNT_FIELD, SAMPLE_ENTITY } from './ids.js'
 import { behaviors } from './index.js'
 
 const tickOf = (ticks: number) => ({ ms: 100, ticks, now: ticks * 100 })
 
+const stateEntities = state.entities as unknown as Model['entities']
+
 const startHub = (): Hub => {
-  const model = { definitions: [color, counter], entities: state.entities } as Model
+  const model = { definitions: [color, counter], entities: stateEntities } as Model
   const hub = createHub({ subsystems: [createTime(), createUpdate({ store: createStore({ model }), behaviors })] })
   hub.start()
   return hub
@@ -28,10 +30,12 @@ const tick = async (hub: Hub, times: number): Promise<void> => {
   controls.close()
 }
 
-const components = (hub: Hub): Entity['components'] =>
-  (hub.read().store as Model).entities.find((e) => e.id === SAMPLE_ENTITY)?.components ?? {}
-const colorOf = (hub: Hub) => components(hub)[COLOR_TYPE][COLOR_FIELD]
-const countOf = (hub: Hub) => components(hub)[COUNTER_TYPE][COUNT_FIELD]
+const fieldsOf = (hub: Hub, type: string) =>
+  (hub.read().store as Model).entities
+    .find((e) => e.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === type)?.fields
+const colorOf = (hub: Hub) => fieldsOf(hub, COLOR_TYPE)?.[COLOR_FIELD]
+const countOf = (hub: Hub) => fieldsOf(hub, COUNTER_TYPE)?.[COUNT_FIELD]
 
 describe('behaviors', () => {
   it('holds the count behavior and then the color behavior', () => {
@@ -48,7 +52,7 @@ describe('colorBehavior', () => {
   it('has four colors that start with the color of the model', () => {
     expect(COLORS).toEqual(['#1d4ed8', '#b91c1c', '#15803d', '#a16207'])
     expect(COLORS[0]).toBe(
-      (state.entities[0]?.components as Entity['components'] | undefined)?.[COLOR_TYPE]?.[COLOR_FIELD],
+      stateEntities[0]?.components.find((component) => component.type === COLOR_TYPE)?.fields[COLOR_FIELD],
     )
   })
 
@@ -91,14 +95,7 @@ describe('the color in a hub', () => {
     const hub = startHub()
     await tick(hub, 1)
     const controls = hub.attach({ id: 'controls', kind: 'input' })
-    await controls.submit(
-      storeInputs().setField({
-        entity: SAMPLE_ENTITY,
-        componentType: COLOR_TYPE,
-        field: COLOR_FIELD,
-        value: '#ffffff',
-      }),
-    )
+    await controls.submit(storeInputs().setField({ component: COLOR_COMPONENT, field: COLOR_FIELD, value: '#ffffff' }))
     expect(colorOf(hub)).toBe('#ffffff')
     await tick(hub, 1)
     expect(colorOf(hub)).toBe('#15803d')

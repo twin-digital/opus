@@ -24,7 +24,7 @@ const controls = hub.attach({ id: 'controls', kind: 'input' })
 for (let tick = 1; tick <= 2; tick++) {
   await controls.submit(timeInputs.advance(50))
   const [entity] = hub.read().store.entities
-  const [color, count] = [Object.values(entity.components)[0], Object.values(entity.components)[1]]
+  const [count, color] = entity.components.map((component) => component.fields)
   console.log(`1. tick ${tick}:`, JSON.stringify(Object.values(color)), JSON.stringify(Object.values(count)))
 }
 
@@ -32,19 +32,20 @@ for (let tick = 1; tick <= 2; tick++) {
 const DECK = 'ct_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const CARDS = 'fld_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const [A, B] = ['e_11111111-1111-4111-8111-111111111111', 'e_22222222-2222-4222-8222-222222222222']
+const [C_A, C_B] = ['c_11111111-1111-4111-8111-111111111111', 'c_22222222-2222-4222-8222-222222222222']
 const deckModel = {
   definitions: [{ id: DECK, label: 'Deck', fields: [{ id: CARDS, label: 'Cards', type: 'reference-list' }] }],
   entities: [
-    { id: A, components: { [DECK]: { [CARDS]: [B] } } },
-    { id: B, components: { [DECK]: {} } },
+    { id: A, enabled: true, components: [{ id: C_A, type: DECK, enabled: true, fields: { [CARDS]: [B] } }] },
+    { id: B, enabled: true, components: [{ id: C_B, type: DECK, enabled: true, fields: {} }] },
   ],
 }
 const inputs = storeInputs('store')
 const deckHub = createHub({ subsystems: [createStore({ model: deckModel })] })
 deckHub.start()
 const deck = deckHub.attach({ id: 'deck', kind: 'input' })
-const cards = () => JSON.stringify(deckHub.read().store.entities[0].components[DECK][CARDS])
-const entityRef = { entity: A, componentType: DECK, field: CARDS }
+const cards = () => JSON.stringify(deckHub.read().store.entities[0].components[0].fields[CARDS])
+const entityRef = { component: C_A, field: CARDS }
 await deck.submit(inputs.addReference({ ...entityRef, reference: A }))
 console.log('2. add-reference:', cards())
 await deck.submit(inputs.removeReference({ ...entityRef, reference: B }))
@@ -56,5 +57,5 @@ await deck.submit(inputs.setField({ ...entityRef, value: mine }))
 console.log('2. the array of the caller is frozen:', Object.isFrozen(mine))
 
 // 3. The inputs that change a store from one product model to the next keep the entities that stay.
-const after = { ...base, entities: [...base.entities, { id: B, components: {} }] }
+const after = { ...base, entities: [...base.entities, { id: B, enabled: true, components: [] }] }
 console.log('3. productChanges:', JSON.stringify(productChanges(base, after, 'product').map((input) => input.type)))

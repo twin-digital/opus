@@ -18,8 +18,7 @@ const STOP_MS = 20_000
 const POLL_MS = 15_000
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
-const WORKBENCH_ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
-const WORKBENCH_TYPE = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
+const WORKBENCH_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE_FIELD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const COUNTER_TYPE = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
@@ -216,6 +215,13 @@ await test('the project of the installed workbench', async (t) => {
       assert.equal(again.code, 1)
       assert.deepEqual(again.lines, [`wishem: ${project} exists and is not empty`])
       assert.equal(await readFile(join(project, 'README.txt'), 'utf8'), readme)
+
+      const file = join(work, 'a-file')
+      await writeFile(file, 'keep')
+      const onFile = await run('wishem new a-file', wishem, ['new', 'a-file'], COMMAND_MS, work)
+      assert.equal(onFile.code, 1)
+      assert.deepEqual(onFile.lines, [`wishem: ${file} is not a folder, or a part of its path is a file`])
+      assert.equal(await readFile(file, 'utf8'), 'keep')
     },
   )
 
@@ -280,8 +286,7 @@ await test('the project of the installed workbench', async (t) => {
       // Step 7: the title through the input of the app bar, a stop, and a start that restores it.
       const setTitle = await reader.submit(
         storeInputs().setField({
-          entity: WORKBENCH_ENTITY,
-          componentType: WORKBENCH_TYPE,
+          component: WORKBENCH_COMPONENT,
           field: TITLE_FIELD,
           value: 'My game',
         }),
@@ -336,6 +341,17 @@ await test('the project of the installed workbench', async (t) => {
         POLL_MS,
       )
       assert.equal(views.length, 2, JSON.stringify(views))
+
+      // A view of the project that imports a package at run time: the page server resolves it from the install.
+      await writeFile(
+        join(product, 'views', 'react', 'Packaged.tsx'),
+        "import { useState } from 'react'\nexport const Packaged = () => useState(0)[0]\n",
+      )
+      const packaged = await get(new URL(`/@fs${join(product, 'views', 'react', 'Packaged.tsx')}`, again.page).href)
+      assert.equal(packaged.status, 200, packaged.text.slice(0, 300))
+      const reactImport = /from\s+"([^"]*\/deps\/react\.js[^"]*)"/.exec(packaged.text)?.[1]
+      assert.ok(reactImport !== undefined, packaged.text.slice(0, 300))
+      assert.equal((await get(new URL(reactImport, again.page).href)).status, 200)
 
       const started = await port(link2).submit(constructInputs.start('play'))
       assert.ok(started.ok)

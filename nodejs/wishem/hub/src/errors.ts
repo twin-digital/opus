@@ -19,8 +19,12 @@ export class ReplayError extends Error {
   readonly seq: number
   readonly problems: InputProblem[]
 
-  constructor(seq: number, problems: InputProblem[]) {
-    super(`The input ${seq} of the record does not apply: ${problems.map((problem) => problem.message).join('; ')}`)
+  /** `options.cause` is the error that a model subsystem threw. */
+  constructor(seq: number, problems: InputProblem[], options?: ErrorOptions) {
+    super(
+      `The input ${seq} of the record does not apply: ${problems.map((problem) => problem.message).join('; ')}`,
+      options,
+    )
     this.name = 'ReplayError'
     this.seq = seq
     this.problems = problems

@@ -60,7 +60,7 @@ describe('the start script of the base workbench', () => {
       expect(store.definitions.map((definition) => definition.label)).toEqual(['AppBar'])
       expect(store.entities).toHaveLength(1)
       const type = store.definitions[0]
-      expect(store.entities[0].components[type.id]).toEqual({ [type.fields[0].id]: 'Wishem' })
+      expect(store.entities[0].components[0].fields).toEqual({ [type.fields[0].id]: 'Wishem' })
     } finally {
       link.close()
     }

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachModelFolderStorage, FILES_ID, FILES_WRITER_ID } from './model-folder-storage.js'
 import type { ModelFolderStorage } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
+import { cid, comp } from './test/components.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -60,7 +61,7 @@ const counter: ModelSubsystem<number> = {
   apply: (part) => part + 1,
 }
 
-const state = (title: string) => ({ entities: [{ id: E, components: { [CT]: { [FLD]: title } } }] })
+const state = (title: string) => ({ entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: title })] }] })
 
 describe('the storage subsystem for files', () => {
   let folder: string
@@ -71,14 +72,14 @@ describe('the storage subsystem for files', () => {
   const inputs = storeInputs()
 
   const store = () => hub.read().store as Model
-  const title = () => store().entities[0]?.components[CT]?.[FLD]
+  const title = () => store().entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
   const stateText = () => readFile(path.join(folder, 'state.json'), 'utf8')
   const stateFile = async () => JSON.parse(await stateText()) as { entities: Model['entities'] }
-  const fileTitle = async () => (await stateFile()).entities[0]?.components[CT]?.[FLD]
+  const fileTitle = async () =>
+    (await stateFile()).entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
   const writes = () => vi.mocked(rename).mock.calls.length
   const storeInputsRecorded = () => hub.record().filter((input) => input.source === FILES_ID)
-  const setTitle = (value: string) =>
-    client.submit(inputs.setField({ entity: E, componentType: CT, field: FLD, value }))
+  const setTitle = (value: string) => client.submit(inputs.setField({ component: cid(E, CT), field: FLD, value }))
 
   beforeEach(async () => {
     lines = []
@@ -366,7 +367,7 @@ describe('the storage subsystem for files', () => {
     }
 
     it('does not write a new component type with an entity that uses it', async () => {
-      const entity = { id: E2, components: { [CT2]: { [FLD2]: 'x' } } }
+      const entity = { id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] }
       const model = { definitions: [definition('AppBar'), second], entities: [...store().entities, entity] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await unchanged()
@@ -375,7 +376,7 @@ describe('the storage subsystem for files', () => {
     it('does not write a new component type, then an added entity', async () => {
       const model = { definitions: [definition('AppBar'), second], entities: store().entities }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
-      const entity = { id: E2, components: { [CT2]: { [FLD2]: 'x' } } }
+      const entity = { id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] }
       expect((await client.submit(inputs.addEntity(entity))).ok).toBe(true)
       await unchanged()
     })
@@ -385,7 +386,7 @@ describe('the storage subsystem for files', () => {
       const changed = { ...definition('AppBar'), fields: [...definition('AppBar').fields, extra] }
       const model = { definitions: [changed], entities: store().entities }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
-      const result = await client.submit(inputs.setField({ entity: E, componentType: CT, field: FLD2, value: 'x' }))
+      const result = await client.submit(inputs.setField({ component: cid(E, CT), field: FLD2, value: 'x' }))
       expect(result.ok).toBe(true)
       await unchanged()
     })
@@ -404,7 +405,7 @@ describe('the storage subsystem for files', () => {
     })
 
     it('does not write a removed component type', async () => {
-      const entities = [{ id: E, components: {} }]
+      const entities = [{ id: E, enabled: true, components: [] }]
       expect((await client.submit(inputs.replaceModel({ definitions: [], entities }))).ok).toBe(true)
       await unchanged()
       expect(await readdir(path.join(folder, 'definitions'))).toEqual([`${CT}.json`])
@@ -469,7 +470,7 @@ describe('the storage subsystem for files', () => {
   describe('A person adds the definition file', () => {
     it('writes the entities that wait, with no new input', async () => {
       const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' }] }
-      const entity = { id: E2, components: { [CT2]: { [FLD2]: 'x' } } }
+      const entity = { id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] }
       const model = { definitions: [definition('AppBar'), second], entities: [...store().entities, entity] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await eventually(() => lines.filter(isHeld).length === 1)
@@ -503,7 +504,7 @@ describe('the storage subsystem for files', () => {
 
     it('writes the entities that the read makes ready', async () => {
       const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' }] }
-      const entity = { id: E2, components: { [CT2]: { [FLD2]: 'x' } } }
+      const entity = { id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] }
       const model = { definitions: [definition('AppBar'), second], entities: [...store().entities, entity] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await eventually(() => lines.filter(isHeld).length === 1)
@@ -555,7 +556,7 @@ describe('the storage subsystem for files', () => {
       await writeFile(thirdFile, JSON.stringify(third))
       await eventually(() => store().definitions.length === 2)
       const afterStep2 = await stateText()
-      const entity = { id: e3, components: { [ct3]: { [fld3]: 'x' } } }
+      const entity = { id: e3, enabled: true, components: [comp(e3, ct3, { [fld3]: 'x' })] }
       const withSecond = [definition('AppBar'), third, { id: CT2, label: 'Card', fields: [] }]
       const held = { definitions: withSecond, entities: [...store().entities, entity] } as Model
       expect((await client.submit(inputs.replaceModel(held))).ok).toBe(true)
@@ -684,6 +685,17 @@ describe('the storage subsystem for files', () => {
       await setTitle('Written')
       await eventually(async () => (await fileTitle()) === 'Written')
     })
+
+    it('writes state.json when an equal model arrives after a failed write', async () => {
+      vi.mocked(writeFile).mockRejectedValueOnce(new Error('EACCES: permission denied'))
+      await setTitle('Retried')
+      await eventually(() => lines.some((line) => line.includes('cannot write state.json')))
+      const before = store()
+      const result = await client.submit(inputs.replaceModel(JSON.parse(JSON.stringify(before)) as Model))
+      expect(result.ok).toBe(true)
+      expect(store()).toBe(before)
+      await eventually(async () => (await fileTitle()) === 'Retried')
+    })
   })
 
   describe('the subsystems of the storage', () => {
@@ -725,7 +737,7 @@ describe('two storage subsystems on one hub', () => {
     fields: [{ id: PRODUCT_FLD, label: 'count', type: 'string' }],
   })
   const productState = (count: string) => ({
-    entities: [{ id: PRODUCT_E, components: { [PRODUCT_CT]: { [PRODUCT_FLD]: count } } }],
+    entities: [{ id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, PRODUCT_CT, { [PRODUCT_FLD]: count })] }],
   })
 
   let folder: string
@@ -740,17 +752,19 @@ describe('two storage subsystems on one hub', () => {
   const productInputs = storeInputs('product')
 
   const part = (id: string) => hub.read()[id] as Model
-  const count = () => part('product').entities[0]?.components[PRODUCT_CT]?.[PRODUCT_FLD]
-  const workbenchTitle = () => part('store').entities[0]?.components[CT]?.[FLD]
+  const count = () =>
+    part('product').entities[0]?.components.find((component) => component.type === PRODUCT_CT)?.fields[PRODUCT_FLD]
+  const workbenchTitle = () =>
+    part('store').entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
   const readJson = async (target: string) =>
     JSON.parse(await readFile(path.join(target, 'state.json'), 'utf8')) as unknown
   const fileHas = async (target: string, text: string) => JSON.stringify(await readJson(target)).includes(text)
   const renamedInto = (target: string) =>
     vi.mocked(rename).mock.calls.filter(([, to]) => to === path.join(target, 'state.json')).length
   const setCount = (value: string) =>
-    client.submit(productInputs.setField({ entity: PRODUCT_E, componentType: PRODUCT_CT, field: PRODUCT_FLD, value }))
+    client.submit(productInputs.setField({ component: cid(PRODUCT_E, PRODUCT_CT), field: PRODUCT_FLD, value }))
   const setTitle = (value: string) =>
-    client.submit(workbenchInputs.setField({ entity: E, componentType: CT, field: FLD, value }))
+    client.submit(workbenchInputs.setField({ component: cid(E, CT), field: FLD, value }))
   const relabelProduct = () =>
     client.submit(
       productInputs.replaceModel({

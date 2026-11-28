@@ -2,8 +2,10 @@ import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
 import { ModelError } from './errors.js'
-import type { Entity, Model } from './model.js'
+import type { Model } from './model.js'
 import { createStore, storeInputs } from './store.js'
+import { validateModel } from './validate-model.js'
+import type { NewEntity } from './store.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const CT2 = 'ct_77777777-8888-4999-8aaa-bbbbbbbbbbbb'
@@ -12,6 +14,13 @@ const FLD2 = 'fld_11111111-2222-4333-8444-555555555555'
 const ENT = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const ENT2 = 'e_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 const MISSING = 'e_00000000-0000-4000-8000-000000000000'
+const C1 = 'c_7a1e4b2d-9c3f-4e58-b6a0-1d2c3e4f5a6b'
+const C2 = 'c_8b2f5c3e-0d4a-4f69-8c71-2e3d4f5a6b7c'
+const C3 = 'c_9c3a6d4f-1e5b-4a7a-8d82-3f4e5a6b7c8d'
+const MISSING_C = 'c_00000000-0000-4000-8000-000000000000'
+/** The form of `components` that a model folder had before the list form. */
+const EMPTY_RECORD: unknown = JSON.parse('{}')
+const RECORD_FORM: unknown = JSON.parse(`{ "${CT}": {} }`)
 
 const definitions = () => [
   { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' as const }] },
@@ -20,14 +29,14 @@ const definitions = () => [
 
 const workbench = (title = 'Wishem'): Model => ({
   definitions: definitions(),
-  entities: [{ id: ENT, components: { [CT]: { [FLD]: title } } }],
+  entities: [{ id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: title } }] }],
 })
 
 const twoEntities = (): Model => ({
   definitions: definitions(),
   entities: [
-    { id: ENT, components: { [CT]: { [FLD]: 'Wishem' } } },
-    { id: ENT2, components: { [CT2]: { [FLD2]: 'Footer' } } },
+    { id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: 'Wishem' } }] },
+    { id: ENT2, enabled: true, components: [{ id: C2, type: CT2, enabled: true, fields: { [FLD2]: 'Footer' } }] },
   ],
 })
 
@@ -59,8 +68,50 @@ const refusal = (run: () => unknown): InputRefusedError => {
 const frozenDeep = (value: unknown): boolean =>
   typeof value !== 'object' || value === null || (Object.isFrozen(value) && Object.values(value).every(frozenDeep))
 
+/** One entity with two components of the types AppBar and Footer. */
+const twoComponents = (): Model => ({
+  definitions: [
+    {
+      id: CT,
+      label: 'AppBar',
+      fields: [
+        { id: FLD, label: 'title', type: 'string' },
+        { id: FLD2, label: 'subtitle', type: 'string' },
+      ],
+    },
+    { id: CT2, label: 'Footer', fields: [] },
+  ],
+  entities: [
+    {
+      id: ENT,
+      enabled: true,
+      components: [
+        { id: C1, type: CT, enabled: true, fields: { [FLD]: 'a', [FLD2]: 'b' } },
+        { id: C2, type: CT2, enabled: true, fields: {} },
+      ],
+    },
+  ],
+})
+
+/** One entity with two components of one type. */
+const sameType = (): Model => ({
+  definitions: [{ id: CT, label: 'Color', fields: [{ id: FLD, label: 'color', type: 'string' }] }],
+  entities: [
+    {
+      id: ENT,
+      enabled: true,
+      components: [
+        { id: C1, type: CT, enabled: true, fields: { [FLD]: '#1d4ed8' } },
+        { id: C2, type: CT, enabled: true, fields: { [FLD]: '#b91c1c' } },
+      ],
+    },
+  ],
+})
+
+const validateModelOk = (model: Model): boolean => validateModel(model).ok
+
 describe('createStore', () => {
-  it('is a model subsystem with the ID store and seven input types', () => {
+  it('is a model subsystem with the ID store and nine input types', () => {
     const store = createStore()
     expect(store.id).toBe('store')
     expect(store.inputs).toEqual([
@@ -71,6 +122,8 @@ describe('createStore', () => {
       'store/clear-field',
       'store/add-reference',
       'store/remove-reference',
+      'store/set-entity-enabled',
+      'store/set-component-enabled',
     ])
   })
 
@@ -105,7 +158,7 @@ describe('createStore', () => {
   })
 
   it('throws a ModelError with the problem when the first model is not correct', () => {
-    const model = { definitions: [], entities: [{ id: ENT, components: { [CT]: {} } }] }
+    const model = { definitions: [], entities: [{ id: ENT, components: [{ id: C1, type: CT, fields: {} }] }] }
     let error: unknown
     try {
       createStore({ model })
@@ -123,7 +176,7 @@ describe('createStore', () => {
 
   it('refuses an input type of a store with a different ID', () => {
     const store = createStore({ id: 'product', model: workbench() })
-    expect(() => send(store, store.initial, 'store/set-field', { entity: ENT })).toThrow(InputRefusedError)
+    expect(() => send(store, store.initial, 'store/set-field', { component: C1 })).toThrow(InputRefusedError)
   })
 
   it('gives a new inputs list on each call', () => {
@@ -135,7 +188,7 @@ describe('replace-model', () => {
   it('puts a correct model in the part', () => {
     const store = createStore({ model: workbench() })
     const next = send(store, store.initial, 'store/replace-model', { model: workbench('Wishem workbench') })
-    expect(next.entities[0]?.components[CT]?.[FLD]).toBe('Wishem workbench')
+    expect(next.entities[0]?.components[0]?.fields[FLD]).toBe('Wishem workbench')
     expect(frozenDeep(next)).toBe(true)
   })
 
@@ -156,11 +209,23 @@ describe('replace-model', () => {
           ],
         },
       ],
-      entities: [{ id: ENT, components: { [CT]: { [FLD]: 'A', [FLD2]: 'B' } } }],
+      entities: [
+        {
+          id: ENT,
+          enabled: true,
+          components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: 'A', [FLD2]: 'B' } }],
+        },
+      ],
     }
     const store = createStore({ model: base })
     const reordered = {
-      entities: [{ components: { [CT]: { [FLD2]: 'B', [FLD]: 'A' } }, id: ENT }],
+      entities: [
+        {
+          components: [{ fields: { [FLD2]: 'B', [FLD]: 'A' }, enabled: true, type: CT, id: C1 }],
+          enabled: true,
+          id: ENT,
+        },
+      ],
       definitions: base.definitions,
     }
     expect(send(store, store.initial, 'store/replace-model', { model: reordered })).toBe(store.initial)
@@ -220,27 +285,32 @@ describe('storeInputs', () => {
 
   it('uses the ID for the type of each input', () => {
     const inputs = storeInputs('product')
-    const entity: Entity = { id: ENT, components: {} }
+    const entity: NewEntity = { id: ENT, components: [] }
     expect(inputs.replaceModel(workbench()).type).toBe('product/replace-model')
     expect(inputs.addEntity(entity).type).toBe('product/add-entity')
     expect(inputs.removeEntity(ENT).type).toBe('product/remove-entity')
-    expect(inputs.setField({ entity: ENT, componentType: CT, field: FLD, value: 'x' }).type).toBe('product/set-field')
-    expect(inputs.clearField({ entity: ENT, componentType: CT, field: FLD }).type).toBe('product/clear-field')
+    expect(inputs.setField({ component: C1, field: FLD, value: 'x' }).type).toBe('product/set-field')
+    expect(inputs.clearField({ component: C1, field: FLD }).type).toBe('product/clear-field')
+    expect(inputs.addReference({ component: C1, field: FLD, reference: ENT }).type).toBe('product/add-reference')
+    expect(inputs.removeReference({ component: C1, field: FLD, reference: ENT }).type).toBe('product/remove-reference')
+    expect(inputs.setEntityEnabled({ entity: ENT, enabled: false }).type).toBe('product/set-entity-enabled')
+    expect(inputs.setComponentEnabled({ component: C1, enabled: false }).type).toBe('product/set-component-enabled')
   })
 
   it('makes the payloads of the small inputs', () => {
     const inputs = storeInputs()
-    const entity: Entity = { id: ENT, components: {} }
-    const set = { entity: ENT, componentType: CT, field: FLD, value: 'x' }
+    const entity: NewEntity = { id: ENT, components: [] }
+    const set = { component: C1, field: FLD, value: 'x' }
     expect(inputs.addEntity(entity).payload).toEqual({ entity })
     expect(inputs.addEntity(entity).payload).not.toHaveProperty('index')
     expect(inputs.addEntity(entity, 0).payload).toEqual({ entity, index: 0 })
     expect(inputs.removeEntity(ENT).payload).toEqual({ entity: ENT })
     expect(inputs.setField(set).payload).toEqual(set)
-    expect(inputs.clearField({ entity: ENT, componentType: CT, field: FLD }).payload).toEqual({
-      entity: ENT,
-      componentType: CT,
-      field: FLD,
+    expect(inputs.clearField({ component: C1, field: FLD }).payload).toEqual({ component: C1, field: FLD })
+    expect(inputs.setEntityEnabled({ entity: ENT, enabled: false }).payload).toEqual({ entity: ENT, enabled: false })
+    expect(inputs.setComponentEnabled({ component: C1, enabled: true }).payload).toEqual({
+      component: C1,
+      enabled: true,
     })
   })
 
@@ -248,18 +318,26 @@ describe('storeInputs', () => {
     const store = createStore({ id: 'product', model: workbench() })
     const input = storeInputs('product').replaceModel(workbench('Product'))
     const next = send(store, store.initial, input.type, input.payload)
-    expect(next.entities[0]?.components[CT]?.[FLD]).toBe('Product')
+    expect(next.entities[0]?.components[0]?.fields[FLD]).toBe('Product')
   })
 })
 
 describe('add-entity', () => {
-  const newEntity = (): Entity => ({ id: ENT2, components: { [CT2]: { [FLD2]: 'Footer' } } })
+  const newEntity = (): NewEntity => ({
+    id: ENT2,
+    components: [{ id: C2, type: CT2, fields: { [FLD2]: 'Footer' } }],
+  })
+  const stored = () => ({
+    id: ENT2,
+    enabled: true,
+    components: [{ id: C2, type: CT2, enabled: true, fields: { [FLD2]: 'Footer' } }],
+  })
 
   it('adds the entity at the end of the list', () => {
     const store = createStore({ model: workbench() })
     const next = send(store, store.initial, 'store/add-entity', { entity: newEntity() })
     expect(next.entities.map((entity) => entity.id)).toEqual([ENT, ENT2])
-    expect(next.entities[1]).toEqual(newEntity())
+    expect(next.entities[1]).toEqual(stored())
     expect(frozenDeep(next)).toBe(true)
   })
 
@@ -275,12 +353,12 @@ describe('add-entity', () => {
     const store = createStore({ model: workbench() })
     const entity = { ...newEntity(), extra: 1 }
     const next = send(store, store.initial, 'store/add-entity', { entity })
-    expect(next.entities[1]).toEqual(newEntity())
+    expect(next.entities[1]).toEqual(stored())
   })
 
   it('refuses an ID that exists, with a problem that names the ID', () => {
     const store = createStore({ model: workbench() })
-    const error = refusal(() => send(store, store.initial, 'store/add-entity', { entity: { id: ENT, components: {} } }))
+    const error = refusal(() => send(store, store.initial, 'store/add-entity', { entity: { id: ENT, components: [] } }))
     expect(error.problems).toHaveLength(1)
     expect(error.problems[0]?.message).toContain(ENT)
     expect(error.problems[0]?.path).toEqual(['payload', 'entity', 'id'])
@@ -288,14 +366,14 @@ describe('add-entity', () => {
 
   it('refuses an entity with a component that the model does not allow, with the path of the model', () => {
     const store = createStore({ model: workbench() })
-    const entity = { id: ENT2, components: { [CT]: { [FLD2]: 'x' } } }
+    const entity = { id: ENT2, components: [{ id: C2, type: CT, fields: { [FLD2]: 'x' } }] }
     const error = refusal(() => send(store, store.initial, 'store/add-entity', { entity }))
-    expect(error.problems[0]?.path).toEqual(['entities', 1, 'components', CT, FLD2])
+    expect(error.problems[0]?.path).toEqual(['entities', 1, 'components', 0, 'fields', FLD2])
   })
 
   it('refuses an ID that is not correct', () => {
     const store = createStore()
-    const error = refusal(() => send(store, store.initial, 'store/add-entity', { entity: { id: 'x', components: {} } }))
+    const error = refusal(() => send(store, store.initial, 'store/add-entity', { entity: { id: 'x', components: [] } }))
     expect(error.problems[0]?.path).toEqual(['entities', 0, 'id'])
   })
 
@@ -312,12 +390,17 @@ describe('add-entity', () => {
     ['an empty payload', {}, ['payload', 'entity']],
     ['an entity that is not an object', { entity: 7 }, ['payload', 'entity']],
     ['an entity that is an array', { entity: [] }, ['payload', 'entity']],
-    ['an entity with no ID', { entity: { components: {} } }, ['payload', 'entity', 'id']],
-    ['an entity with an ID that is not a string', { entity: { id: 7, components: {} } }, ['payload', 'entity', 'id']],
+    ['an entity with no ID', { entity: { components: [] } }, ['payload', 'entity', 'id']],
+    ['an entity with an ID that is not a string', { entity: { id: 7, components: [] } }, ['payload', 'entity', 'id']],
     ['an entity with no components', { entity: { id: ENT2 } }, ['payload', 'entity', 'components']],
     [
-      'an entity with components that are not an object',
-      { entity: { id: ENT2, components: [] } },
+      'an entity with components that are not a list',
+      { entity: { id: ENT2, components: EMPTY_RECORD } },
+      ['payload', 'entity', 'components'],
+    ],
+    [
+      'an entity with components of the record form',
+      { entity: { id: ENT2, components: RECORD_FORM } },
       ['payload', 'entity', 'components'],
     ],
   ])('refuses %s', (_name, payload, path) => {
@@ -328,7 +411,12 @@ describe('add-entity', () => {
 
   describe('with an index', () => {
     const ENT3 = 'e_33333333-4444-4555-8666-777777777777'
-    const third = (): Entity => ({ id: ENT3, components: { [CT]: { [FLD]: 'Third' } } })
+    const third = (): NewEntity => ({ id: ENT3, components: [{ id: C3, type: CT, fields: { [FLD]: 'Third' } }] })
+    const thirdStored = () => ({
+      id: ENT3,
+      enabled: true,
+      components: [{ id: C3, type: CT, enabled: true, fields: { [FLD]: 'Third' } }],
+    })
     const add = (store: ModelSubsystem<Model>, index?: unknown) =>
       send(
         store,
@@ -347,7 +435,7 @@ describe('add-entity', () => {
       const store = createStore({ model: twoEntities() })
       const next = add(store, index)
       expect(ids(next)).toEqual(order)
-      expect(next.entities.find((entity) => entity.id === ENT3)).toEqual(third())
+      expect(next.entities.find((entity) => entity.id === ENT3)).toEqual(thirdStored())
     })
 
     it('keeps the other entities as the same objects and freezes the part', () => {
@@ -391,24 +479,68 @@ describe('add-entity', () => {
     it('refuses an ID that exists', () => {
       const store = createStore({ model: twoEntities() })
       const error = refusal(() =>
-        send(store, store.initial, 'store/add-entity', { entity: { id: ENT, components: {} }, index: 0 }),
+        send(store, store.initial, 'store/add-entity', { entity: { id: ENT, components: [] }, index: 0 }),
       )
       expect(error.problems[0]?.path).toEqual(['payload', 'entity', 'id'])
     })
 
     it('accepts a reference to an entity that follows the position', () => {
       const store = createStore({ model: typedModel() })
-      const entity = { id: ENT3, components: { [CT]: { [FLD4]: ENT } } }
+      const entity = { id: ENT3, components: [{ id: C3, type: CT, fields: { [FLD4]: ENT } }] }
       const next = send(store, store.initial, 'store/add-entity', { entity, index: 0 })
       expect(ids(next)).toEqual([ENT3, ENT, ENT2])
     })
 
     it('refuses an entity that the model does not allow, with the path of its position', () => {
       const store = createStore({ model: twoEntities() })
-      const entity = { id: ENT3, components: { [CT]: { [FLD2]: 'x' } } }
+      const entity = { id: ENT3, components: [{ id: C3, type: CT, fields: { [FLD2]: 'x' } }] }
       const error = refusal(() => send(store, store.initial, 'store/add-entity', { entity, index: 0 }))
-      expect(error.problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD2])
+      expect(error.problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD2])
     })
+  })
+
+  it('adds an entity and a component with no flag as enabled, and keeps the flags that are given', () => {
+    const store = createStore({ model: workbench() })
+    const entity: NewEntity = {
+      id: ENT2,
+      enabled: false,
+      components: [
+        { id: C2, type: CT2, fields: {} },
+        { id: C3, type: CT2, enabled: false, fields: {} },
+      ],
+    }
+    const next = send(store, store.initial, 'store/add-entity', { entity })
+    expect(next.entities[1]?.enabled).toBe(false)
+    expect(next.entities[1]?.components.map((component) => component.enabled)).toEqual([true, false])
+    const plain = send(store, store.initial, 'store/add-entity', { entity: newEntity() })
+    expect(plain.entities[1]?.enabled).toBe(true)
+    expect(plain.entities[1]?.components[0]?.enabled).toBe(true)
+  })
+
+  it.each([
+    ['at the end', undefined],
+    ['at the index 0', 0],
+  ])('refuses a component ID that a component of a different entity has %s, and names the ID', (_name, index) => {
+    const store = createStore({ model: workbench() })
+    const entity: NewEntity = { id: ENT2, components: [{ id: C1, type: CT, fields: {} }] }
+    const payload = index === undefined ? { entity } : { entity, index }
+    const error = refusal(() => send(store, store.initial, 'store/add-entity', payload))
+    expect(error.problems).toHaveLength(1)
+    expect(error.problems[0]?.message).toContain(C1)
+    expect(error.problems[0]?.path).toEqual(['payload', 'entity', 'components', 0, 'id'])
+  })
+
+  it('refuses a component ID that two new components have', () => {
+    const store = createStore({ model: workbench() })
+    const entity: NewEntity = {
+      id: ENT2,
+      components: [
+        { id: C2, type: CT, fields: {} },
+        { id: C2, type: CT, fields: {} },
+      ],
+    }
+    const error = refusal(() => send(store, store.initial, 'store/add-entity', { entity }))
+    expect(error.problems[0]?.message).toContain(C2)
   })
 
   it('gives one problem for each fault of the entity form', () => {
@@ -443,8 +575,8 @@ const typedModel = (list: Record<string, unknown> = { [FLD4]: ENT2 }): Model =>
       },
     ],
     entities: [
-      { id: ENT, components: { [CT]: list } },
-      { id: ENT2, components: {} },
+      { id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: list }] },
+      { id: ENT2, enabled: true, components: [] },
     ],
   }) as Model
 
@@ -470,9 +602,13 @@ describe('remove-entity with references', () => {
 const listModel = (cards?: string[]): Model => ({
   definitions: [{ id: CT, label: 'Deck', fields: [{ id: FLD5, label: 'cards', type: 'reference-list' }] }],
   entities: [
-    { id: ENT, components: { [CT]: cards === undefined ? {} : { [FLD5]: cards } } },
-    { id: ENT2, components: {} },
-    { id: ENT3, components: {} },
+    {
+      id: ENT,
+      enabled: true,
+      components: [{ id: C1, type: CT, enabled: true, fields: cards === undefined ? {} : { [FLD5]: cards } }],
+    },
+    { id: ENT2, enabled: true, components: [] },
+    { id: ENT3, enabled: true, components: [] },
   ],
 })
 
@@ -538,12 +674,12 @@ describe('remove-entity', () => {
 })
 
 describe('set-field', () => {
-  const set = (value: unknown = 'Wishem workbench') => ({ entity: ENT, componentType: CT, field: FLD, value })
+  const set = (value: unknown = 'Wishem workbench') => ({ component: C1, field: FLD, value })
 
   it('sets the value and keeps each other entity as the same object', () => {
     const store = createStore({ model: twoEntities() })
     const next = send(store, store.initial, 'store/set-field', set())
-    expect(next.entities[0]?.components[CT]?.[FLD]).toBe('Wishem workbench')
+    expect(next.entities[0]?.components[0]?.fields[FLD]).toBe('Wishem workbench')
     expect(next.entities[1]).toBe(store.initial.entities[1])
     expect(next.definitions).toBe(store.initial.definitions)
     expect(frozenDeep(next)).toBe(true)
@@ -552,42 +688,47 @@ describe('set-field', () => {
   it('leaves the earlier part unchanged', () => {
     const store = createStore({ model: twoEntities() })
     send(store, store.initial, 'store/set-field', set())
-    expect(store.initial.entities[0]?.components[CT]?.[FLD]).toBe('Wishem')
+    expect(store.initial.entities[0]?.components[0]?.fields[FLD]).toBe('Wishem')
     expect(store.initial).toEqual(twoEntities())
   })
 
   it('keeps the other values of the component and the other components', () => {
-    const model: Model = {
-      definitions: [
-        {
-          id: CT,
-          label: 'AppBar',
-          fields: [
-            { id: FLD, label: 'title', type: 'string' },
-            { id: FLD2, label: 'subtitle', type: 'string' },
-          ],
-        },
-        { id: CT2, label: 'Footer', fields: [] },
-      ],
-      entities: [{ id: ENT, components: { [CT]: { [FLD]: 'a', [FLD2]: 'b' }, [CT2]: {} } }],
-    }
-    const store = createStore({ model })
+    const store = createStore({ model: twoComponents() })
     const next = send(store, store.initial, 'store/set-field', set('c'))
-    expect(next.entities[0]?.components).toEqual({ [CT]: { [FLD]: 'c', [FLD2]: 'b' }, [CT2]: {} })
-    expect(next.entities[0]?.components[CT2]).toBe(store.initial.entities[0]?.components[CT2])
+    expect(next.entities[0]?.components.map((component) => component.fields)).toEqual([{ [FLD]: 'c', [FLD2]: 'b' }, {}])
+    expect(next.entities[0]?.components[1]).toBe(store.initial.entities[0]?.components[1])
   })
 
-  it('adds the component when the entity has none of that type', () => {
+  it('adds no component, and refuses a component ID that no component has', () => {
     const store = createStore({ model: twoEntities() })
-    const next = send(store, store.initial, 'store/set-field', { ...set('Top'), entity: ENT2 })
-    expect(next.entities[1]?.components).toEqual({ [CT2]: { [FLD2]: 'Footer' }, [CT]: { [FLD]: 'Top' } })
+    const error = refusal(() => send(store, store.initial, 'store/set-field', { ...set('Top'), component: MISSING_C }))
+    expect(error.problems).toHaveLength(1)
+    expect(error.problems[0]?.path).toEqual(['payload', 'component'])
+    expect(error.problems[0]?.message).toContain(MISSING_C)
+    expect(store.initial.entities[1]?.components).toHaveLength(1)
   })
 
-  it('adds the component to an entity with no components', () => {
-    const model = { ...workbench(), entities: [{ id: ENT, components: {} }] }
-    const store = createStore({ model })
-    const next = send(store, store.initial, 'store/set-field', set('Top'))
-    expect(next.entities[0]?.components).toEqual({ [CT]: { [FLD]: 'Top' } })
+  it('refuses the earlier form of the payload with a problem at the key component', () => {
+    const store = createStore({ model: workbench() })
+    const error = refusal(() =>
+      send(store, store.initial, 'store/set-field', { entity: ENT, componentType: CT, field: FLD, value: 'x' }),
+    )
+    expect(error.problems.map((problem) => problem.path)).toEqual([['payload', 'component']])
+  })
+
+  it('sets the value of the second of two components of one type, and the first stays the same object', () => {
+    const store = createStore({ model: sameType() })
+    const next = send(store, store.initial, 'store/set-field', { component: C2, field: FLD, value: '#15803d' })
+    expect(next.entities[0]?.components.map((component) => component.fields[FLD])).toEqual(['#1d4ed8', '#15803d'])
+    expect(next.entities[0]?.components[0]).toBe(store.initial.entities[0]?.components[0])
+    expect(next.entities[0]?.components[1]).not.toBe(store.initial.entities[0]?.components[1])
+  })
+
+  it('finds a component of an entity that is not the first', () => {
+    const store = createStore({ model: twoEntities() })
+    const next = send(store, store.initial, 'store/set-field', { component: C2, field: FLD2, value: 'Top' })
+    expect(next.entities[1]?.components[0]?.fields[FLD2]).toBe('Top')
+    expect(next.entities[0]).toBe(store.initial.entities[0])
   })
 
   it('returns the same part object when the value is equal', () => {
@@ -599,14 +740,14 @@ describe('set-field', () => {
   })
 
   describe('with the five field types', () => {
-    const setTyped = (field: string, value: unknown) => ({ entity: ENT, componentType: CT, field, value })
+    const setTyped = (field: string, value: unknown) => ({ component: C1, field, value })
     const setList = (value: unknown) => setTyped(FLD5, value)
 
     it('sets a number and a boolean', () => {
       const store = createStore({ model: typedModel() })
       const withNumber = send(store, store.initial, 'store/set-field', setTyped(FLD2, 3))
       const both = send(store, withNumber, 'store/set-field', setTyped(FLD3, true))
-      expect(both.entities[0]?.components[CT]).toEqual({ [FLD4]: ENT2, [FLD2]: 3, [FLD3]: true })
+      expect(both.entities[0]?.components[0]?.fields).toEqual({ [FLD4]: ENT2, [FLD2]: 3, [FLD3]: true })
     })
 
     it.each([
@@ -632,23 +773,23 @@ describe('set-field', () => {
       const store = createStore({ model: listModel([ENT2, ENT3]) })
       const next = send(store, store.initial, 'store/set-field', setList([ENT3, ENT2]))
       expect(next).not.toBe(store.initial)
-      expect(next.entities[0]?.components[CT]?.[FLD5]).toEqual([ENT3, ENT2])
+      expect(next.entities[0]?.components[0]?.fields[FLD5]).toEqual([ENT3, ENT2])
       expect(next.entities[1]).toBe(store.initial.entities[1])
     })
 
     it('sets a list on a field with no value, and sets an empty list', () => {
       const store = createStore({ model: listModel() })
       const filled = send(store, store.initial, 'store/set-field', setList([ENT2]))
-      expect(filled.entities[0]?.components[CT]?.[FLD5]).toEqual([ENT2])
+      expect(filled.entities[0]?.components[0]?.fields[FLD5]).toEqual([ENT2])
       const empty = send(store, filled, 'store/set-field', setList([]))
-      expect(empty.entities[0]?.components[CT]?.[FLD5]).toEqual([])
+      expect(empty.entities[0]?.components[0]?.fields[FLD5]).toEqual([])
       expect(send(store, empty, 'store/set-field', setList([]))).toBe(empty)
     })
 
     it('refuses a list with an ID two times', () => {
       const store = createStore({ model: listModel() })
       const error = refusal(() => send(store, store.initial, 'store/set-field', setList([ENT2, ENT2])))
-      expect(error.problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD5, 1])
+      expect(error.problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD5, 1])
     })
 
     it('returns the same part object for a reference set two times in a row', () => {
@@ -660,7 +801,7 @@ describe('set-field', () => {
     it('refuses the text "3" for a number field that holds 3', () => {
       const store = createStore({ model: typedModel({ [FLD2]: 3 }) })
       const error = refusal(() => send(store, store.initial, 'store/set-field', setTyped(FLD2, '3')))
-      expect(error.problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD2])
+      expect(error.problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD2])
     })
 
     it('refuses a reference to an entity that does not exist, with a problem that names the ID', () => {
@@ -671,20 +812,18 @@ describe('set-field', () => {
     })
   })
 
-  it('refuses an entity that does not exist, with a problem that names the ID', () => {
+  it('refuses a component that does not exist, with a problem that names the ID', () => {
     const store = createStore({ model: workbench() })
-    const error = refusal(() => send(store, store.initial, 'store/set-field', { ...set(), entity: MISSING }))
+    const error = refusal(() => send(store, store.initial, 'store/set-field', { ...set(), component: MISSING_C }))
     expect(error.problems).toHaveLength(1)
-    expect(error.problems[0]?.message).toContain(MISSING)
-    expect(error.problems[0]?.path).toEqual(['payload', 'entity'])
+    expect(error.problems[0]?.message).toContain(MISSING_C)
+    expect(error.problems[0]?.path).toEqual(['payload', 'component'])
   })
 
-  it('refuses a component type that is not defined', () => {
+  it('refuses the ID of an entity as a component ID', () => {
     const store = createStore({ model: workbench() })
-    const unknown = 'ct_99999999-8888-4777-8666-555555555555'
-    const error = refusal(() => send(store, store.initial, 'store/set-field', { ...set(), componentType: unknown }))
-    expect(error.problems[0]?.message).toContain(unknown)
-    expect(error.problems[0]?.path).toEqual(['payload', 'componentType'])
+    const error = refusal(() => send(store, store.initial, 'store/set-field', { ...set(), component: ENT }))
+    expect(error.problems[0]?.path).toEqual(['payload', 'component'])
   })
 
   it('refuses a field of a different component type, with a problem that names the field', () => {
@@ -702,7 +841,7 @@ describe('set-field', () => {
     const store = createStore({ model: workbench() })
     const error = refusal(() => send(store, store.initial, 'store/set-field', set(value)))
     expect(error.problems).toHaveLength(1)
-    expect(error.problems[0]?.path).toEqual(['entities', 0, 'components', CT, FLD])
+    expect(error.problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', FLD])
   })
 
   it.each([
@@ -712,13 +851,12 @@ describe('set-field', () => {
       'an empty payload',
       {},
       [
-        ['payload', 'entity'],
-        ['payload', 'componentType'],
+        ['payload', 'component'],
         ['payload', 'field'],
         ['payload', 'value'],
       ],
     ],
-    ['no value', { entity: ENT, componentType: CT, field: FLD }, [['payload', 'value']]],
+    ['no value', { component: C1, field: FLD }, [['payload', 'value']]],
   ])('refuses %s', (_name, payload, paths) => {
     const store = createStore({ model: workbench() })
     const error = refusal(() => send(store, store.initial, 'store/set-field', payload))
@@ -726,8 +864,7 @@ describe('set-field', () => {
   })
 
   it.each([
-    ['entity', { ...set(), entity: 1 }],
-    ['componentType', { ...set(), componentType: null }],
+    ['component', { ...set(), component: 1 }],
     ['field', { ...set(), field: [] }],
   ])('refuses a %s that is not a string, with a problem about the form', (key, payload) => {
     const store = createStore({ model: workbench() })
@@ -739,45 +876,32 @@ describe('set-field', () => {
 })
 
 describe('clear-field', () => {
-  const clear = (field = FLD2) => ({ entity: ENT, componentType: CT, field })
+  const clear = (field = FLD2) => ({ component: C1, field })
 
   it('removes the value, keeps the empty component, and keeps the other entity as the same object', () => {
     const model = typedModel({ [FLD2]: 3 })
     const store = createStore({ model })
     const next = send(store, store.initial, 'store/clear-field', clear())
-    expect(next.entities[0]?.components).toEqual({ [CT]: {} })
-    expect(Object.hasOwn(next.entities[0]?.components[CT] ?? {}, FLD2)).toBe(false)
+    expect(next.entities[0]?.components.map((component) => component.fields)).toEqual([{}])
+    expect(Object.hasOwn(next.entities[0]?.components[0]?.fields ?? {}, FLD2)).toBe(false)
     expect(next.entities[1]).toBe(store.initial.entities[1])
     expect(next.definitions).toBe(store.initial.definitions)
     expect(frozenDeep(next)).toBe(true)
-    expect(store.initial.entities[0]?.components[CT]?.[FLD2]).toBe(3)
+    expect(store.initial.entities[0]?.components[0]?.fields[FLD2]).toBe(3)
   })
 
   it('keeps the other values and the other components', () => {
-    const model: Model = {
-      definitions: [
-        {
-          id: CT,
-          label: 'AppBar',
-          fields: [
-            { id: FLD, label: 'title', type: 'string' },
-            { id: FLD2, label: 'subtitle', type: 'string' },
-          ],
-        },
-        { id: CT2, label: 'Footer', fields: [] },
-      ],
-      entities: [{ id: ENT, components: { [CT]: { [FLD]: 'a', [FLD2]: 'b' }, [CT2]: {} } }],
-    }
-    const store = createStore({ model })
+    const store = createStore({ model: twoComponents() })
     const next = send(store, store.initial, 'store/clear-field', clear(FLD))
-    expect(next.entities[0]?.components).toEqual({ [CT]: { [FLD2]: 'b' }, [CT2]: {} })
-    expect(next.entities[0]?.components[CT2]).toBe(store.initial.entities[0]?.components[CT2])
+    expect(next.entities[0]?.components.map((component) => component.fields)).toEqual([{ [FLD2]: 'b' }, {}])
+    expect(next.entities[0]?.components[1]).toBe(store.initial.entities[0]?.components[1])
   })
 
   it('keeps the component after the clear of its last value', () => {
     const store = createStore({ model: workbench() })
     const next = send(store, store.initial, 'store/clear-field', clear(FLD))
-    expect(next.entities[0]?.components).toEqual({ [CT]: {} })
+    expect(next.entities[0]?.components.map((component) => component.fields)).toEqual([{}])
+    expect(validateModelOk(next)).toBe(true)
   })
 
   it('clears a reference and then accepts the removal of the entity that it named', () => {
@@ -794,18 +918,39 @@ describe('clear-field', () => {
     const input = storeInputs('product').clearField(clear())
     const next = send(store, store.initial, input.type, input.payload)
     expect(storeInputs('product').clearField(clear()).type).toBe('product/clear-field')
-    expect(next.entities[0]?.components[CT]).toEqual({})
+    expect(next.entities[0]?.components[0]?.fields).toEqual({})
     expect(store.inputs).toContain('product/clear-field')
   })
 
   it.each([
     ['a field with no value', typedModel({ [FLD]: 'x' }), clear(FLD2)],
-    ['an entity with no component of the type', typedModel({}), { ...clear(), entity: ENT2 }],
-  ])('returns the same part for %s and adds no component', (_name, model, payload) => {
+    ['a component with no value', typedModel({}), clear(FLD2)],
+  ])('returns the same part for %s', (_name, model, payload) => {
     const store = createStore({ model })
     const next = send(store, store.initial, 'store/clear-field', payload)
     expect(next).toBe(store.initial)
-    expect(store.initial.entities[1]?.components).toEqual({})
+    expect(next.entities[0]?.components).toHaveLength(1)
+  })
+
+  it('adds no component for a component ID that no component has', () => {
+    const store = createStore({ model: typedModel({}) })
+    const error = refusal(() => send(store, store.initial, 'store/clear-field', { ...clear(), component: MISSING_C }))
+    expect(error.problems.map((problem) => problem.path)).toEqual([['payload', 'component']])
+    expect(store.initial.entities[1]?.components).toEqual([])
+  })
+
+  it('keeps the same part for a component with an empty fields record', () => {
+    const store = createStore({ model: typedModel({}) })
+    const next = send(store, store.initial, 'store/clear-field', clear(FLD))
+    expect(next).toBe(store.initial)
+    expect(next.entities[0]?.components[0]?.fields).toEqual({})
+  })
+
+  it('clears the value of the second of two components of one type, and the first stays the same object', () => {
+    const store = createStore({ model: sameType() })
+    const next = send(store, store.initial, 'store/clear-field', { component: C2, field: FLD })
+    expect(next.entities[0]?.components.map((component) => component.fields)).toEqual([{ [FLD]: '#1d4ed8' }, {}])
+    expect(next.entities[0]?.components[0]).toBe(store.initial.entities[0]?.components[0])
   })
 
   it('returns the same part for a second clear', () => {
@@ -821,31 +966,26 @@ describe('clear-field', () => {
     expect(() => send(store, store.initial, 'store/clear-field', clear())).not.toThrow()
   })
 
-  it('refuses an entity that does not exist, with a problem that names the ID', () => {
-    const store = createStore({ model: workbench() })
-    const error = refusal(() =>
-      send(store, store.initial, 'store/clear-field', { entity: MISSING, componentType: CT, field: FLD }),
-    )
+  it('refuses the component of a removed entity, with a problem that names the ID', () => {
+    const store = createStore({ model: twoEntities() })
+    const removed = send(store, store.initial, 'store/remove-entity', { entity: ENT2 })
+    const error = refusal(() => send(store, removed, 'store/clear-field', { component: C2, field: FLD2 }))
     expect(error.problems).toHaveLength(1)
-    expect(error.problems[0]?.message).toContain(MISSING)
-    expect(error.problems[0]?.path).toEqual(['payload', 'entity'])
+    expect(error.problems[0]?.message).toContain(C2)
+    expect(error.problems[0]?.path).toEqual(['payload', 'component'])
   })
 
-  it('refuses a component type that is not defined', () => {
+  it('refuses the keys entity and componentType of the earlier form', () => {
     const store = createStore({ model: workbench() })
-    const unknown = 'ct_99999999-8888-4777-8666-555555555555'
     const error = refusal(() =>
-      send(store, store.initial, 'store/clear-field', { entity: ENT, componentType: unknown, field: FLD }),
+      send(store, store.initial, 'store/clear-field', { entity: ENT, componentType: CT, field: FLD }),
     )
-    expect(error.problems[0]?.message).toContain(unknown)
-    expect(error.problems[0]?.path).toEqual(['payload', 'componentType'])
+    expect(error.problems.map((problem) => problem.path)).toEqual([['payload', 'component']])
   })
 
   it('refuses a field of a different component type, also when nothing is to clear', () => {
     const store = createStore({ model: workbench() })
-    const error = refusal(() =>
-      send(store, store.initial, 'store/clear-field', { entity: ENT, componentType: CT, field: FLD2 }),
-    )
+    const error = refusal(() => send(store, store.initial, 'store/clear-field', { component: C1, field: FLD2 }))
     expect(error.problems[0]?.message).toContain(FLD2)
     expect(error.problems[0]?.path).toEqual(['payload', 'field'])
   })
@@ -857,8 +997,7 @@ describe('clear-field', () => {
       'an empty payload',
       {},
       [
-        ['payload', 'entity'],
-        ['payload', 'componentType'],
+        ['payload', 'component'],
         ['payload', 'field'],
       ],
     ],
@@ -869,9 +1008,8 @@ describe('clear-field', () => {
   })
 
   it.each([
-    ['entity', { entity: 1, componentType: CT, field: FLD }],
-    ['componentType', { entity: ENT, componentType: null, field: FLD }],
-    ['field', { entity: ENT, componentType: CT, field: [] }],
+    ['component', { component: 1, field: FLD }],
+    ['field', { component: C1, field: [] }],
   ])('refuses a %s that is not a string, with a problem about the form', (key, payload) => {
     const store = createStore({ model: workbench() })
     const error = refusal(() => send(store, store.initial, 'store/clear-field', payload))
@@ -881,9 +1019,143 @@ describe('clear-field', () => {
   })
 })
 
+describe('set-entity-enabled', () => {
+  const flag = (enabled: unknown = false, entity: unknown = ENT) => ({ entity, enabled })
+
+  it('sets the flag of the entity, and each component and field stays the same', () => {
+    const store = createStore({ model: twoEntities() })
+    const next = send(store, store.initial, 'store/set-entity-enabled', flag())
+    expect(next.entities[0]?.enabled).toBe(false)
+    expect(next.entities[0]?.components).toBe(store.initial.entities[0]?.components)
+    expect(next.entities[0]?.components.every((component) => component.enabled)).toBe(true)
+    expect(next.entities[1]).toBe(store.initial.entities[1])
+    expect(next.definitions).toBe(store.initial.definitions)
+    expect(frozenDeep(next)).toBe(true)
+    expect(store.initial.entities[0]?.enabled).toBe(true)
+  })
+
+  it('enables an entity again', () => {
+    const store = createStore({ model: twoEntities() })
+    const off = send(store, store.initial, 'store/set-entity-enabled', flag(false))
+    const on = send(store, off, 'store/set-entity-enabled', flag(true))
+    expect(on.entities[0]?.enabled).toBe(true)
+    expect(on).toEqual(store.initial)
+  })
+
+  it.each([true, false])('keeps the same part object for the same value %s', (enabled) => {
+    const store = createStore({ model: twoEntities() })
+    const start = enabled ? store.initial : send(store, store.initial, 'store/set-entity-enabled', flag(false))
+    expect(send(store, start, 'store/set-entity-enabled', flag(enabled))).toBe(start)
+  })
+
+  it('refuses an entity that does not exist, and names the ID', () => {
+    const store = createStore({ model: workbench() })
+    const error = refusal(() => send(store, store.initial, 'store/set-entity-enabled', flag(false, MISSING)))
+    expect(error.problems).toHaveLength(1)
+    expect(error.problems[0]?.path).toEqual(['payload', 'entity'])
+    expect(error.problems[0]?.message).toContain(MISSING)
+  })
+
+  it.each([
+    ['a string', 'false'],
+    ['a number', 0],
+    ['null', null],
+  ])('refuses enabled that is %s, and keeps the part', (_name, enabled) => {
+    const store = createStore({ model: workbench() })
+    const error = refusal(() => send(store, store.initial, 'store/set-entity-enabled', flag(enabled)))
+    expect(error.problems.map((problem) => problem.path)).toEqual([['payload', 'enabled']])
+  })
+
+  it.each([
+    ['no payload', undefined, [['payload']]],
+    ['an empty payload', {}, [['payload', 'entity']]],
+    ['an entity that is not a string', { entity: 1, enabled: true }, [['payload', 'entity']]],
+    ['no enabled', { entity: ENT }, [['payload', 'enabled']]],
+  ])('refuses %s', (_name, payload, paths) => {
+    const store = createStore({ model: workbench() })
+    const error = refusal(() => send(store, store.initial, 'store/set-entity-enabled', payload))
+    expect(error.problems.map((problem) => problem.path)).toEqual(paths)
+  })
+
+  it('applies for a store with the ID product', () => {
+    const store = createStore({ id: 'product', model: workbench() })
+    const input = storeInputs('product').setEntityEnabled({ entity: ENT, enabled: false })
+    expect(send(store, store.initial, input.type, input.payload).entities[0]?.enabled).toBe(false)
+    expect(store.inputs).toContain('product/set-entity-enabled')
+  })
+})
+
+describe('set-component-enabled', () => {
+  const flag = (enabled: unknown = false, component: unknown = C2) => ({ component, enabled })
+
+  it('disables the second of two components of one type, and the first stays the same object', () => {
+    const store = createStore({ model: sameType() })
+    const next = send(store, store.initial, 'store/set-component-enabled', flag())
+    expect(next.entities[0]?.components.map((component) => component.enabled)).toEqual([true, false])
+    expect(next.entities[0]?.components[0]).toBe(store.initial.entities[0]?.components[0])
+    expect(next.entities[0]?.enabled).toBe(true)
+    expect(next.entities[0]?.components[1]?.fields).toEqual(store.initial.entities[0]?.components[1]?.fields)
+    expect(frozenDeep(next)).toBe(true)
+  })
+
+  it('finds a component of an entity that is not the first', () => {
+    const store = createStore({ model: twoEntities() })
+    const next = send(store, store.initial, 'store/set-component-enabled', flag(false, C2))
+    expect(next.entities[1]?.components[0]?.enabled).toBe(false)
+    expect(next.entities[0]).toBe(store.initial.entities[0])
+  })
+
+  it.each([true, false])('keeps the same part object for the same value %s', (enabled) => {
+    const store = createStore({ model: sameType() })
+    const start = enabled ? store.initial : send(store, store.initial, 'store/set-component-enabled', flag(false))
+    expect(send(store, start, 'store/set-component-enabled', flag(enabled))).toBe(start)
+  })
+
+  it('refuses a component that does not exist, and names the ID', () => {
+    const store = createStore({ model: sameType() })
+    const error = refusal(() => send(store, store.initial, 'store/set-component-enabled', flag(false, MISSING_C)))
+    expect(error.problems).toHaveLength(1)
+    expect(error.problems[0]?.path).toEqual(['payload', 'component'])
+    expect(error.problems[0]?.message).toContain(MISSING_C)
+  })
+
+  it('refuses the ID of an entity', () => {
+    const store = createStore({ model: sameType() })
+    const error = refusal(() => send(store, store.initial, 'store/set-component-enabled', flag(false, ENT)))
+    expect(error.problems[0]?.path).toEqual(['payload', 'component'])
+  })
+
+  it.each([
+    ['a string', 'false'],
+    ['a number', 0],
+    ['null', null],
+  ])('refuses enabled that is %s', (_name, enabled) => {
+    const store = createStore({ model: sameType() })
+    const error = refusal(() => send(store, store.initial, 'store/set-component-enabled', flag(enabled)))
+    expect(error.problems.map((problem) => problem.path)).toEqual([['payload', 'enabled']])
+  })
+
+  it.each([
+    ['no payload', undefined, [['payload']]],
+    ['an empty payload', {}, [['payload', 'component']]],
+    ['no enabled', { component: C1 }, [['payload', 'enabled']]],
+  ])('refuses %s', (_name, payload, paths) => {
+    const store = createStore({ model: sameType() })
+    const error = refusal(() => send(store, store.initial, 'store/set-component-enabled', payload))
+    expect(error.problems.map((problem) => problem.path)).toEqual(paths)
+  })
+
+  it('applies for a store with the ID product', () => {
+    const store = createStore({ id: 'product', model: sameType() })
+    const input = storeInputs('product').setComponentEnabled({ component: C2, enabled: false })
+    expect(send(store, store.initial, input.type, input.payload).entities[0]?.components[1]?.enabled).toBe(false)
+    expect(store.inputs).toContain('product/set-component-enabled')
+  })
+})
+
 describe('add-reference', () => {
-  const add = (reference: string, field = FLD5) => ({ entity: ENT, componentType: CT, field, reference })
-  const cardsOf = (part: Model) => part.entities[0]?.components[CT]?.[FLD5]
+  const add = (reference: string, field = FLD5) => ({ component: C1, field, reference })
+  const cardsOf = (part: Model) => part.entities[0]?.components[0]?.fields[FLD5]
 
   it('adds the ID at the end, and each other entity is the same object', () => {
     const store = createStore({ model: listModel([ENT2]) })
@@ -903,7 +1175,7 @@ describe('add-reference', () => {
     const store = createStore({
       model: {
         ...listModel(),
-        entities: listModel().entities.map((e) => (e.id === ENT ? { ...e, components: { [CT]: {} } } : e)),
+        entities: listModel().entities,
       },
     })
     const next = send(store, store.initial, 'store/add-reference', add(ENT2))
@@ -913,7 +1185,7 @@ describe('add-reference', () => {
   it('keeps the other fields of the component', () => {
     const store = createStore({ model: typedModel({ [FLD]: 'x', [FLD2]: 3 }) })
     const next = send(store, store.initial, 'store/add-reference', add(ENT2))
-    expect(next.entities[0]?.components[CT]).toEqual({ [FLD]: 'x', [FLD2]: 3, [FLD5]: [ENT2] })
+    expect(next.entities[0]?.components[0]?.fields).toEqual({ [FLD]: 'x', [FLD2]: 3, [FLD5]: [ENT2] })
   })
 
   it('accepts an ID that the list holds and gives the same part', () => {
@@ -937,16 +1209,26 @@ describe('add-reference', () => {
     expect(error.problems[0]?.message).toContain(MISSING)
   })
 
-  it('refuses the entity of the list when the entity does not exist', () => {
+  it('refuses a component that does not exist, and names the ID', () => {
     const store = createStore({ model: listModel() })
-    const error = refusal(() => send(store, store.initial, 'store/add-reference', { ...add(ENT2), entity: MISSING }))
-    expect(error.problems[0]?.path).toEqual(['payload', 'entity'])
+    const error = refusal(() =>
+      send(store, store.initial, 'store/add-reference', { ...add(ENT2), component: MISSING_C }),
+    )
+    expect(error.problems[0]?.path).toEqual(['payload', 'component'])
+    expect(error.problems[0]?.message).toContain(MISSING_C)
   })
 
-  it('refuses a component type that is not defined', () => {
+  it('refuses the earlier form of the payload', () => {
     const store = createStore({ model: listModel() })
-    const error = refusal(() => send(store, store.initial, 'store/add-reference', { ...add(ENT2), componentType: CT2 }))
-    expect(error.problems[0]?.path).toEqual(['payload', 'componentType'])
+    const error = refusal(() =>
+      send(store, store.initial, 'store/add-reference', {
+        entity: ENT,
+        componentType: CT,
+        field: FLD5,
+        reference: ENT2,
+      }),
+    )
+    expect(error.problems.map((problem) => problem.path)).toEqual([['payload', 'component']])
   })
 
   it('refuses a field that the component type does not have', () => {
@@ -956,10 +1238,10 @@ describe('add-reference', () => {
   })
 
   it.each([
-    ['no reference key', { entity: ENT, componentType: CT, field: FLD5 }, 'reference'],
-    ['a reference that is not a string', { entity: ENT, componentType: CT, field: FLD5, reference: 5 }, 'reference'],
-    ['an entity that is not a string', { entity: 5, componentType: CT, field: FLD5, reference: ENT2 }, 'entity'],
-    ['a field that is not a string', { entity: ENT, componentType: CT, field: 5, reference: ENT2 }, 'field'],
+    ['no reference key', { component: C1, field: FLD5 }, 'reference'],
+    ['a reference that is not a string', { component: C1, field: FLD5, reference: 5 }, 'reference'],
+    ['a component that is not a string', { component: 5, field: FLD5, reference: ENT2 }, 'component'],
+    ['a field that is not a string', { component: C1, field: 5, reference: ENT2 }, 'field'],
   ])('refuses a payload with %s', (_name, payload, key) => {
     const store = createStore({ model: listModel() })
     const error = refusal(() => send(store, store.initial, 'store/add-reference', payload))
@@ -984,8 +1266,8 @@ describe('add-reference', () => {
 })
 
 describe('remove-reference', () => {
-  const remove = (reference: string, field = FLD5) => ({ entity: ENT, componentType: CT, field, reference })
-  const cardsOf = (part: Model) => part.entities[0]?.components[CT]?.[FLD5]
+  const remove = (reference: string, field = FLD5) => ({ component: C1, field, reference })
+  const cardsOf = (part: Model) => part.entities[0]?.components[0]?.fields[FLD5]
 
   it('removes the ID and keeps the order of the others', () => {
     const store = createStore({ model: listModel([ENT2, ENT3, ENT]) })
@@ -997,7 +1279,7 @@ describe('remove-reference', () => {
   it('keeps the other fields of the component', () => {
     const store = createStore({ model: typedModel({ [FLD]: 'x', [FLD5]: [ENT2] }) })
     const next = send(store, store.initial, 'store/remove-reference', remove(ENT2))
-    expect(next.entities[0]?.components[CT]).toEqual({ [FLD]: 'x', [FLD5]: [] })
+    expect(next.entities[0]?.components[0]?.fields).toEqual({ [FLD]: 'x', [FLD5]: [] })
   })
 
   it('leaves [] after the removal of the last item', () => {
@@ -1029,18 +1311,17 @@ describe('remove-reference', () => {
 
   it('refuses a payload with no reference key', () => {
     const store = createStore({ model: listModel() })
-    const error = refusal(() =>
-      send(store, store.initial, 'store/remove-reference', { entity: ENT, componentType: CT, field: FLD5 }),
-    )
+    const error = refusal(() => send(store, store.initial, 'store/remove-reference', { component: C1, field: FLD5 }))
     expect(error.problems[0]?.path).toEqual(['payload', 'reference'])
   })
 
-  it('refuses an entity that does not exist', () => {
+  it('refuses a component that does not exist', () => {
     const store = createStore({ model: listModel() })
     const error = refusal(() =>
-      send(store, store.initial, 'store/remove-reference', { ...remove(ENT2), entity: MISSING }),
+      send(store, store.initial, 'store/remove-reference', { ...remove(ENT2), component: MISSING_C }),
     )
-    expect(error.problems[0]?.path).toEqual(['payload', 'entity'])
+    expect(error.problems[0]?.path).toEqual(['payload', 'component'])
+    expect(error.problems[0]?.message).toContain(MISSING_C)
   })
 
   it('makes the removal of the entity possible after the removal of its reference', () => {
@@ -1060,7 +1341,7 @@ describe('remove-reference', () => {
 })
 
 describe('a list of references of the caller', () => {
-  const cardsOf = (model: Model, index = 0): unknown => model.entities[index]?.components[CT]?.[FLD5]
+  const cardsOf = (model: Model, index = 0): unknown => model.entities[index]?.components[0]?.fields[FLD5]
   const apply = (store: ModelSubsystem<Model>, type: string, payload: unknown): Model => {
     seq += 1
     return store.apply(store.initial, { seq, source: 'test', type, payload }, { read: () => ({}) })
@@ -1086,7 +1367,7 @@ describe('a list of references of the caller', () => {
   it('stays unfrozen after set-field', () => {
     const list = [ENT3, ENT2]
     const store = createStore({ model: listModel() })
-    const next = apply(store, 'store/set-field', { entity: ENT, componentType: CT, field: FLD5, value: list })
+    const next = apply(store, 'store/set-field', { component: C1, field: FLD5, value: list })
     expect(Object.isFrozen(list)).toBe(false)
     expect(cardsOf(next)).toEqual([ENT3, ENT2])
     expect(cardsOf(next)).not.toBe(list)
@@ -1095,7 +1376,10 @@ describe('a list of references of the caller', () => {
   it('stays unfrozen after add-entity', () => {
     const list = [ENT2]
     const store = createStore({ model: listModel() })
-    const entity: Entity = { id: 'e_cccccccc-dddd-4eee-8fff-000000000000', components: { [CT]: { [FLD5]: list } } }
+    const entity: NewEntity = {
+      id: 'e_cccccccc-dddd-4eee-8fff-000000000000',
+      components: [{ id: C2, type: CT, fields: { [FLD5]: list } }],
+    }
     const next = apply(store, 'store/add-entity', { entity })
     expect(Object.isFrozen(list)).toBe(false)
     expect(cardsOf(next, 3)).toEqual([ENT2])
@@ -1105,16 +1389,11 @@ describe('a list of references of the caller', () => {
   it('add-reference and remove-reference give a new array and keep the earlier one', () => {
     const store = createStore({ model: listModel([ENT2]) })
     const before = cardsOf(store.initial)
-    const added = apply(store, 'store/add-reference', { entity: ENT, componentType: CT, field: FLD5, reference: ENT3 })
+    const added = apply(store, 'store/add-reference', { component: C1, field: FLD5, reference: ENT3 })
     expect(cardsOf(added)).toEqual([ENT2, ENT3])
     expect(cardsOf(added)).not.toBe(before)
     expect(before).toEqual([ENT2])
-    const removed = apply(store, 'store/remove-reference', {
-      entity: ENT,
-      componentType: CT,
-      field: FLD5,
-      reference: ENT2,
-    })
+    const removed = apply(store, 'store/remove-reference', { component: C1, field: FLD5, reference: ENT2 })
     expect(cardsOf(removed)).toEqual([])
     expect(cardsOf(removed)).not.toBe(before)
     expect(before).toEqual([ENT2])

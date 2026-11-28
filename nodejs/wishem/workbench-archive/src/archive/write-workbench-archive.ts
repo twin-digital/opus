@@ -19,8 +19,6 @@ export interface WorkbenchArchiveOptions {
   /** The folder of the archive. The writer makes it when it does not exist. */
   out: string
   log?: (line: string) => void
-  /** The folder of `workbench-archive`. Default: the folder of this package. */
-  root?: string
 }
 
 export interface WorkbenchArchive {
@@ -40,13 +38,24 @@ All rights reserved.
 npm installs the other packages that the workbench uses from the npm registry. Each of them has its own licence.
 `
 
+const NO_THIRD_PARTY_NOTE = `This archive holds no third-party package.
+npm installs the third-party packages that the workbench uses from the npm registry. Each of them has its own licence.
+`
+
 const APP = '@thrashplay/wishem-workbench-app'
 
 const defaultRoot = resolve(import.meta.dirname, '..', '..')
 
 /** Writes `wishem-workbench-<version>.tgz`: the npm package `@thrashplay/wishem` with the Wishem packages in it. */
-export const writeWorkbenchArchive = async (options: WorkbenchArchiveOptions): Promise<WorkbenchArchive> => {
-  const { version, log = () => undefined, root = defaultRoot } = options
+export const writeWorkbenchArchive = (options: WorkbenchArchiveOptions): Promise<WorkbenchArchive> =>
+  writeWorkbenchArchiveFrom(defaultRoot, options)
+
+/** `writeWorkbenchArchive` for the folder `root` of a launcher package. The tests use it with a fixture. */
+export const writeWorkbenchArchiveFrom = async (
+  root: string,
+  options: WorkbenchArchiveOptions,
+): Promise<WorkbenchArchive> => {
+  const { version, log = () => undefined } = options
   const out = resolve(options.out)
   if (!VERSION.test(version)) {
     throw new WorkbenchArchiveError('version', `wishem: --version must be a version such as 0.1.0, not "${version}"`)
@@ -88,7 +97,7 @@ export const writeWorkbenchArchive = async (options: WorkbenchArchiveOptions): P
       bundleDependencies: packages.map((entry) => entry.name),
     }
     await writeFile(join(top, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
-    await writeNotices(top, [], { notice: NOTICE })
+    await writeNotices(top, [], { notice: NOTICE, noThirdPartyNote: NO_THIRD_PARTY_NOTE })
     await copyFile(join(root, '..', 'docs', 'designer-guide.md'), join(top, 'GUIDE.md'))
     await mkdir(out, { recursive: true })
     await writeArchive(top, archive)

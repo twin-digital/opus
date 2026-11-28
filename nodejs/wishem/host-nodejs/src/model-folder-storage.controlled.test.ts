@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachModelFolderStorage } from './model-folder-storage.js'
 import type { ModelFolderStorage } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
+import { cid, comp } from './test/components.js'
 
 vi.mock('node:fs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:fs')>()),
@@ -83,7 +84,7 @@ const counter: ModelSubsystem<number> = {
 }
 
 const definition = { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] }
-const state = (title: string) => ({ entities: [{ id: E, components: { [CT]: { [FLD]: title } } }] })
+const state = (title: string) => ({ entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: title })] }] })
 
 describe('the storage subsystem with a controlled watcher, reader, and writer', () => {
   let folder: string
@@ -97,12 +98,12 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
   const inputs = storeInputs()
 
   const store = () => hub.read().store as Model
-  const title = () => store().entities[0]?.components[CT]?.[FLD]
+  const title = () => store().entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
   const fileTitle = async () =>
-    (JSON.parse(await readFile(path.join(folder, 'state.json'), 'utf8')) as ReturnType<typeof state>).entities[0]
-      ?.components[CT]?.[FLD]
-  const setTitle = (value: string) =>
-    client.submit(inputs.setField({ entity: E, componentType: CT, field: FLD, value }))
+    (
+      JSON.parse(await readFile(path.join(folder, 'state.json'), 'utf8')) as ReturnType<typeof state>
+    ).entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
+  const setTitle = (value: string) => client.submit(inputs.setField({ component: cid(E, CT), field: FLD, value }))
   const reads = () => vi.mocked(readModelFolder).mock.calls.length
   const renames = () => vi.mocked(fsp.rename).mock.calls.length
 

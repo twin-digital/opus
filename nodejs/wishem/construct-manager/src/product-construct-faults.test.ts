@@ -33,7 +33,9 @@ const behaviorCode = (body: string): string =>
   `export const behaviors = [{ id: 'fault', componentType: ${JSON.stringify(COUNTER_TYPE)}, update: (fields) => { ${body} } }]\n`
 
 const countOf = (state: Readonly<Record<string, unknown>>): FieldValue | undefined =>
-  (state.store as Model).entities.find((entity) => entity.id === SAMPLE_ENTITY)?.components[COUNTER_TYPE]?.[COUNT_FIELD]
+  (state.store as Model).entities
+    .find((entity) => entity.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
 describe('the faults of a product construct process', () => {
   const launched: LaunchedConstruct[] = []

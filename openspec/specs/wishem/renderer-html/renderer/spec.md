@@ -41,7 +41,7 @@ The renderer SHALL get a port and SHALL read the joined state only through its `
 
 ### Requirement: The renderer draws each component that has a view
 
-The renderer SHALL draw at the top level one picture for each component, of each entity in the part `store` that is not held, whose component type has a view in the table of views. The order SHALL be the order of the entities, and for one entity the order of the definitions. The renderer SHALL draw nothing for a component type that has no view, and this SHALL NOT be an error.
+The renderer SHALL draw at the top level one picture for each enabled component, of each entity in the part `store` that is not held, whose component type has a view in the table of views. The order SHALL be the order of the entities, and for one entity the order of its components. The renderer SHALL draw nothing for a component type that has no view, and this SHALL NOT be an error.
 
 #### Scenario: Two entities
 
@@ -57,6 +57,11 @@ The renderer SHALL draw at the top level one picture for each component, of each
 
 - **WHEN** the entity `list` has a component with a view whose reference field names the entity `task`
 - **THEN** the renderer draws `task` in the picture of `list` only, and not at the top level
+
+#### Scenario: The order of the components
+
+- **WHEN** an entity has a `Count` component first and a `Color` component second, and each type has a view
+- **THEN** the picture of the `Count` component is before the picture of the `Color` component
 
 ### Requirement: The picture follows the part store
 
@@ -79,12 +84,12 @@ After each event of the port, the renderer SHALL read the part `store`. It SHALL
 
 ### Requirement: Each drawn element gives its entity
 
-The renderer SHALL mark the picture of each component with the ID of its entity and the ID of its component type. The renderer SHALL add the mark. A view SHALL NOT need to add it. For each element in the picture of a component, a program SHALL be able to find the entity ID from the element.
+The renderer SHALL mark the picture of each component with the ID of its entity, the ID of the component, and the ID of its component type. The renderer SHALL add the mark. A view SHALL NOT need to add it. For each element in the picture of a component, a program SHALL be able to find the entity ID from the element.
 
 #### Scenario: Find the entity of the app bar
 
 - **WHEN** the page shows the app bar of the entity `e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2`
-- **THEN** the heading of the app bar is in an element that is marked with that entity ID
+- **THEN** the heading of the app bar is in an element that is marked with that entity ID and with the ID of the `AppBar` component
 
 #### Scenario: The mark does not change the layout
 
@@ -103,7 +108,7 @@ The renderer SHALL get an optional input port, which has the operation `submit`.
 #### Scenario: A view sets a field
 
 - **WHEN** the view of the app bar calls `wishem.setField('title', 'Hello')`, and the renderer has an input port of the subsystem `page-input`
-- **THEN** the record holds one `store/set-field` input with the source `page-input`, the ID of the entity, the component type, and the field of the title, and the renderer draws `Hello`
+- **THEN** the record holds one `store/set-field` input with the source `page-input`, the ID of the component of the app bar, and the field of the title, and the renderer draws `Hello`
 
 #### Scenario: No input port
 
@@ -175,3 +180,27 @@ When a held entity holds, through its own reference fields, an entity that is al
 
 - **WHEN** the entities `a` and `b` hold each other, and no other entity holds them
 - **THEN** the renderer draws neither of them, and the browser console has one warning
+
+### Requirement: The renderer draws only enabled components
+
+The renderer SHALL draw one picture for each component, also for two components of one type in one entity. It SHALL draw nothing for a component that has `enabled: false`, and nothing for each component of an entity that has `enabled: false`. A held entity with `enabled: false` SHALL be drawn nowhere.
+
+#### Scenario: Two components of one type
+
+- **WHEN** an entity has two `Color` components with the colors `#1d4ed8` and `#b91c1c`
+- **THEN** the renderer draws two pictures of the `Color` view, the one of `#1d4ed8` first, each marked with the ID of its own component
+
+#### Scenario: A disabled component
+
+- **WHEN** an input sets `enabled` of the second `Color` component to `false`
+- **THEN** the renderer draws only the picture of the first `Color` component, and when an input sets `enabled` to `true` again, the renderer draws the two pictures in their order
+
+#### Scenario: A disabled entity
+
+- **WHEN** an entity has `enabled: false`
+- **THEN** the renderer draws no picture of its components, and reports no error
+
+#### Scenario: A disabled entity that a different entity holds
+
+- **WHEN** a reference field of the entity `list` names the entity `task`, and `task` has `enabled: false`
+- **THEN** the renderer draws `task` nowhere: not in the picture of `list`, and not at the top level

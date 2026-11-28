@@ -1,4 +1,4 @@
-import { createStore, isEqual, type Entity, type Model } from '@thrashplay/wishem-core'
+import { createStore, isEqual, type Component, type Entity, type Model } from '@thrashplay/wishem-core'
 import { createHub, type Input } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
 import { productChanges } from './product-changes.js'
@@ -15,10 +15,41 @@ const CT_L = 'ct_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const F_REF = 'fld_dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const F_LIST = 'fld_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
 
+const componentIds = new Map<string, string>()
+
+/** A stable component ID for one component type of one entity. */
+const cid = (entityId: string, type: string): string => {
+  const key = `${entityId}|${type}`
+  const known = componentIds.get(key)
+  if (known !== undefined) {
+    return known
+  }
+  const id = `c_00000000-0000-4000-8000-${String(componentIds.size + 1).padStart(12, '0')}`
+  componentIds.set(key, id)
+  return id
+}
+
+const component = (entityId: string, type: string, fields: Component['fields']): Component => ({
+  id: cid(entityId, type),
+  type,
+  enabled: true,
+  fields,
+})
+
 const entity = (id: string, a: string, b?: string): Entity => ({
   id,
-  components: { [CT_A]: { [F_A]: a }, ...(b === undefined ? {} : { [CT_B]: { [F_B]: b } }) },
+  enabled: true,
+  components: [component(id, CT_A, { [F_A]: a }), ...(b === undefined ? [] : [component(id, CT_B, { [F_B]: b })])],
 })
+
+/** The first component of a type of an entity of a model. */
+const part = (model: Model, index: number, type: string): Component => {
+  const found = model.entities[index].components.find((candidate) => candidate.type === type)
+  if (found === undefined) {
+    throw new Error(`The entity ${index} has no component of the type ${type}`)
+  }
+  return found
+}
 
 const base = (): Model => ({
   definitions: [
@@ -32,40 +63,60 @@ const clone = (model: Model): Model => structuredClone(model)
 
 /** Removes one value from a component of a model. */
 const drop = (model: Model, index: number, componentType: string, field: string) => {
-  const { [field]: _removed, ...rest } = model.entities[index].components[componentType]
-  model.entities[index].components[componentType] = rest
+  const target = part(model, index, componentType)
+  const { [field]: _removed, ...rest } = target.fields
+  target.fields = rest
 }
 
 const setField = (entityId: string, componentType: string, field: string, value: string): Input => ({
   type: 'store/set-field',
-  payload: { entity: entityId, componentType, field, value },
+  payload: { component: cid(entityId, componentType), field, value },
 })
 
 describe('productChanges', () => {
+  it('gives the ID of the component in each field input', () => {
+    const after = clone(base())
+    part(after, 1, CT_B).fields[F_B] = 'z'
+    expect(productChanges(base(), after)).toEqual([
+      { type: 'store/set-field', payload: { component: cid(E_2, CT_B), field: F_B, value: 'z' } },
+    ])
+  })
+
+  it('gives set-field inputs for the second of two components of one type', () => {
+    const second = (value: string): Model => {
+      const model = clone(base())
+      model.entities[0].components.push({ id: cid(E_1, 'second'), type: CT_A, enabled: true, fields: { [F_A]: value } })
+      return model
+    }
+    expect(productChanges(second('p'), second('q'))).toEqual([
+      { type: 'store/set-field', payload: { component: cid(E_1, 'second'), field: F_A, value: 'q' } },
+    ])
+  })
+
   it('gives no input for equal models', () => {
     expect(productChanges(base(), clone(base()))).toEqual([])
   })
 
   it('gives one set-field for one changed value', () => {
     const after = clone(base())
-    after.entities[1].components[CT_A][F_A] = 'z'
+    part(after, 1, CT_A).fields[F_A] = 'z'
     expect(productChanges(base(), after)).toEqual([setField(E_2, CT_A, F_A, 'z')])
   })
 
   it('gives no set-field for a list that is equal in a new array, and one for a changed list', () => {
     const list = (items: string[]): Model => {
       const model = clone(base())
-      model.entities[0].components[CT_A][F_A] = items
+      part(model, 0, CT_A).fields[F_A] = items
       return model
     }
     const before = list([E_2, E_3])
     expect(productChanges(before, list([E_2, E_3]))).toEqual([])
     expect(productChanges(before, list([E_3, E_2]))).toEqual([
-      { type: 'store/set-field', payload: { entity: E_1, componentType: CT_A, field: F_A, value: [E_3, E_2] } },
+      { type: 'store/set-field', payload: { component: cid(E_1, CT_A), field: F_A, value: [E_3, E_2] } },
     ])
     expect(productChanges(before, list([E_2, E_3, E_1]))).toHaveLength(1)
     const mixed = list([E_2, E_3])
-    mixed.entities[1].components[CT_A][F_A] = 'z'
+    part(mixed, 1, CT_A).fields[F_A] = 'z'
     expect(productChanges(before, mixed)).toEqual([setField(E_2, CT_A, F_A, 'z')])
   })
 
@@ -73,23 +124,23 @@ describe('productChanges', () => {
     const F_C = 'fld_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
     const before = base()
     before.definitions[0].fields.push({ id: F_C, label: 'c', type: 'string' })
-    before.entities[0].components[CT_A][F_C] = [E_2]
+    part(before, 0, CT_A).fields[F_C] = [E_2]
     const firstChanged = clone(before)
-    firstChanged.entities[0].components[CT_A][F_A] = 'z'
-    firstChanged.entities[0].components[CT_A][F_C] = [E_2]
+    part(firstChanged, 0, CT_A).fields[F_A] = 'z'
+    part(firstChanged, 0, CT_A).fields[F_C] = [E_2]
     expect(productChanges(before, firstChanged)).toEqual([setField(E_1, CT_A, F_A, 'z')])
     const lastChanged = clone(before)
-    lastChanged.entities[0].components[CT_A][F_C] = [E_3]
+    part(lastChanged, 0, CT_A).fields[F_C] = [E_3]
     expect(productChanges(before, lastChanged)).toEqual([
-      { type: 'store/set-field', payload: { entity: E_1, componentType: CT_A, field: F_C, value: [E_3] } },
+      { type: 'store/set-field', payload: { component: cid(E_1, CT_A), field: F_C, value: [E_3] } },
     ])
   })
 
   it('gives set-field inputs in the order of the entities, the components, and the fields', () => {
     const after = clone(base())
-    after.entities[0].components[CT_A][F_A] = 'p'
-    after.entities[0].components[CT_B][F_B] = 'q'
-    after.entities[1].components[CT_B][F_B] = 'r'
+    part(after, 0, CT_A).fields[F_A] = 'p'
+    part(after, 0, CT_B).fields[F_B] = 'q'
+    part(after, 1, CT_B).fields[F_B] = 'r'
     expect(productChanges(base(), after)).toEqual([
       setField(E_1, CT_A, F_A, 'p'),
       setField(E_1, CT_B, F_B, 'q'),
@@ -99,8 +150,57 @@ describe('productChanges', () => {
 
   it('gives a set-field for a value that a component did not have', () => {
     const before = base()
-    before.entities[1].components[CT_B] = {}
+    part(before, 1, CT_B).fields = {}
     expect(productChanges(before, base())).toEqual([setField(E_2, CT_B, F_B, '2')])
+  })
+
+  const setEntityEnabled = (entityId: string, enabled: boolean): Input => ({
+    type: 'store/set-entity-enabled',
+    payload: { entity: entityId, enabled },
+  })
+
+  const setComponentEnabled = (entityId: string, componentType: string, enabled: boolean): Input => ({
+    type: 'store/set-component-enabled',
+    payload: { component: cid(entityId, componentType), enabled },
+  })
+
+  it('gives one set-entity-enabled for a changed flag of an entity', () => {
+    const after = clone(base())
+    after.entities[1].enabled = false
+    expect(productChanges(base(), after)).toEqual([setEntityEnabled(E_2, false)])
+  })
+
+  it('gives one set-component-enabled for a changed flag of a component', () => {
+    const after = clone(base())
+    part(after, 0, CT_B).enabled = false
+    expect(productChanges(base(), after)).toEqual([setComponentEnabled(E_1, CT_B, false)])
+  })
+
+  it('gives the flag inputs after the field inputs, with the ID of the component in each', () => {
+    const after = clone(base())
+    after.entities[0].enabled = false
+    part(after, 0, CT_A).enabled = false
+    part(after, 1, CT_B).fields[F_B] = 'r'
+    expect(productChanges(base(), after)).toEqual([
+      setField(E_2, CT_B, F_B, 'r'),
+      setEntityEnabled(E_1, false),
+      setComponentEnabled(E_1, CT_A, false),
+    ])
+  })
+
+  it('gives set-component-enabled with true when the flag goes back to true', () => {
+    const before = base()
+    part(before, 0, CT_A).enabled = false
+    expect(productChanges(before, base())).toEqual([setComponentEnabled(E_1, CT_A, true)])
+  })
+
+  it('keeps the flags of an added entity in add-entity', () => {
+    const added = entity(E_3, 'n')
+    added.enabled = false
+    added.components[0].enabled = false
+    const after = clone(base())
+    after.entities.push(added)
+    expect(productChanges(base(), after)).toEqual([{ type: 'store/add-entity', payload: { entity: added } }])
   })
 
   const replaced: [string, (model: Model) => void][] = [
@@ -118,13 +218,34 @@ describe('productChanges', () => {
       },
     ],
     [
-      'a new component',
+      'a component that keeps its ID and gets a new type',
       (model) => {
-        model.entities[0].components = { [CT_A]: model.entities[0].components[CT_A] }
-        model.entities[1].components[CT_B] = { [F_B]: '2' }
+        model.entities[0].components[0].type = CT_B
+      },
+    ],
+    [
+      'a removed component',
+      (model) => {
+        model.entities[0].components = [part(model, 0, CT_A)]
       },
     ],
   ]
+
+  it('gives one replace-model for a new component ID and a new order of the components', () => {
+    const cases: ((model: Model) => void)[] = [
+      (model) => {
+        model.entities[0].components[0].id = 'c_99999999-9999-4999-8999-999999999999'
+      },
+      (model) => {
+        model.entities[0].components.reverse()
+      },
+    ]
+    for (const change of cases) {
+      const after = clone(base())
+      change(after)
+      expect(productChanges(base(), after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
+    }
+  })
 
   it.each(replaced)('gives one replace-model for %s', (_name, change) => {
     const after = clone(base())
@@ -134,7 +255,7 @@ describe('productChanges', () => {
 
   const clearField = (entityId: string, componentType: string, field: string): Input => ({
     type: 'store/clear-field',
-    payload: { entity: entityId, componentType, field },
+    payload: { component: cid(entityId, componentType), field },
   })
 
   it('gives one clear-field for one removed value', () => {
@@ -145,7 +266,7 @@ describe('productChanges', () => {
 
   it('gives clear-field when the last value of a component is removed and the empty component stays', () => {
     const after = clone(base())
-    after.entities[0].components[CT_A] = {}
+    part(after, 0, CT_A).fields = {}
     expect(productChanges(base(), after)).toEqual([clearField(E_1, CT_A, F_A)])
   })
 
@@ -153,10 +274,10 @@ describe('productChanges', () => {
     const F_C = 'fld_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
     const before = base()
     before.definitions[0].fields.push({ id: F_C, label: 'c', type: 'string' })
-    before.entities[0].components[CT_A][F_C] = 'k'
+    part(before, 0, CT_A).fields[F_C] = 'k'
     const after = clone(before)
     drop(after, 0, CT_A, F_A)
-    after.entities[0].components[CT_A][F_C] = 'm'
+    part(after, 0, CT_A).fields[F_C] = 'm'
     expect(productChanges(before, after)).toEqual([setField(E_1, CT_A, F_C, 'm'), clearField(E_1, CT_A, F_A)])
   })
 
@@ -164,9 +285,9 @@ describe('productChanges', () => {
     const F_C = 'fld_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
     const before = base()
     before.definitions[0].fields.push({ id: F_C, label: 'c', type: 'string' })
-    before.entities[0].components[CT_A][F_C] = 'k'
+    part(before, 0, CT_A).fields[F_C] = 'k'
     const after = clone(before)
-    after.entities[0].components[CT_A] = {}
+    part(after, 0, CT_A).fields = {}
     expect(productChanges(before, after)).toEqual([clearField(E_1, CT_A, F_A), clearField(E_1, CT_A, F_C)])
   })
 
@@ -174,7 +295,7 @@ describe('productChanges', () => {
     const after = clone(base())
     drop(after, 0, CT_B, F_B)
     drop(after, 0, CT_A, F_A)
-    after.entities[1].components[CT_A][F_A] = 'w'
+    part(after, 1, CT_A).fields[F_A] = 'w'
     expect(productChanges(base(), after)).toEqual([
       clearField(E_1, CT_A, F_A),
       clearField(E_1, CT_B, F_B),
@@ -184,29 +305,27 @@ describe('productChanges', () => {
 
   it('gives one replace-model for a removed component', () => {
     const after = clone(base())
-    const { [CT_B]: _removed, ...rest } = after.entities[0].components
-    after.entities[0].components = rest
+    after.entities[0].components = after.entities[0].components.filter((candidate) => candidate.type !== CT_B)
     expect(productChanges(base(), after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
   })
 
   it('gives one replace-model for a component type that an entity did not have', () => {
     const before = base()
-    const { [CT_B]: _removed, ...rest } = before.entities[1].components
-    before.entities[1].components = rest
+    before.entities[1].components = before.entities[1].components.filter((candidate) => candidate.type !== CT_B)
     expect(productChanges(before, base())).toEqual([{ type: 'store/replace-model', payload: { model: base() } }])
   })
 
   it('gives one replace-model for a component type that replaces a type with no field', () => {
     const before = base()
-    before.entities[0].components = { [CT_B]: {} }
+    before.entities[0].components = [component(E_1, CT_B, {})]
     const after = base()
-    after.entities[0].components = { [CT_A]: { [F_A]: 'x' } }
+    after.entities[0].components = [component(E_1, CT_A, { [F_A]: 'x' })]
     expect(productChanges(before, after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
   })
 
   it('uses the ID of the store', () => {
     const after = clone(base())
-    after.entities[0].components[CT_A][F_A] = 'z'
+    part(after, 0, CT_A).fields[F_A] = 'z'
     expect(productChanges(base(), after, 'product')[0]?.type).toBe('product/set-field')
     drop(after, 0, CT_B, F_B)
     expect(productChanges(base(), after, 'product').map((input) => input.type)).toEqual([
@@ -223,8 +342,8 @@ describe('productChanges', () => {
 
   it('gives inputs that change a store from the model before to the model after', async () => {
     const after = clone(base())
-    after.entities[0].components[CT_A][F_A] = 'p'
-    after.entities[1].components[CT_B][F_B] = 'r'
+    part(after, 0, CT_A).fields[F_A] = 'p'
+    part(after, 1, CT_B).fields[F_B] = 'r'
     drop(after, 0, CT_B, F_B)
     const hub = createHub({ subsystems: [createStore({ model: base() })] })
     const port = hub.attach({ id: 'tester', kind: 'input' })
@@ -244,10 +363,14 @@ describe('productChanges', () => {
 
     const linked = (id: string, { a = '', ref, list }: Links = {}): Entity => ({
       id,
-      components: {
-        [CT_A]: { [F_A]: a },
-        [CT_L]: { ...(ref === undefined ? {} : { [F_REF]: ref }), ...(list === undefined ? {} : { [F_LIST]: list }) },
-      },
+      enabled: true,
+      components: [
+        component(id, CT_A, { [F_A]: a }),
+        component(id, CT_L, {
+          ...(ref === undefined ? {} : { [F_REF]: ref }),
+          ...(list === undefined ? {} : { [F_LIST]: list }),
+        }),
+      ],
     })
 
     const modelOf = (...entities: Entity[]): Model => ({
@@ -274,11 +397,11 @@ describe('productChanges', () => {
     const remove = (id: string): Input => ({ type: 'store/remove-entity', payload: { entity: id } })
     const set = (id: string, componentType: string, field: string, value: unknown): Input => ({
       type: 'store/set-field',
-      payload: { entity: id, componentType, field, value },
+      payload: { component: cid(id, componentType), field, value },
     })
     const clear = (id: string, field: string): Input => ({
       type: 'store/clear-field',
-      payload: { entity: id, componentType: CT_L, field },
+      payload: { component: cid(id, CT_L), field },
     })
     const replace = (model: Model): Input => ({ type: 'store/replace-model', payload: { model } })
 
@@ -398,7 +521,11 @@ describe('productChanges', () => {
     it('keeps the value of a reference field that is not an ID, and the items of a list that are not IDs', () => {
       const odd = (value: unknown, field: string): Entity => ({
         id: E_2,
-        components: { [CT_A]: { [F_A]: '' }, [CT_L]: { [field]: value } as Entity['components'][string] },
+        enabled: true,
+        components: [
+          component(E_2, CT_A, { [F_A]: '' }),
+          component(E_2, CT_L, { [field]: value } as Component['fields']),
+        ],
       })
       expect(productChanges(modelOf(e1), modelOf(e1, odd(5, F_REF)))).toEqual([add(odd(5, F_REF))])
       expect(productChanges(modelOf(e1), modelOf(e1, odd([E_1, 5], F_LIST)))).toEqual([add(odd([E_1, 5], F_LIST))])
@@ -414,8 +541,9 @@ describe('productChanges', () => {
       [
         'a removed component of an entity of the two models, with an addition',
         modelOf(e1, e2),
-        modelOf({ id: E_1, components: { [CT_A]: { [F_A]: '' } } }, e2, e3),
+        modelOf({ ...e1, components: [e1.components[0]] }, e2, e3),
       ],
+      ['an entity whose ID changes and whose component IDs stay', modelOf(e1, e2), modelOf(e1, { ...e2, id: E_4 })],
     ]
 
     const applied = async (before: Model, inputs: Input[]): Promise<Model> => {

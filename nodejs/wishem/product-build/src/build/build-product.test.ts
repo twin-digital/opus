@@ -2,13 +2,14 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import type { Readable } from 'node:stream'
-import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
+import { DOCKER_REQUIRED_MESSAGE } from '@thrashplay/wishem-renderer-godot'
 import { extract } from 'tar'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { BuildError } from './build-error.js'
 import { buildProduct } from './build-product.js'
 import type { BuildProductOptions, ProductBuild } from './build-product.js'
@@ -18,6 +19,7 @@ const MODEL = join(SAMPLE, 'model')
 const VIEWS = join(SAMPLE, 'views', 'react')
 // The product code runs in plain Node.js, so it needs the built files.
 const CODE = pathToFileURL(join(SAMPLE, 'dist', 'index.js')).href
+const README_SOURCE = join(import.meta.dirname, 'readme.txt')
 const MANAGER_INDEX = resolve(SAMPLE, '..', 'construct-manager', 'dist', 'index.js')
 const BUILD_MS = 120_000
 const RUN_MS = 30_000
@@ -90,12 +92,19 @@ describe('buildProduct', () => {
   })
 
   it('writes product.json with the name and the step', async () => {
-    expect(JSON.parse(await readFile(join(build.folder, 'product.json'), 'utf8'))).toEqual({
+    const text = await readFile(join(build.folder, 'product.json'), 'utf8')
+
+    expect(JSON.parse(text)).toEqual({
       name: 'sample-product',
       stepMs: 500,
       page: true,
       godot: false,
     })
+    expect(text.endsWith('}\n')).toBe(true)
+  })
+
+  it('writes README.txt with the text of the readme of the builder', async () => {
+    expect(await readFile(join(build.folder, 'README.txt'), 'utf8')).toBe(await readFile(README_SOURCE, 'utf8'))
   })
 
   it('holds no module of the workbench, and no hub in the page', () => {
@@ -366,6 +375,225 @@ describe('buildProduct', () => {
       await refused(options)
 
       expect(await readdir(options.out)).toEqual([])
+    },
+    BUILD_MS,
+  )
+
+  describe('the checks before the first file', () => {
+    const copyModel = async (name: string, edit: (state: { entities: { components: unknown[] }[] }) => void) => {
+      const model = join(root, name)
+      await cp(MODEL, model, { recursive: true })
+      const file = join(model, 'state.json')
+      const state = JSON.parse(await readFile(file, 'utf8')) as { entities: { components: unknown[] }[] }
+      edit(state)
+      await writeFile(file, JSON.stringify(state))
+      return model
+    }
+
+    it('refuses an archive path that is an empty folder', async () => {
+      const options = base('archive-folder', { productViews: VIEWS })
+      await mkdir(`${options.out}.tar.gz`)
+
+      const error = await refused(options)
+
+      expect(error.reason).toBe('exists')
+      expect(error.lines).toEqual([`wishem: ${options.out}.tar.gz exists`])
+    })
+
+    it('refuses an output path that is a file, and keeps the file', async () => {
+      const options = base('out-file', { productViews: VIEWS })
+      await writeFile(options.out, 'keep')
+
+      const error = await refused(options)
+
+      expect(error.reason).toBe('exists')
+      expect(error.lines).toEqual([`wishem: ${options.out} exists`])
+      expect(await readFile(options.out, 'utf8')).toBe('keep')
+    })
+
+    it('passes on an error of the output path that is not a missing file', async () => {
+      const file = join(root, 'not-a-folder')
+      await writeFile(file, 'x')
+
+      const error: unknown = await buildProduct(base('x', { out: join(file, 'sub'), productViews: VIEWS })).catch(
+        (caught: unknown) => caught,
+      )
+
+      expect(error).not.toBeInstanceOf(BuildError)
+      expect((error as NodeJS.ErrnoException).code).toBe('ENOTDIR')
+    })
+
+    it('names the file of a problem of the model, and ends with the line that nothing was built', async () => {
+      const model = await copyModel('unknown-type-model', (state) => {
+        state.entities[0].components.push({
+          id: 'c_00000000-0000-4000-8000-000000000001',
+          type: 'ct_unknown',
+          enabled: true,
+          fields: {},
+        })
+      })
+
+      const error = await refused(base('unknown-type-out', { product: model, productViews: VIEWS }))
+
+      expect(error.reason).toBe('model')
+      expect(error.lines[0]).toMatch(/^wishem: problem in state\.json: /)
+      expect(error.lines.at(-1)).toBe('wishem: the model is not correct, so nothing was built')
+    })
+
+    it('logs the warnings of the model before a later check refuses', async () => {
+      const model = join(root, 'warning-model')
+      await cp(MODEL, model, { recursive: true })
+      for (const name of await readdir(join(model, 'definitions'))) {
+        const file = join(model, 'definitions', name)
+        const definition = JSON.parse(await readFile(file, 'utf8')) as { label: string }
+        definition.label = 'Same'
+        await writeFile(file, JSON.stringify(definition))
+      }
+      const log: string[] = []
+
+      await refused(
+        base('warning-out', {
+          product: model,
+          productViews: join(root, 'missing-views'),
+          log: (line) => log.push(line),
+        }),
+      )
+
+      expect(log).toHaveLength(1)
+      expect(log[0]).toMatch(/^wishem: warning in definitions\/ct_[^:]+\.json: .*same label "Same"/)
+    })
+
+    it('names a views folder that does not exist, and a views path that is a file', async () => {
+      const missing = join(root, 'missing-views')
+      const file = join(root, 'views-file')
+      await writeFile(file, 'x')
+
+      const first = await refused(base('views-missing', { productViews: missing }))
+      const second = await refused(base('views-file-out', { productViews: file }))
+
+      expect(first.reason).toBe('views')
+      expect(first.lines).toEqual([`wishem: the folder ${missing} does not exist`])
+      expect(second.lines).toEqual([`wishem: the folder ${file} does not exist`])
+    })
+
+    it(
+      'names product code that has no correct list of behaviors',
+      async () => {
+        const code = join(root, 'no-behaviors.js')
+        await writeFile(code, 'export const behaviors = "no"\n')
+
+        const error = await refused(base('no-behaviors', { productCodeUrl: `file://${code}` }))
+
+        expect(error.reason).toBe('product-code')
+        expect(error.lines[0]).toMatch(/^wishem: the product code has no correct list behaviors: /)
+      },
+      RUN_MS,
+    )
+  })
+
+  describe('the Godot pack of a build', () => {
+    const godotViews = async () => {
+      const views = join(root, 'godot-views')
+      await mkdir(views, { recursive: true })
+      return views
+    }
+
+    it(
+      'gives the export the full path of the views, its log, and the file of the pack',
+      async () => {
+        const views = await godotViews()
+        let received = ''
+        const log: string[] = []
+
+        await buildProduct(
+          base('export-args', {
+            godotViews: relative(process.cwd(), views),
+            log: (line) => log.push(line),
+            exportPack: async ({ viewsDir, outFile, log: exportLog }) => {
+              received = viewsDir
+              exportLog?.('from the export')
+              await writeFile(outFile, 'pack')
+            },
+          }),
+        )
+
+        expect(received).toBe(views)
+        expect(log).toContain('from the export')
+      },
+      BUILD_MS,
+    )
+
+    it('gives one line for each line of the message of a failed export', async () => {
+      const views = await godotViews()
+
+      const error = await refused(
+        base('export-lines', { godotViews: views, exportPack: () => Promise.reject(new Error('first\nsecond')) }),
+      )
+
+      expect(error.lines).toEqual(['first', 'second'])
+    })
+
+    it('checks Docker with the docker program when the build gets no check and no export', async () => {
+      const views = await godotViews()
+      const empty = await mkdtemp(join(tmpdir(), 'wishem-no-docker-'))
+      const log: string[] = []
+      vi.stubEnv('PATH', empty)
+      try {
+        const error = await refused(base('docker-default', { godotViews: views, log: (line) => log.push(line) }))
+
+        expect(error.reason).toBe('godot')
+        expect(error.lines).toEqual([DOCKER_REQUIRED_MESSAGE])
+        expect(log).toEqual([])
+      } finally {
+        vi.unstubAllEnvs()
+        await rm(empty, { recursive: true, force: true })
+      }
+    })
+
+    it(
+      'does not check Docker when the build gets an export',
+      async () => {
+        const views = await godotViews()
+        const empty = await mkdtemp(join(tmpdir(), 'wishem-no-docker-'))
+        vi.stubEnv('PATH', empty)
+        try {
+          const built = await buildProduct(
+            base('docker-skipped', { godotViews: views, exportPack: (options) => writeFile(options.outFile, 'pack') }),
+          )
+
+          expect(await exists(join(built.folder, 'godot', 'product.pck'))).toBe(true)
+        } finally {
+          vi.unstubAllEnvs()
+          await rm(empty, { recursive: true, force: true })
+        }
+      },
+      BUILD_MS,
+    )
+  })
+
+  it(
+    'writes no archive when a module of the workbench is in the page',
+    async () => {
+      const views = join(root, 'workbench-views')
+      const workbench = join(root, 'nodejs', 'wishem', 'workbench', 'src', 'x.ts')
+      await mkdir(views, { recursive: true })
+      await mkdir(join(workbench, '..'), { recursive: true })
+      await writeFile(
+        workbench,
+        'globalThis.marker = "workbench"\nexport const x = (): string => String(globalThis.marker)\n',
+      )
+      await writeFile(join(views, 'W.view.json'), JSON.stringify({ kind: 'react', componentType: 'ct' }))
+      await writeFile(
+        join(views, 'W.tsx'),
+        `import { x } from ${JSON.stringify(workbench)}\nexport default () => x()\n`,
+      )
+      const options = base('page-workbench', { productViews: views })
+
+      const error = await refused(options)
+
+      expect(error.reason).toBe('workbench-module')
+      expect(error.lines[0]).toContain(workbench)
+      expect(await exists(`${options.out}.tar.gz`)).toBe(false)
     },
     BUILD_MS,
   )

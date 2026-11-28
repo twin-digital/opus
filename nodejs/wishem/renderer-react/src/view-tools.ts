@@ -37,9 +37,10 @@ export interface ViewToolsStub<Values extends object> {
 export interface ViewToolsTarget {
   /** With no value, each call has the outcome `not-permitted`. */
   input: InputPort | undefined
-  entity: Id
-  componentType: Id
+  /** The ID of the component of the view. */
+  component: Id
   definition: ComponentTypeDefinition
+  /** The prop map of the sidecar of the view. */
   props: PropMap
 }
 
@@ -59,7 +60,7 @@ export const sendInput = async (input: InputPort | undefined, message: Input): P
 }
 
 /** The tools of one component. The tools keep the input port that they get. */
-export const createViewTools = ({ input, entity, componentType, definition, props }: ViewToolsTarget): ViewTools => {
+export const createViewTools = ({ input, component, definition, props }: ViewToolsTarget): ViewTools => {
   const fields = new Map(mappedProps(props, definition).props.map(({ name, field }) => [name, field.id]))
 
   return {
@@ -68,7 +69,7 @@ export const createViewTools = ({ input, entity, componentType, definition, prop
       if (field === undefined) {
         return Promise.resolve(rejection('invalid', [{ message: `No field has the prop name "${name}"` }]))
       }
-      const payload: SetFieldPayload = { entity, componentType, field, value }
+      const payload: SetFieldPayload = { component, field, value }
       return sendInput(input, { type: 'store/set-field', payload })
     },
     submit: (message) => sendInput(input, message),

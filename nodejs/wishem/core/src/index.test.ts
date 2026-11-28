@@ -10,6 +10,10 @@ describe('the package exports', () => {
     expect(api.isEqual).toBeTypeOf('function')
   })
 
+  it('gives enabledComponents', () => {
+    expect(api.enabledComponents).toBeTypeOf('function')
+  })
+
   it('gives FIELD_TYPES with the five field types', () => {
     expect(api.FIELD_TYPES).toEqual(['string', 'number', 'boolean', 'reference', 'reference-list'])
   })
@@ -43,16 +47,19 @@ describe('isEqual', () => {
   it('compares by canonical JSON', () => {
     const a = { definitions: [], entities: [] }
     expect(api.isEqual(a, { entities: [], definitions: [] })).toBe(true)
-    expect(api.isEqual(a, { definitions: [], entities: [{ id: 'e_1', components: {} }] })).toBe(false)
+    expect(api.isEqual(a, { definitions: [], entities: [{ id: 'e_1', enabled: true, components: [] }] })).toBe(false)
   })
 
   it('ignores the order of keys in nested records and not the order of lists', () => {
-    const entity = (components: Record<string, Record<string, string>>) => ({ id: 'e_1', components })
-    const one = entity({ ct_1: { a: 'x', b: 'y' }, ct_2: {} })
-    const two = entity({ ct_2: {}, ct_1: { b: 'y', a: 'x' } })
+    const component = (id: string, fields: Record<string, string>) => ({ id, type: 'ct_1', enabled: true, fields })
+    const entity = (components: unknown[]) => ({ id: 'e_1', enabled: true, components })
+    const one = entity([component('c_1', { a: 'x', b: 'y' }), component('c_2', {})])
+    const two = entity([component('c_1', { b: 'y', a: 'x' }), component('c_2', {})])
+    const swapped = entity([component('c_2', {}), component('c_1', { a: 'x', b: 'y' })])
     expect(api.isEqual({ definitions: [], entities: [one] }, { definitions: [], entities: [two] })).toBe(true)
+    expect(api.isEqual({ definitions: [], entities: [one] }, { definitions: [], entities: [swapped] })).toBe(false)
     expect(
-      api.isEqual({ definitions: [], entities: [one, entity({})] }, { definitions: [], entities: [entity({}), one] }),
+      api.isEqual({ definitions: [], entities: [one, entity([])] }, { definitions: [], entities: [entity([]), one] }),
     ).toBe(false)
   })
 })
