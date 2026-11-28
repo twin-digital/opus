@@ -93,7 +93,7 @@ The command prints `wishem: product code <value>` after the line of the product 
 wishem start ./model --product ./product --product-code @thrashplay/wishem-sample-product
 ```
 
-The package name must resolve from the command package, so it must be a dependency of `@thrashplay/wishem-command`. In this repository, only `@thrashplay/wishem-sample-product` resolves. For each other module, use a path.
+The package name must resolve from the command package, so it must be a dependency or a devDependency of `@thrashplay/wishem-command` in this workspace. A production install has no devDependencies. In this repository, only `@thrashplay/wishem-sample-product` resolves, as a devDependency. For each other module, use a path.
 
 If the code cannot be used, the command prints the reason, starts no server, and stops:
 
