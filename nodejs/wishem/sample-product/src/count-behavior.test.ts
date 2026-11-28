@@ -36,7 +36,7 @@ const stringCounter = { ...counter, fields: [{ ...counter.fields[0], type: 'stri
 
 const modelOf = (...entities: Entity[]): Model => ({ definitions: [color, counter] as Model['definitions'], entities })
 
-const sampleModel = (): Model => ({ ...modelOf(), entities: state.entities })
+const sampleModel = (): Model => ({ ...modelOf(), entities: state.entities as unknown as Entity[] })
 
 const subsystems = (model: Model, storeId?: string): ModelSubsystem[] => [
   createTime(),

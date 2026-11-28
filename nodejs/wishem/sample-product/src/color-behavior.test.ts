@@ -13,8 +13,10 @@ import { behaviors } from './index.js'
 
 const tickOf = (ticks: number) => ({ ms: 100, ticks, now: ticks * 100 })
 
+const stateEntities = state.entities as unknown as Model['entities']
+
 const startHub = (): Hub => {
-  const model = { definitions: [color, counter], entities: state.entities } as Model
+  const model = { definitions: [color, counter], entities: stateEntities } as Model
   const hub = createHub({ subsystems: [createTime(), createUpdate({ store: createStore({ model }), behaviors })] })
   hub.start()
   return hub
@@ -50,7 +52,7 @@ describe('colorBehavior', () => {
   it('has four colors that start with the color of the model', () => {
     expect(COLORS).toEqual(['#1d4ed8', '#b91c1c', '#15803d', '#a16207'])
     expect(COLORS[0]).toBe(
-      state.entities[0]?.components.find((component) => component.type === COLOR_TYPE)?.fields[COLOR_FIELD],
+      stateEntities[0]?.components.find((component) => component.type === COLOR_TYPE)?.fields[COLOR_FIELD],
     )
   })
 
