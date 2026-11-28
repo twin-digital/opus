@@ -149,7 +149,7 @@ A reference from a component with a view holds the entity that it names, also wh
 | PixiJS   | `entityAt` gives `{ entity, component, componentType }`                                              |
 | Godot    | `entity_at` gives `{ "entity", "component", "componentType" }`                                       |
 
-The key of a drawn object is the ID of the component. With two components of one type, the key `<entity>:<component type>` is not unique.
+The key of a drawn object in PixiJS and Godot is `<component ID>:<component type>`. A component that keeps its ID and gets a new type gets a new object. A component that moves to another entity keeps its object, and `entityAt` and `entity_at` give the current entity. The key of a React element is the component ID, and a new type makes React mount a new view, so the React key needs no change.
 
 ### D13. The view tools address the component of the view
 

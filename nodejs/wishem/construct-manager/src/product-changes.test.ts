@@ -494,6 +494,7 @@ describe('productChanges', () => {
         modelOf(e1, e2),
         modelOf({ ...e1, components: [e1.components[0]] }, e2, e3),
       ],
+      ['an entity whose ID changes and whose component IDs stay', modelOf(e1, e2), modelOf(e1, { ...e2, id: E_4 })],
     ]
 
     const applied = async (before: Model, inputs: Input[]): Promise<Model> => {

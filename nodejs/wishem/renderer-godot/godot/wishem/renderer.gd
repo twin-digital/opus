@@ -110,7 +110,7 @@ func _wanted(store: Dictionary) -> Array:
 			if component.is_empty():
 				continue
 			items.append({
-				"key": component["id"],
+				"key": "%s:%s" % [component["id"], type],
 				"entity": entity["id"],
 				"component": component["id"],
 				"componentType": type,
@@ -143,6 +143,7 @@ func _remove_others(kept: Dictionary) -> void:
 func _node_for(item: Dictionary) -> Node:
 	for entry: Dictionary in _entries.values():
 		if entry["key"] == item["key"]:
+			entry["entity"] = item["entity"]
 			return entry["node"]
 	if _failed.has(item["key"]):
 		return null

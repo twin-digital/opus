@@ -855,6 +855,16 @@ describe('attachConstructManager', () => {
       expect(countOf(construct('play').hub)).toBe(25)
     })
 
+    it('sends replace-model and holds the new entity when an entity changes its ID and keeps its component IDs', async () => {
+      await startWith25()
+      await tester.submit(replaceModel(withEntities(model, { ...sampleEntity(), id: SECOND })))
+      await live([SECOND])
+      expect(storeInputsOf('store/replace-model')).toHaveLength(1)
+      expect(storeInputsOf('store/add-entity')).toHaveLength(0)
+      expect(storeInputsOf('store/remove-entity')).toHaveLength(0)
+      expect(entry('play')?.message).toBeUndefined()
+    })
+
     it('puts a removed entity back at its index after a rewind, with the authored values and the live counts', async () => {
       await startWith25()
       await tester.submit(addEntity(counter(SECOND, 1000)))
@@ -1010,6 +1020,26 @@ describe('attachConstructManager', () => {
     await tester.submit(setColor('#b91c1c'))
     await eventually(() => entry('play')?.message !== undefined)
     expect(entry('play')?.message).toBe(`No component has the ID "${COLOR_COMPONENT}"`)
+  })
+
+  it('joins the problems of a refused change with "; "', async () => {
+    setup()
+    await start()
+    await send({ type: 'store/replace-model', payload: { model: { definitions: [], entities: [] } } })
+    const two: Entity = {
+      id: SECOND,
+      enabled: true,
+      components: [
+        { id: 'c_00000000-0000-4000-8000-0000000000b1', type: COUNTER_TYPE, enabled: true, fields: {} },
+        { id: 'c_00000000-0000-4000-8000-0000000000b2', type: COLOR_TYPE, enabled: true, fields: {} },
+      ],
+    }
+    await tester.submit(addEntity(two))
+    await eventually(() => entry('play')?.message !== undefined)
+    const message = entry('play')?.message ?? ''
+    expect(message.split('; ')).toHaveLength(2)
+    expect(message).toContain(COUNTER_TYPE)
+    expect(message).toContain(COLOR_TYPE)
   })
 
   it('reports the reason of a refused change that has no problem', async () => {

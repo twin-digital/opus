@@ -85,7 +85,7 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
         if (!component || !entry) {
           continue
         }
-        const key = component.id
+        const key = `${component.id}:${definition.id}`
         wanted.add(key)
 
         let item = drawn.get(key)
@@ -106,6 +106,7 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
         }
 
         const target = item
+        target.entity = entity.id
         if (target.failed) {
           // The view decides the visibility again.
           target.display.visible = true

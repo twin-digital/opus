@@ -22,10 +22,25 @@ const commonEntitiesMatch = (before: Model, after: Model): boolean => {
   })
 }
 
+/** True when an added entity holds the ID of a component of a removed entity. */
+const reusesRemovedComponentId = (before: Model, after: Model): boolean => {
+  const beforeIds = new Set(before.entities.map((entity) => entity.id))
+  const afterIds = new Set(after.entities.map((entity) => entity.id))
+  const removed = new Set(
+    before.entities
+      .filter((entity) => !afterIds.has(entity.id))
+      .flatMap((entity) => entity.components.map((c) => c.id)),
+  )
+  return after.entities
+    .filter((entity) => !beforeIds.has(entity.id))
+    .some((entity) => entity.components.some((component) => removed.has(component.id)))
+}
+
 /** True when the part inputs cannot make the change. */
 const needsReplace = (before: Model, after: Model): boolean =>
   !isEqual({ definitions: before.definitions, entities: [] }, { definitions: after.definitions, entities: [] }) ||
-  !commonEntitiesMatch(before, after)
+  !commonEntitiesMatch(before, after) ||
+  reusesRemovedComponentId(before, after)
 
 /** The IDs of the entities that a value names, by the type of its field. */
 const namedBy = (model: Model, componentType: string, field: string, value: unknown): string[] => {
@@ -43,7 +58,8 @@ const namedBy = (model: Model, componentType: string, field: string, value: unkn
 
 /**
  * The inputs that change a product construct from the model `before` to the model `after`.
- * When the definitions, the order of the common entities, and their component IDs, types, and flags are equal, the inputs are
+ * When the definitions, the order of the common entities, and their component IDs, types, and flags are equal, and no
+ * added entity holds the component ID of a removed entity, the inputs are
  * in three phases: one `<storeId>/add-entity` for each added entity (with an `index` unless it goes last), then
  * the `<storeId>/set-field` and `<storeId>/clear-field` inputs of the values, then `<storeId>/clear-field` for the
  * references between removed entities and one `<storeId>/remove-entity` for each removed entity.

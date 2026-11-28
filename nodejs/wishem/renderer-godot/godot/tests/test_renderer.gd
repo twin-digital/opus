@@ -164,6 +164,45 @@ func test_a_new_entity_gives_one_new_node_in_the_order_of_the_entities() -> void
 	host.free()
 
 
+func test_a_component_that_keeps_its_id_and_gets_a_new_type_gets_a_new_node() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var other := RectView.new()
+	var table := _table(view)
+	table.merge(_table(other, OTHER))
+	var definitions := [_definition(), _definition(OTHER, "Other")]
+	var shared := "c_shared"
+	var first := {"id": "e1", "enabled": true, "components": [{"id": shared, "type": CT, "enabled": true, "fields": {}}]}
+	var second := {"id": "e1", "enabled": true, "components": [{"id": shared, "type": OTHER, "enabled": true, "fields": {}}]}
+	var port := FakePort.new({"store": _store([first], definitions)})
+	var renderer := Renderer.new(port, table, host, _size)
+	var old_node: Node = _children(host)[0]
+	port.apply(_store([second], definitions))
+	var nodes := _children(host)
+	assert_equal(nodes.size(), 1)
+	assert_true(not is_same(nodes[0], old_node), "the new type has a new node")
+	assert_equal(other.creates, 1)
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "component": shared, "componentType": OTHER})
+	renderer.stop()
+	host.free()
+
+
+func test_a_component_that_moves_to_another_entity_reports_the_current_entity() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var shared := "c_shared"
+	var holder := {"id": "e1", "enabled": true, "components": [{"id": shared, "type": CT, "enabled": true, "fields": {}}]}
+	var empty := {"id": "e2", "enabled": true, "components": []}
+	var moved := {"id": "e2", "enabled": true, "components": [{"id": shared, "type": CT, "enabled": true, "fields": {}}]}
+	var port := FakePort.new({"store": _store([holder, empty])})
+	var renderer := Renderer.new(port, _table(view), host, _size)
+	port.apply(_store([{"id": "e1", "enabled": true, "components": []}, moved]))
+	assert_equal(_children(host).size(), 1)
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e2", "component": shared, "componentType": CT})
+	renderer.stop()
+	host.free()
+
+
 func test_the_nodes_follow_the_entities_and_then_the_definitions() -> void:
 	var host := _host()
 	var view := RectView.new()

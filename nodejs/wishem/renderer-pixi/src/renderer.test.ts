@@ -239,7 +239,10 @@ describe('startRenderer: drawing', () => {
     })
     const views: ViewTable = new Map([
       ...tableOf(makeView()),
-      [OTHER_TYPE, { sidecar: 'Other.view.json', componentType: OTHER_TYPE, props: {}, view: other }],
+      [
+        OTHER_TYPE,
+        { sidecar: 'Other.view.json', componentType: OTHER_TYPE, props: { color: COLOR_FIELD }, view: other },
+      ],
     ])
     const stage = new Container()
 
@@ -504,6 +507,57 @@ describe('startRenderer: following the part store', () => {
     expect(objects).toHaveLength(2)
     expect(objects[0]).toBe(first)
     expect((objects[1] as Sprite).tint).toBe(hex(RED))
+  })
+
+  it('draws a new object for a component that keeps its ID and gets a new type', async () => {
+    const shared = 'c_00000000-0000-4000-8000-0000000000aa'
+    const of = (type: string, entityId = E1): Model =>
+      modelOf({
+        id: entityId,
+        enabled: true,
+        components: [{ id: shared, type, enabled: true, fields: type === CLEAR_COLOR ? { [COLOR_FIELD]: BLUE } : {} }],
+      })
+    const { editor, screen } = makeHub(of(CLEAR_COLOR))
+    const stage = new Container()
+    const other = makeView()
+    other.update.mockImplementation((display, _props, viewport) => {
+      display.width = viewport.width
+      display.height = viewport.height
+    })
+    const views: ViewTable = new Map([
+      ...tableOf(makeView()),
+      [
+        OTHER_TYPE,
+        { sidecar: 'Other.view.json', componentType: OTHER_TYPE, props: { color: COLOR_FIELD }, view: other },
+      ],
+    ])
+    const renderer = startRenderer({ port: screen, views, stage, viewport: VIEWPORT })
+    const [first] = objectsOf(stage)
+
+    await editor.submit(storeInputs().replaceModel(of(OTHER_TYPE)))
+
+    const objects = objectsOf(stage)
+    expect(objects).toHaveLength(1)
+    expect(objects[0]).not.toBe(first)
+    expect(other.create).toHaveBeenCalledTimes(1)
+    expect(renderer.entityAt(10, 10)).toEqual({ entity: E1, component: shared, componentType: OTHER_TYPE })
+  })
+
+  it('reports the current entity of a component that moves to another entity', async () => {
+    const shared = 'c_00000000-0000-4000-8000-0000000000ab'
+    const holder = (entityId: string, withShared: boolean): Entity => ({
+      id: entityId,
+      enabled: true,
+      components: withShared ? [{ id: shared, type: CLEAR_COLOR, enabled: true, fields: { [COLOR_FIELD]: BLUE } }] : [],
+    })
+    const { editor, screen } = makeHub(modelOf(holder(E1, true), holder(E2, false)))
+    const stage = new Container()
+    const renderer = startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+
+    await editor.submit(storeInputs().replaceModel(modelOf(holder(E1, false), holder(E2, true))))
+
+    expect(objectsOf(stage)).toHaveLength(1)
+    expect(renderer.entityAt(10, 10)).toEqual({ entity: E2, component: shared, componentType: CLEAR_COLOR })
   })
 
   it('puts three objects in the new order of the entities', async () => {
