@@ -684,6 +684,17 @@ describe('the storage subsystem for files', () => {
       await setTitle('Written')
       await eventually(async () => (await fileTitle()) === 'Written')
     })
+
+    it('writes state.json when an equal model arrives after a failed write', async () => {
+      vi.mocked(writeFile).mockRejectedValueOnce(new Error('EACCES: permission denied'))
+      await setTitle('Retried')
+      await eventually(() => lines.some((line) => line.includes('cannot write state.json')))
+      const before = store()
+      const result = await client.submit(inputs.replaceModel(JSON.parse(JSON.stringify(before)) as Model))
+      expect(result.ok).toBe(true)
+      expect(store()).toBe(before)
+      await eventually(async () => (await fileTitle()) === 'Retried')
+    })
   })
 
   describe('the subsystems of the storage', () => {

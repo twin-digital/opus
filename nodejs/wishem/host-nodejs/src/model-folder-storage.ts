@@ -85,7 +85,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   let correct = true
   let held = false
   // The store and the disk definitions at the last complete check of the writer.
-  let checked: { store: unknown; disk: Model['definitions'] } | undefined
+  let checked: { store: Model; disk: Model['definitions'] } | undefined
   let closed = false
   let closing: Promise<void> | undefined
 
