@@ -2,3 +2,5 @@ export { createDockerCli, DOCKER_REQUIRED_MESSAGE, ensureImage, imageTag } from 
 export type { ChildProcessLike, DockerCli } from './runner/docker.js'
 export { godotLabel, runGodot } from './runner/run-godot.js'
 export type { GodotRun, RunGodotOptions } from './runner/run-godot.js'
+export { exportGodotPack, packLabel } from './runner/export-pack.js'
+export type { ExportGodotPackOptions } from './runner/export-pack.js'

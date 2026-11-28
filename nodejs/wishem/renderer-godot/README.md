@@ -175,15 +175,17 @@ pnpm --filter @thrashplay/wishem-renderer-godot godot [--hub-port <number>]
 
 ### The lines
 
-| Line                                                                          | When                                    |
-| ----------------------------------------------------------------------------- | --------------------------------------- |
-| `wishem-godot: connecting to <url>`                                           | The application starts.                 |
-| `wishem-godot: connected (link <n>)`                                          | After each `welcome`. `n` starts at 1.  |
-| `wishem-godot: the hub is not reachable. Godot tries again.`                  | One time for each loss of the link.     |
-| `wishem-godot: shot <n> seq <seq> color <#rrggbb> file <absolute local path>` | After each picture that has a new part. |
+| Line                                                                          | When                                       |
+| ----------------------------------------------------------------------------- | ------------------------------------------ |
+| `wishem-godot: connecting to <url>`                                           | The application starts.                    |
+| `wishem-godot: connected (link <n>)`                                          | After each `welcome`. `n` starts at 1.     |
+| `wishem-godot: the hub is not reachable. Godot tries again.`                  | One time for each loss of the link.        |
+| `wishem-godot: picture <n> seq <seq> color <#rrggbb>`                         | After each new picture, with no `--shots`. |
+| `wishem-godot: shot <n> seq <seq> color <#rrggbb> file <absolute local path>` | After each new picture, with `--shots`.    |
 
 ### The screenshots
 
+- The application writes a file only when it gets `--shots <folder>` after `--`. With no `--shots`, it writes no file and shows the picture line. `runGodot` always gives `--shots`.
 - After a `welcome` and after each new part `store`, the application writes the image of the viewport to a PNG file with a number that goes up by 1.
 - The command copies each file to `shots/` of the package. The line gives the absolute path of the copy. It empties `shots/` at its start.
 - `<#rrggbb>` is the pixel at the center of the image.
@@ -200,6 +202,17 @@ The Docker daemon can be on a different computer (`DOCKER_HOST`). A container ca
 5. When one side ends, the runner ends the other side and starts the next relay.
 
 The limit: one connection at a time. For a short time between two connections, no relay listens, and the application tries again. The runner needs no published port and no change to the sample construct.
+
+## The pack
+
+`exportGodotPack({ viewsDir, outFile })` writes a `.pck` file of the application and the Godot views of a product. It runs in a container of the image.
+
+- The copy of `godot/` holds no `tests/`. The folder `viewsDir` becomes `views/` of the copy.
+- `godot/export_presets.cfg` has the preset `Pack` for Linux. `godot --headless --export-pack` needs no export templates for it.
+- The container has the label `wishem-godot-pack=<8 hex digits>`. The function removes the container after a pass and after a failure.
+- When the export fails, the function rejects with the output of Godot.
+- To run a pack, use Godot 4.7.2: `godot --main-pack <file>.pck -- --link <url>`. The application shows the picture lines and writes no file.
+- `tests/pack.ui.test.ts` exports a pack, runs it in the image through the relay, and checks the line `picture 1 seq 0 color #1d4ed8`.
 
 ## The screenshot test
 

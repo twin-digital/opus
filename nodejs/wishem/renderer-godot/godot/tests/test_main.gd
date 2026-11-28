@@ -67,7 +67,35 @@ func test_args_give_the_link_and_the_shots_folder() -> void:
 func test_args_have_defaults() -> void:
 	var args: Dictionary = Main.parse_args(PackedStringArray())
 	assert_equal(args["link"], URL)
-	assert_equal(args["shots"], "user://shots")
+	assert_equal(args["shots"], "", "no shots folder")
+
+
+func test_record_with_no_shots_folder_shows_the_picture_and_writes_no_file() -> void:
+	var rig := Rig.new()
+	var image := Image.create(4, 4, false, Image.FORMAT_RGB8)
+	image.fill(Color.html("#1d4ed8"))
+	var folder := "user://test_main_no_shots"
+	DirAccess.make_dir_recursive_absolute(folder)
+	rig.main.record(image, 1, 7, "")
+	assert_equal(rig.lines.back(), "wishem-godot: picture 1 seq 7 color #1d4ed8")
+	assert_equal(DirAccess.get_files_at(folder).size(), 0, "no file")
+	assert_true(not DirAccess.dir_exists_absolute("user://shots"), "no default folder")
+	DirAccess.remove_absolute(folder)
+	rig.finish()
+
+
+func test_record_with_a_shots_folder_writes_the_file_and_the_shot_line() -> void:
+	var rig := Rig.new()
+	var image := Image.create(4, 4, false, Image.FORMAT_RGB8)
+	image.fill(Color.html("#b91c1c"))
+	var folder := "user://test_main_shots"
+	DirAccess.make_dir_recursive_absolute(folder)
+	rig.main.record(image, 2, 3, folder)
+	assert_equal(rig.lines.back(), "wishem-godot: shot 2 seq 3 color #b91c1c file %s/0002.png" % folder)
+	assert_true(FileAccess.file_exists(folder + "/0002.png"), "the file")
+	DirAccess.remove_absolute(folder + "/0002.png")
+	DirAccess.remove_absolute(folder)
+	rig.finish()
 
 
 func test_the_client_has_one_output_subsystem_with_the_prefix() -> void:
