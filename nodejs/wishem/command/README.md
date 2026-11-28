@@ -32,6 +32,36 @@ wishem: product: 2 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link
 ```
 
+## The command `build`
+
+```
+wishem build --product <folder> --out <folder> [--product-code <module>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]
+```
+
+The command makes a product build of the model folder `--product`: the folder `--out` and the archive `<out>.tar.gz`. The code is in [`@thrashplay/wishem-product-build`](../product-build/README.md). The command needs `--product-views` or `--godot-views`.
+
+- `--product-code` follows the rules of [The product code](#the-product-code).
+- `--product-views` is a folder of React views with sidecars. `--godot-views` is a folder of Godot views. The second option needs Docker.
+- `--name` is the name of the product. The default is the base name of `--out`.
+- `--step-ms` is the step of the clock in milliseconds. The default is 50.
+
+```
+wishem: product /path/to/model
+wishem: product code @thrashplay/wishem-sample-product
+wishem: views /path/to/views/react
+wishem: 2 component types, 1 entity
+wishem: build at /tmp/w/sample-product
+wishem: archive at /tmp/w/sample-product.tar.gz
+```
+
+| Case                                        | Line                                                               | Exit code |
+| ------------------------------------------- | ------------------------------------------------------------------ | --------- |
+| No `--product-views` and no `--godot-views` | `wishem: a build needs --product-views or --godot-views` and usage | 2         |
+| A subcommand that is not known              | The usage lines                                                    | 2         |
+| `--out` or `<out>.tar.gz` exists            | `wishem: <path> exists`                                            | 1         |
+| A model, product code, or views that fail   | The lines of the problems, and no file                             | 1         |
+| A module of the workbench in a bundle       | `wishem: the build holds <module>, which is not part of a product` | 1         |
+
 ## Product constructs
 
 With `--product`, the construct of the command holds the construct list as the part `constructs`. The command attaches the construct manager of [`@thrashplay/wishem-construct-manager`](../construct-manager/README.md) to its hub with `childProcessLauncher({ productCode })`. `productCode` is the module of `--product-code`, and it is absent when the option is not given. Each product construct runs in a product construct process, a child process of the command. With no `--product`, the command has no part `constructs` and no construct manager.

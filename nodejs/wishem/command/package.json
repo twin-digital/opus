@@ -34,7 +34,8 @@
   "dependencies": {
     "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-core": "workspace:*",
-    "@thrashplay/wishem-host-nodejs": "workspace:*"
+    "@thrashplay/wishem-host-nodejs": "workspace:*",
+    "@thrashplay/wishem-product-build": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",

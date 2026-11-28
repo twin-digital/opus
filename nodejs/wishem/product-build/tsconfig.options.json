@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    // The source of renderer-godot imports its files with the `.ts` extension.
+    "rewriteRelativeImportExtensions": true,
+    "types": ["node", "vite/client"]
+  },
+  "exclude": ["dist", "node_modules", "eslint.config.d"]
+}

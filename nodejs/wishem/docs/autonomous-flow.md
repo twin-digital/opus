@@ -317,6 +317,7 @@ The brief of each subagent says: report each thing that is not in the scope of t
 | 4750 | `pixi-page`, `three-renderers`, `renderer-godot` | default port of the sample construct             |
 | 4751 | `pixi-page`                                      | `--hub-port` of a unit test                      |
 | 4760 | `renderer-godot`                                 | `hubPort` of a unit test                         |
+| 4770 | `product-build`                                  | default port of the product process              |
 | 5173 | `workbench-app`                                  | default port of the page                         |
 | 5174 | `pixi-page`                                      | default port of the page                         |
 | 5175 | `three-renderers`                                | default port of the page                         |

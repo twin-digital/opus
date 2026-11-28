@@ -15,7 +15,10 @@ import { DEFAULT_PORT, PRODUCT_ID, startConstruct } from '@thrashplay/wishem-hos
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 
-const USAGE = 'usage: wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]'
+const USAGE = [
+  'usage: wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]',
+  '       wishem build --product <folder> --out <folder> [--product-code <module>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]',
+].join('\n')
 
 const isPathValue = (value: string) => value.startsWith('.') || value.startsWith('/')
 
@@ -33,18 +36,108 @@ const usageError = (message?: string): never => {
   process.exit(2)
 }
 
+const OPTIONS = {
+  port: { type: 'string' },
+  product: { type: 'string' },
+  'product-code': { type: 'string' },
+  'product-views': { type: 'string' },
+  'godot-views': { type: 'string' },
+  name: { type: 'string' },
+  'step-ms': { type: 'string' },
+  out: { type: 'string' },
+} as const
+
+type Values = ReturnType<typeof parseArgs<{ allowPositionals: true; options: typeof OPTIONS }>>['values']
+
+/** Resolves the value of `--product-code`: a path, or a package name from the command package. */
+const resolveProductCode = (productCode: string): string =>
+  isPathValue(productCode) ? pathToFileURL(path.resolve(productCode)).href : import.meta.resolve(productCode)
+
+const DEFAULT_STEP_MS = 50
+
+const build = async (values: Values, positionals: string[]): Promise<void> => {
+  const { product, out } = values
+  const productCode = values['product-code']
+  const productViews = values['product-views']
+  const godotViews = values['godot-views']
+  if (positionals.length !== 1) {
+    return usageError()
+  }
+  if (product === undefined || out === undefined) {
+    return usageError('a build needs --product and --out')
+  }
+  if ([product, out, productCode, productViews, godotViews, values.name].includes('')) {
+    return usageError()
+  }
+  if (productViews === undefined && godotViews === undefined) {
+    return usageError('a build needs --product-views or --godot-views')
+  }
+  const stepText = values['step-ms']
+  const stepMs =
+    stepText === undefined ? DEFAULT_STEP_MS
+    : /^\d+$/.test(stepText) ? Number(stepText)
+    : NaN
+  if (!(stepMs > 0) || !Number.isSafeInteger(stepMs)) {
+    return usageError(`--step-ms must be a number above 0, not "${stepText ?? ''}"`)
+  }
+
+  say(`wishem: product ${path.resolve(product)}`)
+  let productCodeUrl: string | undefined
+  if (productCode !== undefined) {
+    say(`wishem: product code ${productCode}`)
+    try {
+      productCodeUrl = resolveProductCode(productCode)
+    } catch (error) {
+      console.error(`wishem: the product code ${productCode} cannot be loaded: ${errorText(error)}`)
+      process.exit(1)
+    }
+  }
+  if (productViews !== undefined) {
+    say(`wishem: views ${path.resolve(productViews)}`)
+  }
+  if (godotViews !== undefined) {
+    say(`wishem: Godot views ${path.resolve(godotViews)}`)
+  }
+
+  const { buildProduct, BuildError } = await import('@thrashplay/wishem-product-build')
+  try {
+    const result = await buildProduct({
+      product: path.resolve(product),
+      productCodeUrl,
+      productCodeName: productCode,
+      productViews: productViews === undefined ? undefined : path.resolve(productViews),
+      godotViews: godotViews === undefined ? undefined : path.resolve(godotViews),
+      name: values.name ?? path.basename(path.resolve(out)),
+      stepMs,
+      out: path.resolve(out),
+      log: say,
+    })
+    say(`wishem: build at ${result.folder}`)
+    say(`wishem: archive at ${result.archive}`)
+  } catch (error) {
+    if (error instanceof BuildError) {
+      error.lines.forEach((line) => {
+        console.error(line)
+      })
+    } else {
+      console.error(`wishem: ${errorText(error)}`)
+    }
+    process.exit(1)
+  }
+}
+
 const main = async () => {
   let parsed
   try {
-    parsed = parseArgs({
-      allowPositionals: true,
-      options: { port: { type: 'string' }, product: { type: 'string' }, 'product-code': { type: 'string' } },
-    })
+    parsed = parseArgs({ allowPositionals: true, options: OPTIONS })
   } catch (error) {
     return usageError(error instanceof Error ? error.message : String(error))
   }
 
   const [command, folder] = parsed.positionals
+  if (command === 'build') {
+    return build(parsed.values, parsed.positionals)
+  }
   if (command !== 'start' || parsed.positionals.length < 2) {
     return usageError()
   }
@@ -116,8 +209,7 @@ const main = async () => {
   if (productCode !== undefined) {
     say(`wishem: product code ${productCode}`)
     try {
-      productCodeUrl =
-        isPathValue(productCode) ? pathToFileURL(path.resolve(productCode)).href : import.meta.resolve(productCode)
+      productCodeUrl = resolveProductCode(productCode)
     } catch (error) {
       console.error(`wishem: the product code ${productCode} cannot be loaded: ${errorText(error)}`)
       process.exit(1)
