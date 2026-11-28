@@ -99,14 +99,17 @@ test('text that is not valid JSON keeps the title, and a correct file shows the 
   await expect(heading(page, 'Hello')).toBeVisible()
 })
 
-test('two labels that give one name give one warning, and the app bar stays', async ({ page }) => {
+test('two labels that give one name give no warning and no change of the props, and the app bar stays', async ({
+  page,
+}) => {
   const warnings: string[] = []
   page.on('console', (message) => {
-    // Counts only the warnings of the sidecar of the test, so that the other view files of the folder change no result.
-    if (message.type() === 'warning' && message.text().includes('AppBar.view.json')) {
+    if (message.type() === 'warning') {
       warnings.push(message.text())
     }
   })
+  const sidecarPath = join(import.meta.dirname, '..', 'src', 'views', 'AppBar.view.json')
+  const sidecarBefore = await readFile(sidecarPath, 'utf8')
   await writeFile(
     definitionPath,
     JSON.stringify({
@@ -118,14 +121,17 @@ test('two labels that give one name give one warning, and the app bar stays', as
       ],
     }),
   )
-  await expect.poll(() => warnings.length).toBe(1)
-  expect(warnings[0]).toContain('AppBar.view.json')
-  expect(warnings[0]).toContain(TITLE)
-  expect(warnings[0]).toContain(SECOND_FIELD)
+  // Waits for the construct to read the definition, so that a wrong change of the picture can show.
+  await page.waitForTimeout(500)
   await expect(heading(page, 'Wishem')).toBeVisible()
+  // The title still follows the state, so the map keeps the name "title".
+  await writeState(stateOf({ id: ENTITY, title: 'After the labels' }))
+  await expect(heading(page, 'After the labels')).toBeVisible()
+  expect(warnings.filter((text) => text.includes('AppBar.view.json'))).toEqual([])
+  expect(await readFile(sidecarPath, 'utf8')).toBe(sidecarBefore)
 })
 
-test('a change of the label of the title field to heading empties the title, and a change back restores it', async ({
+test('a change of the label of the title field to heading keeps the title, and a change back keeps it', async ({
   page,
 }) => {
   const definition = JSON.parse(await readFile(definitionPath, 'utf8')) as { fields: { label: string }[] }
@@ -136,9 +142,16 @@ test('a change of the label of the title field to heading empties the title, and
     )
 
   await relabel('heading')
-  await expect(page.getByRole('heading')).toHaveText('.')
+  // Waits for the construct to read the definition, so that a wrong change of the picture can show.
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('heading')).toHaveText('Wishem.')
+  await writeState(stateOf({ id: ENTITY, title: 'Kept' }))
+  await expect(heading(page, 'Kept')).toBeVisible()
   await relabel('title')
-  await expect(heading(page, 'Wishem')).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(heading(page, 'Kept')).toBeVisible()
+  await writeState(stateOf({ id: ENTITY, title: 'Restored' }))
+  await expect(heading(page, 'Restored')).toBeVisible()
 })
 
 test('two entities with an AppBar component give two app bars', async ({ page }) => {
