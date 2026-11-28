@@ -1014,6 +1014,7 @@ describe('the start script of the workbench', () => {
         readFileSync(definition(), 'utf8').replace(/"label": "(?:title|heading)"/, `"label": "${label}"`),
       )
     }
+    const sidecarText = () => readFileSync(join(views, 'AppBar.view.json'), 'utf8')
     const generatedLines = (run: Run) =>
       run
         .output()
@@ -1026,7 +1027,8 @@ describe('the start script of the workbench', () => {
       expect(existsSync(generated())).toBe(false)
       writeFileSync(generated(), 'stale\n')
       setLabel('heading')
-      writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
+      const bare = JSON.stringify({ kind: 'react', componentType: APP_BAR })
+      writeFileSync(join(views, 'Header.view.json'), bare)
       await vi.waitFor(async () => {
         expect(await readStore(link)).toContain('"heading"')
       })
@@ -1035,6 +1037,7 @@ describe('the start script of the workbench', () => {
 
       expect(readGenerated()).toBe('stale\n')
       expect(existsSync(join(views, 'Header.view.gen.ts'))).toBe(false)
+      expect(readFileSync(join(views, 'Header.view.json'), 'utf8')).toBe(bare)
     }
 
     it('writes the generated file when the script starts', { timeout: 30000 }, async () => {
@@ -1046,23 +1049,26 @@ describe('the start script of the workbench', () => {
     })
 
     it(
-      'writes the new member in less than 2 seconds and prints one line after a label changes',
+      'writes the new comment in less than 2 seconds, and prints one line with no prop name, after a label changes',
       { timeout: 30000 },
       async () => {
         const { run } = await startReady()
         await waitFor(() => readGenerated().includes('readonly title'), run)
+        const sidecarBefore = sidecarText()
 
         const started = Date.now()
         setLabel('heading')
-        await waitFor(() => readGenerated().includes('readonly heading'), run)
+        await waitFor(() => readGenerated().includes('The field "heading"'), run)
 
         expect(Date.now() - started).toBeLessThan(2000)
-        expect(readGenerated()).not.toContain('readonly title')
-        await waitFor(
-          () => run.output().includes('wishem: changed AppBar.view.gen.ts: added heading, removed title\n'),
-          run,
-        )
-        expect(generatedLines(run).filter((line) => line.includes('changed'))).toHaveLength(1)
+        expect(readGenerated()).toContain('readonly title: string | undefined')
+        expect(readGenerated()).not.toContain('readonly heading')
+        await waitFor(() => run.output().includes('wishem: changed AppBar.view.gen.ts\n'), run)
+        expect(generatedLines(run).filter((line) => line.includes('changed'))).toEqual([
+          'wishem: changed AppBar.view.gen.ts',
+        ])
+        expect(run.output()).not.toContain('added heading')
+        expect(sidecarText()).toBe(sidecarBefore)
       },
     )
 
@@ -1080,36 +1086,59 @@ describe('the start script of the workbench', () => {
       })
       // A later change to a label proves that the earlier change ran no generator.
       setLabel('heading')
-      await waitFor(() => readGenerated().includes('readonly heading'), run)
-      await waitFor(() => run.output().includes('added heading'), run)
+      await waitFor(() => readGenerated().includes('The field "heading"'), run)
+      await waitFor(() => run.output().includes('wishem: changed AppBar.view.gen.ts\n'), run)
 
       expect(generatedLines(run).filter((line) => line.includes('changed'))).toEqual([
-        'wishem: changed AppBar.view.gen.ts: added heading, removed title',
+        'wishem: changed AppBar.view.gen.ts',
       ])
     })
 
-    it('writes the generated file of a new sidecar', { timeout: 30000 }, async () => {
-      const { run } = await startReady()
-      await waitFor(() => existsSync(generated()), run)
+    it(
+      'writes the prop map and the generated file of a new sidecar, with one line for the sidecar',
+      { timeout: 30000 },
+      async () => {
+        const { run } = await startReady()
+        await waitFor(() => existsSync(generated()), run)
 
-      writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
+        writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
 
-      await waitFor(() => existsSync(join(views, 'Header.view.gen.ts')), run)
-      await waitFor(() => run.output().includes('wishem: wrote Header.view.gen.ts: added title'), run)
-    })
+        await waitFor(() => existsSync(join(views, 'Header.view.gen.ts')), run)
+        await waitFor(() => run.output().includes('wishem: wrote Header.view.gen.ts: added title'), run)
+        await waitFor(() => run.output().includes('wishem: changed Header.view.json: added title'), run)
+        expect(JSON.parse(readFileSync(join(views, 'Header.view.json'), 'utf8'))).toEqual({
+          kind: 'react',
+          componentType: APP_BAR,
+          props: { title: 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62' },
+        })
+        // The write of the sidecar starts one more run. A second line would come in a short time.
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        expect(
+          run
+            .output()
+            .split('\n')
+            .filter((line) => line.includes('Header.view.json')),
+        ).toEqual(['wishem: changed Header.view.json: added title'])
+      },
+    )
 
     it(
       'prints the error and continues to serve the page when two labels give one name',
       { timeout: 30000 },
       async () => {
-        const { run, page } = await startReady()
+        const { run, page, link } = await startReady()
         await waitFor(() => readGenerated().includes('readonly title'), run)
 
         const text = JSON.parse(readFileSync(definition(), 'utf8')) as { fields: object[] }
         text.fields.push({ id: 'fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03', label: 'Title', type: 'string' })
         writeFileSync(definition(), JSON.stringify(text))
+        // The generator reads the labels that the hub holds, so wait for the hub before the new sidecar.
+        await vi.waitFor(async () => {
+          expect(await readStore(link)).toContain('"Title"')
+        })
+        writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
 
-        await waitFor(() => run.output().includes('wishem: error: AppBar.view.json:'), run)
+        await waitFor(() => run.output().includes('wishem: error: Header.view.json:'), run)
         expect(run.output()).toContain('give the same name "title"')
         expect(readGenerated()).toContain('readonly title')
         expect((await fetch(page)).status).toBe(200)
@@ -1158,7 +1187,7 @@ describe('the start script of the workbench', () => {
       }
     })
 
-    it('writes the member title again after a rewind to the point before a change of the label', async () => {
+    it('writes the comment of the label again after a rewind, and does not change the sidecar', async () => {
       const { workbench, hub } = await startInProcess()
       const port = hub.attach({ id: 'tester', kind: 'input' })
       try {
@@ -1166,17 +1195,21 @@ describe('the start script of the workbench', () => {
           expect(readGenerated()).toContain('readonly title')
         })
         const before = hub.record().at(-1)?.seq ?? 0
+        const sidecarBefore = sidecarText()
         setLabel('heading')
         await vi.waitFor(() => {
-          expect(readGenerated()).toContain('readonly heading')
+          expect(readGenerated()).toContain('The field "heading"')
         })
+        expect(readGenerated()).toContain('readonly title: string | undefined')
 
         expect((await port.submit(hubInputs.rewind(before))).ok).toBe(true)
 
         await vi.waitFor(() => {
-          expect(readGenerated()).toContain('readonly title')
+          expect(readGenerated()).toContain('The field "title"')
         })
-        expect(readGenerated()).not.toContain('readonly heading')
+        expect(readGenerated()).not.toContain('"heading"')
+        expect(readGenerated()).toContain('readonly title: string | undefined')
+        expect(sidecarText()).toBe(sidecarBefore)
       } finally {
         await workbench.close()
       }

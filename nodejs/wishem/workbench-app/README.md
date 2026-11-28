@@ -65,7 +65,7 @@ The option `--product-views <folder>` names a folder of React views of the produ
 pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-code @thrashplay/wishem-sample-product --product-views nodejs/wishem/sample-product/views/react
 ```
 
-While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. A change to `state.json` does not run the generator. The script prints one line for each file that it wrote, changed, or removed, with the new and removed props. It prints each error of the generator and continues to serve the page. With `--no-view-types`, the script writes no generated file.
+While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. A change to `state.json` does not run the generator. A sidecar with no prop map gets its map from the current labels. The script prints one line for each file that it wrote, changed, or removed. The line of a new or changed prop map names the new props. A new label changes only the comment of a generated file, so its line names no prop. It prints each error of the generator and continues to serve the page. With `--no-view-types`, the script writes no generated file.
 
 ### Run controls and stage
 
@@ -103,7 +103,7 @@ git checkout -- nodejs/wishem/workbench/model/state.json
 ### Where a problem appears
 
 - A problem in a model file appears in the terminal that runs `start`. The page keeps the last correct picture.
-- A problem in a sidecar, a sidecar with no component type definition, or two labels that give one prop name appears in the browser console.
+- A problem in a sidecar, a sidecar with no prop map, or a sidecar with no component type definition appears in the browser console.
 - The errors and the warnings of the generator appear in the terminal that runs `start`.
 - A sidecar that is not valid JSON stops the page in the web browser with an error of Vite. The generator names the file in the terminal.
 - When the model is not correct at the start, the script prints each problem and stops with exit code 1.
@@ -113,7 +113,7 @@ git checkout -- nodejs/wishem/workbench/model/state.json
 
 1. Add the view file to `src/views/`, for example `src/views/Header.tsx`. The default export is a React component.
 2. Add the sidecar `src/views/Header.view.json` with the kind and the ID of the component type: `{ "kind": "react", "componentType": "ct_..." }`. Use the ID from the definition file in the model folder.
-3. Write the generated types: `pnpm --filter @thrashplay/wishem-workbench-app generate`.
+3. Write the prop map and the generated types: `pnpm --filter @thrashplay/wishem-workbench-app generate`.
 4. Import the type `Props` from `./Header.view.gen.js` in the view file.
 5. Save the files. Vite shows the new view in the page.
 
@@ -122,10 +122,10 @@ git checkout -- nodejs/wishem/workbench/model/state.json
 A view has three files in `src/views/`. The files have one base name, for example `AppBar`:
 
 - `AppBar.tsx`: the view file.
-- `AppBar.view.json`: the sidecar. It holds the kind of the view and the ID of its component type: `{ "kind": "react", "componentType": "ct_..." }`.
-- `AppBar.view.gen.ts`: the generated types. It exports the type `Values`, with one member for each field of the component type, and the type `Props`. `Props` has one read-only member for each field, and the member `wishem` that sends inputs.
+- `AppBar.view.json`: the sidecar. It holds the kind of the view, the ID of its component type, and the prop map: `{ "kind": "react", "componentType": "ct_...", "props": { "title": "fld_..." } }`.
+- `AppBar.view.gen.ts`: the generated types. It exports the type `Values`, with one member for each field of the component type, and the type `Props`. `Props` has one read-only member for each name of the prop map, and the member `wishem` that sends inputs.
 
-The name of a prop comes from the label of its field. The rule divides the label into words at each run of characters that are not ASCII letters or digits. The first word starts with a lower case letter. Each other word starts with an upper case letter. For example, the label `Max health` gives the prop `maxHealth`.
+The prop map maps the name of each prop to the ID of a field. A view uses only the names of the map. The generator writes the map of a new sidecar from the labels of the fields, and never changes a map that exists. A new label changes no name. The rule for a new name divides the label into words at each run of characters that are not ASCII letters or digits. The first word starts with a lower case letter. Each other word starts with an upper case letter. For example, the label `Max health` gives the prop `maxHealth`. To add a prop for a new field, add a name and the field ID to `props`.
 
 ### Write the generated types
 
@@ -133,17 +133,17 @@ The name of a prop comes from the label of its field. The rule divides the label
 pnpm --filter @thrashplay/wishem-workbench-app generate
 ```
 
-The script reads the model folder of `@thrashplay/wishem-workbench` and the sidecars in `src/views/`. It prints one line for each file that it wrote, changed, or removed. It prints nothing for a file that did not change.
+The script reads the model folder of `@thrashplay/wishem-workbench` and the sidecars in `src/views/`. It writes the prop map of each sidecar that has none. It prints one line for each file that it wrote, changed, or removed. It prints nothing for a file that did not change. It prints a warning for a name of a prop map whose field does not exist, and for a field that the map does not name.
 
-The script stops with exit code 1 when the model is not correct, when a sidecar is not valid JSON or has no `componentType`, when the `views` folder cannot be read, or when a label gives no usable name. A label gives no usable name when it gives an empty name, a name that starts with a digit, or the same name as another field of the component type. The script writes no file for that sidecar.
+The script stops with exit code 1 when the model is not correct, when a sidecar is not valid JSON or has no `componentType`, when the `views` folder cannot be read, when a prop map is not correct, or when a label gives no usable name for a new prop map. A label gives no usable name when it gives an empty name (for example `???`, #664), a name that starts with a digit, a reserved name (`wishem` or `key`), or the same name as another field of the component type. The script writes no map and no file for that sidecar. A label gives no error for a sidecar that has a prop map.
 
 Commit each generated file. A test of the package fails when a generated file is not current.
 
-| Option    | Default                                            | Meaning                                                       |
-| --------- | -------------------------------------------------- | ------------------------------------------------------------- |
-| `--check` | off                                                | Change no file. Stop with exit code 1 for a file not current. |
-| `--model` | the model folder of `@thrashplay/wishem-workbench` | The model folder.                                             |
-| `--views` | `src/views/` of the package                        | The folder of the sidecars. The script writes the files here. |
+| Option    | Default                                            | Meaning                                                                                           |
+| --------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `--check` | off                                                | Change no file. Stop with exit code 1 for a file not current, and for a sidecar with no prop map. |
+| `--model` | the model folder of `@thrashplay/wishem-workbench` | The model folder.                                                                                 |
+| `--views` | `src/views/` of the package                        | The folder of the sidecars. The script writes the files here.                                     |
 
 For example, to check that the files are current:
 
