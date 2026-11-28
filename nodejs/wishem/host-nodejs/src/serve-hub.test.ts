@@ -188,6 +188,42 @@ describe('serveHub', () => {
       expect(status).toBe(404)
       expect(requests).toEqual([])
       expect(hub.status).toBe('running')
+      expect(() => {
+        hub.attach({ id: 'viewer', kind: 'output' }).close()
+      }).not.toThrow()
+    })
+
+    it.each([
+      [
+        'throws',
+        () => {
+          throw new Error('boom')
+        },
+      ],
+      ['rejects', () => Promise.reject(new Error('boom'))],
+    ])('answers 500 and keeps the link running when the handler %s', async (_label, handler) => {
+      setup()
+      const hub = makeHub()
+      const server = await serve(hub, 0, handler)
+      hub.start()
+      const response = await fetch(`${server.url}/`)
+      expect(response.status).toBe(500)
+      expect(typeof ((await response.json()) as { error: unknown }).error).toBe('string')
+      expect((await welcomeOf(server)).status).toBe('running')
+      expect(hub.status).toBe('running')
+    })
+
+    it('destroys the response when the handler fails after it sent the headers', async () => {
+      setup()
+      const hub = makeHub()
+      const server = await serve(hub, 0, (_request, response) => {
+        response.writeHead(200)
+        response.write('part')
+        throw new Error('boom')
+      })
+      hub.start()
+      await expect(fetch(`${server.url}/`).then((response) => response.text())).rejects.toThrow()
+      expect((await welcomeOf(server)).status).toBe('running')
     })
   })
 
@@ -225,6 +261,19 @@ describe('serveHub', () => {
       await link.closed
       expect(hub.status).toBe('stopped')
       expect(await canListen(port)).toBe(true)
+    })
+
+    it('ends with a request in progress that the handler never answers', async () => {
+      setup()
+      const hub = makeHub()
+      const server = await serve(hub, 0, () => undefined)
+      hub.start()
+      const pending = fetch(`${server.url}/`).catch(() => undefined)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      const started = Date.now()
+      await server.close()
+      expect(Date.now() - started).toBeLessThan(1500)
+      await pending
     })
 
     it('gives the same promise on two calls', async () => {

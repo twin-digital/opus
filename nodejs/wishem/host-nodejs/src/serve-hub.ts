@@ -9,8 +9,11 @@ const HOST_ADDRESS = '127.0.0.1'
 export interface ServeHubOptions {
   /** Use 0 to let the system select a port. */
   port: number
-  /** Gets each request that does not open a WebSocket. Default: status 404 with a JSON error. */
-  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void
+  /**
+   * Gets each request that does not open a WebSocket. Default: status 404 with a JSON error.
+   * When the handler throws or rejects, the server answers status 500, or ends the response if the headers are sent.
+   */
+  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
 }
 
 export interface HubServer {
@@ -26,8 +29,28 @@ export interface HubServer {
  * Listens on 127.0.0.1 and serves the link of the hub at `/link`. Other requests go to `handleRequest`. Does not start the hub.
  * Rejects with the error of the listen (for example `EADDRINUSE`), and then holds no socket.
  */
+const failRequest = (response: ServerResponse) => {
+  if (response.headersSent) {
+    response.destroy()
+    return
+  }
+  response.writeHead(500, { 'Content-Type': 'application/json' })
+  response.end(JSON.stringify({ error: 'Internal server error' }))
+}
+
 export const serveHub = async (hub: Hub, options: ServeHubOptions): Promise<HubServer> => {
-  const server = createServer(options.handleRequest ?? respondNotFound)
+  const handle: (request: IncomingMessage, response: ServerResponse) => unknown =
+    options.handleRequest ?? respondNotFound
+  const server = createServer((request, response) => {
+    try {
+      const result = handle(request, response)
+      Promise.resolve(result).catch(() => {
+        failRequest(response)
+      })
+    } catch {
+      failRequest(response)
+    }
+  })
   const linkServer = attachLinkServer(server, hub)
   const closeServer = () =>
     new Promise<void>((resolve) => {
