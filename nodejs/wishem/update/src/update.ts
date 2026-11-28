@@ -85,20 +85,18 @@ export const createUpdate = (options: UpdateOptions): ModelSubsystem<Model> => {
     let part = start
     for (const { id: entity } of start.entities) {
       const current = part.entities.find((candidate) => candidate.id === entity)
-      const fields =
-        current !== undefined && Object.hasOwn(current.components, behavior.componentType) ?
-          current.components[behavior.componentType]
-        : undefined
-      if (fields === undefined) {
+      const component = current?.components.find((candidate) => candidate.type === behavior.componentType)
+      if (component === undefined) {
         continue
       }
+      const { fields } = component
       try {
         const result = behavior.update(fields, tick)
         for (const [field, value] of Object.entries(result)) {
           if (fields[field] === value) {
             continue
           }
-          const write = inputs.setField({ entity, componentType: behavior.componentType, field, value })
+          const write = inputs.setField({ component: component.id, field, value })
           part = store.apply(part, { ...input, type: write.type, payload: write.payload }, context)
         }
       } catch (error) {

@@ -2,7 +2,14 @@ import { collectViews, Renderer, type PortReader } from '@thrashplay/wishem-rend
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
-import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '../../src/index.js'
+import {
+  COLOR_FIELD,
+  COLOR_TYPE,
+  COUNT_FIELD,
+  COUNTER_COMPONENT,
+  COUNTER_TYPE,
+  SAMPLE_ENTITY,
+} from '../../src/index.js'
 import colorSidecar from './ClearColor.view.json' with { type: 'json' }
 import countSidecar from './Count.view.json' with { type: 'json' }
 
@@ -38,7 +45,13 @@ describe('The sidecars of the sample product have prop maps', () => {
       definitions: [
         { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'Total', type: 'number' }] },
       ],
-      entities: [{ id: SAMPLE_ENTITY, components: { [COUNTER_TYPE]: { [COUNT_FIELD]: 42 } } }],
+      entities: [
+        {
+          id: SAMPLE_ENTITY,
+          enabled: true,
+          components: [{ id: COUNTER_COMPONENT, type: COUNTER_TYPE, enabled: true, fields: { [COUNT_FIELD]: 42 } }],
+        },
+      ],
     }
     const port = { read: () => ({ store }), subscribe: () => () => undefined } as unknown as PortReader
     const host = document.createElement('div')

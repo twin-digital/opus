@@ -1,4 +1,4 @@
-import { createStore, storeInputs, type Entity, type FieldValue, type Model } from '@thrashplay/wishem-core'
+import { createStore, storeInputs, type FieldValue, type Model } from '@thrashplay/wishem-core'
 import { startClock, createTime, timeInputs, TIME_ID, type TimePart } from '@thrashplay/wishem-clock'
 import { createHub, hubInputs, type Hub, type ModelSubsystem } from '@thrashplay/wishem-hub'
 import { createUpdate } from '@thrashplay/wishem-update'
@@ -7,7 +7,7 @@ import color from '../model/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.
 import counter from '../model/definitions/ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d.json' with { type: 'json' }
 import state from '../model/state.json' with { type: 'json' }
 import { countBehavior } from './count-behavior.js'
-import { COLOR_FIELD, COLOR_TYPE, COUNTER_TYPE, COUNT_FIELD, SAMPLE_ENTITY } from './ids.js'
+import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, COUNTER_TYPE, COUNT_FIELD, SAMPLE_ENTITY } from './ids.js'
 import { COLORS, colorBehavior } from './color-behavior.js'
 import * as rootEntry from './index.js'
 import { behaviors } from './index.js'
@@ -16,12 +16,20 @@ const ID_A = 'e_11111111-1111-4111-8111-111111111111'
 const ID_B = 'e_22222222-2222-4222-8222-222222222222'
 const ID_C = 'e_33333333-3333-4333-8333-333333333333'
 
+type Entity = Model['entities'][number]
+
+let componentCount = 0
+const componentId = (): string => `c_00000000-0000-4000-8000-${String(++componentCount).padStart(12, '0')}`
+
 const entity = (id: string, count: FieldValue | undefined): Entity => ({
   id,
-  components: {
-    [COLOR_TYPE]: { [COLOR_FIELD]: '#1d4ed8' },
-    ...(count === undefined ? {} : { [COUNTER_TYPE]: { [COUNT_FIELD]: count } }),
-  },
+  enabled: true,
+  components: [
+    ...(count === undefined ?
+      []
+    : [{ id: componentId(), type: COUNTER_TYPE, enabled: true, fields: { [COUNT_FIELD]: count } }]),
+    { id: componentId(), type: COLOR_TYPE, enabled: true, fields: { [COLOR_FIELD]: '#1d4ed8' } },
+  ],
 })
 
 const stringCounter = { ...counter, fields: [{ ...counter.fields[0], type: 'string' }] }
@@ -43,7 +51,7 @@ const startHub = (model: Model = sampleModel()): Hub => {
 
 const counts = (hub: Hub, key = 'store'): (FieldValue | undefined)[] =>
   (hub.read()[key] as Model).entities.map(
-    (e) => (e.components[COUNTER_TYPE] as Entity['components'][string] | undefined)?.[COUNT_FIELD],
+    (e) => e.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD],
   )
 
 const tick = async (hub: Hub, times: number): Promise<void> => {
@@ -115,7 +123,11 @@ describe('countBehavior', () => {
   })
 
   it('keeps a Counter component with no count, and adds 1 to a count', async () => {
-    const noCount: Entity = { id: ID_A, components: { [COUNTER_TYPE]: {} } }
+    const noCount: Entity = {
+      id: ID_A,
+      enabled: true,
+      components: [{ id: componentId(), type: COUNTER_TYPE, enabled: true, fields: {} }],
+    }
     const hub = startHub(modelOf(noCount, entity(ID_B, 5)))
     await tick(hub, 1)
     expect(counts(hub)).toEqual([undefined, 6])
@@ -129,7 +141,7 @@ describe('countBehavior', () => {
   })
 
   it('returns the same part when no entity has a Counter component or a Color component', async () => {
-    const hub = startHub(modelOf({ id: SAMPLE_ENTITY, components: {} }))
+    const hub = startHub(modelOf({ id: SAMPLE_ENTITY, enabled: true, components: [] }))
     const before = hub.read().store
     await tick(hub, 1)
     expect(hub.read().store).toBe(before)
@@ -139,22 +151,17 @@ describe('countBehavior', () => {
     const hub = startHub()
     const controls = hub.attach({ id: 'controls', kind: 'input' })
     const result = await controls.submit(
-      storeInputs().setField({
-        entity: SAMPLE_ENTITY,
-        componentType: COLOR_TYPE,
-        field: COLOR_FIELD,
-        value: '#15803d',
-      }),
+      storeInputs().setField({ component: COLOR_COMPONENT, field: COLOR_FIELD, value: '#15803d' }),
     )
     expect(result.ok).toBe(true)
-    expect((hub.read().store as Model).entities[0]?.components[COLOR_TYPE]?.[COLOR_FIELD]).toBe('#15803d')
+    expect((hub.read().store as Model).entities[0]?.components[1]?.fields[COLOR_FIELD]).toBe('#15803d')
   })
 
   it('refuses an input of the store that the store refuses', async () => {
     const hub = startHub()
     const controls = hub.attach({ id: 'controls', kind: 'input' })
     const result = await controls.submit(
-      storeInputs().setField({ entity: 'e_none', componentType: COLOR_TYPE, field: COLOR_FIELD, value: 'x' }),
+      storeInputs().setField({ component: 'c_none', field: COLOR_FIELD, value: 'x' }),
     )
     expect(result).toMatchObject({ ok: false, reason: 'invalid' })
   })
