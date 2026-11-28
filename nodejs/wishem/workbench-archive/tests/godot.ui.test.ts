@@ -14,6 +14,8 @@ const COMMAND_MS = 15_000
 const BUILD_MS = 120_000
 
 const dockerRuns = spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0
+const DOCKER_MESSAGE = 'Docker does not run: `docker info` failed'
+const dockerRequired = !dockerRuns && (process.env.CI ?? '') !== ''
 const GODOT_VIEWS = join(REPO, 'nodejs', 'wishem', 'renderer-godot', 'godot', 'views')
 const BEHAVIORS = 'export const behaviors = []\n'
 
@@ -26,8 +28,11 @@ const containersOf = (label: string) =>
 
 await test(
   'the Godot build of the installed workbench',
-  { skip: dockerRuns ? false : 'Docker does not run: `docker info` failed', timeout: 240_000 },
+  { skip: dockerRuns || dockerRequired ? false : DOCKER_MESSAGE, timeout: 240_000 },
   async () => {
+    if (dockerRequired) {
+      throw new Error(`${DOCKER_MESSAGE}. CI requires Docker for this test.`)
+    }
     const { root, wishem, work } = await installWorkbench(WRITE_MS, INSTALL_MS)
     await run('wishem new', wishem, ['new', 'my-game'], COMMAND_MS, work)
     const project = join(work, 'my-game')

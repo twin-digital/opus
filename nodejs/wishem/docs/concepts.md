@@ -491,11 +491,11 @@ A built-in subsystem needs no adapter. A library can replace a built-in subsyste
 - The build holds no module of the workbench. The builder checks the module list of each bundle at each build.
 - Each archive holds the notice "All rights reserved." and the licence text of each third-party package that a bundle holds. Wishem has no licence. (**Agreed**, owner, 2026-11-27)
 - A release of a product build is a GitHub prerelease that the lead agent makes by hand. The CI release workflow is a plan only ([#550](https://github.com/twin-digital/opus/issues/550)). (**Agreed**, owner, 2026-11-27)
-- The workbench is distributed as a workbench archive: one `.tgz` file of an npm package (`@thrashplay/wishem`, private) that holds the Wishem packages. A GitHub prerelease holds it, and the lead agent makes the prerelease by hand. (Decision of the lead agent in #544)
-- The designer installs the workbench with `npm install --global <archive>`. npm gets the third-party packages from the npm registry. The designer needs Node.js 24 and npm, and no checkout and no pnpm. (Decision of the lead agent in #544)
-- The designer makes a project folder with `wishem new <folder>` and starts the workbench with `wishem workbench`. The folder holds the model of the workbench and the product. The workbench writes its cache in `.wishem/` of the project and no file in the install folder. (Decision of the lead agent in #544)
-- The hub stays in a Node.js process: the workbench process holds the workbench hub, and each product construct runs in a product construct process. The page reaches the hubs through links. (Decision of the lead agent in #544)
-- `wishem build` runs in an installed workbench and writes the same product build as in a checkout. The notices never name a package of Wishem as a third party. (Decision of the lead agent in #544)
+- The workbench is distributed as a workbench archive: one `.tgz` file of an npm package (`@thrashplay/wishem`, private) that holds the Wishem packages. A GitHub prerelease holds it, and the lead agent makes the prerelease by hand. (**Proposed**, decision of the lead agent in #544)
+- The designer installs the workbench with `npm install --global <archive>`. npm gets the third-party packages from the npm registry. The designer needs Node.js 24 and npm, and no checkout and no pnpm. (**Proposed**, decision of the lead agent in #544)
+- The designer makes a project folder with `wishem new <folder>` and starts the workbench with `wishem workbench`. The folder holds the model of the workbench and the product. The workbench writes its cache in `.wishem/` of the project and no file in the install folder. (**Proposed**, decision of the lead agent in #544)
+- The hub stays in a Node.js process: the workbench process holds the workbench hub, and each product construct runs in a product construct process. The page reaches the hubs through links. (**Proposed**, decision of the lead agent in #544)
+- `wishem build` runs in an installed workbench and writes the same product build as in a checkout. The notices never name a package of Wishem as a third party. (**Proposed**, decision of the lead agent in #544)
 - No package of Wishem is published to npm unless the owner agrees. (**Agreed**)
 
 ## Directives
