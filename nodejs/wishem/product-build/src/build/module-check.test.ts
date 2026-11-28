@@ -28,6 +28,18 @@ describe('findWorkbenchModule', () => {
     expect(findWorkbenchModule([`${REPO}/construct-manager/src/product-construct.ts`, id])).toBe(id)
   })
 
+  it('finds a module of construct-manager in a sub-folder', () => {
+    const id = `${REPO}/construct-manager/src/launchers/docker.ts`
+
+    expect(findWorkbenchModule([id])).toBe(id)
+  })
+
+  it('finds a module in a sub-folder that has the name of an allowed module', () => {
+    const id = `${REPO}/construct-manager/src/sub/ids.ts`
+
+    expect(findWorkbenchModule([id])).toBe(id)
+  })
+
   it('passes the product construct and the ids of construct-manager', () => {
     expect(
       findWorkbenchModule([
