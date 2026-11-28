@@ -41,8 +41,14 @@ interface Live {
   readonly startSeq: number
   /** The product model that the construct manager last gave to the construct. */
   given: Model
-  /** One item for each applied `time/advance`: its sequence number and the product model given at that time. */
+  /** The product model that the construct applied: `given` after the result of the last input of a change. */
+  applied: Model
+  /** The product model of the construct at its start. */
+  readonly initial: Model
+  /** One item for each applied `time/advance`: its sequence number and the product model that the construct applied before it. */
   readonly ticks: TickItem[]
+  /** One item for each sent change: the sequence number of its last input and the product model it gave. */
+  readonly changes: ChangeItem[]
 }
 
 interface TickItem {
@@ -50,10 +56,15 @@ interface TickItem {
   readonly given: Model
 }
 
+interface ChangeItem {
+  readonly seq: number
+  readonly model: Model
+}
+
 const SEND = `${CONSTRUCTS_ID}/send`
 const REWIND = `${CONSTRUCTS_ID}/rewind`
 
-/** The record limit of the hub. */
+/** The limit of the tick history. */
 const MAX_TICKS = 100000
 
 const logToTerminal = (line: string): void => {
@@ -110,12 +121,23 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
   const submitChanges = async (id: string, item: Live, product: Model): Promise<void> => {
     const inputs = productChanges(item.given, product)
     item.given = product
+    let lastSeq: number | undefined
     for (const change of inputs) {
       const result = await item.input.submit(change).catch((error: unknown) => messageOf(error))
+      if (typeof result !== 'string' && result.ok) {
+        lastSeq = result.seq
+      }
       if (typeof result === 'string' || !result.ok) {
         const message = typeof result === 'string' ? result : problemsOf(result)
         log(`wishem: construct ${id}: the change of the product was refused: ${message}`)
         await report({ ...liveReport(id, item), message })
+      }
+    }
+    item.applied = product
+    if (lastSeq !== undefined) {
+      item.changes.push({ seq: lastSeq, model: product })
+      if (item.changes.length > MAX_TICKS) {
+        item.changes.shift()
       }
     }
   }
@@ -129,6 +151,14 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     const result: PassResult = await item.input
       .submit(payload.input)
       .catch((error: unknown): PassResult => ({ ok: false, reason: 'error', message: messageOf(error) }))
+    if (result.ok && payload.input.type === 'hub/rewind') {
+      // The construct holds the model of the last tick or change at or before the target.
+      const tick = item.ticks.at(-1)
+      const change = item.changes.at(-1)
+      const last = (change?.seq ?? -1) > (tick?.seq ?? -1) ? change?.model : tick?.given
+      item.given = last ?? item.initial
+      item.applied = item.given
+    }
     await report({ ...liveReport(payload.construct, item), lastSend: { seq: recorded.seq, result } })
   }
 
@@ -148,16 +178,22 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
       await report({ ...liveReport(payload.construct, item), lastSend: { seq: recorded.seq, result } })
       return
     }
-    const inputs: Input[] = [
-      hubInputs.rewind(first.seq - 1),
-      ...productChanges(first.given, item.given),
-      // The rewind restores the old `running` value: set the current value again.
-      { type: 'time/set-running', payload: { running: timeStateOf(item.construct) === 'running' } },
-    ]
-    // No await between the calls: the hub queues them in order, and no tick comes between them.
-    const pending = inputs.map((next) => item.input.submit(next).catch((error: unknown) => messageOf(error)))
-    const [rewound, ...rest] = await Promise.all(pending)
-    for (const result of rest) {
+    const running = timeStateOf(item.construct) === 'running'
+    const submit = (next: Input) => item.input.submit(next).catch((error: unknown) => messageOf(error))
+    // First batch: no await between the calls, so the hub queues them in order and no tick comes between them.
+    const [rewound, paused] = await Promise.all([
+      submit(hubInputs.rewind(first.seq - 1)),
+      submit({ type: 'time/set-running', payload: { running: false } }),
+    ])
+    const accepted = typeof rewound !== 'string' && rewound.ok
+    // Second batch: the pause keeps the clock still until the last input.
+    const rest = await Promise.all(
+      [
+        ...(accepted ? productChanges(first.given, item.given) : []),
+        { type: 'time/set-running', payload: { running } },
+      ].map(submit),
+    )
+    for (const result of [paused, ...rest]) {
       if (typeof result === 'string' || !result.ok) {
         log(
           `wishem: construct ${payload.construct}: a change after the step back was refused: ${typeof result === 'string' ? result : problemsOf(result)}`,
@@ -223,20 +259,24 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
       reader: construct.reader,
       startSeq: entry.startSeq,
       given: product,
+      applied: product,
+      initial: product,
       ticks: [],
+      changes: [],
     }
     item.reader.subscribe((event) => {
       if (event.type !== 'applied') {
         return
       }
       if (event.input.type === 'time/advance') {
-        item.ticks.push({ seq: event.input.seq, given: item.given })
+        item.ticks.push({ seq: event.input.seq, given: item.applied })
         if (item.ticks.length > MAX_TICKS) {
           item.ticks.shift()
         }
       } else if (event.input.type === 'hub/rewind') {
         const { seq } = event.input.payload as { seq: number }
         item.ticks.splice(0, item.ticks.length, ...item.ticks.filter((tick) => tick.seq <= seq))
+        item.changes.splice(0, item.changes.length, ...item.changes.filter((change) => change.seq <= seq))
       }
       if (event.input.type === 'time/set-running' || event.input.type === 'hub/rewind') {
         enqueue(undefined)
