@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { attachLinkServer, LINK_PATH, respondNotFound } from './link-server.js'
@@ -8,6 +9,8 @@ const HOST_ADDRESS = '127.0.0.1'
 export interface ServeHubOptions {
   /** Use 0 to let the system select a port. */
   port: number
+  /** Gets each request that does not open a WebSocket. Default: status 404 with a JSON error. */
+  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void
 }
 
 export interface HubServer {
@@ -20,11 +23,11 @@ export interface HubServer {
 }
 
 /**
- * Listens on 127.0.0.1 and serves the link of the hub at `/link`. Does not start the hub.
+ * Listens on 127.0.0.1 and serves the link of the hub at `/link`. Other requests go to `handleRequest`. Does not start the hub.
  * Rejects with the error of the listen (for example `EADDRINUSE`), and then holds no socket.
  */
 export const serveHub = async (hub: Hub, options: ServeHubOptions): Promise<HubServer> => {
-  const server = createServer(respondNotFound)
+  const server = createServer(options.handleRequest ?? respondNotFound)
   const linkServer = attachLinkServer(server, hub)
   const closeServer = () =>
     new Promise<void>((resolve) => {

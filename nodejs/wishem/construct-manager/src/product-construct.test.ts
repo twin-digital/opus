@@ -216,6 +216,27 @@ describe('startProductConstruct', () => {
     expect(port.read()).toEqual(construct.hub.read())
   })
 
+  it('gives each request to the handler on the port of the link, and gives url', async () => {
+    const construct = await start(await setup(), {
+      handleRequest: (_request, response) => {
+        response.writeHead(200, { 'Content-Type': 'text/plain' })
+        response.end('ok')
+      },
+    })
+    expect(construct.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
+    expect(new URL(construct.url).port).toBe(new URL(construct.linkUrl).port)
+    const response = await fetch(`${construct.url}/`)
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe('ok')
+    const port = await open(construct, { id: 'viewer', kind: 'output' })
+    expect(port.read()).toEqual(construct.hub.read())
+  })
+
+  it('answers GET / at the address of the link with 404 when it has no handler', async () => {
+    const construct = await start(await setup())
+    expect((await fetch(`${construct.url}/`)).status).toBe(404)
+  })
+
   it('refuses hub/rewind from a client with not-permitted and accepts time/advance', async () => {
     const construct = await start(await setup())
     const port = await open(construct, { id: 'client', kind: 'input' })

@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createTime, startClock } from '@thrashplay/wishem-clock'
 import type { Clock, ClockTimer } from '@thrashplay/wishem-clock'
 import { createStore } from '@thrashplay/wishem-core'
@@ -21,6 +22,8 @@ export interface ProductConstructOptions {
   running: boolean
   /** The port of the link. Default 0: the system selects a free port. */
   port?: number
+  /** Gives the server of the link each request that does not open a WebSocket. Default: status 404. */
+  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void
   /** Default 50. */
   stepMs?: number
   /** For tests. Default: `setInterval` and `Date.now`. */
@@ -33,6 +36,8 @@ export interface ProductConstruct {
   readonly id: string
   /** For example `ws://127.0.0.1:41377/link`. */
   readonly linkUrl: string
+  /** For example `http://127.0.0.1:41377`. */
+  readonly url: string
   readonly hub: Hub
   /** Stops the clock, and stops the hub through the server, which closes each link and releases the port. Gives the same promise on each call. */
   close(): Promise<void>
@@ -93,7 +98,10 @@ export const startProductClock = (hub: Hub, options: ProductClockOptions = {}): 
  */
 export const startProductConstruct = async (options: ProductConstructOptions): Promise<ProductConstruct> => {
   const hub = createProductHub(options)
-  const server = await serveHub(hub, { port: options.port ?? 0 })
+  const server = await serveHub(hub, {
+    port: options.port ?? 0,
+    ...(options.handleRequest === undefined ? {} : { handleRequest: options.handleRequest }),
+  })
 
   let clock: { stop(): void }
   try {
@@ -109,6 +117,7 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
   return {
     id: options.id,
     linkUrl: server.linkUrl,
+    url: server.url,
     hub,
     close: () => {
       closing ??= (async () => {

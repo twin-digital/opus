@@ -7,7 +7,7 @@ import { createHub, LINK_PROTOCOL_VERSION, openLink, webSocketChannel } from '@t
 import type { Hub, HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { serveHub } from './serve-hub.js'
-import type { HubServer } from './serve-hub.js'
+import type { HubServer, ServeHubOptions } from './serve-hub.js'
 
 const model: Model = { definitions: [], entities: [] }
 
@@ -44,8 +44,8 @@ describe('serveHub', () => {
   let links: RemoteLink[]
   let blockers: ReturnType<typeof createServer>[]
 
-  const serve = async (hub: Hub, port = 0) => {
-    const server = await serveHub(hub, { port })
+  const serve = async (hub: Hub, port = 0, handleRequest?: ServeHubOptions['handleRequest']) => {
+    const server = await serveHub(hub, { port, ...(handleRequest === undefined ? {} : { handleRequest }) })
     servers.push(server)
     return server
   }
@@ -150,6 +150,44 @@ describe('serveHub', () => {
       const response = await fetch(`${server.url}/x`)
       expect(response.status).toBe(404)
       expect(typeof ((await response.json()) as { error: unknown }).error).toBe('string')
+    })
+  })
+
+  describe('with a request handler', () => {
+    it('gives GET / to the handler and still serves the link', async () => {
+      setup()
+      const hub = makeHub()
+      const server = await serve(hub, 0, (_request, response) => {
+        response.writeHead(200, { 'Content-Type': 'text/plain' })
+        response.end('ok')
+      })
+      hub.start()
+      const response = await fetch(`${server.url}/`)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe('ok')
+      expect(Object.keys((await open(server)).ports.viewer.read()).sort()).toEqual(['store', 'time'])
+    })
+
+    it('answers a WebSocket at /links with 404 and gives the handler no request', async () => {
+      setup()
+      const requests: string[] = []
+      const hub = makeHub()
+      const server = await serve(hub, 0, (request, response) => {
+        requests.push(request.url ?? '')
+        response.end('ok')
+      })
+      hub.start()
+      const { WebSocket: NodeSocket } = await import('ws')
+      const socket = new NodeSocket(`ws://127.0.0.1:${portOf(server)}/links`)
+      const status = await new Promise<number>((resolve) => {
+        socket.on('unexpected-response', (_request, response) => {
+          resolve(response.statusCode ?? 0)
+        })
+        socket.on('error', () => undefined)
+      })
+      expect(status).toBe(404)
+      expect(requests).toEqual([])
+      expect(hub.status).toBe('running')
     })
   })
 
