@@ -1,4 +1,4 @@
-import type { ComponentTypeDefinition, Model } from '@thrashplay/wishem-core'
+import type { Component, ComponentTypeDefinition, Model } from '@thrashplay/wishem-core'
 import { createStore } from '@thrashplay/wishem-core'
 import {
   createChannelPair,
@@ -27,6 +27,27 @@ const FLD_DONE = 'fld_aaaaaaaa-0000-4000-8000-000000000012'
 const FLD_DUP = 'fld_aaaaaaaa-0000-4000-8000-000000000013'
 const E1 = 'e_aaaaaaaa-0000-4000-8000-000000000021'
 
+const componentIds = new Map<string, string>()
+
+/** A stable component ID for one component type of one entity. */
+const cid = (entity: string, type: string): string => {
+  const key = `${entity}|${type}`
+  const known = componentIds.get(key)
+  if (known !== undefined) {
+    return known
+  }
+  const id = `c_00000000-0000-4000-8000-${String(componentIds.size + 1).padStart(12, '0')}`
+  componentIds.set(key, id)
+  return id
+}
+
+const comp = (entity: string, type: string, fields: Component['fields'] = {}): Component => ({
+  id: cid(entity, type),
+  type,
+  enabled: true,
+  fields,
+})
+
 const definition: ComponentTypeDefinition = {
   id: CT,
   label: 'Task',
@@ -39,7 +60,7 @@ const definition: ComponentTypeDefinition = {
 
 const model: Model = {
   definitions: [definition],
-  entities: [{ id: E1, components: { [CT]: { [FLD_TITLE]: 'One', [FLD_DONE]: false } } }],
+  entities: [{ id: E1, enabled: true, components: [comp(E1, CT, { [FLD_TITLE]: 'One', [FLD_DONE]: false })] }],
 }
 
 const world = () => {
@@ -78,10 +99,9 @@ const remote = async (hub: Hub) => {
 
 const props = { title: FLD_TITLE, done: FLD_DONE, other: FLD_DUP, ghost: 'fld_aaaaaaaa-0000-4000-8000-0000000000ff' }
 
-const toolsFor = (input?: InputPort) => createViewTools({ input, entity: E1, componentType: CT, definition, props })
+const toolsFor = (input?: InputPort) => createViewTools({ input, component: cid(E1, CT), definition, props })
 
-const titleOf = (hub: Hub) =>
-  ((hub.read().store as Model).entities[0]?.components[CT] as Record<string, unknown> | undefined)?.[FLD_TITLE]
+const titleOf = (hub: Hub) => (hub.read().store as Model).entities[0]?.components[0]?.fields[FLD_TITLE]
 
 describe('createViewTools with a direct port', () => {
   it('sends a set-field input with the IDs of the component and the field', async () => {
@@ -93,7 +113,7 @@ describe('createViewTools with a direct port', () => {
       expect.objectContaining({
         source: 'tester',
         type: 'store/set-field',
-        payload: { entity: E1, componentType: CT, field: FLD_DONE, value: true },
+        payload: { component: cid(E1, CT), field: FLD_DONE, value: true },
       }),
     ])
   })
@@ -103,7 +123,7 @@ describe('createViewTools with a direct port', () => {
     await toolsFor(input).setField('other', 'Changed')
 
     expect(hub.record()).toEqual([
-      expect.objectContaining({ payload: { entity: E1, componentType: CT, field: FLD_DUP, value: 'Changed' } }),
+      expect.objectContaining({ payload: { component: cid(E1, CT), field: FLD_DUP, value: 'Changed' } }),
     ])
   })
 
@@ -113,7 +133,7 @@ describe('createViewTools with a direct port', () => {
       ...definition,
       fields: definition.fields.map((field) => ({ ...field, label: `New ${field.label}` })),
     }
-    const tools = createViewTools({ input, entity: E1, componentType: CT, definition: relabeled, props })
+    const tools = createViewTools({ input, component: cid(E1, CT), definition: relabeled, props })
 
     expect((await tools.setField('title', 'Changed')).ok).toBe(true)
     expect(titleOf(hub)).toBe('Changed')
@@ -148,8 +168,7 @@ describe('createViewTools with a direct port', () => {
     const { hub, input } = world()
     const tools = createViewTools({
       input,
-      entity: E1,
-      componentType: CT,
+      component: cid(E1, CT),
       definition,
       props: { wishem: FLD_TITLE, key: FLD_DONE },
     })

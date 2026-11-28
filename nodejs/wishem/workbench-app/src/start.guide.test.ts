@@ -10,7 +10,7 @@ import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type HubEvent, type Port } from '@thrashplay/wishem-hub'
-import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 
 const script = join(import.meta.dirname, '..', 'scripts', 'start.ts')
 const workbenchModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
@@ -228,7 +228,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
     // Step 6: a change of the authored state while paused, and a step back after it.
     const productInputs = storeInputs('product')
     await workbench.port.submit(
-      productInputs.setField({ entity: SAMPLE_ENTITY, componentType: COUNTER_TYPE, field: COUNT_FIELD, value: 100 }),
+      productInputs.setField({ component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 100 }),
     )
     await waitForCount(play, (count) => count === 100)
     expect(timeOf(play).ticks).toBe(paused.ticks)

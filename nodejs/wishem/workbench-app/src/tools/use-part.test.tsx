@@ -54,7 +54,7 @@ describe('usePart', () => {
     await act(async () => {
       await input.submit({
         type: 'product/add-entity',
-        payload: { entity: { id: 'e_5f0c1d2e-aaaa-4bbb-8ccc-0123456789ab', components: {} } },
+        payload: { entity: { id: 'e_5f0c1d2e-aaaa-4bbb-8ccc-0123456789ab', components: [] } },
       })
     })
     expect(seen).toHaveLength(2)
@@ -67,7 +67,7 @@ describe('usePart', () => {
     await act(async () => {
       await input.submit({
         type: 'store/add-entity',
-        payload: { entity: { id: 'e_5f0c1d2e-aaaa-4bbb-8ccc-0123456789ab', components: {} } },
+        payload: { entity: { id: 'e_5f0c1d2e-aaaa-4bbb-8ccc-0123456789ab', components: [] } },
       })
     })
     expect(seen).toHaveLength(1)

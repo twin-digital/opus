@@ -12,6 +12,8 @@ const POINTS = 'fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102'
 const FIRST = 'fld_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
 const E_LIST = 'e_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
 const E_TASK = 'e_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e'
+const C_LIST = 'c_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
+const C_TASK = 'c_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e'
 
 const model = {
   definitions: [
@@ -27,8 +29,14 @@ const model = {
     { id: LIST, label: 'List', fields: [{ id: FIRST, label: 'First', type: 'reference' }] },
   ],
   entities: [
-    { id: E_LIST, components: { [LIST]: { [FIRST]: E_TASK } } },
-    { id: E_TASK, components: { [TASK]: { [TITLE]: 'Draw the goat', [DONE]: false, [POINTS]: 3 } } },
+    { id: E_LIST, enabled: true, components: [{ id: C_LIST, type: LIST, enabled: true, fields: { [FIRST]: E_TASK } }] },
+    {
+      id: E_TASK,
+      enabled: true,
+      components: [
+        { id: C_TASK, type: TASK, enabled: true, fields: { [TITLE]: 'Draw the goat', [DONE]: false, [POINTS]: 3 } },
+      ],
+    },
   ],
 }
 
@@ -38,8 +46,8 @@ const show = (label, value) => {
 
 show('valid model', validateModel(model).ok)
 const wrong = structuredClone(model)
-wrong.entities[1].components[TASK][POINTS] = 'many'
-wrong.entities[0].components[LIST][FIRST] = 'e_00000000-0000-4000-8000-000000000000'
+wrong.entities[1].components[0].fields[POINTS] = 'many'
+wrong.entities[0].components[0].fields[FIRST] = 'e_00000000-0000-4000-8000-000000000000'
 for (const problem of validateModel(wrong).problems ?? []) {
   console.log(`problem: ${problem.message}`)
 }
@@ -47,8 +55,7 @@ for (const problem of validateModel(wrong).problems ?? []) {
 const hub = createHub({ subsystems: [createStore({ model })] })
 hub.start()
 const input = hub.attach({ id: 'tool', kind: 'input' })
-const set = (field, value) =>
-  input.submit({ type: 'store/set-field', payload: { entity: E_TASK, componentType: TASK, field, value } })
+const set = (field, value) => input.submit({ type: 'store/set-field', payload: { component: C_TASK, field, value } })
 
 show('points 5', await set(POINTS, 5))
 show('points "5"', await set(POINTS, '5'))
@@ -59,7 +66,7 @@ show(
   'first = nothing',
   await input.submit({
     type: 'store/set-field',
-    payload: { entity: E_LIST, componentType: LIST, field: FIRST, value: 'e_00000000-0000-4000-8000-000000000000' },
+    payload: { component: C_LIST, field: FIRST, value: 'e_00000000-0000-4000-8000-000000000000' },
   }),
 )
 show('remove the held task', await input.submit({ type: 'store/remove-entity', payload: { entity: E_TASK } }))

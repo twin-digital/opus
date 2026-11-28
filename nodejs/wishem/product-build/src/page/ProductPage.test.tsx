@@ -54,11 +54,18 @@ const definition = readSample('definitions/ct_6af38bd9-a91d-49d9-9370-fa4e6c0476
 const entityId = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
 const typeId = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const fieldId = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+const componentId = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 
 /** The store of a welcome message, with one entity that has the component Counter. */
 const storeWith = (count: number) => ({
   definitions: [definition],
-  entities: [{ id: entityId, components: { [typeId]: { [fieldId]: count } } }],
+  entities: [
+    {
+      id: entityId,
+      enabled: true,
+      components: [{ id: componentId, type: typeId, enabled: true, fields: { [fieldId]: count } }],
+    },
+  ],
 })
 
 interface CountProps {
@@ -208,10 +215,14 @@ describe('ProductPage', () => {
     })
 
     const submits = socket(0)
-      .sent.map((text) => JSON.parse(text) as { t: string; input?: { type: string; payload: { value: number } } })
+      .sent.map(
+        (text) =>
+          JSON.parse(text) as { t: string; input?: { type: string; payload: { component: string; value: number } } },
+      )
       .filter(({ t }) => t === 'submit')
     expect(submits).toHaveLength(1)
     expect(submits[0]?.input?.type).toBe('store/set-field')
+    expect(submits[0]?.input?.payload.component).toBe(componentId)
     expect(submits[0]?.input?.payload.value).toBe(4)
   })
 

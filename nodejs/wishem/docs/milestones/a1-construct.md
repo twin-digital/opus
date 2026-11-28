@@ -301,7 +301,7 @@ The number in `raw-12345` is the number of the process. It is different each tim
 ### 3.2 Send an input that the hub accepts
 
 ```sh
-node nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs --once --send '{"type":"store/add-entity","payload":{"entity":{"id":"e_11111111-1111-4111-8111-111111111111","components":{"ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34":{"fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62":"Second"}}}}}'
+node nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs --once --send '{"type":"store/add-entity","payload":{"entity":{"id":"e_11111111-1111-4111-8111-111111111111","components":[{"id":"c_11111111-1111-4111-8111-111111111111","type":"ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34","fields":{"fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62":"Second"}}]}}}'
 ```
 
 Result: the program prints the line that it sent, and then two received lines. The first starts with `received: {"t":"applied","input":{"seq":1,"source":"raw-` and holds the whole new model in `parts`. The second is:
@@ -484,13 +484,13 @@ link closed
 ### 5.2 Set a field with a wrong type
 
 ```sh
-node nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs --once --send '{"type":"store/set-field","payload":{"entity":"e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2","componentType":"ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34","field":"fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62","value":7}}'
+node nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs --once --send '{"type":"store/set-field","payload":{"component":"c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05","field":"fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62","value":7}}'
 ```
 
 Result (the message is on one line):
 
 ```text
-received: {"t":"result","request":1,"result":{"ok":false,"reason":"invalid","problems":[{"message":"Entity e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2 has the value 7 for the field \"title\" of \"AppBar\", but the type of the field is \"string\"","path":["entities",0,"components","ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34","fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62"]}]}}
+received: {"t":"result","request":1,"result":{"ok":false,"reason":"invalid","problems":[{"message":"Entity e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2 has the value 7 for the field \"title\" of \"AppBar\", but the type of the field is \"string\"","path":["entities",0,"components",0,"fields","fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62"]}]}}
 ```
 
 The model did not change.
@@ -569,11 +569,17 @@ Result of the `cat` command:
   "entities": [
     {
       "id": "e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2",
-      "components": {
-        "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34": {
-          "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62": "Hello"
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05",
+          "type": "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34",
+          "enabled": true,
+          "fields": {
+            "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62": "Hello"
+          }
         }
-      }
+      ]
     }
   ]
 }

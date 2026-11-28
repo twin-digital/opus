@@ -1,4 +1,4 @@
-/** An ID has a prefix for its kind (`ct_`, `fld_`, or `e_`) and a UUID in lowercase. */
+/** An ID has a prefix for its kind (`ct_`, `fld_`, `e_`, or `c_`) and a UUID in lowercase. */
 export type Id = string
 
 export type FieldType = 'string' | 'number' | 'boolean' | 'reference' | 'reference-list'
@@ -21,10 +21,20 @@ export interface ComponentTypeDefinition {
   fields: FieldDefinition[]
 }
 
+export interface Component {
+  id: Id
+  /** The ID of the component type. */
+  type: Id
+  enabled: boolean
+  /** Field ID to value. */
+  fields: Record<Id, FieldValue>
+}
+
 export interface Entity {
   id: Id
-  /** Component type ID to a record of field ID to value. */
-  components: Record<Id, Record<Id, FieldValue>>
+  enabled: boolean
+  /** In their order. */
+  components: Component[]
 }
 
 export interface Model {

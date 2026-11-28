@@ -9,9 +9,15 @@ The package uses no Node.js API. It runs in a web browser and in Node.js.
 A model is data with two parts.
 
 - `definitions`: a list of component types. Each component type has an `id`, a `label`, and a list of `fields`. Each field has an `id`, a `label`, and a `type`. The types are `string`, `number`, `boolean`, `reference`, and `reference-list`. A value of a `reference` field is the ID of an entity of the model. A value of a `reference-list` field is a list of entity IDs of the model. The list holds no ID two times, and its order is part of the value. `[]` is a correct value and is different from an omitted field.
-- `entities`: a list of entities. Each entity has an `id` and a `components` record. The record maps the ID of a component type to a record. That record maps the ID of a field to a value.
+- `entities`: a list of entities. Each entity has an `id`, the flag `enabled`, and a `components` list.
 
-Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The prefix is `ct` for a component type, `fld` for a field, and `e` for an entity.
+Each component in the `components` list has an `id`, a `type`, the flag `enabled`, and a `fields` record. The `type` is the ID of a component type. The `fields` record maps the ID of a field to a value. A component can omit a field.
+
+The order of the entities and the order of the components of an entity are part of the model. An entity can have more than one component of one component type. Each such component has its own ID and its own fields.
+
+The flag `enabled` is `true` or `false`. A file or an input can omit it. The default is `true`. The model that `validateModel` gives always holds `enabled` for each entity and for each component. A component takes part in the construct only when the component and its entity both have `enabled: true`. `enabledComponents(entity)` gives the components that take part, in their order. It gives no component for a disabled entity.
+
+Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The prefix is `ct` for a component type, `fld` for a field, `e` for an entity, and `c` for a component. The ID of a component is unique in the model, not only in its entity.
 
 ```json
 {
@@ -25,9 +31,15 @@ Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The p
   "entities": [
     {
       "id": "e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2",
-      "components": {
-        "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34": { "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62": "Wishem" }
-      }
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05",
+          "type": "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34",
+          "enabled": true,
+          "fields": { "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62": "Wishem" }
+        }
+      ]
     }
   ]
 }
@@ -37,7 +49,7 @@ Two component types with the same label cause a warning. The model stays correct
 
 ## Validation
 
-`validateModel(data)` checks data against the rules of the model. It returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`. Each problem has a `severity`, a `message`, and a `path`.
+`validateModel(data)` checks data against the rules of the model. It returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`. Each problem has a `severity`, a `message`, and a `path`. The path of a problem in a component starts with `entities`, the index of the entity, `components`, and the index of the component. For example: `['entities', 0, 'components', 1, 'fields', 'fld_…']` or `['entities', 0, 'components', 1, 'type']`.
 
 `ModelError` is the error that `createStore` throws when the first model is not correct. The error has the list `problems`.
 
@@ -50,21 +62,25 @@ Options:
 - `id`: the ID of the store. The default is `store`. Each input type starts with the ID and a slash.
 - `model`: the first model. The default is a model with no definitions and no entities.
 
-The store applies seven inputs.
+The store applies nine inputs.
 
-| Input type               | Payload                                       | Effect                                                                                                                 |
-| ------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `store/replace-model`    | `{ model }`                                   | Replaces the model.                                                                                                    |
-| `store/add-entity`       | `{ entity, index? }`                          | Adds the entity at `index`, or at the end with no `index`. The ID must be new.                                         |
-| `store/remove-entity`    | `{ entity }`, the ID of the entity            | Removes the entity.                                                                                                    |
-| `store/set-field`        | `{ entity, componentType, field, value }`     | Sets the value. Adds the component when the entity has none.                                                           |
-| `store/clear-field`      | `{ entity, componentType, field }`            | Removes the value. Keeps the component. Keeps the same part when the field has no value to remove.                     |
-| `store/add-reference`    | `{ entity, componentType, field, reference }` | Adds the ID `reference` at the end of a `reference-list` list. Sets a list of that one ID when the field has no value. |
-| `store/remove-reference` | `{ entity, componentType, field, reference }` | Removes the ID `reference` from the list. Keeps the order of the other items. Leaves `[]` after the last item.         |
+| Input type                    | Payload                            | Effect                                                                                                                 |
+| ----------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `store/replace-model`         | `{ model }`                        | Replaces the model.                                                                                                    |
+| `store/add-entity`            | `{ entity, index? }`               | Adds the entity at `index`, or at the end with no `index`. The IDs of the entity and its components must be new.       |
+| `store/remove-entity`         | `{ entity }`, the ID of the entity | Removes the entity.                                                                                                    |
+| `store/set-field`             | `{ component, field, value }`      | Sets the value in the component with that ID. Adds no component.                                                       |
+| `store/clear-field`           | `{ component, field }`             | Removes the value. Keeps the component. Keeps the same part when the field has no value to remove.                     |
+| `store/add-reference`         | `{ component, field, reference }`  | Adds the ID `reference` at the end of a `reference-list` list. Sets a list of that one ID when the field has no value. |
+| `store/remove-reference`      | `{ component, field, reference }`  | Removes the ID `reference` from the list. Keeps the order of the other items. Leaves `[]` after the last item.         |
+| `store/set-entity-enabled`    | `{ entity, enabled }`              | Sets the flag `enabled` of the entity. The flags of its components do not change.                                      |
+| `store/set-component-enabled` | `{ component, enabled }`           | Sets the flag `enabled` of the component. Each other component is the same object as before.                           |
 
-The key `reference` is the ID of an entity. `add-reference` refuses an ID that no entity has. An input that changes nothing keeps the same part object. This applies to an `add-reference` of an ID that the list holds, and to a `remove-reference` of an ID that the list does not hold. Both inputs refuse a field that does not have the type `reference-list`.
+A field input addresses a component by its ID. A payload with the keys `entity` and `componentType` and no key `component` is refused with a problem at `payload`, `component`. In `add-entity`, an entity or a component with no `enabled` is added with `enabled: true`.
 
-`storeInputs(id)` gives the functions that make these inputs: `replaceModel`, `addEntity(entity, index?)`, `removeEntity`, `setField`, `clearField`, `addReference`, and `removeReference`.
+The key `reference` is the ID of an entity. `add-reference` refuses an ID that no entity has. An input that changes nothing keeps the same part object. This applies to an `add-reference` of an ID that the list holds, to a `remove-reference` of an ID that the list does not hold, and to a flag input with the value that the flag has. Both inputs refuse a field that does not have the type `reference-list`.
+
+`storeInputs(id)` gives the functions that make these inputs: `replaceModel`, `addEntity(entity, index?)`, `removeEntity`, `setField`, `clearField`, `addReference`, `removeReference`, `setEntityEnabled`, and `setComponentEnabled`.
 
 The store applies an input only when the model after the input is correct. Otherwise, the store refuses the input with problems. Each problem has a `message` and a `path`. The part and the record of the hub do not change. An input that changes nothing keeps the same part object. Each part is frozen. An entity that an input does not change is the same object in the new part.
 
@@ -75,8 +91,7 @@ hub.start()
 
 const result = await form.submit(
   storeInputs().setField({
-    entity: 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2',
-    componentType: 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34',
+    component: 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05',
     field: 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62',
     value: 'Wishem workbench',
   }),
@@ -92,8 +107,18 @@ const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-40
 - `validateModel(data)`: checks data against the rules of the model. Returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`.
 - `ModelError`: the error with the list `problems`. `createStore` throws it for a first model that is not correct.
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
-- `storeInputs(id)`: gives the functions that make the five inputs of a store.
+- `storeInputs(id)`: gives the functions that make the inputs of a store.
+- `enabledComponents(entity)`: gives the enabled components of an enabled entity, in their order.
 - `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
+
+## Migration of a model folder of the earlier form
+
+A model folder of the earlier form has an entity with a `components` record from the ID of a component type to a record of fields. `validateModel` refuses that form with a problem at `components`. To migrate the file `state.json`, do these steps:
+
+1. Change the `components` record of each entity to a list. Write the components in the order that you want.
+2. Give each component the keys `id`, `type`, `enabled`, and `fields`. Set `type` to the old key, and `fields` to the old record.
+3. Make an ID `c_<UUID in lowercase>` for each component. Use a different ID for each component of the model.
+4. Add `"enabled": true` to each entity and each component. The default is `true`, and the explicit flag keeps the file stable.
 
 ## No Node.js API
 

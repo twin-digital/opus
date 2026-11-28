@@ -11,7 +11,15 @@ import { readModelFolder, serveHub } from '@thrashplay/wishem-host-nodejs'
 import type { HubServer } from '@thrashplay/wishem-host-nodejs'
 import { createHub, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port, RecordedInput, RemoteLink } from '@thrashplay/wishem-hub'
-import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import {
+  COLOR_COMPONENT,
+  COLOR_FIELD,
+  COLOR_TYPE,
+  COUNT_FIELD,
+  COUNTER_COMPONENT,
+  COUNTER_TYPE,
+  SAMPLE_ENTITY,
+} from '@thrashplay/wishem-sample-product'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import type { ConstructManager } from './construct-manager.js'
@@ -69,21 +77,33 @@ type State = Readonly<Record<string, unknown>>
 const timeOf = (state: State) => state[TIME_ID] as TimePart
 
 const colorOf = (state: State) =>
-  (state.store as Model).entities.find((e) => e.id === SAMPLE_ENTITY)?.components[COLOR_TYPE]?.[COLOR_FIELD]
+  (state.store as Model).entities
+    .find((e) => e.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COLOR_TYPE)?.fields[COLOR_FIELD]
 
 const countOf = (state: State) =>
-  (state.store as Model).entities.find((e) => e.id === SAMPLE_ENTITY)?.components[COUNTER_TYPE]?.[COUNT_FIELD]
+  (state.store as Model).entities
+    .find((e) => e.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
 const setColor = (value: string): Input => ({
   type: 'product/set-field',
-  payload: { entity: SAMPLE_ENTITY, componentType: COLOR_TYPE, field: COLOR_FIELD, value },
+  payload: { component: COLOR_COMPONENT, field: COLOR_FIELD, value },
 })
 
 const SECOND = 'e_22222222-2222-4222-8222-222222222222'
 
 const secondEntity = (): Entity => ({
   id: SECOND,
-  components: { [COUNTER_TYPE]: { [COUNT_FIELD]: 1000 } },
+  enabled: true,
+  components: [
+    {
+      id: 'c_22222222-2222-4222-8222-222222222222',
+      type: COUNTER_TYPE,
+      enabled: true,
+      fields: { [COUNT_FIELD]: 1000 },
+    },
+  ],
 })
 
 const idsOf = (state: State) => (state.store as Model).entities.map((e) => e.id)
@@ -341,7 +361,7 @@ describe('attachConstructManager with product construct processes', () => {
     await start('play', false)
     await send({
       type: 'store/set-field',
-      payload: { entity: SAMPLE_ENTITY, componentType: COUNTER_TYPE, field: COUNT_FIELD, value: 25 },
+      payload: { component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 25 },
     })
     const applied = appliedOf('play')
     const sample = model.entities.find((e) => e.id === SAMPLE_ENTITY) as Entity
@@ -453,7 +473,7 @@ describe('attachConstructManager with product construct processes', () => {
       const answer = await send(
         {
           type: 'store/set-field',
-          payload: { entity: SAMPLE_ENTITY, componentType: COUNTER_TYPE, field: COUNT_FIELD, value: 7 },
+          payload: { component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 7 },
         },
         'check',
       )

@@ -16,6 +16,7 @@ import { FILES_ID } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
 import { PRODUCT_FILES_ID, PRODUCT_FILES_WRITER_ID, PRODUCT_ID, startConstruct } from './start-construct.js'
 import type { Construct, ConstructOptions } from './start-construct.js'
+import { cid, comp } from './test/components.js'
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
@@ -55,7 +56,7 @@ const eventually = async (check: () => boolean | Promise<boolean>, ms = 2000) =>
 }
 
 const definition = { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] }
-const state = (title: string) => ({ entities: [{ id: E, components: { [CT]: { [FLD]: title } } }] })
+const state = (title: string) => ({ entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: title })] }] })
 
 /** Gives a port that no program uses now. */
 const freePort = async () => {
@@ -230,7 +231,7 @@ describe('startConstruct', () => {
       const sender = started.hub.attach({ id: 'sender', kind: 'input' })
       await sender.submit({
         type: 'store/set-field',
-        payload: { entity: E, componentType: CT, field: FLD, value: 'Last words' },
+        payload: { component: cid(E, CT), field: FLD, value: 'Last words' },
       })
       await started.close()
       const text = await readFile(path.join(folder, 'state.json'), 'utf8')
@@ -328,7 +329,7 @@ describe('startConstruct', () => {
     })
     await started.hub.attach({ id: 'sender', kind: 'input' }).submit({
       type: 'store/set-field',
-      payload: { entity: E, componentType: CT, field: FLD, value: 'x' },
+      payload: { component: cid(E, CT), field: FLD, value: 'x' },
     })
     expect(lines).toContain('wishem: a listener failed: listener boom')
   })
@@ -356,7 +357,7 @@ describe('startConstruct', () => {
     port.subscribe((event) => {
       if (event.type === 'applied') {
         const entity = (port.read().store as Model).entities[0]
-        seen = entity.components[CT][FLD] === 'By hand'
+        seen = entity.components[0].fields[FLD] === 'By hand'
       }
     })
     const begin = Date.now()
@@ -379,7 +380,11 @@ describe('startConstruct', () => {
       definitions: [definition, { id: other, label: 'Card', fields: [{ id: field, label: 'text', type: 'string' }] }],
       entities: [
         ...(first.hub.read().store as Model).entities,
-        { id: 'e_d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6', components: { [other]: { [field]: 'x' } } },
+        {
+          id: 'e_d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6',
+          enabled: true,
+          components: [comp('e_d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6', other, { [field]: 'x' })],
+        },
       ],
     } as Model
     const outcome = await link.ports['page-a'].submit({ type: 'store/replace-model', payload: { model } })
@@ -509,7 +514,14 @@ describe('startConstruct with a product', () => {
   })
   const productState = (count: string) => ({
     entities: [
-      { id: PRODUCT_E, components: { [COLOR_CT]: { [COLOR_FLD]: '#1d4ed8' }, [COUNTER_CT]: { [COUNT_FLD]: count } } },
+      {
+        id: PRODUCT_E,
+        enabled: true,
+        components: [
+          comp(PRODUCT_E, COLOR_CT, { [COLOR_FLD]: '#1d4ed8' }),
+          comp(PRODUCT_E, COUNTER_CT, { [COUNT_FLD]: count }),
+        ],
+      },
     ],
   })
 
@@ -540,17 +552,19 @@ describe('startConstruct with a product', () => {
   }
 
   const part = (target: Construct, id: string) => target.hub.read()[id] as Model
-  const count = (target: Construct) => part(target, 'product').entities[0]?.components[COUNTER_CT]?.[COUNT_FLD]
-  const workbenchTitle = (target: Construct) => part(target, 'store').entities[0]?.components[CT]?.[FLD]
+  const count = (target: Construct) =>
+    part(target, 'product').entities[0]?.components.find((component) => component.type === COUNTER_CT)?.fields[
+      COUNT_FLD
+    ]
+  const workbenchTitle = (target: Construct) =>
+    part(target, 'store').entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
   const fileHas = async (target: string, text: string) =>
     (await readFile(path.join(target, 'state.json'), 'utf8')).includes(text)
   const client = (target: Construct) => target.hub.attach({ id: 'client', kind: 'input' })
   const setCount = (port: Port, value: string) =>
-    port.submit(
-      storeInputs('product').setField({ entity: PRODUCT_E, componentType: COUNTER_CT, field: COUNT_FLD, value }),
-    )
+    port.submit(storeInputs('product').setField({ component: cid(PRODUCT_E, COUNTER_CT), field: COUNT_FLD, value }))
   const setTitle = (port: Port, value: string) =>
-    port.submit(storeInputs().setField({ entity: E, componentType: CT, field: FLD, value }))
+    port.submit(storeInputs().setField({ component: cid(E, CT), field: FLD, value }))
   const relabelProduct = (target: Construct, port: Port) =>
     port.submit(
       storeInputs('product').replaceModel({
@@ -691,11 +705,13 @@ describe('startConstruct with a product', () => {
       const before = part(started, 'product')
       const port = client(started)
       const id = 'e_d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6'
-      const outcome = await port.submit(storeInputs('product').addEntity({ id, components: { [CT]: { [FLD]: 'x' } } }))
+      const outcome = await port.submit(
+        storeInputs('product').addEntity({ id, components: [comp(id, CT, { [FLD]: 'x' })] }),
+      )
       expect(outcome).toMatchObject({ ok: false, reason: 'invalid' })
       expect(part(started, 'product')).toBe(before)
       const control = await port.submit(
-        storeInputs('product').addEntity({ id, components: { [COUNTER_CT]: { [COUNT_FLD]: '1' } } }),
+        storeInputs('product').addEntity({ id, components: [comp(id, COUNTER_CT, { [COUNT_FLD]: '1' })] }),
       )
       expect(control.ok).toBe(true)
     })
@@ -814,7 +830,9 @@ describe('startConstruct with a product', () => {
     it('rejects with a problem of the product that uses a component type of the workbench', async () => {
       await writeFile(
         productFile(),
-        JSON.stringify({ entities: [{ id: PRODUCT_E, components: { [CT]: { [FLD]: 'x' } } }] }),
+        JSON.stringify({
+          entities: [{ id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, CT, { [FLD]: 'x' })] }],
+        }),
       )
       const error: unknown = await start().catch((caught: unknown) => caught)
       expect(error).toBeInstanceOf(ModelError)

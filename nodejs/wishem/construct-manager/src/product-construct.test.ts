@@ -55,9 +55,9 @@ const makeClock = () => {
 }
 
 const countOf = (hub: Hub): FieldValue | undefined =>
-  (hub.read().store as Model).entities.find((entity) => entity.id === SAMPLE_ENTITY)?.components[COUNTER_TYPE]?.[
-    COUNT_FIELD
-  ]
+  (hub.read().store as Model).entities
+    .find((entity) => entity.id === SAMPLE_ENTITY)
+    ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 
 const timeOf = (hub: Hub) => hub.read()[TIME_ID] as TimePart
 
@@ -285,7 +285,9 @@ describe('startProductConstruct', () => {
     const port = await open(construct, { id: 'client', kind: 'input' })
     const result = await port.submit(timeInputs.advance(50))
     expect(result).toMatchObject({ ok: false, reason: 'invalid' })
-    expect(result).toMatchObject({ problems: [{ path: ['behaviors', 'test/broken', expect.any(String)] }] })
+    expect(result).toMatchObject({
+      problems: [{ path: ['behaviors', 'test/broken', expect.any(String), expect.any(String)] }],
+    })
   })
 
   it('rejects when the clock fails to start, and releases the port', async () => {

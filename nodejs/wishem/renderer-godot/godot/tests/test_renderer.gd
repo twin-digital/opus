@@ -34,8 +34,17 @@ func _definition(id: String = CT, label: String = "Thing") -> Dictionary:
 	return {"id": id, "label": label, "fields": [{"id": COLOR, "label": "Color", "type": "string"}]}
 
 
+## The ID of the component of one type of one entity.
+func _cid(entity: String, type: String) -> String:
+	return "c_%s_%s" % [entity, type]
+
+
+## An entity with one component for each key of `components`, in the order of the keys.
 func _entity(id: String, components: Dictionary) -> Dictionary:
-	return {"id": id, "components": components}
+	var list: Array = []
+	for type: String in components:
+		list.append({"id": _cid(id, type), "type": type, "enabled": true, "fields": components[type]})
+	return {"id": id, "enabled": true, "components": list}
 
 
 func _store(entities: Array, definitions: Array = [_definition()]) -> Dictionary:
@@ -155,23 +164,166 @@ func test_a_new_entity_gives_one_new_node_in_the_order_of_the_entities() -> void
 	host.free()
 
 
-func test_the_nodes_follow_the_entities_and_then_the_definitions() -> void:
+func test_a_component_that_keeps_its_id_and_gets_a_new_type_gets_a_new_node() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var other := RectView.new()
+	var table := _table(view)
+	table.merge(_table(other, OTHER))
+	var definitions := [_definition(), _definition(OTHER, "Other")]
+	var shared := "c_shared"
+	var first := {"id": "e1", "enabled": true, "components": [{"id": shared, "type": CT, "enabled": true, "fields": {}}]}
+	var second := {"id": "e1", "enabled": true, "components": [{"id": shared, "type": OTHER, "enabled": true, "fields": {}}]}
+	var port := FakePort.new({"store": _store([first], definitions)})
+	var renderer := Renderer.new(port, table, host, _size)
+	var old_node: Node = _children(host)[0]
+	port.apply(_store([second], definitions))
+	var nodes := _children(host)
+	assert_equal(nodes.size(), 1)
+	assert_true(not is_same(nodes[0], old_node), "the new type has a new node")
+	assert_equal(other.creates, 1)
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "component": shared, "componentType": OTHER})
+	renderer.stop()
+	host.free()
+
+
+func test_a_component_that_moves_to_another_entity_reports_the_current_entity() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var shared := "c_shared"
+	var holder := {"id": "e1", "enabled": true, "components": [{"id": shared, "type": CT, "enabled": true, "fields": {}}]}
+	var empty := {"id": "e2", "enabled": true, "components": []}
+	var moved := {"id": "e2", "enabled": true, "components": [{"id": shared, "type": CT, "enabled": true, "fields": {}}]}
+	var port := FakePort.new({"store": _store([holder, empty])})
+	var renderer := Renderer.new(port, _table(view), host, _size)
+	port.apply(_store([{"id": "e1", "enabled": true, "components": []}, moved]))
+	assert_equal(_children(host).size(), 1)
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e2", "component": shared, "componentType": CT})
+	renderer.stop()
+	host.free()
+
+
+func test_the_nodes_follow_the_entities_and_then_the_components() -> void:
 	var host := _host()
 	var view := RectView.new()
 	var other := RectView.new()
 	var table := _table(view)
 	table.merge(_table(other, OTHER))
 	var store := _store(
-		[_entity("e1", {CT: {}, OTHER: {}}), _entity("e2", {CT: {}, OTHER: {}})],
+		[_entity("e1", {CT: {}, OTHER: {}}), _entity("e2", {OTHER: {}, CT: {}})],
 		[_definition(OTHER, "Other"), _definition(CT)],
 	)
 	var renderer := Renderer.new(FakePort.new({"store": store}), table, host, _size)
 	var nodes := _children(host)
 	assert_equal(nodes.size(), 4)
-	assert_true(is_same(other.updates[0]["node"], nodes[0]), "e1, other")
-	assert_true(is_same(view.updates[0]["node"], nodes[1]), "e1, thing")
+	assert_true(is_same(view.updates[0]["node"], nodes[0]), "e1, thing")
+	assert_true(is_same(other.updates[0]["node"], nodes[1]), "e1, other")
 	assert_true(is_same(other.updates[1]["node"], nodes[2]), "e2, other")
 	assert_true(is_same(view.updates[1]["node"], nodes[3]), "e2, thing")
+	renderer.stop()
+	host.free()
+
+
+## A component of the type CT with the color.
+func _rect(id: String, color: String, enabled: bool = true) -> Dictionary:
+	return {"id": id, "type": CT, "enabled": enabled, "fields": {COLOR: color}}
+
+
+func _entity_of(id: String, components: Array, enabled: bool = true) -> Dictionary:
+	return {"id": id, "enabled": enabled, "components": components}
+
+
+func test_two_components_of_one_type_make_two_nodes_in_order_each_with_its_own_fields() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var store := _store([_entity_of("e1", [_rect("ca", "#1d4ed8"), _rect("cb", "#b91c1c")])])
+	var renderer := Renderer.new(FakePort.new({"store": store}), _table(view), host, _size)
+	var nodes := _children(host)
+	assert_equal(nodes.size(), 2)
+	assert_equal(view.creates, 2)
+	assert_equal(view.updates[0]["props"], {"color": "#1d4ed8"})
+	assert_equal(view.updates[1]["props"], {"color": "#b91c1c"})
+	assert_true(is_same(view.updates[0]["node"], nodes[0]), "ca first")
+	assert_true(is_same(view.updates[1]["node"], nodes[1]), "cb second")
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "component": "cb", "componentType": CT})
+	renderer.stop()
+	host.free()
+
+
+func test_a_reorder_of_two_components_moves_the_nodes_and_keeps_them() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var port := FakePort.new({"store": _store([_entity_of("e1", [_rect("ca", "#111111"), _rect("cb", "#222222")])])})
+	var renderer := Renderer.new(port, _table(view), host, _size)
+	var a: Node = _children(host)[0]
+	var b: Node = _children(host)[1]
+	port.apply(_store([_entity_of("e1", [_rect("cb", "#222222"), _rect("ca", "#111111")])]))
+	assert_true(is_same(_children(host)[0], b) and is_same(_children(host)[1], a), "the nodes swap")
+	assert_equal(view.creates, 2)
+	renderer.stop()
+	host.free()
+
+
+func test_a_disabled_entity_makes_no_node_even_with_enabled_components() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var store := _store([_entity_of("e1", [_rect("ca", "#111111")], false)])
+	var renderer := Renderer.new(FakePort.new({"store": store}), _table(view), host, _size)
+	assert_equal(_children(host).size(), 0)
+	assert_equal(view.creates, 0)
+	renderer.stop()
+	host.free()
+
+
+func test_a_disabled_component_makes_no_node_and_the_others_keep_their_order() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var store := _store([_entity_of("e1", [_rect("ca", "#111111"), _rect("cb", "#222222", false), _rect("cc", "#333333")])])
+	var renderer := Renderer.new(FakePort.new({"store": store}), _table(view), host, _size)
+	assert_equal(_children(host).size(), 2)
+	assert_equal(view.updates[0]["props"], {"color": "#111111"})
+	assert_equal(view.updates[1]["props"], {"color": "#333333"})
+	renderer.stop()
+	host.free()
+
+
+func test_an_entity_with_no_component_makes_no_node() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var renderer := Renderer.new(FakePort.new({"store": _store([_entity_of("e1", [])])}), _table(view), host, _size)
+	assert_equal(_children(host).size(), 0)
+	renderer.stop()
+	host.free()
+
+
+func test_a_component_that_is_disabled_leaves_the_tree_and_a_new_node_comes_when_it_is_enabled() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var port := FakePort.new({"store": _store([_entity_of("e1", [_rect("ca", "#111111"), _rect("cb", "#222222"), _rect("cc", "#333333")])])})
+	var renderer := Renderer.new(port, _table(view), host, _size)
+	var old_b: Node = _children(host)[1]
+	var id := old_b.get_instance_id()
+	port.apply(_store([_entity_of("e1", [_rect("ca", "#111111"), _rect("cb", "#222222", false), _rect("cc", "#333333")])]))
+	assert_equal(_children(host).size(), 2)
+	assert_true(not is_instance_id_valid(id), "the node is freed")
+	port.apply(_store([_entity_of("e1", [_rect("ca", "#111111"), _rect("cb", "#222222"), _rect("cc", "#333333")])]))
+	var nodes := _children(host)
+	assert_equal(nodes.size(), 3)
+	assert_equal(view.creates, 4)
+	assert_true(is_same(view.updates[view.updates.size() - 2]["node"], nodes[1]), "the new node is in the middle")
+	assert_equal(view.updates[view.updates.size() - 2]["props"], {"color": "#222222"})
+	renderer.stop()
+	host.free()
+
+
+func test_a_disabled_entity_leaves_the_tree_and_is_freed() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var port := FakePort.new({"store": _store([_entity_of("e1", [_rect("ca", "#111111")])])})
+	var renderer := Renderer.new(port, _table(view), host, _size)
+	port.apply(_store([_entity_of("e1", [_rect("ca", "#111111")], false)]))
+	assert_equal(_children(host).size(), 0)
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {})
 	renderer.stop()
 	host.free()
 
@@ -223,7 +375,7 @@ func test_entity_at_gives_the_top_visible_node() -> void:
 	var view := RectView.new()
 	var store := _store([_entity("e1", {CT: {}}), _entity("e2", {CT: {}})])
 	var renderer := Renderer.new(FakePort.new({"store": store}), _table(view), host, _size)
-	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e2", "componentType": CT})
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e2", "component": _cid("e2", CT), "componentType": CT})
 	renderer.stop()
 	host.free()
 
@@ -234,7 +386,7 @@ func test_entity_at_skips_a_hidden_node() -> void:
 	var port := FakePort.new({"store": _store([_entity("e1", {CT: {}}), _entity("e2", {CT: {}})])})
 	var renderer := Renderer.new(port, _table(view), host, _size)
 	(view.updates[1]["node"] as CanvasItem).visible = false
-	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "componentType": CT})
+	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "component": _cid("e1", CT), "componentType": CT})
 	(view.updates[0]["node"] as CanvasItem).visible = false
 	assert_equal(renderer.entity_at(Vector2(10, 10)), {})
 	renderer.stop()
@@ -247,7 +399,7 @@ func test_entity_at_gives_no_value_for_a_point_outside() -> void:
 	var store := _store([_entity("e1", {CT: {}})])
 	var renderer := Renderer.new(FakePort.new({"store": store}), _table(view), host, _size)
 	assert_equal(renderer.entity_at(Vector2(100, 100)), {})
-	assert_equal(renderer.entity_at(Vector2(99, 99)), {"entity": "e1", "componentType": CT})
+	assert_equal(renderer.entity_at(Vector2(99, 99)), {"entity": "e1", "component": _cid("e1", CT), "componentType": CT})
 	assert_equal(renderer.entity_at(Vector2(-1, 5)), {})
 	renderer.stop()
 	host.free()

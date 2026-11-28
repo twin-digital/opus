@@ -178,7 +178,7 @@ The table of views SHALL be a part of the React renderer package. The product SH
 
 ### Requirement: A view gets the tools to send inputs
 
-The renderer SHALL give each view the prop `wishem`. The names `wishem` and `key` SHALL be reserved, and no name of a prop map SHALL give a prop with them. The prop SHALL have two functions: `setField(name, value)` and `submit(input)`. The prop SHALL be the same object while the entity, the component type, the definition, the prop map, and the input port do not change.
+The renderer SHALL give each view the prop `wishem`. The names `wishem` and `key` SHALL be reserved, and no name of a prop map SHALL give a prop with them. The prop SHALL have two functions: `setField(name, value)` and `submit(input)`. The prop SHALL be the same object while the component, the definition, the prop map, and the input port do not change.
 
 #### Scenario: The prop of the app bar
 
@@ -187,17 +187,22 @@ The renderer SHALL give each view the prop `wishem`. The names `wishem` and `key
 
 #### Scenario: A new title with the same definition
 
-- **WHEN** the title changes, and the definition, the entity, and the input port do not change
+- **WHEN** the title changes, and the definition, the component, and the input port do not change
 - **THEN** the view gets the same `wishem` object as before
+
+#### Scenario: Two components of one type
+
+- **WHEN** an entity has two components of one type, and the renderer draws the view of each
+- **THEN** the two views get two different `wishem` objects
 
 ### Requirement: setField sends a set-field input for the component of the view
 
-`wishem.setField(name, value)` SHALL send one `store/set-field` input with the ID of the entity, the ID of the component type, and the ID of the field that the prop map gives for that name. When the prop map has no such name, when the name is reserved, or when the definition has no field with the ID that the map gives, it SHALL send no input and give a rejection with the reason `invalid` and a problem that names the name. The view SHALL state no ID.
+`wishem.setField(name, value)` SHALL send one `store/set-field` input with the ID of the component of the view and the ID of the field that the prop map of its view gives for that name. When the prop map has no such name, when the name is reserved, or when the definition has no field with the ID that the map gives, it SHALL send no input and give a rejection with the reason `invalid` and a problem that names the name. The view SHALL state no ID.
 
 #### Scenario: A checkbox
 
 - **WHEN** the view of a task calls `wishem.setField('done', true)`, and the prop map maps `done` to a boolean field
-- **THEN** the store gets `set-field` with the entity of the task, the component type of the view, the field that the map gives for `done`, and the value `true`
+- **THEN** the store gets `set-field` with the ID of the component of the view, the field that the map gives for `done`, and the value `true`
 
 #### Scenario: A name that no field has
 
@@ -218,6 +223,11 @@ The renderer SHALL give each view the prop `wishem`. The names `wishem` and `key
 
 - **WHEN** the label of the field of the prop `title` changes to `heading`, and the view calls `wishem.setField('title', 'Wishem 2')`
 - **THEN** the store gets `set-field` with the field of the prop `title` and the value `Wishem 2`
+
+#### Scenario: Two components of one type
+
+- **WHEN** an entity has two `Task` components, the prop map of the `Task` view maps `done` to a boolean field, and the view of the second component calls `wishem.setField('done', true)`
+- **THEN** the store gets `set-field` with the ID of the second component and the field that the map gives for `done`, and the first component does not change
 
 ### Requirement: submit sends one input
 
@@ -278,7 +288,7 @@ The package SHALL give a stub of the prop `wishem`. The stub SHALL record each c
 
 ### Requirement: The prop of a reference field is the picture of the entity
 
-The prop of a `reference` field SHALL be the picture of the entity that the field names: one picture for each of its components that has a view, in the order of the definitions, each in an element marked with that entity and its component type. The prop SHALL have no value when the component omits the field. The view SHALL decide where it puts the picture.
+The prop of a `reference` field SHALL be the picture of the entity that the field names: one picture for each of its enabled components that has a view, in the order of its components, each in an element marked with that entity, that component, and its component type. The picture of an entity with `enabled: false` SHALL draw nothing. The prop SHALL have no value when the component omits the field. The view SHALL decide where it puts the picture.
 
 #### Scenario: A list that holds a task
 

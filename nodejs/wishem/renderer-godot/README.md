@@ -97,7 +97,7 @@ func _on_linked(ports: Array) -> void:
 
 A view is a GDScript file `<name>.gd` that extends `RefCounted`. It has two functions:
 
-- `create() -> Node`: makes the node of one component. The renderer calls it one time for each component.
+- `create() -> Node`: makes the node of one component. The renderer calls it one time for each enabled component.
 - `update(node: Node, props: Dictionary, viewport: Vector2) -> void`: sets the node from the props. The renderer calls it at each update with the size of the viewport.
 
 The sidecar `<name>.view.json` attaches the view to a component type:
@@ -137,12 +137,13 @@ var views: Dictionary = Views.collect_views("res://views")["views"]
 var renderer := Renderer.new(port, views, self, func() -> Vector2: return get_viewport_rect().size)
 ```
 
-- The renderer adds one `Control` to the root node. It keeps one node for each component that has a view, in the order of the entities and then the definitions.
-- It calls the views only when the part `store` is a different object. It makes the node of a new component. It removes and frees the node of a component that is gone.
+- The renderer adds one `Control` to the root node. It keeps one node for each enabled component that has a view, in the order of the entities and then the components of each entity. Two components of one type have two nodes, and each node has the fields of its own component.
+- The renderer makes no node for a component of an entity with `enabled: false`, and no node for a component with `enabled: false`.
+- It calls the views only when the part `store` is a different object. It makes the node of a new component. It removes and frees the node of a component that is gone or that is not enabled. When the component is enabled again, it gets a new node in its order.
 - When `create` gives no node, the renderer writes one error with `push_error` and keeps the text in `renderer.errors`. The other views draw.
 - The renderer keeps the text of each warning that it wrote with `push_warning` in `renderer.warnings`.
 
-`entity_at(point)` gives `{ "entity": String, "componentType": String }` for the top visible `Control` that holds the point. It gives an empty dictionary when no visible node holds the point, and after `stop()`.
+`entity_at(point)` gives `{ "entity": String, "component": String, "componentType": String }` for the top visible `Control` that holds the point. `component` is the ID of the component of the node. It gives an empty dictionary when no visible node holds the point, and after `stop()`.
 
 `stop()` removes the listener from the port and frees the nodes. It does not close the port. A second call does nothing.
 

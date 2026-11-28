@@ -46,13 +46,15 @@ Terms in each group are in alphabetical order.
 
 **Behavior**: Something a component does during play. A behavior has a prompt, code, fields, checks, and a history.
 
-**Component**: A declared set of fields with optional behavior, attached to an entity. Each component has a component type.
+**Component**: A declared set of fields with optional behavior, attached to an entity. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity. An entity can have more than one component of one component type.
 
 **Component type**: The declaration of a component: its label and its fields. The declaration is data (JSON), not code. A component type can have behaviors. A component type that only one entity uses is normal.
 
 **Definitions**: The declared kinds in a model: component types, entity definitions, and relations. They say what can exist. The registry reports them.
 
-**Entity**: A thing in a model. An entity is the set of its components. The components of one entity can be in different subsystems.
+**Enabled**: The flag of an entity and of a component, `true` or `false`, with the default `true`. A component takes part in a construct only when the component and its entity are both enabled. A change of the flag is an input.
+
+**Entity**: A thing in a model. An entity is the ordered list of its components, and it has the flag **enabled**. The entities of a model are in an order. The components of one entity can be in different subsystems.
 
 **Entity definition** (**Proposed**): The declaration of a kind of entity, such as "goat": its name and its component types.
 

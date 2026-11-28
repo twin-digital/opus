@@ -265,8 +265,13 @@ describe('the manifest and the model of the product process', () => {
   it('names the file of each problem of the model', { timeout: TEST_MS }, async () => {
     const root = await build()
     const file = join(root, 'model', 'state.json')
-    const state = JSON.parse(await readFile(file, 'utf8')) as { entities: { components: Record<string, unknown> }[] }
-    state.entities[0].components.ct_unknown = {}
+    const state = JSON.parse(await readFile(file, 'utf8')) as { entities: { components: unknown[] }[] }
+    state.entities[0].components.push({
+      id: 'c_00000000-0000-4000-8000-000000000001',
+      type: 'ct_unknown',
+      enabled: true,
+      fields: {},
+    })
     await writeFile(file, JSON.stringify(state))
 
     const error = await rejected(root)
@@ -297,9 +302,11 @@ describe('the clock and the behaviors of the product process', () => {
 
   const countOf = (link: RemoteLink) => {
     const store = link.ports.viewer.read().store as {
-      entities: { components: Record<string, Record<string, unknown>> }[]
+      entities: { components: { type: string; fields: Record<string, unknown> }[] }[]
     }
-    return store.entities[0]?.components['ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d']?.[COUNT_FIELD]
+    return store.entities[0]?.components.find((c) => c.type === 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d')?.fields[
+      COUNT_FIELD
+    ]
   }
 
   it('runs the behaviors that it gets at each tick', { timeout: TEST_MS }, async () => {

@@ -1,4 +1,5 @@
 export type {
+  Component,
   ComponentTypeDefinition,
   Entity,
   FieldDefinition,
@@ -14,13 +15,17 @@ export { FIELD_TYPES } from './model.js'
 export { ModelError } from './errors.js'
 export { validateModel } from './validate-model.js'
 export { isEqual } from './equality.js'
+export { enabledComponents } from './enabled.js'
 export { createStore, storeInputs } from './store.js'
 export type {
   AddEntityPayload,
   ClearFieldPayload,
   ReferencePayload,
+  NewEntity,
   RemoveEntityPayload,
   ReplaceModelPayload,
+  SetComponentEnabledPayload,
+  SetEntityEnabledPayload,
   SetFieldPayload,
   StoreInputs,
   StoreOptions,

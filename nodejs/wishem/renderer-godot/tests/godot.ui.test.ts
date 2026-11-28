@@ -165,7 +165,7 @@ await test('the Godot application writes the view warnings', async () => {
         definitions: model.definitions.filter((definition) => definition.id !== COLOR_TYPE),
         entities: model.entities.map((entity) => ({
           ...entity,
-          components: Object.fromEntries(Object.entries(entity.components).filter(([id]) => id !== COLOR_TYPE)),
+          components: entity.components.filter((component) => component.type !== COLOR_TYPE),
         })),
       }),
     })
@@ -198,13 +198,13 @@ await test('the Godot application writes the view warnings', async () => {
         ),
         entities: model.entities.map((entity) => ({
           ...entity,
-          components: Object.fromEntries(
-            Object.entries(entity.components).map(([id, value]) => [
-              id,
-              id === COLOR_TYPE ?
-                Object.fromEntries(Object.entries(value).filter(([field]) => field !== COLOR_FIELD))
-              : value,
-            ]),
+          components: entity.components.map((component) =>
+            component.type === COLOR_TYPE ?
+              {
+                ...component,
+                fields: Object.fromEntries(Object.entries(component.fields).filter(([field]) => field !== COLOR_FIELD)),
+              }
+            : component,
           ),
         })),
       }),

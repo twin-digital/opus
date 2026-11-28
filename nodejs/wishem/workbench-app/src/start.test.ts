@@ -53,6 +53,7 @@ const appBarSidecar = join(import.meta.dirname, 'views', 'AppBar.view.json')
 const APP_BAR = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
+const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 
 /** Opens a link at the address with one input subsystem and one output subsystem. */
 const openTestLink = async (address: string) => {
@@ -222,7 +223,7 @@ describe('the start script of the workbench', () => {
     try {
       expect(JSON.stringify(reader.read().store)).toContain('"Wishem"')
       const result = await tester.submit(
-        storeInputs().setField({ entity: ENTITY, componentType: APP_BAR, field: TITLE, value: 'Through the page' }),
+        storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE, value: 'Through the page' }),
       )
 
       expect(result.ok).toBe(true)
@@ -1295,7 +1296,7 @@ describe('the start script of the workbench', () => {
         const before = hub.read().store as { definitions: unknown }
 
         const result = await port.submit(
-          storeInputs().setField({ entity: ENTITY, componentType: APP_BAR, field: TITLE, value: 'Wishem' }),
+          storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE, value: 'Wishem' }),
         )
 
         expect(result.ok).toBe(true)

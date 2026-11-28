@@ -191,15 +191,11 @@ export const openClient = async (url: string): Promise<Client> => {
     picture: () => {
       const state = output.read() as {
         time: { ticks: number }
-        store: { entities: { components: Record<string, Record<string, unknown>> }[] }
+        store: { entities: { components: { fields: Record<string, unknown> }[] }[] }
       }
       const components = state.store.entities[0].components
-      const color = Object.values(components).flatMap((fields) =>
-        Object.values(fields).filter((v) => typeof v === 'string'),
-      )
-      const count = Object.values(components).flatMap((fields) =>
-        Object.values(fields).filter((v) => typeof v === 'number'),
-      )
+      const color = components.flatMap(({ fields }) => Object.values(fields).filter((v) => typeof v === 'string'))
+      const count = components.flatMap(({ fields }) => Object.values(fields).filter((v) => typeof v === 'number'))
       return { color: color[0], count: count[0], ticks: state.time.ticks }
     },
     advance: async (ms) => (await input.submit(timeInputs.advance(ms))).ok,
