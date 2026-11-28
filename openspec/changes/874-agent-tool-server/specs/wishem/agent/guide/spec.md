@@ -1,0 +1,96 @@
+# Spec Delta
+
+## Purpose
+
+Defines the reference text of the agent: the guide folder with one Markdown file for each topic, the tool `guide` that gives the list of topics or one topic, the system prompt file, and the check of the code examples of the guide.
+
+## ADDED Requirements
+
+### Requirement: Each guide topic is one Markdown file in one folder
+
+The package `@thrashplay/wishem-agent` SHALL hold the folder `guide/`. Each file in it whose name ends with `.md` SHALL be one topic. The name of the topic SHALL be the name of the file with no `.md`, and SHALL match `^[a-z0-9]+(-[a-z0-9]+)*$`. A file with a different name SHALL NOT be a topic. The title of a topic SHALL be the text of its first line that starts with `# `.
+
+#### Scenario: A new file adds a topic
+
+- **WHEN** the tool server runs, and a person adds the file `guide/sounds.md` with the first line `# Sounds`
+- **THEN** the next call of `guide` with no argument names the topic `sounds` with the title `Sounds`, with no restart and no change to code
+
+#### Scenario: A file with a name that is not a topic name
+
+- **WHEN** the guide folder holds `Notes.md` and `draft.txt`
+- **THEN** the list of topics names neither file
+
+### Requirement: guide with no argument gives the list of topics
+
+The tool `guide` with no `topic` SHALL give each topic in the order of the names: the name, the title, and the first paragraph after the title as the summary. It SHALL read the folder at each call.
+
+#### Scenario: The first topics
+
+- **WHEN** a client calls `guide` with no argument
+- **THEN** the result names the topics `model-contract`, `renderers`, `script-api`, `sidecars`, `view-api`, and `workbench-and-product`, in that order, each with its title and its summary
+
+### Requirement: guide with a topic gives the text of that topic
+
+The tool `guide` with `topic` SHALL give the full text of the file of that topic. For a topic that does not exist, or a name that is not a topic name, it SHALL give an error result that names each topic.
+
+#### Scenario: One topic
+
+- **WHEN** a client calls `guide` with `topic` set to `script-api`
+- **THEN** the result is the text of `guide/script-api.md`
+
+#### Scenario: A topic that does not exist
+
+- **WHEN** a client calls `guide` with `topic` set to `physics`
+- **THEN** the result is an error result with the text `No guide topic has the name "physics". The topics are: model-contract, renderers, script-api, sidecars, view-api, workbench-and-product.`
+
+#### Scenario: A name with a path
+
+- **WHEN** a client calls `guide` with `topic` set to `../prompt/system`
+- **THEN** the result is the error result for a topic that does not exist, and the tool reads no file outside `guide/`
+
+### Requirement: The first guide topics
+
+The guide SHALL hold the topics `model-contract` (the model, the IDs, and the field types), `script-api` (a script, its handlers, its context, and a table of each event with its payload and when it is sent), `view-api` (a React view and its prop `wishem`), `sidecars` (the sidecars and the map of prop names), `renderers` (React, PixiJS, and Godot), and `workbench-and-product` (the two targets).
+
+#### Scenario: The event table
+
+- **WHEN** a person compares the event table of `script-api` with the events of the script contract `wishem/scripts/script-contract`
+- **THEN** the table has one row for each event that a script can listen for, and no other row
+
+#### Scenario: The targets
+
+- **WHEN** an agent reads `workbench-and-product`
+- **THEN** the topic says that a change of the target `product` is a "game" change and a change of the target `workbench` is a "workbench" change
+
+### Requirement: Each code example of the guide passes the type check
+
+Each fenced code block of a guide topic with the language `ts` or `tsx` SHALL be one module that passes the type check of TypeScript against the packages of Wishem. Each fenced code block with the language `json` SHALL be valid JSON. The tests of `@thrashplay/wishem-agent` SHALL check each block of each topic, and a failure SHALL name the file, the line of the block, and the error.
+
+#### Scenario: A correct example
+
+- **WHEN** the tests of the package run, and each example of each topic is correct
+- **THEN** the check passes
+
+#### Scenario: An example with a type error
+
+- **WHEN** a topic holds a `ts` block that returns a `number` for a prop of the type `string`
+- **THEN** the check fails, and its message names the file, the line of the block, and the error of TypeScript
+
+#### Scenario: A new topic is checked
+
+- **WHEN** a person adds a topic file with a `tsx` block
+- **THEN** the check of the next test run includes that block, with no change to the test
+
+### Requirement: The system prompt is one Markdown file
+
+The package `@thrashplay/wishem-agent` SHALL hold the system prompt of the agent in the one file `prompt/system.md`, and SHALL give its absolute path. A person SHALL change the system prompt by an edit of that file only. The system prompt SHALL tell the agent to read and change the project only through the tools, to read `guide` before a first change, to name the target of each change, to tag each change "game" or "workbench" in its reply, and to state each assumption.
+
+#### Scenario: An edit of the file
+
+- **WHEN** a person changes the text of `prompt/system.md`
+- **THEN** the next read of the system prompt gives the new text, with no change to code
+
+#### Scenario: The system prompt names the tools
+
+- **WHEN** a test compares the tool names in `prompt/system.md` with the tools of the tool server
+- **THEN** the system prompt names each tool, and names no tool that the server does not have
