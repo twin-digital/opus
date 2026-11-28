@@ -12,6 +12,8 @@ export interface ExportGodotPackOptions {
   /** The path of the `.pck` file to write. */
   outFile: string
   log?: (line: string) => void
+  /** The time limit of the export in milliseconds. The default is 120000. */
+  limitMs?: number
   docker?: DockerCli
 }
 
@@ -35,16 +37,24 @@ const stageProject = (stage: string, viewsDir: string) => {
   cpSync(viewsDir, join(stage, 'views'), { recursive: true })
 }
 
-const collect = (child: ReturnType<DockerCli['spawn']>): Promise<{ code: number; output: string }> =>
+const collect = (
+  child: ReturnType<DockerCli['spawn']>,
+  limitMs: number,
+): Promise<{ code: number; output: string; timedOut: boolean }> =>
   new Promise((done) => {
     let output = ''
+    const timer = setTimeout(() => {
+      child.kill()
+      done({ code: 1, output, timedOut: true })
+    }, limitMs)
     for (const stream of [child.stdout, child.stderr]) {
       stream.on('data', (chunk: Buffer | string) => {
         output += chunk.toString()
       })
     }
     child.once('exit', (code) => {
-      done({ code: code ?? 1, output })
+      clearTimeout(timer)
+      done({ code: code ?? 1, output, timedOut: false })
     })
   })
 
@@ -89,7 +99,11 @@ export const exportGodotPack = async (options: ExportGodotPackOptions): Promise<
       if (docker.run(['cp', stage, `${container}:/srv/godot`]) === undefined) {
         throw new Error('The copy of the Godot project failed.')
       }
-      const { code, output } = await collect(docker.spawn(['start', '--attach', container]))
+      const limitMs = options.limitMs ?? 120_000
+      const { code, output, timedOut } = await collect(docker.spawn(['start', '--attach', container]), limitMs)
+      if (timedOut) {
+        throw new Error(`The export of the pack did not end within ${String(limitMs)} ms.\n${output}`)
+      }
       if (code !== 0) {
         throw new Error(`The export of the pack failed (exit code ${String(code)}).\n${output}`)
       }

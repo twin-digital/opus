@@ -28,6 +28,7 @@ export const createDockerCli = (): DockerCli => ({
       return execFileSync('docker', [...args], {
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
+        timeout: args[0] === 'build' ? undefined : 30_000,
         stdio: ['ignore', 'pipe', args[0] === 'build' ? 'inherit' : 'ignore'],
       })
     } catch {

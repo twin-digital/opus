@@ -28,6 +28,18 @@ class FakeChild extends EventEmitter implements ChildProcessLike {
   }
 }
 
+/** A child process that never ends until it is killed. */
+class HangingChild extends EventEmitter implements ChildProcessLike {
+  readonly stdin = new PassThrough()
+  readonly stdout = new PassThrough()
+  readonly stderr = new PassThrough()
+  killed = false
+
+  kill() {
+    this.killed = true
+  }
+}
+
 interface Copy {
   files: string[]
   preset: string
@@ -44,6 +56,7 @@ describe('exportGodotPack', () => {
   let output: string
   let infoWorks: boolean
   let packCopyWorks: boolean
+  let hangs: HangingChild | undefined
 
   beforeEach(() => {
     work = mkdtempSync(join(tmpdir(), 'wishem-godot-pack-'))
@@ -57,6 +70,7 @@ describe('exportGodotPack', () => {
     output = ''
     infoWorks = true
     packCopyWorks = true
+    hangs = undefined
   })
 
   afterEach(() => {
@@ -93,6 +107,9 @@ describe('exportGodotPack', () => {
     },
     spawn: (args) => {
       events.push(`spawn ${args.join(' ')}`)
+      if (hangs !== undefined) {
+        return hangs
+      }
       return new FakeChild(output, exitCode)
     },
   })
@@ -142,6 +159,16 @@ describe('exportGodotPack', () => {
   it('removes the container and rejects when the copy of the pack fails', async () => {
     packCopyWorks = false
     await expect(exportPack()).rejects.toThrow('The copy of the pack failed.')
+    expect(events.at(-1)).toMatch(/^run rm --force wishem-godot-pack-[0-9a-f]{8}$/)
+  })
+
+  it('kills the child, removes the container and rejects when the export passes the limit', async () => {
+    hangs = new HangingChild()
+    hangs.stdout.write('Godot is busy')
+    await expect(
+      exportGodotPack({ viewsDir, outFile, docker: fakeDocker(), log: () => undefined, limitMs: 50 }),
+    ).rejects.toThrow(/did not end within 50 ms[\s\S]*Godot is busy/)
+    expect(hangs.killed).toBe(true)
     expect(events.at(-1)).toMatch(/^run rm --force wishem-godot-pack-[0-9a-f]{8}$/)
   })
 

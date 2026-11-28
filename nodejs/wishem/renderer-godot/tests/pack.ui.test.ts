@@ -15,6 +15,9 @@ const PACK = join(OUT_DIR, 'product.pck')
 const VIEWS = join(import.meta.dirname, '..', 'godot', 'views')
 const DOCKER_DIR = join(import.meta.dirname, '..', 'docker')
 const WAIT_MS = 60_000
+const EXPORT_MS = 90_000
+// Greater than EXPORT_MS + WAIT_MS + the 30 s limit of each of the Docker commands.
+const TEST_MS = 400_000
 const PICTURE = 'wishem-godot: picture 1 seq 0 color #1d4ed8'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -24,7 +27,7 @@ const containersOf = (label: string): string =>
     encoding: 'utf8',
   }).trim()
 
-await test('a pack of the Godot application draws the construct and writes no file', async () => {
+await test('a pack of the Godot application draws the construct and writes no file', { timeout: TEST_MS }, async () => {
   const docker = createDockerCli()
   const lines: string[] = []
   const label = 'wishem-godot-packtest=1'
@@ -36,7 +39,7 @@ await test('a pack of the Godot application draws the construct and writes no fi
     // Step 1: the pack.
     rmSync(OUT_DIR, { recursive: true, force: true })
     mkdirSync(OUT_DIR, { recursive: true })
-    await exportGodotPack({ viewsDir: VIEWS, outFile: PACK, log: (line) => lines.push(line) })
+    await exportGodotPack({ viewsDir: VIEWS, outFile: PACK, limitMs: EXPORT_MS, log: (line) => lines.push(line) })
     const bytes = readFileSync(PACK).toString('latin1')
     assert.equal(bytes.includes('res://main.gd'), true, 'the pack holds the application')
     assert.equal(bytes.includes('res://views/ClearColor'), true, 'the pack holds the views')
