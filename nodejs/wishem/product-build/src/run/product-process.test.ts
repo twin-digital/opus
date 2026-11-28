@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { createServer } from 'node:net'
-import { rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { TIME_ID } from '@thrashplay/wishem-clock'
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { ModelError } from '@thrashplay/wishem-core'
@@ -144,6 +145,7 @@ describe('startProductProcess', () => {
     await until(
       () => (link.ports.viewer.read()[TIME_ID] as TimePart).ticks > 0,
       () => JSON.stringify(link.ports.viewer.read()[TIME_ID]),
+      2500,
     )
   })
 
@@ -219,6 +221,145 @@ describe('startProductProcess', () => {
   )
 })
 
+describe('the manifest and the model of the product process', () => {
+  const rejected = async (root: string) => {
+    const error: unknown = await startProductProcess({ root, port: 0, log: () => undefined }).catch(
+      (caught: unknown) => caught,
+    )
+    return error as Error & { reason?: string; problems?: { source?: string }[] }
+  }
+
+  it.each([
+    ['no name', { stepMs: 50, page: true, godot: false }],
+    ['a name that is not text', { name: 1, stepMs: 50, page: true, godot: false }],
+    ['no step', { name: 'p', page: true, godot: false }],
+    ['a step that is not a number', { name: 'p', stepMs: '50', page: true, godot: false }],
+    ['a step of 0', { name: 'p', stepMs: 0, page: true, godot: false }],
+    ['a step below 0', { name: 'p', stepMs: -5, page: true, godot: false }],
+    ['no page flag', { name: 'p', stepMs: 50, godot: false }],
+    ['a page flag that is not a boolean', { name: 'p', stepMs: 50, page: 'yes', godot: false }],
+    ['no godot flag', { name: 'p', stepMs: 50, page: true }],
+    ['a godot flag that is not a boolean', { name: 'p', stepMs: 50, page: true, godot: 0 }],
+    ['the value null', null],
+  ])('rejects a product.json with %s', { timeout: TEST_MS }, async (_name, manifest) => {
+    const root = await build()
+    await writeFile(join(root, 'product.json'), JSON.stringify(manifest))
+
+    expect(await rejected(root)).toMatchObject({ reason: 'manifest', message: 'product.json is not correct' })
+  })
+
+  it(
+    'rejects a product.json that cannot be read with the reason manifest and the cause',
+    { timeout: TEST_MS },
+    async () => {
+      const root = await build()
+      await rm(join(root, 'product.json'))
+
+      const error = await rejected(root)
+
+      expect(error.reason).toBe('manifest')
+      expect(error.message).toMatch(/^product\.json cannot be read: .*ENOENT/)
+    },
+  )
+
+  it('names the file of each problem of the model', { timeout: TEST_MS }, async () => {
+    const root = await build()
+    const file = join(root, 'model', 'state.json')
+    const state = JSON.parse(await readFile(file, 'utf8')) as { entities: { components: Record<string, unknown> }[] }
+    state.entities[0].components.ct_unknown = {}
+    await writeFile(file, JSON.stringify(state))
+
+    const error = await rejected(root)
+
+    expect(error).toBeInstanceOf(ModelError)
+    expect(error.problems?.length).toBeGreaterThan(0)
+    expect(error.problems?.map((problem) => problem.source)).toEqual(error.problems?.map(() => 'state.json'))
+  })
+
+  it('prints the warnings of the model, with their files', { timeout: TEST_MS }, async () => {
+    const root = await build()
+    for (const name of await readdir(join(root, 'model', 'definitions'))) {
+      const file = join(root, 'model', 'definitions', name)
+      const definition = JSON.parse(await readFile(file, 'utf8')) as { label: string }
+      definition.label = 'Same'
+      await writeFile(file, JSON.stringify(definition))
+    }
+
+    const { lines } = await start(root)
+
+    expect(lines.filter((line) => line.startsWith('wishem: warning in definitions/ct_'))).toHaveLength(1)
+  })
+})
+
+describe('the clock and the behaviors of the product process', () => {
+  const SAMPLE = resolve(import.meta.dirname, '..', '..', '..', 'sample-product')
+  const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+
+  const countOf = (link: RemoteLink) => {
+    const store = link.ports.viewer.read().store as {
+      entities: { components: Record<string, Record<string, unknown>> }[]
+    }
+    return store.entities[0]?.components['ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d']?.[COUNT_FIELD]
+  }
+
+  it('runs the behaviors that it gets at each tick', { timeout: TEST_MS }, async () => {
+    const { behaviors } = (await import(pathToFileURL(join(SAMPLE, 'dist', 'index.js')).href)) as {
+      behaviors: Parameters<typeof startProductProcess>[0]['behaviors']
+    }
+    const { product } = await start(await build(), { behaviors })
+    const link = await connect(product)
+
+    await until(
+      () => Number(countOf(link)) > 0,
+      () => JSON.stringify(countOf(link)),
+    )
+  })
+
+  it('runs no behavior when it gets none', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build())
+    const link = await connect(product)
+
+    await until(
+      () => (link.ports.viewer.read()[TIME_ID] as TimePart).ticks > 2,
+      () => JSON.stringify(link.ports.viewer.read()[TIME_ID]),
+    )
+
+    expect(countOf(link)).toBe(0)
+  })
+
+  it('uses the step of product.json', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build({ stepMs: 100_000 }))
+    const link = await connect(product)
+
+    await new Promise((resolve) => setTimeout(resolve, 700))
+
+    expect((link.ports.viewer.read()[TIME_ID] as TimePart).ticks).toBe(0)
+  })
+
+  it('listens on port 4770 when it gets no port', { timeout: TEST_MS }, async () => {
+    const blocker = createServer()
+    const held = await new Promise<boolean>((resolve) => {
+      blocker.once('error', () => {
+        resolve(false)
+      })
+      blocker.listen(4770, '127.0.0.1', () => {
+        resolve(true)
+      })
+    })
+    try {
+      const error: unknown = await startProductProcess({ root: await build(), log: () => undefined }).catch(
+        (caught: unknown) => caught,
+      )
+
+      expect((error as NodeJS.ErrnoException).code).toBe('EADDRINUSE')
+    } finally {
+      if (held) {
+        await new Promise((resolve) => blocker.close(resolve))
+      }
+    }
+  })
+})
+
 describe('the Godot application of the product process', () => {
   const godotBuild = async () => build({ godot: true })
 
@@ -276,7 +417,7 @@ describe('the Godot application of the product process', () => {
   })
 
   it('refuses godot for a build with no Godot application', { timeout: TEST_MS }, async () => {
-    const root = await build({ godot: false })
+    const root = await build()
 
     const error: unknown = await startProductProcess({
       root,
@@ -317,6 +458,72 @@ describe('the Godot application of the product process', () => {
 
     expect(lines).toContain('got SIGTERM')
     expect(Date.now() - began).toBeGreaterThanOrEqual(250)
-    expect(Date.now() - began).toBeLessThan(WAIT_MS)
+    expect(Date.now() - began).toBeLessThan(3000)
+  })
+
+  it('shows the lines of the standard error of the program', { timeout: TEST_MS }, async () => {
+    const root = await godotBuild()
+    const program = await writeFakeGodot(root, 'stderr')
+    const { lines } = await start(root, { godot: { command: program, args: [] }, killAfterMs: 300 })
+
+    await until(
+      () => lines.includes('wishem-godot: on stderr'),
+      () => lines.join('\n'),
+    )
+  })
+
+  it('gives exit code 1 and a line with it for a program that a signal ends', { timeout: TEST_MS }, async () => {
+    const root = await godotBuild()
+    const program = await writeFakeGodot(root, 'signal')
+    const { product, lines } = await start(root, { godot: { command: program, args: [] } })
+
+    expect(await product.godotEnded).toBe(1)
+    expect(lines.at(-1)).toBe('wishem: the Godot application ended (exit code 1)')
+  })
+
+  it('prints no end line for a program that it stops itself', { timeout: TEST_MS }, async () => {
+    const root = await godotBuild()
+    const program = await writeFakeGodot(root, 'wait')
+    const { product, lines } = await start(root, { godot: { command: program, args: [] } })
+    await until(
+      () => lines.includes('ready'),
+      () => lines.join('\n'),
+    )
+
+    await product.close()
+    await product.godotEnded
+
+    expect(lines.some((line) => line.includes('the Godot application ended'))).toBe(false)
+  })
+
+  it('waits 5 seconds by default before it sends SIGKILL', { timeout: TEST_MS }, async () => {
+    const root = await godotBuild()
+    const program = await writeFakeGodot(root, 'ignore-term')
+    const { product, lines } = await start(root, { godot: { command: program, args: [] } })
+    await until(
+      () => lines.includes('ready'),
+      () => lines.join('\n'),
+    )
+    const began = Date.now()
+
+    await product.close()
+
+    expect(Date.now() - began).toBeGreaterThanOrEqual(4500)
+    expect(Date.now() - began).toBeLessThan(9000)
+  })
+
+  it('keeps no timer after it stopped a program that ended at once', { timeout: TEST_MS }, async () => {
+    const root = await godotBuild()
+    const program = await writeFakeGodot(root, 'wait')
+    const before = process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length
+    const { product, lines } = await start(root, { godot: { command: program, args: [] }, killAfterMs: 60_000 })
+    await until(
+      () => lines.includes('ready'),
+      () => lines.join('\n'),
+    )
+
+    await product.close()
+
+    expect(process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length).toBeLessThanOrEqual(before)
   })
 })

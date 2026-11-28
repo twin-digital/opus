@@ -32,6 +32,18 @@ describe('runConfig', () => {
     expect(JSON.stringify(config.build)).toContain('run.mjs')
   })
 
+  it('builds one file for Node.js 24 with no source map and the source condition', () => {
+    const config = runConfig({ outDir: '/out' })
+    const output = (config.build?.rolldownOptions?.output ?? {}) as { codeSplitting?: unknown; format?: unknown }
+
+    expect(config.build?.target).toBe('node24')
+    expect(config.build?.sourcemap).toBe(false)
+    expect(output.codeSplitting).toBe(false)
+    expect(output.format).toBe('es')
+    expect(config.resolve?.conditions).toEqual(['source'])
+    expect(config.ssr?.resolve?.conditions?.[0]).toBe('source')
+  })
+
   it('gives an empty list of behaviors with no product code', () => {
     const plugin = codePlugin()
 
