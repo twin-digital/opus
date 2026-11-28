@@ -1,6 +1,7 @@
 import type { ComponentTypeDefinition, FieldValue, Id, SetFieldPayload } from '@thrashplay/wishem-core'
 import { LinkClosedError, type Input, type InputProblem, type Port, type RejectionReason } from '@thrashplay/wishem-hub'
-import { propNames, RESERVED_PROP_NAMES } from './field-names.js'
+import { mappedProps, RESERVED_PROP_NAMES } from './field-names.js'
+import type { PropMap } from './sidecar.js'
 
 export { RESERVED_PROP_NAMES }
 
@@ -39,6 +40,7 @@ export interface ViewToolsTarget {
   entity: Id
   componentType: Id
   definition: ComponentTypeDefinition
+  props: PropMap
 }
 
 const rejection = (reason: Extract<InputOutcome, { ok: false }>['reason'], problems: InputProblem[] = []) =>
@@ -57,8 +59,8 @@ export const sendInput = async (input: InputPort | undefined, message: Input): P
 }
 
 /** The tools of one component. The tools keep the input port that they get. */
-export const createViewTools = ({ input, entity, componentType, definition }: ViewToolsTarget): ViewTools => {
-  const fields = new Map(propNames(definition).props.map(({ name, field }) => [name, field.id]))
+export const createViewTools = ({ input, entity, componentType, definition, props }: ViewToolsTarget): ViewTools => {
+  const fields = new Map(mappedProps(props, definition).props.map(({ name, field }) => [name, field.id]))
 
   return {
     setField: (name, value) => {

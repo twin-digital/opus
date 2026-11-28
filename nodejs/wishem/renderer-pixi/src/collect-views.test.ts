@@ -3,7 +3,10 @@ import { collectViews, ViewCollectionError } from './collect-views.js'
 
 const CLEAR_COLOR = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 
-const sidecar = (componentType: string, kind = 'pixi') => ({ default: { kind, componentType } })
+const PROPS = { color: 'fld_694d6cb2-97e8-444e-961e-aa76744837fb' }
+const sidecar = (componentType: string, kind = 'pixi', props: unknown = PROPS) => ({
+  default: { kind, componentType, props },
+})
 const viewModule = () => ({ default: { create: () => ({}), update: () => undefined } })
 
 const catchError = (run: () => unknown): ViewCollectionError => {
@@ -29,8 +32,82 @@ describe('collectViews', () => {
     expect(table.get(CLEAR_COLOR)).toEqual({
       sidecar: 'ClearColor.view.json',
       componentType: CLEAR_COLOR,
+      props: PROPS,
       view: module.default,
     })
+  })
+
+  it('gives the props of the map of the sidecar in their order', () => {
+    const props = { second: 'fld_2', first: 'fld_1' }
+    const table = collectViews(
+      { './views/ClearColor.view.json': sidecar(CLEAR_COLOR, 'pixi', props) },
+      { './views/ClearColor.ts': viewModule() },
+    )
+
+    expect(Object.keys(table.get(CLEAR_COLOR)?.props ?? {})).toEqual(['second', 'first'])
+  })
+
+  it('accepts an empty prop map', () => {
+    const table = collectViews(
+      { './views/ClearColor.view.json': sidecar(CLEAR_COLOR, 'pixi', {}) },
+      { './views/ClearColor.ts': viewModule() },
+    )
+
+    expect(table.get(CLEAR_COLOR)?.props).toEqual({})
+  })
+
+  it('gives the error for a pixi sidecar with no prop map', () => {
+    const error = catchError(() =>
+      collectViews(
+        { './views/Count.view.json': { default: { kind: 'pixi', componentType: CLEAR_COLOR } } },
+        { './views/Count.ts': viewModule() },
+      ),
+    )
+
+    expect(error.files).toEqual(['Count.view.json'])
+    expect(error.message).toBe(
+      'wishem: the sidecar Count.view.json has no prop map. Run the generator to write it. No view is drawn.',
+    )
+  })
+
+  it.each<[string, unknown]>([
+    ['an array', []],
+    ['null', null],
+    ['a value that is not text', { color: 1 }],
+    ['a name that starts with a digit', { '2nd': 'fld_1' }],
+  ])('gives the error for a pixi sidecar with a prop map that is %s', (_name, props) => {
+    const error = catchError(() =>
+      collectViews(
+        { './views/Count.view.json': sidecar(CLEAR_COLOR, 'pixi', props) },
+        { './views/Count.ts': viewModule() },
+      ),
+    )
+
+    expect(error.files).toEqual(['Count.view.json'])
+    expect(error.message).toBe(
+      'wishem: the sidecar Count.view.json has an entry "props" that is not a map from names to field IDs. No view is drawn.',
+    )
+  })
+
+  it('gives the generic error, not the map error, for an object with no kind', () => {
+    const error = catchError(() =>
+      collectViews({ './views/Count.view.json': { default: { componentType: CLEAR_COLOR, props: [] } } }, {}),
+    )
+
+    expect(error.message).toContain('is not a JSON object with a "kind" and a "componentType"')
+  })
+
+  it('ignores a sidecar of the kind react with no prop map or a map that is not correct', () => {
+    const table = collectViews(
+      {
+        './views/A.view.json': { default: { kind: 'react', componentType: CLEAR_COLOR } },
+        './views/B.view.json': sidecar(CLEAR_COLOR, 'react', []),
+        './views/C.view.json': { default: { kind: 'godot', componentType: CLEAR_COLOR } },
+      },
+      {},
+    )
+
+    expect(table.size).toBe(0)
   })
 
   it('returns an empty table for no files', () => {

@@ -61,7 +61,18 @@ console.log(JSON.stringify(propNames(definitions[2]).problems.map(({ kind }) => 
 
 console.log('--- the warnings of the renderer')
 const views = collectViews(
-  { './Bad.view.json': { default: { kind: 'react', componentType: BAD } } },
+  {
+    './Bad.view.json': {
+      default: {
+        kind: 'react',
+        componentType: BAD,
+        props: {
+          maxHealth: 'fld_a1000000-0000-4000-8000-000000000001',
+          ghost: 'fld_00000000-0000-4000-8000-000000000000',
+        },
+      },
+    },
+  },
   { './Bad.tsx': { default: () => null } },
 )
 for (const warning of viewWarnings(views, definitions)) {

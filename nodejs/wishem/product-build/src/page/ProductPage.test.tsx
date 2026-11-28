@@ -79,7 +79,11 @@ const Count = ({ count, wishem }: CountProps) => (
 )
 
 const views = collectViews(
-  { './Count.view.json': { default: { kind: 'react', componentType: typeId } } },
+  {
+    './Count.view.json': {
+      default: { kind: 'react', componentType: typeId, props: { count: 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705' } },
+    },
+  },
   { './Count.tsx': { default: Count } },
 )
 

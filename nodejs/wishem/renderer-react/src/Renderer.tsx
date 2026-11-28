@@ -12,8 +12,9 @@ import {
   type ReactNode,
 } from 'react'
 import type { ViewProps, ViewTable } from './collect-views.js'
-import { propNames } from './field-names.js'
+import { RESERVED_PROP_NAMES } from './field-names.js'
 import { findHolds } from './hold.js'
+import type { PropMap } from './sidecar.js'
 import { createViewTools, type InputPort } from './view-tools.js'
 import { describeWarning, holdWarnings, viewWarnings } from './view-warnings.js'
 
@@ -31,16 +32,17 @@ interface ViewHostProps {
   view: ComponentType<ViewProps>
   entity: Id
   definition: ComponentTypeDefinition
+  propMap: PropMap
   /** The props of the fields. */
   fields: Readonly<Record<string, FieldValue | ReactNode>>
   input: InputPort | undefined
 }
 
-/** Gives a view its fields and its tools. The tools stay the same until the input port, the entity, or the definition changes. */
-const ViewHost = ({ view: View, entity, definition, fields, input }: ViewHostProps) => {
+/** Gives a view its fields and its tools. The tools stay the same until the input port, the entity, the definition, or the prop map changes. */
+const ViewHost = ({ view: View, entity, definition, propMap, fields, input }: ViewHostProps) => {
   const wishem = useMemo(
-    () => createViewTools({ input, entity, componentType: definition.id, definition }),
-    [input, entity, definition],
+    () => createViewTools({ input, entity, componentType: definition.id, definition, props: propMap }),
+    [input, entity, definition, propMap],
   )
   return createElement(View, Object.assign({}, fields, { wishem }))
 }
@@ -91,26 +93,32 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
         return []
       }
       const fields = Object.fromEntries(
-        propNames(definition).props.map(({ name, field }): [string, FieldValue | ReactNode] => {
-          const value: FieldValue | undefined = component[field.id]
-          const picture = (id: Id): ReactNode => {
-            const named = entities.get(id)
-            return named && !here.includes(id) ? draw(named, here) : null
-          }
-          if (field.type === 'reference' && typeof value === 'string') {
-            return [name, picture(value)]
-          }
-          if (field.type === 'reference-list' && Array.isArray(value)) {
-            return [
-              name,
-              (value as readonly Id[]).map((id) => {
-                const item = picture(id)
-                return item === null ? null : <Fragment key={id}>{item}</Fragment>
-              }),
-            ]
-          }
-          return [name, value]
-        }),
+        Object.entries(entry.props)
+          .filter(([name]) => !(RESERVED_PROP_NAMES as readonly string[]).includes(name))
+          .map(([name, fieldId]): [string, FieldValue | ReactNode] => {
+            const field = definition.fields.find(({ id }) => id === fieldId)
+            if (!field) {
+              return [name, undefined]
+            }
+            const value: FieldValue | undefined = component[field.id]
+            const picture = (id: Id): ReactNode => {
+              const named = entities.get(id)
+              return named && !here.includes(id) ? draw(named, here) : null
+            }
+            if (field.type === 'reference' && typeof value === 'string') {
+              return [name, picture(value)]
+            }
+            if (field.type === 'reference-list' && Array.isArray(value)) {
+              return [
+                name,
+                (value as readonly Id[]).map((id) => {
+                  const item = picture(id)
+                  return item === null ? null : <Fragment key={id}>{item}</Fragment>
+                }),
+              ]
+            }
+            return [name, value]
+          }),
       )
       return [
         <div
@@ -119,7 +127,14 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
           data-wishem-component-type={definition.id}
           style={{ display: 'contents' }}
         >
-          <ViewHost view={entry.view} entity={entity.id} definition={definition} fields={fields} input={input} />
+          <ViewHost
+            view={entry.view}
+            entity={entity.id}
+            definition={definition}
+            propMap={entry.props}
+            fields={fields}
+            input={input}
+          />
         </div>,
       ]
     })

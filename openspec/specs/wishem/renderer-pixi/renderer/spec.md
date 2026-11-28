@@ -88,11 +88,11 @@ After each event of the port, the renderer SHALL read the part `store`. When the
 
 ### Requirement: A PixiJS view is attached by a sidecar
 
-A PixiJS view SHALL be a module whose default export makes one display object and sets that object from its props and the size of the viewport. The sidecar of the view file `<name>.ts` SHALL be `<name>.view.json`, with `kind` `pixi` and `componentType`, the ID of one component type. The renderer SHALL ignore a sidecar of a different kind.
+A PixiJS view SHALL be a module whose default export makes one display object and sets that object from its props and the size of the viewport. The sidecar of the view file `<name>.ts` SHALL be `<name>.view.json`, with `kind` `pixi`, `componentType`, the ID of one component type, and `props`, the prop map, in the form that the requirement "A sidecar attaches a view to its component type" of `wishem/renderer-html/views` gives. The renderer SHALL ignore a sidecar of a different kind.
 
 #### Scenario: The sidecar of the clear-color view
 
-- **WHEN** the views of a page have `ClearColor.ts` and `ClearColor.view.json` with the kind `pixi` and the ID of the `Clear color` component type
+- **WHEN** the views of a page have `ClearColor.ts` and `ClearColor.view.json` with the kind `pixi`, the ID of the `Clear color` component type, and the prop map `{ "color": "<ID of the field>" }`
 - **THEN** the table of views has the `ClearColor` view for that component type
 
 #### Scenario: A sidecar of the kind react
@@ -102,7 +102,7 @@ A PixiJS view SHALL be a module whose default export makes one display object an
 
 ### Requirement: A PixiJS sidecar that is not correct is an error
 
-A sidecar that is not a JSON object with a `kind` and a `componentType` that are text, a sidecar of the kind `pixi` with no view file, a view file whose default export is not a view, and two sidecars of the kind `pixi` for one component type SHALL each give one error that names the sidecar files. After such an error, the table of views SHALL NOT be made.
+A sidecar that is not a JSON object with a `kind` and a `componentType` that are text, a sidecar whose entry `props` is not a correct prop map, a sidecar of the kind `pixi` with no prop map, a sidecar of the kind `pixi` with no view file, a view file whose default export is not a view, and two sidecars of the kind `pixi` for one component type SHALL each give one error that names the sidecar files. After such an error, the table of views SHALL NOT be made.
 
 #### Scenario: A sidecar with no view file
 
@@ -114,13 +114,23 @@ A sidecar that is not a JSON object with a `kind` and a `componentType` that are
 - **WHEN** two sidecars of the kind `pixi` name the same component type
 - **THEN** the table of views is not made, and the error names the two sidecar files
 
+#### Scenario: A sidecar with no prop map
+
+- **WHEN** the views of a page have `ClearColor.view.json` with the kind `pixi`, a `componentType`, and no entry `props`
+- **THEN** the table of views is not made, and the error names `ClearColor.view.json` and the generator
+
+#### Scenario: A name that is not a name
+
+- **WHEN** the prop map of `ClearColor.view.json` is `{ "2ndLine": "<ID of a field>" }`
+- **THEN** the table of views is not made, and the error names `ClearColor.view.json`
+
 ### Requirement: A PixiJS view gets the fields of its component type by name
 
-The renderer SHALL give a view one prop for each field in the definition of its component type, except a field whose label gives an empty name. The name of the prop SHALL be the name that the `wishem/renderer-html/view-types` specification gives for the label of the field. A prop SHALL have no value when the component omits the field. For two fields whose labels give the same name, the prop SHALL have the value of the first field in the definition.
+The renderer SHALL give a view one prop for each name of the prop map of its sidecar, with the value in the component of the field that the map gives for that name. A prop SHALL have no value when the component omits the field, or when the definition has no such field. The renderer SHALL NOT use the label of a field to name a prop, and a field that the map does not name SHALL give no prop.
 
 #### Scenario: A component with a color
 
-- **WHEN** an entity has a `Clear color` component whose field with the label `Color` holds `#1d4ed8`
+- **WHEN** an entity has a `Clear color` component whose field `Color` holds `#1d4ed8`, and the prop map maps `color` to that field
 - **THEN** the view gets the prop `color` with the value `#1d4ed8`
 
 #### Scenario: A component that omits the field
@@ -130,37 +140,18 @@ The renderer SHALL give a view one prop for each field in the definition of its 
 
 #### Scenario: A label that gives an empty name
 
-- **WHEN** a component type has the fields `Color` and `???`, and the component holds a value in each field
-- **THEN** the view gets the prop `color`, and it gets no other prop
+- **WHEN** the label of the field of the prop `color` changes to `???`, and the component holds `#1d4ed8` in that field
+- **THEN** the view gets the prop `color` with the value `#1d4ed8`
 
 #### Scenario: A label that starts with a digit
 
-- **WHEN** the label of a field is `2nd line`
-- **THEN** the view gets the prop `2ndLine`, and the renderer gives no warning for it
+- **WHEN** the label of the field of the prop `color` is `2nd line`
+- **THEN** the view gets the prop `color`, and the renderer gives no warning for it
 
-### Requirement: The PixiJS renderer warns about a label that gives an empty name
+#### Scenario: A field that the map does not name
 
-For each view in the table of views whose component type has a field whose label gives an empty name, the renderer SHALL give one warning in the browser console for that field, and SHALL continue to draw. The warning SHALL name the sidecar file, the field ID, and the component type ID, with the same text as the warning of the React renderer. The renderer SHALL give the warnings again only when their text changes.
-
-#### Scenario: A label with no letter or digit
-
-- **WHEN** the `Clear color` component type has a field with the label `???`, and the sidecar `ClearColor.view.json` names that component type
-- **THEN** the browser console has one warning that names `ClearColor.view.json`, the field ID, and the component type ID, and the view draws with the prop `color`
-
-#### Scenario: Two labels that give an empty name
-
-- **WHEN** a component type has the fields `???` and `--`, and a sidecar names that component type
-- **THEN** the browser console has one warning for each of the two fields, and no other warning
-
-#### Scenario: An input that leaves the definitions as they were
-
-- **WHEN** the renderer gave the warning for a field with the label `???`, and an input then changes the value of a different field
-- **THEN** the browser console gets no new warning
-
-#### Scenario: A component type with no component
-
-- **WHEN** a sidecar names a component type with a field whose label is `???`, and no entity has a component of that type
-- **THEN** the browser console has one warning for that field
+- **WHEN** a component type has the fields `Color` and `Alpha`, the component holds a value in each field, and the prop map names only the field `Color`
+- **THEN** the view gets the prop `color`, and it gets no other prop
 
 ### Requirement: The PixiJS renderer warns about a sidecar whose component type has no definition
 
@@ -185,25 +176,6 @@ For each view in the table of views whose component type has no definition in th
 
 - **WHEN** the joined state of the port has no part `store`, and the table of views has a view
 - **THEN** the browser console gets no warning from the renderer
-
-### Requirement: The PixiJS renderer warns about two labels that give the same name
-
-For each field of the component type of a view whose label gives the same name as the label of an earlier field, the renderer SHALL give one warning in the browser console, and SHALL continue to draw. The warning SHALL name the sidecar file, the ID of the earlier field and of the later field, the component type ID, and the name, with the same text as the warning of the React renderer. The prop SHALL have the value of the first field.
-
-#### Scenario: Two labels that give the same name
-
-- **WHEN** a component type has the fields `Max health` and `max-health`, and a sidecar names that component type
-- **THEN** the browser console has one warning that names the sidecar file, the two field IDs, the component type ID, and the name `maxHealth`, and the view gets the prop `maxHealth` with the value of the field `Max health`
-
-#### Scenario: Three labels that give the same name
-
-- **WHEN** a component type has the fields `Color`, `color`, and `color!`, and a sidecar names that component type
-- **THEN** the browser console has two warnings: one for the first and the second field, and one for the first and the third field
-
-#### Scenario: An empty name and the same name in one component type
-
-- **WHEN** a component type has the fields `???`, `Max health`, and `max-health`, and a sidecar names that component type
-- **THEN** the browser console has the warning for the empty name first, and then the warning for the same name
 
 ### Requirement: A view that fails does not stop the other views
 
@@ -260,3 +232,27 @@ The prop of a `reference-list` field SHALL be the list of the entity IDs of its 
 
 - **WHEN** the components of `goat` and `owl` have views, and a list of `deck` names them
 - **THEN** the renderer draws `goat` and `owl` at the top level
+
+### Requirement: The PixiJS renderer warns about a name whose field does not exist
+
+For each name of the prop map of a view in the table of views whose field the definition of its component type does not have, the renderer SHALL give one warning in the browser console, and SHALL continue to draw. The warning SHALL name the sidecar file, the name, the field ID, and the component type ID, with the same text as the warning of the React renderer. The renderer SHALL give the warnings again only when their text changes.
+
+#### Scenario: A name whose field does not exist
+
+- **WHEN** the prop map of `ClearColor.view.json` maps `alpha` to `fld_00000000-0000-4000-8000-000000000000`, which the definition of `Clear color` does not have
+- **THEN** the browser console has one warning that names `ClearColor.view.json`, `alpha`, the field ID, and the component type ID, and the view draws with the prop `color`
+
+#### Scenario: An input that leaves the definitions as they were
+
+- **WHEN** the renderer gave the warning for the name `alpha`, and an input then changes the value of the field `Color`
+- **THEN** the browser console gets no new warning
+
+#### Scenario: The field is added
+
+- **WHEN** the renderer gave the warning for the name `alpha`, and an input then adds the field `fld_00000000-0000-4000-8000-000000000000` to the definition
+- **THEN** the browser console gets no new warning, and the view gets the prop `alpha`
+
+#### Scenario: A component type with no component
+
+- **WHEN** a prop map has a name whose field does not exist, and no entity has a component of its type
+- **THEN** the browser console has one warning for that name

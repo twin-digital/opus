@@ -14,91 +14,77 @@ const definition = (id: string, ...labels: string[]): ComponentTypeDefinition =>
   fields: labels.map((label, index) => ({ id: `fld_${String(index)}`, label, type: 'string' })),
 })
 
-const tableOf = (...entries: [sidecar: string, componentType: string][]): ViewTable =>
-  new Map(entries.map(([sidecar, componentType]) => [componentType, { sidecar, componentType, view }]))
+type Entry = [sidecar: string, componentType: string, props?: Record<string, string>]
+
+const tableOf = (...entries: Entry[]): ViewTable =>
+  new Map(
+    entries.map(([sidecar, componentType, props = {}]) => [componentType, { sidecar, componentType, props, view }]),
+  )
 
 describe('viewWarnings', () => {
-  it('gives one warning with the field ID for a label that gives an empty name', () => {
-    const warnings = viewWarnings(tableOf(['A.view.json', TYPE_A]), [definition(TYPE_A, 'title', '???')])
-    expect(warnings).toEqual([{ kind: 'empty-name', sidecar: 'A.view.json', componentType: TYPE_A, fields: ['fld_1'] }])
+  it('gives no warning for a map whose fields the definition has', () => {
+    const table = tableOf(['A.view.json', TYPE_A, { title: 'fld_0', count: 'fld_1' }])
+    expect(viewWarnings(table, [definition(TYPE_A, 'title', 'count')])).toEqual([])
   })
 
-  it('gives one warning for each empty name, in the order of the fields', () => {
-    const warnings = viewWarnings(tableOf(['A.view.json', TYPE_A]), [definition(TYPE_A, '???', 'ok', '!!!')])
-    expect(warnings.map((warning) => warning.fields)).toEqual([['fld_0'], ['fld_2']])
-  })
-
-  it('gives no warning for a name that starts with a digit', () => {
-    const warnings = viewWarnings(tableOf(['A.view.json', TYPE_A]), [definition(TYPE_A, '2nd line')])
-    expect(warnings).toEqual([])
-  })
-
-  it('gives one warning for two labels that give the same name', () => {
-    const warnings = viewWarnings(tableOf(['A.view.json', TYPE_A]), [definition(TYPE_A, 'Max health', 'max-health')])
-    expect(warnings).toEqual([
-      {
-        kind: 'same-name',
-        sidecar: 'A.view.json',
-        componentType: TYPE_A,
-        name: 'maxHealth',
-        fields: ['fld_0', 'fld_1'],
-      },
+  it('gives one warning with the name and the field ID for a name whose field does not exist', () => {
+    const table = tableOf(['A.view.json', TYPE_A, { title: 'fld_0', subtitle: 'fld_9' }])
+    expect(viewWarnings(table, [definition(TYPE_A, 'title')])).toEqual([
+      { kind: 'field-not-defined', sidecar: 'A.view.json', componentType: TYPE_A, name: 'subtitle', fields: ['fld_9'] },
     ])
   })
 
-  it('gives one warning for each later field of one name', () => {
-    const warnings = viewWarnings(tableOf(['A.view.json', TYPE_A]), [definition(TYPE_A, 'Color', 'color', 'color!')])
-    expect(warnings.map((warning) => warning.fields)).toEqual([
-      ['fld_0', 'fld_1'],
-      ['fld_0', 'fld_2'],
-    ])
+  it('gives no warning for a field that the map does not name', () => {
+    const table = tableOf(['A.view.json', TYPE_A, { title: 'fld_0' }])
+    expect(viewWarnings(table, [definition(TYPE_A, 'title', 'other')])).toEqual([])
   })
 
-  it('sorts an empty-name warning before a same-name warning of one component type', () => {
-    const warnings = viewWarnings(tableOf(['A.view.json', TYPE_A]), [
-      definition(TYPE_A, '???', 'Max health', 'max-health'),
-    ])
-    expect(warnings.map((warning) => warning.kind)).toEqual(['empty-name', 'same-name'])
+  it('gives no warning for two labels that give one name', () => {
+    const table = tableOf(['A.view.json', TYPE_A, { maxHealth: 'fld_0' }])
+    expect(viewWarnings(table, [definition(TYPE_A, 'Max health', 'max-health')])).toEqual([])
   })
 
-  it('sorts an empty-name warning before a same-name warning that the table gives first', () => {
-    const warnings = viewWarnings(tableOf(['A.view.json', TYPE_A]), [
-      definition(TYPE_A, 'Max health', 'max-health', '???'),
-    ])
-    expect(warnings.map((warning) => warning.kind)).toEqual(['empty-name', 'same-name'])
+  it('gives no warning for a label that gives an empty name', () => {
+    const table = tableOf(['A.view.json', TYPE_A, { title: 'fld_0' }])
+    expect(viewWarnings(table, [definition(TYPE_A, 'title', '???')])).toEqual([])
   })
 
-  it('sorts the same-name warnings of one component type by name', () => {
-    const warnings = viewWarnings(tableOf(['A.view.json', TYPE_A]), [definition(TYPE_A, 'b', 'B', 'a', 'A')])
-    expect(warnings.map((warning) => warning.name)).toEqual(['a', 'b'])
+  it('gives no warning for a name that is reserved in the React renderer', () => {
+    const table = tableOf(['A.view.json', TYPE_A, { wishem: 'fld_0', key: 'fld_0' }])
+    expect(viewWarnings(table, [definition(TYPE_A, 'title')])).toEqual([])
+  })
+
+  it('gives one warning for each name whose field does not exist, sorted by name', () => {
+    const table = tableOf(['A.view.json', TYPE_A, { b: 'fld_8', a: 'fld_9' }])
+    const warnings = viewWarnings(table, [definition(TYPE_A, 'title')])
+    expect(warnings.map((warning) => [warning.name, warning.fields])).toEqual([
+      ['a', ['fld_9']],
+      ['b', ['fld_8']],
+    ])
   })
 
   it('gives one warning for a view whose component type has no definition', () => {
-    expect(viewWarnings(tableOf(['A.view.json', TYPE_A]), [definition(TYPE_B, '???')])).toEqual([
+    expect(viewWarnings(tableOf(['A.view.json', TYPE_A]), [definition(TYPE_B, 'title')])).toEqual([
       { kind: 'component-type-not-defined', sidecar: 'A.view.json', componentType: TYPE_A },
     ])
   })
 
   it('gives the warnings of a later view after a view with no definition', () => {
-    const table = new Map([
-      [TYPE_A, { sidecar: 'A.view.json', componentType: TYPE_A, view }],
-      [TYPE_B, { sidecar: 'B.view.json', componentType: TYPE_B, view }],
-    ])
-    const warnings = viewWarnings(table, [definition(TYPE_B, '???')])
-    expect(warnings).toEqual([
+    const table = tableOf(['A.view.json', TYPE_A], ['B.view.json', TYPE_B, { title: 'fld_7' }])
+    expect(viewWarnings(table, [definition(TYPE_B, 'title')])).toEqual([
       { kind: 'component-type-not-defined', sidecar: 'A.view.json', componentType: TYPE_A },
-      { kind: 'empty-name', sidecar: 'B.view.json', componentType: TYPE_B, fields: ['fld_0'] },
+      { kind: 'field-not-defined', sidecar: 'B.view.json', componentType: TYPE_B, name: 'title', fields: ['fld_7'] },
     ])
   })
 
   it('sorts three warnings that the table gives in each order', () => {
     const TYPE_C = 'ct_00000000-0000-4000-8000-00000000000c'
-    const entries: [string, string][] = [
-      ['A.view.json', TYPE_A],
-      ['B.view.json', TYPE_B],
-      ['C.view.json', TYPE_C],
+    const entries: Entry[] = [
+      ['A.view.json', TYPE_A, { x: 'fld_9' }],
+      ['B.view.json', TYPE_B, { x: 'fld_9' }],
+      ['C.view.json', TYPE_C, { x: 'fld_9' }],
     ]
-    const definitions = [definition(TYPE_A, '???'), definition(TYPE_B, '???'), definition(TYPE_C, '???')]
+    const definitions = [definition(TYPE_A, 't'), definition(TYPE_B, 't'), definition(TYPE_C, 't')]
     const orders = [
       [0, 1, 2],
       [0, 2, 1],
@@ -115,10 +101,10 @@ describe('viewWarnings', () => {
 
   it('sorts the warnings by sidecar and component type', () => {
     const table = new Map([
-      [TYPE_A, { sidecar: 'B.view.json', componentType: TYPE_A, view }],
-      [TYPE_B, { sidecar: 'A.view.json', componentType: TYPE_B, view }],
+      [TYPE_A, { sidecar: 'B.view.json', componentType: TYPE_A, props: { x: 'fld_9' }, view }],
+      [TYPE_B, { sidecar: 'A.view.json', componentType: TYPE_B, props: { x: 'fld_9' }, view }],
     ])
-    const warnings = viewWarnings(table, [definition(TYPE_A, '???'), definition(TYPE_B, '???')])
+    const warnings = viewWarnings(table, [definition(TYPE_A, 't'), definition(TYPE_B, 't')])
     expect(warnings.map((warning) => [warning.sidecar, warning.componentType])).toEqual([
       ['A.view.json', TYPE_B],
       ['B.view.json', TYPE_A],
@@ -127,34 +113,26 @@ describe('viewWarnings', () => {
 
   it('sorts the warnings of one sidecar by component type', () => {
     const table = new Map([
-      [TYPE_B, { sidecar: 'A.view.json', componentType: TYPE_B, view }],
-      [TYPE_A, { sidecar: 'A.view.json', componentType: TYPE_A, view }],
+      [TYPE_B, { sidecar: 'A.view.json', componentType: TYPE_B, props: { x: 'fld_9' }, view }],
+      [TYPE_A, { sidecar: 'A.view.json', componentType: TYPE_A, props: { x: 'fld_9' }, view }],
     ])
-    const warnings = viewWarnings(table, [definition(TYPE_A, '???'), definition(TYPE_B, '???')])
+    const warnings = viewWarnings(table, [definition(TYPE_A, 't'), definition(TYPE_B, 't')])
     expect(warnings.map((warning) => warning.componentType)).toEqual([TYPE_A, TYPE_B])
   })
 })
 
 describe('describeWarning', () => {
-  it('gives the line for an empty name', () => {
-    expect(
-      describeWarning({ kind: 'empty-name', sidecar: 'A.view.json', componentType: TYPE_A, fields: ['fld_1'] }),
-    ).toBe(
-      `wishem: the sidecar A.view.json: the label of the field fld_1 of the component type ${TYPE_A} gives an empty name. The view does not get the field.`,
-    )
-  })
-
-  it('gives the line for two labels that give the same name', () => {
+  it('gives the line for a name whose field does not exist', () => {
     expect(
       describeWarning({
-        kind: 'same-name',
+        kind: 'field-not-defined',
         sidecar: 'A.view.json',
         componentType: TYPE_A,
-        name: 'maxHealth',
-        fields: ['fld_0', 'fld_1'],
+        name: 'subtitle',
+        fields: ['fld_9'],
       }),
     ).toBe(
-      `wishem: the sidecar A.view.json: the fields fld_0 and fld_1 of the component type ${TYPE_A} give the same name "maxHealth". The prop has the value of the first field.`,
+      `wishem: the sidecar A.view.json: the prop "subtitle" names the field fld_9, which the component type ${TYPE_A} does not have. The prop has no value.`,
     )
   })
 
