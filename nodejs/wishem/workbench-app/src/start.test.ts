@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { request as httpRequest } from 'node:http'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer, connect, type Server } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -1387,6 +1387,62 @@ describe('the start script of the workbench', () => {
         })),
       })
       expect(JSON.stringify(body)).not.toContain('.test.tsx')
+    })
+
+    const checkQuickRestore = async (views: string, file: string) => {
+      const { page } = await startProduct(['--product-views', views])
+      const get = (path: string, step: string) =>
+        fetch(new URL(path, page), { signal: AbortSignal.timeout(5000) }).catch((error: unknown) => {
+          throw new Error(`fetch stuck at ${step}`, { cause: error })
+        })
+      // A page load reads the list, then the file.
+      const module = async (step: string) => {
+        await get('/@wishem/product-views.json', `${step}: list`)
+        return (await get(`/@fs${file}`, `${step}: file`)).text()
+      }
+      const waitFor = async (text: string) => {
+        const deadline = Date.now() + 10000
+        while (!(await module(`wait for ${text}`)).includes(text)) {
+          if (Date.now() > deadline) {
+            throw new Error(`timeout: the module has no ${text}`)
+          }
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        }
+      }
+      await waitFor('start')
+
+      for (let cycle = 0; cycle < 8; cycle++) {
+        writeFileSync(file, `export default 'edited-${String(cycle)}'\n`)
+        await waitFor(`edited-${String(cycle)}`)
+        writeFileSync(file, `export default 'restored-${String(cycle)}'\n`)
+
+        expect(await module(`read restored-${String(cycle)}`)).toContain(`restored-${String(cycle)}`)
+      }
+    }
+
+    it('serves the restored view file after an edit and a quick restore', { timeout: 60000 }, async () => {
+      const quick = join(folder, 'quick-views')
+      mkdirSync(quick)
+      writeFileSync(join(quick, 'Probe.view.json'), '{}')
+      const file = join(quick, 'Probe.tsx')
+      writeFileSync(file, "export default 'start'\n")
+
+      await checkQuickRestore(quick, file)
+    })
+
+    it('serves the restored view file when the views folder is a symbolic link', { timeout: 60000 }, async () => {
+      // The real folder is inside the workspace, so Vite serves its files by the real path.
+      const real = mkdtempSync(join(import.meta.dirname, '..', 'node_modules', '.linked-views-'))
+      try {
+        writeFileSync(join(real, 'Probe.view.json'), '{}')
+        writeFileSync(join(real, 'Probe.tsx'), "export default 'start'\n")
+        const link = join(folder, 'linked-views')
+        symlinkSync(real, link)
+
+        await checkQuickRestore(link, join(real, 'Probe.tsx'))
+      } finally {
+        rmSync(real, { recursive: true, force: true })
+      }
     })
 
     it('lists no view with no option', { timeout: 30000 }, async () => {
