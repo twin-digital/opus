@@ -291,6 +291,36 @@ const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
   }
 }
 
+const HELD_LINE = 'wishem: the start is held'
+
+/** With `WISHEM_TEST_HOLD_START=1`, holds the start until SIGINT or SIGTERM arrives. Only the tests set it. */
+const holdForTest = async (log: (line: string) => void) => {
+  if (process.env.WISHEM_TEST_HOLD_START !== '1') {
+    return
+  }
+  const arrived = new Promise<void>((resolve) => {
+    const release = () => {
+      resolve()
+    }
+    process.once('SIGTERM', release)
+    process.once('SIGINT', release)
+  })
+  log(HELD_LINE)
+  await arrived
+}
+
+/** Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once. */
+const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T> => {
+  const before = new Set(process.listeners('SIGTERM'))
+  const result = await create()
+  for (const added of process.listeners('SIGTERM')) {
+    if (!before.has(added)) {
+      process.removeListener('SIGTERM', added)
+    }
+  }
+  return result
+}
+
 export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Workbench> => {
   const {
     model = modelFolder,
@@ -379,19 +409,22 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   let server: ViteDevServer | undefined
   let links: { close: () => void } | undefined
   try {
-    server = await createServer({
-      root: packageRoot,
-      logLevel: 'warn',
-      plugins: [productViewsPlugin(productViews)],
-      ...(productViews === undefined ? {} : { resolve: { dedupe: ['react', 'react-dom'] } }),
-      server: {
-        ...(productViews === undefined ? {} : { fs: { allow: [searchForWorkspaceRoot(packageRoot), productViews] } }),
-        host: PAGE_ADDRESS,
-        port,
-        strictPort: true,
-        proxy: { '^/link$': proxy },
-      },
-    })
+    server = await withoutAddedExitHandlers(() =>
+      createServer({
+        root: packageRoot,
+        logLevel: 'warn',
+        plugins: [productViewsPlugin(productViews)],
+        ...(productViews === undefined ? {} : { resolve: { dedupe: ['react', 'react-dom'] } }),
+        server: {
+          ...(productViews === undefined ? {} : { fs: { allow: [searchForWorkspaceRoot(packageRoot), productViews] } }),
+          host: PAGE_ADDRESS,
+          port,
+          strictPort: true,
+          proxy: { '^/link$': proxy },
+        },
+      }),
+    )
+    await holdForTest(log)
     await server.listen()
     links = passProductLinks(server, manager)
   } catch (error) {
@@ -474,6 +507,7 @@ const main = async () => {
       if (stopState.requested) {
         return
       }
+      process.exitCode = 0 // Vite keeps an exit code that is set
       stopState.requested = true
       stopState.run?.()
     }

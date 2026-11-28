@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list]
+// Usage: node e2e-server.ts [--product | --run | --list] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -12,7 +12,13 @@ import { parseArgs } from 'node:util'
 import { modelFolder } from '@thrashplay/wishem-workbench'
 
 const { values } = parseArgs({
-  options: { product: { type: 'boolean' }, run: { type: 'boolean' }, list: { type: 'boolean' } },
+  options: {
+    product: { type: 'boolean' },
+    run: { type: 'boolean' },
+    list: { type: 'boolean' },
+    port: { type: 'string' },
+    'model-copy': { type: 'string' },
+  },
 })
 const withRun = values.run === true
 const withList = values.list === true
@@ -20,14 +26,16 @@ const withProduct = values.product === true || withRun || withList
 
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
-  withList ? 4188
+  values.port !== undefined ? Number(values.port)
+  : withList ? 4188
   : withRun ? 4186
   : withProduct ? 4184
   : 4180
 const root = resolve(import.meta.dirname, '..')
 const copy = resolve(
   root,
-  withList ? '.e2e-list-model'
+  values['model-copy'] !== undefined ? resolve(values['model-copy'])
+  : withList ? '.e2e-list-model'
   : withRun ? '.e2e-run-model'
   : withProduct ? '.e2e-product-model'
   : '.e2e-model',
@@ -59,6 +67,19 @@ if (withRun) {
 const startModule = './start.ts'
 const { startWorkbench } = (await import(startModule)) as typeof import('./start.js')
 
+// The handlers are in place before the start. A signal during the start stops the workbench when the start ends.
+const state: { requested: boolean; run?: () => void } = { requested: false }
+const stop = () => {
+  if (state.requested) {
+    return
+  }
+  process.exitCode = 0 // Vite keeps an exit code that is set
+  state.requested = true
+  state.run?.()
+}
+process.on('SIGINT', stop)
+process.on('SIGTERM', stop)
+
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
@@ -70,13 +91,12 @@ const workbench = await startWorkbench({
   viewTypes: false,
 })
 
-const stop = () => {
+state.run = () => {
   workbench.close().then(
     () => process.exit(0),
     () => process.exit(1),
   )
 }
-// Removes the exit handler of Vite, so that one handler stops both parts.
-process.removeAllListeners('SIGTERM')
-process.once('SIGINT', stop)
-process.once('SIGTERM', stop)
+if (state.requested) {
+  state.run()
+}
