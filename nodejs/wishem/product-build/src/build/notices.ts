@@ -53,6 +53,8 @@ const readNotice = async (folder: string): Promise<Notice | undefined> => {
 export interface NoticeOptions {
   /** The text of `NOTICE.txt`. The default is the notice of a product build. */
   notice?: string
+  /** The text of `THIRD-PARTY-NOTICES.txt` when no third-party package gives an entry. The default fits a product build. */
+  noThirdPartyNote?: string
 }
 
 /**
@@ -83,7 +85,7 @@ export const writeNotices = async (
   )
   const text =
     entries.length === 0 ?
-      'This product holds no third-party package.\n'
+      (options.noThirdPartyNote ?? 'This product holds no third-party package.\n')
     : entries.map((entry) => `${entry.name} ${entry.version}\n\n${entry.license}\n`).join(`\n${'-'.repeat(60)}\n\n`)
   await writeFile(join(out, 'NOTICE.txt'), options.notice ?? PRODUCT_NOTICE)
   await writeFile(join(out, 'THIRD-PARTY-NOTICES.txt'), text)

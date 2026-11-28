@@ -35,7 +35,7 @@ The top folder of the archive is `wishem-workbench-<version>`. npm removes the f
 | `package.json`            | `dependencies` with an exact version for each third-party package, and `bundleDependencies` for the Wishem packages |
 | `bin/wishem.js`, `dist/`  | The launcher                                                                                                        |
 | `NOTICE.txt`              | `All rights reserved.`, the name Wishem, and the sentence about the licences of the other packages                  |
-| `THIRD-PARTY-NOTICES.txt` | No third-party package                                                                                              |
+| `THIRD-PARTY-NOTICES.txt` | A note that the archive holds no third-party package and that npm installs them with their licences                 |
 | `GUIDE.md`                | A copy of `nodejs/wishem/docs/designer-guide.md`                                                                    |
 | `node_modules/<package>/` | Each workspace package that the launcher uses at run time                                                           |
 
@@ -45,7 +45,7 @@ The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/
 
 ## The launcher
 
-`bin/wishem.js` imports `dist/launcher/cli.js`. The launcher checks that Node.js has major version 24. It prints four usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
+`bin/wishem.js` checks that Node.js has major version 24, and prints one line with exit code 1 when it has not. The check runs before the launcher modules load. The bin then imports `dist/launcher/cli.js`. The launcher prints four usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
 
 | Subcommand  | What it does                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------ |
@@ -68,14 +68,14 @@ wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
-`newProject` writes into `<folder>.new-<hex>` and renames it to `<folder>`. A folder that is not empty gives `wishem: <path> exists and is not empty` and exit code 1. An empty folder is replaced.
+`newProject` writes into `<folder>.new-<hex>` and renames it to `<folder>`. A folder that is not empty gives `wishem: <path> exists and is not empty`, and a path that is a file (or below a file) gives `wishem: <path> is not a folder, or a part of its path is a file`. Both end with exit code 1. An empty folder is replaced. After a fault, `newProject` removes the staging folder and the parent folders that it made.
 
-`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productCode` `<project>/product/behaviors.mjs` (when the file exists), `productViews` `<project>/product/views/react`, `viewTypes: false`, `cacheDir` `<project>/.wishem/vite`, and `serveFolders` the folder of the installed workbench and the project. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
+`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productCode` `<project>/product/behaviors.mjs` (when the file exists), `productViews` `<project>/product/views/react`, `viewTypes: false`, `cacheDir` `<project>/.wishem/vite`, and `serveFolders` the folder of the installed workbench and the project. An unknown option or a bad port gives the error line, the four usage lines, and exit code 2. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
 
 ## Tests
 
 - `pnpm test`: the unit tests of the version check, of the refusals of the writer, of `newProject`, of `projectPaths`, and of the options of `wishem workbench`.
-- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the sample product, the stop on `SIGTERM`, and the folder that is not a project. `build.guide.test.ts` builds the sample product of a new project with `wishem build`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view and skips when `docker info` fails. The tests need the network.
+- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the sample product, the stop on `SIGTERM`, and the folder that is not a project. `build.guide.test.ts` builds the sample product of a new project with `wishem build`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view. When `docker info` fails, the test skips with a reason, and it fails when the environment variable `CI` is set. `launcher-bin.guide.test.ts` runs the bin as an old Node.js. `cleanup-on-signal.guide.test.ts` checks that a signal removes the temporary folders and kills the processes of the helpers. The tests need the network.
 
 ## Release steps
 
