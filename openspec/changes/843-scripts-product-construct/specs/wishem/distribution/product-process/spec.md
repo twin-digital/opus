@@ -30,7 +30,7 @@ The hub, the subsystems, the clock, and the scripts of the product construct SHA
 
 ### Requirement: The product process stops cleanly
 
-On `SIGINT` or `SIGTERM` to `run.mjs`, also when the signal arrives during the start, the product process SHALL send `SIGTERM` to the construct process, stop the Godot application that it started, and end with exit code 0 when the construct process ends, with each exit code or signal of the construct process.
+On `SIGINT` or `SIGTERM` to `run.mjs`, also when the signal arrives during the start, the product process SHALL send `SIGTERM` to the construct process, stop the Godot application that it started, and end with exit code 0 when the construct process ends, with each exit code or signal of the construct process. The exception is a construct process that does not end in 5 seconds (see the requirement of the kill): `run.mjs` then ends with exit code 1.
 
 #### Scenario: Ctrl+C
 
@@ -41,6 +41,11 @@ On `SIGINT` or `SIGTERM` to `run.mjs`, also when the signal arrives during the s
 
 - **WHEN** `run.mjs` gets `SIGTERM` before its first line of the link
 - **THEN** `run.mjs` ends with exit code 0, no process of the build stays, and no port listens
+
+#### Scenario: A signal before the listeners of the construct process
+
+- **WHEN** a preload with a top-level `await` holds `construct.mjs` before its listeners, and the process group gets `SIGINT`
+- **THEN** the construct process ends with `SIGINT`, `run.mjs` ends with exit code 0, no process of the build stays, and no port listens
 
 #### Scenario: A signal to run.mjs only
 
@@ -131,7 +136,7 @@ When the construct process ends after the start for a different reason than a st
 
 ### Requirement: The product process ends when the construct process does not start
 
-When the construct process ends before it sends `listening`, `run.mjs` SHALL end with the exit code of the construct process (1 for a signal). When the construct process does not send `listening` before the limit of the start (20 seconds; only a test sets a smaller limit), `run.mjs` SHALL send `SIGKILL` to it, print `wishem: the construct process did not start in <n> seconds`, and end with exit code 1.
+When the construct process ends before it sends `listening` for a different reason than a stop of `run.mjs`, `run.mjs` SHALL end with the exit code of the construct process (1 for a signal). When the construct process does not send `listening` before the limit of the start (20 seconds; only a test sets a smaller limit), `run.mjs` SHALL send `SIGKILL` to it, print `wishem: the construct process did not start in <n> seconds`, and end with exit code 1.
 
 #### Scenario: A construct process that ends at the start
 
