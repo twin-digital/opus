@@ -228,27 +228,27 @@ The script fails when a package has no layer or is in two layers, when a runtime
 node nodejs/wishem/docs/architecture/render.mjs --check
 ```
 
-| Package             | Layer | Responsibility                                                                                                                                                    |
-| ------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hub`               | 1     | The hub, the ports, the record, and the link. It uses no Node.js API.                                                                                             |
-| `core`              | 2     | The model types, the validation, `isEqual`, and the store. It uses no Node.js API.                                                                                |
-| `clock`             | 2     | The `time` subsystem and the clock. It uses no Node.js API.                                                                                                       |
-| `scripts`           | 2     | The contract of a script: the types, the check, the lookups, and `random`. The root entry uses no Node.js API.                                                    |
-| `update`            | 2     | The update subsystem. It runs the native behaviors of a product in each tick.                                                                                     |
-| `host-nodejs`       | 3     | Runs a construct in a Node.js process, serves the link, and writes `state.json`.                                                                                  |
-| `construct-manager` | 3     | The construct list and `productChanges`. The entry `node` holds the construct manager, the launchers, `checkProductCode`, and the product construct process.      |
-| `renderer-react`    | 3     | The React renderer. It draws React views from a port, and it writes the types of the props of the views.                                                          |
-| `renderer-pixi`     | 3     | The PixiJS renderer. It draws PixiJS views from a port.                                                                                                           |
-| `renderer-godot`    | 3     | The Godot renderer: the remote port in GDScript, the Godot application, and the Godot runner.                                                                     |
-| `sample-product`    | 3     | The sample product: a model folder with a color and a count, the count behavior, the table of color cases (`color-cases`), and the React views in `views/react/`. |
-| `command`           | 4     | The `wishem` command. `wishem start` starts a construct for a model folder. `wishem build` writes a product build and its Godot pack.                             |
-| `product-build`     | 4     | The product process, the product page, and the builder of a product build (`wishem build`).                                                                       |
-| `workbench`         | 5     | The base workbench. It holds the first model and a `start` script.                                                                                                |
-| `workbench-app`     | 5     | The browser application of the workbench: the page, the client of the hub, the views, and the `start` script.                                                     |
-| `pixi-page`         | 5     | The PixiJS page that draws a construct through the link, and a `start` script that serves it.                                                                     |
-| `three-renderers`   | 5     | The sample construct process, the React page server, and the React page.                                                                                          |
-| `docs-check`        | 6     | Tests that this document agrees with the packages.                                                                                                                |
-| `workbench-archive` | 6     | The archive writer that writes the workbench archive, and the `wishem` launcher of an installed workbench.                                                        |
+| Package             | Layer | Responsibility                                                                                                                                                                                                           |
+| ------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `hub`               | 1     | The hub, the ports, the record, and the link. It uses no Node.js API.                                                                                                                                                    |
+| `core`              | 2     | The model types, the validation, `isEqual`, and the store. It uses no Node.js API.                                                                                                                                       |
+| `clock`             | 2     | The `time` subsystem and the clock. It uses no Node.js API.                                                                                                                                                              |
+| `scripts`           | 2     | The contract of a script: the types, the check, the lookups, and `random`. The root entry uses no Node.js API. The entry `node` loads the scripts of a folder. The entry `script-types` writes the types of their props. |
+| `update`            | 2     | The update subsystem. It runs the native behaviors of a product in each tick.                                                                                                                                            |
+| `host-nodejs`       | 3     | Runs a construct in a Node.js process, serves the link, and writes `state.json`.                                                                                                                                         |
+| `construct-manager` | 3     | The construct list and `productChanges`. The entry `node` holds the construct manager, the launchers, `checkProductCode`, and the product construct process.                                                             |
+| `renderer-react`    | 3     | The React renderer. It draws React views from a port, and it writes the types of the props of the views.                                                                                                                 |
+| `renderer-pixi`     | 3     | The PixiJS renderer. It draws PixiJS views from a port.                                                                                                                                                                  |
+| `renderer-godot`    | 3     | The Godot renderer: the remote port in GDScript, the Godot application, and the Godot runner.                                                                                                                            |
+| `sample-product`    | 3     | The sample product: a model folder with a color and a count, the count behavior, the table of color cases (`color-cases`), and the React views in `views/react/`.                                                        |
+| `command`           | 4     | The `wishem` command. `wishem start` starts a construct for a model folder. `wishem build` writes a product build and its Godot pack.                                                                                    |
+| `product-build`     | 4     | The product process, the product page, and the builder of a product build (`wishem build`).                                                                                                                              |
+| `workbench`         | 5     | The base workbench. It holds the first model and a `start` script.                                                                                                                                                       |
+| `workbench-app`     | 5     | The browser application of the workbench: the page, the client of the hub, the views, the `start` script, and the `generate` script for the types of the views and of the scripts.                                       |
+| `pixi-page`         | 5     | The PixiJS page that draws a construct through the link, and a `start` script that serves it.                                                                                                                            |
+| `three-renderers`   | 5     | The sample construct process, the React page server, and the React page.                                                                                                                                                 |
+| `docs-check`        | 6     | Tests that this document agrees with the packages.                                                                                                                                                                       |
+| `workbench-archive` | 6     | The archive writer that writes the workbench archive, and the `wishem` launcher of an installed workbench.                                                                                                               |
 
 ## Entity diagram: the model folder
 

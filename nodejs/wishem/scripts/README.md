@@ -1,6 +1,6 @@
 # @thrashplay/wishem-scripts
 
-The contract of a Wishem script. The package holds the types of a script, the check of the scripts of a folder, the lookups of the context of a handler, and `random`. The root entry uses no Node.js API. The command `pnpm build --filter @thrashplay/wishem-scripts` fails when a source file of the root entry uses a Node.js module or global.
+The contract of a Wishem script. The package holds the types of a script, the check of the scripts of a folder, the lookups of the context of a handler, and `random`. The root entry uses no Node.js API. The test `no-node-types.test.ts` fails when a source file of the root entry uses a Node.js module or global.
 
 The package is private. It depends only on `@thrashplay/wishem-core`.
 
@@ -73,6 +73,43 @@ The lookups give disabled entities and disabled components with their flag `enab
 - A code file imports its generated types with a `.js` path (`./Color.script.gen.js`).
 - A value import of a helper file of the folder uses the `.ts` path (`./colors.ts`). The folder then needs `allowImportingTsExtensions` with `noEmit` in a tsconfig of its own.
 - A code file imports no package, except the type of `@thrashplay/wishem-scripts`.
+
+## The loader
+
+The entry `@thrashplay/wishem-scripts/node` loads the scripts of a folder with Node.js.
+
+```ts
+import { loadScripts, readScriptSources } from '@thrashplay/wishem-scripts/node'
+
+const scripts = await loadScripts('./scripts') // checked scripts, in the order of their names
+```
+
+`readScriptSources(folder)` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. `loadScripts(folder)` gives `checkScripts` of the result. Each failure is a `ScriptError`:
+
+- The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
+- A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
+- A sidecar is not valid JSON: `<Name>.script.json: the text is not valid JSON`.
+- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>`.
+
+## The generator of the types
+
+The entry `@thrashplay/wishem-scripts/script-types` writes the types of the props.
+
+```ts
+import { generateScriptTypes, scriptTypesLines } from '@thrashplay/wishem-scripts/script-types'
+
+const result = await generateScriptTypes({ definitions, scripts: '/abs/scripts', command: 'pnpm generate' })
+scriptTypesLines(result).forEach((line) => console.log(line))
+```
+
+`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers`, which is `Script<Props>`. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`.
+
+- A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name is an error, and the generator writes no map for that sidecar.
+- A generated file with no sidecar is removed.
+- A component type with no definition gives a warning, and no file is written.
+- With `check: true`, the generator changes no file and gives the status `not-current` for each file that is not current.
+
+`scriptTypesLines(result)` gives one line for each warning, each error, and each file that is not current.
 
 ## Errors
 

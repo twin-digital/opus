@@ -154,11 +154,12 @@ The script stops with exit code 1 when the model is not correct, when a sidecar 
 
 Commit each generated file. A test of the package fails when a generated file is not current.
 
-| Option    | Default                                            | Meaning                                                                                           |
-| --------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `--check` | off                                                | Change no file. Stop with exit code 1 for a file not current, and for a sidecar with no prop map. |
-| `--model` | the model folder of `@thrashplay/wishem-workbench` | The model folder.                                                                                 |
-| `--views` | `src/views/` of the package                        | The folder of the sidecars. The script writes the files here.                                     |
+| Option      | Default                                            | Meaning                                                                                                               |
+| ----------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `--check`   | off                                                | Change no file. Stop with exit code 1 for a file not current, and for a sidecar with no prop map.                     |
+| `--model`   | the model folder of `@thrashplay/wishem-workbench` | The model folder.                                                                                                     |
+| `--views`   | `src/views/` of the package                        | The folder of the sidecars. The script writes the files here.                                                         |
+| `--scripts` | none                                               | The folder of the scripts. The script writes `<Name>.script.gen.ts` here, and no view type unless `--views` is given. |
 
 For example, to check that the files are current:
 
@@ -166,7 +167,15 @@ For example, to check that the files are current:
 pnpm --filter @thrashplay/wishem-workbench-app generate --check
 ```
 
-A relative `--model` or `--views` path starts from the folder where you run the command.
+A relative `--model`, `--views`, or `--scripts` path starts from the folder where you run the command.
+
+### Write the types of the scripts
+
+```
+pnpm --filter @thrashplay/wishem-workbench-app generate --model <model folder> --scripts <scripts folder>
+```
+
+With `--scripts`, the script runs the generator of `@thrashplay/wishem-scripts/script-types` on the folder. It writes `<Name>.script.gen.ts` for each `<Name>.script.json`, and the prop map of a sidecar that has none. It removes a generated file that has no sidecar. It prints the lines in the form of the lines for the views, and `wishem: the generated files of <n> scripts are current` when no file changes. With `--scripts` and no `--views`, the script writes no view type. With both options, the script handles the views first and the scripts second. A sidecar of a component type that the model does not define gives a warning and no file. With `--check`, the script changes no file and stops with exit code 1 for a file that is not current.
 
 ## Change the title in the page
 

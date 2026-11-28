@@ -4464,6 +4464,9 @@ importers:
       '@thrashplay/wishem-renderer-react':
         specifier: workspace:*
         version: link:../renderer-react
+      '@thrashplay/wishem-scripts':
+        specifier: workspace:*
+        version: link:../scripts
       '@thrashplay/wishem-update':
         specifier: workspace:*
         version: link:../update

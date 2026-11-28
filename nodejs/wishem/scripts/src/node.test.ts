@@ -1,0 +1,149 @@
+// @vitest-environment node
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ScriptError } from './index.js'
+import { loadScripts, readScriptSources } from './node.js'
+
+const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+
+describe('the loader of the scripts of a folder', () => {
+  let folder = ''
+
+  const write = (file: string, text: string) => {
+    writeFileSync(join(folder, file), text)
+  }
+  const sidecar = (name: string, componentType: string, props: Record<string, string> | undefined) => {
+    write(`${name}.script.json`, JSON.stringify(props === undefined ? { componentType } : { componentType, props }))
+  }
+  const script = (name: string, componentType: string, field: string, prop: string, code?: string) => {
+    sidecar(name, componentType, { [prop]: field })
+    write(`${name}.ts`, code ?? `export default { start: () => ({ ${prop}: '${name}' }) }\n`)
+  }
+  const failure = async (action: () => Promise<unknown>) => {
+    const error = await action().then(
+      () => undefined,
+      (caught: unknown) => caught,
+    )
+    expect(error).toBeInstanceOf(ScriptError)
+    return (error as ScriptError).message
+  }
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'wishem-scripts-load-'))
+  })
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true })
+  })
+
+  it('gives the scripts in the order of their names', async () => {
+    script('Count', COUNTER, COUNT_FIELD, 'count')
+    script('Color', COLOR, COLOR_FIELD, 'color')
+    const scripts = await loadScripts(folder)
+    expect(scripts.map(({ name, componentType, props }) => ({ name, componentType, props }))).toEqual([
+      { name: 'Color', componentType: COLOR, props: { color: COLOR_FIELD } },
+      { name: 'Count', componentType: COUNTER, props: { count: COUNT_FIELD } },
+    ])
+    expect(Object.keys(scripts[0].handlers)).toEqual(['start'])
+  })
+
+  it('gives the sources with the module of each code file', async () => {
+    script('Count', COUNTER, COUNT_FIELD, 'count')
+    const sources = await readScriptSources(folder)
+    expect(sources.map(({ name, sidecar: value }) => ({ name, value }))).toEqual([
+      { name: 'Count', value: { componentType: COUNTER, props: { count: COUNT_FIELD } } },
+    ])
+    expect(Object.keys((sources[0].code as { default: object }).default)).toEqual(['start'])
+  })
+
+  it('gives no script for an empty folder', async () => {
+    expect(await loadScripts(folder)).toEqual([])
+  })
+
+  it('fails for a sidecar with no code file', async () => {
+    sidecar('Flicker', COLOR, { color: COLOR_FIELD })
+    expect(await failure(() => loadScripts(folder))).toBe('Flicker.script.json: the script has no code file Flicker.ts')
+  })
+
+  it('gives one script for a folder with a helper file, a generated file, and a test file', async () => {
+    script('Count', COUNTER, COUNT_FIELD, 'count')
+    write('Count.script.gen.ts', 'this is not code\n')
+    write('Count.test.ts', 'throw new Error("a test file loads")\n')
+    write('colors.ts', 'throw new Error("a helper file loads")\n')
+    const scripts = await loadScripts(folder)
+    expect(scripts.map(({ name }) => name)).toEqual(['Count'])
+  })
+
+  it('loads a value of a helper file with a .ts path', async () => {
+    sidecar('Color', COLOR, { color: COLOR_FIELD })
+    write('colors.ts', "export const COLORS: string[] = ['#1d4ed8', '#b91c1c']\n")
+    write('Color.ts', "import { COLORS } from './colors.ts'\nexport default { start: () => ({ color: COLORS[1] }) }\n")
+    const [color] = await loadScripts(folder)
+    const handler = color.handlers.start as () => unknown
+    expect(handler()).toEqual({ color: '#b91c1c' })
+  })
+
+  it('fails for a value of a helper file with a .js path', async () => {
+    sidecar('Color', COLOR, { color: COLOR_FIELD })
+    write('colors.ts', "export const COLORS: string[] = ['#1d4ed8']\n")
+    write('Color.ts', "import { COLORS } from './colors.js'\nexport default { start: () => ({ color: COLORS[0] }) }\n")
+    expect(await failure(() => loadScripts(folder))).toMatch(/^Color\.ts: the code file cannot be loaded: /)
+  })
+
+  it('fails for a code file with an error of syntax', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    write('Count.ts', 'export default {{{\n')
+    expect(await failure(() => loadScripts(folder))).toMatch(/^Count\.ts: the code file cannot be loaded: /)
+  })
+
+  it('gives the code in the text of an error that has a code', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    write(
+      'Count.ts',
+      "throw Object.assign(new Error('Access to this API has been restricted.'), { code: 'ERR_ACCESS_DENIED' })\n",
+    )
+    expect(await failure(() => loadScripts(folder))).toBe(
+      'Count.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted.',
+    )
+  })
+
+  it('fails with the error of the sidecar when it has no prop map', async () => {
+    sidecar('Color', COLOR, undefined)
+    write('Color.ts', 'export default {}\n')
+    expect(await failure(() => loadScripts(folder))).toBe(
+      'Color.script.json: the sidecar has no prop map. Run the generator to write it.',
+    )
+  })
+
+  it('fails with the error of the check for a code file with no default export', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    write('Count.ts', 'export const x = 1\n')
+    expect(await failure(() => loadScripts(folder))).toBe('Count.ts: the default export is not an object of handlers')
+  })
+
+  it('fails for two scripts with one component type', async () => {
+    script('A', COLOR, COLOR_FIELD, 'color')
+    script('B', COLOR, COLOR_FIELD, 'color')
+    expect(await failure(() => loadScripts(folder))).toBe(
+      `A.script.json and B.script.json have the same component type ${COLOR}`,
+    )
+  })
+
+  it('fails for a sidecar that is not JSON', async () => {
+    write('Count.script.json', '{ not json')
+    write('Count.ts', 'export default {}\n')
+    expect(await failure(() => loadScripts(folder))).toBe('Count.script.json: the text is not valid JSON')
+  })
+
+  it('fails with the name of a folder that does not exist', async () => {
+    const missing = join(folder, 'missing')
+    const message = await failure(() => loadScripts(missing))
+    expect(message).toContain(missing)
+    expect(message).toContain('the folder of the scripts cannot be read')
+  })
+})
