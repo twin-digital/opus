@@ -51,7 +51,7 @@ import { createHub } from '@thrashplay/wishem-hub'
 import { createTime, startClock, timeInputs } from '@thrashplay/wishem-clock'
 
 const hub = createHub({ subsystems: [createTime()] })
-const clock = startClock(hub.attach({ id: 'clock', kind: 'input' }))
+startClock(hub.attach({ id: 'clock', kind: 'input' }))
 const controls = hub.attach({ id: 'controls', kind: 'input' })
 hub.start()
 
