@@ -253,6 +253,7 @@ describe('a record that does not apply stops the replay', () => {
     const error = thrown(() => replayed(record))
     expect(error).toBeInstanceOf(HubConfigurationError)
     expect(error).not.toBeInstanceOf(ReplayError)
+    expect((error as Error).message).toContain('position 0')
   })
 
   it('throws a HubConfigurationError for a list of inputs that is not an array', () => {

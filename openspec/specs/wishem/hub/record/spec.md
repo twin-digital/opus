@@ -143,7 +143,7 @@ The hub SHALL NOT move the start of the record while it applies the record that 
 
 ### Requirement: A record that does not apply stops the replay
 
-The hub SHALL NOT be made when a model subsystem refuses an input of the record, or throws while it applies one. The error SHALL hold the sequence number of that input and the problems. The hub SHALL NOT be made when the start of the record has a key that is not a model subsystem or lacks one, or when the sequence numbers of the record have a gap.
+The hub SHALL NOT be made when a model subsystem refuses an input of the record, or throws while it applies one. The error SHALL hold the sequence number of that input and the problems. The hub SHALL NOT be made when the start of the record has a key that is not a model subsystem or lacks one, or when the sequence numbers of the record have a gap, or when an input of the record does not have the form of an input. The error SHALL name the position of that input in the record.
 
 #### Scenario: A changed subsystem refuses an input
 
@@ -154,6 +154,11 @@ The hub SHALL NOT be made when a model subsystem refuses an input of the record,
 
 - **WHEN** the code makes a hub from a record whose inputs have the sequence numbers 1, 2, and 4
 - **THEN** the hub is not made, and the error names the number 4
+
+#### Scenario: An input that has no form of an input
+
+- **WHEN** the code makes a hub from a record whose first input is `null`
+- **THEN** the hub is not made, and the error names the position 0
 
 ### Requirement: A hub can limit the sources of a rewind
 

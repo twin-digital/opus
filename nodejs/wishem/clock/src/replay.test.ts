@@ -53,16 +53,25 @@ const run = (options: Pick<HubOptions, 'checkpointInterval' | 'recordLimit'>, re
   }
   const tick = async () => {
     time += 50
-    const applied = new Promise<void>((resolve) => {
-      const unsubscribe = clockPort.subscribe((event) => {
+    let unsubscribe: () => void = () => undefined
+    let timer: NodeJS.Timeout | undefined
+    const applied = new Promise<void>((resolve, reject) => {
+      unsubscribe = clockPort.subscribe((event) => {
         if (event.type === 'applied' && event.input.type === 'time/advance') {
-          unsubscribe()
           resolve()
         }
       })
+      timer = setTimeout(() => {
+        reject(new Error('The hub did not apply time/advance within 1000 ms.'))
+      }, 1000)
     })
     callback?.()
-    await applied
+    try {
+      await applied
+    } finally {
+      clearTimeout(timer)
+      unsubscribe()
+    }
     keep()
   }
 
