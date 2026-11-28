@@ -33,3 +33,36 @@ When a handler of a script of the build throws, the product process SHALL record
 
 - **WHEN** a build has a script whose handler of `time/advance` throws `Error('boom')`, and the end user runs `node run.mjs`
 - **THEN** the terminal shows `wishem: the script <name> failed at the event time/advance: boom`, the part `time` has `running` `false`, and a client of the link gets `welcome`
+
+### Requirement: The construct process of a product build runs with the permission model
+
+`run.mjs` SHALL start `construct.mjs` with `--permission`, one `--allow-fs-read` for the folder of the build, no other `--allow-*` flag, and an environment with no variable of the shell of the end user. A script that reads a file outside the build, writes a file, starts a child process, or reads an environment variable of the shell SHALL get the error `ERR_ACCESS_DENIED` or no value.
+
+#### Scenario: A script reads a file of the end user
+
+- **WHEN** a build has a script whose handler of `start` reads a file in a temporary folder outside the build, and the end user runs `node run.mjs`
+- **THEN** the terminal shows `wishem: the script <name> failed at the event start:` and a message that holds `ERR_ACCESS_DENIED`
+
+#### Scenario: A script starts a child process
+
+- **WHEN** a build has a script whose handler of `start` calls `spawnSync('node', ['--version'])`, and the end user runs `node run.mjs --godot <path>`
+- **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`, and the Godot application starts
+
+#### Scenario: A script reads a variable of the shell
+
+- **WHEN** the shell has the environment variable `WISHEM_TEST_SECRET`, and a script of the build writes `process.env.WISHEM_TEST_SECRET ?? 'none'` into a text field at `start`
+- **THEN** a client of the link gets the field with `none`
+
+### Requirement: The product process runs the construct in a child process
+
+The product construct, the scripts, the page server, and the link SHALL run in a child process of `run.mjs`, the construct process (`construct.mjs`). `run.mjs` SHALL load no script, and SHALL start the Godot application with `--godot`. `run.mjs` SHALL send each signal that it gets to the construct process, stop the Godot application, and end when the construct process ends.
+
+#### Scenario: Two processes
+
+- **WHEN** the end user runs `node run.mjs` in a build of the sample product
+- **THEN** the hub runs in a child process of `run.mjs`, and `run.mjs` loads no script
+
+#### Scenario: A signal
+
+- **WHEN** the end user presses Ctrl+C while `node run.mjs` runs
+- **THEN** the construct process and `run.mjs` end, and no process of the build stays

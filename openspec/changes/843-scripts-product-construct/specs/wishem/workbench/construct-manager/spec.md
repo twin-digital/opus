@@ -50,8 +50,8 @@ A product construct SHALL have the model subsystems `time`, `update`, and `store
 
 #### Scenario: The code runs in the product construct process
 
-- **WHEN** a script of the product scripts writes the ID of its process to a file when it loads, and an input subsystem starts `play`
-- **THEN** the file holds the ID of the process of `play`, and not the ID of the process of the workbench
+- **WHEN** a script of the product scripts writes `pid <process.pid>` with `console.log` when it loads, and an input subsystem starts `play`
+- **THEN** the terminal shows `wishem: construct play: pid <pid>`, `<pid>` is the ID of the process of `play`, and it is not the ID of the process of the workbench
 
 ### Requirement: A product construct process that ends is a failed construct
 
@@ -139,7 +139,7 @@ Each product construct process SHALL load the scripts of the product scripts fol
 
 ### Requirement: A product construct starts its scripts before the other inputs
 
-A product construct SHALL apply `update/start` after its hub starts and before the first input of the clock, of the construct manager, or of a link. A test option of the product construct SHALL hold the start before `update/start`, so that a test can send an input at that point.
+A product construct SHALL apply `update/start` after its hub starts and before the first input of the clock, of the construct manager, or of a link, except an input that a test sends while the start is held. A test option of the product construct SHALL hold the start before `update/start`, so that a test can send an input at that point.
 
 #### Scenario: The first input
 
@@ -150,3 +150,32 @@ A product construct SHALL apply `update/start` after its hub starts and before t
 
 - **WHEN** a test starts a product construct with the hold option, sends `store/set-field` with a new count while the start is held, and then releases the hold
 - **THEN** the record holds `store/set-field` before `update/start`, no handler ran for `store/set-field`, and the handler of `start` got the new count
+
+### Requirement: Each process that loads product scripts runs with the permission model
+
+`childProcessLauncher` and `checkProductScripts` SHALL start each product construct process and each child process of the check with `--permission`, one `--allow-fs-read` for each folder of the code of the process and one for the folder of the product scripts, no other `--allow-*` flag, and an environment with no variable of the process that starts it. A script that reads a file outside these folders, writes a file, or starts a child process SHALL get the error `ERR_ACCESS_DENIED`.
+
+#### Scenario: A handler reads a file
+
+- **WHEN** a test writes a secret text to a file in a new temporary folder, the handler of `start` of a script reads that file, and an input subsystem starts `play`
+- **THEN** the part `update` of `play` holds a fault whose message holds `ERR_ACCESS_DENIED`, and no field of the store holds the secret text
+
+#### Scenario: A handler starts a child process
+
+- **WHEN** the handler of `start` of a script calls `spawnSync('node', ['--version'])`, and an input subsystem starts `play`
+- **THEN** the part `update` of `play` holds a fault whose message holds `ERR_ACCESS_DENIED`
+
+#### Scenario: A handler reads an inherited secret
+
+- **WHEN** the workbench process has the environment variable `WISHEM_TEST_SECRET`, the handler of `start` of a script writes `process.env.WISHEM_TEST_SECRET ?? 'none'` into a text field, and an input subsystem starts `play`
+- **THEN** the field holds `none`
+
+#### Scenario: A script reads a file when the check loads it
+
+- **WHEN** a script reads the secret file of a test at the top level of its code file, and the check of the product scripts runs
+- **THEN** the result of the check is `ok: false` with the reason `scripts` and a message that names the code file and holds `ERR_ACCESS_DENIED`
+
+#### Scenario: The flags of a product construct process
+
+- **WHEN** the construct manager starts `play`
+- **THEN** `process.execArgv` of the process of `play` holds `--permission` and only `--allow-fs-read` flags, and `process.permission.has('child')` is `false` in that process

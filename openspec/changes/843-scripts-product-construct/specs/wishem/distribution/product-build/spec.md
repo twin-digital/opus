@@ -16,12 +16,12 @@ The command `wishem build --product <folder> --out <folder>` SHALL read and chec
 
 ### Requirement: The product build holds the parts of a product
 
-The product build SHALL hold `run.mjs` (the product process, with the hub, the subsystems, the clock, and the scripts of the product), `model/` (a copy of the model folder of the product), `product.json` (the name and the step of the clock), `README.txt` (how to run it), `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. With `--product-views`, it SHALL hold `page/`. With `--godot-views`, it SHALL hold `godot/product.pck`.
+The product build SHALL hold `run.mjs` (the product process), `construct.mjs` (the construct process, with the hub, the subsystems, the clock, and the scripts), `model/` (a copy of the model folder of the product), `product.json` (the name and the step of the clock), `README.txt` (how to run it), `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. With `--product-views`, it SHALL hold `page/`. With `--godot-views`, it SHALL hold `godot/product.pck`.
 
 #### Scenario: A build with a page
 
 - **WHEN** the designer builds the sample product with `--product-views`
-- **THEN** the build holds `run.mjs`, `model/definitions/`, `model/state.json`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and `page/index.html`, and it holds no `godot/` folder
+- **THEN** the build holds `run.mjs`, `construct.mjs`, `model/definitions/`, `model/state.json`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and `page/index.html`, and it holds no `godot/` folder
 
 #### Scenario: The name and the step
 
@@ -36,7 +36,7 @@ The product build SHALL hold `run.mjs` (the product process, with the hub, the s
 #### Scenario: The scripts are in run.mjs
 
 - **WHEN** the designer builds the sample product with `--product-scripts`, and a person removes the folder `scripts/` of the sample product after the build
-- **THEN** `node run.mjs` of the build runs the scripts `Color` and `Count`, and the build holds no `scripts/` folder
+- **THEN** `node run.mjs` of the build runs the scripts `Color` and `Count`, the build holds no `scripts/` folder, and `run.mjs` holds no code of a script
 
 ### Requirement: The product build holds nothing of the workbench
 
@@ -54,7 +54,7 @@ The command SHALL refuse a build in which a bundle holds a module of the workben
 
 ### Requirement: The command does not build a product that is not correct
 
-The command SHALL check the model, the product scripts, and the views before it writes a file. When a check fails, it SHALL print the reason, write no file, and end with exit code 1. A usage error SHALL end with exit code 2.
+The command SHALL check the model, the product scripts, and the views before it writes a file. It SHALL check the product scripts with the loader of the workbench (`checkProductScripts`), so that a script that the bundle accepts and Node.js cannot load is an error of the build. When a check fails, it SHALL print the reason, write no file, and end with exit code 1. A usage error SHALL end with exit code 2.
 
 #### Scenario: A model that is not correct
 
@@ -65,6 +65,11 @@ The command SHALL check the model, the product scripts, and the views before it 
 
 - **WHEN** `--product-scripts` names a folder in which a sidecar has no code file
 - **THEN** the command prints `wishem: the product scripts are not correct: <reason>`, writes no file, and ends with exit code 1
+
+#### Scenario: A script that Node.js cannot strip
+
+- **WHEN** `--product-scripts` names a folder in which `Count.ts` declares an `enum`
+- **THEN** the command prints `wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded:` and the reason of Node.js, writes no file, and ends with exit code 1
 
 #### Scenario: A views folder with no view
 

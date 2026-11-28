@@ -17,7 +17,7 @@ The package `@thrashplay/wishem-update` SHALL make two model subsystems from one
 #### Scenario: A store with a different ID
 
 - **WHEN** the update wraps a store with the ID `product`
-- **THEN** the wrapped store has the ID `product`, the update subsystem has the ID `update`, and the input types of the wrapped store are the input types of that store, `time/advance`, and `update/start`
+- **THEN** the wrapped store has the ID `product`, the update subsystem has the ID `update`, and the input types of each of the two are the input types of that store, `time/advance`, `time/set-running`, and `update/start`
 
 ### Requirement: A tick that changes nothing keeps the part
 
@@ -90,6 +90,15 @@ The state after the handlers SHALL depend only on the first state and the inputs
 **Migration**: Give `createUpdate` the result of `loadScripts` or `checkScripts`.
 
 ## ADDED Requirements
+
+### Requirement: The two subsystems of the update declare the same input types
+
+The update subsystem and the wrapped store SHALL declare the same input types: each input type of the store, `time/advance`, `time/set-running`, and `update/start`. For each input, the update subsystem SHALL set `writes` to the writes of the handlers of that input, or to an empty list.
+
+#### Scenario: The writes of a tick are applied one time
+
+- **WHEN** the handler of `time/advance` of `Count` adds 1 to `count` from `0` in a tick, and then an input `store/set-field` changes a field of a different component
+- **THEN** the count is `1`, `writes` of the part `update` is empty, and the store did not apply the write of the tick a second time
 
 ### Requirement: The handlers run in the model order
 
@@ -217,22 +226,31 @@ When an input other than `time/advance` changes a field of a started, enabled co
 
 ### Requirement: The part update holds the state of the scripts
 
-The part `update` SHALL hold `begun` (true after `update/start`), `started` (the IDs of the components in the model that got `start`, in the model order), `fault` (the fault, or `null`), and `writes` (the store inputs of the handlers of the last input). The update subsystem SHALL come after `time` and before the wrapped store.
+The part `update` SHALL hold `begun` (true after `update/start`), `started` (the IDs of the components in the model that got `start`, in the model order), `fault` (the fault, or `null`), `missed` (the state of a held fault, or `null`), and `writes` (the store inputs of the handlers of the last input). `started` SHALL hold each live component that got `start`, also a component of a type with no script. The update subsystem SHALL come after `time` and before the wrapped store.
 
 #### Scenario: The first part
 
 - **WHEN** a hub has the update and has applied no input
-- **THEN** the part `update` is `{ "begun": false, "started": [], "fault": null, "writes": [] }`
+- **THEN** the part `update` is `{ "begun": false, "started": [], "fault": null, "missed": null, "writes": [] }`
 
 #### Scenario: After the start
 
-- **WHEN** the model has the enabled components `a` and `b` and the disabled component `c`, and the hub applies `update/start`
+- **WHEN** the model has the enabled components `a` and `b` and the disabled component `c`, the type of `b` has no script, and the hub applies `update/start`
 - **THEN** the part `update` has `begun` `true` and `started` `["a", "b"]`
 
 #### Scenario: A removed entity
 
 - **WHEN** the component `a` got `start`, and an input removes its entity
 - **THEN** `started` does not hold `a`
+
+### Requirement: Each write names its script
+
+Each item of `writes` SHALL hold `script`, the name of the script of the handler that made the write.
+
+#### Scenario: The script of a write
+
+- **WHEN** the handler of `time/advance` of the script `Color` writes a new color in a tick
+- **THEN** the item of `writes` has the type `set-field`, the payload of the write, and `script` `Color`
 
 ### Requirement: A fault of a handler is recorded and the input keeps no write of a handler
 
@@ -253,9 +271,23 @@ When a handler throws, or returns a value that the store refuses or that is not 
 - **WHEN** the handler of `changed` of `Color` throws, and an input `store/set-field` changes the color
 - **THEN** the store holds the new color, and `fault` names the event `changed`
 
+### Requirement: A fault keeps the state of the held events
+
+At a fault, `missed` SHALL hold `live`, the IDs of the started components that were live before the input, in the model order, and `changed`, the names of the mapped props that the input of the store changed for each component of `live`. For a fault in the input of a clear, `live` and `changed` SHALL be those of the `missed` before that input.
+
+#### Scenario: A fault of a change of the panel
+
+- **WHEN** the components `a` and `b` got `start` and are live, and the handler of `changed` of `b` throws in an input `store/set-field` that changes the color of `b`
+- **THEN** `live` of `missed` is `["a", "b"]`, and `changed` of `missed` holds `color` for `b`
+
+#### Scenario: A fault at the clear
+
+- **WHEN** `missed` holds the component `b` with `color` in `changed`, and a handler fails in the input that clears the fault
+- **THEN** the new `missed` still holds `b` with `color` in `changed`
+
 ### Requirement: A held fault stops the handlers until the time runs again
 
-While the part `update` holds a fault, the update subsystem SHALL run no handler, the wrapped store SHALL apply each input of the store, and the update subsystem SHALL refuse `time/advance`. `time/set-running` with `running` `true` SHALL set `fault` to `null`.
+While the part `update` holds a fault, the update subsystem SHALL run no handler, the wrapped store SHALL apply each input of the store, and the update subsystem SHALL refuse `time/advance`. For each input of the store while the fault is held, the update subsystem SHALL add to `changed` of `missed` the names of the mapped props that the input changed for each component of `live`. `time/set-running` with `running` `true` SHALL set `fault` and `missed` to `null`.
 
 #### Scenario: A tick while a fault is held
 
@@ -265,16 +297,45 @@ While the part `update` holds a fault, the update subsystem SHALL run no handler
 #### Scenario: A change of the panel while a fault is held
 
 - **WHEN** the part `update` holds a fault, and an input `store/set-field` changes a color
-- **THEN** the store holds the new color, and no handler runs
+- **THEN** the store holds the new color, no handler runs, and `changed` of `missed` holds `color` for that component
 
 #### Scenario: Resume clears the fault
 
 - **WHEN** the part `update` holds a fault, and an input `time/set-running` sets `running` to `true`
-- **THEN** `fault` is `null`, and the next tick runs the handlers
+- **THEN** `fault` and `missed` are `null`, and the next tick runs the handlers
+
+### Requirement: The clear of a fault sends the events that the fault held back
+
+In the input that clears a fault, the update subsystem SHALL send the events of the rule of the events, with the components of `live` of `missed` as the components that were live before the input, and the prop names of `changed` of `missed` as the changed props. Each component SHALL get at most one event, in the model order. When `begun` is `false`, the clear SHALL send no event. The writes of these handlers SHALL apply in the input of the clear.
+
+#### Scenario: A component disabled while a fault is held
+
+- **WHEN** a `Color` component got `start`, a fault of a different component is held, an input `store/set-component-enabled` sets the `enabled` of the `Color` component to `false`, and then an input `time/set-running` sets `running` to `true`
+- **THEN** the handler of `disable` of `Color` runs for it in the input of the clear, and the write of that handler changes the store
+
+#### Scenario: A component enabled while a fault is held
+
+- **WHEN** a started `Counter` component was disabled before the fault, an input enables it while the fault is held, and then the fault clears
+- **THEN** the handler of `enable` runs for it in the input of the clear, and the handler of `start` does not run
+
+#### Scenario: A field changed while a fault is held
+
+- **WHEN** a started `Color` component has the color `#1d4ed8` at the fault, an input `store/set-field` changes it to `#000000` while the fault is held, and then the fault clears
+- **THEN** the handler of `changed` runs for it in the input of the clear with the event `{ type: 'changed', props: ['color'] }`, and the props hold `#000000`
+
+#### Scenario: A component disabled and enabled again while a fault is held
+
+- **WHEN** a started component is live at the fault, an input disables it and a second input enables it while the fault is held, and then the fault clears
+- **THEN** neither the handler of `disable` nor the handler of `enable` runs for it
+
+#### Scenario: A component added while a fault is held
+
+- **WHEN** an input `store/add-entity` adds an entity with an enabled `Counter` component while a fault is held, and then the fault clears
+- **THEN** the handler of `start` runs for that component in the input of the clear
 
 ### Requirement: The scripts port starts the scripts and pauses at a fault
 
-`attachScripts(hub)` SHALL attach the input subsystem `scripts` and send `update/start` before each other input of the process after the start of the hub. When the part `update` gets a fault with a new sequence number while `running` of the part `time` is `true`, it SHALL send `time/set-running` with `running` `false`. When a fault clears and `begun` is `false`, it SHALL send `update/start` again.
+`attachScripts(hub)` SHALL attach the input subsystem `scripts` and send `update/start` before each other input of the process after the start of the hub. After each applied event or rewind with a fault in the part `update` and `running` `true` in the part `time`, it SHALL send `time/set-running` with `running` `false`. When a fault clears and `begun` is `false`, it SHALL send `update/start` again. `onFault` SHALL call its listeners one time for each fault with a new sequence number.
 
 #### Scenario: The start
 
@@ -290,3 +351,8 @@ While the part `update` holds a fault, the update subsystem SHALL run no handler
 
 - **WHEN** the clock sends five ticks in one call, and the handler throws at the first of them
 - **THEN** the record holds one tick and one `time/set-running`, and the hub refuses the other four ticks
+
+#### Scenario: A rewind to a held fault
+
+- **WHEN** a fault came at the third tick of a running construct, and `hub/rewind` returns to the sequence number of that tick, at which the part `update` holds the fault and the part `time` has `running` `true`
+- **THEN** the port sends `time/set-running` with `running` `false`, and the listeners of `onFault` get no call

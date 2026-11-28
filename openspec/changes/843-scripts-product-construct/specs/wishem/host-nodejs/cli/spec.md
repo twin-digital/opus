@@ -48,8 +48,8 @@ The option `--product-scripts <folder>` of `wishem start` SHALL name the folder 
 
 #### Scenario: The command process does not load a script
 
-- **WHEN** the command runs with `--product-scripts` and a script that writes the ID of its process to a file when it loads, and a client starts `play`
-- **THEN** after the line of the link, the file holds one process ID that is not the ID of the command process, and after the start of `play`, the last line of the file is the process ID of `play`
+- **WHEN** the command runs with `--product-scripts` and a script that writes `pid <process.pid>` with `console.log` when it loads, and a client starts `play`
+- **THEN** before the line of the link, the terminal shows `wishem: check: pid <pid>` with a `<pid>` that is not the ID of the command process, and after the start of `play`, the terminal shows `wishem: construct play: pid <pid>` with the process ID of `play`
 
 #### Scenario: A new version of a script after a stop and a start
 
@@ -63,7 +63,7 @@ The option `--product-scripts <folder>` of `wishem start` SHALL name the folder 
 
 ### Requirement: The command does not start with product scripts that cannot be used
 
-When the product scripts cannot be used, the command SHALL print the reason, SHALL start no server, and SHALL stop with a non-zero exit code. The check SHALL run in a child process, and it SHALL fail when it gives no answer in 5 seconds.
+When the product scripts cannot be used, the command SHALL print the reason, SHALL start no server, and SHALL stop with a non-zero exit code. The check SHALL run in a child process, and it SHALL fail when it gives no answer in 5 seconds. The command SHALL print each line that the child process of the check writes, after the text `wishem: check: `.
 
 #### Scenario: No product folder
 

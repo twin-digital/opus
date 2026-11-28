@@ -64,12 +64,12 @@ The option `--product-scripts <folder>` SHALL name the folder of the scripts of 
 
 ### Requirement: The start script checks the product scripts in a child process
 
-The `start` script SHALL load and check the scripts of `--product-scripts` in a child process before the construct of the workbench starts. The process of the script SHALL NOT load a script. A check that gives no answer in 5 seconds SHALL fail, and its child process SHALL end.
+The `start` script SHALL load and check the scripts of `--product-scripts` in a child process before the construct of the workbench starts. The process of the script SHALL NOT load a script. The script SHALL print each line that the child process writes to its standard output or its standard error, after the text `wishem: check: `. A check that gives no answer in 5 seconds SHALL fail, and its child process SHALL end.
 
 #### Scenario: The script does not load a script
 
-- **WHEN** a person runs the script with `--product-scripts` and a folder with a script that writes the ID of its process to a file when it loads
-- **THEN** after the line `wishem: workbench at <address>`, the file holds one process ID, that ID is not the ID of the process of the script, and that process ended
+- **WHEN** a person runs the script with `--product-scripts` and a folder with a script that writes `pid <process.pid>` with `console.log` when it loads
+- **THEN** before the line `wishem: workbench at <address>`, the terminal shows one line `wishem: check: pid <pid>`, `<pid>` is not the ID of the process of the script, and the process `<pid>` ended
 
 #### Scenario: A script that does not end at the check
 

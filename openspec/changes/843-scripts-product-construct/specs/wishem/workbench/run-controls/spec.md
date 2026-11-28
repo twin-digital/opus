@@ -2,7 +2,7 @@
 
 ### Requirement: Step sends one tick of the step length
 
-While `play` is paused, the button `Step` SHALL send `constructs/send` with `play` and `time/advance` whose length is the `stepMs` of the part `time` of `play`, or 50 when the part has no `stepMs`. While `play` runs or has no part `time` on the stage link, `Step` SHALL be disabled.
+While `play` is paused, the button `Step` SHALL send `constructs/send` with `play` and `time/advance` whose length is the `stepMs` of the part `time` of `play`, or 50 when the part has no `stepMs`. While `play` runs, has no part `time` on the stage link, or has a part `update` that holds a fault, `Step` SHALL be disabled.
 
 #### Scenario: A step
 
@@ -13,6 +13,11 @@ While `play` is paused, the button `Step` SHALL send `constructs/send` with `pla
 
 - **WHEN** `play` runs with the time state `running`
 - **THEN** the button `Step` is disabled
+
+#### Scenario: Step while a fault is held
+
+- **WHEN** `play` is paused, and the part `update` of the stage link holds a fault
+- **THEN** the button `Step` is disabled, the controls show only the line of the fault, and the button `Resume` is enabled
 
 ### Requirement: The controls show the state of the product construct
 

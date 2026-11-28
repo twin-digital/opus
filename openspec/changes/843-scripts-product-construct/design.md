@@ -14,6 +14,8 @@ These are the facts of `main` (commit `6f845537`) that shape the design.
 - The clock submits up to five ticks in one call and ignores each result.
 - `renderer-react/src/field-names.ts` holds the label rule of the prop names (`fieldName`, `propNames`, `newPropMap`, `mappedProps`), and `sidecar.ts` the parse of a view sidecar. Decision 3 of #842 put `newPropMap` in the root entry of `renderer-react` "so that #843 can use it for the sidecar of a script". `renderer-pixi` has its own copy of the parse.
 - `generateViewTypes` (`renderer-react/view-types`) writes `<Name>.view.gen.ts` and the prop map of a new sidecar. The `generate` script of `workbench-app` runs it with `--model`, `--views`, and `--check`.
+- Each product construct process and the child process of `checkProductCode` are forked with `execArgv: []` and the full environment of the workbench process (`launchers.ts`). The product process `run.mjs` reads `model/` and `page/` of the build, serves the page and the link on one port, and spawns the Godot application with `--godot` (`product-build/src/run/`). No process limits what product code can reach.
+- The machine runs Node.js 24.16. Its permission model (`--permission`) is stable (Stability 2) since v22.13.0 and v23.5.0. With `--permission`, Node.js denies file reads and writes, child processes, worker threads, native addons, WASI, and the inspector, unless an `--allow-*` flag grants them. `--allow-fs-read` and `--allow-fs-write` are a part of the stable model. `--allow-child-process`, `--allow-worker`, `--allow-addons`, and `--allow-wasi` are Stability 1.1 (active development), and `--allow-inspector` is Stability 1.0. Node.js 24 has no flag for the network, and `process.permission.drop` does not exist in 24.16. `NODE_OPTIONS` can hold `--permission` and each `--allow-*` flag. The documentation of the model says that it "does not provide security guarantees in the presence of malicious code", that symbolic links are followed outside the granted paths, that open file descriptors bypass it, and that `process._debugProcess()` can make a different Node.js process of the same user open its inspector.
 - The run controls (`RunTool.tsx`) open the stage link of `play` with `useStageLink` and read its part `time`. The product panel (`ProductTool.tsx`) reads the part `product` of the workbench link. The page has no reader of a part of `play` other than the part `time` and the part `store`.
 
 ## Goals / Non-Goals
@@ -69,7 +71,7 @@ These requirements of `main` are also modified or removed by #841. The change th
 The scripts need state that is not a part of the model: which components got `start`, and the fault. The handlers also write the store. Four ways were considered.
 
 1. **The state in the part of the store.** The model gets a section of run-time data. Rejected: each renderer, the validation, and the storage subsystem then see data that is not a part of the model, and a hand edit of `state.json` could hold it.
-2. **The update subsystem has a part of its own, and the store applies its writes (selected).** `createUpdate` gives two model subsystems, in this order after `time`: the update subsystem (ID `update`) and the wrapped store (the ID of the store). For each input, the update subsystem reads the new part `time` and the current part of the store, applies the input of the store to a copy, runs the handlers, and writes its part: `begun`, `started`, `fault`, and `writes` (the store inputs of the handlers). The wrapped store applies the input of the store, and then the `writes` of the new part `update`, which an earlier subsystem wrote. Each value goes through the joined state, so the hub sees it (rule R20).
+2. **The update subsystem has a part of its own, and the store applies its writes (selected).** `createUpdate` gives two model subsystems, in this order after `time`: the update subsystem (ID `update`) and the wrapped store (the ID of the store). For each input, the update subsystem reads the new part `time` and the current part of the store, applies the input of the store to a copy, runs the handlers, and writes its part: `begun`, `started`, `fault`, `missed` (the state of a held fault), and `writes` (the store inputs of the handlers). The wrapped store applies the input of the store, and then the `writes` of the new part `update`, which an earlier subsystem wrote. Each value goes through the joined state, so the hub sees it (rule R20).
 3. **The update subsystem refuses the input of a fault and calls a listener, which sends the fault as an input.** Rejected: a listener from a model subsystem to an input subsystem is a direct request between two subsystems for a control such as a pause (rule R20, "Rejected: a direct request").
 4. **A model subsystem `scripts` after the wrapped store, which derives `started` from the new model.** Rejected: it cannot know that a handler failed, so the fault needs approach 3.
 
@@ -127,6 +129,8 @@ A value of a reference field is the ID of the entity (`string`), and a reference
 
 The update subsystem turns each changed prop of a result into `set-field` (a value) or `clear-field` (`undefined`) with the ID of the component (#841 D4). It applies each one to its copy of the model with `store.apply`, so the next handler sees it and the store checks it, and it puts the list in `writes` of its part. The wrapped store applies the input of the store, and then each item of `writes`, with `store.apply`. The writes are not separate inputs in the record: the record holds the input of the event, and a replay of that input runs the handlers again.
 
+Each item of `writes` holds `script`, the name of the script of the handler that made it. The record gives the source of the input of the event (`clock`, `construct-manager`), and the part `update` after that input gives the script of each write. The storage subsystem of the workbench construct (#845) reads `writes` of the applied event to give the script as the source of a change of the authored state (**Agreed**, #839: "The source of such a change is the script").
+
 - Alternative: each write as an input in the record. Rejected: one tick then gives many records, a write could come between two ticks, and a replay must then skip the handlers.
 - Alternative: the part `update` holds the new model, and the wrapped store takes it. Rejected: two copies of the model in the joined state and on each link.
 
@@ -144,6 +148,10 @@ For one input, the update subsystem compares the model before and after the inpu
 
 The events run after the input of the store, in the model order of the model after the input. A handler of `disable` gets the props, and its writes apply. A component that leaves the model gets no event. After the input, `started` holds each component that is in the model and was in `started`, and each component that got `start`. `update/start` sets `begun` and sends `start` to each live component. Before `update/start`, no handler runs.
 
+The input that clears a held fault (D10) uses the same rule, with one difference: "before" is `missed.live`, the components that were live for the scripts when the fault came, and the changed props are `missed.changed`, the names that the inputs of the store changed while the fault was held. Thus each `disable`, `enable`, `start`, and `changed` that the fault held back comes in the input of the clear, at most one for each component, in the model order. A component that was disabled and enabled again while the fault was held gets neither event: it got no event of the time in between, so for the script it did not stop getting events. The **Agreed** rule "`disable` is sent immediately before the component stops getting events" holds: a component that is not live at the clear gets `disable` in the input of the clear, and no event after it.
+
+- Alternative: keep each held event in a queue, and send the queue at the clear. Rejected: one component can then get `disable` and then `enable` in one input, and the rule of D7 gives at most one event for each component.
+- Alternative: drop the events of a held fault, and recover with Stop and Run. Rejected: it changes the **Agreed** rule of `disable`, and Resume continues the construct (**Agreed**, "Errors").
 - Alternative: `enable` for a component that is enabled the first time. Rejected: the **Agreed** text says that `start` comes "the first time that the component is live and enabled".
 - Alternative: `disable` for a removed component. Rejected: a removed component has no props in the model after the input, and #713 adds the removal of a component.
 - Alternative: `changed` for each field, also an unmapped one. Rejected: a handler cannot see an unmapped field.
@@ -164,11 +172,11 @@ The input subsystem `scripts` (`attachScripts(hub)`) submits `update/start` afte
 
 ### D10. A fault is recorded in the part update, and the scripts port pauses the time
 
-When a handler throws, returns a value that is not correct, or makes the store refuse a write, the update subsystem stops the handlers of that input. Its new part has `fault` (the script, the event, the entity, the component, the message, and `seq`), `writes: []`, and the `begun` and `started` from before the input. The hub accepts the input: the input of the store applies, and no write of a handler of that input applies. For a tick, the part `time` has one more tick.
+When a handler throws, returns a value that is not correct, or makes the store refuse a write, the update subsystem stops the handlers of that input. Its new part has `fault` (the script, the event, the entity, the component, the message, and `seq`), `missed` (`live`: the started components that were live before the input; `changed`: the mapped props that the input of the store changed for them), `writes: []`, and the `begun` and `started` from before the input. For a fault in the input of a clear, `missed` keeps the `live` and `changed` of the earlier `missed`, so no held event is lost. The hub accepts the input: the input of the store applies, and no write of a handler of that input applies. For a tick, the part `time` has one more tick.
 
-The input subsystem `scripts` reads each applied event. When the part `update` has a fault with a `seq` that it did not see, and `running` of the part `time` is `true`, it submits `time/set-running` with `running: false`. The pause is an input, so the record holds it (rule R20).
+The input subsystem `scripts` reads each applied event and the state after each rewind. When the part `update` holds a fault and `running` of the part `time` is `true`, it submits `time/set-running` with `running: false`. The pause is an input, so the record holds it (rule R20). This rule also pauses after a rewind to a held fault with `running` `true`. It cannot loop: the pause sets `running` to `false`, and Resume clears the fault in the same input that sets `running` to `true`. `onFault` calls its listeners one time for each fault with a `seq` that the port did not see, so a rewind prints no fault line again.
 
-While the part `update` holds a fault, the update subsystem runs no handler, the wrapped store applies each input of the store, and the update subsystem refuses `time/advance` with `A fault of the script <name> holds the construct.`. Thus the other ticks of one call of the clock are refused, and the record holds one fault and one pause. `time/set-running` with `running: true` clears the fault. When `begun` is `false` after the fault clears (a fault of `update/start`), the input subsystem sends `update/start` again. A component that became live while the fault was held gets `start` at the next input (D7).
+While the part `update` holds a fault, the update subsystem runs no handler, the wrapped store applies each input of the store, the update subsystem adds the changed mapped props of each input of the store to `missed.changed`, and the update subsystem refuses `time/advance` with `A fault of the script <name> holds the construct.`. Thus the other ticks of one call of the clock are refused, and the record holds one fault and one pause. `time/set-running` with `running: true` clears the fault and `missed`, and in that input sends the events that the fault held back (D7). When `begun` is `false` after the fault clears (a fault of `update/start`), the clear sends no event, and the input subsystem sends `update/start` again.
 
 The product construct process and the product process print one line for each new fault: `the script <name> failed at the event <event>: <message>`. The construct manager prints it after `wishem: construct <id>: `.
 
@@ -184,13 +192,13 @@ The product construct process and the product process print one line for each ne
 
 ### D12. `--product-scripts` replaces `--product-code`
 
-The option names a folder, in the form of `--product-views`. `checkProductScripts(folder)` of `construct-manager/node` loads the folder with `loadScripts` in a short child process, with the limit of 5 seconds of `checkProductCode`. Its result is `{ ok: true, count }` or `{ ok: false, reason: 'load' | 'scripts', message }`. `load` is a check that did not end or a child that failed; `scripts` is an error of `loadScripts`. `childProcessLauncher({ productScripts })` gives the absolute path to each product construct process. `wishem build` bundles the scripts with the module `virtual:wishem-product-scripts`, which imports each code file and each sidecar of the folder, and `src/run/main.ts` checks them with `checkScripts`.
+The option names a folder, in the form of `--product-views`. `checkProductScripts(folder, { onLine })` of `construct-manager/node` loads the folder with `loadScripts` in a short child process, with the limit of 5 seconds of `checkProductCode`, and gives each output line of the child to `onLine`. The `start` script and `wishem start` print these lines after `wishem: check: `, so a designer sees the output of a script that loads, and a test can see the process ID of the check. The child process runs with the permission model (D18). Its result is `{ ok: true, count }` or `{ ok: false, reason: 'load' | 'scripts', message }`. `load` is a check that did not end or a child that failed; `scripts` is an error of `loadScripts`. `childProcessLauncher({ productScripts })` gives the absolute path to each product construct process. `wishem build` first checks the folder with `checkProductScripts`, so a script that Vite accepts and Node.js cannot strip (for example an `enum`) is an error of the build, as it is in the workbench. Then it bundles the scripts with the module `virtual:wishem-product-scripts`, which imports each code file and each sidecar of the folder, into `construct.mjs` (D19), and `src/run/construct.ts` checks them with `checkScripts`.
 
 - Alternative: keep `--product-code` for a module that exports `scripts`. Rejected: see Approaches.
 
 ### D13. A script runs in Node.js with the type stripping of Node.js
 
-A product construct process imports `<Name>.ts` with the type stripping of Node.js 24 (the `start` scripts of the repository already run this way). A script uses only TypeScript syntax that Node.js can strip, and imports types with `import type`. A script imports its generated types with a `.js` path (`./Color.script.gen.js`), which the stripping removes and the type check resolves. The README of `scripts` says this, and the loader gives the error of Node.js with the name of the file.
+A product construct process imports `<Name>.ts` with the type stripping of Node.js 24 (the `start` scripts of the repository already run this way). A script uses only TypeScript syntax that Node.js can strip, and imports types with `import type`. A script imports its generated types with a `.js` path (`./Color.script.gen.js`), which the stripping removes and the type check resolves. Type stripping does not map a `.js` path to a `.ts` file, so a value import of a helper file of the folder uses the `.ts` path (`import { COLORS } from './colors.ts'`). The type check of a folder of scripts sets `allowImportingTsExtensions` (with `noEmit`). For the sample product, Task 5 sets it for the folder `scripts/` through the Wishem entry of `sample-product` in `.repo-kit.yml`. A script imports no package other than the type of `@thrashplay/wishem-scripts`: a value import of a package does not resolve from a scripts folder outside the repository, and the read paths of D18 do not hold it. The README of `scripts` says this, and the loader gives the error of Node.js with the name of the file. `wishem build` uses the same loader for its check (D12), so a script that builds also loads.
 
 - Alternative: a bundle of each script with Vite or esbuild in the product construct process. Rejected: a new dependency of the process, and the error of a script would name a bundle.
 
@@ -207,6 +215,7 @@ A product construct process imports `<Name>.ts` with the type stripping of Node.
   "begun": true,
   "started": ["c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73", "c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94"],
   "fault": null,
+  "missed": null,
   "writes": [
     {
       "type": "set-field",
@@ -214,13 +223,14 @@ A product construct process imports `<Name>.ts` with the type stripping of Node.
         "component": "c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94",
         "field": "fld_694d6cb2-97e8-444e-961e-aa76744837fb",
         "value": "#b91c1c"
-      }
+      },
+      "script": "Color"
     }
   ]
 }
 ```
 
-`started` is in the model order. The ID of the subsystem is `update` (`UPDATE_ID`). It is in the joined state of each product construct, so a client of the link gets it in `welcome`. The update subsystem holds the state of the scripts and runs the rules. The wrapped store runs no rule, so rule R22 (one update subsystem) holds.
+`started` is in the model order. It holds each live component that got `start`, also a component of a type with no script, so that a script that #844 adds later does not send `start` again to a started component. The update subsystem and the wrapped store declare the same input types: each input type of the store, `time/advance`, `time/set-running`, and `update/start`. For each input, the update subsystem sets `writes` to the writes of that input or to an empty list, so the wrapped store never applies the writes of an earlier input again. The ID of the subsystem is `update` (`UPDATE_ID`). It is in the joined state of each product construct, so a client of the link gets it in `welcome`. The update subsystem holds the state of the scripts and runs the rules. The wrapped store runs no rule, so rule R22 (one update subsystem) holds.
 
 ### D16. The glossary changes the term "Script"
 
@@ -229,6 +239,35 @@ The table of rejected terms in `glossary.md` has `Script` → `Behavior` ("The p
 ### D17. Who checks a script that names a component type with no definition
 
 The loader does not read the model. A script of a component type with no definition never gets an event. The generator gives the warning `<sidecar>: the component type <ID> has no definition, so the file is not written`. A name of the prop map whose field the definition does not have gives no value, and the generator gives the warning of #842 D6.
+
+### D18. What a script can reach
+
+A script is trusted code of the designer. The **Agreed** rule of #839 is "no network, no file, no secret". Each process that loads scripts enforces the parts that Node.js 24 can enforce with stable flags:
+
+| Process                                                  | Flags                                                                                        | Environment |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------- |
+| The child process of `checkProductScripts`               | `--permission`, `--allow-fs-read` for each folder of the code of the process and the scripts | Empty       |
+| Each product construct process (`childProcessLauncher`)  | The same flags                                                                               | Empty       |
+| The construct process `construct.mjs` of a product build | `--permission`, `--allow-fs-read` for the folder of the build                                | Empty       |
+
+- The processes use only `--permission` and `--allow-fs-read`, which are stable. They give no `--allow-fs-write`, `--allow-child-process`, `--allow-worker`, `--allow-addons`, `--allow-wasi`, or `--allow-inspector`, so `--permission` denies each of these. No flag of Stability 1 is used.
+- The read paths are the smallest list with which the process loads: the real path of the folder of each package that the process imports, the folder of the installed packages (`node_modules`), and the folder of the scripts. `scriptProcessOptions(folder)` of `construct-manager/node` makes this list. A probe of Task 12 finds the list, and the README of `construct-manager` records it. The code of the workbench and of the packages is not a secret. The model folder, the workbench model, the home folder of the person, and each other folder of the repository are not in the list.
+- The environment of each process is empty. A variable of the workbench process (for example a token) does not reach a script, and `NODE_OPTIONS` cannot add an `--allow-*` flag. The product construct process reads no variable (checked on `main`: no `process.env` in `construct-manager/src` or `product-build/src` other than tests).
+- A denied operation throws an error with the code `ERR_ACCESS_DENIED`. In a handler, it is a fault (D10). In the code of a file when it loads, it is an error of the load.
+- The model does not limit the network in Node.js 24. A script can open a connection or call `fetch`. See "Open questions".
+- The permission model is not a boundary against code that is written to attack (the documentation of Node.js says so): a script can use an open file descriptor (the IPC channel of the process), follow a symbolic link out of a read path, or call `process._debugProcess()` on a different Node.js process of the same user. The enforcement stops the mistakes of a designer and makes the rule of #839 visible. A script that the agent writes needs a real isolation. The finisher records a follow-up issue for it before #839 closes.
+- The README of `scripts`, the designer guide, and `README.txt` of a product build say this trust model.
+
+- Alternative: the rule of the author only, with no enforcement. Rejected: the lead agent ruled that the plan enforces the rule where Node.js 24 can.
+- Alternative: `node:vm` contexts for the handlers. Rejected: the documentation of Node.js says that `node:vm` is not a security mechanism, and a script is a module with imports.
+- Alternative: a loader hook that refuses the import of `node:fs`, `node:net`, and other built-in modules from a script. Rejected for this change: `process.getBuiltinModule` and the globals (`fetch`, `process`) bypass it, and `module.registerHooks` is Stability 1.1. It is an alternative of the open question for the network.
+
+### D19. A product build has a construct process
+
+Node.js 24.16 cannot drop a permission after the start, and the product process must start the Godot application. Thus `run.mjs` is split. `run.mjs` registers the signal listeners, parses the options, starts the construct process `construct.mjs` with the flags and the environment of D18, gets the address of the link over IPC, starts the Godot application with `--godot`, sends each signal to the construct process, and ends when the construct process ends. `construct.mjs` reads `model/`, runs the hub, the subsystems, the clock, and the scripts, serves the page and the link, and prints the lines of the product. The builder writes two bundles: `run.mjs` holds no script and no hub, and `construct.mjs` holds the scripts (`virtual:wishem-product-scripts`). The module check of the build checks each bundle (#869 does not change).
+
+- Alternative: one process with `--allow-child-process` for Godot. Rejected: a script could then start a process.
+- Alternative: the end user starts `node --permission … run.mjs`. Rejected: the end user must then give the flags, and a mistake removes the enforcement.
 
 ## Interfaces
 
@@ -397,15 +436,29 @@ export interface ScriptFault {
   readonly seq: number
 }
 
-export type StoreWrite =
+export type StoreWrite = (
   | { readonly type: 'set-field'; readonly payload: SetFieldPayload }
   | { readonly type: 'clear-field'; readonly payload: ClearFieldPayload }
+) & {
+  /** The name of the script of the handler that made the write. */
+  readonly script: string
+}
+
+/** The state of a held fault (D7, D10). */
+export interface MissedEvents {
+  /** The started components that were live for the scripts when the fault came, in the model order. */
+  readonly live: readonly Id[]
+  /** For each component of `live`, the names of the mapped props that an input changed, in the order of the map. */
+  readonly changed: Readonly<Record<Id, readonly string[]>>
+}
 
 export interface UpdatePart {
   readonly begun: boolean
-  /** In the model order. */
+  /** In the model order. Also the components of a type with no script. */
   readonly started: readonly Id[]
   readonly fault: ScriptFault | null
+  /** `null` when no fault is held. */
+  readonly missed: MissedEvents | null
   /** The writes of the handlers of the last input. */
   readonly writes: readonly StoreWrite[]
 }
@@ -427,7 +480,7 @@ export interface ScriptsPort {
   onFault(listener: (fault: ScriptFault) => void): () => void
   close(): void
 }
-/** Attaches the input subsystem `scripts` to a running hub, sends `update/start`, and pauses the time at a new fault. */
+/** Attaches the input subsystem `scripts` to a running hub, sends `update/start`, and pauses the time while a fault is held. */
 export const attachScripts: (hub: Hub) => ScriptsPort
 ```
 
@@ -460,12 +513,25 @@ export interface ChildProcessLauncherOptions {
 }
 export type ProductScriptsCheck =
   { ok: true; count: number } | { ok: false; reason: 'load' | 'scripts'; message: string }
-export const checkProductScripts: (folder: string) => Promise<ProductScriptsCheck>
+export interface CheckProductScriptsOptions {
+  /** Gets each line of the standard output and the standard error of the child process. */
+  onLine?: (line: string) => void
+}
+export const checkProductScripts: (folder: string, options?: CheckProductScriptsOptions) => Promise<ProductScriptsCheck>
+
+/** The fork options of a process that loads the scripts of `folder` (D18). */
+export interface ScriptProcessOptions {
+  /** `--permission` and one `--allow-fs-read=<path>` for each read path. */
+  execArgv: string[]
+  /** Empty. */
+  env: Record<string, string>
+}
+export const scriptProcessOptions: (folder: string | undefined) => ScriptProcessOptions
 ```
 
 `checkProductCode` and `ProductCodeCheck` are removed.
 
-`@thrashplay/wishem-product-build`: `BuildProductOptions.productScripts?: string` replaces `productCodeUrl` and `productCodeName`. `BuildErrorReason` has `product-scripts` in place of `product-code`. `ProductProcessOptions.scripts?: readonly LoadedScript[]` replaces `behaviors`.
+`@thrashplay/wishem-product-build`: `BuildProductOptions.productScripts?: string` replaces `productCodeUrl` and `productCodeName`. `BuildErrorReason` has `product-scripts` in place of `product-code`. `ProductProcessOptions.scripts?: readonly LoadedScript[]` replaces `behaviors`. The build writes `run.mjs` (`src/run/main.ts`, the supervisor) and `construct.mjs` (`src/run/construct.ts`, which calls `startProductProcess`). `run.mjs` starts `construct.mjs` with `--permission`, `--allow-fs-read=<build folder>`, an empty environment, and an IPC channel; `construct.mjs` sends `{ type: 'listening', linkUrl }` when it serves.
 
 `@thrashplay/wishem-workbench-app` (`scripts/start.ts`): `WorkbenchOptions.productScripts?: string` replaces `productCode`. `RunToolProps` and `ProductToolProps` get `stage: StageState`.
 
@@ -481,14 +547,16 @@ classDiagram
   class Component { id: Id; type: Id; enabled: boolean; fields }
   class ScriptSidecar { componentType: Id; props: PropMap }
   class LoadedScript { name; componentType: Id; props: PropMap; handlers }
-  class UpdatePart { begun: boolean; started: Id[]; fault; writes: StoreWrite[] }
+  class UpdatePart { begun: boolean; started: Id[]; fault; missed; writes: StoreWrite[] }
+  class MissedEvents { live: Id[]; changed: Record~Id, string[]~ }
   class ScriptFault { script; event; entity: Id; component: Id; message; seq }
-  class StoreWrite { type: set-field or clear-field; payload }
+  class StoreWrite { type: set-field or clear-field; payload; script }
   ComponentTypeDefinition "1" <-- "0..1" LoadedScript : is the type of
   LoadedScript "1" *-- "1" ScriptSidecar : read from
   Component "*" --> "1" ComponentTypeDefinition : type
   UpdatePart "1" o-- "*" Component : started
   UpdatePart "1" o-- "0..1" ScriptFault : fault
+  UpdatePart "1" *-- "0..1" MissedEvents : missed
   UpdatePart "1" *-- "*" StoreWrite : writes
   ScriptFault --> Component : names
   StoreWrite --> Component : addresses
@@ -513,9 +581,10 @@ The lifecycle of a fault in the part `update`:
 ```mermaid
 stateDiagram-v2
   [*] --> None
-  None --> Held: a handler fails [the input applies with no write of a handler]
-  Held --> Held: an input of the store [no handler]; a tick [refused]
-  Held --> None: time/set-running running true
+  None --> Held: a handler fails [the input applies with no write of a handler; missed.live is set]
+  Held --> Held: an input of the store [no handler; missed.changed grows]; a tick [refused]
+  Held --> None: time/set-running running true [the held events are sent]
+  Held --> Held: a handler of a held event fails [missed is kept]
 ```
 
 No store of persisted data changes. The entity diagram of the model folder does not change: a script is not a part of the model folder.
@@ -556,10 +625,11 @@ sequenceDiagram
   Hub->>Store: applied, no handler (a fault is held)
   Page->>CM: Resume → constructs/send time/set-running true
   CM->>Hub: time/set-running {running: true}
-  Hub->>Update: fault null
+  Hub->>Update: fault null, missed null; the held disable, enable, start, and changed events, in the model order
+  Hub->>Store: apply writes of the part update
 ```
 
-No container and no relationship of the C4 context or container level changes. The product construct process loads the product scripts in place of the product code, and the product process holds the scripts in `run.mjs`: the rows of these containers in the table change. The component diagram of the workbench process changes the label "Checks the product code" to "Checks the product scripts".
+The container diagram gets one container: the construct process `construct.mjs` of a product build, a child of the product process `run.mjs` (D19). The product process starts it and the Godot application; the construct process serves the page and the link, and runs the hub and the scripts. The relationships of the page and of the Godot application to the link move from the product process to the construct process. The product construct process loads the product scripts in place of the product code: its row in the table changes. The component diagram of the workbench process changes the label "Checks the product code" to "Checks the product scripts".
 
 ## Examples
 
@@ -690,54 +760,62 @@ The inspector, at a width of 768 pixels or more (the groups of #841):
 The run controls:
 
 ```text
-PRODUCT  PAUSED  [Stop] [Resume] [Step] [Step back]   TICK 3  0.15 S
+PRODUCT  PAUSED  [Stop] [Resume] [Step (disabled)] [Step back]   TICK 3  0.15 S
 The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.
 ```
 
 - Components: the catalog `Callout` (variant `danger`, title `Script error`), the catalog `Badge` (variant `danger`), and the alert line of the `RunBar`. No new component and no new token.
-- States: the callout has one state (shown or not). The badge has one state. The alert line uses the state "a line of a refusal or of a failure" of the run bar. Each in light and dark mode. With no stage link (`play` does not run), nothing shows. While the link is down, the last part shows, as for the stage.
+- States: the callout has one state (shown or not). The badge has one state. The alert line uses the state "a line of a refusal or of a failure" of the run bar. While a fault is held, `Step` is disabled, because the update subsystem refuses each tick; thus the run bar shows only the line of the fault and no line of a refusal. Each in light and dark mode. With no stage link (`play` does not run), nothing shows. While the link is down, the last part shows, as for the stage.
 - New specimens of the style guide: "Inspector, script fault" and "Entity list, script fault", and the run bar with the alert line of a fault in "Run controls". The screenshot baselines of the components section change in Task 8.
 - Narrow viewport (390 pixels): the list is above the inspector, as now. The text of the callout wraps. The badge stays on one line after the name, and the name wraps.
 - Keyboard and focus: the callout and the badge take no focus. The alert line has the role `alert`, so a screen reader announces it when it appears. The accessible name of a list item holds `Script error`.
 
 ## Failure Modes
 
-| Failure                                                            | Behavior                                                                                                                     | Recovery                                                              |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| A handler throws, or returns a prop that the map does not hold     | The input applies with no write of a handler; the part `update` holds the fault; a pause follows; the page shows the error   | Correct the script, then Stop and Run; or Resume to run the same code |
-| A handler does not end                                             | The product construct does not answer; the construct manager ends it after 5 seconds with the status `failed` (as on `main`) | Correct the script, then Stop and Run                                 |
-| A handler calls `process.exit`                                     | The product construct process ends; the status is `failed` (as on `main`)                                                    | Stop and Run                                                          |
-| A script file has an error of syntax at the start of `play`        | The start of `play` fails with the message of the loader that names the file                                                 | Correct the file, then Run                                            |
-| A script file has an error at the start of the workbench           | The check in the child process fails; the workbench does not start                                                           | Correct the file, then start again                                    |
-| A fault of a tick that came from the construct manager (Step)      | The pass result is `ok`; the run controls show the line of the fault                                                         | As for each fault                                                     |
-| A fault of a change of the panel that the construct manager passes | The change applies in `play`, with no write of a handler                                                                     | As for each fault                                                     |
-| The clock sends five ticks in one call, and the first one faults   | One fault and one pause; the hub refuses the other four ticks                                                                | As for each fault                                                     |
-| A rewind to a state with a fault and `running` `true`              | The scripts port sees a fault with a `seq` that it saw, and sends no pause                                                   | Pause or Resume by hand                                               |
-| The link of the page ends while a fault is held                    | The page shows the last part `update`, and reads the new part when the link is back                                          | None                                                                  |
+| Failure                                                                          | Behavior                                                                                                                     | Recovery                                                                                   |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| A handler throws, or returns a prop that the map does not hold                   | The input applies with no write of a handler; the part `update` holds the fault; a pause follows; the page shows the error   | Correct the script, then Stop and Run; or Resume to run the same code                      |
+| A handler does not end                                                           | The product construct does not answer; the construct manager ends it after 5 seconds with the status `failed` (as on `main`) | Correct the script, then Stop and Run                                                      |
+| A handler calls `process.exit`                                                   | The product construct process ends; the status is `failed` (as on `main`)                                                    | Stop and Run                                                                               |
+| A script file has an error of syntax at the start of `play`                      | The start of `play` fails with the message of the loader that names the file                                                 | Correct the file, then Run                                                                 |
+| A script file has an error at the start of the workbench                         | The check in the child process fails; the workbench does not start                                                           | Correct the file, then start again                                                         |
+| A fault of a tick that came from the construct manager (Step)                    | The pass result is `ok`; the run controls show the line of the fault                                                         | As for each fault                                                                          |
+| A fault of a change of the panel that the construct manager passes               | The change applies in `play`, with no write of a handler                                                                     | As for each fault                                                                          |
+| The clock sends five ticks in one call, and the first one faults                 | One fault and one pause; the hub refuses the other four ticks                                                                | As for each fault                                                                          |
+| A rewind to a state with a fault and `running` `true`                            | The scripts port sends a pause; `onFault` prints no line again                                                               | Resume                                                                                     |
+| An input disables, enables, or changes a component while a fault is held         | No handler runs; `missed` keeps the change                                                                                   | Resume sends the held `disable`, `enable`, `start`, or `changed` in the input of the clear |
+| A handler of a held event fails at the clear                                     | A new fault; `missed` keeps the held events; a pause follows                                                                 | As for each fault                                                                          |
+| Step while a fault is held                                                       | `Step` is disabled; the run controls show only the line of the fault                                                         | Resume, or Stop and Run                                                                    |
+| A script reads a file outside its read paths, writes a file, or starts a process | `ERR_ACCESS_DENIED`: a fault in a handler, or an error of the load when the code file loads                                  | Correct the script                                                                         |
+| A script reads a variable of the environment                                     | The variable has no value                                                                                                    | None                                                                                       |
+| A script opens a network connection                                              | Not prevented in Node.js 24 (see "Open questions")                                                                           | None in this change                                                                        |
+| A read path of D18 is missing, so the process cannot load its code               | The start of `play` fails with `ERR_ACCESS_DENIED` and the path                                                              | A bug of the list; Task 12 tests the start of each process                                 |
+| The construct process of a product build ends                                    | `run.mjs` stops the Godot application and ends with the exit code of the construct process                                   | Run `node run.mjs` again                                                                   |
+| The link of the page ends while a fault is held                                  | The page shows the last part `update`, and reads the new part when the link is back                                          | None                                                                                       |
 
-`update/start` and `time/set-running` are idempotent in effect: a second `update/start` sends no `start` to a started component. The scripts port sends one pause for each `seq` of a fault.
+`update/start` and `time/set-running` are idempotent in effect: a second `update/start` sends no `start` to a started component. The scripts port sends a pause only while a fault is held and the time runs, so a pause never follows a pause.
 
 ## Package Impact
 
 Each package is private. The version of each is `0.0.0`. A break before `1.0.0` is a `minor` bump.
 
-| Package                                | Bump  | Why                                                                                                                                        |
-| -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@thrashplay/wishem-scripts`           | minor | New package: the script contract, the check, the lookups, `random`, the loader, and the generator of the script types                      |
-| `@thrashplay/wishem-core`              | minor | The label rule of the prop names (`prop-names`)                                                                                            |
-| `@thrashplay/wishem-renderer-react`    | patch | The label rule comes from `core`; the exports do not change                                                                                |
-| `@thrashplay/wishem-update`            | minor | **Breaking**: the handlers of scripts and the events in place of `NativeBehavior`; the part `update`; `attachScripts`                      |
-| `@thrashplay/wishem-sample-product`    | minor | **Breaking**: the scripts `Count` and `Color`; the export `behaviors` is removed                                                           |
-| `@thrashplay/wishem-construct-manager` | minor | **Breaking**: `productScripts`, `checkProductScripts`, and `scripts` in place of the product code and `behaviors`; the fault and the pause |
-| `@thrashplay/wishem-workbench-app`     | minor | **Breaking**: `--product-scripts`; `generate --scripts`; the fault in the run controls and the product panel                               |
-| `@thrashplay/wishem-command`           | minor | **Breaking**: `--product-scripts` of `wishem start` and `wishem build`                                                                     |
-| `@thrashplay/wishem-product-build`     | minor | **Breaking**: the scripts in `run.mjs` in place of the product code; the fault line of the product process                                 |
-| `@thrashplay/wishem-workbench-archive` | minor | `product/scripts/` of a new project, and `--product-scripts` of `wishem workbench`                                                         |
-| `@thrashplay/wishem-three-renderers`   | patch | The sample construct runs the scripts of the sample product                                                                                |
-| `@thrashplay/wishem-pixi-page`         | patch | The sample construct of the tests runs the scripts of the sample product                                                                   |
-| `@thrashplay/wishem-renderer-godot`    | patch | The Godot construct of the tests runs the script `Color` of the sample product                                                             |
+| Package                                | Bump  | Why                                                                                                                                                                                                 |
+| -------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-scripts`           | minor | New package: the script contract, the check, the lookups, `random`, the loader, and the generator of the script types                                                                               |
+| `@thrashplay/wishem-core`              | minor | The label rule of the prop names (`prop-names`)                                                                                                                                                     |
+| `@thrashplay/wishem-renderer-react`    | patch | The label rule comes from `core`; the exports do not change                                                                                                                                         |
+| `@thrashplay/wishem-update`            | minor | **Breaking**: the handlers of scripts and the events in place of `NativeBehavior`; the part `update`; `attachScripts`                                                                               |
+| `@thrashplay/wishem-sample-product`    | minor | **Breaking**: the scripts `Count` and `Color` (the generated files import the type of `scripts`); the export `behaviors` is removed                                                                 |
+| `@thrashplay/wishem-construct-manager` | minor | **Breaking**: `productScripts`, `checkProductScripts`, and `scripts` in place of the product code and `behaviors`; the fault and the pause; the permission model of each process that loads scripts |
+| `@thrashplay/wishem-workbench-app`     | minor | **Breaking**: `--product-scripts`; `generate --scripts`; the fault in the run controls and the product panel                                                                                        |
+| `@thrashplay/wishem-command`           | minor | **Breaking**: `--product-scripts` of `wishem start` and `wishem build`                                                                                                                              |
+| `@thrashplay/wishem-product-build`     | minor | **Breaking**: the scripts in `construct.mjs` in place of the product code; the fault line; `run.mjs` starts the construct process with the permission model                                         |
+| `@thrashplay/wishem-workbench-archive` | minor | `product/scripts/` of a new project, and `--product-scripts` of `wishem workbench`                                                                                                                  |
+| `@thrashplay/wishem-three-renderers`   | patch | The sample construct runs the scripts of the sample product                                                                                                                                         |
+| `@thrashplay/wishem-pixi-page`         | patch | The sample construct of the tests runs the scripts of the sample product                                                                                                                            |
+| `@thrashplay/wishem-renderer-godot`    | patch | The Godot construct of the tests runs the script `Color` of the sample product (`scripts` in `devDependencies`)                                                                                     |
 
-`docs-check` gets `scripts` in `devDependencies` and no bump: it changes no behavior. `workbench` and `host-nodejs` do not change.
+`docs-check` gets `scripts` in `devDependencies` and no bump: it changes no behavior. `hub` changes its spec only (`wishem/hub/construct`, the read of the later parts that `applyTo` already gives) and a test, so it gets no bump. `sample-product` gets `scripts` in `dependencies` (the type import of the generated files) and `update` and `hub` in `devDependencies`. `workbench` and `host-nodejs` do not change.
 
 The changesets, one for each distinct change:
 
@@ -763,6 +841,9 @@ The changesets, one for each distinct change:
 20. `product-build` minor: `run.mjs` holds the scripts of the product and pauses at a fault.
 21. `workbench-archive` minor: a new project has `product/scripts/`, and `wishem workbench` gives it to the workbench.
 22. `three-renderers`, `pixi-page`, `renderer-godot` patch: the sample constructs run the scripts of the sample product.
+23. `update` minor: the clear of a held fault sends the `enable`, `disable`, `start`, and `changed` events that the fault held back.
+24. `construct-manager` minor: each product construct process and each check of the product scripts runs with the permission model of Node.js and an empty environment.
+25. `product-build` minor: `run.mjs` runs the scripts in the construct process `construct.mjs` with the permission model of Node.js and an empty environment.
 
 ## Issues of the same files
 
@@ -820,22 +901,29 @@ cp -r nodejs/wishem/sample-product/scripts "$GUIDE/scripts"
 
 5. Press `Resume`. Result: the line and the callout go, and come back at once, because the same code throws at the next tick.
 6. Restore the script: `cp nodejs/wishem/sample-product/scripts/Color.ts "$GUIDE/scripts/Color.ts"`. Press `Stop`, then `Run`. Result: no line, no badge, and the color changes at each tick.
-7. Disable the `Color` component with its checkbox `Enabled` (#841), press `Pause`, note the color `X`, press `Step` two times, and enable it again. Result: the stage shows the color block again with the color `X`: the script got no `time/advance` while the component was disabled. Press `Step`. Result: the color changes.
-8. Press `Step back` two times, then `Step` two times. Result: the count and the color are the count and the color before the two steps back.
+7. Press `Pause`, and note the color `X` on the stage and in the field `color` of the inspector. Disable the `Color` component with its checkbox `Enabled` (#841). Press `Step` two times. Result: the field `color` of the inspector still holds `X`. Enable the component again. Result: the stage shows the color block again with the color `X`: the script got no `time/advance` while the component was disabled. Press `Step`. Result: the color changes.
+8. Press `Step back` two times, then `Step` two times. Result: the count and the color are the count and the color before the two steps back. (`Color` uses no `random()`. A script that uses `random()` can give different values here, because each new step gets a new sequence number.)
 9. Stop the workbench with Ctrl+C. Run `pnpm --filter @thrashplay/wishem-update test`. Result: the tests pass, and the output has the tests of `random()` in a replay and after a rewind.
+10. Make a script that reads a file of the person. Write `$GUIDE/scripts/Probe.ts` with `import { readFileSync } from 'node:fs'` and the handler `start: () => { readFileSync(process.env.HOME + '/.bashrc'); }`, and a sidecar `Probe.script.json` with the component type `Counter` (`ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d`) and the prop map of `Count.script.json`; remove `Count.*` from `$GUIDE/scripts`. Start the workbench as in step 2, and press `Run`. Result: the run controls show `The script Probe failed at the event start:` with a message that holds `ERR_ACCESS_DENIED`. Remove `Probe.*`, and copy the scripts again.
 
 The automated tests of the guide:
 
 - `workbench-app/tests/scripts.guide.spec.ts` (Playwright, on the server `--run`, port 4186) does steps 3, 4, 5, 6, and 7. The server copies the scripts of the sample product to `.e2e-run-scripts/` (ESLint ignores it) and gives it as `--product-scripts`. The test writes the throwing `Color.ts` into that folder and restores the original in a `finally` block and after each test. It presses `Stop` and `Run`, so the new process loads the file. Each wait has its own limit of at most 15 seconds, at least 3 times the expected time of 1 to 5 seconds, and less than the test timeout of 60 seconds. The server is a Playwright `webServer`, so Playwright ends it and its product construct processes after the run.
-- `update/src/update.replay.test.ts` tests `random()` (step 9): a script sets `color` to `COLORS[Math.floor(random() * 4)]` at each tick, the hub applies `update/start` and five ticks, and the test notes the five colors. The test checks that the five colors are not all equal, so a rewind can restore a value that differs from the current value. A replay in a new hub gives the fifth color. A rewind to the state after the second tick gives the second color, and the test checks that it differs from the fifth color (it selects a component ID for which they differ, and asserts that precondition first). A rewind to the sequence number before `update/start` gives `begun: false` and the count of the model, which differs from the count after the ticks.
+- `update/src/update.replay.test.ts` tests `random()` (step 9): a script sets `color` to `COLORS[Math.floor(random() * 4)]` at each tick, the hub applies `update/start` and five ticks, and the test notes the five colors. The hub has a checkpoint interval larger than the number of inputs, so no target of a rewind is a checkpoint, and each rewind applies inputs again. The test checks that the five colors are not all equal, so a rewind can restore a value that differs from the current value. A replay in a new hub gives the same five colors: the test rewinds the replayed hub to each tick and compares each of the five colors. A rewind of the first hub to the state after the second tick gives the second color, and the test checks that it differs from the fifth color (it selects a component ID for which they differ, and asserts that precondition first). A rewind to the sequence number before `update/start` gives `begun: false` and the count of the model, which differs from the count after the ticks.
+- `update/src/fault.test.ts` tests the held events with values that differ from the current ones: at the fault the color is `#1d4ed8`, an input changes it to `#000000` while the fault is held, and the handler of `changed` at the clear gets `#000000`; a component that is live at the fault and disabled while it is held gets `disable` at the clear, and its handler writes a value that differs from the value of the store.
 - `construct-manager/src/product-construct.scripts.test.ts` tests the start of the scripts with the hold point `holdScriptsStart`: the test starts a product construct with a promise that it resolves itself, sends `store/set-field` while the start waits, and then resolves the promise. No delay and no poll is a hold point. It tests the fault and the pause with a fake timer of the clock, so the number of ticks before the fault is known.
 - `construct-manager/src/construct-manager.child.test.ts` and `command/src/cli.product-scripts.guide.test.ts` start real processes. Each one keeps the margin rule: each wait has a limit of at least 3 times the expected time and less than the test timeout, and each test ends each process that it starts (the construct manager, the command process group) in `afterEach`, on a pass and on a failure, and checks that no child process stays.
+- A test of a check that does not end asserts an elapsed time of 7 seconds or less. Its wait has its own limit of 21 seconds (3 times the expected time of 7 seconds), and the test timeout is 30 seconds.
+- `construct-manager/src/script-permissions.test.ts` and `product-build/src/run/construct-permissions.test.ts` start real processes with scripts of the test that read a secret file in a `mkdtemp` folder, write a file, call `spawnSync`, and copy `process.env.WISHEM_TEST_SECRET` (set only in the environment of the test) into a field. Each wait has a limit of at least 3 times the expected time, and each test ends its processes in `afterEach`. The secret differs from each value of the model, so a field that holds it shows a leak.
 - No test of this change sends a signal during a start.
 
 ## Risks / Trade-offs
 
-- [The change is large: 13 packages, a new package, and two CLI options] → Eleven tasks, each with one review. The native behaviors and the product code stay until Task 11, so each task before it is green with both paths.
-- [The update subsystem reads the current part of the store, which is later in the order] → The hub requirement "the joined state holds the new parts of the earlier subsystems" and `applyTo` give this. A test of `update` checks it with a real hub.
+- [The change is large: 13 packages, a new package, two CLI options, and the permission model in three processes] → Thirteen tasks, each with one review. The native behaviors and the product code stay until Task 11, so each task before it is green with both paths.
+- [The update subsystem reads the current part of the store, which is later in the order] → The delta of `wishem/hub/construct` adds this read to the requirement, `applyTo` gives it, a test of `hub` (Task 3) checks it, and a test of `update` checks it with a real hub.
+- [A read path of D18 is missing in one way to start a process (the workbench from the checkout, the installed workbench, `wishem start`)] → Task 12 starts a product construct and a check in each way that the tests have, and the probe gives the list. The installed workbench of `workbench-archive` has its own tests in Task 12.
+- [The permission model is not a boundary against code that is written to attack, and the network is not limited] → D18 says it, the READMEs say it, and the open question and the follow-up issue give the isolation for scripts of the agent.
+- [An empty environment can break a process that needs a variable (for example `TZ` or a locale)] → The processes read no variable on `main`; a test of Task 12 runs the sample scripts with the empty environment.
 - [A fault of a change of the panel leaves `play` without that change] → The failure modes say so; Stop and Run gives the authored state. #844 can revisit it with the reload.
 - [Type stripping of Node.js limits the syntax of a script] → The README of `scripts` says it, and the loader names the file and the error of Node.js.
 - [`random()` with the same record gives the same values in two products] → It is the requirement of a replay; D9 says how to add a seed of the product later.
@@ -845,7 +933,9 @@ The automated tests of the guide:
 
 1. A product with product code: for each native behavior, write `scripts/<Name>.ts` with the handler `time/advance` (the fields become props by name), and `scripts/<Name>.script.json` with the component type and no `props`. Run `pnpm --filter @thrashplay/wishem-workbench-app generate --model <model folder> --scripts <scripts folder>` to write the prop map and the types. Give `--product-scripts <scripts folder>` in place of `--product-code`. The README of `scripts` gives the steps.
 2. A project of `wishem new` of an earlier version: make the folder `product/scripts/`. `product/behaviors.mjs` is not used.
-3. Rollback: revert the merge commit. No store of persisted data changes.
+3. A product build of an earlier version: build it again. The new build has `run.mjs` and `construct.mjs`, and `node run.mjs` stays the command.
+4. A script that reads a file, writes a file, starts a process, or reads a variable of the environment: it now fails with `ERR_ACCESS_DENIED` or gets no value. Move the data into the model.
+5. Rollback: revert the merge commit. No store of persisted data changes.
 
 ## Blueprint changes
 
@@ -854,15 +944,33 @@ The automated tests of the guide:
 - `rules.md` R22: "It gives each behavior the delta of the tick" becomes "It gives each handler of a script its event". The rule does not change. The wrapped store runs no rule, so it is not a second update subsystem.
 - `architecture/README.md` and `render.mjs`: the package `scripts` in the layer "Model and subsystems" and its row in the table (Task 1); the dependencies (Tasks 2, 3, 5, 6, 9, 11); the rows of the product construct process, the product process, the sample construct process, and the Godot process in the table of the containers; the paragraph of `--product-code` (Task 6 and Task 7); the label "Checks the product scripts" of the component diagram of the workbench process (Task 7); the rows of `update`, `sample-product`, and `construct-manager` in the table of the packages.
 - `docs/milestones/a4-workbench.md` and `a4-workbench/library-features.mjs`, `docs/designer-guide.md`, and `docs/examples/interactions.md`: the text and the commands of `--product-code` and of the behaviors.
+- `docs/designer-guide.md`, the README of `scripts`, the README of `construct-manager`, and `README.txt` of a product build: the trust model of D18 (what a script can reach, what is not enforced, and that a script is trusted code).
+- `architecture/README.md` and `render.mjs`: the construct process `construct.mjs` in the container diagram and the table of the containers, and the flags of each process that loads scripts (Tasks 12 and 13).
 - **Proposed** items of #839 that this change settles: the form of a script, one script for each component type, the handler and its two arguments, the returned props, the context, the seed of `random()` (D9), the lookups in one module, the folder `scripts/`, and the generated type. #839 is the brief of the owner, so this change does not edit it.
 
 ## Open Questions
 
-None for the owner. No choice of this plan changes an **Agreed** item of #839. Question 1 of #839 belongs to #844. Question 2 of #839 is settled by D9.
+Question 1 of #839 belongs to #844. Question 2 of #839 is settled by D9.
+
+### Q1. How does a script get no network in Node.js 24?
+
+The **Agreed** rule of #839 is "no network, no file, no secret". D18 enforces the file and the secret parts, and also denies child processes and worker threads. Node.js 24 has no permission for the network: `--permission` does not limit `node:net`, `node:http`, `node:dgram`, or `fetch`, and no `--allow-net` flag exists in Node.js 24. The process that runs the scripts must also serve the link, so a permission for the whole process cannot deny the network. Thus this change cannot enforce the network part of the rule.
+
+Recommendation: keep the network part as a rule of the author in this milestone, written in the READMEs and the designer guide (D18), and plan the enforcement with the isolation of the scripts of the agent (the follow-up of D18): the handlers run in a separate script host process with no link and no network.
+
+Alternatives:
+
+1. A script host process for each construct: the handlers run in a child process with no network, and the hub calls it for each event. It needs a network permission (a later Node.js with a stable network permission) or an operating system sandbox, and each event becomes a call between two processes (slower, and the hub applies inputs one at a time with no wait).
+2. An operating system sandbox for each product construct process (a Linux network namespace with only a Unix socket for the link). Linux only, and it needs privileges or a tool on the machine of the end user.
+3. A module hook and the removal of the network globals in the process that loads scripts. Not a boundary: `process.getBuiltinModule` and the IPC channel bypass it, and `module.registerHooks` is Stability 1.1.
+4. A later version of Node.js with a stable network permission (check that version for the flag before the move). The link still needs the network, so this works only with alternative 1.
+
+This changes an **Agreed** item until it is settled, so it is a question for the owner. The lead agent makes the Question issue.
 
 ## Follow-up
 
 - The finisher adds a comment to #844: `update/start` and the part `update` (D8, D15), the fault (D10), and the change of a script needs a Stop and a Run until the reload.
-- The finisher adds a comment to #845: a custom name is kept (D4), and the two subsystems of `createUpdate` and `attachScripts` (D10) are the parts that the workbench construct gets.
+- The finisher adds a comment to #845: a custom name is kept (D4), the two subsystems of `createUpdate` and `attachScripts` (D10) are the parts that the workbench construct gets, and `script` of each item of `writes` (D6) gives the script as the source of a change of the authored state.
+- The finisher records a follow-up issue before #839 closes: the isolation of a script that the agent writes, and the network part of the rule (D18, Q1).
 - The finisher adds a comment to #675, #677, and #859 (see "Issues of the same files").
 - The finisher adds a comment to #608: the lookups are `createLookups` of `@thrashplay/wishem-scripts`.

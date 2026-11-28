@@ -2,7 +2,9 @@
 
 ## Purpose
 
-Defines a script of Wishem: its code file and its sidecar, its handlers, the context that a handler gets, the values that it returns, the check and the load of the scripts of a folder, and the generated type of its props.
+Defines a script of Wishem: its code file and its sidecar, its handlers, the context that a handler gets, the values that it returns, the check and the load of the scripts of a folder, the generated type of its props, and what a script can reach.
+
+A script is the trusted code of the designer. The permission model of Node.js does not give security against code that is written to attack. The rule of #839 also forbids a network connection. The requirements here do not enforce that part, because Node.js 24 has no stable permission for the network.
 
 ## ADDED Requirements
 
@@ -103,7 +105,7 @@ A handler SHALL get two arguments. The first SHALL be the props of its component
 
 ### Requirement: random gives the same values in a replay
 
-`random()` SHALL give numbers from 0 to less than 1. Its sequence SHALL depend only on the sequence number of the input and the ID of the component. A replay and a rewind SHALL give the same values for the same input. Two components in one input SHALL get different sequences.
+`random()` SHALL give numbers from 0 to less than 1. Its sequence SHALL depend only on the sequence number of the input and the ID of the component. A replay and a rewind SHALL give the same values for the same input. Two components in one input SHALL get different sequences. A new input SHALL get a new sequence number, so a `Step` after a `Step back` SHALL give values that can differ from the values of the first run.
 
 #### Scenario: The same input
 
@@ -114,6 +116,11 @@ A handler SHALL get two arguments. The first SHALL be the props of its component
 
 - **WHEN** a test takes the first number for the sequence numbers 7 and 8 of one component
 - **THEN** the two numbers differ
+
+#### Scenario: A step after a step back
+
+- **WHEN** a hub applies the tick with the sequence number 7, a rewind returns to the state before it, and a new tick gets the sequence number 8
+- **THEN** the handler of the new tick gets the sequence of `createRandom(8, <component>)`, not the sequence of the sequence number 7
 
 ### Requirement: The lookups of the context read the model
 
@@ -174,7 +181,7 @@ The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API and SHAL
 
 ### Requirement: The loader loads the scripts of a folder
 
-`loadScripts(folder)` of the entry `node` SHALL read each sidecar of the folder, import each code file with Node.js, and check each script. A code file SHALL use only TypeScript syntax that Node.js can strip, and SHALL import a type with `import type`. A code file that does not load SHALL fail the load with an error that names the file and the reason.
+`loadScripts(folder)` of the entry `node` SHALL read each sidecar of the folder, import each code file with Node.js, and check each script. A code file SHALL use only TypeScript syntax that Node.js can strip, and SHALL import a type with `import type`. A code file SHALL import a value of a different file of the folder with the extension `.ts` in the path (for example `./colors.ts`). A code file that does not load SHALL fail the load with an error that names the file and the reason.
 
 #### Scenario: The sample product
 
@@ -185,6 +192,16 @@ The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API and SHAL
 
 - **WHEN** `Count.ts` holds a text that is not correct TypeScript
 - **THEN** the load fails with an error that starts with `Count.ts: the code file cannot be loaded:`
+
+#### Scenario: A value of a helper file
+
+- **WHEN** `Color.ts` imports `COLORS` from `./colors.ts`, and a test calls `loadScripts` with that folder
+- **THEN** the script `Color` loads and gives the colors of `colors.ts`
+
+#### Scenario: A helper file with a .js path
+
+- **WHEN** `Color.ts` imports `COLORS` from `./colors.js`, and the folder holds `colors.ts` and no `colors.js`
+- **THEN** the load fails with an error that starts with `Color.ts: the code file cannot be loaded:`
 
 #### Scenario: A folder that does not exist
 
@@ -242,3 +259,27 @@ The `generate` script of `@thrashplay/wishem-workbench-app` SHALL have the optio
 
 - **WHEN** a person runs the command with `--check`, and `Count.script.gen.ts` is not current
 - **THEN** the command prints `wishem: Count.script.gen.ts is not current` and stops with exit code 1
+
+### Requirement: A script reaches no file, no process, and no secret
+
+Each process that loads product scripts SHALL run with `--permission` of Node.js, read access only to the folders of its code and of the scripts, no write access, and no permission for child processes, worker threads, native addons, or WASI. Its environment SHALL hold no variable of the process that started it. A script that reads a file outside these folders, writes a file, starts a child process or a worker thread, or reads an inherited variable SHALL get an error or no value.
+
+#### Scenario: A script reads a file
+
+- **WHEN** the handler of `start` of a script reads a file in a temporary folder outside the folders of the code and of the scripts
+- **THEN** the read throws an error with the code `ERR_ACCESS_DENIED`, and the handler fails
+
+#### Scenario: A script writes a file
+
+- **WHEN** the handler of `start` of a script writes a file in the folder of the scripts
+- **THEN** the write throws an error with the code `ERR_ACCESS_DENIED`, and no file is written
+
+#### Scenario: A script starts a child process
+
+- **WHEN** the handler of `start` of a script calls `spawnSync` of `node:child_process`
+- **THEN** the call throws an error with the code `ERR_ACCESS_DENIED`, and no process starts
+
+#### Scenario: A script reads an inherited secret
+
+- **WHEN** the process that starts the workbench has the environment variable `WISHEM_TEST_SECRET`, and the handler of `start` of a script writes `process.env.WISHEM_TEST_SECRET ?? 'none'` into a text field
+- **THEN** the field holds `none`
