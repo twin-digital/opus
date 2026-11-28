@@ -2,7 +2,7 @@ import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { InputProblem, Input, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import { ModelError } from './errors.js'
 import { deepFreeze, isEqual } from './equality.js'
-import type { Entity, FieldValue, Id, Model, Problem } from './model.js'
+import type { Component, Entity, FieldValue, Id, Model, Problem } from './model.js'
 import { validateModel } from './validate-model.js'
 
 export interface StoreOptions {
@@ -16,8 +16,15 @@ export interface ReplaceModelPayload {
   model: Model
 }
 
+/** The form of an entity in an input: `enabled` is optional, and the default is `true`. */
+export interface NewEntity {
+  id: Id
+  enabled?: boolean
+  components: (Omit<Component, 'enabled'> & { enabled?: boolean })[]
+}
+
 export interface AddEntityPayload {
-  entity: Entity
+  entity: NewEntity
   /** The position of the entity, an integer from 0 to the number of entities. Default: the end. */
   index?: number
 }
@@ -28,43 +35,49 @@ export interface RemoveEntityPayload {
 }
 
 export interface SetFieldPayload {
-  /** The ID of the entity. */
-  entity: Id
-  /** The ID of the component type. */
-  componentType: Id
+  /** The ID of the component. */
+  component: Id
   /** The ID of the field. */
   field: Id
   value: FieldValue
 }
 
 export interface ClearFieldPayload {
-  /** The ID of the entity. */
-  entity: Id
-  /** The ID of the component type. */
-  componentType: Id
+  /** The ID of the component. */
+  component: Id
   /** The ID of the field. */
   field: Id
 }
 
 export interface ReferencePayload {
-  /** The ID of the entity that holds the list. */
-  entity: Id
-  /** The ID of the component type. */
-  componentType: Id
+  /** The ID of the component that holds the list. */
+  component: Id
   /** The ID of a `reference-list` field. */
   field: Id
   /** The ID of the entity to add or to remove. */
   reference: Id
 }
 
+export interface SetEntityEnabledPayload {
+  entity: Id
+  enabled: boolean
+}
+
+export interface SetComponentEnabledPayload {
+  component: Id
+  enabled: boolean
+}
+
 export interface StoreInputs {
   replaceModel(model: Model): Input
-  addEntity(entity: Entity, index?: number): Input
+  addEntity(entity: NewEntity, index?: number): Input
   removeEntity(entity: Id): Input
   setField(payload: SetFieldPayload): Input
   clearField(payload: ClearFieldPayload): Input
   addReference(payload: ReferencePayload): Input
   removeReference(payload: ReferencePayload): Input
+  setEntityEnabled(payload: SetEntityEnabledPayload): Input
+  setComponentEnabled(payload: SetComponentEnabledPayload): Input
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -127,8 +140,8 @@ const addEntity = (part: Model, payload: unknown): Model => {
   if (typeof entity.id !== 'string') {
     problems.push({ message: 'The entity has no string "id" key', path: ['payload', 'entity', 'id'] })
   }
-  if (!isRecord(entity.components)) {
-    problems.push({ message: 'The entity has no "components" object', path: ['payload', 'entity', 'components'] })
+  if (!Array.isArray(entity.components)) {
+    problems.push({ message: 'The entity has no "components" list', path: ['payload', 'entity', 'components'] })
   }
   const count = part.entities.length
   const requested = index === undefined ? count : index
@@ -141,6 +154,18 @@ const addEntity = (part: Model, payload: unknown): Model => {
   }
   if (part.entities.some((existing) => existing.id === entity.id)) {
     return refuse(`An entity has the ID "${String(entity.id)}"`, ['payload', 'entity', 'id'])
+  }
+  const taken = new Set(part.entities.flatMap((existing) => existing.components.map((component) => component.id)))
+  const newComponents = entity.components as unknown[]
+  const clash = newComponents.findIndex((component) => isRecord(component) && taken.has(component.id as string))
+  if (clash >= 0) {
+    return refuse(`A component has the ID "${String((newComponents[clash] as { id: unknown }).id)}"`, [
+      'payload',
+      'entity',
+      'components',
+      clash,
+      'id',
+    ])
   }
   const checked = check({
     definitions: part.definitions,
@@ -162,21 +187,20 @@ const removeEntity = (part: Model, payload: unknown): Model => {
   return deepFreeze(next)
 }
 
-type Fields = Record<Id, FieldValue>
-
 interface Target {
   fields: Record<string, unknown>
+  /** The index of the entity of the component. */
   index: number
   entity: Entity
-  componentType: string
+  component: Component
   field: string
 }
 
-/** Checks the keys `entity`, `componentType`, and `field` of a payload, and that each names a thing of the part. */
+/** Checks the keys `component` and `field` of a payload, and that each names a thing of the part. */
 const locate = (part: Model, payload: unknown, extraKeys: readonly string[]): Target => {
   const fields = requirePayload(payload)
   const problems: InputProblem[] = []
-  for (const key of ['entity', 'componentType', 'field'] as const) {
+  for (const key of ['component', 'field'] as const) {
     if (typeof fields[key] !== 'string') {
       problems.push({ message: `The payload has no string "${key}" key`, path: ['payload', key] })
     }
@@ -189,69 +213,60 @@ const locate = (part: Model, payload: unknown, extraKeys: readonly string[]): Ta
   if (problems.length > 0) {
     throw new InputRefusedError(problems)
   }
-  const { entity: entityId, componentType, field } = fields
+  const { component: componentId, field } = fields
 
-  const index = part.entities.findIndex((entity) => entity.id === entityId)
-  const type = part.definitions.find((definition) => definition.id === componentType)
-  if (index < 0) {
-    problems.push({ message: `No entity has the ID "${String(entityId)}"`, path: ['payload', 'entity'] })
-  }
-  if (type === undefined) {
-    problems.push({
-      message: `No component type has the ID "${String(componentType)}"`,
-      path: ['payload', 'componentType'],
-    })
-  } else if (!type.fields.some((definition) => definition.id === field)) {
-    problems.push({
-      message: `The component type "${type.label}" has no field with the ID "${String(field)}"`,
-      path: ['payload', 'field'],
-    })
-  }
+  const index = part.entities.findIndex((entity) => entity.components.some((component) => component.id === componentId))
   const entity = index < 0 ? undefined : part.entities[index]
-  if (problems.length > 0 || entity === undefined || typeof componentType !== 'string' || typeof field !== 'string') {
-    throw new InputRefusedError(problems)
+  const component = entity?.components.find((candidate) => candidate.id === componentId)
+  if (entity === undefined || component === undefined) {
+    return refuse(`No component has the ID "${String(componentId)}"`, ['payload', 'component'])
   }
-  return { fields, index, entity, componentType, field }
+  const type = part.definitions.find((definition) => definition.id === component.type)
+  if (typeof field !== 'string' || type?.fields.some((definition) => definition.id === field) !== true) {
+    return refuse(`The component type "${type?.label ?? component.type}" has no field with the ID "${String(field)}"`, [
+      'payload',
+      'field',
+    ])
+  }
+  return { fields, index, entity, component, field }
 }
 
-/** Gives the part with the entity at `index` replaced by a checked entity that has `components`. */
-const withComponent = (part: Model, { index, entity, componentType }: Target, component: Fields): Model => {
-  const candidate = { id: entity.id, components: { ...entity.components, [componentType]: component } }
+/** Gives the part with the component of the target replaced by a checked component that has `fields`. */
+const withFields = (part: Model, { index, entity, component }: Target, fields: Record<Id, FieldValue>): Model => {
+  const swap = (replacement: Component): Component[] =>
+    entity.components.map((existing) => (existing.id === component.id ? replacement : existing))
   const checked = check({
     definitions: part.definitions,
-    entities: part.entities.map((existing, position) => (position === index ? candidate : existing)),
+    entities: part.entities.map((existing, position) =>
+      position === index ? { ...entity, components: swap({ ...component, fields }) } : existing,
+    ),
   })
-  const next: Entity = {
-    id: entity.id,
-    components: { ...entity.components, [componentType]: checked.entities[index].components[componentType] },
-  }
+  const checkedComponent = checked.entities[index].components.find((candidate) => candidate.id === component.id)
+  const next: Entity = { ...entity, components: swap(checkedComponent ?? component) }
   return deepFreeze({
     definitions: part.definitions,
     entities: part.entities.map((existing, position) => (position === index ? next : existing)),
   })
 }
 
-const componentOf = ({ entity, componentType }: Target): Fields | undefined =>
-  Object.hasOwn(entity.components, componentType) ? entity.components[componentType] : undefined
-
 const setField = (part: Model, payload: unknown): Model => {
   const target = locate(part, payload, ['value'])
   const { value } = target.fields
-  const component = componentOf(target)
-  if (component !== undefined && Object.hasOwn(component, target.field) && isEqual(component[target.field], value)) {
+  const { component } = target
+  if (Object.hasOwn(component.fields, target.field) && isEqual(component.fields[target.field], value)) {
     return part
   }
-  return withComponent(part, target, { ...component, [target.field]: value as FieldValue })
+  return withFields(part, target, { ...component.fields, [target.field]: value as FieldValue })
 }
 
 const clearField = (part: Model, payload: unknown): Model => {
   const target = locate(part, payload, [])
-  const component = componentOf(target)
-  if (component === undefined || !Object.hasOwn(component, target.field)) {
+  const { fields } = target.component
+  if (!Object.hasOwn(fields, target.field)) {
     return part
   }
-  const { [target.field]: _cleared, ...rest } = component
-  return withComponent(part, target, rest)
+  const { [target.field]: _cleared, ...rest } = fields
+  return withFields(part, target, rest)
 }
 
 /** Locates the list of a `reference-list` field, and gives its items, or `undefined` when it has no value. */
@@ -259,7 +274,7 @@ const locateList = (part: Model, payload: unknown) => {
   const target = locate(part, payload, [])
   const reference = requireString(target.fields, 'reference')
   const type = part.definitions
-    .find((definition) => definition.id === target.componentType)
+    .find((definition) => definition.id === target.component.type)
     ?.fields.find((definition) => definition.id === target.field)
   if (type?.type !== 'reference-list') {
     return refuse(`The field "${type?.label ?? target.field}" does not have the type "reference-list"`, [
@@ -267,28 +282,77 @@ const locateList = (part: Model, payload: unknown) => {
       'field',
     ])
   }
-  const component = componentOf(target)
-  const items = component !== undefined && Object.hasOwn(component, target.field) ? component[target.field] : undefined
-  return { target, reference, component, items: items as readonly Id[] | undefined }
+  const { fields } = target.component
+  const items = Object.hasOwn(fields, target.field) ? fields[target.field] : undefined
+  return { target, reference, fields, items: items as readonly Id[] | undefined }
 }
 
 const addReference = (part: Model, payload: unknown): Model => {
-  const { target, reference, component, items } = locateList(part, payload)
+  const { target, reference, fields, items } = locateList(part, payload)
   if (!part.entities.some((entity) => entity.id === reference)) {
     return refuse(`No entity has the ID "${reference}"`, ['payload', 'reference'])
   }
   if (items?.includes(reference) === true) {
     return part
   }
-  return withComponent(part, target, { ...component, [target.field]: [...(items ?? []), reference] })
+  return withFields(part, target, { ...fields, [target.field]: [...(items ?? []), reference] })
 }
 
 const removeReference = (part: Model, payload: unknown): Model => {
-  const { target, reference, component, items } = locateList(part, payload)
+  const { target, reference, fields, items } = locateList(part, payload)
   if (items?.includes(reference) !== true) {
     return part
   }
-  return withComponent(part, target, { ...component, [target.field]: items.filter((item) => item !== reference) })
+  return withFields(part, target, { ...fields, [target.field]: items.filter((item) => item !== reference) })
+}
+
+const requireEnabled = (payload: Record<string, unknown>): boolean => {
+  const { enabled } = payload
+  if (typeof enabled !== 'boolean') {
+    return refuse('The payload has no boolean "enabled" key', ['payload', 'enabled'])
+  }
+  return enabled
+}
+
+const setEntityEnabled = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const id = requireString(fields, 'entity')
+  const enabled = requireEnabled(fields)
+  const index = part.entities.findIndex((entity) => entity.id === id)
+  const entity = index < 0 ? undefined : part.entities[index]
+  if (entity === undefined) {
+    return refuse(`No entity has the ID "${id}"`, ['payload', 'entity'])
+  }
+  if (entity.enabled === enabled) {
+    return part
+  }
+  return deepFreeze({
+    definitions: part.definitions,
+    entities: part.entities.map((existing, position) => (position === index ? { ...entity, enabled } : existing)),
+  })
+}
+
+const setComponentEnabled = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const id = requireString(fields, 'component')
+  const enabled = requireEnabled(fields)
+  const index = part.entities.findIndex((entity) => entity.components.some((component) => component.id === id))
+  const entity = index < 0 ? undefined : part.entities[index]
+  const component = entity?.components.find((candidate) => candidate.id === id)
+  if (entity === undefined || component === undefined) {
+    return refuse(`No component has the ID "${id}"`, ['payload', 'component'])
+  }
+  if (component.enabled === enabled) {
+    return part
+  }
+  const next: Entity = {
+    ...entity,
+    components: entity.components.map((existing) => (existing === component ? { ...component, enabled } : existing)),
+  }
+  return deepFreeze({
+    definitions: part.definitions,
+    entities: part.entities.map((existing, position) => (position === index ? next : existing)),
+  })
 }
 
 const OPERATIONS = [
@@ -299,6 +363,8 @@ const OPERATIONS = [
   'clear-field',
   'add-reference',
   'remove-reference',
+  'set-entity-enabled',
+  'set-component-enabled',
 ] as const
 
 const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unknown) => Model> = {
@@ -309,6 +375,8 @@ const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unkno
   'clear-field': clearField,
   'add-reference': addReference,
   'remove-reference': removeReference,
+  'set-entity-enabled': setEntityEnabled,
+  'set-component-enabled': setComponentEnabled,
 }
 
 /** Throws a `ModelError` when the first model is not correct. */
@@ -346,4 +414,6 @@ export const storeInputs = (id = 'store'): StoreInputs => ({
   clearField: (payload) => ({ type: `${id}/clear-field`, payload }),
   addReference: (payload) => ({ type: `${id}/add-reference`, payload }),
   removeReference: (payload) => ({ type: `${id}/remove-reference`, payload }),
+  setEntityEnabled: (payload) => ({ type: `${id}/set-entity-enabled`, payload }),
+  setComponentEnabled: (payload) => ({ type: `${id}/set-component-enabled`, payload }),
 })
