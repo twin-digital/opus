@@ -9,4 +9,5 @@ A test guide is the test plan of one milestone. It lists the new features of the
 | A3 React views           | [a3-react-views.md](a3-react-views.md)                   | `a3-react-views/` |
 | A4 Workbench and product | [a4-workbench.md](a4-workbench.md)                       | `a4-workbench/`   |
 | A5 Renderers             | [a5-renderers.md](a5-renderers.md)                       | `a5-renderers/`   |
+| A6 Distribution          | [a6-distribution.md](a6-distribution.md)                 | none              |
 | W1 Workbench components  | [w1-workbench-components.md](w1-workbench-components.md) | none              |
