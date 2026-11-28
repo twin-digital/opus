@@ -1,8 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DOCKER_REQUIRED_MESSAGE, ensureImage, imageTag, type DockerCli } from './docker.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDockerCli, DOCKER_REQUIRED_MESSAGE, ensureImage, imageTag, type DockerCli } from './docker.js'
+
+const child = vi.hoisted(() => ({ execFileSync: vi.fn(), spawn: vi.fn() }))
+
+vi.mock('node:child_process', () => child)
 
 let dir: string
 
@@ -84,5 +88,50 @@ describe('ensureImage', () => {
 
     expect(() => ensureImage(docker, dir, () => undefined)).toThrow(DOCKER_REQUIRED_MESSAGE)
     expect(calls).toEqual([['info']])
+  })
+})
+
+describe('createDockerCli', () => {
+  beforeEach(() => {
+    child.execFileSync.mockReset()
+    child.spawn.mockReset()
+  })
+
+  it('runs docker with the arguments and gives the output as text', () => {
+    child.execFileSync.mockReturnValue('out')
+    expect(createDockerCli().run(['ps', '-a'])).toBe('out')
+    expect(child.execFileSync).toHaveBeenCalledWith(
+      'docker',
+      ['ps', '-a'],
+      expect.objectContaining({ encoding: 'utf8' }),
+    )
+  })
+
+  it('limits each command to 30 s, except a build', () => {
+    createDockerCli().run(['cp', 'a', 'b'])
+    createDockerCli().run(['build', '--tag', 't', 'dir'])
+    expect(child.execFileSync.mock.calls[0][2]).toMatchObject({ timeout: 30_000 })
+    expect((child.execFileSync.mock.calls[1][2] as { timeout?: number }).timeout).toBeUndefined()
+  })
+
+  it('shows the error output of a build only', () => {
+    createDockerCli().run(['cp', 'a', 'b'])
+    createDockerCli().run(['build', 'dir'])
+    expect(child.execFileSync.mock.calls[0][2]).toMatchObject({ stdio: ['ignore', 'pipe', 'ignore'] })
+    expect(child.execFileSync.mock.calls[1][2]).toMatchObject({ stdio: ['ignore', 'pipe', 'inherit'] })
+  })
+
+  it('gives undefined when the command fails', () => {
+    child.execFileSync.mockImplementation(() => {
+      throw new Error('failed')
+    })
+    expect(createDockerCli().run(['info'])).toBeUndefined()
+  })
+
+  it('spawns docker with piped streams', () => {
+    createDockerCli().spawn(['start', '--attach', 'c'])
+    expect(child.spawn).toHaveBeenCalledWith('docker', ['start', '--attach', 'c'], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
   })
 })
