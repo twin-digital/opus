@@ -16,7 +16,7 @@ import { Specimen } from '../../Specimen.js'
 
 const field = (id: string, type: FieldDefinition['type']): FieldDefinition => ({ id: `f_${id}`, label: id, type })
 const options: ReferenceOption[] = [
-  { id: 'e_99969ed3', text: 'Color, Counter · e_99969ed3' },
+  { id: 'e_99969ed3', text: 'Counter, Color · e_99969ed3' },
   { id: 'e_5f0c1d2e', text: 'Switch · e_5f0c1d2e' },
 ]
 const cardOptions: ReferenceOption[] = [
@@ -70,13 +70,20 @@ const model: Model = {
   ],
 }
 const listItems: EntityListItem[] = [
-  { id: SAMPLE_ENTITY, name: 'Color, Counter', shortId: 'e_99969ed3' },
-  { id: SWITCH_ENTITY, name: 'Switch', shortId: 'e_5f0c1d2e' },
+  { id: SAMPLE_ENTITY, name: 'Counter, Color', shortId: 'e_99969ed3', enabled: true },
+  { id: SWITCH_ENTITY, name: 'Switch', shortId: 'e_5f0c1d2e', enabled: true },
 ]
+const disabledItems: EntityListItem[] = [{ ...listItems[0], enabled: false }, listItems[1]]
+const SECOND_COLOR_COMPONENT = 'c_5e0c2f6a-1d4b-4c8e-9a7f-3b2d1e0f9a8c'
 const sampleComponents: InspectedComponent[] = [
-  { id: COLOR_COMPONENT, definition: colorType, values: { [COLOR_FIELD]: '#1d4ed8' } },
-  { id: COUNTER_COMPONENT, definition: counterType, values: { [COUNT_FIELD]: 0 } },
+  { id: COUNTER_COMPONENT, definition: counterType, enabled: true, values: { [COUNT_FIELD]: 0 } },
+  { id: COLOR_COMPONENT, definition: colorType, enabled: true, values: { [COLOR_FIELD]: '#1d4ed8' } },
 ]
+const twoColors: InspectedComponent[] = [
+  ...sampleComponents,
+  { id: SECOND_COLOR_COMPONENT, definition: colorType, enabled: true, values: { [COLOR_FIELD]: '#b91c1c' } },
+]
+const reject = 'The workbench does not run. Start it, and try again.'
 const select = (): void => undefined
 
 /**
@@ -97,6 +104,11 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Entity list, empty'>
       <div className='w-[288px]'>
         <EntityList items={[]} onSelect={select} />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, disabled entity'>
+      <div className='w-[288px]'>
+        <EntityList items={disabledItems} onSelect={select} />
       </div>
     </Specimen>
     <Specimen label='Field row, string'>
@@ -196,10 +208,59 @@ export const ProductPanelSpecimens = () => (
     </Specimen>
     <Specimen label='Inspector, an entity'>
       <EntityInspector
-        entity={{ id: SAMPLE_ENTITY, name: 'Color, Counter', components: sampleComponents }}
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
         options={options}
         onChange={keep}
         onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+      />
+    </Specimen>
+    <Specimen label='Inspector, two components of one type'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color, Color', enabled: true, components: twoColors }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+      />
+    </Specimen>
+    <Specimen label='Inspector, disabled component'>
+      <EntityInspector
+        entity={{
+          id: SAMPLE_ENTITY,
+          name: 'Counter, Color',
+          enabled: true,
+          components: [sampleComponents[0], { ...sampleComponents[1], enabled: false }],
+        }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+      />
+    </Specimen>
+    <Specimen label='Inspector, flag saving'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+        initialFlag={{ state: 'saving' }}
+      />
+    </Specimen>
+    <Specimen label='Inspector, flag not saved'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+        initialFlag={{ state: 'not-saved', reason: reject }}
       />
     </Specimen>
     <Specimen label='Product panel'>

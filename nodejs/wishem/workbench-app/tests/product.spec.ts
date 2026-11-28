@@ -233,6 +233,71 @@ test('text that is not a number gives an alert and sends no input', async ({ pag
   }
 })
 
+/** The flags of the components in the `state.json` of the product folder, in order. */
+const flagsInFile = async (): Promise<boolean[]> => {
+  const state = JSON.parse(await readFile(statePath, 'utf8')) as {
+    entities: { enabled: boolean; components: { enabled: boolean }[] }[]
+  }
+  return state.entities[0]?.components.map((component) => component.enabled) ?? []
+}
+
+const colorBox = (page: Page) => page.getByRole('checkbox', { name: `Color ${COLOR_COMPONENT.slice(0, 10)} enabled` })
+
+test('a check box sets the flag enabled in the page, in state.json, and in the record with the source of the page', async ({
+  page,
+}) => {
+  const { link, applied } = await watchLink()
+  try {
+    await selectSample(page)
+    await expect(colorBox(page)).toBeChecked()
+    await colorBox(page).click()
+    await expect(colorBox(page)).not.toBeChecked()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect.poll(flagsInFile).toEqual([true, false])
+    await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-component-enabled')).toBe(true)
+    const input = applied.find((recorded) => recorded.type === 'product/set-component-enabled')
+    expect(input?.source).toMatch(/^page-[0-9a-f]{16}-input$/)
+    expect(input?.payload).toEqual({ component: COLOR_COMPONENT, enabled: false })
+
+    await page.getByRole('checkbox', { name: 'Entity enabled' }).click()
+    await expect(page.getByRole('button', { name: /Counter, Color/ })).toContainText('Disabled')
+    expect(applied.some((recorded) => recorded.type === 'product/set-entity-enabled')).toBe(true)
+  } finally {
+    link.close()
+  }
+})
+
+test('a hand edit of the flag shows with no reload', async ({ page }) => {
+  await selectSample(page)
+  await page.evaluate(() => {
+    ;(window as unknown as { kept: boolean }).kept = true
+  })
+  const counterBox = page.getByRole('checkbox', { name: `Counter ${COUNTER_COMPONENT.slice(0, 10)} enabled` })
+  await expect(counterBox).toBeChecked()
+  const state = JSON.parse(await readFile(statePath, 'utf8')) as { entities: { components: { enabled: boolean }[] }[] }
+  state.entities[0].components[0].enabled = false
+  await writeFile(statePath, JSON.stringify(state))
+  await expect(counterBox).not.toBeChecked()
+  expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true)
+})
+
+test('a rewind of the workbench is an undo of a change of a flag', async ({ page }) => {
+  const { link, port, applied } = await watchLink()
+  try {
+    await selectSample(page)
+    await colorBox(page).click()
+    await expect.poll(flagsInFile).toEqual([true, false])
+    await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-component-enabled')).toBe(true)
+    const change = applied.find((recorded) => recorded.type === 'product/set-component-enabled')
+    const result = await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))
+    expect(result.ok).toBe(true)
+    await expect(colorBox(page)).toBeChecked()
+    await expect.poll(flagsInFile).toEqual([true, true])
+  } finally {
+    link.close()
+  }
+})
+
 test('a viewport 390 pixels wide has no horizontal scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await selectSample(page)

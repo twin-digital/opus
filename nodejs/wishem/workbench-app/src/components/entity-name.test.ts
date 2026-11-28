@@ -23,14 +23,36 @@ describe('entityName', () => {
     expect(entityName(sample, definitions)).toBe('Color, Counter')
   })
 
-  it('uses the order of the definitions, not the order of the components', () => {
+  it('uses the order of the components, not the order of the definitions', () => {
     const entity: Entity = {
       id: 'e_1',
       enabled: true,
       components: [comp('e_1', COUNTER_TYPE, { [COUNT_FIELD]: 1 }), comp('e_1', COLOR_TYPE, { [COLOR_FIELD]: 'x' })],
     }
-    expect(entityName(entity, definitions)).toBe('Color, Counter')
+    expect(entityName(entity, definitions)).toBe('Counter, Color')
     expect(entityName(entity, [...definitions].reverse())).toBe('Counter, Color')
+  })
+
+  it('has one label for each component, also for two components of one type', () => {
+    const entity: Entity = {
+      id: 'e_1',
+      enabled: true,
+      components: [
+        comp('e_1', COUNTER_TYPE, { [COUNT_FIELD]: 1 }),
+        comp('e_1', COLOR_TYPE, { [COLOR_FIELD]: 'x' }),
+        { ...comp('e_1', COLOR_TYPE), id: 'c_second', fields: { [COLOR_FIELD]: 'y' } },
+      ],
+    }
+    expect(entityName(entity, definitions)).toBe('Counter, Color, Color')
+  })
+
+  it('does not depend on the flags', () => {
+    const entity: Entity = {
+      id: 'e_1',
+      enabled: false,
+      components: [{ ...comp('e_1', COUNTER_TYPE), enabled: false }, comp('e_1', COLOR_TYPE)],
+    }
+    expect(entityName(entity, definitions)).toBe('Counter, Color')
   })
 
   it('names only the components that the entity has', () => {

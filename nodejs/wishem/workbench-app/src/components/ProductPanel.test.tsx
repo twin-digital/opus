@@ -63,6 +63,74 @@ describe('ProductPanel', () => {
     expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3', 'Switche_5f0c1d2e'])
   })
 
+  it('names an entity with the labels of its components in order, one for each component', () => {
+    const two: Model = {
+      ...model,
+      entities: [
+        {
+          id: SAMPLE_ENTITY,
+          enabled: true,
+          components: [
+            comp(SAMPLE_ENTITY, COUNTER_TYPE),
+            comp(SAMPLE_ENTITY, COLOR_TYPE),
+            { ...comp(SAMPLE_ENTITY, COLOR_TYPE), id: 'c_second' },
+          ],
+        },
+      ],
+    }
+    draw({ model: two, selected: SAMPLE_ENTITY })
+    expect(items().map((item) => item.textContent)).toEqual(['Counter, Color, Colore_99969ed3'])
+    expect(Array.from(container.querySelectorAll('legend')).map((legend) => legend.textContent)).toEqual([
+      `Counter ${cid(SAMPLE_ENTITY, COUNTER_TYPE).slice(0, 10)}`,
+      `Color ${cid(SAMPLE_ENTITY, COLOR_TYPE).slice(0, 10)}`,
+      'Color c_second',
+    ])
+  })
+
+  it('shows the badge Disabled for a disabled entity only', () => {
+    const off: Model = { ...model, entities: [{ ...model.entities[0], enabled: false }, model.entities[1]] }
+    draw({ model: off })
+    expect(items().map((item) => item.textContent)).toEqual(['Color, CounterDisablede_99969ed3', 'Switche_5f0c1d2e'])
+  })
+
+  it('calls onChange with a set-entity-enabled payload', async () => {
+    const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+    draw({ selected: SAMPLE_ENTITY, onChange })
+    act(() => {
+      container.querySelector<HTMLInputElement>('input[aria-label="Entity enabled"]')?.click()
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      operation: 'set-entity-enabled',
+      payload: { entity: SAMPLE_ENTITY, enabled: false },
+    })
+  })
+
+  it('calls onChange with a set-component-enabled payload', async () => {
+    const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+    draw({ selected: SAMPLE_ENTITY, onChange })
+    const id = cid(SAMPLE_ENTITY, COUNTER_TYPE)
+    act(() => {
+      container.querySelector<HTMLInputElement>(`input[aria-label="Counter ${id.slice(0, 10)} enabled"]`)?.click()
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      operation: 'set-component-enabled',
+      payload: { component: id, enabled: false },
+    })
+  })
+
+  it('disables the check boxes with no onChange', () => {
+    draw({ selected: SAMPLE_ENTITY })
+    expect(
+      Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).every((box) => box.disabled),
+    ).toBe(true)
+  })
+
   it('shows the zero state of the inspector with no selection', () => {
     draw()
     expect(container.textContent).toContain('Select an entity to change it.')
@@ -75,8 +143,8 @@ describe('ProductPanel', () => {
     expect(container.querySelector('h2')?.textContent).toBe('Color, Counter')
     expect(container.textContent).toContain(SAMPLE_ENTITY)
     expect(Array.from(container.querySelectorAll('legend')).map((legend) => legend.textContent)).toEqual([
-      'Color',
-      'Counter',
+      `Color ${cid(SAMPLE_ENTITY, COLOR_TYPE).slice(0, 10)}`,
+      `Counter ${cid(SAMPLE_ENTITY, COUNTER_TYPE).slice(0, 10)}`,
     ])
   })
 

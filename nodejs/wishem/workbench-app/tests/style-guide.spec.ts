@@ -230,6 +230,24 @@ test.describe('components section', () => {
       expect(await heading.evaluate((e) => (e as HTMLElement).innerText)).toBe('wishem.')
     })
 
+    test(`${id}: the specimens of the flags show the badge, the groups, and the states of the check box`, async ({
+      page,
+    }) => {
+      const badge = specimen(page, id, 'Entity list, disabled entity').getByRole('button', { name: /Disabled/ })
+      await expect(badge).toBeVisible()
+      const two = specimen(page, id, 'Inspector, two components of one type')
+      await expect(two.getByRole('group').filter({ hasText: /^Color/ })).toHaveCount(2)
+      const off = specimen(page, id, 'Inspector, disabled component').getByRole('checkbox', {
+        name: /^Color .* enabled$/,
+      })
+      await expect(off).not.toBeChecked()
+      const saving = specimen(page, id, 'Inspector, flag saving').getByRole('checkbox', { name: 'Entity enabled' })
+      await expect(saving).toBeDisabled()
+      await expect(saving).toHaveAttribute('aria-busy', 'true')
+      const alert = specimen(page, id, 'Inspector, flag not saved').getByRole('alert')
+      await expect(alert).toHaveText('The change is not saved. The workbench does not run. Start it, and try again.')
+    })
+
     test(`${id}: a long title is cut with an ellipsis`, async ({ page }) => {
       const heading = specimen(page, id, 'App bar, long title').locator('h1')
       const cut = await heading.evaluate((e) => ({

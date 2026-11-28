@@ -1,10 +1,13 @@
 import type { Id } from '@thrashplay/wishem-core'
+import { Badge } from './Badge.js'
 import { ZeroState } from './ZeroState.js'
 
 export interface EntityListItem {
   id: Id
   name: string
   shortId: string
+  /** With `false`, the item shows the badge `Disabled`. */
+  enabled: boolean
 }
 
 export interface EntityListProps {
@@ -40,7 +43,12 @@ export const EntityList = ({ items, selected, onSelect }: EntityListProps) => (
                   }}
                   className={`grid w-full gap-0.5 border-s-2 px-4 py-2 text-start hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${current ? 'border-accent' : 'border-transparent'}`}
                 >
-                  <span className={`text-ui break-words ${current ? 'text-accent-text' : 'text-fg'}`}>{item.name}</span>
+                  <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+                    <span className={`text-ui break-words ${current ? 'text-accent-text' : 'text-fg'}`}>
+                      {item.name}
+                    </span>
+                    {!item.enabled && <Badge>Disabled</Badge>}
+                  </span>
                   <span className={label}>{item.shortId}</span>
                 </button>
               </li>

@@ -10,6 +10,8 @@ import {
   PRODUCT_ADD_REFERENCE,
   PRODUCT_CLEAR_FIELD,
   PRODUCT_REMOVE_REFERENCE,
+  PRODUCT_SET_COMPONENT_ENABLED,
+  PRODUCT_SET_ENTITY_ENABLED,
   PRODUCT_SET_FIELD,
   ProductTool,
 } from './ProductTool.js'
@@ -129,6 +131,93 @@ describe('ProductTool', () => {
     const payload = { component: cid('e', 'c'), field: 'f', reference: 'r' }
     expect(PRODUCT_ADD_REFERENCE).toBe(storeInputs('product').addReference(payload).type)
     expect(PRODUCT_REMOVE_REFERENCE).toBe(storeInputs('product').removeReference(payload).type)
+  })
+
+  it('has the flag input types of the store `product`', () => {
+    expect(PRODUCT_SET_ENTITY_ENABLED).toBe(
+      storeInputs('product').setEntityEnabled({ entity: SAMPLE_ENTITY, enabled: false }).type,
+    )
+    expect(PRODUCT_SET_COMPONENT_ENABLED).toBe(
+      storeInputs('product').setComponentEnabled({ component: cid('e', 'c'), enabled: false }).type,
+    )
+  })
+
+  describe('the check boxes Enabled', () => {
+    const colorId = cid(SAMPLE_ENTITY, COLOR_TYPE)
+    const click = async (name: string) => {
+      await act(async () => {
+        container.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)?.click()
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+    const sample = (output: Port) => (output.read().product as Model).entities[0]
+
+    it('sends one product/set-component-enabled with the ID of the component and the new value', async () => {
+      const { hub, output, input } = setup()
+      draw(output, input)
+      select(0)
+      await click(`Color ${colorId.slice(0, 10)} enabled`)
+      const record = hub.record()
+      expect(record).toHaveLength(1)
+      expect(record[0]).toMatchObject({
+        type: PRODUCT_SET_COMPONENT_ENABLED,
+        source: 'screen-input',
+        payload: { component: colorId, enabled: false },
+      })
+      expect(sample(output).components.map((component) => component.enabled)).toEqual([false, true])
+      expect(
+        container.querySelector<HTMLInputElement>(`input[aria-label="Color ${colorId.slice(0, 10)} enabled"]`)?.checked,
+      ).toBe(false)
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('sends one product/set-entity-enabled with the ID of the entity and the new value, and shows the badge', async () => {
+      const { hub, output, input } = setup()
+      draw(output, input)
+      select(0)
+      await click('Entity enabled')
+      const record = hub.record()
+      expect(record).toHaveLength(1)
+      expect(record[0]).toMatchObject({
+        type: PRODUCT_SET_ENTITY_ENABLED,
+        source: 'screen-input',
+        payload: { entity: SAMPLE_ENTITY, enabled: false },
+      })
+      expect(sample(output).enabled).toBe(false)
+      expect(items()[0]?.textContent).toContain('Disabled')
+    })
+
+    it('shows the alert after a rejection, and the box shows the flag of the part', async () => {
+      const { output } = setup()
+      const input: InputPort = { submit: () => Promise.resolve({ ok: false, reason: 'not-running', problems: [] }) }
+      draw(output, input)
+      select(0)
+      await click(`Color ${colorId.slice(0, 10)} enabled`)
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The change is not saved. The workbench does not run. Start it, and try again.',
+      )
+      expect(
+        container.querySelector<HTMLInputElement>(`input[aria-label="Color ${colorId.slice(0, 10)} enabled"]`)?.checked,
+      ).toBe(true)
+    })
+
+    it('names the flag in the text for the outcome unknown', async () => {
+      const { output } = setup()
+      const input: InputPort = { submit: () => Promise.reject(new LinkClosedError()) }
+      draw(output, input)
+      select(0)
+      await click('Entity enabled')
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('Look at the flag after it connects.')
+    })
+
+    it('disables each box when there is no input port', () => {
+      const { output } = setup()
+      draw(output, undefined)
+      select(0)
+      expect(
+        Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).every((box) => box.disabled),
+      ).toBe(true)
+    })
   })
 
   describe('a reference-list field', () => {

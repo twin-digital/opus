@@ -30,11 +30,13 @@ const counter: ComponentTypeDefinition = {
 const entity: NonNullable<EntityInspectorProps['entity']> = {
   id: SAMPLE_ENTITY,
   name: 'Color, Counter',
+  enabled: true,
   components: [
-    { id: COLOR_COMPONENT, definition: color, values: { [COLOR_FIELD]: '#1d4ed8' } },
-    { id: COUNTER_COMPONENT, definition: counter, values: { [COUNT_FIELD]: 0 } },
+    { id: COLOR_COMPONENT, definition: color, enabled: true, values: { [COLOR_FIELD]: '#1d4ed8' } },
+    { id: COUNTER_COMPONENT, definition: counter, enabled: true, values: { [COUNT_FIELD]: 0 } },
   ],
 }
+const short = (id: string) => id.slice(0, 10)
 
 describe('EntityInspector', () => {
   let container: HTMLDivElement
@@ -92,13 +94,185 @@ describe('EntityInspector', () => {
   it('shows one fieldset for each component, in order, with its legend', () => {
     draw()
     const sets = Array.from(container.querySelectorAll('fieldset'))
-    expect(sets.map((set) => set.querySelector('legend')?.textContent)).toEqual(['Color', 'Counter'])
+    expect(sets.map((set) => set.querySelector('legend')?.textContent)).toEqual([
+      `Color ${short(COLOR_COMPONENT)}`,
+      `Counter ${short(COUNTER_COMPONENT)}`,
+    ])
+  })
+
+  it('shows the short ID of a component in its legend as a mono label in fg-muted', () => {
+    draw()
+    const id = container.querySelector('legend .font-mono')
+    expect(id?.textContent).toBe(short(COLOR_COMPONENT))
+    expect(id?.classList.contains('text-fg-muted')).toBe(true)
+  })
+
+  describe('the check boxes Enabled', () => {
+    const boxes = () => Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+    const box = (name: string) => boxes().find((input) => input.getAttribute('aria-label') === name)
+    const flush = () =>
+      act(async () => {
+        await Promise.resolve()
+      })
+
+    it('shows the box of the entity and the box of each component in its group, with the visible label Enabled', () => {
+      draw()
+      expect(boxes().map((input) => input.getAttribute('aria-label'))).toEqual([
+        'Entity enabled',
+        `Color ${short(COLOR_COMPONENT)} enabled`,
+        `Counter ${short(COUNTER_COMPONENT)} enabled`,
+      ])
+      for (const input of boxes()) {
+        expect(input.labels?.[0]?.textContent).toBe('Enabled')
+      }
+      const sets = Array.from(container.querySelectorAll('fieldset'))
+      expect(sets.map((set) => set.querySelectorAll('input[type="checkbox"]').length)).toEqual([1, 1])
+    })
+
+    it('shows the flags', () => {
+      draw({
+        entity: {
+          ...entity,
+          enabled: false,
+          components: [entity.components[0], { ...entity.components[1], enabled: false }],
+        },
+      })
+      expect(box('Entity enabled')?.checked).toBe(false)
+      expect(box(`Color ${short(COLOR_COMPONENT)} enabled`)?.checked).toBe(true)
+      expect(box(`Counter ${short(COUNTER_COMPONENT)} enabled`)?.checked).toBe(false)
+    })
+
+    it('keeps the rows of a disabled component active', () => {
+      draw({
+        onChange: () => Promise.resolve({ saved: true }),
+        entity: { ...entity, components: [{ ...entity.components[0], enabled: false }, entity.components[1]] },
+      })
+      expect(text('color')?.disabled).toBe(false)
+      expect(text('color')?.closest('fieldset')?.className).not.toContain('opacity')
+    })
+
+    it('shows two groups of one type, each with its own ID and value', () => {
+      draw({
+        entity: {
+          ...entity,
+          components: [
+            entity.components[0],
+            { id: 'c_5e0c2f6a-1d4b', definition: color, enabled: true, values: { [COLOR_FIELD]: '#b91c1c' } },
+          ],
+        },
+      })
+      const sets = Array.from(container.querySelectorAll('fieldset'))
+      expect(sets.map((set) => set.querySelector('legend')?.textContent)).toEqual([
+        `Color ${short(COLOR_COMPONENT)}`,
+        'Color c_5e0c2f6a',
+      ])
+      expect(sets.map((set) => set.querySelector<HTMLInputElement>('input[type="text"]')?.value)).toEqual([
+        '#1d4ed8',
+        '#b91c1c',
+      ])
+    })
+
+    it('calls onSetEntityEnabled with the new value', async () => {
+      const onSetEntityEnabled = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ onSetEntityEnabled })
+      act(() => {
+        box('Entity enabled')?.click()
+      })
+      await flush()
+      expect(onSetEntityEnabled).toHaveBeenCalledExactlyOnceWith(false)
+    })
+
+    it('calls onSetComponentEnabled with the component ID and the new value', async () => {
+      const onSetComponentEnabled = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ onSetComponentEnabled })
+      act(() => {
+        box(`Color ${short(COLOR_COMPONENT)} enabled`)?.click()
+      })
+      await flush()
+      expect(onSetComponentEnabled).toHaveBeenCalledExactlyOnceWith(COLOR_COMPONENT, false)
+    })
+
+    it('disables each box with no change function', () => {
+      draw()
+      expect(boxes().map((input) => input.disabled)).toEqual([true, true, true])
+    })
+
+    it('is disabled and busy while the change waits, and keeps the focus after an accepted change', async () => {
+      let accept: (outcome: { saved: true }) => void = () => undefined
+      const onSetComponentEnabled = vi.fn(
+        () =>
+          new Promise<{ saved: true }>((done) => {
+            accept = done
+          }),
+      )
+      draw({ onSetComponentEnabled })
+      const input = box(`Color ${short(COLOR_COMPONENT)} enabled`)
+      act(() => {
+        input?.focus()
+        input?.click()
+      })
+      expect(input?.disabled).toBe(true)
+      expect(input?.getAttribute('aria-busy')).toBe('true')
+      expect(box('Entity enabled')?.hasAttribute('aria-busy')).toBe(false)
+      await act(async () => {
+        accept({ saved: true })
+        await Promise.resolve()
+      })
+      expect(input?.disabled).toBe(false)
+      expect(input?.hasAttribute('aria-busy')).toBe(false)
+      expect(document.activeElement).toBe(input)
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('shows the flag of the part and the alert line after a rejection, and keeps the focus', async () => {
+      const onSetEntityEnabled = vi.fn(() =>
+        Promise.resolve({ saved: false as const, reason: 'The workbench does not run. Start it, and try again.' }),
+      )
+      draw({ onSetEntityEnabled })
+      const input = box('Entity enabled')
+      act(() => {
+        input?.focus()
+        input?.click()
+      })
+      await flush()
+      expect(input?.checked).toBe(true)
+      expect(input?.disabled).toBe(false)
+      const alert = container.querySelector('[role="alert"]')
+      expect(alert?.textContent).toBe('The change is not saved. The workbench does not run. Start it, and try again.')
+      expect(alert?.classList.contains('text-danger-text')).toBe(true)
+      expect(document.activeElement).toBe(input)
+    })
+
+    it('shows the alert after a call that throws, and removes it with the next change', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const onSetEntityEnabled = vi
+        .fn<(enabled: boolean) => Promise<{ saved: true }>>()
+        .mockRejectedValueOnce(new Error('x'))
+        .mockResolvedValue({ saved: true })
+      draw({ onSetEntityEnabled })
+      act(() => {
+        box('Entity enabled')?.click()
+      })
+      await flush()
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The change is not saved. The workbench failed to apply the change.',
+      )
+      act(() => {
+        box('Entity enabled')?.click()
+      })
+      await flush()
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
   })
 
   it('shows one row for each field, also for a field with no value', () => {
     draw()
     const sets = Array.from(container.querySelectorAll('fieldset'))
-    const labels = sets.map((set) => Array.from(set.querySelectorAll('label')).map((label) => label.textContent))
+    const labels = sets.map((set) =>
+      Array.from(set.querySelectorAll('label'))
+        .filter((label) => label.textContent !== 'Enabled')
+        .map((label) => label.textContent),
+    )
     expect(labels).toEqual([['color'], ['count', 'step']])
     expect(text('color')?.value).toBe('#1d4ed8')
     expect(text('count')?.value).toBe('0')
@@ -115,7 +289,8 @@ describe('EntityInspector', () => {
       entity: {
         id: 'e_1',
         name: 'Link',
-        components: [{ id: 'c_link', definition: link, values: { fld_target: 'e_2' } }],
+        enabled: true,
+        components: [{ id: 'c_link', definition: link, enabled: true, values: { fld_target: 'e_2' } }],
       },
       options: [
         { id: 'e_1', text: 'Link · e_1' },
@@ -189,7 +364,10 @@ describe('EntityInspector', () => {
         entity: {
           id: 'e_1',
           name: 'Deck',
-          components: [{ id: 'c_deck', definition: deck, values: { fld_cards: ['e_2'], fld_name: 'x' } }],
+          enabled: true,
+          components: [
+            { id: 'c_deck', definition: deck, enabled: true, values: { fld_cards: ['e_2'], fld_name: 'x' } },
+          ],
         },
         options,
         onChange,
