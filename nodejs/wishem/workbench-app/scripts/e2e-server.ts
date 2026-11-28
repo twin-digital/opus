@@ -59,6 +59,18 @@ if (withRun) {
 const startModule = './start.ts'
 const { startWorkbench } = (await import(startModule)) as typeof import('./start.js')
 
+// The handlers are in place before the start. A signal during the start stops the workbench when the start ends.
+const state: { requested: boolean; run?: () => void } = { requested: false }
+const stop = () => {
+  if (state.requested) {
+    return
+  }
+  state.requested = true
+  state.run?.()
+}
+process.on('SIGINT', stop)
+process.on('SIGTERM', stop)
+
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
@@ -70,13 +82,12 @@ const workbench = await startWorkbench({
   viewTypes: false,
 })
 
-const stop = () => {
+state.run = () => {
   workbench.close().then(
     () => process.exit(0),
     () => process.exit(1),
   )
 }
-// Removes the exit handler of Vite, so that one handler stops both parts.
-process.removeAllListeners('SIGTERM')
-process.once('SIGINT', stop)
-process.once('SIGTERM', stop)
+if (state.requested) {
+  state.run()
+}

@@ -1,0 +1,73 @@
+// @vitest-environment node
+import { spawn, type ChildProcess } from 'node:child_process'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+
+const scripts = join(import.meta.dirname, '..', 'scripts')
+const HELD_LINE = 'wishem: the start is held'
+const LINE_LIMIT_MS = 20000
+const EXIT_LIMIT_MS = 20000
+
+/** Rejects when the promise does not settle within the limit. */
+const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`timeout: ${what()}`))
+    }, ms)
+    promise.then(resolve, reject).finally(() => {
+      clearTimeout(timer)
+    })
+  })
+
+describe('a terminate signal that arrives during the start of a script', () => {
+  const children: ChildProcess[] = []
+
+  afterEach(() => {
+    for (const child of children.splice(0)) {
+      try {
+        if (child.pid !== undefined) {
+          process.kill(-child.pid, 'SIGKILL')
+        }
+      } catch {
+        // The group is already gone.
+      }
+    }
+  })
+
+  const run = (script: string, args: string[]) => {
+    const child = spawn('node', [join(scripts, script), ...args], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
+      env: { ...process.env, WISHEM_TEST_HOLD_START: '1' },
+    })
+    children.push(child)
+    let text = ''
+    const held = new Promise<void>((resolve, reject) => {
+      const onData = (chunk: Buffer) => {
+        text += chunk.toString()
+        if (text.includes(HELD_LINE)) {
+          resolve()
+        }
+      }
+      child.stdout.on('data', onData)
+      child.stderr.on('data', onData)
+      child.once('close', () => {
+        reject(new Error(`the script ended before the hold:\n${text}`))
+      })
+    })
+    const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
+    return { child, held, exit, output: () => text }
+  }
+
+  it.each([
+    ['start.ts', ['--port', '0', '--hub-port', '0', '--no-view-types']],
+    ['e2e-server.ts', []],
+  ])('%s ends with exit code 0', { timeout: 60000 }, async (script, args) => {
+    const started = run(script, args)
+    await within(started.held, LINE_LIMIT_MS, () => `the hold line:\n${started.output()}`)
+
+    started.child.kill('SIGTERM')
+
+    expect(await within(started.exit, EXIT_LIMIT_MS, () => `the exit:\n${started.output()}`)).toBe(0)
+  })
+})
