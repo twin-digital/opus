@@ -1,0 +1,78 @@
+// Step 12 of the test guide of the change 544-distribute-workbench: a Godot build from the installed workbench.
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { cp, mkdir, stat, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import { pathToFileURL } from 'node:url'
+import { cleanup, installWorkbench, REPO, run } from './support.ts'
+
+// Measured: the install 3 to 8 s, the build with the Godot image 8 s (the first image build is longer).
+const WRITE_MS = 15_000
+const INSTALL_MS = 60_000
+const COMMAND_MS = 15_000
+const BUILD_MS = 120_000
+
+const dockerRuns = spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0
+const GODOT_VIEWS = join(REPO, 'nodejs', 'wishem', 'renderer-godot', 'godot', 'views')
+const BEHAVIORS = 'export const behaviors = []\n'
+
+after(cleanup)
+
+const containersOf = (label: string) =>
+  execFileSync('docker', ['ps', '-a', '-q', '--filter', `label=${label}`], { encoding: 'utf8' })
+    .split('\n')
+    .filter((id) => id !== '')
+
+await test(
+  'the Godot build of the installed workbench',
+  { skip: dockerRuns ? false : 'Docker does not run: `docker info` failed', timeout: 240_000 },
+  async () => {
+    const { root, wishem, work } = await installWorkbench(WRITE_MS, INSTALL_MS)
+    await run('wishem new', wishem, ['new', 'my-game'], COMMAND_MS, work)
+    const project = join(work, 'my-game')
+    await mkdir(join(project, 'product', 'views', 'godot'), { recursive: true })
+    await cp(GODOT_VIEWS, join(project, 'product', 'views', 'godot'), { recursive: true })
+    await writeFile(join(project, 'product', 'behaviors.mjs'), BEHAVIORS)
+
+    const out = join(project, 'build', 'my-game-godot')
+    const url = pathToFileURL(
+      join(root, 'node_modules', '@thrashplay', 'wishem-renderer-godot', 'dist', 'index.js'),
+    ).href
+    const { packLabel } = (await import(url)) as { packLabel(outFile: string): string }
+    const label = packLabel(join(out, 'godot', 'product.pck'))
+    try {
+      const built = await run(
+        'wishem build',
+        wishem,
+        [
+          'build',
+          '--product',
+          'product/model',
+          '--product-code',
+          './product/behaviors.mjs',
+          '--godot-views',
+          'product/views/godot',
+          '--name',
+          'my-game-godot',
+          '--out',
+          'build/my-game-godot',
+        ],
+        BUILD_MS,
+        project,
+      )
+      assert.equal(built.code, 0, built.lines.join('\n'))
+      assert.ok(
+        built.lines.includes(`wishem: Godot pack at ${join(out, 'godot', 'product.pck')}`),
+        built.lines.join('\n'),
+      )
+      assert.ok((await stat(join(out, 'godot', 'product.pck'))).size > 0)
+      assert.deepEqual(containersOf(label), [], 'a container of the run remains')
+    } finally {
+      const ids = containersOf(label)
+      if (ids.length > 0) {
+        execFileSync('docker', ['rm', '--force', ...ids])
+      }
+    }
+  },
+)

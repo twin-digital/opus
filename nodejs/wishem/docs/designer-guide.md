@@ -1,11 +1,12 @@
 # Wishem workbench: guide for the designer
 
-This guide shows how to install the Wishem workbench, how to make a project and start the workbench, how to get a new version, and how to remove it.
+This guide shows how to install the Wishem workbench, how to make a project and start the workbench, how to build your product, how to run a build, how to get a new version, and how to remove it.
 
 ## What you need
 
 - Node.js 24 with npm. The `wishem` command stops with a message on a different major version of Node.js.
 - A network connection for the install. npm gets the third-party packages from the npm registry.
+- Docker, only for a build with a Godot view.
 
 You do not need a checkout of the repository or pnpm.
 
@@ -96,6 +97,66 @@ The app bar shows the title `Wishem`. Select the title to change it. The new tit
 You can add these files while the workbench runs. The product panel and the list of views change with no restart. The product code loads when a product construct starts, so stop and start the construct after a change.
 
 A view of a project has no generated types for its props (issue #733). Write the types of the props by hand.
+
+## Build your product
+
+`wishem build` writes a folder and an archive that you can give to a player. Run it in the project:
+
+```bash
+wishem build --product product/model --product-code ./product/behaviors.mjs \
+  --product-views product/views/react --name my-game --out build/my-game
+```
+
+```
+wishem: product /home/ana/games/my-game/product/model
+wishem: product code ./product/behaviors.mjs
+wishem: views /home/ana/games/my-game/product/views/react
+wishem: 2 component types, 1 entity
+wishem: build at /home/ana/games/my-game/build/my-game
+wishem: archive at /home/ana/games/my-game/build/my-game.tar.gz
+```
+
+The build holds `run.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build and holds their licences.
+
+If the folder of the views holds no React view, the command prints `wishem: the folder <path> holds no React view`, writes no file, and ends with exit code 1. A new project has no view, so add a view first.
+
+## Run a build
+
+A player needs Node.js 24 and no other tool. Extract the archive and run the build:
+
+```bash
+tar -xzf my-game.tar.gz
+cd my-game
+node run.mjs
+```
+
+```
+wishem: product my-game
+wishem: 2 component types, 1 entity
+wishem: page at http://127.0.0.1:4770/
+wishem: link at ws://127.0.0.1:4770/link
+```
+
+Open the address after `page at` in a web browser. Use `--port <number>` to select another port. Press Ctrl+C to stop the build.
+
+## Build with Godot
+
+A Godot build needs Docker. Put the Godot views of your product in a folder, for example `product/views/godot`, and add `--godot-views`:
+
+```bash
+wishem build --product product/model --product-code ./product/behaviors.mjs \
+  --godot-views product/views/godot --name my-game-godot --out build/my-game-godot
+```
+
+The last lines are:
+
+```
+wishem: Godot pack at /home/ana/games/my-game/build/my-game-godot/godot/product.pck
+wishem: build at /home/ana/games/my-game/build/my-game-godot
+wishem: archive at /home/ana/games/my-game/build/my-game-godot.tar.gz
+```
+
+The first Godot build makes a Docker image, so it takes more time. If Docker does not run, the command stops with a message and writes no pack.
 
 ## Install a new version
 

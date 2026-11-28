@@ -160,3 +160,43 @@ export const run = async (
     proc.kill('SIGKILL')
   }
 }
+
+export interface Installed {
+  /** The folder of the installed workbench. */
+  root: string
+  /** The path of the `wishem` command. */
+  wishem: string
+  /** A new folder for the projects of the test. */
+  work: string
+}
+
+/** Writes the archive and installs it with npm in a new prefix, outside the repository. */
+export const installWorkbench = async (writeMs: number, installMs: number): Promise<Installed> => {
+  const out = await tempFolder()
+  const prefix = await tempFolder()
+  const work = await tempFolder()
+  const written = await run(
+    'the writer',
+    process.execPath,
+    [join(PACKAGE, 'scripts', 'write-archive.ts'), '--version', '0.1.0-test', '--out', out],
+    writeMs,
+  )
+  if (written.code !== 0) {
+    throw new Error(`The writer failed:\n${written.lines.join('\n')}`)
+  }
+  const install = await run(
+    'the install',
+    'npm',
+    ['install', '--global', '--prefix', prefix, join(out, 'wishem-workbench-0.1.0-test.tgz')],
+    installMs,
+    out,
+  )
+  if (install.code !== 0) {
+    throw new Error(`The install failed:\n${install.lines.join('\n')}`)
+  }
+  return {
+    root: join(prefix, 'lib', 'node_modules', '@thrashplay', 'wishem'),
+    wishem: join(prefix, 'bin', 'wishem'),
+    work,
+  }
+}

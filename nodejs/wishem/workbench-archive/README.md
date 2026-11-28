@@ -74,7 +74,7 @@ wishem: workbench at http://127.0.0.1:5173/
 ## Tests
 
 - `pnpm test`: the unit tests of the version check, of the refusals of the writer, of `newProject`, of `projectPaths`, and of the options of `wishem workbench`.
-- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the sample product, the stop on `SIGTERM`, and the folder that is not a project. The tests need the network.
+- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the sample product, the stop on `SIGTERM`, and the folder that is not a project. `build.guide.test.ts` builds the sample product of a new project with `wishem build`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view and skips when `docker info` fails. The tests need the network.
 
 ## Release steps
 

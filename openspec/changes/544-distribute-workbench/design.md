@@ -418,7 +418,6 @@ The versions in the example are examples. The writer reads the real versions. Ea
 
 ```
 $ node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version 0.1.0 --out /tmp/w
-wishem: 14 Wishem packages, 23 third-party packages
 wishem: archive at /tmp/w/wishem-workbench-0.1.0.tgz
 
 $ node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version 0.1.0 --out /tmp/w
@@ -560,7 +559,7 @@ The results are the results after the change. No step exists on `main` now. Run 
    git status --short
    ```
 
-   Result: the two lines of "Examples" with the real counts, then `0` from `grep`, and no line from `git status`. Run the writer again: `wishem: <OUT>/wishem-workbench-0.1.0-test.tgz exists`, exit code 1.
+   Result: the line `wishem: archive at <OUT>/wishem-workbench-0.1.0-test.tgz`, then `0` from `grep`, and no line from `git status`. Run the writer again: `wishem: <OUT>/wishem-workbench-0.1.0-test.tgz exists`, exit code 1.
 
 3. Install the archive into a new folder:
 
