@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { isEqual } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   hubInputs,
@@ -100,10 +100,13 @@ const reset = async () => {
       await submit(constructInputs.stop('play'))
       await poll('the construct play is stopped', () => entry()?.status === 'stopped')
     }
-    // A stopped construct has no watcher, so the write is the last change of the file.
     const original = await readFile(originalPath, 'utf8')
     await writeFile(statePath, original)
-    await poll('the file state.json holds the original state', () => readFileSync(statePath, 'utf8') === original)
+    // The host reads the file by a watcher: wait until the hub holds the original entities.
+    const { entities } = JSON.parse(original) as StateFile
+    await poll('the product store of the hub holds the original entities', () =>
+      isEqual((port.read().product as { entities: unknown } | undefined)?.entities, entities),
+    )
   } finally {
     link.close()
   }
