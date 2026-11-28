@@ -15,13 +15,17 @@ const COUNT = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const definitionPath = (model: string) => join(model, 'definitions', `${APP_BAR}.json`)
 
+/** Limits for a child process: spawnSync blocks the event loop, so the test timeout cannot stop it. */
+const SPAWN_OPTIONS = { encoding: 'utf8', timeout: 30_000, killSignal: 'SIGKILL' } as const
+
 describe('the generate script', () => {
   let folder = ''
   let model = ''
   let views = ''
 
   const generate = (...args: string[]) => {
-    const run = spawnSync('node', [script, '--model', model, '--views', views, ...args], { encoding: 'utf8' })
+    const run = spawnSync('node', [script, '--model', model, '--views', views, ...args], SPAWN_OPTIONS)
+    expect(run.error).toBeUndefined()
     return { code: run.status, lines: run.stdout.split('\n').filter((line) => line !== ''), stderr: run.stderr }
   }
   /** A sidecar that has a prop map. */
@@ -94,7 +98,7 @@ describe('the generate script', () => {
 
   it('writes the prop map of a sidecar of the kind pixi, and no generated file', () => {
     bare('ClearColor', 'pixi', COLOR)
-    const second = spawnSync('node', [script, '--model', sampleModel, '--views', views], { encoding: 'utf8' })
+    const second = spawnSync('node', [script, '--model', sampleModel, '--views', views], SPAWN_OPTIONS)
     expect(second.status).toBe(0)
     expect(second.stdout.split('\n').filter((line) => line !== '')).toEqual([
       `wishem: model ${sampleModel}`,
@@ -111,7 +115,7 @@ describe('the generate script', () => {
   it('writes the prop map of a sidecar of a copy of the views of the sample product', () => {
     cpSync(sampleViews, views, { recursive: true })
     bare('Count', 'react', COUNT)
-    const run = spawnSync('node', [script, '--model', sampleModel, '--views', views], { encoding: 'utf8' })
+    const run = spawnSync('node', [script, '--model', sampleModel, '--views', views], SPAWN_OPTIONS)
     expect(run.status).toBe(0)
     expect(run.stdout).toContain('wishem: changed Count.view.json: added count')
     expect(JSON.parse(readFileSync(join(views, 'Count.view.json'), 'utf8'))).toMatchObject({
@@ -122,7 +126,7 @@ describe('the generate script', () => {
 
   it('prints an error and exits with code 1 for a views folder that does not exist', () => {
     const missing = join(folder, 'typo')
-    const run = spawnSync('node', [script, '--model', model, '--views', missing, '--check'], { encoding: 'utf8' })
+    const run = spawnSync('node', [script, '--model', model, '--views', missing, '--check'], SPAWN_OPTIONS)
     expect(run.status).toBe(1)
     expect(run.stdout).toContain(`wishem: error: ${missing}: the views folder cannot be read`)
     expect(run.stdout).not.toContain('are current')

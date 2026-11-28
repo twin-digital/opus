@@ -138,7 +138,7 @@ A view has three files in `src/views/`. The files have one base name, for exampl
 
 - `AppBar.tsx`: the view file.
 - `AppBar.view.json`: the sidecar. It holds the kind of the view, the ID of its component type, and the prop map: `{ "kind": "react", "componentType": "ct_...", "props": { "title": "fld_..." } }`.
-- `AppBar.view.gen.ts`: the generated types. It exports the type `Values`, with one member for each field of the component type, and the type `Props`. `Props` has one read-only member for each name of the prop map, and the member `wishem` that sends inputs.
+- `AppBar.view.gen.ts`: the generated types. It exports the type `Values`, with one member for each name of the prop map whose field the definition has, and the type `Props`. `Props` has one read-only member for each name of the prop map, and the member `wishem` that sends inputs.
 
 The prop map maps the name of each prop to the ID of a field. A view uses only the names of the map. The generator writes the map of a new sidecar from the labels of the fields, and never changes a map that exists. A new label changes no name. The rule for a new name divides the label into words at each run of characters that are not ASCII letters or digits. The first word starts with a lower case letter. Each other word starts with an upper case letter. For example, the label `Max health` gives the prop `maxHealth`. To add a prop for a new field, add a name and the field ID to `props`.
 

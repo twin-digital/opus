@@ -8,7 +8,7 @@ See `proposal.md` for the reason. These are the facts of `main` (commit `4a00c9f
 - `Renderer.tsx`, `view-tools.ts` (`setField`), `hold.ts` (the pictures of references), and `view-warnings.ts` of `renderer-react` each call `propNames`. `view-warnings.ts` gives the label warnings `same-name`, `reserved-name`, and `empty-name`. The PixiJS renderer and the Godot renderer give `same-name` and `empty-name`.
 - `generateViewTypes` (`renderer-react/src/view-types.ts`, entry `view-types`) reads each sidecar of one folder, and writes `<name>.view.gen.ts` for each sidecar of the kind `react`. It ignores the other kinds after the parse. It never writes a sidecar. A label that gives no usable name is an error, and the generator keeps the old generated file.
 - Only `workbench-app` runs the generator: its `generate` script (with `--model`, `--views`, and `--check`), and `keepViewTypesCurrent` in `scripts/start.ts`, which runs it at the start, after each change of the definitions, and after each change of a sidecar in `--views`. No product package has a generator command (#733).
-- The repository has 21 sidecars: `workbench-app/src/views/AppBar.view.json`, `sample-product/views/react/ClearColor.view.json` and `Count.view.json`, `three-renderers/src/views/ClearColor.view.json`, `pixi-page/src/views/ClearColor.view.json`, `renderer-godot/godot/views/ClearColor.view.json`, and 15 test sidecars in `renderer-godot/godot/tests/views/`. Many tests write sidecars in a temporary folder (`renderer-react`, `renderer-pixi`, `workbench-app`, `product-build`, `three-renderers`, `sample-product`).
+- The repository has 20 sidecars: `workbench-app/src/views/AppBar.view.json`, `sample-product/views/react/ClearColor.view.json` and `Count.view.json`, `three-renderers/src/views/ClearColor.view.json`, `pixi-page/src/views/ClearColor.view.json`, `renderer-godot/godot/views/ClearColor.view.json`, and 14 test sidecars in `renderer-godot/godot/tests/views/`. Many tests write sidecars in a temporary folder (`renderer-react`, `renderer-pixi`, `workbench-app`, `product-build`, `three-renderers`, `sample-product`).
 - The end-to-end test of `three-renderers` (step 17) changes the label of the field `color` to `???` and expects the fallback color in the three renderers. That expectation is the behavior that this change removes.
 - #841 (planned at the same time) changes `components` of an entity to a list and addresses a component by its ID. It changes the same renderer files. This change does not depend on it (see Decision 11).
 
@@ -129,17 +129,17 @@ See "Interfaces". The React renderer and the PixiJS renderer each keep their own
 
 Each sidecar of the repository gets its map from the current labels, with the generator or by hand, in the task of its renderer:
 
-| Sidecar                                                     | Prop map                                                                                  |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `workbench-app/src/views/AppBar.view.json`                  | `{ "title": "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62" }`                                 |
-| `sample-product/views/react/ClearColor.view.json`           | `{ "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }`                                 |
-| `sample-product/views/react/Count.view.json`                | `{ "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }`                                 |
-| `three-renderers/src/views/ClearColor.view.json`            | `{ "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }`                                 |
-| `pixi-page/src/views/ClearColor.view.json`                  | `{ "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }`                                 |
-| `renderer-godot/godot/views/ClearColor.view.json`           | `{ "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }`                                 |
-| `renderer-godot/godot/tests/views/*/*.view.json` (15 files) | The names that the GDScript tests of each folder use, from the definitions of those tests |
+| Sidecar                                                     | Prop map                                                                                                                                           |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workbench-app/src/views/AppBar.view.json`                  | `{ "title": "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62" }`                                                                                          |
+| `sample-product/views/react/ClearColor.view.json`           | `{ "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }`                                                                                          |
+| `sample-product/views/react/Count.view.json`                | `{ "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }`                                                                                          |
+| `three-renderers/src/views/ClearColor.view.json`            | `{ "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }`                                                                                          |
+| `pixi-page/src/views/ClearColor.view.json`                  | `{ "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }`                                                                                          |
+| `renderer-godot/godot/views/ClearColor.view.json`           | `{ "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }`                                                                                          |
+| `renderer-godot/godot/tests/views/*/*.view.json` (14 files) | The names that the GDScript tests of each folder use, from the definitions of those tests. The 4 sidecars of `no_type` and `other_kind` get no map |
 
-The Godot tests get one new folder, `tests/views/no_props/`, with a sidecar of the kind `godot` and no map, for the error of Decision 2. After the change, only that sidecar has no entry `props` (step 2 of "The test guide").
+The Godot tests get one new folder, `tests/views/no_props/`, with a sidecar of the kind `godot` and no map, for the error of Decision 2. After the change, only that sidecar and the 4 sidecars that a renderer ignores or rejects before it reads a map (`no_type/Box`, `no_type/Count`, `other_kind/Box`, `other_kind/Card`) have no entry `props` (step 2 of "The test guide").
 
 A sidecar of a product outside the repository needs its map. The person runs, from the root of the repository: `pnpm --filter @thrashplay/wishem-workbench-app generate --model <model folder> --views <views folder>`. That command also writes a `.view.gen.ts` file for each `react` sidecar of the folder, which the person can keep or remove. The README of `renderer-react` says this.
 
@@ -369,7 +369,7 @@ No open issue of the type `Bug` has the label `app:wishem` (search of 2026-11-28
 
 ## Follow-up
 
-- An issue in `[WSH] Later`: "The workbench writes the prop maps of the views of the product while it runs". With `--product-views`, the `start` script does not run the generator on the folder of the product, so a new sidecar of the product needs the `generate` command by hand.
+- An issue in `[WSH] Later`: "The workbench writes the prop maps of the views of the product while it runs". With `--product-views`, the `start` script does not run the generator on the folder of the product, so a new sidecar of the product needs the `generate` command by hand. The installed workbench (`wishem start` of a project) has no generator. The designer writes the map by hand until it does.
 - A comment on #733 (see "Open issues of the same files or behavior").
 
 ## The test guide
@@ -396,7 +396,7 @@ git ls-files -z -- 'nodejs/wishem/*.view.json' | xargs -0 grep -L '"props"'
 cat nodejs/wishem/workbench-app/src/views/AppBar.view.json
 ```
 
-Result: the first command prints one line, `nodejs/wishem/renderer-godot/godot/tests/views/no_props/Box.view.json`. The second prints the kind `react`, the component type `ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34`, and `"props": { "title": "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62" }`.
+Result: the first command prints five lines: `nodejs/wishem/renderer-godot/godot/tests/views/no_props/Box.view.json` and the four sidecars `no_type/Box`, `no_type/Count`, `other_kind/Box`, and `other_kind/Card` in the same folder. The second prints the kind `react`, the component type `ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34`, and `"props": { "title": "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62" }`.
 
 ### 3. The generator writes the prop map of a new sidecar
 

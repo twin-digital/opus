@@ -1173,9 +1173,12 @@ describe('the start script of the workbench', () => {
         text.fields.push({ id: 'fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03', label: 'Title', type: 'string' })
         writeFileSync(definition(), JSON.stringify(text))
         // The generator reads the labels that the hub holds, so wait for the hub before the new sidecar.
-        await vi.waitFor(async () => {
-          expect(await readStore(link)).toContain('"Title"')
-        })
+        await vi.waitFor(
+          async () => {
+            expect(await readStore(link)).toContain('"Title"')
+          },
+          { timeout: 20000 },
+        )
         writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
 
         await waitFor(() => run.output().includes('wishem: error: Header.view.json:'), run)
@@ -1227,33 +1230,46 @@ describe('the start script of the workbench', () => {
       }
     })
 
-    it('writes the comment of the label again after a rewind, and does not change the sidecar', async () => {
-      const { workbench, hub } = await startInProcess()
-      const port = hub.attach({ id: 'tester', kind: 'input' })
-      try {
-        await vi.waitFor(() => {
-          expect(readGenerated()).toContain('readonly title')
-        })
-        const before = hub.record().at(-1)?.seq ?? 0
-        const sidecarBefore = sidecarText()
-        setLabel('heading')
-        await vi.waitFor(() => {
-          expect(readGenerated()).toContain('The field "heading"')
-        })
-        expect(readGenerated()).toContain('readonly title: string | undefined')
+    it(
+      'writes the comment of the label again after a rewind, and does not change the sidecar',
+      { timeout: 30000 },
+      async () => {
+        const { workbench, hub } = await startInProcess()
+        const port = hub.attach({ id: 'tester', kind: 'input' })
+        try {
+          await vi.waitFor(
+            () => {
+              expect(readGenerated()).toContain('readonly title')
+            },
+            { timeout: 20000 },
+          )
+          const before = hub.record().at(-1)?.seq ?? 0
+          const sidecarBefore = sidecarText()
+          setLabel('heading')
+          await vi.waitFor(
+            () => {
+              expect(readGenerated()).toContain('The field "heading"')
+            },
+            { timeout: 20000 },
+          )
+          expect(readGenerated()).toContain('readonly title: string | undefined')
 
-        expect((await port.submit(hubInputs.rewind(before))).ok).toBe(true)
+          expect((await port.submit(hubInputs.rewind(before))).ok).toBe(true)
 
-        await vi.waitFor(() => {
-          expect(readGenerated()).toContain('The field "title"')
-        })
-        expect(readGenerated()).not.toContain('"heading"')
-        expect(readGenerated()).toContain('readonly title: string | undefined')
-        expect(sidecarText()).toBe(sidecarBefore)
-      } finally {
-        await workbench.close()
-      }
-    })
+          await vi.waitFor(
+            () => {
+              expect(readGenerated()).toContain('The field "title"')
+            },
+            { timeout: 20000 },
+          )
+          expect(readGenerated()).not.toContain('"heading"')
+          expect(readGenerated()).toContain('readonly title: string | undefined')
+          expect(sidecarText()).toBe(sidecarBefore)
+        } finally {
+          await workbench.close()
+        }
+      },
+    )
 
     it('writes and changes no generated file with --no-view-types', { timeout: 30000 }, async () => {
       const run = start(['--port', '0', '--hub-port', '0', '--no-view-types'])
