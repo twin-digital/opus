@@ -1,4 +1,11 @@
-import type { ComponentTypeDefinition, Entity, FieldValue, Id, Model } from '@thrashplay/wishem-core'
+import {
+  enabledComponents,
+  type ComponentTypeDefinition,
+  type Entity,
+  type FieldValue,
+  type Id,
+  type Model,
+} from '@thrashplay/wishem-core'
 import type { Port } from '@thrashplay/wishem-hub'
 import {
   createElement,
@@ -49,9 +56,10 @@ const ViewHost = ({ view: View, component, definition, propMap, fields, input }:
 }
 
 /**
- * Draws each component that has a view, from the part `store` of the joined state of a port.
+ * Draws each enabled component that has a view, in the order of the entities and of their components, from the part `store` of the joined state of a port.
  * Each picture is in a wrapper that gives its entity, its component, and its component type.
  * A held entity is drawn only in the picture of its holder, as the prop of a `reference` field.
+ * A disabled entity, a disabled component, and a disabled held entity are drawn nowhere. A holder holds its entities whether or not it is enabled.
  * The renderer sends an input only when a view calls its tools, and only through `input`.
  * It attaches no subsystem and closes no port.
  */
@@ -84,13 +92,15 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
 
   const entities = new Map(model.entities.map((entity) => [entity.id, entity]))
 
-  /** One wrapper for each component of the entity that has a view. `path` holds the holders above it. */
+  const definitions = new Map(model.definitions.map((definition) => [definition.id, definition]))
+
+  /** One wrapper for each enabled component of the entity that has a view, in order. `path` holds the holders above it. */
   const draw = (entity: Entity, path: readonly Id[]): ReactNode[] => {
     const here = [...path, entity.id]
-    return model.definitions.flatMap((definition) => {
-      const component = entity.components.find((candidate) => candidate.type === definition.id)
-      const entry = views.get(definition.id)
-      if (!component || !entry) {
+    return enabledComponents(entity).flatMap((component) => {
+      const definition = definitions.get(component.type)
+      const entry = views.get(component.type)
+      if (!definition || !entry) {
         return []
       }
       const fields = Object.fromEntries(

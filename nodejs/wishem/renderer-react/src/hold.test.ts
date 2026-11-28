@@ -243,4 +243,42 @@ describe('findHolds', () => {
       expect([...findHolds(withView, deck([B, C], CT_PLAIN)).held]).toEqual([])
     })
   })
+
+  describe('two components of one type', () => {
+    const second = (ref?: string): Component => ({
+      id: 'c_00000000-0000-4000-8000-0000000000b2',
+      type: CT_LIST,
+      enabled: true,
+      fields: ref === undefined ? {} : { [FLD_FIRST]: ref },
+    })
+    const twin = (extra: Component): Model => ({
+      ...model({ [A]: B, [B]: undefined }),
+      entities: [
+        { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
+        { id: B, enabled: true, components: [comp(B, CT_LIST), extra] },
+        { id: C, enabled: true, components: [] },
+      ],
+    })
+
+    it('holds the entity that the second component names', () => {
+      expect([...findHolds(withView, twin(second(C))).held].sort()).toEqual([B, C])
+    })
+
+    it('gives one cycle for each component that closes a cycle', () => {
+      const cyclic: Model = {
+        ...model({}),
+        entities: [
+          { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
+          {
+            id: B,
+            enabled: true,
+            components: [comp(B, CT_LIST, { [FLD_FIRST]: A }), second(A)],
+          },
+        ],
+      }
+      const { cycles } = findHolds(withView, cyclic)
+      expect(cycles).toHaveLength(2)
+      expect(cycles.every(({ holder, entity }) => holder === B && entity === A)).toBe(true)
+    })
+  })
 })

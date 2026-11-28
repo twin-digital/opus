@@ -183,6 +183,33 @@ describe('holdWarnings', () => {
     ])
   })
 
+  it('gives one warning for each distinct sidecar, field, holder, and entity, for two components of one type', () => {
+    const model: Model = {
+      ...listModel({ [E_A]: E_B }),
+      entities: [
+        { id: E_A, enabled: true, components: [comp(E_A, LIST, { [FIELD_FIRST]: E_B })] },
+        {
+          id: E_B,
+          enabled: true,
+          components: [
+            comp(E_B, LIST, { [FIELD_FIRST]: E_A }),
+            { id: 'c_00000000-0000-4000-8000-0000000000b2', type: LIST, enabled: true, fields: { [FIELD_FIRST]: E_A } },
+          ],
+        },
+      ],
+    }
+
+    expect(holdWarnings(views, model)).toEqual([
+      {
+        kind: 'reference-cycle',
+        sidecar: 'List.view.json',
+        componentType: LIST,
+        fields: [FIELD_FIRST],
+        entities: [E_B, E_A],
+      },
+    ])
+  })
+
   it('gives one warning for an entity that names itself', () => {
     expect(holdWarnings(views, listModel({ [E_A]: E_A }))).toEqual([
       {
