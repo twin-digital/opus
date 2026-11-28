@@ -7,7 +7,7 @@ milestone: https://github.com/twin-digital/opus/milestone/24
 
 ## Why
 
-The milestone `[WSH] Scripts` (#839) runs the handlers of scripts in the order of the entities and of their components, and gives no event to a disabled entity or component. The model has no order of components, no ID of a component, no second component of one type, and no `enabled` flag. This change gives the model these things first, so that #842, #843, #844, and #845 can use them.
+The milestone `[WSH] Scripts` (#839) runs the handlers of scripts in the order of the entities and of their components, and gives no event to a disabled entity or component. The model has no order of components, no ID of a component, no second component of one type, and no `enabled` flag. This change gives the model these things first, so that #843, #844, and #845 can use them. #842 is on `main`: the sidecar of a view maps the names of its props to field IDs, and this change gives each component of a type the props of that map.
 
 ## What Changes
 
@@ -18,8 +18,8 @@ The milestone `[WSH] Scripts` (#839) runs the handlers of scripts in the order o
 - The model files of the sample product, of the workbench, and of the test fixtures use the new form.
 - The update subsystem runs a native behavior one time for each enabled component of its type, in the model order and then in the order of the components. It skips a disabled entity and a disabled component.
 - The construct manager sends a change of `enabled` to each product construct as an input, and compares the components of an entity by their IDs.
-- The React renderer, the PixiJS renderer, and the Godot renderer draw one view for each enabled component, in the order of the components, and the entities in the model order. They draw nothing for a disabled entity or a disabled component. The mark and the hit test of a drawn view also give the ID of its component.
-- **BREAKING** The view tools of a React view (`wishem.setField`) send the ID of the component.
+- The React renderer, the PixiJS renderer, and the Godot renderer draw one view for each enabled component, in the order of the components, and the entities in the model order. They draw nothing for a disabled entity or a disabled component. Each component gets its props from the prop map of the view of its type. The mark and the hit test of a drawn view also give the ID of its component.
+- **BREAKING** The view tools of a React view (`wishem.setField`) send the ID of the component, with the field that the prop map gives for the name.
 - The product panel shows the components of an entity in their order, each with the short form of its ID, and a check box `Enabled` for the entity and for each component. A disabled entity has the badge `Disabled` in the list.
 - The architecture document (the entity diagram and the component diagram of the page), the glossary, and the concepts describe the new form.
 

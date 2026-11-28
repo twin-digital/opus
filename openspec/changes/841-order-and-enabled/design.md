@@ -8,18 +8,20 @@ The model now has this form. `Entity.components` is a record from the ID of a co
 
 The consumers of `components`:
 
-| Package             | Code                                                                       | Use now                                                                              |
-| ------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `core`              | `model.ts`, `validate-model.ts`, `store.ts`                                | The form, the rules, and the inputs                                                  |
-| `update`            | `update.ts`                                                                | For each behavior, each entity that has the component type of the behavior           |
-| `construct-manager` | `product-changes.ts`                                                       | Compares the keys of `components` of the common entities                             |
-| `renderer-react`    | `Renderer.tsx`, `hold.ts`, `view-tools.ts`                                 | For each entity, each definition that has a component and a view; `setField` by type |
-| `renderer-pixi`     | `renderer.ts`, `types.ts`                                                  | The same loop; the key of a display object is `<entity>:<component type>`            |
-| `renderer-godot`    | `godot/wishem/renderer.gd`                                                 | The same loop in GDScript; the key of a node is `<entity>:<component type>`          |
-| `workbench-app`     | `ProductPanel.tsx`, `EntityInspector.tsx`, `entity-name.ts`, `ProductTool` | Groups and names in the order of the definitions; the inputs by entity and type      |
-| Model data          | 3 `state.json` files, the inline models of the tests, the milestone guides | The record form                                                                      |
+| Package             | Code                                                                       | Use now                                                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `core`              | `model.ts`, `validate-model.ts`, `store.ts`                                | The form, the rules, and the inputs                                                                                                      |
+| `update`            | `update.ts`                                                                | For each behavior, each entity that has the component type of the behavior                                                               |
+| `construct-manager` | `product-changes.ts`                                                       | Compares the keys of `components` of the common entities                                                                                 |
+| `renderer-react`    | `Renderer.tsx`, `hold.ts`, `view-tools.ts`                                 | For each entity, each definition that has a component and a view; the props from the prop map of the view; `setField` by entity and type |
+| `renderer-pixi`     | `renderer.ts`, `types.ts`                                                  | The same loop; `propsOf` reads the component with the prop map; the key of a display object is `<entity>:<component type>`               |
+| `renderer-godot`    | `godot/wishem/renderer.gd`                                                 | The same loop in GDScript; `Views.props` reads the component with the prop map; the key of a node is `<entity>:<component type>`         |
+| `workbench-app`     | `ProductPanel.tsx`, `EntityInspector.tsx`, `entity-name.ts`, `ProductTool` | Groups and names in the order of the definitions; the inputs by entity and type                                                          |
+| Model data          | 3 `state.json` files, the inline models of the tests, the milestone guides | The record form                                                                                                                          |
 
-The milestone has four later changes. #842 maps the prop names of a view in its sidecar. #843 adds scripts, the events, and the order of the handlers, and removes the native behaviors. #844 reloads a script. #845 adds scripts to the workbench construct. This change gives them the form of the model, the IDs of the components, the flag `enabled`, and the rule of an enabled component. It does not do their work.
+#842 is on `main`. The sidecar of a view holds a prop map (`props`), from the name of each prop to the ID of a field. Each renderer gives a view one prop for each name of that map, and `setField` gets the field from that map. The table of views of each renderer has one entry for each component type, with its view and its prop map. Decision 11 of #842 leaves to this change the way a renderer finds the components of an entity (D19).
+
+The milestone has three later changes. #843 adds scripts, the events, and the order of the handlers, and removes the native behaviors. #844 reloads a script. #845 adds scripts to the workbench construct. This change gives them the form of the model, the IDs of the components, the flag `enabled`, and the rule of an enabled component. It does not do their work.
 
 ## Goals / Non-Goals
 
@@ -34,7 +36,7 @@ The milestone has four later changes. #842 maps the prop names of a view in its 
 - Scripts, events, the order of handlers, `NativeBehavior` removal (#843).
 - A control that changes the order (#840), and inputs or controls that add or remove a component (#713).
 - A hierarchy of entities. The code does not prevent one: the model order is the order of the list, and each consumer reads the order from the list.
-- The map of prop names of a sidecar (#842).
+- A change of the prop map of a sidecar, of the generator, or of the warnings of a view (#842). This change keeps the prop map as it is on `main`.
 
 ## Approaches
 
@@ -151,7 +153,7 @@ The key of a drawn object is the ID of the component. With two components of one
 
 ### D13. The view tools address the component of the view
 
-`createViewTools` gets `{ input, component, definition }`. `wishem.setField(name, value)` sends `store/set-field` with `{ component, field, value }`. The view code does not change: it states no ID. `ViewToolsTarget` loses `entity` and `componentType`. This is a breaking change of the API of `renderer-react`, a private package.
+`createViewTools` gets `{ input, component, definition, props }`. `wishem.setField(name, value)` sends `store/set-field` with `{ component, field, value }`, where `field` is the field that the prop map `props` gives for `name` (#842). The rejections of a name that the map does not give stay as on `main`. The view code does not change: it states no ID. `ViewToolsTarget` loses `entity` and `componentType`, and keeps `props`. This is a breaking change of the API of `renderer-react`, a private package.
 
 ### D14. The construct manager compares the components by their IDs
 
@@ -182,6 +184,22 @@ A problem of the validation in a component has the path `['entities', <entity in
 The automated test of the guide is a Playwright test in `workbench-app` on the server `--run` (port 4186), which mounts a copy of the sample product with its code and its views. It writes its own `state.json` and restores the original after each test. Thus the change adds no port. Playwright runs one worker, so no other test uses the server at the same time.
 
 - Alternative: a new server `--order` on a new port. Rejected: a fifth workbench process in CI for one test.
+
+### D19. Each component of a type gets its props from the prop map of the view of its type
+
+The table of views stays one entry for each component type, as #842 made it: the view and its prop map. For each enabled component, in the order of the components, a renderer reads the entry of the `type` of the component. It gives the view the props of the map, with the values in the `fields` of that component. Two components of one type use one view and one map, and each gets the values of its own fields. `setField` of the view of a component uses the same map (D13).
+
+| Renderer | The props of one component                                                             |
+| -------- | -------------------------------------------------------------------------------------- |
+| React    | `Renderer.tsx` reads `entry.props` of the view and `component.fields`                  |
+| PixiJS   | `propsOf(entry.props, definition, component.fields)` in `renderer.ts`                  |
+| Godot    | `Views.props(_views[type]["props"], definition, component["fields"])` in `renderer.gd` |
+
+`hold.ts` reads the fields of the map (`mappedProps`) in each component that has a view, not only in the first component of its type (D11). The warnings of a view (`viewWarnings`, `map_problems`) compare a sidecar with a definition, not with a component, so they do not change.
+
+This is the rule of Decision 11 of #842: "a prop of a component reads the map of the view of its type, for each component of that type".
+
+- Alternative: a prop map for each component. Rejected: a map belongs to the sidecar of a view, and #842 gives one sidecar for each component type.
 
 ## Interfaces
 
@@ -269,6 +287,8 @@ export interface ViewToolsTarget {
   /** The ID of the component of the view. */
   component: Id
   definition: ComponentTypeDefinition
+  /** The prop map of the sidecar of the view (#842). */
+  props: PropMap
 }
 ```
 
@@ -503,16 +523,17 @@ The changesets, one for each distinct change:
 
 No open issue of the type `Bug` has the label `app:wishem` (checked on 2026-11-28). These open issues touch the same files or behavior:
 
-| Issue            | What this change does                                                                                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #713             | Not done. This change removes the addition of a component by `set-field` (D6); #713 adds the inputs that add a component. The finisher adds a comment to #713.         |
-| #840             | Not done. The panel shows the order; #840 adds the control.                                                                                                            |
-| #557             | Not done. The paths of the problems of a component get a new form (D17); the rule of #557 is still open.                                                               |
-| #774             | Not done. A `clearField` tool of a view then sends the ID of the component (D13). The finisher adds a comment to #774.                                                 |
-| #608             | Not done. A view still gets the picture of a held entity; a disabled held entity draws nothing (D11).                                                                  |
-| #759, #831       | Not done. The Godot view `ClearColor` gets one node for each enabled component.                                                                                        |
-| #822, #716, #710 | Not done. The panel changes stay inside the current components.                                                                                                        |
-| #842             | Not on `main` (PR #861 is open). It changes the sidecars and the files of Tasks 4, 5, 6, and the guide test of `three-renderers`. Reconcile this plan after it merges. |
+| Issue            | What this change does                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #713             | Not done. This change removes the addition of a component by `set-field` (D6); #713 adds the inputs that add a component. The finisher adds a comment to #713.      |
+| #840             | Not done. The panel shows the order; #840 adds the control.                                                                                                         |
+| #557             | Not done. The paths of the problems of a component get a new form (D17); the rule of #557 is still open.                                                            |
+| #774             | Not done. A `clearField` tool of a view then sends the ID of the component (D13). The finisher adds a comment to #774.                                              |
+| #608             | Not done. A view still gets the picture of a held entity; a disabled held entity draws nothing (D11).                                                               |
+| #759, #831       | Not done. The Godot view `ClearColor` gets one node for each enabled component.                                                                                     |
+| #822, #716, #710 | Not done. The panel changes stay inside the current components.                                                                                                     |
+| #842             | Done (PR #861, on `main`). This plan is reconciled with it: D13, D19, and the files of Tasks 1, 4, 5, and 6.                                                        |
+| #860             | Not done. It names lines of `Renderer.tsx` and `view-tools.ts` that Tasks 1 and 4 change, and `godot.ui.test.ts` (Task 1.7). An implementer does not fix its items. |
 
 ## The test guide
 
@@ -590,7 +611,7 @@ The automated tests of the guide:
 
 - `glossary.md`: **Component** gets its ID, its order, and `enabled`; **Entity** gets its order and `enabled`. A new term **Enabled**: the flag of an entity and of a component; a component takes part in a construct only when it and its entity are enabled.
 - `concepts.md`, "Entities and components": the order, more than one component of one type, `enabled`, and the rule of an enabled component, each with the label **Agreed** where #839 has it. "Native behaviors": a native behavior runs for each enabled component.
-- `architecture/README.md` and `render.mjs`: the entity diagram (Task 1) and the component diagram of the page (Task 7).
+- `architecture/README.md` and `render.mjs`: the entity diagram (Task 1) and the component diagram of the page (Task 7). Steps 7 and 8 of "Dynamic diagram: a change to the model becomes a new picture" and the paragraph of `src/main.tsx` in "Component diagram: the page of the workbench" say that the `Renderer` draws each enabled component in its order, with the props of the prop map of the view of its type, in a wrapper that also has `data-wishem-component` (Task 4).
 - No text with the label **Agreed** changes. The proposed model form of #839 is adopted with no change.
 
 ## Follow-up
