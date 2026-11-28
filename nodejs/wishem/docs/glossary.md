@@ -62,7 +62,7 @@ Terms in each group are in alphabetical order.
 
 **ID** (**Agreed** for a component type, a field, and an entity): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity.
 
-**Label** (**Agreed** for a component type and a field): The name of a registered thing that the designer sees. The designer can change it.
+**Label** (**Agreed** for a component type and a field): The name of a registered thing that the designer sees. The designer can change it. A change of a label does not change the name of a prop.
 
 **Live state**: The joined state of one construct of a product. It is in memory. Its durable form is a checkpoint and the record (**Proposed**).
 
@@ -186,6 +186,8 @@ Terms in each group are in alphabetical order.
 
 **Process**: A running thing that holds subsystems. Inside one process, a subsystem and a hub use direct calls. Between two processes, they use a link. A process has one language. A process holds zero or more hubs (**Proposed**).
 
+**Prop map** (**Agreed**, #839): The entry `props` of a sidecar. It maps the name of each prop to the ID of a field. The generator writes it from the labels when the sidecar has none, and does not change it after that. The code of a view uses only its names.
+
 **React view** (**Agreed**): The kind of view that the HTML renderer runs: a React component. A React view that has no sidecar is not attached to a component type.
 
 **Record**: The start and the ordered list of the inputs of a construct after the start, which the hub keeps. The start is a checkpoint. Each input has the sequence number and the source (**Proposed**). The record has a limit (default 100000 inputs). When the list is longer, the hub moves the start to a checkpoint and removes the earlier inputs. Rewind and replay use the record.
@@ -194,7 +196,7 @@ Terms in each group are in alphabetical order.
 
 **Renderer contract**: The four things a renderer must do.
 
-**Sidecar** (**Agreed**): A data file beside a view. It holds the kind of the view and the ID of its component type.
+**Sidecar** (**Agreed**): A data file beside a view. It holds the kind of the view, the ID of its component type, and the prop map.
 
 **Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files.
 
