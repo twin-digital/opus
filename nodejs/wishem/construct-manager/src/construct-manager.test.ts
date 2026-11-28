@@ -813,6 +813,28 @@ describe('attachConstructManager', () => {
     expect(countOf(construct('play').hub)).toBe(25)
   })
 
+  it('sends one set-entity-enabled for a hand edit of the flag of an entity, and keeps the count', async () => {
+    setup()
+    await start('play', false)
+    await send(setCount('store', 25))
+    const edited: Model = structuredClone(model)
+    const sample = edited.entities.find((e) => e.id === SAMPLE_ENTITY)
+    if (sample) {
+      sample.enabled = false
+    }
+    await tester.submit({ type: 'product/replace-model', payload: { model: edited } })
+    await eventually(
+      () =>
+        (construct('play').hub.read().store as Model).entities.find((e) => e.id === SAMPLE_ENTITY)?.enabled === false,
+    )
+    const record = construct('play').hub.record()
+    const flags = record.filter((input) => input.type === 'store/set-entity-enabled')
+    expect(flags).toHaveLength(1)
+    expect(flags[0]?.source).toBe(CONSTRUCT_MANAGER_ID)
+    expect(record.some((input) => input.type === 'store/replace-model')).toBe(false)
+    expect(countOf(construct('play').hub)).toBe(25)
+  })
+
   it('sends set-component-enabled with true after a rewind of the workbench', async () => {
     setup()
     await start()

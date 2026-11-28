@@ -132,7 +132,7 @@ test('a rewind through a client of the link restores the value and the file', as
     await expect.poll(countInFile).toBe(7)
     await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-field')).toBe(true)
     const change = applied.find((recorded) => recorded.type === 'product/set-field')
-    const result = await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))
+    const result = await within('the result of the rewind', port.submit(hubInputs.rewind((change?.seq ?? 1) - 1)))
     expect(result.ok).toBe(true)
     await expect(countField(page)).toHaveValue('0')
     await expect.poll(countInFile).toBe(0)
@@ -171,7 +171,7 @@ test('a rewind through a client of the link restores a cleared value and the fil
     await expect.poll(countInFile).toBeUndefined()
     await expect.poll(() => applied.some((recorded) => recorded.type === 'product/clear-field')).toBe(true)
     const change = applied.find((recorded) => recorded.type === 'product/clear-field')
-    const result = await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))
+    const result = await within('the result of the rewind', port.submit(hubInputs.rewind((change?.seq ?? 1) - 1)))
     expect(result.ok).toBe(true)
     await expect(countField(page)).toHaveValue('0')
     await expect(page.getByText('no value')).toHaveCount(0)
@@ -241,6 +241,21 @@ const flagsInFile = async (): Promise<boolean[]> => {
   return state.entities[0]?.components.map((component) => component.enabled) ?? []
 }
 
+/** Gives a promise its own time limit, below the test timeout. */
+const within = async <T>(name: string, promise: Promise<T>, ms = 15_000) => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Timeout of ${ms} ms while waiting for: ${name}`))
+    }, ms)
+  })
+  try {
+    return await Promise.race([promise, limit])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const colorBox = (page: Page) => page.getByRole('checkbox', { name: `Color ${COLOR_COMPONENT.slice(0, 10)} enabled` })
 
 test('a check box sets the flag enabled in the page, in state.json, and in the record with the source of the page', async ({
@@ -261,7 +276,7 @@ test('a check box sets the flag enabled in the page, in state.json, and in the r
 
     await page.getByRole('checkbox', { name: 'Entity enabled' }).click()
     await expect(page.getByRole('button', { name: /Counter, Color/ })).toContainText('Disabled')
-    expect(applied.some((recorded) => recorded.type === 'product/set-entity-enabled')).toBe(true)
+    await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-entity-enabled')).toBe(true)
   } finally {
     link.close()
   }
@@ -289,7 +304,7 @@ test('a rewind of the workbench is an undo of a change of a flag', async ({ page
     await expect.poll(flagsInFile).toEqual([true, false])
     await expect.poll(() => applied.some((recorded) => recorded.type === 'product/set-component-enabled')).toBe(true)
     const change = applied.find((recorded) => recorded.type === 'product/set-component-enabled')
-    const result = await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))
+    const result = await within('the result of the rewind', port.submit(hubInputs.rewind((change?.seq ?? 1) - 1)))
     expect(result.ok).toBe(true)
     await expect(colorBox(page)).toBeChecked()
     await expect.poll(flagsInFile).toEqual([true, true])

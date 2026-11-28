@@ -218,6 +218,12 @@ describe('productChanges', () => {
       },
     ],
     [
+      'a component that keeps its ID and gets a new type',
+      (model) => {
+        model.entities[0].components[0].type = CT_B
+      },
+    ],
+    [
       'a removed component',
       (model) => {
         model.entities[0].components = [part(model, 0, CT_A)]
