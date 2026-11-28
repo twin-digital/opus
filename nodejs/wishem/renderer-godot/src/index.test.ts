@@ -7,8 +7,10 @@ describe('the root entry', () => {
       'DOCKER_REQUIRED_MESSAGE',
       'createDockerCli',
       'ensureImage',
+      'exportGodotPack',
       'godotLabel',
       'imageTag',
+      'packLabel',
       'runGodot',
     ])
   })

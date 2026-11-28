@@ -7,7 +7,7 @@ import { createHub, LINK_PROTOCOL_VERSION, openLink, webSocketChannel } from '@t
 import type { Hub, HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { serveHub } from './serve-hub.js'
-import type { HubServer } from './serve-hub.js'
+import type { HubServer, ServeHubOptions } from './serve-hub.js'
 
 const model: Model = { definitions: [], entities: [] }
 
@@ -44,8 +44,8 @@ describe('serveHub', () => {
   let links: RemoteLink[]
   let blockers: ReturnType<typeof createServer>[]
 
-  const serve = async (hub: Hub, port = 0) => {
-    const server = await serveHub(hub, { port })
+  const serve = async (hub: Hub, port = 0, handleRequest?: ServeHubOptions['handleRequest']) => {
+    const server = await serveHub(hub, { port, ...(handleRequest === undefined ? {} : { handleRequest }) })
     servers.push(server)
     return server
   }
@@ -153,6 +153,80 @@ describe('serveHub', () => {
     })
   })
 
+  describe('with a request handler', () => {
+    it('gives GET / to the handler and still serves the link', async () => {
+      setup()
+      const hub = makeHub()
+      const server = await serve(hub, 0, (_request, response) => {
+        response.writeHead(200, { 'Content-Type': 'text/plain' })
+        response.end('ok')
+      })
+      hub.start()
+      const response = await fetch(`${server.url}/`)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe('ok')
+      expect(Object.keys((await open(server)).ports.viewer.read()).sort()).toEqual(['store', 'time'])
+    })
+
+    it('answers a WebSocket at /links with 404 and gives the handler no request', async () => {
+      setup()
+      const requests: string[] = []
+      const hub = makeHub()
+      const server = await serve(hub, 0, (request, response) => {
+        requests.push(request.url ?? '')
+        response.end('ok')
+      })
+      hub.start()
+      const { WebSocket: NodeSocket } = await import('ws')
+      const socket = new NodeSocket(`ws://127.0.0.1:${portOf(server)}/links`)
+      const status = await new Promise<number>((resolve) => {
+        socket.on('unexpected-response', (_request, response) => {
+          resolve(response.statusCode ?? 0)
+        })
+        socket.on('error', () => undefined)
+      })
+      expect(status).toBe(404)
+      expect(requests).toEqual([])
+      expect(hub.status).toBe('running')
+      expect(() => {
+        hub.attach({ id: 'viewer', kind: 'output' }).close()
+      }).not.toThrow()
+    })
+
+    it.each([
+      [
+        'throws',
+        () => {
+          throw new Error('boom')
+        },
+      ],
+      ['rejects', () => Promise.reject(new Error('boom'))],
+    ])('answers 500 and keeps the link running when the handler %s', async (_label, handler) => {
+      setup()
+      const hub = makeHub()
+      const server = await serve(hub, 0, handler)
+      hub.start()
+      const response = await fetch(`${server.url}/`)
+      expect(response.status).toBe(500)
+      expect(typeof ((await response.json()) as { error: unknown }).error).toBe('string')
+      expect((await welcomeOf(server)).status).toBe('running')
+      expect(hub.status).toBe('running')
+    })
+
+    it('destroys the response when the handler fails after it sent the headers', async () => {
+      setup()
+      const hub = makeHub()
+      const server = await serve(hub, 0, (_request, response) => {
+        response.writeHead(200)
+        response.write('part')
+        throw new Error('boom')
+      })
+      hub.start()
+      await expect(fetch(`${server.url}/`).then((response) => response.text())).rejects.toThrow()
+      expect((await welcomeOf(server)).status).toBe('running')
+    })
+  })
+
   describe('with a port in use', () => {
     it('rejects with EADDRINUSE, attaches nothing, and works on port 0 afterwards', async () => {
       setup()
@@ -187,6 +261,19 @@ describe('serveHub', () => {
       await link.closed
       expect(hub.status).toBe('stopped')
       expect(await canListen(port)).toBe(true)
+    })
+
+    it('ends with a request in progress that the handler never answers', async () => {
+      setup()
+      const hub = makeHub()
+      const server = await serve(hub, 0, () => undefined)
+      hub.start()
+      const pending = fetch(`${server.url}/`).catch(() => undefined)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      const started = Date.now()
+      await server.close()
+      expect(Date.now() - started).toBeLessThan(1500)
+      await pending
     })
 
     it('gives the same promise on two calls', async () => {

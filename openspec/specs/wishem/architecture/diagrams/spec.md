@@ -20,6 +20,11 @@ The architecture document SHALL hold a C4 system context diagram of Wishem, in `
 - **WHEN** a change adds a kind of person who uses Wishem, such as an agent
 - **THEN** the system context diagram shows that person and the relationship
 
+#### Scenario: An end user runs a product build
+
+- **WHEN** a change makes a product build that an end user runs with no workbench
+- **THEN** the system context diagram shows the end user as a person, with a relationship to Wishem with the label "Runs a product build and looks at it [terminal, web browser, Godot]"
+
 ### Requirement: The dynamic diagram of the path of a change
 
 The architecture document SHALL hold a C4 dynamic diagram of the primary path of Wishem, in `nodejs/wishem/docs/architecture/dynamic-change-light.svg` and `dynamic-change-dark.svg`. The primary path is the path from a change to the model to a new picture. The diagram SHALL number each relationship in the order of the flow.
@@ -184,6 +189,11 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 - **WHEN** the `godot` script of `@thrashplay/wishem-renderer-godot` starts the Godot application in Docker and carries the bytes of its link to the sample construct process
 - **THEN** the container diagram shows the Godot runner as a Node.js container and the Godot application as a Godot container, a relationship from the designer to the Godot runner, a relationship from the Godot runner to the Godot application with the label "Starts and copies the screenshots [Docker]", a relationship from the Godot application to the Godot runner with the label "Connects to the hub [WebSocket link]", and a relationship from the Godot runner to the sample construct process with the label "Carries the link [TCP]"
+
+#### Scenario: The wishem command builds a product
+
+- **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build
+- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process as a Node.js container with a relationship to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the product process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the product process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
 
 ### Requirement: The package dependency view
 

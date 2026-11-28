@@ -123,6 +123,7 @@ A product construct (`startProductConstruct`, or a product construct process) ho
 
 - a hub with the parts `time` and `store`, and the update subsystem, which runs the `behaviors`. The part `time` holds `stepMs`, the step length of the clock (default 50 milliseconds)
 - a link server on the port of the option `port` (`linkUrl`, for example `ws://127.0.0.1:41377/link`). The default is 0: the system selects a free port. A port in use rejects `startProductConstruct` with `EADDRINUSE`, and then no timer and no open port stay.
+- the option `handleRequest(request, response)`. The link server gives it each HTTP request that does not open a WebSocket. `url` is the HTTP address of the link server (for example `http://127.0.0.1:41377`). The construct manager gives no handler: `GET /` gets status 404. When the handler throws or rejects, the link server answers status 500, or ends the response if the handler sent the headers. The link keeps running.
 - a clock on the port `clock`
 
 Only the source `construct-manager` can rewind the hub of a product construct. The construct manager rewinds it when a client sends the input `hub/rewind` with `constructs/send`.

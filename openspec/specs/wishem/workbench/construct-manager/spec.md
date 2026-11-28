@@ -516,3 +516,17 @@ When a change of the product model changes the definitions, the order of the ent
 
 - **WHEN** a construct runs, and one change of the product model adds an entity and changes the label of a component type
 - **THEN** the construct gets one `store/replace-model` with the product model
+
+### Requirement: A product construct can serve other requests on the port of its link
+
+The function that starts a product construct SHALL take an optional request handler, and SHALL give it to the server of its link. The product construct SHALL give the HTTP address of that server. The construct manager SHALL start each product construct with no handler.
+
+#### Scenario: A handler
+
+- **WHEN** a program starts a product construct on port 0 with a handler that answers `GET /` with status 200
+- **THEN** `GET /` at the HTTP address of the construct gets status 200, and the link at the same port gives `welcome`
+
+#### Scenario: The construct manager
+
+- **WHEN** the construct manager starts the construct `play`
+- **THEN** `GET /` at the address of its link gets status 404

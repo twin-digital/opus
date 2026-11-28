@@ -1,14 +1,14 @@
 extends Node
-## The Godot application. It opens one link, draws the part `store`, and writes a screenshot after each new picture.
+## The Godot application. It opens one link, draws the part `store`, and shows a line after each new picture.
 ##
-## Arguments after `--`: `--link <url>` and `--shots <folder>`.
+## Arguments after `--`: `--link <url>` and `--shots <folder>`. With `--shots`, it also writes a screenshot of each
+## picture to the folder. With no `--shots`, it writes no file.
 
 const LinkClient = preload("res://wishem/link_client.gd")
 const Renderer = preload("res://wishem/renderer.gd")
 const Views = preload("res://wishem/views.gd")
 
 const DEFAULT_LINK := "ws://127.0.0.1:4750/link"
-const DEFAULT_SHOTS := "user://shots"
 const PREFIX := "godot-screen"
 
 var _client: RefCounted
@@ -20,12 +20,12 @@ var _unsubscribe := Callable()
 var _last_store: Variant = null
 var _links := 0
 var _shots := 0
-var _shots_dir := DEFAULT_SHOTS
+var _shots_dir := ""
 
 
 ## Reads `--link` and `--shots` from the user arguments.
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var result := {"link": DEFAULT_LINK, "shots": DEFAULT_SHOTS}
+	var result := {"link": DEFAULT_LINK, "shots": ""}
 	for index in args.size() - 1:
 		if args[index] == "--link":
 			result["link"] = args[index + 1]
@@ -53,7 +53,8 @@ func start(client: RefCounted, url: String, make_renderer: Callable, take_shot: 
 func _ready() -> void:
 	var args: Dictionary = parse_args(OS.get_cmdline_user_args())
 	_shots_dir = args["shots"]
-	DirAccess.make_dir_recursive_absolute(_shots_dir)
+	if _shots_dir != "":
+		DirAccess.make_dir_recursive_absolute(_shots_dir)
 	var collected := Views.collect_views("res://views")
 	for message: String in collected["errors"]:
 		print("wishem-godot: %s" % message)
@@ -110,14 +111,21 @@ func _request_shot() -> void:
 	_take_shot.call(_shots, _client.seq())
 
 
-## Waits for the drawing, then writes the image of the viewport and prints the line of the shot.
+## Waits for the drawing, then records the image of the viewport.
 func _shoot(number: int, seq: int) -> void:
 	await RenderingServer.frame_post_draw
-	var image := get_viewport().get_texture().get_image()
-	var file := "%04d.png" % number
-	var path := _shots_dir.path_join(file)
-	if image.save_png(path) != OK:
-		print("wishem-godot: cannot write %s" % path)
-		return
+	record(get_viewport().get_texture().get_image(), number, seq, _shots_dir)
+
+
+## Prints the line of the picture. With a shots folder, it writes the PNG file and prints the line of the shot.
+func record(image: Image, number: int, seq: int, shots_dir: String) -> void:
 	var center := image.get_pixel(image.get_width() / 2, image.get_height() / 2)
-	print("wishem-godot: shot %d seq %d color #%s file %s" % [number, seq, center.to_html(false), path])
+	var color := center.to_html(false)
+	if shots_dir == "":
+		_print.call("wishem-godot: picture %d seq %d color #%s" % [number, seq, color])
+		return
+	var path := shots_dir.path_join("%04d.png" % number)
+	if image.save_png(path) != OK:
+		_print.call("wishem-godot: cannot write %s" % path)
+		return
+	_print.call("wishem-godot: shot %d seq %d color #%s file %s" % [number, seq, color, path])

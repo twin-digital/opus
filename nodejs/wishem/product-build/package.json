@@ -1,0 +1,82 @@
+{
+  "private": true,
+  "name": "@thrashplay/wishem-product-build",
+  "version": "0.0.0",
+  "description": "The product build of Wishem: the product process that an end user runs with node run.mjs.",
+  "type": "module",
+  "exports": {
+    "./index": null,
+    "./index.js": null,
+    ".": {
+      "import": {
+        "source": "./src/index.ts",
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    },
+    "./*": {
+      "import": {
+        "source": "./src/*.ts",
+        "types": "./dist/*.d.ts",
+        "import": "./dist/*.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "build",
+    "clean": "clean",
+    "lint": "lint",
+    "lint:fix": "lint_fix",
+    "run-in-godot-image": "node scripts/run-in-godot-image.ts",
+    "test": "opus-test",
+    "test:ui": "node --test tests/build.guide.test.ts tests/godot.ui.test.ts && node scripts/browser-server.ts playwright test",
+    "test:watch": "opus-test-watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@thrashplay/wishem-construct-manager": "workspace:*",
+    "@thrashplay/wishem-core": "workspace:*",
+    "@thrashplay/wishem-host-nodejs": "workspace:*",
+    "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-renderer-godot": "workspace:*",
+    "@thrashplay/wishem-renderer-react": "workspace:*",
+    "@vitejs/plugin-react": "^6.0.5",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tar": "^7.5.22",
+    "vite": "catalog:"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@playwright/test": "catalog:",
+    "@thrashplay/wishem-clock": "workspace:*",
+    "@thrashplay/wishem-sample-product": "workspace:*",
+    "@thrashplay/wishem-update": "workspace:*",
+    "@twin-digital/eslint-config": "workspace:*",
+    "@twin-digital/opus-scripts": "workspace:*",
+    "@twin-digital/tsconfig": "workspace:*",
+    "@twin-digital/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "^19.2.6",
+    "@types/react-dom": "^19.2.4",
+    "@vitest/coverage-istanbul": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "catalog:",
+    "jsdom": "^30.0.0",
+    "prettier": "catalog:",
+    "prettier-package-json": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": "24.x",
+    "pnpm": "11.x"
+  }
+}

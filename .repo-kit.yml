@@ -35,6 +35,12 @@ packages:
     # generated exports would offer its internals to a consumer that does not exist.
     rules:
       package-manifest: false
+  '@thrashplay/wishem-product-build':
+    # A library whose Vite use is the runtime page build (`src/build/page-config.ts`, with a virtual
+    # views module), so there is no static Vite application to build, serve or preview, and `dist/`
+    # comes from tsc.
+    rules:
+      vite: false
   '@thrashplay/wishem-workbench-app':
     # Nothing imports a browser application: what it publishes is a built asset tree, so the
     # generated exports would offer its internals to a consumer that does not exist.
