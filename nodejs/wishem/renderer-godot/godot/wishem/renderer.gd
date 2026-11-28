@@ -1,7 +1,7 @@
 extends RefCounted
 ## Draws the Godot views from the part `store` of a port. It reads and subscribes only. It never closes the port.
 ##
-## It adds one `Control` to `root` and keeps one node in it for each drawn component.
+## It adds one `Control` to `root` and keeps one node in it for each drawn enabled component.
 ## `views` is the table of `Views.collect_views`. `viewport_size` is a `Callable` that gives a `Vector2`.
 
 const Views = preload("res://wishem/views.gd")
@@ -98,16 +98,18 @@ func _warn(store: Variant) -> void:
 		warnings.append(line)
 
 
-## One item for each definition that has a view, with the first component of its type in each entity, in the order of the entities and then the definitions.
+## One item for each enabled component that has a view, in the order of the entities and then of the components.
 func _wanted(store: Dictionary) -> Array:
+	var definitions := {}
+	for definition: Dictionary in store.get("definitions", []):
+		definitions[definition["id"]] = definition
 	var items: Array = []
 	for entity: Dictionary in store.get("entities", []):
-		for definition: Dictionary in store.get("definitions", []):
-			var type: String = definition["id"]
-			if not _views.has(type):
-				continue
-			var component := _first_component(entity, type)
-			if component.is_empty():
+		if not entity.get("enabled", false):
+			continue
+		for component: Dictionary in entity.get("components", []):
+			var type: String = component.get("type", "")
+			if not component.get("enabled", false) or not _views.has(type) or not definitions.has(type):
 				continue
 			items.append({
 				"key": "%s:%s" % [component["id"], type],
@@ -115,17 +117,9 @@ func _wanted(store: Dictionary) -> Array:
 				"component": component["id"],
 				"componentType": type,
 				"view": _views[type]["view"],
-				"props": Views.props(_views[type]["props"], definition, component.get("fields", {})),
+				"props": Views.props(_views[type]["props"], definitions[type], component.get("fields", {})),
 			})
 	return items
-
-
-## The first component of the entity with the type, or an empty dictionary.
-func _first_component(entity: Dictionary, type: String) -> Dictionary:
-	for component: Dictionary in entity.get("components", []):
-		if component.get("type") == type:
-			return component
-	return {}
 
 
 func _remove_others(kept: Dictionary) -> void:
