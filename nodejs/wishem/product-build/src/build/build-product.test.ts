@@ -380,14 +380,11 @@ describe('buildProduct', () => {
   )
 
   describe('the checks before the first file', () => {
-    const copyModel = async (
-      name: string,
-      edit: (state: { entities: { components: Record<string, unknown> }[] }) => void,
-    ) => {
+    const copyModel = async (name: string, edit: (state: { entities: { components: unknown[] }[] }) => void) => {
       const model = join(root, name)
       await cp(MODEL, model, { recursive: true })
       const file = join(model, 'state.json')
-      const state = JSON.parse(await readFile(file, 'utf8')) as { entities: { components: Record<string, unknown> }[] }
+      const state = JSON.parse(await readFile(file, 'utf8')) as { entities: { components: unknown[] }[] }
       edit(state)
       await writeFile(file, JSON.stringify(state))
       return model
@@ -428,7 +425,12 @@ describe('buildProduct', () => {
 
     it('names the file of a problem of the model, and ends with the line that nothing was built', async () => {
       const model = await copyModel('unknown-type-model', (state) => {
-        state.entities[0].components.ct_unknown = {}
+        state.entities[0].components.push({
+          id: 'c_00000000-0000-4000-8000-000000000001',
+          type: 'ct_unknown',
+          enabled: true,
+          fields: {},
+        })
       })
 
       const error = await refused(base('unknown-type-out', { product: model, productViews: VIEWS }))
