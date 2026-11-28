@@ -103,23 +103,29 @@ A view is a GDScript file `<name>.gd` that extends `RefCounted`. It has two func
 The sidecar `<name>.view.json` attaches the view to a component type:
 
 ```json
-{ "kind": "godot", "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512" }
+{
+  "kind": "godot",
+  "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+  "props": { "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }
+}
 ```
 
-`Views.collect_views(folder)` of `godot/wishem/views.gd` reads the sidecars of a folder. It gives `{ "views": { <ID>: { "sidecar", "view" } }, "errors": [String] }`. It ignores a sidecar of another kind. Each error names the file. The renderer draws no view that has an error. Two sidecars with one component type are an error, and neither view is drawn.
+The entry `props` is the prop map. It maps the name of each prop to the ID of a field. A name has the form `^[A-Za-z][A-Za-z0-9]*$`. A value is text. The generator of `renderer-react` writes the map. Run it from the root of the repository: `pnpm --filter @thrashplay/wishem-workbench-app generate --model <model folder> --views <views folder>`.
+
+`Views.collect_views(folder)` of `godot/wishem/views.gd` reads the sidecars of a folder. It gives `{ "views": { <ID>: { "sidecar", "view", "props" } }, "errors": [String] }`. It ignores a sidecar of another kind. Each error names the file. The renderer draws no view that has an error. Two sidecars with one component type are an error, and neither view is drawn. A sidecar of the kind `godot` has two more errors, and the other views are drawn:
+
+- No entry `props`: `wishem: the sidecar <sidecar> has no prop map. Run the generator to write it. No view is drawn.`
+- An entry `props` that is not a map from names to field IDs (a value that is not text, or a name of the wrong form): `wishem: the sidecar <sidecar> has an entry "props" that is not a map from names to field IDs. No view is drawn.`
 
 A sidecar can name a component type that has no definition. The view draws nothing, and the renderer writes one warning for it with `push_warning`: `wishem: the sidecar <sidecar> names the component type <component type ID>, which no definition has. No view is drawn for it.`
 
-With no part `store`, the renderer writes no warning. The renderer writes the warnings again only when their text changes, and keeps each line in `renderer.warnings`. The renderer sorts the warnings by sidecar, then component type, then name, then kind, and then the position (the order of the fields). "The props" describes the two other warnings.
+With no part `store`, the renderer writes no warning. The renderer writes the warnings again only when their text changes, and keeps each line in `renderer.warnings`. The renderer sorts the warnings by sidecar, then component type, then name, then kind, and then the position (the order of the fields). "The props" describes the warning of a prop map.
 
 ### The props
 
-A view gets one prop for each field of the definition of its component type. `Views.field_name(label)` makes the name: it joins the words of the label in camel case (`Max health` gives `maxHealth`). A field with no value gives no prop. A `reference` field gives the ID, and a `reference-list` field gives an `Array` of IDs in the order of the value. The renderer holds no entity, and draws each entity that a field names at the top level. The renderer gives no warning for a name that starts with a digit.
+A view gets one prop for each name of the prop map of its sidecar. `Views.props(map, definition, component)` gives the props: the value of the field that the name maps to. A field that the map does not name gives no prop. A field with no value gives no prop. Two names can map to one field. A label never changes a name. A `reference` field gives the ID, and a `reference-list` field gives an `Array` of IDs in the order of the value. The renderer holds no entity, and draws each entity that a field names at the top level.
 
-Two problems of a label give a warning. The renderer writes each warning with `push_warning`:
-
-- A label with no letter or digit gives no prop: `wishem: the sidecar <sidecar>: the label of the field <field ID> of the component type <component type ID> gives an empty name. The view does not get the field.`
-- For two fields with one name, the first field gives the value. Each later field gives one warning: `wishem: the sidecar <sidecar>: the fields <first field ID> and <later field ID> of the component type <component type ID> give the same name "<name>". The prop has the value of the first field.`
+A name of the map whose field the definition does not have gives a warning. The renderer writes it with `push_warning`, and the view does not get that prop: `wishem: the sidecar <sidecar>: the prop "<name>" names the field <field ID>, which the component type <component type ID> does not have. The prop has no value.` `Views.map_problems(map, definition)` gives these problems.
 
 ### Use
 
@@ -257,8 +263,9 @@ pnpm --filter @thrashplay/wishem-renderer-godot test:ui
 The second test, `the Godot application writes the view warnings`, runs after the first test, so only one container runs at a time. It writes the pictures to `.out/warning-shots/`. It changes the model with the option `edit` of `startSampleConstruct`. It compares the lines that start with `WARNING: wishem:` with the exact text of each warning.
 
 1. Link 1: the model has no definition of the `Color` component type. The only warning line is `component-type-not-defined`. One `time/advance` of 500 writes no new warning line.
-2. Link 2: the construct restarts on the same port, and the `Color` definition has the extra fields `Color` and `???`. The warning lines are `empty-name` and `same-name`, in this order. The shots are `#1d4ed8` and, after one tick, `#b91c1c`. The tick writes no new warning line.
-3. Link 3: the construct restarts with the model of the model folder. The application writes no warning line.
+2. Link 2: the construct restarts on the same port, and the `Color` definition has no field `fld_694d6cb2-97e8-444e-961e-aa76744837fb`. The only warning line is `field-not-defined`. The shot is `#ff00ff`, because the view gets no prop `color`.
+3. Link 3: the labels of the fields change (`???` for the color field and for two new fields). The prop map keeps the prop `color`. The shots are `#1d4ed8` and, after one tick, `#b91c1c`. The application writes no warning line.
+4. Link 4: the construct restarts with the model of the model folder. The application writes no warning line.
 
 What the test proves:
 

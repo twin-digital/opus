@@ -5,6 +5,7 @@ const Renderer = preload("res://wishem/renderer.gd")
 const FakePort = preload("res://tests/fake_port.gd")
 const ClearColor = preload("res://views/ClearColor.gd")
 const TYPE := "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512"
+const FIELD := "fld_694d6cb2-97e8-444e-961e-aa76744837fb"
 
 
 func _updated(color: Variant, viewport: Vector2 = Vector2(640, 360)) -> ColorRect:
@@ -15,8 +16,8 @@ func _updated(color: Variant, viewport: Vector2 = Vector2(640, 360)) -> ColorRec
 
 
 func _store(color: String) -> Dictionary:
-	var definition := {"id": TYPE, "label": "Clear color", "fields": [{"id": "fld_color", "label": "Color", "type": "string"}]}
-	return {"definitions": [definition], "entities": [{"id": "e1", "components": {TYPE: {"fld_color": color}}}]}
+	var definition := {"id": TYPE, "label": "Clear color", "fields": [{"id": FIELD, "label": "Color", "type": "string"}]}
+	return {"definitions": [definition], "entities": [{"id": "e1", "components": {TYPE: {FIELD: color}}}]}
 
 
 func test_the_sidecar_attaches_the_view_to_the_component_type() -> void:
@@ -24,6 +25,7 @@ func test_the_sidecar_attaches_the_view_to_the_component_type() -> void:
 	assert_equal(result["errors"], [])
 	assert_equal(result["views"].keys(), [TYPE])
 	assert_equal(result["views"][TYPE]["sidecar"], "ClearColor.view.json")
+	assert_equal(result["views"][TYPE]["props"], {"color": FIELD})
 
 
 func test_create_makes_a_color_rect() -> void:
@@ -83,6 +85,8 @@ func test_the_renderer_draws_the_clear_color_and_gives_the_entity_at_a_point() -
 	var renderer := Renderer.new(FakePort.new({"store": _store("#b91c1c")}), views, host, func() -> Vector2: return Vector2(640, 360))
 	assert_equal(host.get_child(0).get_child_count(), 1)
 	assert_equal(renderer.entity_at(Vector2(10, 10)), {"entity": "e1", "componentType": TYPE})
+	assert_equal((host.get_child(0).get_child(0) as ColorRect).color, Color.html("#b91c1c"))
+	assert_equal(renderer.warnings, [])
 	assert_equal(renderer.entity_at(Vector2(700, 10)), {})
 	renderer.stop()
 	host.free()
