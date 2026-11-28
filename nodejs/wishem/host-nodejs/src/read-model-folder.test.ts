@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { validateModel } from '@thrashplay/wishem-core'
 import type { Problem } from '@thrashplay/wishem-core'
 import { readModelFolder, withSource } from './read-model-folder.js'
+import { comp } from './test/components.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 
 const definition = (type = 'string') => ({ id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type }] })
-const state = { entities: [{ id: E, components: { [CT]: { [FLD]: 'Wishem' } } }] }
+const state = { entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: 'Wishem' })] }] }
 
 describe('readModelFolder', () => {
   let folder: string
