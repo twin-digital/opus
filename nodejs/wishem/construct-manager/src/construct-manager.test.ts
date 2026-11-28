@@ -1283,6 +1283,56 @@ describe('attachConstructManager', () => {
       expect(entry('play')?.message).toBeUndefined()
     })
 
+    it('keeps a change that the construct holds when a hub/rewind targets a seq between a tick and a later tick', async () => {
+      setup()
+      await runPaused(3)
+      await tester.submit(addEntity(counter(SECOND, 1000)))
+      await eventually(() => idsOf(construct('play').hub).length === 2)
+      const target = construct('play').hub.seq
+      await send({ type: 'time/advance', payload: { ms: 50 } })
+      await send({ type: 'hub/rewind', payload: { seq: target } })
+      expect(idsOf(construct('play').hub)).toEqual([SAMPLE_ENTITY, SECOND])
+      await tester.submit({ ...setCountOf(SECOND, 7), type: 'product/set-field' })
+      await eventually(() => countOfEntity(construct('play').hub, SECOND) === 7)
+      expect(entry('play')?.message).toBeUndefined()
+    })
+
+    it('keeps a change that the construct holds when a hub/rewind targets the last seq', async () => {
+      setup()
+      await runPaused(3)
+      await tester.submit(addEntity(counter(SECOND, 1000)))
+      await eventually(() => idsOf(construct('play').hub).length === 2)
+      await send({ type: 'hub/rewind', payload: { seq: construct('play').hub.seq } })
+      await tester.submit({ ...setCountOf(SECOND, 7), type: 'product/set-field' })
+      await eventually(() => countOfEntity(construct('play').hub, SECOND) === 7)
+      expect(entry('play')?.message).toBeUndefined()
+    })
+
+    it(
+      'keeps the construct running and reports invalid for a refused step back of a running construct',
+      { timeout: 60000 },
+      async () => {
+        setup()
+        await start()
+        for (let i = 0; i < 100300; i++) {
+          clock.fire(50)
+        }
+        await eventually(() => timeOf(construct('play').hub).ticks === 100300)
+        for (let i = 0; i < 4; i++) {
+          await tester.submit(setColor(`#b91c1${i}`))
+        }
+        await eventually(() => colorOf(construct('play').hub) === '#b91c13')
+        const ticks = timeOf(construct('play').hub).ticks
+        await back(200000)
+        expect(entry('play')?.lastSend?.result).toMatchObject({ ok: false, reason: 'invalid' })
+        expect(entry('play')?.status).toBe('running')
+        expect(timeOf(construct('play').hub).running).toBe(true)
+        expect(timeOf(construct('play').hub).ticks).toBe(ticks)
+        clock.fire(50)
+        await eventually(() => timeOf(construct('play').hub).ticks === ticks + 1)
+      },
+    )
+
     it('keeps running when the construct runs', async () => {
       setup()
       await start()
