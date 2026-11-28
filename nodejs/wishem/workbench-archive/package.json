@@ -32,7 +32,7 @@
     "lint": "lint",
     "lint:fix": "lint_fix",
     "test": "opus-test",
-    "test:ui": "node --test tests/install.guide.test.ts",
+    "test:ui": "node --test tests/*.guide.test.ts",
     "test:watch": "opus-test-watch",
     "typecheck": "tsc --noEmit"
   },

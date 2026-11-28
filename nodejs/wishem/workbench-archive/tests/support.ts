@@ -29,8 +29,13 @@ const killGroup = (pid: number, signal: NodeJS.Signals) => {
 }
 
 /** Starts a program in its own process group. `cleanup` kills each group that is left. */
-export const start = (command: string, args: string[], cwd?: string): Proc => {
-  const child = spawn(command, args, { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+export const start = (command: string, args: string[], cwd?: string, env?: Record<string, string>): Proc => {
+  const child = spawn(command, args, {
+    cwd,
+    env: env === undefined ? process.env : { ...process.env, ...env },
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
   const pid = child.pid
   if (pid !== undefined) {
     groups.add(pid)
@@ -98,6 +103,21 @@ export const waitFor = async <T>(what: string, find: () => T | undefined, ms: nu
       throw new Error(`Timeout while waiting for: ${what}`)
     }
     await sleep(25)
+  }
+}
+
+/** Polls until the async `find` gives a value. Each wait has its own limit. */
+export const waitForAsync = async <T>(what: string, find: () => Promise<T | undefined>, ms: number): Promise<T> => {
+  const deadline = Date.now() + ms
+  for (;;) {
+    const found = await find()
+    if (found !== undefined) {
+      return found
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Timeout while waiting for: ${what}`)
+    }
+    await sleep(50)
   }
 }
 

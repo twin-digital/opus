@@ -422,6 +422,8 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     server = await withoutAddedExitHandlers(() =>
       createServer({
         root: packageRoot,
+        // The runner loads the config with no temporary file in a node_modules folder.
+        configLoader: 'runner',
         ...(cacheDir === undefined ? {} : { cacheDir }),
         logLevel: 'warn',
         plugins: [productViewsPlugin(productViews)],

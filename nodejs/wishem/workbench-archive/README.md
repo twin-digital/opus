@@ -45,12 +45,36 @@ The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/
 
 ## The launcher
 
-`bin/wishem.js` imports `dist/launcher/cli.js`. The launcher checks that Node.js has major version 24. It runs `start` and `build` through `@thrashplay/wishem-command/cli`. It prints four usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
+`bin/wishem.js` imports `dist/launcher/cli.js`. The launcher checks that Node.js has major version 24. It prints four usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
+
+| Subcommand  | What it does                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| `new`       | `newProject` (`src/launcher/new-project.ts`) writes a project with an empty product.             |
+| `workbench` | `runWorkbench` of `workbench-app` runs with the paths that `projectPaths` gives for the project. |
+| `start`     | It runs through `@thrashplay/wishem-command/cli`.                                                |
+| `build`     | It runs through `@thrashplay/wishem-command/cli`.                                                |
+
+```
+$ wishem new my-game
+wishem: project at /home/ana/games/my-game
+wishem: start the workbench with: cd my-game && wishem workbench
+$ cd my-game && wishem workbench
+wishem: model /home/ana/games/my-game/workbench/model
+wishem: product /home/ana/games/my-game/product/model
+wishem: product code /home/ana/games/my-game/product/behaviors.mjs
+wishem: product views /home/ana/games/my-game/product/views/react
+wishem: link at ws://127.0.0.1:4747/link
+wishem: workbench at http://127.0.0.1:5173/
+```
+
+`newProject` writes into `<folder>.new-<hex>` and renames it to `<folder>`. A folder that is not empty gives `wishem: <path> exists and is not empty` and exit code 1. An empty folder is replaced.
+
+`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productCode` `<project>/product/behaviors.mjs` (when the file exists), `productViews` `<project>/product/views/react`, `viewTypes: false`, `cacheDir` `<project>/.wishem/vite`, and `serveFolders` the folder of the installed workbench and the project. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
 
 ## Tests
 
-- `pnpm test`: the unit tests of the version check and of the refusals of the writer.
-- `pnpm test:ui`: `tests/install.guide.test.ts`. It writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. It needs the network.
+- `pnpm test`: the unit tests of the version check, of the refusals of the writer, of `newProject`, of `projectPaths`, and of the options of `wishem workbench`.
+- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the sample product, the stop on `SIGTERM`, and the folder that is not a project. The tests need the network.
 
 ## Release steps
 

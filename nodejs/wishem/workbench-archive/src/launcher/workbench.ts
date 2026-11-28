@@ -1,0 +1,103 @@
+import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
+
+/** The options of `runWorkbench` that the launcher sets. */
+export interface ProjectWorkbenchOptions {
+  model: string
+  product: string
+  productCode?: string
+  productViews: string
+  port: number
+  hubPort: number
+  viewTypes: false
+  cacheDir: string
+  serveFolders: readonly string[]
+}
+
+export interface WorkbenchArgs {
+  folder: string | undefined
+  port: number
+  hubPort: number
+}
+
+const parsePort = (name: string, value: string | undefined, fallback: number) => {
+  if (value === undefined) {
+    return fallback
+  }
+  const number = Number(value)
+  if (value === '' || !Number.isInteger(number) || number < 0 || number > 65535) {
+    throw new Error(`${name} must be a number from 0 to 65535`)
+  }
+  return number
+}
+
+/** Reads `[<folder>] [--port <number>] [--hub-port <number>]`. */
+export const parseWorkbenchArgs = (args: readonly string[]): WorkbenchArgs => {
+  const { values, positionals } = parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    options: { port: { type: 'string' }, 'hub-port': { type: 'string' } },
+  })
+  if (positionals.length > 1) {
+    throw new Error('wishem workbench takes one folder')
+  }
+  return {
+    folder: positionals[0],
+    port: parsePort('--port', values.port, 5173),
+    hubPort: parsePort('--hub-port', values['hub-port'], 4747),
+  }
+}
+
+/** The options of `runWorkbench` for a project in an installed workbench. */
+export const workbenchOptions = (
+  project: ProjectPaths,
+  ports: { port: number; hubPort: number },
+  installRoot: string,
+): ProjectWorkbenchOptions => ({
+  model: project.workbenchModel,
+  product: project.productModel,
+  ...(project.productCode === undefined ? {} : { productCode: project.productCode }),
+  productViews: project.productViews,
+  port: ports.port,
+  hubPort: ports.hubPort,
+  viewTypes: false,
+  cacheDir: join(project.root, '.wishem', 'vite'),
+  serveFolders: [installRoot, project.root],
+})
+
+interface StartModule {
+  runWorkbench: (options: ProjectWorkbenchOptions) => Promise<void>
+}
+
+const APP_START = '@thrashplay/wishem-workbench-app/scripts/start'
+
+/** An installed workbench has `start.js`. A checkout has `start.ts`. */
+const loadStart = async (): Promise<StartModule> => {
+  try {
+    return (await import(`${APP_START}.js`)) as StartModule
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND') {
+      throw error
+    }
+    return (await import(`${APP_START}.ts`)) as StartModule
+  }
+}
+
+const INSTALL_ROOT = resolve(import.meta.dirname, '..', '..')
+
+/** Runs `wishem workbench`. Ends the process with exit code 2 for bad arguments and 1 for a folder that is not a project. */
+export const runWorkbenchCommand = async (args: readonly string[]): Promise<void> => {
+  let project: ProjectPaths
+  let ports: { port: number; hubPort: number }
+  try {
+    const parsed = parseWorkbenchArgs(args)
+    ports = parsed
+    project = projectPaths(parsed.folder ?? '.')
+  } catch (error) {
+    console.error(`wishem: ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(error instanceof ProjectError ? 1 : 2)
+  }
+  const { runWorkbench } = await loadStart()
+  await runWorkbench(workbenchOptions(project, ports, INSTALL_ROOT))
+}
