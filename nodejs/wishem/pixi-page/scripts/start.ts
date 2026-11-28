@@ -39,15 +39,17 @@ const isPortInUse = (error: unknown) =>
 
 const HELD_LINE = 'wishem: the start is held'
 
-/** With `WISHEM_TEST_HOLD_START=1`, holds the start until a terminate signal arrives. Only the tests set it. */
+/** With `WISHEM_TEST_HOLD_START=1`, holds the start until SIGINT or SIGTERM arrives. Only the tests set it. */
 const holdForTest = async (log: (line: string) => void) => {
   if (process.env.WISHEM_TEST_HOLD_START !== '1') {
     return
   }
   const arrived = new Promise<void>((resolve) => {
-    process.once('SIGTERM', () => {
+    const release = () => {
       resolve()
-    })
+    }
+    process.once('SIGTERM', release)
+    process.once('SIGINT', release)
   })
   log(HELD_LINE)
   await arrived
@@ -152,6 +154,7 @@ const main = async () => {
       if (state.requested) {
         return
       }
+      process.exitCode = 0 // Vite keeps an exit code that is set
       state.requested = true
       state.run?.()
     }

@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 const scripts = join(import.meta.dirname, '..', 'scripts')
 const HELD_LINE = 'wishem: the start is held'
@@ -21,6 +23,15 @@ const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
 
 describe('a terminate signal that arrives during the start of a script', () => {
   const children: ChildProcess[] = []
+  const state: { copy: string } = { copy: '' }
+
+  beforeAll(() => {
+    state.copy = mkdtempSync(join(tmpdir(), 'wishem-e2e-model-'))
+  })
+
+  afterAll(() => {
+    rmSync(state.copy, { recursive: true, force: true })
+  })
 
   afterEach(() => {
     for (const child of children.splice(0)) {
@@ -59,14 +70,20 @@ describe('a terminate signal that arrives during the start of a script', () => {
     return { child, held, exit, output: () => text }
   }
 
-  it.each([
-    ['start.ts', ['--port', '0', '--hub-port', '0', '--no-view-types']],
-    ['e2e-server.ts', []],
-  ])('%s ends with exit code 0', { timeout: 60000 }, async (script, args) => {
+  const cases = (['SIGTERM', 'SIGINT'] as const).flatMap((signal) => [
+    { script: 'start.ts', signal },
+    { script: 'e2e-server.ts', signal },
+  ])
+
+  it.each(cases)('$script ends with exit code 0 for $signal', { timeout: 60000 }, async ({ script, signal }) => {
+    const args =
+      script === 'start.ts' ?
+        ['--port', '0', '--hub-port', '0', '--no-view-types']
+      : ['--port', '0', '--model-copy', join(state.copy, signal)]
     const started = run(script, args)
     await within(started.held, LINE_LIMIT_MS, () => `the hold line:\n${started.output()}`)
 
-    started.child.kill('SIGTERM')
+    started.child.kill(signal)
 
     expect(await within(started.exit, EXIT_LIMIT_MS, () => `the exit:\n${started.output()}`)).toBe(0)
   })

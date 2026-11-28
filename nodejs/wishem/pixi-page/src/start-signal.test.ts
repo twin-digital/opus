@@ -34,7 +34,7 @@ describe('a terminate signal that arrives during the start of the script', () =>
     }
   })
 
-  it('ends with exit code 0', { timeout: 60000 }, async () => {
+  it.each(['SIGTERM', 'SIGINT'] as const)('ends with exit code 0 for %s', { timeout: 60000 }, async (signal) => {
     const child = spawn('node', [script, '--port', '0'], {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
@@ -58,7 +58,7 @@ describe('a terminate signal that arrives during the start of the script', () =>
     const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
     await within(held, LINE_LIMIT_MS, () => `the hold line:\n${text}`)
 
-    child.kill('SIGTERM')
+    child.kill(signal)
 
     expect(await within(exit, EXIT_LIMIT_MS, () => `the exit:\n${text}`)).toBe(0)
   })
