@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { reapWhenParentDies } from './reap.js'
+import { reapWhenParentDies } from '../test-support/reap.ts'
 
 const packageRoot = path.resolve(import.meta.dirname, '..')
 const cli = path.join(packageRoot, 'dist', 'cli.js')

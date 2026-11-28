@@ -15,7 +15,7 @@ export const CODE = '@thrashplay/wishem-sample-product'
 
 export const BLUE = '#1d4ed8'
 export const RED = '#b91c1c'
-export const GREEN = '#15803d'
+export const EDIT_COLOR = '#7c3aed'
 
 export interface Proc {
   readonly child: ChildProcess

@@ -123,13 +123,13 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
 
 4. Press Ctrl+C in terminal 1. Result: exit code 0. The page keeps the last picture (here `Color #b91c1c`, `Count 5`) and adds the text `No link. The page tries again.` The text is under the picture. `pgrep -f run.mjs` shows no process of yours.
 
-5. Edit `$WORK/run/sample-product/model/state.json`: change `#1d4ed8` to `#15803d`. In terminal 1, start the build on the same port, with the time stopped:
+5. Edit `$WORK/run/sample-product/model/state.json`: change `#1d4ed8` to `#7c3aed`. In terminal 1, start the build on the same port, with the time stopped:
 
    ```sh
    node run.mjs --port <port of step 1> --paused
    ```
 
-   Result: this line comes before the page line: `wishem: the time of the product starts paused`. The page of step 2 (no reload, a marker in the page stays) opens the link again and shows `Color #15803d` and `Count 0`. The picture does not change 2.5 seconds later. Press Ctrl+C (exit code 0). Put the file back (`#15803d` to `#1d4ed8`).
+   Result: this line comes before the page line: `wishem: the time of the product starts paused`. The page of step 2 (no reload, a marker in the page stays) opens the link again and shows `Color #7c3aed` and `Count 0`. The picture does not change 2.5 seconds later. Press Ctrl+C (exit code 0). Put the file back (`#7c3aed` to `#1d4ed8`).
 
 6. Set `state.json` to the text `{`. Run `node run.mjs --port 0`. Result, exit code 1:
 

@@ -209,7 +209,7 @@ describe('buildProduct', () => {
 
   it('bundles each package into run.mjs, so that it imports no package', async () => {
     const run = await readFile(join(build.folder, 'run.mjs'), 'utf8')
-    const imported = [...run.matchAll(/^import .*? from ["']([^"']+)["']/gm)].map((match) => match[1])
+    const imported = [...run.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((match) => match[1])
 
     expect(imported.length).toBeGreaterThan(0)
     expect(imported.filter((name) => !name.startsWith('node:'))).toEqual([])

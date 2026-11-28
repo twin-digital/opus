@@ -66,7 +66,7 @@ export const ensureImage = (docker: DockerCli, dockerDir: string, log: (line: st
   if (docker.run(['image', 'inspect', tag]) === undefined) {
     log(`wishem-godot: building image ${tag}`)
     if (docker.run(['build', '--tag', tag, dockerDir]) === undefined) {
-      throw new Error('The build of the image failed.')
+      throw new Error('The build of the image failed. The build stops at the limit of 15 minutes.')
     }
   }
   log(`wishem-godot: image ${tag} is ready`)

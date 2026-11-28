@@ -7,7 +7,7 @@ import {
   buildSample,
   cleanup,
   extract,
-  GREEN,
+  EDIT_COLOR,
   openClient,
   start,
   tempFolder,
@@ -71,13 +71,13 @@ test('the page shows the picture, the loss of the link, and a new link with no r
     }
     for (const fields of Object.values(state.entities[0].components)) {
       if (COLOR_ID in fields) {
-        fields[COLOR_ID] = GREEN
+        fields[COLOR_ID] = EDIT_COLOR
       }
     }
     await writeFile(statePath, JSON.stringify(state))
     const second = start(process.execPath, ['run.mjs', '--port', port, '--paused'], root)
     await waitFor('the link line', () => addresses(second.lines), WAIT_MS)
-    await expect(page.getByRole('img', { name: `Color ${GREEN}` })).toBeVisible({ timeout: SHOW_MS })
+    await expect(page.getByRole('img', { name: `Color ${EDIT_COLOR}` })).toBeVisible({ timeout: SHOW_MS })
     await expect(page.getByText('Count 0')).toBeVisible()
     expect(await page.evaluate(() => (window as unknown as { reloadMarker?: boolean }).reloadMarker)).toBe(true)
     second.kill('SIGINT')

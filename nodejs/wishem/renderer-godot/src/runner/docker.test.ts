@@ -83,6 +83,11 @@ describe('ensureImage', () => {
     expect(() => ensureImage(docker, dir, () => undefined)).toThrow('The build of the image failed.')
   })
 
+  it('says in the error of a failed build that the build can stop at the limit of 15 minutes', () => {
+    const { docker } = fakeDocker((args) => (args[0] === 'info' ? '' : undefined))
+    expect(() => ensureImage(docker, dir, () => undefined)).toThrow(/15 minutes/)
+  })
+
   it('throws the message of the spec when docker info fails', () => {
     const { docker, calls } = fakeDocker(() => undefined)
 

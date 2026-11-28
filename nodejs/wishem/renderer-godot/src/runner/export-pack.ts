@@ -89,9 +89,12 @@ export const exportGodotPack = async (options: ExportGodotPackOptions): Promise<
   const stage = mkdtempSync(join(tmpdir(), 'wishem-godot-pack-'))
   const onSignal = (signal: NodeJS.Signals) => {
     rmSync(stage, { recursive: true, force: true })
-    docker.run(['rm', '--force', container])
+    removeContainers([container])
     removeSignalHandlers()
-    process.kill(process.pid, signal)
+    // A caller listener of the signal decides about the stop.
+    if (process.listenerCount(signal) === 0) {
+      process.kill(process.pid, signal)
+    }
   }
   const removeSignalHandlers = () => {
     STOP_SIGNALS.forEach((signal) => process.removeListener(signal, onSignal))
