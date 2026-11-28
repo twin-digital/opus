@@ -37,6 +37,36 @@ const isPortInUse = (error: unknown) =>
   error instanceof Error &&
   ((error as { code?: string }).code === 'EADDRINUSE' || error.message.includes('already in use'))
 
+const HELD_LINE = 'wishem: the start is held'
+
+/** With `WISHEM_TEST_HOLD_START=1`, holds the start until SIGINT or SIGTERM arrives. Only the tests set it. */
+const holdForTest = async (log: (line: string) => void) => {
+  if (process.env.WISHEM_TEST_HOLD_START !== '1') {
+    return
+  }
+  const arrived = new Promise<void>((resolve) => {
+    const release = () => {
+      resolve()
+    }
+    process.once('SIGTERM', release)
+    process.once('SIGINT', release)
+  })
+  log(HELD_LINE)
+  await arrived
+}
+
+/** Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once. */
+const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T> => {
+  const before = new Set(process.listeners('SIGTERM'))
+  const result = await create()
+  for (const added of process.listeners('SIGTERM')) {
+    if (!before.has(added)) {
+      process.removeListener('SIGTERM', added)
+    }
+  }
+  return result
+}
+
 export const startPixi = async (options: PixiStartOptions = {}): Promise<PixiStart> => {
   const { port = DEFAULT_PAGE_PORT, hubPort = DEFAULT_HUB_PORT } = options
   const log =
@@ -48,24 +78,27 @@ export const startPixi = async (options: PixiStartOptions = {}): Promise<PixiSta
 
   let server: Awaited<ReturnType<typeof createServer>> | undefined
   try {
-    server = await createServer({
-      root: packageRoot,
-      logLevel: 'warn',
-      server: {
-        host: PAGE_ADDRESS,
-        port,
-        strictPort: true,
-        ws: false,
-        proxy: {
-          '^/link$': {
-            target: `http://${HUB_ADDRESS}:${String(hubPort)}`,
-            ws: true,
-            changeOrigin: false,
-            configure: quietLinkErrors(linkUrl, log),
+    server = await withoutAddedExitHandlers(() =>
+      createServer({
+        root: packageRoot,
+        logLevel: 'warn',
+        server: {
+          host: PAGE_ADDRESS,
+          port,
+          strictPort: true,
+          ws: false,
+          proxy: {
+            '^/link$': {
+              target: `http://${HUB_ADDRESS}:${String(hubPort)}`,
+              ws: true,
+              changeOrigin: false,
+              configure: quietLinkErrors(linkUrl, log),
+            },
           },
         },
-      },
-    })
+      }),
+    )
+    await holdForTest(log)
     await server.listen()
   } catch (error) {
     try {
@@ -115,16 +148,23 @@ const main = async () => {
         'hub-port': { type: 'string' },
       },
     })
+    // The handlers are in place before the start. A signal during the start stops the server when the start ends.
+    const state: { requested: boolean; run?: () => void } = { requested: false }
+    const stop = () => {
+      if (state.requested) {
+        return
+      }
+      process.exitCode = 0 // Vite keeps an exit code that is set
+      state.requested = true
+      state.run?.()
+    }
+    process.on('SIGINT', stop)
+    process.on('SIGTERM', stop)
     const start = await startPixi({
       port: parsePort('--port', values.port, DEFAULT_PAGE_PORT),
       hubPort: parsePort('--hub-port', values['hub-port'], DEFAULT_HUB_PORT),
     })
-    let stopping = false
-    const stop = () => {
-      if (stopping) {
-        return
-      }
-      stopping = true
+    const stopServer = () => {
       start.close().then(
         () => process.exit(0),
         (error: unknown) => {
@@ -133,10 +173,10 @@ const main = async () => {
         },
       )
     }
-    // Removes the exit handler of Vite, so that this handler stops the server.
-    process.removeAllListeners('SIGTERM')
-    process.on('SIGINT', stop)
-    process.on('SIGTERM', stop)
+    state.run = stopServer
+    if (state.requested) {
+      stopServer()
+    }
   } catch (error) {
     if (!(error instanceof StartError)) {
       console.error(error instanceof Error ? `wishem: ${error.message}` : error)
