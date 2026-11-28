@@ -351,7 +351,7 @@ await test('the project of the installed workbench', async (t) => {
       )
       const packaged = await get(new URL(`/@fs${join(product, 'views', 'react', 'Packaged.tsx')}`, again.page).href)
       assert.equal(packaged.status, 200, packaged.text.slice(0, 300))
-      const reactImport = /from\s+"([^"]*react[^"]*)"/.exec(packaged.text)?.[1]
+      const reactImport = /from\s+"([^"]*\/deps\/react\.js[^"]*)"/.exec(packaged.text)?.[1]
       assert.ok(reactImport !== undefined, packaged.text.slice(0, 300))
       assert.equal((await get(new URL(reactImport, again.page).href)).status, 200)
 

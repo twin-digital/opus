@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { modelFolder } from '@thrashplay/wishem-workbench'
 import { afterEach, describe, expect, it } from 'vitest'
-import { newProject, writeLayout } from './new-project.js'
+import { newProject, newProjectWith, writeLayout } from './new-project.js'
 import { ProjectError } from './project-paths.js'
 
 const failAfterLayout = async (staging: string, root: string) => {
@@ -129,7 +129,7 @@ describe('newProject', () => {
   it('leaves no folder after a write that fails in the middle', async () => {
     const parent = await temp()
     const target = join(parent, 'my-game')
-    await expect(newProject(target, { write: failAfterLayout })).rejects.toThrow('injected fault')
+    await expect(newProjectWith(failAfterLayout, target)).rejects.toThrow('injected fault')
     expect(existsSync(target)).toBe(false)
     expect(await readdir(parent)).toEqual([])
   })
@@ -137,7 +137,7 @@ describe('newProject', () => {
   it('removes the parent folders that it made after a write that fails', async () => {
     const base = await temp()
     const target = join(base, 'a', 'b', 'my-game')
-    await expect(newProject(target, { write: failAfterLayout })).rejects.toThrow('injected fault')
+    await expect(newProjectWith(failAfterLayout, target)).rejects.toThrow('injected fault')
     expect(await readdir(base)).toEqual([])
   })
 
@@ -145,7 +145,7 @@ describe('newProject', () => {
     const base = await temp()
     await mkdir(join(base, 'a'))
     await writeFile(join(base, 'a', 'mine.txt'), 'keep')
-    await expect(newProject(join(base, 'a', 'b', 'my-game'), { write: failAfterLayout })).rejects.toThrow()
+    await expect(newProjectWith(failAfterLayout, join(base, 'a', 'b', 'my-game'))).rejects.toThrow()
     expect(await tree(base)).toEqual(['a/', 'a/mine.txt'])
   })
 

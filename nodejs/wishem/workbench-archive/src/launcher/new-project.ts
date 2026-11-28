@@ -32,11 +32,6 @@ export const writeLayout = async (staging: string, root: string) => {
   await writeFile(join(staging, 'product', 'behaviors.mjs'), 'export const behaviors = []\n')
 }
 
-export interface NewProjectOptions {
-  /** Writes the files into the staging folder. Default: `writeLayout`. */
-  write?: (staging: string, root: string) => Promise<void>
-}
-
 const errorCode = (error: unknown) => (error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined)
 
 /** Removes the folders from `from` up to `top`, as far as they are empty. */
@@ -53,9 +48,11 @@ const removeEmptyFolders = async (from: string, top: string) => {
   }
 }
 
-/** Writes a new project with an empty product. Rejects with `exists` for a folder that is not empty or not a folder. */
-export const newProject = async (folder: string, options: NewProjectOptions = {}): Promise<ProjectPaths> => {
-  const { write = writeLayout } = options
+/** Writes a new project with `write`. For the tests: the public form is `newProject`. */
+export const newProjectWith = async (
+  write: (staging: string, root: string) => Promise<void>,
+  folder: string,
+): Promise<ProjectPaths> => {
   const root = resolve(folder)
   const entries = await readdir(root).catch((error: unknown) => {
     if (errorCode(error) === 'ENOENT') {
@@ -87,3 +84,6 @@ export const newProject = async (folder: string, options: NewProjectOptions = {}
   }
   return projectPaths(root)
 }
+
+/** Writes a new project with an empty product. Rejects with `exists` for a folder that is not empty or not a folder. */
+export const newProject = (folder: string): Promise<ProjectPaths> => newProjectWith(writeLayout, folder)

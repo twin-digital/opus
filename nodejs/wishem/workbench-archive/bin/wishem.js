@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // This file is in the repository, so the tests can run the launcher after a build.
-// The version check runs first: the launcher modules need a newer Node.js than the one that it refuses.
+// The version check runs before the launcher modules load, because they fail on an old Node.js.
 const { nodeVersionProblem } = await import('../dist/launcher/node-version.js')
 const problem = nodeVersionProblem(process.versions.node)
 if (problem !== undefined) {
