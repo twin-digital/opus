@@ -1250,7 +1250,7 @@ const pSidecars = el(
   P_ROW(1),
   'Sidecars',
   '[Component: JSON files]',
-  'Attach each view to a component type.',
+  'Attach each view to a component type, and map its props to fields.',
 )
 const pClient = el(
   'component',
@@ -1459,7 +1459,7 @@ const wGen = wpComponent(
   3,
   'Generator of the view types',
   '[Component: renderer-react]',
-  'Writes the types of the props.',
+  'Writes the prop maps of new sidecars and the types of the props.',
   { w: 270, x: RIGHT + CARD_W - 270 },
 )
 const wStorage = wpComponent(

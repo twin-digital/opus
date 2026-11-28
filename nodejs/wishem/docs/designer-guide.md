@@ -99,6 +99,18 @@ You can add these files while the workbench runs. The product panel and the list
 
 A view of a project has no generated types for its props (issue #733). Write the types of the props by hand.
 
+The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the prop map. It maps the name of each prop to the ID of a field of the component type. A name starts with a letter and has only letters and digits. The code of the view uses only the names of the map. A change of a label does not change the map. A sidecar with no `props` entry gives an error.
+
+```json
+{
+  "kind": "react",
+  "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+  "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }
+}
+```
+
+The installed `wishem` command has no generator for the map. Write the map by hand until issue #733.
+
 ## Build your product
 
 `wishem build` writes a folder and an archive that you can give to a player. Run it in the project:

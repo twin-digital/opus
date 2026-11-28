@@ -29,8 +29,19 @@ export const collectViews = (sidecars: Record<string, unknown>, modules: Record<
   for (const path of Object.keys(sidecars).sort()) {
     const sidecarFile = fileName(path)
     const module = sidecars[path]
-    const sidecar = parseSidecar(isRecord(module) ? module.default : undefined)
+    const data = isRecord(module) ? module.default : undefined
+    const sidecar = parseSidecar(data)
     if (!sidecar) {
+      const raw = isRecord(data) && !Array.isArray(data) ? data : undefined
+      if (typeof raw?.kind === 'string' && typeof raw.componentType === 'string') {
+        if (raw.kind === PIXI_KIND) {
+          throw new ViewCollectionError(
+            `wishem: the sidecar ${sidecarFile} has an entry "props" that is not a map from names to field IDs. No view is drawn.`,
+            [sidecarFile],
+          )
+        }
+        continue
+      }
       throw new ViewCollectionError(
         `wishem: the sidecar ${sidecarFile} is not a JSON object with a "kind" and a "componentType" that are text. No view is drawn.`,
         [sidecarFile],
@@ -38,6 +49,12 @@ export const collectViews = (sidecars: Record<string, unknown>, modules: Record<
     }
     if (sidecar.kind !== PIXI_KIND) {
       continue
+    }
+    if (!sidecar.props) {
+      throw new ViewCollectionError(
+        `wishem: the sidecar ${sidecarFile} has no prop map. Run the generator to write it. No view is drawn.`,
+        [sidecarFile],
+      )
     }
 
     const viewPath = `${path.slice(0, path.length - SIDECAR_SUFFIX.length)}.ts`
@@ -64,7 +81,12 @@ export const collectViews = (sidecars: Record<string, unknown>, modules: Record<
         [existing.sidecar, sidecarFile],
       )
     }
-    table.set(sidecar.componentType, { sidecar: sidecarFile, componentType: sidecar.componentType, view })
+    table.set(sidecar.componentType, {
+      sidecar: sidecarFile,
+      componentType: sidecar.componentType,
+      props: sidecar.props,
+      view,
+    })
   }
 
   return table

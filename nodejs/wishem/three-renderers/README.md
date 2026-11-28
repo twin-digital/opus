@@ -100,7 +100,7 @@ The test starts the sample construct paused, the React page, the PixiJS page, an
 | `store/set-field` with a color  | Each picture is `#15803d` within 5 seconds.                                                                                    |
 | `store/replace-model`, no value | The model has no value for the field `color`. Each picture is `#ff00ff`.                                                       |
 | `store/replace-model`, a color  | The label is valid and the color is `#15803d`. Each picture is `#15803d`, so that the next step starts from a different color. |
-| `store/replace-model`, `???`    | The label of the field `color` gives an empty name. Each picture is `#ff00ff`.                                                 |
+| `store/replace-model`, `???`    | The label `???` does not change the prop, and the color is `#1d4ed8`. Each picture is `#1d4ed8`.                               |
 
 The test stops the link, the browser, the Godot run, and the three child processes in a `finally` block. After the test, `docker ps -a` shows no container of Godot.
 

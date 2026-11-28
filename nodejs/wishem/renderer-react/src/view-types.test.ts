@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
-import { generateViewTypes, renderViewTypes, viewTypesLines, type ViewTypesResult } from './view-types.js'
+import {
+  generateViewTypes,
+  renderViewTypes,
+  viewTypesLines,
+  type ViewTypesFile,
+  type ViewTypesResult,
+} from './view-types.js'
 
 const APP_BAR = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
@@ -61,6 +67,13 @@ export interface Props {
 describe('renderViewTypes', () => {
   it('gives the text of the design for the definition of AppBar', () => {
     expect(renderViewTypes('AppBar.view.json', APP_BAR, COMMAND, appBar('title'))).toBe(EXPECTED_APP_BAR)
+  })
+
+  it('gives the members of the prop map, with the current label in the comment', () => {
+    const text = renderViewTypes('AppBar.view.json', APP_BAR, COMMAND, appBar('Heading'), { name: TITLE })
+    expect(text).toContain(`/** The field "Heading" (${TITLE}). */\n  readonly name: string | undefined\n`)
+    expect(text).not.toContain('readonly heading')
+    expect(text).not.toContain('readonly title')
   })
 
   it('gives Props with only wishem, and Values with no member, when there is no definition', () => {
@@ -207,12 +220,28 @@ describe('renderViewTypes', () => {
 describe('generateViewTypes', () => {
   let views = ''
 
-  const sidecar = (name: string, content: unknown = { kind: 'react', componentType: APP_BAR }) => {
+  const MAP = { title: TITLE }
+  const COLOR_TYPE = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+  const COLOR = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+  const color = (): ComponentTypeDefinition => definition(COLOR_TYPE, 'Color', [COLOR, 'color'])
+
+  const sidecar = (name: string, content: unknown = { kind: 'react', componentType: APP_BAR, props: MAP }) => {
     writeFileSync(join(views, `${name}.view.json`), typeof content === 'string' ? content : JSON.stringify(content))
   }
+  /** A sidecar with no prop map. */
+  const bare = (name: string, kind = 'react', componentType = APP_BAR) => {
+    sidecar(name, { kind, componentType })
+  }
   const generated = (name: string) => join(views, `${name}.view.gen.ts`)
+  const text = (name: string) => readFileSync(join(views, `${name}.view.json`), 'utf8')
   const run = (definitions: ComponentTypeDefinition[], check = false) =>
     generateViewTypes({ definitions, views, command: COMMAND, check })
+  const entry = (
+    file: string,
+    status: ViewTypesFile['status'],
+    addedProps: string[] = [],
+    removedProps: string[] = [],
+  ) => ({ file, status, addedProps, removedProps })
 
   beforeEach(() => {
     views = mkdtempSync(join(tmpdir(), 'wishem-view-types-'))
@@ -234,7 +263,8 @@ describe('generateViewTypes', () => {
     sidecar('AppBar')
     const result = await run([appBar('title')])
     expect(result.files).toEqual([
-      { file: 'AppBar.view.gen.ts', status: 'written', addedProps: ['title'], removedProps: [] },
+      entry('AppBar.view.gen.ts', 'written', ['title']),
+      entry('AppBar.view.json', 'current'),
     ])
     expect(result.errors).toEqual([])
     expect(readFileSync(generated('AppBar'), 'utf8')).toBe(EXPECTED_APP_BAR)
@@ -242,7 +272,7 @@ describe('generateViewTypes', () => {
 
   it('names the command of the caller in the header of each file that it writes', async () => {
     sidecar('AppBar')
-    sidecar('Header', { kind: 'react', componentType: 'ct_cccccccc-0000-4000-8000-000000000003' })
+    sidecar('Header', { kind: 'react', componentType: 'ct_cccccccc-0000-4000-8000-000000000003', props: {} })
     await generateViewTypes({ definitions: [appBar('title')], views, command: 'pnpm --filter other-product regen' })
     for (const name of ['AppBar', 'Header']) {
       expect(readFileSync(generated(name), 'utf8')).toContain(
@@ -260,7 +290,7 @@ describe('generateViewTypes', () => {
       command: 'pnpm --filter other-product regen',
       check: true,
     })
-    expect(result.files.map((file) => file.status)).toEqual(['not-current'])
+    expect(result.files.map((file) => file.status)).toEqual(['not-current', 'current'])
   })
 
   it('writes nothing on a second run, and keeps the file time', async () => {
@@ -269,37 +299,11 @@ describe('generateViewTypes', () => {
     const old = new Date('2020-01-01T00:00:00Z')
     utimesSync(generated('AppBar'), old, old)
     const result = await run([appBar('title')])
-    expect(result.files).toEqual([{ file: 'AppBar.view.gen.ts', status: 'current', addedProps: [], removedProps: [] }])
+    expect(result.files).toEqual([entry('AppBar.view.gen.ts', 'current'), entry('AppBar.view.json', 'current')])
     expect(statSync(generated('AppBar')).mtimeMs).toBe(old.getTime())
   })
 
-  it('reports a new field', async () => {
-    sidecar('AppBar')
-    await run([appBar('title')])
-    const result = await run([appBar('title', 'subtitle')])
-    expect(result.files).toEqual([
-      { file: 'AppBar.view.gen.ts', status: 'changed', addedProps: ['subtitle'], removedProps: [] },
-    ])
-  })
-
-  it('reports a changed label as one added name and one removed name', async () => {
-    sidecar('AppBar')
-    await run([appBar('title')])
-    const result = await run([appBar('heading')])
-    expect(result.files).toEqual([
-      { file: 'AppBar.view.gen.ts', status: 'changed', addedProps: ['heading'], removedProps: ['title'] },
-    ])
-  })
-
-  it('names only field props in the added and removed props, and not wishem or Values', async () => {
-    sidecar('AppBar')
-    await run([appBar('title')])
-    const result = await run([appBar('heading')])
-    expect(result.files[0]).toMatchObject({ addedProps: ['heading'], removedProps: ['title'] })
-    expect(viewTypesLines(result)).toEqual(['wishem: changed AppBar.view.gen.ts: added heading, removed title'])
-  })
-
-  it('names only the field props of a file of the old form that has no wishem', async () => {
+  it('names only field props of a file of the old form that has no wishem', async () => {
     sidecar('AppBar')
     writeFileSync(
       generated('AppBar'),
@@ -312,32 +316,267 @@ describe('generateViewTypes', () => {
   it('removes a generated file that has no sidecar', async () => {
     writeFileSync(generated('Header'), renderViewTypes('Header.view.json', APP_BAR, COMMAND, appBar('title')))
     const result = await run([appBar('title')])
-    expect(result.files).toEqual([
-      { file: 'Header.view.gen.ts', status: 'removed', addedProps: [], removedProps: ['title'] },
-    ])
+    expect(result.files).toEqual([entry('Header.view.gen.ts', 'removed', [], ['title'])])
     expect(existsSync(generated('Header'))).toBe(false)
   })
 
-  it('gives no file to a sidecar whose kind is not react', async () => {
-    sidecar('AppBar', { kind: 'vue', componentType: APP_BAR })
-    const result = await run([appBar('title')])
-    expect(result).toEqual({ files: [], warnings: [], errors: [] })
-    expect(existsSync(generated('AppBar'))).toBe(false)
+  describe('the prop map of a new sidecar', () => {
+    it.each(['react', 'pixi', 'godot'])('writes the map of a sidecar of the kind %s', async (kind) => {
+      sidecar('ClearColor', { note: 'keep', kind, componentType: COLOR_TYPE, other: [1] })
+      const result = await run([color()])
+      expect(text('ClearColor')).toBe(
+        `{\n  "note": "keep",\n  "kind": "${kind}",\n  "componentType": "${COLOR_TYPE}",\n  "other": [\n    1\n  ],\n  "props": {\n    "color": "${COLOR}"\n  }\n}\n`,
+      )
+      expect(result.errors).toEqual([])
+      expect(result.files.find((file) => file.file === 'ClearColor.view.json')).toEqual(
+        entry('ClearColor.view.json', 'changed', ['color']),
+      )
+      expect(existsSync(generated('ClearColor'))).toBe(kind === 'react')
+      expect(result.files.some((file) => file.file === 'ClearColor.view.gen.ts')).toBe(kind === 'react')
+    })
+
+    it('writes the map and the generated file of the app bar, in the order of the files', async () => {
+      bare('Header')
+      const result = await run([appBar('title')])
+      expect(text('Header')).toBe(
+        `{\n  "kind": "react",\n  "componentType": "${APP_BAR}",\n  "props": {\n    "title": "${TITLE}"\n  }\n}\n`,
+      )
+      expect(result.files).toEqual([
+        entry('Header.view.gen.ts', 'written', ['title']),
+        entry('Header.view.json', 'changed', ['title']),
+      ])
+      expect(viewTypesLines(result)).toEqual([
+        'wishem: wrote Header.view.gen.ts: added title',
+        'wishem: changed Header.view.json: added title',
+      ])
+    })
+
+    it('gives one name for each field, in the order of the fields', async () => {
+      bare('Header')
+      await run([appBar('title', 'sub title')])
+      const { props } = JSON.parse(text('Header')) as { props: Record<string, string> }
+      expect(props).toEqual({ title: TITLE, subTitle: FIELD_B })
+      expect(Object.keys(props)).toEqual(['title', 'subTitle'])
+    })
+
+    it('changes no file on a second run, and gives the sidecar as current', async () => {
+      bare('Header')
+      await run([appBar('title')])
+      const before = text('Header')
+      const old = new Date('2020-01-01T00:00:00Z')
+      utimesSync(join(views, 'Header.view.json'), old, old)
+      const result = await run([appBar('title')])
+      expect(result.files).toEqual([entry('Header.view.gen.ts', 'current'), entry('Header.view.json', 'current')])
+      expect(text('Header')).toBe(before)
+      expect(statSync(join(views, 'Header.view.json')).mtimeMs).toBe(old.getTime())
+    })
+
+    it('gives the name of a label that has the form of a name', async () => {
+      bare('Header')
+      await run([appBar('maxHealth')])
+      expect(JSON.parse(text('Header'))).toMatchObject({ props: { maxHealth: TITLE } })
+    })
   })
 
-  it('writes an empty type and warns when the component type has no definition', async () => {
-    sidecar('Header')
-    const result = await run([])
-    expect(result.errors).toEqual([])
-    expect(result.warnings).toHaveLength(1)
-    expect(result.warnings[0]).toContain('Header.view.json')
-    expect(result.warnings[0]).toContain(APP_BAR)
-    expect(readFileSync(generated('Header'), 'utf8')).toBe(EXPECTED_EMPTY)
-  })
-
-  describe('a label that gives no usable name', () => {
-    it('gives an error for two labels with one name', async () => {
+  describe('a prop map that exists', () => {
+    it('does not change after a new label, and the label is only in the comment', async () => {
       sidecar('AppBar')
+      await run([appBar('title')])
+      const before = text('AppBar')
+      const result = await run([appBar('heading')])
+      expect(text('AppBar')).toBe(before)
+      expect(result.errors).toEqual([])
+      expect(result.warnings).toEqual([])
+      expect(result.files).toEqual([entry('AppBar.view.gen.ts', 'changed'), entry('AppBar.view.json', 'current')])
+      expect(viewTypesLines(result)).toEqual(['wishem: changed AppBar.view.gen.ts'])
+      const generatedText = readFileSync(generated('AppBar'), 'utf8')
+      expect(generatedText).toContain(`/** The field "heading" (${TITLE}). */\n  readonly title: string | undefined\n`)
+      expect(generatedText).not.toContain('readonly heading')
+    })
+
+    it('does not change after a new field, and warns about the field', async () => {
+      sidecar('AppBar')
+      await run([appBar('title')])
+      const before = text('AppBar')
+      const result = await run([appBar('title', 'subtitle')])
+      expect(text('AppBar')).toBe(before)
+      expect(result.errors).toEqual([])
+      expect(result.warnings).toEqual([
+        `AppBar.view.json: the field ${FIELD_B} ("subtitle") of the component type ${APP_BAR} has no name in the prop map, so the view does not get it. Add a name to "props" to give it to the view.`,
+      ])
+      expect(result.files).toEqual([entry('AppBar.view.gen.ts', 'current'), entry('AppBar.view.json', 'current')])
+      expect(readFileSync(generated('AppBar'), 'utf8')).not.toContain('subtitle')
+    })
+
+    it('does not change after a removed field, and warns about the name', async () => {
+      sidecar('AppBar', { kind: 'react', componentType: APP_BAR, props: { title: TITLE, subtitle: FIELD_B } })
+      const before = text('AppBar')
+      const result = await run([appBar('title')])
+      expect(text('AppBar')).toBe(before)
+      expect(result.errors).toEqual([])
+      expect(result.warnings).toEqual([
+        `AppBar.view.json: the prop "subtitle" names the field ${FIELD_B}, which the component type ${APP_BAR} does not have, so the type Props has no member for it`,
+      ])
+      const generatedText = readFileSync(generated('AppBar'), 'utf8')
+      expect(generatedText).not.toContain('subtitle')
+      expect(generatedText).toContain('readonly title: string | undefined')
+    })
+
+    it('gives the warnings of unnamed fields before the warnings of names with no field', async () => {
+      const gone = 'fld_00000000-0000-4000-8000-000000000000'
+      sidecar('AppBar', { kind: 'react', componentType: APP_BAR, props: { gone } })
+      const result = await run([appBar('title')])
+      expect(result.warnings).toHaveLength(2)
+      expect(result.warnings[0]).toContain('has no name in the prop map')
+      expect(result.warnings[1]).toContain(`the prop "gone" names the field ${gone}`)
+    })
+
+    it('writes the members of Props and Values in the order of the map', async () => {
+      sidecar('AppBar', { kind: 'react', componentType: APP_BAR, props: { sub: FIELD_B, title: TITLE } })
+      await run([appBar('Heading', 'Subheading')])
+      const [values, props] = readFileSync(generated('AppBar'), 'utf8').split('export interface Props')
+      const order = (part: string) => [...part.matchAll(/readonly (\w+):/g)].map((match) => match[1])
+      expect(order(values)).toEqual(['sub', 'title'])
+      expect(order(props)).toEqual(['sub', 'title', 'wishem'])
+      expect(values).toContain(`/** The field "Subheading" (${FIELD_B}). */\n  readonly sub: string\n`)
+      expect(values).toContain(`/** The field "Heading" (${TITLE}). */\n  readonly title: string\n`)
+    })
+
+    it('gives two members for two names of one field', async () => {
+      sidecar('AppBar', { kind: 'react', componentType: APP_BAR, props: { title: TITLE, heading: TITLE } })
+      await run([appBar('title')])
+      const generatedText = readFileSync(generated('AppBar'), 'utf8')
+      expect(generatedText).toContain('readonly title: string | undefined')
+      expect(generatedText).toContain('readonly heading: string | undefined')
+    })
+
+    it('gives no error for labels that give no usable name', async () => {
+      sidecar('AppBar')
+      for (const bad of [
+        definition(APP_BAR, 'AppBar', [TITLE, 'Max health'], [FIELD_B, 'max-health']),
+        definition(APP_BAR, 'AppBar', [TITLE, '2nd line']),
+        definition(APP_BAR, 'AppBar', [TITLE, 'Wishem']),
+        definition(APP_BAR, 'AppBar', [TITLE, '???']),
+      ]) {
+        const result = await run([bad])
+        expect(result.errors).toEqual([])
+        expect(result.files.map((file) => file.file)).toEqual(['AppBar.view.gen.ts', 'AppBar.view.json'])
+        expect(readFileSync(generated('AppBar'), 'utf8')).toContain('readonly title: string | undefined')
+      }
+    })
+  })
+
+  describe('a prop map that is not correct', () => {
+    it.each([
+      ['an array', []],
+      ['null', null],
+      ['a name that starts with a digit', { '2ndLine': TITLE }],
+      ['a name with an underscore', { max_health: TITLE }],
+      ['an empty name', { '': TITLE }],
+      ['a value that is not text', { title: 3 }],
+    ])('gives an error for %s, and writes no file for the sidecar', async (_name, props) => {
+      sidecar('AppBar', { kind: 'react', componentType: APP_BAR, props })
+      const before = text('AppBar')
+      const result = await run([appBar('title')])
+      expect(result.errors).toHaveLength(1)
+      expect(result.errors[0]).toContain('AppBar.view.json')
+      expect(result.errors[0]).toContain('"props"')
+      expect(result.files).toEqual([])
+      expect(existsSync(generated('AppBar'))).toBe(false)
+      expect(text('AppBar')).toBe(before)
+    })
+
+    it('keeps the generated file of the sidecar', async () => {
+      sidecar('AppBar')
+      await run([appBar('title')])
+      sidecar('AppBar', { kind: 'react', componentType: APP_BAR, props: [] })
+      const result = await run([appBar('title')])
+      expect(result.errors).toHaveLength(1)
+      expect(result.files).toEqual([])
+      expect(readFileSync(generated('AppBar'), 'utf8')).toBe(EXPECTED_APP_BAR)
+    })
+
+    it.each(['wishem', 'key'])('gives an error for the reserved name %s in a react map', async (name) => {
+      sidecar('AppBar', { kind: 'react', componentType: APP_BAR, props: { [name]: TITLE } })
+      const result = await run([appBar('title')])
+      expect(result.errors).toHaveLength(1)
+      expect(result.errors[0]).toContain('AppBar.view.json')
+      expect(result.errors[0]).toContain(`"${name}"`)
+      expect(result.errors[0]).toContain('reserved')
+      expect(existsSync(generated('AppBar'))).toBe(false)
+    })
+
+    it('gives no error for a reserved name in the map of a pixi sidecar', async () => {
+      sidecar('ClearColor', { kind: 'pixi', componentType: COLOR_TYPE, props: { key: COLOR } })
+      const result = await run([color()])
+      expect(result.errors).toEqual([])
+    })
+  })
+
+  describe('a prop map of a sidecar of another kind', () => {
+    it('warns about a field that the map does not name, and writes no generated file', async () => {
+      sidecar('ClearColor', { kind: 'pixi', componentType: COLOR_TYPE, props: {} })
+      const result = await run([color()])
+      expect(result.warnings).toHaveLength(1)
+      expect(result.warnings[0]).toContain(`the field ${COLOR} ("color")`)
+      expect(result.files).toEqual([entry('ClearColor.view.json', 'current')])
+      expect(existsSync(generated('ClearColor'))).toBe(false)
+    })
+
+    it('gives no file to a sidecar of an unknown kind that has a map', async () => {
+      sidecar('AppBar', { kind: 'vue', componentType: APP_BAR, props: MAP })
+      const result = await run([appBar('title')])
+      expect(result.errors).toEqual([])
+      expect(result.warnings).toEqual([])
+      expect(existsSync(generated('AppBar'))).toBe(false)
+    })
+  })
+
+  describe('a component type that has no definition', () => {
+    it('writes an empty type and no map, and warns once', async () => {
+      bare('Header')
+      const before = text('Header')
+      const result = await run([])
+      expect(result.errors).toEqual([])
+      expect(result.warnings).toHaveLength(1)
+      expect(result.warnings[0]).toContain('Header.view.json')
+      expect(result.warnings[0]).toContain(APP_BAR)
+      expect(text('Header')).toBe(before)
+      expect(readFileSync(generated('Header'), 'utf8')).toBe(EXPECTED_EMPTY)
+      expect(result.files.map((file) => file.file)).toEqual(['Header.view.gen.ts'])
+    })
+
+    it('writes no map and warns once for a sidecar of the kind pixi', async () => {
+      bare('ClearColor', 'pixi', COLOR_TYPE)
+      const before = text('ClearColor')
+      const result = await run([])
+      expect(result.warnings).toHaveLength(1)
+      expect(result.warnings[0]).toContain('ClearColor.view.json')
+      expect(text('ClearColor')).toBe(before)
+      expect(result.files).toEqual([])
+    })
+
+    it('writes the map when the definition is added later', async () => {
+      bare('Header')
+      await run([])
+      const result = await run([appBar('title')])
+      expect(result.warnings).toEqual([])
+      expect(JSON.parse(text('Header'))).toMatchObject({ props: MAP })
+      expect(readFileSync(generated('Header'), 'utf8')).toBe(
+        EXPECTED_APP_BAR.replace('AppBar.view.json', 'Header.view.json'),
+      )
+    })
+  })
+
+  describe('a label that gives no usable name in a new prop map', () => {
+    const expectNothingWritten = (name: string, before: string) => {
+      expect(text(name)).toBe(before)
+      expect(existsSync(generated(name))).toBe(false)
+    }
+
+    it('gives an error for two labels with one name', async () => {
+      bare('AppBar')
+      const before = text('AppBar')
       const bad = definition(APP_BAR, 'AppBar', [FIELD_A, 'Max health'], [FIELD_B, 'max-health'])
       const result = await run([bad])
       expect(result.errors).toHaveLength(1)
@@ -345,39 +584,41 @@ describe('generateViewTypes', () => {
         expect(result.errors[0]).toContain(part)
       }
       expect(result.files).toEqual([])
-      expect(existsSync(generated('AppBar'))).toBe(false)
+      expectNothingWritten('AppBar', before)
     })
 
     it('gives an error for a name that starts with a digit', async () => {
-      sidecar('AppBar')
+      bare('AppBar')
+      const before = text('AppBar')
       const result = await run([definition(APP_BAR, 'AppBar', [FIELD_A, '2nd line'])])
       expect(result.errors).toHaveLength(1)
       for (const part of ['AppBar.view.json', APP_BAR, FIELD_A]) {
         expect(result.errors[0]).toContain(part)
       }
-      expect(existsSync(generated('AppBar'))).toBe(false)
+      expectNothingWritten('AppBar', before)
     })
 
-    it('gives an error for a reserved name, and writes no file', async () => {
-      sidecar('AppBar')
+    it('gives an error for a reserved name', async () => {
+      bare('AppBar')
+      const before = text('AppBar')
       const result = await run([definition(APP_BAR, 'AppBar', [FIELD_A, 'Wishem'])])
       expect(result.errors).toHaveLength(1)
       for (const part of ['AppBar.view.json', APP_BAR, FIELD_A, '"wishem"', 'reserved']) {
         expect(result.errors[0]).toContain(part)
       }
       expect(result.files).toEqual([])
-      expect(existsSync(generated('AppBar'))).toBe(false)
+      expectNothingWritten('AppBar', before)
     })
 
     it('gives an error for the label Key', async () => {
-      sidecar('AppBar')
+      bare('AppBar')
       const result = await run([definition(APP_BAR, 'AppBar', [FIELD_A, 'Key'])])
       expect(result.errors).toHaveLength(1)
       expect(result.errors[0]).toContain('"key"')
     })
 
     it('gives one error for each label that gives no usable name', async () => {
-      sidecar('AppBar')
+      bare('AppBar')
       const result = await run([definition(APP_BAR, 'AppBar', [FIELD_A, '2nd line'], [FIELD_B, '--'])])
       expect(result.errors).toHaveLength(2)
       expect(result.errors[0]).toContain(FIELD_A)
@@ -385,13 +626,68 @@ describe('generateViewTypes', () => {
     })
 
     it('gives an error for an empty name', async () => {
-      sidecar('AppBar')
+      bare('AppBar')
+      const before = text('AppBar')
       const result = await run([definition(APP_BAR, 'AppBar', [FIELD_A, '--'])])
       expect(result.errors).toHaveLength(1)
       for (const part of ['AppBar.view.json', APP_BAR, FIELD_A]) {
         expect(result.errors[0]).toContain(part)
       }
-      expect(existsSync(generated('AppBar'))).toBe(false)
+      expectNothingWritten('AppBar', before)
+    })
+
+    it('gives the error and writes no file for a sidecar of the kind pixi', async () => {
+      bare('ClearColor', 'pixi', APP_BAR)
+      const before = text('ClearColor')
+      const result = await run([definition(APP_BAR, 'AppBar', [FIELD_A, '--'])])
+      expect(result.errors).toHaveLength(1)
+      expect(text('ClearColor')).toBe(before)
+    })
+
+    it('keeps the generated file of a sidecar that has an error', async () => {
+      sidecar('AppBar')
+      await run([appBar('title')])
+      bare('AppBar')
+      const result = await run([definition(APP_BAR, 'AppBar', [FIELD_A, 'a b'], [FIELD_B, 'A-B'])])
+      expect(result.errors).toHaveLength(1)
+      expect(readFileSync(generated('AppBar'), 'utf8')).toBe(EXPECTED_APP_BAR)
+    })
+  })
+
+  describe('a sidecar that changes while the generator runs', () => {
+    const edited = `{ "kind": "react", "componentType": "${APP_BAR}", "note": "edit" }\n`
+
+    it('is not written, and gives the error', async () => {
+      bare('Header')
+      const result = await generateViewTypes({
+        definitions: [appBar('title')],
+        views,
+        command: COMMAND,
+        beforeSidecarWrite: (file) => {
+          writeFileSync(join(views, file), edited)
+        },
+      })
+      expect(text('Header')).toBe(edited)
+      expect(result.errors).toEqual([
+        'Header.view.json: the file changed while the generator ran, so the prop map is not written',
+      ])
+      expect(existsSync(generated('Header'))).toBe(false)
+      expect(result.files).toEqual([])
+    })
+
+    it('is written by the next run', async () => {
+      bare('Header')
+      await generateViewTypes({
+        definitions: [appBar('title')],
+        views,
+        command: COMMAND,
+        beforeSidecarWrite: (file) => {
+          writeFileSync(join(views, file), edited)
+        },
+      })
+      const result = await run([appBar('title')])
+      expect(result.errors).toEqual([])
+      expect(JSON.parse(text('Header'))).toMatchObject({ note: 'edit', props: MAP })
     })
   })
 
@@ -401,7 +697,7 @@ describe('generateViewTypes', () => {
     const result = await run([appBar('title')])
     expect(result.errors).toHaveLength(1)
     expect(result.errors[0]).toContain('Broken.view.json')
-    expect(result.files.map((file) => file.file)).toEqual(['AppBar.view.gen.ts'])
+    expect(result.files.map((file) => file.file)).toEqual(['AppBar.view.gen.ts', 'AppBar.view.json'])
     expect(existsSync(generated('Broken'))).toBe(false)
   })
 
@@ -439,6 +735,7 @@ describe('generateViewTypes', () => {
     expect(result.files.map((file) => [file.file, file.status])).toEqual([
       ['Alpha.view.gen.ts', 'removed'],
       ['Zed.view.gen.ts', 'written'],
+      ['Zed.view.json', 'current'],
     ])
   })
 
@@ -448,7 +745,7 @@ describe('generateViewTypes', () => {
     const result = await run([appBar('title')], true)
     expect(result.errors).toHaveLength(1)
     expect(result.errors[0]).toContain('AppBar.view.gen.ts')
-    expect(result.files).toEqual([])
+    expect(result.files).toEqual([entry('AppBar.view.json', 'current')])
   })
 
   it('gives an error for a sidecar with no componentType', async () => {
@@ -458,22 +755,12 @@ describe('generateViewTypes', () => {
     expect(result.errors[0]).toContain('AppBar.view.json')
   })
 
-  it('keeps the generated file of a sidecar that has an error', async () => {
-    sidecar('AppBar')
-    await run([appBar('title')])
-    const result = await run([definition(APP_BAR, 'AppBar', [FIELD_A, 'a b'], [FIELD_B, 'A-B'])])
-    expect(result.errors).toHaveLength(1)
-    expect(readFileSync(generated('AppBar'), 'utf8')).toBe(EXPECTED_APP_BAR)
-  })
-
   describe('with check', () => {
     it('changes no file and finds a file that is not current', async () => {
       sidecar('AppBar')
       await run([appBar('title')])
       const result = await run([appBar('heading')], true)
-      expect(result.files).toEqual([
-        { file: 'AppBar.view.gen.ts', status: 'not-current', addedProps: ['heading'], removedProps: ['title'] },
-      ])
+      expect(result.files).toEqual([entry('AppBar.view.gen.ts', 'not-current'), entry('AppBar.view.json', 'current')])
       expect(readFileSync(generated('AppBar'), 'utf8')).toBe(EXPECTED_APP_BAR)
     })
 
@@ -495,7 +782,38 @@ describe('generateViewTypes', () => {
       sidecar('AppBar')
       await run([appBar('title')])
       const result = await run([appBar('title')], true)
-      expect(result.files.map((file) => file.status)).toEqual(['current'])
+      expect(result.files.map((file) => file.status)).toEqual(['current', 'current'])
+    })
+
+    it('finds a sidecar with no map not current, and changes no file', async () => {
+      bare('Footer')
+      const before = text('Footer')
+      const result = await run([appBar('heading')], true)
+      expect(result.files).toEqual([
+        entry('Footer.view.gen.ts', 'not-current', ['heading']),
+        entry('Footer.view.json', 'not-current', ['heading']),
+      ])
+      expect(viewTypesLines(result)).toEqual([
+        'wishem: Footer.view.gen.ts is not current: added heading',
+        'wishem: Footer.view.json is not current: added heading',
+      ])
+      expect(text('Footer')).toBe(before)
+      expect(existsSync(generated('Footer'))).toBe(false)
+    })
+
+    it('finds a sidecar of the kind pixi with no map not current', async () => {
+      bare('ClearColor', 'pixi', COLOR_TYPE)
+      const result = await run([color()], true)
+      expect(result.files).toEqual([entry('ClearColor.view.json', 'not-current', ['color'])])
+      expect(text('ClearColor')).not.toContain('props')
+    })
+
+    it('finds a sidecar with a map current after a new label', async () => {
+      sidecar('AppBar')
+      await run([appBar('title')])
+      await run([appBar('heading')])
+      const result = await run([appBar('heading')], true)
+      expect(result.files.map((file) => file.status)).toEqual(['current', 'current'])
     })
   })
 })
