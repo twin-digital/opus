@@ -39,6 +39,8 @@ export interface Bridge<Request, Reply> {
   callSync: (request: Request & { id: number }, limitMs: number) => CallResult<Reply>
   /** Gets each message of the child that is not the answer of a call. Messages wait in a backlog until a listener exists. */
   onMessage: (listener: (message: Reply) => void) => () => void
+  /** Gets the end of the child, once, as soon as the worker reports it. */
+  onEnded: (listener: (ended: { code: number | null; signal: string | null }) => void) => () => void
   /** Sends a message to the child that is not a call. */
   post: (message: Request) => void
   /** Sends a `close` message to the child, then `SIGKILL` after 5 seconds, then ends the worker thread. Gives the same promise on each call. */
@@ -72,6 +74,7 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
   let ended: { code: number | null; signal: string | null } | undefined
   let current: { id: number; reply?: Reply } | undefined
   const listeners = new Set<(message: Reply) => void>()
+  const endListeners = new Set<(ended: { code: number | null; signal: string | null }) => void>()
   const backlog: Reply[] = []
   let flushing = false
 
@@ -104,9 +107,16 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
         backlog.push(message.message as Reply)
         flush()
         break
-      case 'ended':
+      case 'ended': {
+        const first = ended === undefined
         ended = { code: message.code, signal: message.signal }
+        if (first) {
+          for (const listener of [...endListeners]) {
+            listener(ended)
+          }
+        }
         break
+      }
     }
   }
 
@@ -183,6 +193,12 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
       flush()
       return () => {
         listeners.delete(listener)
+      }
+    },
+    onEnded: (listener) => {
+      endListeners.add(listener)
+      return () => {
+        endListeners.delete(listener)
       }
     },
     post: (message) => {

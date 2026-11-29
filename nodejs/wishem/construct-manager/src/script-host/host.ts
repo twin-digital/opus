@@ -133,6 +133,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   }
 
   const { pid } = first
+  let closed = false
   const downListeners = new Set<(message: string) => void>()
   const proxy = createUpdateProxy({
     initial: first.initial,
@@ -145,6 +146,12 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
         listener(message)
       }
     },
+  })
+
+  bridge.onEnded(({ code, signal }) => {
+    if (!closed) {
+      proxy.ended(code, signal)
+    }
   })
 
   return {
@@ -174,6 +181,9 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     scanned: (scan, result) => {
       bridge.post({ type: 'scanned', scan, result })
     },
-    close: () => bridge.close(),
+    close: () => {
+      closed = true
+      return bridge.close()
+    },
   }
 }

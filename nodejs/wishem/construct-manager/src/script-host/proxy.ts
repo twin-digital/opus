@@ -29,6 +29,8 @@ export interface UpdateProxy {
   readonly state: 'running' | 'down'
   /** The message of the failure, when `state` is `down`. */
   readonly failure: string | undefined
+  /** Goes down at once, with no call, when the script process ended. Has no effect when the proxy is down. */
+  ended(code: number | null, signal: string | null): void
 }
 
 const seconds = (ms: number): string => {
@@ -75,6 +77,9 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
   })
 
   const goDown = (message: string): string => {
+    if (failure !== undefined) {
+      return failure
+    }
     failure = message
     options.onDown?.(message)
     return message
@@ -133,6 +138,9 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
     },
     get failure() {
       return failure
+    },
+    ended: (code, signal) => {
+      goDown(endText(code, signal))
     },
   }
 }

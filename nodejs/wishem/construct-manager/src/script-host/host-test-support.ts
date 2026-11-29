@@ -54,6 +54,12 @@ export default {
       // Blocks the process.
     }
   },
+  hold: () => {
+    process.stdout.write('HANDLING\\n')
+    for (;;) {
+      // Blocks the process.
+    }
+  },
   quit: () => {
     process.exit(3)
   },

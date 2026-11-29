@@ -380,6 +380,9 @@ export interface HostScan {
   error?: string
 }
 
+/** A scan of the scripts folder. `scan` is the number that `scanned` answers. */
+export type HostScanMessage = HostScan & { scan: number }
+
 export interface ScriptHost {
   readonly pid: number
   /** The proxy: a model subsystem with the ID `update`. Its `apply` makes one synchronous call (D3), and keeps each answer for a replay after a failure (D4). */
@@ -387,8 +390,11 @@ export interface ScriptHost {
   readonly state: 'running' | 'down'
   /** The message of the failure, when `state` is `down`. */
   readonly failure: string | undefined
-  onScan(listener: (scan: HostScan) => void): () => void
+  onScan(listener: (scan: HostScanMessage) => void): () => void
+  /** Runs when a call fails, and at once when the script process ends, with no call. */
   onDown(listener: (message: string) => void): () => void
+  /** Gives the script process the result of the submit of the scan `scan`. */
+  scanned(scan: number, result: ReloadResult | SubmitResult): void
   /** Sends `close`, then `SIGKILL` after 5 seconds, and ends the worker thread. Gives the same promise on each call. */
   close(): Promise<void>
 }
@@ -456,6 +462,8 @@ type HostRequest =
       input: RecordedInput
       state: { store: Model; time?: unknown }
     }
+  /** Starts the script process: the folder to load and the options of the watch. */
+  | { type: 'start'; folder: string; quietMs?: number; warnEvery?: number }
   /** The result of the submit of the scan `scan`. */
   | { type: 'scanned'; scan: number; result: ReloadResult | SubmitResult }
   | { type: 'close' }

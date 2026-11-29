@@ -1,5 +1,5 @@
 // A program of the host tests. It starts a script host for the folder `argv[2]` and prints the script process ID.
-// With the mode `hang` it then calls a handler that does not end, and prints `CALLING` before the call.
+// With the mode `hang` it then calls a handler that does not end, and prints `CALLING` before the call. The handler `hold` prints `HANDLING` when it starts.
 import { startScriptHost } from '../../../dist/script-host/host.js'
 
 const [folder, mode, component, modelJson] = process.argv.slice(2)
@@ -15,7 +15,7 @@ if (mode === 'hang') {
   console.log('CALLING')
   host.update.apply(
     started,
-    { seq: 2, source: 'p', type: 'update/send', payload: { component, name: 'hang' } },
+    { seq: 2, source: 'p', type: 'update/send', payload: { component, name: 'hold' } },
     context,
   )
 }

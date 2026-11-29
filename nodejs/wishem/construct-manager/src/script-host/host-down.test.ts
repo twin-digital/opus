@@ -93,14 +93,27 @@ describe('the down policy of the script host', () => {
     expect(part.fault?.message).toBe(host.failure)
   }, 20_000)
 
-  /** Starts the program, and waits for the line `PID` (and `CALLING` for the mode `hang`). */
+  it('holds the scripts at once when an idle script process is killed, with no call', async () => {
+    const { host, downs } = await open()
+    process.kill(host.pid, 'SIGKILL')
+    const limit = Date.now() + 9000
+    while (downs.length === 0 && Date.now() < limit) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    expect(downs).toHaveLength(1)
+    expect(downs[0]).toContain('SIGKILL')
+    expect(host.state).toBe('down')
+    expect(host.failure).toBe(downs[0])
+  }, 20_000)
+
+  /** Starts the program, and waits for the line `PID` (and `HANDLING` for the mode `hang`). */
   const program = async (mode: 'idle' | 'hang') => {
     const folder = await scripts()
     const child = spawn(process.execPath, [PROGRAM, folder, mode, C1, JSON.stringify(MODEL)], {
       stdio: ['ignore', 'pipe', 'inherit'],
     })
     programs.push(child)
-    const wanted = mode === 'hang' ? 'CALLING' : 'PID'
+    const wanted = mode === 'hang' ? 'HANDLING' : 'PID'
     const pid = await new Promise<number>((resolve, reject) => {
       const timer = setTimeout(() => {
         reject(new Error(`The program printed no ${wanted} line in 9 seconds.`))
@@ -129,8 +142,6 @@ describe('the down policy of the script host', () => {
 
   it('ends a blocked script process when its program ends with SIGKILL during the call', async () => {
     const { child, pid } = await program('hang')
-    // The line CALLING comes before the call, so wait until the call reaches the handler.
-    await new Promise((resolve) => setTimeout(resolve, 700))
     expect(alive(pid)).toBe(true)
     child.kill('SIGKILL')
     const start = Date.now()
