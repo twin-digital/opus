@@ -36,7 +36,7 @@ The milestone W1 delivered fifteen React components for the workbench, one token
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm build --filter "@thrashplay/wishem-*"
+pnpm build --filter "@thrashplay/wishem*"
 ```
 
 Result: the build ends with `Tasks:    19 successful, 19 total`. It took 5 seconds for the writer, with a warm cache. A build with an empty cache takes longer.

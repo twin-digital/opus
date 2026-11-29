@@ -7,7 +7,7 @@ The Wishem workbench application. The package holds the workbench page, the view
 Build the Wishem packages before the first start. The `start` script loads `host-nodejs`, `workbench`, and the generator of `@thrashplay/wishem-renderer-react` from their built files.
 
 ```
-pnpm build --filter "@thrashplay/wishem-*"
+pnpm build --filter "@thrashplay/wishem*"
 pnpm --filter @thrashplay/wishem-workbench-app start
 ```
 

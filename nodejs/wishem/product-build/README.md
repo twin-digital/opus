@@ -122,28 +122,9 @@ The construct process cannot run from source under the permission model. Each te
 
 ## Release steps
 
-A release of a product build is a GitHub prerelease. The lead agent makes it by hand with `gh release create` after the merge. No file in `.github/workflows/` makes it. The steps:
+The sample product build is a file (`sample-product.tar.gz`) of the release `@thrashplay/wishem@<version>`. The script `release-assets` of `@thrashplay/wishem` writes it, and the CI job `release-assets` uploads it. The release steps are in [`workbench-archive/README.md`](../workbench-archive/README.md#release-steps).
 
-1. Check out `main`, and run `pnpm install` and `pnpm build`.
-2. Build the sample product with the page and the Godot pack. Docker must run.
-
-   ```
-   pnpm --filter @thrashplay/wishem-workbench exec wishem build \
-     --product "$PWD/nodejs/wishem/sample-product/model" \
-     --product-scripts "$PWD/nodejs/wishem/sample-product/scripts" \
-     --product-views "$PWD/nodejs/wishem/sample-product/views/react" \
-     --godot-views "$PWD/nodejs/wishem/renderer-godot/godot/views" \
-     --name sample-product --step-ms 500 --out /tmp/w/sample-product
-   ```
-
-3. Extract the archive in an empty folder outside the repository, and run `node run.mjs --port 0`. Make sure that the page opens.
-4. Make the prerelease with the archive as its file:
-
-   ```
-   gh release create wishem-sample-product-v0.1.0 --prerelease --title "Wishem sample product 0.1.0" /tmp/w/sample-product.tar.gz
-   ```
-
-Each archive has the notice "All rights reserved." Wishem has no licence. Each npm package of Wishem stays private, and nothing is published to npm. A CI workflow that makes the release is a plan only (#550).
+Each archive has the notice "All rights reserved." Wishem has no licence. Each npm package of Wishem stays private, and nothing is published to npm.
 
 ## Code
 

@@ -22,21 +22,32 @@ export const readManifest = async (folder: string): Promise<Manifest> =>
 
 const isWorkspaceRange = (range: string) => range.startsWith('workspace:')
 
-/** The packages that the launcher uses at run time: the closure of the workspace dependencies of `root`. */
-export const collectPackages = async (root: string): Promise<ArchivePackage[]> => {
+/** The Wishem packages that the launcher imports. The archive holds their closure. */
+export const LAUNCHER_PACKAGES: readonly string[] = [
+  '@thrashplay/wishem-command',
+  '@thrashplay/wishem-product-build',
+  '@thrashplay/wishem-workbench',
+  '@thrashplay/wishem-workbench-app',
+]
+
+/** The closure of the workspace dependencies of `start`, each of them a dependency of `root`. */
+export const collectPackages = async (root: string, start: readonly string[]): Promise<ArchivePackage[]> => {
   const found = new Map<string, ArchivePackage>()
-  const visit = async (folder: string) => {
-    const manifest = await readManifest(folder)
-    for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
-      if (!isWorkspaceRange(range) || found.has(name)) {
-        continue
+  const add = async (name: string, from: string) => {
+    if (found.has(name)) {
+      return
+    }
+    const folder = realpathSync(join(from, 'node_modules', name))
+    found.set(name, { name, folder, manifest: await readManifest(folder) })
+    for (const [dependency, range] of Object.entries((await readManifest(folder)).dependencies ?? {})) {
+      if (isWorkspaceRange(range)) {
+        await add(dependency, folder)
       }
-      const dependencyFolder = realpathSync(join(folder, 'node_modules', name))
-      found.set(name, { name, folder: dependencyFolder, manifest: await readManifest(dependencyFolder) })
-      await visit(dependencyFolder)
     }
   }
-  await visit(root)
+  for (const name of start) {
+    await add(name, root)
+  }
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 

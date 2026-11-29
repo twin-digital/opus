@@ -49,6 +49,7 @@ The package dependency view is not a C4 diagram. It shows the packages of a prod
 - **Layers.** Each package sits on a card in a layer band. A runtime dependency goes down to a lower layer or row.
 - **Arrows.** Each runtime dependency has one arrow. An arrow crosses no card. Two arrows share no line. An arrow has no label chip. The legend gives the meaning of the arrow.
 - **Test dependencies.** The card of a package shows its test dependencies as text.
+- **Version packages.** A package that depends on the other packages only for a version bump is not in the package view. It has no card and no arrows. The architecture document names it below the table of the packages.
 - **Check.** A check fails when a file of the view is out of date. For Wishem, the command is `node nodejs/wishem/docs/architecture/render.mjs --check`.
 
 ### Entity diagrams

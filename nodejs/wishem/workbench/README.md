@@ -7,7 +7,7 @@ The base workbench of Wishem. It holds the first model, the first script, and a 
 The `wishem` command comes from `@thrashplay/wishem-command`. Build that package before the first start.
 
 ```
-pnpm build --filter "@thrashplay/wishem-*"
+pnpm build --filter "@thrashplay/wishem*"
 pnpm --filter @thrashplay/wishem-workbench start
 ```
 

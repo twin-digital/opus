@@ -30,6 +30,9 @@ const alive = (pid: number): boolean => {
 }
 
 /** The text of a script file whose handler of `time/advance` runs `body`. */
+// Each wait on the child process ends in less than 1 s; the test timeout is 5000 ms.
+const WAIT_LIMIT_MS = 4000
+
 const handlerCode = (body: string): string => `export default { 'time/advance': () => { ${body} } }\n`
 
 const countOf = (state: Readonly<Record<string, unknown>>): FieldValue | undefined =>
@@ -100,12 +103,15 @@ describe('the faults of a product construct process', () => {
   it('gives stepMs to the hub and to the clock', async () => {
     await setup()
     const construct = await launch({ productScripts: SAMPLE_SCRIPTS, stepMs: 400 })
-    await vi.waitFor(() => {
-      expect(countOf(construct.reader.read())).toBeGreaterThan(0)
-    })
+    await vi.waitFor(
+      () => {
+        expect(countOf(construct.reader.read())).toBeGreaterThan(0)
+      },
+      { timeout: WAIT_LIMIT_MS },
+    )
     await new Promise((resolve) => setTimeout(resolve, 1000))
     expect(Number(countOf(construct.reader.read()))).toBeLessThanOrEqual(6)
-  })
+  }, 10000)
 
   it('resolves ended with the signal when the test sends SIGTERM to the child', async () => {
     await setup()

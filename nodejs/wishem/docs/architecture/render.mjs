@@ -688,7 +688,8 @@ const SYSTEM = 'Wishem [Software System]'
 const CONTEXT_TOP = 270
 const CONTEXT_WIDTH = 880
 const EXTERNAL_H = 76
-const GITHUB_Y = 56
+const GITHUB_Y = 48
+const GITHUB_H = 92
 const NPM_Y = 152
 const contextDesigner = el('person', LEFT, CONTEXT_TOP, 'Designer', '[Person]', 'Makes a product with the workbench.', {
   h: 200,
@@ -706,8 +707,8 @@ const contextGithub = el(
   GITHUB_Y,
   'GitHub releases',
   '[External system]',
-  'Holds the workbench archive.',
-  { h: EXTERNAL_H },
+  'Holds the workbench archive and the sample product build.',
+  { h: GITHUB_H },
 )
 const contextNpm = el(
   'external',
@@ -723,14 +724,14 @@ const contextArrow = (y, line) =>
     440,
     CONTEXT_TOP + y,
   ])
-const GITHUB_LANE_Y = GITHUB_Y + EXTERNAL_H / 2
+const GITHUB_LANE_Y = GITHUB_Y + GITHUB_H / 2
 const NPM_LANE_Y = NPM_Y + EXTERNAL_H / 2
 
 const context = {
   name: 'context',
   title: 'System context diagram: Wishem',
   description:
-    'The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. The designer downloads the workbench archive from GitHub releases with npm, and npm gets the third-party packages from the npm registry. Wishem connects to no other external system.',
+    'The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. The designer downloads the workbench archive from GitHub releases with npm (GitHub releases also holds the sample product build), and npm gets the third-party packages from the npm registry. Wishem connects to no other external system.',
   width: CONTEXT_WIDTH,
   height: CONTEXT_TOP + 362 + 100,
   items: [
@@ -1099,6 +1100,7 @@ const GODOT_LINK_LANE_X = LY.gl.x
 const COMMAND_BUILD_X = 770
 const COMMAND_EXPORT_X = 714
 const ARCHIVE_LANE_X = 830
+const WRITER_LANE_X = 798
 const LEGEND_Y = cEndUser.y + cEndUser.h + 62
 
 const CHIP_CLEAR = 0
@@ -1168,7 +1170,7 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has twenty-seven containers. The designer starts the five processes and the Godot runner, edits the model folder, the product model folder, the product scripts folder, and the workbench scripts folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads the product scripts folder. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, and the designer installs the workbench archive with npm.',
+    'Wishem has twenty-seven containers. The designer starts the five processes and the Godot runner, edits the model folder, the product model folder, the product scripts folder, and the workbench scripts folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads the product scripts folder. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm.',
   width: 920,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1468,6 +1470,17 @@ const containers = {
     ),
     // The archive writer and the workbench archive
     stacked('quiet', cWriter, cArchive, 100, 'Writes [file system]'),
+    rel(
+      'quiet',
+      [
+        right(cWriter, cWriter.y + 30),
+        [WRITER_LANE_X, cWriter.y + 30],
+        [WRITER_LANE_X, cCommand.y + 46],
+        right(cCommand, cCommand.y + 46),
+      ],
+      'Starts\n[child process]',
+      [WRITER_LANE_X, cBuildGodot.y + 20],
+    ),
     rel(
       'quiet',
       [right(cDesigner, 66), [ARCHIVE_LANE_X, 66], [ARCHIVE_LANE_X, cArchive.y + 64], right(cArchive, cArchive.y + 64)],
@@ -2191,11 +2204,14 @@ const packageLayers = [
   },
   { name: 'Commands', packages: ['command', 'product-build'] },
   { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
-  { name: 'Checks and releases', packages: ['browser-server', 'docs-check', 'workbench-archive'] },
+  { name: 'Checks and releases', packages: ['browser-server', 'docs-check'] },
 ]
 
 const PACKAGE_PREFIX = '@thrashplay/wishem-'
 const CHECK_PACKAGE = 'docs-check'
+/** The package of the folder `VERSION_FOLDER` is for the version only, so the view leaves it out. */
+const VERSION_PACKAGE = '@thrashplay/wishem'
+const VERSION_FOLDER = 'workbench-archive'
 const TABLE_HEADING = '## Package dependency view: Wishem'
 
 /** Reads each package of the folder: its folder name, its name field, and its Wishem dependencies. */
@@ -2264,9 +2280,18 @@ const rankLayer = (names, byName) => {
   return rank
 }
 
+/** True for the package of the folder `VERSION_FOLDER` with the name `VERSION_PACKAGE`. */
+const isVersionPackage = (pkg) => pkg.folder === VERSION_FOLDER && pkg.name === VERSION_PACKAGE
+
 /** Finds each disagreement between the packages, the layers, and the table of the packages. */
-const checkPackages = (packages) => {
+const checkPackages = (allPackages) => {
   const problems = []
+  for (const pkg of allPackages) {
+    if (pkg.name !== `${PACKAGE_PREFIX}${pkg.folder}` && !isVersionPackage(pkg)) {
+      problems.push(`render: the folder ${pkg.folder} holds the package ${String(pkg.name)}`)
+    }
+  }
+  const packages = allPackages.filter((pkg) => !isVersionPackage(pkg))
   const known = new Set(packages.map((pkg) => pkg.folder))
   const layerOf = new Map()
   const doubled = new Set()
@@ -2284,9 +2309,6 @@ const checkPackages = (packages) => {
   const rows = readTableRows()
   const checker = packages.find((pkg) => pkg.folder === CHECK_PACKAGE)
   for (const pkg of packages) {
-    if (pkg.name !== `${PACKAGE_PREFIX}${pkg.folder}`) {
-      problems.push(`render: the folder ${pkg.folder} holds the package ${String(pkg.name)}`)
-    }
     if (doubled.has(pkg.folder)) {
       problems.push(`render: the package ${pkg.folder} is in two layers`)
     } else if (!layerOf.has(pkg.folder)) {
@@ -2707,8 +2729,9 @@ const packagesDiagram = (packages, layerOf) => {
   }
 }
 
-const packages = readPackages()
-const { problems, layerOf } = checkPackages(packages)
+const allPackages = readPackages()
+const packages = allPackages.filter((pkg) => !isVersionPackage(pkg))
+const { problems, layerOf } = checkPackages(allPackages)
 if (problems.length > 0) {
   for (const problem of problems) {
     console.error(problem)
