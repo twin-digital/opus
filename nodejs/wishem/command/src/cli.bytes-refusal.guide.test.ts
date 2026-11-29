@@ -55,7 +55,7 @@ describe('the test guide: the command refuses, repairs, and ignores asset files'
     expect(refusedLines).toContain(
       `wishem: problem in ${assetFile}: Asset ${ASSET} has the value "${ABC_HASH}" for the field "bytes" of "Image", which is bytes of the media type "application/octet-stream", and the field accepts only "image/*"`,
     )
-    expect(refusedLines.some((text) => text.endsWith('the last correct model stays'))).toBe(true)
+    expect(refusedLines).toContain('wishem: product: the last correct model stays')
     expect(readFileSync(assetFile, 'utf8')).toBe('abc')
     const refused = await welcome(address)
     expect(hashOf(refused.state.product)).toContain(H1)

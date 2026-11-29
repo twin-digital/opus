@@ -372,7 +372,7 @@ describe('the storage subsystem watches the asset files', () => {
       const problem = lines.find((line) => line.startsWith(`wishem: problem in ${PATH1}: `))
       expect(problem).toContain('application/octet-stream')
       expect(problem).toContain('image/*')
-      expect(lines).toContain('wishem: store: the last correct model stays')
+      expect(lines).toContain('wishem: the last correct model stays')
       expect(store().assets[0].components[0].fields).toEqual({ [FLD_BYTES]: RING_HASH })
       expect(await text(PATH1)).toBe('text')
 

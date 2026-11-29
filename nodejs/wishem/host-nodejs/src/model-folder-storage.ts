@@ -667,7 +667,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
             }),
           )
         })
-        log(`wishem: ${storeId}: the last correct model stays`)
+        log('wishem: the last correct model stays')
       }
       return outcome.ok
     }
