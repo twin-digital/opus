@@ -79,6 +79,9 @@ const alive = (pid: number): boolean => {
 
 const portOf = (linkUrl: string) => Number(new URL(linkUrl).port)
 
+// The slowest message arrives in 160 ms; the test timeout is 5000 ms.
+const MESSAGE_LIMIT_MS = 4000
+
 const PROCESS_FILE = fileURLToPath(new URL('../dist/product-construct-process.js', import.meta.url))
 
 describe('the messages of the product construct process', () => {
@@ -101,8 +104,27 @@ describe('the messages of the product construct process', () => {
       })
     })
     const seen = (type: string) =>
-      vi.waitFor(() => {
-        expect(messages.map((message) => message.t)).toContain(type)
+      new Promise<void>((resolve, reject) => {
+        if (messages.some((message) => message.t === type)) {
+          resolve()
+          return
+        }
+        const timer = setTimeout(() => {
+          child.off('message', onMessage)
+          reject(
+            new Error(
+              `No message of the type ${type} in ${String(MESSAGE_LIMIT_MS)} ms. Seen: ${JSON.stringify(messages)}`,
+            ),
+          )
+        }, MESSAGE_LIMIT_MS)
+        const onMessage = (message: { t: string }) => {
+          if (message.t === type) {
+            clearTimeout(timer)
+            child.off('message', onMessage)
+            resolve()
+          }
+        }
+        child.on('message', onMessage)
       })
     return { child, messages, exit, seen }
   }
