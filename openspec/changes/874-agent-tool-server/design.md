@@ -77,19 +77,20 @@ Each decision here is a decision of the planner, not of the owner. None is **Agr
 The tool server listens on `127.0.0.1` only, on a port that the system selects (port 0), at the path `/mcp`. It is a separate HTTP server, not a path of the Vite development server.
 
 - Alternative: a path of the page server (port 5173). Rejected: the page server serves the page to a web browser, and it passes paths to the hub. A separate server has no route from the page, and its own rules for `Origin`.
+- `ToolServer.close()` calls `handler.close()` of `createMcpHandler` (it ends the open event streams) and `server.closeAllConnections()`, and then `server.close()`. Thus a close does not wait for a client that keeps a connection open.
 - Alternative: a fixed default port with an option. Rejected: the agent subsystem of #876 gets the address in the process, so no person types it, and two workbenches on one computer do not conflict. No port of the table in `docs/autonomous-flow.md` changes. `WorkbenchOptions.toolPort` selects a port for a test only.
 
 ### D2. Who can connect: a token for each wish session, the loopback `Host`, and no `Origin`
 
 The tool server applies these checks before the MCP handler, in this order:
 
-1. The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>` (`hostHeaderValidation` of `@modelcontextprotocol/node`). Else `403`. This stops DNS rebinding.
+1. The host name of the `Host` header must be `127.0.0.1` or `localhost` (`hostHeaderValidation(["127.0.0.1", "localhost"])` of `@modelcontextprotocol/node`, which does not compare the port). Else `403`. This stops DNS rebinding.
 2. A request with an `Origin` header gets `403`. The agent is a command, not a web page, so no client of the tool server sends `Origin`. The specification allows a server to treat an `Origin` as not valid.
 3. The `Authorization` header must be `Bearer <token>`, and the token must be the token of an open wish session. Else `401` with `WWW-Authenticate: Bearer`. The check compares the SHA-256 digests with `timingSafeEqual`.
 
 A token is 32 random bytes of `randomBytes`, as base64url text. The workbench gives it only to the caller of `openSession`, in the process. The tool server prints no token and writes it to no file. The token is valid while the session is open. A refused request reaches no tool, so it sends no input.
 
-These checks stop a web page of a different site (it cannot send the token, and its `Origin` is refused), a page that uses DNS rebinding (its `Host` is refused), a program on a different computer (the server listens only on `127.0.0.1`), and a program of a different user of the same computer that does not know the token. They do not stop a program of the same user that can read the memory of the workbench process. That program can also edit the model folder, so the tool server gives it nothing new.
+These checks stop a web page of a different site (it cannot send the token, and its `Origin` is refused), a page that uses DNS rebinding (its `Host` is refused), a program on a different computer (the server listens only on `127.0.0.1`), and a local program that does not know the token. The token protects only the tool server. The link server of the workbench (`ws://127.0.0.1:4747/link` and `/link` of the page server) accepts each local client, with no `Origin` and no token, and a client of the link can send each store input. Thus the link stays the weaker way in, and a local program can change the model through the link with no token. The token also does not stop a program of the same user that can read the memory of the workbench process or the model folder. An issue for a token on the link is recorded in "Follow-up".
 
 - Alternative: no token, because the server is local. Rejected: each local program and each web page with DNS rebinding could change the project. The specification says that a server SHOULD authenticate each connection.
 - Alternative: one token for the workbench. Rejected: the token then does not give the wish, and a token of an ended wish stays valid.
@@ -97,7 +98,7 @@ These checks stop a web page of a different site (it cannot send the token, and 
 
 ### D3. The source of a change is the wish: one input port for each wish session
 
-`openSession(wish)` attaches one input port with the ID `wish` to the hub of the workbench. A wish ID has the form `wish-<UUID in lowercase>`, which is a correct ID of a subsystem. Each change of the session goes through that port, so `RecordedInput.source` is the wish ID. `closeSession` closes the port. Thus the undo of #876 selects the inputs of a wish by their source, and the provenance (#711) reads the source from the record.
+`openSession(wish)` attaches one input port with the ID `wish` to the hub of the workbench. A wish ID has the form `wish-<UUID in lowercase>`, which is a correct ID of a subsystem. Each change of the session goes through that port, so `RecordedInput.source` is the wish ID. `WishSession.close()` closes the port. Thus the undo of #876 selects the inputs of a wish by their source, and the provenance (#711) reads the source from the record.
 
 - Alternative: one port `agent`, and the wish ID in each payload. Rejected: each store input must then take and keep a key that is not a part of the model, and the record gives `agent` as the source, not the wish (**Agreed**: "Its source is the wish").
 - Alternative: a new field of `RecordedInput` for the wish. Rejected: a change of the hub, the link, and the record for a value that the source already gives.
@@ -128,7 +129,16 @@ The add tools make each ID with `randomUUID()` and the prefix of its kind (`ct_`
 
 ### D8. The storage subsystem writes the definition files (#577)
 
-When the definitions of the store differ from the definitions that were last read from or written to the folder, the write job of the storage subsystem writes the definition files first, and then `state.json`.
+When the definitions of the store differ from the definitions that were last read from or written to the folder, the write job of the storage subsystem writes the files in an order that keeps the model folder correct after each write. A model folder is correct when `validateModel` accepts the model that it holds. The order is:
+
+1. Write each added definition, and each changed definition that removes no field.
+2. Write `state.json`, when the entities differ.
+3. Write each changed definition that removes a field, and remove the file of each removed definition.
+
+Thus an addition (a new component type, a new field, a new component) writes the definition files first, and then `state.json`. A removal (a removed field with its values, a removed component type with its components) writes `state.json` first, and then the definition files. A change that adds and removes uses the order of the removal for the removed parts and the order of the addition for the added parts. After step 1 the folder holds the old entities and definitions that are a superset of the old definitions. After step 2 the folder holds the new entities and definitions that are a superset of the new definitions. Each folder is correct, so a stop or a crash between two writes leaves a folder that starts, and a read of the watch between two writes gives no problem line.
+
+- The write job knows the folders of its own steps. A read that equals the old folder, a folder of an intermediate step, or the new folder of the job in progress sends no input. The file watch is not held.
+- A `replace-model` that changes the type of a field has no order that keeps each folder correct (see Open Questions). No tool of this change sends it.
 
 - A definition that has a file keeps its file name (the storage subsystem keeps the map from ID to file name of its last read, from `definitionFiles` of `readModelFolder`). A new definition gets `definitions/<ID>.json`. A removed definition loses its file. Each write uses a temporary file and a rename, as the write of `state.json` does. The storage subsystem makes the `definitions` folder when it does not exist.
 - The comparison of two lists of definitions uses the IDs, with no order. `readModelFolder` gives the definitions in the order of the file names, and a new file `<ID>.json` sorts at a random position. With a comparison in order, the read after each write would replace the order of the store, as an input with the source `files`. A read that gives the same definitions in a different order keeps the order of the store and sends no input. After a new start, the order is the order of the file names. No part of Wishem gives a meaning to the order of the definitions (the order of the entities and of the components is the model order of #841; the definitions have no such rule). Task 2 checks this with a search of the uses of `definitions` in `nodejs/wishem/*/src`.
@@ -136,7 +146,7 @@ When the definitions of the store differ from the definitions that were last rea
 - A rewind writes the definitions of the store, as it writes `state.json`. A rewind to a sequence number before a hand edit of a definition file writes the old definition to that file.
 - The keeper of the view types (`keepViewTypesCurrent` in `workbench-app/scripts/start.ts`) keeps the definitions of the store as its source (#577, last item). Reason: after this change the storage subsystem writes each change of the definitions, so the store and the folder differ only while a write is pending or after a failed write, and the store holds the definitions that the views get.
 
-- Alternative: names that keep the order of the store (for example a number before the ID). Rejected: a person who renames a file then changes the order, and the existing names (`app-bar.json`) do not have that form.
+- Alternative: names that keep the order of the store (for example a number before the ID). Rejected: a person who renames a file then changes the order, and a person can name a file freely (the rule "The name of a definition file has no meaning"), so a name that holds a number is not kept.
 - Alternative: `add-component-type` puts the new definition at the position of its file name. Rejected: the store then needs the file names, which are not a part of the model.
 
 ### D9. The read tools read the joined state and the files of the folders
@@ -174,7 +184,7 @@ The file is `prompt/system.md` of `@thrashplay/wishem-agent`. The package export
 
 ### D14. The type check of the code examples
 
-`src/guide-examples.test.ts` of `agent` reads each topic file, and takes each fenced block with the language `ts`, `tsx`, or `json`. It gives each `ts` and `tsx` block to the TypeScript compiler API as one module (`<topic>.<line>.ts` or `.tsx`) in memory, with the compiler options of the tsconfig of the package (`customConditions: ["source"]`, `jsx: react-jsx`, `strict`, `noEmit`). It reports each diagnostic with the file, the line of the block in the topic, and the text. It parses each `json` block with `JSON.parse`. The examples import only `@thrashplay/wishem-scripts` (`Script`) and `@thrashplay/wishem-renderer-react` (`ViewTools`), which are dev dependencies of `agent`. An example declares the type of its props in the block. A test with a fixture topic that has a type error checks that the check can fail. The test runs in `pnpm test` of `agent`, so the CI job of the pull request runs it.
+`src/guide-examples.test.ts` of `agent` reads each topic file, and takes each fenced block with the language `ts`, `tsx`, or `json`. It gives each `ts` and `tsx` block to the TypeScript compiler API as one module (`<topic>.<line>.ts` or `.tsx`) in memory, with the compiler options of the tsconfig of the package (`customConditions: ["source"]`, `jsx: react-jsx`, `strict`, `noEmit`). It reports each diagnostic with the file, the line of the block in the topic, and the text. It parses each `json` block with `JSON.parse`. The examples import only `@thrashplay/wishem-scripts` (`Script`) and `@thrashplay/wishem-renderer-react` (`ViewTools`), which are dev dependencies of `agent`. An example for a different renderer (PixiJS, Godot) uses the block language `text`, which the check does not take. An example declares the type of its props in the block. A test with a fixture topic that has a type error checks that the check can fail. The test runs in `pnpm test` of `agent`, so the CI job of the pull request runs it.
 
 - Alternative: `tsc` on files that a script writes. Rejected: a script must then write files and clean them, and the line of the block is lost.
 - Alternative: a marker that skips an example. Rejected: the issue asks for each code example.
@@ -193,11 +203,17 @@ The plan uses `@modelcontextprotocol/server` `^2.4.0`, `@modelcontextprotocol/no
 
 ### D17. The dev script `call-tools.ts` of the test guide
 
-`workbench-app/scripts/call-tools.ts` takes the options of `start.ts` and `--calls <file>`. It starts the workbench in its own process with `startWorkbench`, opens one wish session with a new wish ID, connects a `Client` of `@modelcontextprotocol/client` with `StreamableHTTPClientTransport` and the header `Authorization: Bearer <token>`, sends each call, and prints `wishem: call <n> <tool>: ok <JSON>` or `wishem: call <n> <tool>: error: <text>`. Then it prints `wishem: the calls are done`, and keeps the workbench until `SIGINT` or `SIGTERM`. Thus the test guide sends tools calls through the real transport and the token, with no agent. The script is not a part of the workbench archive.
+`workbench-app/scripts/call-tools.ts` takes the options of `start.ts` and `--calls <file>`. It starts the workbench in its own process with `startWorkbench`, opens one wish session with a new wish ID, connects a `Client` of `@modelcontextprotocol/client` with `StreamableHTTPClientTransport` and the header `Authorization: Bearer <token>`, sends each call, and prints `wishem: call <n> <tool>: ok <JSON>` or `wishem: call <n> <tool>: error: <text>`. Then it prints `wishem: the calls are done`, and keeps the workbench until `SIGINT` or `SIGTERM`. Thus the test guide sends tool calls through the real transport and the token, with no agent. The script is not a part of the workbench archive.
+
+A string in the `arguments` of a call can refer to the result of an earlier call. The reference has the form `$<n>.<path>`: `<n>` is the number of the call (the first call is 1), and `<path>` is a list of names that are separated by dots. Each name selects a key of the `structuredContent` of that result, or an index when the value is a list. Examples: `"$5.componentType"` is the ID of the component type that call 5 made, and `"$5.fields.0"` is the ID of its first field. The rules:
+
+- The script resolves a reference when it sends the call, after each earlier call ended. A reference works as a string value and as the key of an object (a key of `fields` is a field ID).
+- The whole string is the reference. A string that holds `$` in a different form is not a reference. A string that starts with `$$` is the same string with one `$` removed.
+- A reference to a call that did not run (a number that is not before the current call), to a call that gave an error result, or to a name that the result does not have is an error. The script prints `wishem: call <n> <tool>: error: The reference "<reference>" does not resolve: call <m> has no result.` or `... call <m> has no field "<name>".`, sends no call for that line, and continues with the next call.
 
 ### D18. A closed session sends no more inputs
 
-`closeSession` removes the token and closes the port. A call that did not submit its input gets `The wish session is closed.` The port refuses a submit after its close with `not-permitted`, so a call after the close can never send an input. The test option `holdBeforeSubmit?: (tool: string) => Promise<void>` of the tool server holds a call before its submit. It is the hold point of the test of a close during a call. Only a test sets it.
+`WishSession.close()` removes the token and closes the port. A call that did not submit its input gets `The wish session is closed.` The port refuses a submit after its close with `not-permitted`, so a call after the close can never send an input. The test option `holdBeforeSubmit?: (tool: string) => Promise<void>` of the tool server holds a call before its submit. It is the hold point of the test of a close during a call. Only a test sets it.
 
 ### D19. A removal names the sidecars that it affects
 
@@ -666,6 +682,7 @@ This change adds no user interface. The page does not change. The product panel 
 | `@thrashplay/wishem-workbench-app`     | Private              | Minor | `startWorkbench` serves the tool server; the dev script `call-tools.ts`                      |
 | `@thrashplay/wishem-workbench-archive` | Private              | Patch | The archive holds `guide/` and `prompt/` of `agent`                                          |
 | `@thrashplay/wishem-docs-check`        | Private              | Patch | `agent` in its `devDependencies`, so the check of the architecture document covers it        |
+| `@thrashplay/wishem-command`           | Private              | Patch | `wishem start` runs the storage subsystem, which now writes the definition files             |
 
 No package is published. No breaking change: each new input and each new option is an addition. The removed requirement "The storage subsystem writes no definition file" changes a behavior of `host-nodejs` that no package depends on.
 
@@ -678,6 +695,7 @@ The changesets (one for each distinct change, `~/.claude/rules/changesets.md`):
 - `workbench-app`: the `start` script serves the tool server; the dev script `call-tools.ts` (two changesets).
 - `workbench-archive`: the archive holds the guide and the system prompt (one changeset).
 - `docs-check`: the check covers the package `agent` (one changeset).
+- `command`: a consumer bump (patch) for the change of the behavior of the storage subsystem in `wishem start` (one changeset).
 
 ## Issues of the same files
 
@@ -691,12 +709,12 @@ No open issue of the type `Bug` with the label `app:wishem` exists (checked on 2
 
 ## The test guide
 
-Each expected result is the result after the change, because the tool server, the new inputs, and the write of the definition files do not exist on `main`. The text of the problem of the store in step 4 comes from `validateModel` of `main`, read in the code and not in a run. The line of the hold in step 8 comes from `model-folder-storage.ts` of `main`, read in the code.
+Each expected result is the result after the change, because the tool server, the new inputs, and the write of the definition files do not exist on `main`. The text of the problem of the store in step 2 comes from `validateModel` of `main`, read in the code and not in a run. The line of the hold in step 8 comes from `model-folder-storage.ts` of `main`, read in the code.
 
 Prepare: copy `nodejs/wishem/sample-product/model`, `views/react`, and `scripts` to a new folder, for example `/tmp/try/`.
 
 1. Run `pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts --product /tmp/try/model --product-views /tmp/try/views/react --product-scripts /tmp/try/scripts --calls tests/fixtures/guide-calls.json`. Expected: the line `wishem: tool server at http://127.0.0.1:<port>/mcp` before `wishem: workbench at …`, then one line for each call, then `wishem: the calls are done`. No line holds a token.
-2. The calls of `guide-calls.json`, in order: `guide`; `guide` with `script-api`; `query` for `product`; `readScript` `Color`; `addComponentType` `Flicker` with `rate` (`number`); `addEntity` with a `Flicker` component and `rate` 2; `addField` `alpha` (`number`) to `Color`; `setField` of the count with `"ten"`; `setEnabled` of the `Counter` component with `false`; `readScript` `../secret`; `guide` `physics`. Expected: calls 1 to 7 and 9 are `ok`; call 8 is `error: The store refused the change.` with the problem of `validateModel`; call 10 is an error that names the form of a name; call 11 is `error: No guide topic has the name "physics". The topics are: model-contract, renderers, script-api, sidecars, view-api, workbench-and-product.`
+2. The calls of `guide-calls.json`, in order: `guide`; `guide` with `script-api`; `query` for `product`; `readScript` `Color`; `addComponentType` `Flicker` with `rate` (`number`); `addEntity` with a `Flicker` component and `rate` 2 (the arguments name the IDs that call 5 made, with the references `"$5.componentType"` for the type and `"$5.fields.0"` for the key of the field, D17); `addField` `alpha` (`number`) to `Color`; `setField` of the count with `"ten"`; `setEnabled` of the `Counter` component with `false`; `readScript` `../secret`; `guide` `physics`. Expected: calls 1 to 7 and 9 are `ok`; call 8 is `error: The store refused the change.` with the problem of `validateModel`; call 10 is an error that names the form of a name; call 11 is `error: No guide topic has the name "physics". The topics are: model-contract, renderers, script-api, sidecars, view-api, workbench-and-product.`
 3. Open the address of the page. Expected: the product panel shows the entity with `Flicker`, and the `Counter` component with its `Enabled` checkbox clear. The stage shows the color that the script `Color` sets, and no count, because the `Counter` component is disabled.
 4. Look at `/tmp/try/model/definitions/`. Expected: a new file `ct_<UUID>.json` for `Flicker`; the file of `Color` holds the fields `color` and `alpha`. `state.json` holds the new entity. The terminal shows no line that names `definitions` and `state.json`.
 5. In a second terminal, send `curl -s -o /dev/null -w '%{http_code}\n' -X POST <address> -H 'Content-Type: application/json' -d '{}'`. Expected: `401`.
@@ -704,7 +722,7 @@ Prepare: copy `nodejs/wishem/sample-product/model`, `views/react`, and `scripts`
 7. Stop with Ctrl+C. Expected: exit code 0, and `curl` to the address of the tool server gives a refused connection. Start the `start` script with `--product /tmp/try/model`. Expected: the model holds `Flicker` and `alpha`, and the start has no problem.
 8. Make `/tmp/try/model/definitions` read-only (`chmod a-w`), run `call-tools.ts` with a calls file that holds one `addField`. Expected: a line that names the definition file and the reason, and the line `wishem: product: the definitions of the store differ from the files in definitions, so state.json is not written`. Make the folder writable again.
 
-The automated test of the guide is `workbench-app/src/call-tools.guide.test.ts` (Task 7). It runs steps 1, 2, 4, 5, and 7 with a real child process of `call-tools.ts`, ports 0 for the page, the hub, and the tool server, and a folder of `mkdtemp`. Its margins: the test timeout is 90 seconds; the wait for `wishem: the calls are done` has a limit of 45 seconds (a start and eleven calls take about 6 seconds on the development computer, so the limit is more than 3 times the expected time); the wait for the exit after `SIGTERM` has a limit of 15 seconds (about 1 second expected); each wait is below the test timeout. The test starts the child in its own process group, and `afterEach` kills the group with `SIGKILL` when it still runs, and removes the folder, on a pass and on a failure. The test waits for printed lines, not for a delay or a poll. The test sends no signal during the start, so it needs no hold point; the existing `WISHEM_TEST_HOLD_START=1` stays the hold point of each test of a signal during the start. The rewind tests of Task 1 and Task 2 use restored values that differ from the current values (a field `color` with `#1d4ed8` before and no value after, a label `Color` before and `Tint` after).
+The automated test of the guide is `workbench-app/src/call-tools.guide.test.ts` (Task 7). It runs steps 1, 2, 4, 5, and 7 with a real child process of `call-tools.ts`, ports 0 for the page, the hub, and the tool server, and a folder of `mkdtemp`. Its margins: the test timeout is 90 seconds; the wait for `wishem: the calls are done` has a limit of 45 seconds (a start and eleven calls take an estimated 6 seconds on the development computer; the start also runs the check of the product scripts of #843 and the Vite server; Task 7.3 measures the time of the run and sets each limit to at least 3 times the measured time); the wait for the exit after `SIGTERM` has a limit of 15 seconds (about 1 second expected); each wait is below the test timeout. The test starts the child in its own process group, and `afterEach` kills the group with `SIGKILL` when it still runs, and removes the folder, on a pass and on a failure. The test waits for printed lines, not for a delay or a poll. The test sends no signal during the start, so it needs no hold point; the existing `WISHEM_TEST_HOLD_START=1` stays the hold point of each test of a signal during the start. The rewind tests of Task 1 and Task 2 use restored values that differ from the current values (a field `color` with `#1d4ed8` before and no value after, a label `Color` before and `Tint` after).
 
 ## Risks / Trade-offs
 
@@ -713,6 +731,7 @@ The automated test of the guide is `workbench-app/src/call-tools.guide.test.ts` 
 - [An add call is not idempotent] → The result gives the new IDs, and the system prompt tells the agent to read `query` before a retry.
 - [`@modelcontextprotocol/node` brings `hono` and `@hono/node-server`] → Two more third-party packages in the workbench archive and its notices. The alternative is a hand-written conversion of a Node.js request to a web `Request`, which is code that the SDK already tests.
 - [The token is in the memory of the workbench process and of the agent process] → A program of the same user can read it. That program can also edit the model folder (D2).
+- [The link server accepts each local client with no token] → The token protects only the tool server (D2). The follow-up issue adds a token to the link.
 - [The revision of the MCP client of the Claude command is not known] → The handler serves both eras (D16). #876 verifies the command.
 - [#843 changes before it merges] → "What this change takes from #843" lists each interface. Task 4 stops when #843 is not on the branch.
 
@@ -722,15 +741,18 @@ No data migration. A model folder of `main` works as before: the storage subsyst
 
 ## Blueprint changes
 
-- `docs/glossary.md`: the terms **Wish** (**Agreed**, #870: a request of the designer that the agent makes into changes), **Wish session** (the connection of one wish to the tool server, with its token and its input port), **Tool server** (the MCP server of the workbench, through which the agent reads and changes the project), and **Guide topic** (one Markdown file of the guide).
+- `docs/glossary.md`: the terms **Wish** (a request of the designer that the agent makes into changes; #870 uses the word, but it has no **Agreed** text that defines it), **Tool (of the agent)** (one operation of the tool server; it is not a tool of a view (`ViewTools`) and not a panel tool of `workbench-app` (`src/tools/`), and the entry of the glossary names these other uses), **Wish session** (the connection of one wish to the tool server, with its token and its input port), **Tool server** (the MCP server of the workbench, through which the agent reads and changes the project), and **Guide topic** (one Markdown file of the guide).
 - `docs/architecture/README.md`: see Task 3 and Task 7.
 - The README of `core`, `host-nodejs`, `agent`, `workbench-app`, and `workbench-archive`, and `nodejs/wishem/CLAUDE.md` (the list of packages).
 
 ## Open Questions
 
-None. No decision of this plan changes an **Agreed** item of #870.
+- A `replace-model` that changes the type of a field and the values of that field in one input has no write order that keeps each folder correct (D8). No tool of this change sends it, because no tool changes the type of a field. The owner decides: accept the window between the two writes for this input, or hold the file watch for it. Until then, the window is accepted.
+
+No decision of this plan changes an **Agreed** item of #870.
 
 ## Follow-up
 
 - A comment on #713: the inputs `add-component` and `remove-component` exist; #713 needs only the controls of the product panel.
-- #876: verify the MCP revision of the Claude command, and that `claude -p` sends the header `Authorization` of an HTTP server of `--mcp-config`.
+- #876: verify the MCP revision of the Claude command, and that `claude -p` sends the header `Authorization` of an HTTP server of `--mcp-config`. #876 must not give the token on the command line of `claude -p`, because other users of the computer can read the arguments of a process in `/proc`. #876 must also verify that the client sends no `Origin` header.
+- A new issue (`app:wishem`, type `Task`): a token on the link server, so that the link is not weaker than the tool server. The finisher creates it.

@@ -4,7 +4,7 @@
 
 ### Requirement: A change of the definitions is written to the definitions folder
 
-When the hub applies an input after which the definitions of the store differ from the definitions that were last read from or written to the `definitions` folder, the storage subsystem SHALL write the files of the changed and the added definitions, SHALL remove the file of each removed definition, and then SHALL write `state.json` when the entities differ. A rewind SHALL be such an input. The storage subsystem SHALL make the `definitions` folder when it does not exist.
+When the hub applies an input after which the definitions of the store differ from the definitions that were last read from or written to the `definitions` folder, the storage subsystem SHALL write the changed and the added definitions, SHALL remove the file of each removed definition, and SHALL write `state.json` when the entities differ. A rewind SHALL be such an input. The storage subsystem SHALL make the `definitions` folder when it does not exist.
 
 #### Scenario: A new component type and an entity that uses it
 
@@ -30,6 +30,30 @@ When the hub applies an input after which the definitions of the store differ fr
 
 - **WHEN** an input changed the label of the component type in `definitions/color.json` from `Color` to `Tint` and the file was written, and then an input subsystem sends `hub/rewind` with the sequence number before that input
 - **THEN** `definitions/color.json` holds the label `Color` again
+
+### Requirement: The storage subsystem writes in an order that keeps the model folder correct
+
+The storage subsystem SHALL write the files of a job in this order: the files of the added definitions and of the changed definitions that remove no field; then `state.json` when the entities differ; then the files of the changed definitions that remove a field, and the removal of the file of each removed definition. The model folder SHALL give a correct model after each write. A read of the model folder between two writes of the same job SHALL send no input and SHALL cause no problem line.
+
+#### Scenario: A field that is removed with its values
+
+- **WHEN** an input subsystem sends `store/remove-field` for a field that has a value, and a read of the model folder happens after the first write of the job
+- **THEN** `state.json` is written before `definitions/color.json`, the read gives a correct model, the record holds no `replace-model` input with the source `files`, and the terminal shows no problem line
+
+#### Scenario: A component type that is removed with its components
+
+- **WHEN** an input subsystem sends `store/replace-model` that removes a component type and the components of that type, and a read of the model folder happens after the first write of the job
+- **THEN** `state.json` is written before the file of the component type is removed, the read gives a correct model, the record holds no `replace-model` input with the source `files`, and the terminal shows no problem line
+
+#### Scenario: A change that adds and removes
+
+- **WHEN** an input subsystem sends `store/replace-model` that adds the component type `Flicker` with an entity, and removes the field `color` of `Color` with its values
+- **THEN** the file of `Flicker` is written first, `state.json` second, and `definitions/color.json` last, and each folder between two writes gives a correct model
+
+#### Scenario: A stop between two writes
+
+- **WHEN** the storage subsystem has written the first file of a job of a removal, and the process stops before the next write
+- **THEN** a new start of the construct from the model folder does not fail
 
 ### Requirement: The names and the form of the definition files that the storage subsystem writes
 
@@ -145,7 +169,7 @@ When a write of `state.json` or of a definition file fails, or a removal of a de
 
 ### Requirement: The model folder that the process writes always starts
 
-While the definitions of the store differ from the definitions that were last read from or written to the `definitions` folder, the storage subsystem SHALL NOT write `state.json`. Thus each model folder that the process writes gives a correct model, and a new start from it does not fail. The storage subsystem SHALL write the definition files before `state.json`, so that this difference occurs only when a write of a definition file fails.
+While the definitions of the store differ from the definitions that were last read from or written to the `definitions` folder, the storage subsystem SHALL NOT write `state.json`. Thus each model folder that the process writes gives a correct model, and a new start from it does not fail. This difference occurs only when a write of a definition file fails.
 
 #### Scenario: A new component type and an entity that uses it
 

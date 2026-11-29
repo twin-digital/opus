@@ -39,3 +39,17 @@ The package of the workbench page SHALL have the dev script `scripts/call-tools.
 
 - **WHEN** the file is not valid JSON, or is not a list of objects with `tool` and `arguments`
 - **THEN** the command prints a line that names the file, starts no workbench, and stops with exit code 1
+
+### Requirement: A call of call-tools can refer to the result of an earlier call
+
+A string in the `arguments` of a call SHALL be able to refer to a field of the result of an earlier call with the form `$<n>.<path>`, where `<n>` is the number of the call. A reference that does not resolve SHALL give an error line that names the call and the field. The script SHALL send no call for that line and SHALL continue with the next call.
+
+#### Scenario: A reference to the result of an earlier call
+
+- **WHEN** call 5 is `addComponentType` and its result has the key `componentType`, and call 6 is `addEntity` with the component `type` `"$5.componentType"`
+- **THEN** call 6 gets the ID that call 5 made, and its line is `ok`
+
+#### Scenario: A reference that does not resolve
+
+- **WHEN** a call has the argument `"$5.missing"` and the result of call 5 has no key `missing`, or has the argument `"$9.id"` and call 9 did not run
+- **THEN** the line of that call is an error that names the call number and the field (`call 5 has no field "missing"`, `call 9 has no result`), the script sends no call for it, and the next calls are sent

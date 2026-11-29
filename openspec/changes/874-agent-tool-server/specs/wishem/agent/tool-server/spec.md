@@ -27,12 +27,12 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 
 #### Scenario: A client of a 2025 revision
 
-- **WHEN** a client starts with the `initialize` request of the revision 2025-06-18, with the token of an open wish session, and then calls `query`
-- **THEN** the tool server gives the result of `initialize` and the result of `query`
+- **WHEN** a client starts with the `initialize` request of the revision 2025-06-18, with the token of an open wish session, and then calls `guide`
+- **THEN** the tool server gives the result of `initialize` and the result of `guide`
 
 ### Requirement: Only a client with the token of an open wish session can connect
 
-The tool server SHALL answer `401` with the header `WWW-Authenticate: Bearer` to a request with no `Authorization` header, or with a bearer token that is not the token of an open wish session. It SHALL answer `403` to a request with an `Origin` header, and to a request whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>`. A refused request SHALL send no input.
+The tool server SHALL answer `401` with the header `WWW-Authenticate: Bearer` to a request with no `Authorization` header, or with a bearer token that is not the token of an open wish session. It SHALL answer `403` to a request with an `Origin` header, and to a request whose `Host` header has a host name that is not `127.0.0.1` or `localhost`. A refused request SHALL send no input.
 
 #### Scenario: No token
 
