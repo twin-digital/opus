@@ -74,7 +74,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-update](./nodejs/wishem/update): The update subsystem of a Wishem construct: runs the handlers of the scripts. Runs with no Node.js API.
 - [@thrashplay/wishem-workbench](./nodejs/wishem/workbench): The base workbench of Wishem. Holds the first model and a command to start it.
 - [@thrashplay/wishem-workbench-app](./nodejs/wishem/workbench-app): The Wishem workbench application: design tokens, components, and the style guide.
-- [@thrashplay/wishem-workbench-archive](./nodejs/wishem/workbench-archive): The workbench archive of Wishem: the archive writer and the wishem launcher of an installed workbench.
+- [@thrashplay/wishem](./nodejs/wishem/workbench-archive): The workbench archive of Wishem: the archive writer and the wishem launcher of an installed workbench.
 - [@twin-digital/renovate-tools](./tooling/renovate-tools): Reconciles Renovate dependency updates with changesets by generating one managed changeset per PR.
 - [@twin-digital/opus-scripts](./tooling/scripts): Scripts used to perform package-level operations in the Opus repository.
 

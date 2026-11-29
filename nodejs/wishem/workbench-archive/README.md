@@ -1,4 +1,4 @@
-# @thrashplay/wishem-workbench-archive
+# @thrashplay/wishem
 
 The workbench archive of Wishem. This package holds the archive writer and the `wishem` launcher of an installed workbench. It is private.
 
@@ -7,7 +7,7 @@ The workbench archive of Wishem. This package holds the archive writer and the `
 The writer makes one file, `wishem-workbench-<version>.tgz`. The file is an npm package with the name `@thrashplay/wishem`, `"private": true`, the bin `wishem`, and the engine Node.js 24.
 
 ```bash
-pnpm build --filter "@thrashplay/wishem-workbench-archive..."
+pnpm build --filter "@thrashplay/wishem..."
 node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version 0.1.0 --out <folder>
 ```
 
@@ -83,7 +83,7 @@ A new project has the empty folders `product/model/definitions/`, `product/views
 
 The lead agent runs these steps after a merge.
 
-1. Check out `main`. Run `pnpm install` and `pnpm build --filter "@thrashplay/wishem-workbench-archive..."`.
+1. Check out `main`. Run `pnpm install` and `pnpm build --filter "@thrashplay/wishem..."`.
 2. Write the archive: `node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version 0.1.0 --out /tmp/w`.
 3. Install `/tmp/w/wishem-workbench-0.1.0.tgz` outside the repository, and do the steps of the test guide of the change.
 4. Make the prerelease: `gh release create wishem-workbench-v0.1.0 --prerelease --title "Wishem workbench 0.1.0" --notes-file <notes> /tmp/w/wishem-workbench-0.1.0.tgz`. The notes give the install command and a link to `nodejs/wishem/docs/designer-guide.md` on `main`.

@@ -56,7 +56,7 @@
     "@thrashplay/wishem-update": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@thrashplay/wishem-workbench-app": "workspace:*",
-    "@thrashplay/wishem-workbench-archive": "workspace:*",
+    "@thrashplay/wishem": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",
     "@twin-digital/tsconfig": "workspace:*",

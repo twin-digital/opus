@@ -2051,11 +2051,14 @@ const packageLayers = [
   },
   { name: 'Commands', packages: ['command', 'product-build'] },
   { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
-  { name: 'Checks and releases', packages: ['browser-server', 'docs-check', 'workbench-archive'] },
+  { name: 'Checks and releases', packages: ['browser-server', 'docs-check'] },
 ]
 
 const PACKAGE_PREFIX = '@thrashplay/wishem-'
 const CHECK_PACKAGE = 'docs-check'
+/** The package of the folder `VERSION_FOLDER` is for the version only, so the view leaves it out. */
+const VERSION_PACKAGE = '@thrashplay/wishem'
+const VERSION_FOLDER = 'workbench-archive'
 const TABLE_HEADING = '## Package dependency view: Wishem'
 
 /** Reads each package of the folder: its folder name, its name field, and its Wishem dependencies. */
@@ -2124,9 +2127,18 @@ const rankLayer = (names, byName) => {
   return rank
 }
 
+/** True for the package of the folder `VERSION_FOLDER` with the name `VERSION_PACKAGE`. */
+const isVersionPackage = (pkg) => pkg.folder === VERSION_FOLDER && pkg.name === VERSION_PACKAGE
+
 /** Finds each disagreement between the packages, the layers, and the table of the packages. */
-const checkPackages = (packages) => {
+const checkPackages = (allPackages) => {
   const problems = []
+  for (const pkg of allPackages) {
+    if (pkg.name !== `${PACKAGE_PREFIX}${pkg.folder}` && !isVersionPackage(pkg)) {
+      problems.push(`render: the folder ${pkg.folder} holds the package ${String(pkg.name)}`)
+    }
+  }
+  const packages = allPackages.filter((pkg) => !isVersionPackage(pkg))
   const known = new Set(packages.map((pkg) => pkg.folder))
   const layerOf = new Map()
   const doubled = new Set()
@@ -2144,9 +2156,6 @@ const checkPackages = (packages) => {
   const rows = readTableRows()
   const checker = packages.find((pkg) => pkg.folder === CHECK_PACKAGE)
   for (const pkg of packages) {
-    if (pkg.name !== `${PACKAGE_PREFIX}${pkg.folder}`) {
-      problems.push(`render: the folder ${pkg.folder} holds the package ${String(pkg.name)}`)
-    }
     if (doubled.has(pkg.folder)) {
       problems.push(`render: the package ${pkg.folder} is in two layers`)
     } else if (!layerOf.has(pkg.folder)) {
@@ -2558,8 +2567,9 @@ const packagesDiagram = (packages, layerOf) => {
   }
 }
 
-const packages = readPackages()
-const { problems, layerOf } = checkPackages(packages)
+const allPackages = readPackages()
+const packages = allPackages.filter((pkg) => !isVersionPackage(pkg))
+const { problems, layerOf } = checkPackages(allPackages)
 if (problems.length > 0) {
   for (const problem of problems) {
     console.error(problem)

@@ -43,7 +43,7 @@ const fixture = async (packages: FixturePackage[]) => {
   await mkdir(join(base, 'docs'))
   await writeFile(join(base, 'docs', 'designer-guide.md'), 'GUIDE')
   await writeJson(join(root, 'package.json'), {
-    name: '@thrashplay/wishem-workbench-archive',
+    name: '@thrashplay/wishem',
     version: '0.0.0',
     dependencies: Object.fromEntries(packages.map((entry) => [entry.name, 'workspace:*'])),
   })

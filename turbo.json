@@ -283,7 +283,7 @@
         "WISHEM_BROWSER_HOST"
       ]
     },
-    "@thrashplay/wishem-workbench-archive#test:ui": {
+    "@thrashplay/wishem#test:ui": {
       "dependsOn": ["upstream-sources", "^build", "build"],
       "inputs": [
         "package.json",
@@ -299,7 +299,9 @@
         "$TURBO_ROOT$/nodejs/wishem/docs/designer-guide.md",
         "$TURBO_ROOT$/nodejs/wishem/renderer-godot/docker/**",
         "$TURBO_ROOT$/nodejs/wishem/renderer-godot/godot/**",
+        "$TURBO_ROOT$/nodejs/wishem/command/bin/**",
         "$TURBO_ROOT$/nodejs/wishem/sample-product/model/**",
+        "$TURBO_ROOT$/nodejs/wishem/sample-product/scripts/**",
         "$TURBO_ROOT$/nodejs/wishem/sample-product/views/**",
         "$TURBO_ROOT$/nodejs/wishem/workbench-app/index.html",
         "$TURBO_ROOT$/nodejs/wishem/workbench-app/scripts/**",

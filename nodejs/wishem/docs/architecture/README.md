@@ -225,14 +225,14 @@ The tool server (`startToolServer` of `agent`) serves the tools of the agent on 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="packages-dark.svg">
-  <img alt="Package dependency view of Wishem. Six layers hold 19 packages. Layer 1 is at the bottom and layer 6 is at the top. Each of 53 arrows goes down from a package to a package that it uses at run time. A package uses only packages in its own layer or in a lower layer. The line Tests with on a card names the packages that its package has only in devDependencies." src="packages-light.svg">
+  <img alt="Package dependency view of Wishem. Six layers hold 20 packages. Layer 1 is at the bottom and layer 6 is at the top. Each of 57 arrows goes down from a package to a package that it uses at run time. A package uses only packages in its own layer or in a lower layer. The line Tests with on a card names the packages that its package has only in devDependencies." src="packages-light.svg">
 </picture>
 
 The view is not a C4 diagram. `render.mjs` makes it from the `package.json` files of the packages in `nodejs/wishem/`. Each card names one package. Each arrow goes from a package to a package of Wishem that it uses at run time: one in `dependencies` or `peerDependencies`. Each arrow goes down. The line `Tests with:` on a card lists each package of Wishem that is only in `devDependencies`. A test dependency has no arrow.
 
 The layers are data in `render.mjs`. A package uses only packages in its own layer or in a lower layer. A package can test with a package in any layer.
 
-The script fails when a package has no layer or is in two layers, when a runtime dependency goes to a higher layer, when the table below has no row for a package, when the runtime dependencies of one layer make a cycle, when an arrow crosses a card or a layer label, shares a line with another arrow, or does not go down, or when a package is not a development dependency of `docs-check`. This command fails when a file is out of date. The merge checks of each pull request and the tests of `@thrashplay/wishem-docs-check` run it.
+The script fails when the name of a package is not `@thrashplay/wishem-<folder>` (only the folder `workbench-archive` has the name `@thrashplay/wishem`), when a package has no layer or is in two layers, when a runtime dependency goes to a higher layer, when the table below has no row for a package, when the runtime dependencies of one layer make a cycle, when an arrow crosses a card or a layer label, shares a line with another arrow, or does not go down, or when a package is not a development dependency of `docs-check`. This command fails when a file is out of date. The merge checks of each pull request and the tests of `@thrashplay/wishem-docs-check` run it.
 
 ```
 node nodejs/wishem/docs/architecture/render.mjs --check
@@ -260,7 +260,8 @@ node nodejs/wishem/docs/architecture/render.mjs --check
 | `three-renderers`   | 5     | The sample construct process, the React page server, and the React page.                                                                                                                                                                                                                                                                                 |
 | `browser-server`    | 6     | The browser server (Docker image of the browser for the browser tests) and the page server of a page that connects through the link. `pixi-page`, `three-renderers`, and `workbench-app` use it.                                                                                                                                                         |
 | `docs-check`        | 6     | Tests that this document agrees with the packages.                                                                                                                                                                                                                                                                                                       |
-| `workbench-archive` | 6     | The archive writer that writes the workbench archive, and the `wishem` launcher of an installed workbench.                                                                                                                                                                                                                                               |
+
+`@thrashplay/wishem` (the folder `workbench-archive`) is not in the view. It depends on each other package except `docs-check`, only for its version (`docs/diagrams.md`).
 
 ## Entity diagram: the model folder
 
