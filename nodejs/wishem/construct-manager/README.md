@@ -133,6 +133,8 @@ A product construct (`startProductConstruct`, or a product construct process) ho
 
 With the option `scripts` (a list of `LoadedScript`), `startProductConstruct` attaches the input subsystem `scripts` (`attachScripts` of `update`). It sends `update/start` after the hub starts and before the clock starts, so `update/start` is the first input. A fault of a script gives one line to `onFaultLine` (default `console.error`): `the script <name> failed at the event <event>: <message>`. The time pauses while the fault is held. The test option `holdScriptsStart` is a promise that the start waits for before `update/start` and the clock. `startProductConstruct` resolves before the hold ends, so a test can send an input at that point.
 
+The option `library` (a `ScriptLibrary` of `update`) replaces `scripts`, and gives the same attach. The option `startWatch(port)` starts the watch of the scripts with the scripts port. `startProductConstruct` calls it one time, right after `attachScripts` (after the hold of the start). `close()` of the construct closes the watch.
+
 Only the source `construct-manager` can rewind the hub of a product construct. The construct manager rewinds it when a client sends the input `hub/rewind` with `constructs/send`.
 
 ### Step back
@@ -166,7 +168,7 @@ The construct manager writes these log lines:
 
 The order of the start:
 
-1. The launcher forks the process and sends `start`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScripts`), checks them, makes the hub, starts the hub, and sends `update/start` when it has product scripts.
+1. The launcher forks the process and sends `start`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScriptSet`), checks them, makes the hub with a script library, starts the hub, and sends `update/start` when it has product scripts. Then it starts the watch of the folder (`watchProductScripts`) and answers `ready`.
 2. The child answers `ready`. The launcher opens a link on the IPC channel with the IDs `construct-manager` (input) and `construct-manager-reader` (output).
 3. The launcher sends `serve`. The child serves the WebSocket link on a port that the system selects, starts the clock, and answers `serving` with the address.
 
@@ -213,7 +215,7 @@ Each fault gives `ended` a message, and the manager reports `failed`. The launch
 | No result of a `submit` in `answerMs`                                                  | The `submit` of `input` rejects with the same message. The launcher kills the process.                |
 | The process does not end in `stopMs` after `close()`                                   | The launcher sends `SIGKILL`.                                                                         |
 
-A new process loads the current product scripts. A running construct keeps the scripts that it loaded. The process writes the fault line of a script to its standard error, so the construct manager prints `wishem: construct <id>: the script <name> failed at the event <event>: <message>`. A script that cannot be loaded rejects the launch with a message that names its file.
+A new process loads the current product scripts. A running process loads them again when a file changes (see "The reload of the product scripts"). The process writes the fault line of a script to its standard error, so the construct manager prints `wishem: construct <id>: the script <name> failed at the event <event>: <message>`. A script that cannot be loaded rejects the launch with a message that names its file.
 
 `inProcessLauncher(options)` runs the construct in this process with `startProductConstruct`, for tests with a fake clock. Its `LaunchedConstruct` also has `hub`.
 
@@ -222,3 +224,28 @@ A new process loads the current product scripts. A running construct keeps the s
 `checkProductScripts(folder, { onLine, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message }`. `reason` is `scripts` (the message of an error of the loader) or `load` (the child failed, or the check did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
 
 `inProcessLauncher({ scripts })` gives the scripts to the construct. The fault line of a construct goes to `onLine` of the hooks of the launch.
+
+`inProcessLauncher({ productScripts, onScriptsScan })` loads the folder `productScripts` in this process with `loadScriptSet`, and watches it. The lines of a reload go to `onLine` of the hooks. The option `onScriptsScan` gets each scan of the watch (see below). It is for tests, which run a folder whose name matches the rule of `vitest.config.d/10-external-scripts.ts`, so that Node.js loads it and not Vite.
+
+## The reload of the product scripts
+
+`watchProductScripts(folder, port, current, options)` (entry `node`) joins `watchScripts` of `scripts` with the scripts port of `update`. `current` is the set that the process loaded at its start. A product construct process starts it after `attachScripts`, and `startProductConstruct` starts it through the option `startWatch`. A scan runs for the first time when the watch starts, and after each burst of changes of the folder. A scan does these steps:
+
+1. It reads and hashes the files with `readScriptDigests`. It imports nothing. When the digest of the set equals the digest of the current set and the last load succeeded, the scan ends. It sends nothing and prints no line.
+2. Otherwise it loads the folder with `loadScriptSet`. When the load succeeds, it calls `port.reload(set)` and prints `the scripts are loaded again (version <n>): <names>`. A set with no changed script gives the line with no names, and sends `update/reload` with the current version. This clears the last `reloadError`.
+3. When the load fails, it calls `port.reloadFailed(message)` and prints `the scripts cannot be loaded again: <message>`. The earlier code runs. The next scan loads again, also when the digest of the files equals the digest of the failed load.
+
+One scan runs at a time. A change that comes while a scan runs sets a dirty flag, and one more scan follows. After each 500 imports of the process (the option `warnEvery`), the watch prints `the scripts are loaded <n> times; each load stays in memory; press Stop and Run to free it`. The construct manager prints each line after `wishem: construct <id>: `.
+
+The option `onScan(scan)` is for tests. It is called when the compare of a scan ends, before the submit of the scan is applied. `scan.changed` holds the names of the changed scripts, `scan.version` the new version, `scan.error` the message of a failed load, and `scan.submitted` the promise of the input that the scan sent. A scan that sent no input has no `submitted`.
+
+```ts
+import { watchProductScripts } from '@thrashplay/wishem-construct-manager/node'
+
+// `port` is the result of `attachScripts(hub, { library })`, and `set` is the first `loadScriptSet(folder)`.
+const watch = await watchProductScripts(folder, port, set, {
+  onLine: (line) => console.log(line),
+  onScan: (scan) => console.log(scan.changed),
+})
+watch.close()
+```
