@@ -48,6 +48,20 @@ describe('checkScripts', () => {
     expect(scripts[0].handlers).toEqual({ generate: handler })
   })
 
+  it('accepts a custom name with digits and hyphens', () => {
+    const scripts = checkScripts([source('Count', { code: { default: { 'reset-title': handler, 'step-2': handler } } })])
+    expect(Object.keys(scripts[0].handlers)).toEqual(['reset-title', 'step-2'])
+  })
+
+  it.each(['Reset_Title', 'reset_title', 'Reset', '-reset', 'reset-', '2fast', 'time/step', ''])(
+    'fails for the handler name %j that is not correct',
+    (key) => {
+      expect(message([source('Count', { code: { default: { [key]: handler } } })])).toBe(
+        `Count.ts: the handler name "${key}" is not correct. A custom name has lowercase letters, digits, and hyphens.`,
+      )
+    },
+  )
+
   it('accepts a handler of reload', () => {
     const scripts = checkScripts([source('Count', { code: { default: { reload: handler } } })])
     expect(Object.keys(scripts[0].handlers)).toEqual(['reload'])
@@ -66,6 +80,12 @@ describe('checkScripts', () => {
   ])('fails when the default export is %s', (_label, value) => {
     expect(message([source('Count', { code: { default: value } })])).toBe(
       'Count.ts: the default export is not an object of handlers',
+    )
+  })
+
+  it('fails for a value that is not a function before it checks the name', () => {
+    expect(message([source('Count', { code: { default: { Reset_Title: 3 } } })])).toBe(
+      'Count.ts: the handler "Reset_Title" is not a function',
     )
   })
 

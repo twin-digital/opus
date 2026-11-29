@@ -1,6 +1,7 @@
 export { SCRIPT_EVENTS, ScriptError } from './types.js'
 export type {
   ComponentInfo,
+  CustomEvent,
   EntityInfo,
   Handler,
   LoadedScript,
