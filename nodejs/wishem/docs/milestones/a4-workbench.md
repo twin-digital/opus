@@ -38,7 +38,7 @@ The milestone A4 delivered the sample product and a workbench that mounts a prod
 
 ```sh
 pnpm install
-pnpm build --filter "@thrashplay/wishem-*"
+pnpm build --filter "@thrashplay/wishem*"
 ```
 
 Result: the build ends with `Tasks:    23 successful, 23 total`. It took 15 seconds for the writer. A build with an empty cache can take longer.

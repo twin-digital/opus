@@ -143,7 +143,7 @@ The owner decided these rules on 2026-11-29. Reason: the work used the weekly li
 Three more limits apply:
 
 - Each new package is private. Do not publish to npm. A release to npm needs a discovery question that the owner answers with "yes". Prefer a different method, such as files on a GitHub release.
-- A release of Wishem is a release on GitHub, in `twin-digital/opus`, on the condition that each npm package of Wishem is private. Each archive has the notice "All rights reserved". Wishem has no licence. The owner decided on 2026-11-29 ([#851](https://github.com/twin-digital/opus/issues/851)) that the changesets publish makes the release `@thrashplay/wishem@<version>`, and that the `release-assets` script of `@thrashplay/wishem` gives its files (the change `550-release-workflow`). Until that change is merged, the lead agent makes a release by hand with `gh release create`.
+- A release of Wishem is a release on GitHub, in `twin-digital/opus`, on the condition that each npm package of Wishem is private. Each archive has the notice "All rights reserved". Wishem has no licence. The owner decided on 2026-11-29 ([#851](https://github.com/twin-digital/opus/issues/851)) that the changesets publish makes the release `@thrashplay/wishem@<version>`, and that the `release-assets` script of `@thrashplay/wishem` gives its files (the change `550-release-workflow`). The lead agent makes the files of a release by hand only when the job `release-assets` fails (the release steps of `workbench-archive/README.md`).
 - The lead agent can merge the Version Packages pull request of changesets (the branch `changeset-release/main`, now #454). This is a temporary rule of the owner from 2026-11-29. It ends when the owner removes it. The merge makes the changesets publish of each package that the pull request bumps, also of packages outside `nodejs/wishem/`. Before the merge, check that each package that the pull request bumps is private, and list each package outside `nodejs/wishem/` in the report of the milestone. If a package is not private, do not merge, and ask in a discovery issue.
   - Merge it when a milestone is complete (step 7 of "When a milestone is complete").
   - Merge it one time when the change `550-release-workflow` is merged, to test the release from CI and to give the first build. Then do the steps of its test guide that check the release `@thrashplay/wishem@<version>` and its files, and record the result on #550.
@@ -314,7 +314,7 @@ The brief of each subagent says: report each thing that is not in the scope of t
    - Each change to blueprint text that had the label **Agreed**.
    - The result of the retrospective. See "Retrospective".
    - If the milestone published a build that a person can install, and where it is.
-7. Merge the Version Packages pull request with `merge-when-green.mjs`, and check the release `@thrashplay/wishem@<version>` and its files (see "Where a change is permitted"). Before the change `550-release-workflow` is merged, make the release by hand. Put the link of the release in the review issue.
+7. Merge the Version Packages pull request with `merge-when-green.mjs`, and check the release `@thrashplay/wishem@<version>` and its files (see "Where a change is permitted"). Put the link of the release in the review issue.
 8. Continue with the next released milestone (see "When a milestone is ready"). Do not wait for the review.
 
 ### Ports and containers of tests
