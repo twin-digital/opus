@@ -3,6 +3,7 @@
 //   node usage-report.mjs add <percent> [--at <ISO time>] [--note <text>] [--issue <number>]
 //   node usage-report.mjs status [--json]
 // The week starts on Sunday at 01:00 UTC (the reset of the limit). The target is 100 % at the end of the week.
+// `status` gives the weighted units of `token-log.mjs` for each report and the units per point between two reports.
 // `status` ends with exit code 3 when no report exists, or the last report is more than 8 hours old.
 // The environment variable WISHEM_UTILIZATION_FILE sets the path of the log (default ~/.local/state/wishem/utilization.csv).
 import { execFileSync } from 'node:child_process'
@@ -108,7 +109,21 @@ if (command === 'add') {
     atIso: new Date(r.at).toISOString(),
     output: weekTokens.cumulative[i].output,
     cacheWrite: weekTokens.cumulative[i].cacheWrite,
+    weighted: weekTokens.cumulative[i].weighted,
   }))
+  // Units per point of utilization between two reports. A step of less than 2 points is too coarse (whole percents).
+  const intervals = points.slice(1).map((p, i) => {
+    const prev = points[i]
+    const points_ = p.percent - prev.percent
+    const units = p.weighted - prev.weighted
+    return {
+      from: prev.atIso,
+      to: p.atIso,
+      points: points_,
+      units: Number(units.toFixed(1)),
+      unitsPerPoint: points_ >= 2 ? Number((units / points_).toFixed(1)) : null,
+    }
+  })
   const latest = points.at(-1)
   const result = {
     now: new Date(now).toISOString(),
@@ -127,10 +142,12 @@ if (command === 'add') {
         output: r.output,
         cacheWrite: r.cacheWrite,
         cacheRead: r.cacheRead,
+        weighted: Number(r.weighted.toFixed(1)),
       })),
       total: weekTokens.total,
     },
     reports: points,
+    intervals,
   }
   if (args.includes('--json')) console.log(JSON.stringify(result, null, 2))
   else {
@@ -147,11 +164,15 @@ if (command === 'add') {
       )
     for (const m of result.weekTokens.byModel)
       console.log(
-        `week ${m.model}: output ${k(m.output)}, cache write ${k(m.cacheWrite)}, cache read ${k(m.cacheRead)}`,
+        `week ${m.model}: output ${k(m.output)}, cache write ${k(m.cacheWrite)}, cache read ${k(m.cacheRead)}, weighted ${m.weighted}`,
       )
     for (const p of points)
       console.log(
-        `report ${p.atIso}: ${p.percent} %, output ${k(p.output)}, cache write ${k(p.cacheWrite)} since the week start`,
+        `report ${p.atIso}: ${p.percent} %, output ${k(p.output)}, cache write ${k(p.cacheWrite)}, weighted ${p.weighted.toFixed(1)} since the week start`,
+      )
+    for (const v of intervals)
+      console.log(
+        `interval ${v.from} .. ${v.to}: +${v.points} points, ${v.units} units${v.unitsPerPoint === null ? ' (too few points for a rate)' : `, ${v.unitsPerPoint} units per point`}`,
       )
   }
   process.exit(due ? 3 : 0)
