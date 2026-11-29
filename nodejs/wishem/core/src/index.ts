@@ -19,6 +19,8 @@ export { validateModel } from './validate-model.js'
 export { isEqual } from './equality.js'
 export { assetComponent, enabledComponents } from './enabled.js'
 export { acceptsMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
+export { byteIndexInputs, bytesProblems, createByteIndex, normalizeMediaType } from './byte-index.js'
+export type { AddBytesPayload, ByteEntry, ByteIndexInputs, ByteIndexOptions, ByteIndexPart } from './byte-index.js'
 export { createStore, storeInputs } from './store.js'
 export type {
   AddAssetPayload,

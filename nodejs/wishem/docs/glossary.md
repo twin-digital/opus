@@ -152,6 +152,8 @@ Terms in each group are in alphabetical order.
 
 **Adapter**: The code that connects a library to a subsystem.
 
+**Byte index**: The model subsystem that holds, for each content hash, the media type, the size, and, for an image, the width and the height of the bytes. It holds no address and no path. A handler reads it with `context.bytes(hash)`.
+
 **Built-in subsystem**: A subsystem that Wishem provides. It is in every product.
 
 **Construct**: One hub and all its subsystems. A construct runs in one process or in more than one. Each running copy of a product is one construct, and the workbench runs as its own construct. The hub code is the same for each construct. This is an internal term. With the designer, say the word for the kind of product, such as "the game".

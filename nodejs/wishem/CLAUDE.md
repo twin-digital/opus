@@ -6,7 +6,7 @@ The `docs/` folder holds the blueprint.
 
 ## Packages
 
-- `core` (`@thrashplay/wishem-core`): the model types, the validation, `isEqual`, and the store. `core` uses no Node.js API. `pnpm build --filter @thrashplay/wishem-core` fails when a source file of `core` uses one.
+- `core` (`@thrashplay/wishem-core`): the model types, the validation, `isEqual`, the store, and the byte index. `core` uses no Node.js API. `pnpm build --filter @thrashplay/wishem-core` fails when a source file of `core` uses one.
 - `hub` (`@thrashplay/wishem-hub`): the hub, the ports, the record, and the link. It uses no Node.js API.
 - `clock` (`@thrashplay/wishem-clock`): the `time` subsystem and the clock. It uses no Node.js API.
 - `update` (`@thrashplay/wishem-update`): the update subsystem. It runs the handlers of the scripts of a product. It uses no Node.js API. It is private.
