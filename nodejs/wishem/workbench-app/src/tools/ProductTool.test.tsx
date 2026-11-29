@@ -325,6 +325,94 @@ describe('ProductTool', () => {
     })
   }
 
+  describe('a bytes field and an asset field', () => {
+    const MEDIA_TYPE = 'ct_5f0c1d2e-bbbb-4bbb-8ccc-0123456789ab'
+    const IMAGE_FIELD = 'fld_5f0c1d2e-bbbb-4bbb-8ccc-0123456789ac'
+    const BYTES_FIELD = 'fld_5f0c1d2e-bbbb-4bbb-8ccc-0123456789ad'
+    const RING = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const MISSING = 'a_00000000-0000-4000-8000-000000000000'
+    const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+    const mediaModel: Model = {
+      assets: [{ id: RING, enabled: true, components: [] }],
+      definitions: [
+        {
+          id: MEDIA_TYPE,
+          label: 'Media',
+          fields: [
+            { id: IMAGE_FIELD, label: 'image', type: 'asset' },
+            { id: BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+          ],
+        },
+      ],
+      entities: [
+        {
+          id: SAMPLE_ENTITY,
+          enabled: true,
+          components: [comp(SAMPLE_ENTITY, MEDIA_TYPE, { [IMAGE_FIELD]: RING })],
+        },
+      ],
+    }
+    const setupMedia = () => {
+      const hub: Hub = createHub({
+        subsystems: [
+          createStore({ model: { assets: [], definitions: [], entities: [] } }),
+          createStore({ id: 'product', model: mediaModel }),
+        ],
+      })
+      hub.start()
+      return {
+        hub,
+        output: hub.attach({ id: 'screen', kind: 'output' }),
+        input: hub.attach({ id: 'screen-input', kind: 'input' }),
+      }
+    }
+    const alertText = () => container.querySelector('[role="alert"]')?.textContent
+
+    it('shows the ID of the asset in a text field', () => {
+      const { output, input } = setupMedia()
+      draw(output, input)
+      select(0)
+      expect(textbox('image').value).toBe(RING)
+      expect(textbox('image').type).toBe('text')
+    })
+
+    it('sends one product/set-field with the string of a bytes field', async () => {
+      const { hub, output, input } = setupMedia()
+      draw(output, input)
+      select(0)
+      type(textbox('bytes'), HASH)
+      await enter(textbox('bytes'))
+      expect(hub.record()).toHaveLength(1)
+      expect(hub.record()[0]).toMatchObject({
+        type: PRODUCT_SET_FIELD,
+        payload: { component: cid(SAMPLE_ENTITY, MEDIA_TYPE), field: BYTES_FIELD, value: HASH },
+      })
+      expect(alertText()).toBeUndefined()
+    })
+
+    it('shows the problem of the store for an asset that does not exist', async () => {
+      const { hub, output, input } = setupMedia()
+      draw(output, input)
+      select(0)
+      type(textbox('image'), MISSING)
+      await enter(textbox('image'))
+      expect(hub.record()).toHaveLength(0)
+      expect(alertText()).toMatch(/^The value is not saved\. /)
+      expect(alertText()).toContain(MISSING)
+      expect(textbox('image').value).toBe(MISSING)
+    })
+
+    it('shows the problem of the store for a hash that is not correct', async () => {
+      const { hub, output, input } = setupMedia()
+      draw(output, input)
+      select(0)
+      type(textbox('bytes'), 'sha256-abc')
+      await enter(textbox('bytes'))
+      expect(hub.record()).toHaveLength(0)
+      expect(alertText()).toMatch(/^The value is not saved\. .*sha256-abc/)
+    })
+  })
+
   it('sends one product/clear-field through the input port and shows no value', async () => {
     const { hub, output, input } = setup()
     draw(output, input)
