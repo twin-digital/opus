@@ -44,7 +44,7 @@ None.
 - `wishem/renderer-html/view-types`: the types of the members of a `bytes` field and of an `asset` field.
 - `wishem/renderer-pixi/renderer`: the renderer draws no asset.
 - `wishem/renderer-godot/renderer`: the renderer draws no asset.
-- `wishem/architecture/diagrams`: the entity diagram of the model folder shows `Asset` and the relationship "Refers to" of an `asset` value.
+- `wishem/architecture/diagrams`: the entity diagram of the model folder shows `Asset` and the relationship "Uses" of an `asset` value.
 
 ## Impact
 

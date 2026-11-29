@@ -48,9 +48,11 @@ Terms in each group are in alphabetical order.
 
 **Behavior**: Something a component does during play. A behavior has a prompt, code, fields, checks, and a history.
 
-**Component**: A declared set of fields with optional behavior, attached to an entity. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity. An entity can have more than one component of one component type.
+**Component**: A declared set of fields with optional behavior, attached to an entity or to an asset. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity or its asset. An entity can have more than one component of one component type.
 
 **Component type**: The declaration of a component: its label and its fields. The declaration is data (JSON), not code. A component type can have behaviors. A component type that only one entity uses is normal.
+
+**Content hash**: `sha256-` and 64 hexadecimal digits in lowercase. The value of a `bytes` field. It names bytes that do not change.
 
 **Definitions**: The declared kinds in a model: component types, entity definitions, and relations. They say what can exist. The registry reports them.
 
@@ -63,10 +65,6 @@ Terms in each group are in alphabetical order.
 **Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A construct can make a bookmark at an event. An event is not a hub event.
 
 **Field**: One declared value in a component. A field has one of seven types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, or `asset`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have.
-
-**Content hash**: `sha256-` and 64 hexadecimal digits in lowercase. The value of a `bytes` field. It names bytes that do not change.
-
-**Use**: A component of an entity or of an asset with an `asset` field that names an asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
 
 **ID** (**Agreed** for a component type, a field, an entity, and an asset): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity, `a_` for an asset, `c_` for a component.
 
@@ -85,6 +83,8 @@ Terms in each group are in alphabetical order.
 **Relation**: A declared field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. Examples: a room contains an entity, and a held item is attached to the hero.
 
 **State**: The authored state and the live state together.
+
+**Use**: A component of an entity or of an asset with an `asset` field that names an asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
 
 ## Time
 

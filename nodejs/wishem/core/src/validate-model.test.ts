@@ -949,7 +949,7 @@ describe('validateModel: assets', () => {
       const problems = errors(withAssets({}))
       expect(problems).toHaveLength(1)
       expect(problems[0]?.path).toEqual(['assets'])
-      expect(problems[0]?.message).toContain('assets')
+      expect(problems[0]?.message).toBe('The model has an `assets` key that is not a list')
     })
 
     it('names the asset, the component, and the type for a type that is not defined', () => {

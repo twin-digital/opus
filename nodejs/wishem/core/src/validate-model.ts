@@ -103,7 +103,7 @@ export const validateModel = (data: unknown): ValidationResult => {
   }
   const rawAssets: unknown = data.assets === undefined ? [] : data.assets
   if (!Array.isArray(rawAssets)) {
-    error(['assets'], 'The model has `assets` that is not a list')
+    error(['assets'], 'The model has an `assets` key that is not a list')
   }
   if (!Array.isArray(rawDefinitions) || !Array.isArray(rawEntities) || !Array.isArray(rawAssets)) {
     return { ok: false, problems }

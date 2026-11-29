@@ -418,7 +418,7 @@ describe('the inputs of the assets in a hub', () => {
     assets: [asset(RING, CRING, H1), asset(GEM, CGEM, H1)],
   }
 
-  /** A checkpoint interval that is larger than the number of inputs: no rewind target is a checkpoint. */
+  /** A checkpoint interval that is larger than the number of inputs. The tests rewind to seq 1, which is not a checkpoint. */
   const startAssets = () => {
     const hub = createHub({
       subsystems: [createStore({ model: assetModel })],
@@ -430,38 +430,46 @@ describe('the inputs of the assets in a hub', () => {
     return { hub, form }
   }
   const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+  /** One input before the tested input, so that the rewind target (seq 1) is not a checkpoint. */
+  const fill = (form: ReturnType<typeof startAssets>['form']) =>
+    form.submit(storeInputs().setField({ component: CGEM, field: BYTES, value: H2 }))
 
   it('restores a hash with a rewind of set-field from H1 to H2', async () => {
     const { hub, form } = startAssets()
+    await fill(form)
     await form.submit(storeInputs().setField({ component: CRING, field: BYTES, value: H2 }))
     expect(partOf(hub).assets[0]?.components[0]?.fields[BYTES]).toBe(H2)
-    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
     expect(partOf(hub).assets[0]?.components[0]?.fields[BYTES]).toBe(H1)
+    expect(partOf(hub).assets[1]?.components[0]?.fields[BYTES]).toBe(H2)
   })
 
   it('restores a removed asset at its position with its components', async () => {
     const { hub, form } = startAssets()
+    await fill(form)
     const before = partOf(hub)
-    expect(await form.submit(storeInputs().removeAsset(RING))).toEqual({ ok: true, seq: 1 })
+    expect(await form.submit(storeInputs().removeAsset(RING))).toEqual({ ok: true, seq: 2 })
     expect(partOf(hub).assets.map((item) => item.id)).toEqual([GEM])
-    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
     expect(partOf(hub).assets.map((item) => item.id)).toEqual([RING, GEM])
     expect(partOf(hub).assets[0]).toEqual(before.assets[0])
   })
 
   it('restores the flag true of an asset with a rewind of set-asset-enabled false', async () => {
     const { hub, form } = startAssets()
+    await fill(form)
     await form.submit(storeInputs().setAssetEnabled({ asset: RING, enabled: false }))
     expect(partOf(hub).assets[0]?.enabled).toBe(false)
-    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
     expect(partOf(hub).assets[0]?.enabled).toBe(true)
   })
 
   it('restores an added asset to no asset with a rewind of add-asset', async () => {
     const { hub, form } = startAssets()
+    await fill(form)
     await form.submit(storeInputs().addAsset({ id: MAP, components: [image(CMAP, H2)] }, 0))
     expect(partOf(hub).assets.map((item) => item.id)).toEqual([MAP, RING, GEM])
-    await form.submit(hubInputs.rewind(0))
+    await form.submit(hubInputs.rewind(1))
     expect(partOf(hub).assets.map((item) => item.id)).toEqual([RING, GEM])
   })
 

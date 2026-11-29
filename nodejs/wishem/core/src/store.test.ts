@@ -1624,6 +1624,18 @@ describe('the inputs of the assets', () => {
         { message: `A component has the ID "${CA1}"`, path: ['payload', 'asset', 'components', 0, 'id'] },
       ])
     })
+
+    it('refuses an entity with the ID of a component of an asset', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)]))
+      const entity = {
+        id: ENT2,
+        components: [{ id: CA1, type: CT, fields: { [FLD]: 'x' } }],
+      }
+      const error = refusal(() => send(store, store.initial, 'store/add-entity', { entity }))
+      expect(error.problems).toEqual([
+        { message: `A component has the ID "${CA1}"`, path: ['payload', 'entity', 'components', 0, 'id'] },
+      ])
+    })
   })
 
   describe('remove-asset', () => {

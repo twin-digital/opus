@@ -89,6 +89,11 @@ describe('acceptsMediaType', () => {
     expect(acceptsMediaType([], 'image/png')).toBe(false)
   })
 
+  it('accepts no media type with uppercase letters or parameters', () => {
+    expect(acceptsMediaType(['image/*'], 'Image/PNG')).toBe(false)
+    expect(acceptsMediaType(['image/png'], 'image/png; charset=utf-8')).toBe(false)
+  })
+
   it('does not match a part of a type name', () => {
     expect(acceptsMediaType(['image/*'], 'imagery/png')).toBe(false)
     expect(acceptsMediaType(['image/png'], 'image/png2')).toBe(false)

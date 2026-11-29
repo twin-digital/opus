@@ -99,9 +99,9 @@ An asset has three layers. Each layer has its own name. (**Agreed**)
 The two field types: (**Agreed**)
 
 - A `bytes` field holds a content hash. The model never holds the bytes. The definition of the field has `accept`, a list of the media types that it accepts, such as `image/*`. The helper `acceptsMediaType` applies the list.
-- An `asset` field holds the ID of an asset. The definition can have `requires`, the ID of a component type that the asset must have. The store refuses a value that names no asset, and an asset that has no component of that type.
+- An `asset` field holds the ID of an asset. The definition can have `requires`, the ID of a component type that the asset must have.
 
-A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. A change of a flag does not make the model incorrect.
+The store refuses a value that names no asset, and an asset that has no component of that type. A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. A change of a flag does not make the model incorrect.
 
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 

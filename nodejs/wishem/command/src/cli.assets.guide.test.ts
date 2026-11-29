@@ -31,7 +31,8 @@ const TITLE_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE_FIELD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const COUNT_COMPONENT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 
-const BYTES_PROBLEM = `Asset ${ASSET_1} has the value "${H2.toUpperCase().replace('SHA256-', 'sha256-')}" for the field "bytes" of "Image", which is not "sha256-" and 64 hexadecimal digits in lowercase`
+const H2_UPPER = `sha256-${H2.slice('sha256-'.length).toUpperCase()}`
+const BYTES_PROBLEM = `Asset ${ASSET_1} has the value "${H2_UPPER}" for the field "bytes" of "Image", which is not "sha256-" and 64 hexadecimal digits in lowercase`
 
 interface Client {
   port: Port
@@ -57,6 +58,11 @@ interface StateFile {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const STAY_WAIT_MS = 5000
+const EXIT_WAIT_MS = 15000
+/** More than the sum of the waits of one `afterEach`. */
+const HOOK_TIMEOUT_MS = 60000
+
 const until = async (check: () => boolean, describeState: () => string, ms = 15000) => {
   const deadline = Date.now() + ms
   while (!check()) {
@@ -64,6 +70,20 @@ const until = async (check: () => boolean, describeState: () => string, ms = 150
       throw new Error(`timeout: ${describeState()}`)
     }
     await wait(25)
+  }
+}
+
+const withinLimit = async <T>(promise: Promise<T>, ms: number, describeState: () => string) => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`timeout: ${describeState()}`))
+    }, ms)
+  })
+  try {
+    return await Promise.race([promise, limit])
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -201,11 +221,12 @@ describe('the test guide: the command with the assets of a product', () => {
         await until(
           () => !alive(pid),
           () => `process ${String(pid)} stays`,
+          STAY_WAIT_MS,
         )
       }
     }
     rmSync(folder, { recursive: true, force: true })
-  })
+  }, HOOK_TIMEOUT_MS)
 
   it('does the steps 1 to 11', { timeout: 200000 }, async () => {
     expect(readdirSync(path.join(product, 'definitions'))).toEqual(
@@ -323,7 +344,7 @@ describe('the test guide: the command with the assets of a product', () => {
     const upper = readJson<StateFile>(stateFile)
     const first = upper.assets?.[0].components[0]
     if (first) {
-      first.fields[IMAGE_BYTES] = `sha256-${H2.slice('sha256-'.length).toUpperCase()}`
+      first.fields[IMAGE_BYTES] = H2_UPPER
     }
     writeJson(stateFile, upper)
     await until(
@@ -333,10 +354,7 @@ describe('the test guide: the command with the assets of a product', () => {
     const outputLines = run.output().trimEnd().split('\n')
     const problemIndex = outputLines.findIndex((line) => line.startsWith('wishem: problem in '))
     expect(outputLines[problemIndex]).toBe(
-      `wishem: problem in ${stateFile}: ${BYTES_PROBLEM.replace(
-        /"sha256-[^"]*"/,
-        `"sha256-${H2.slice('sha256-'.length).toUpperCase()}"`,
-      )}`,
+      `wishem: problem in ${stateFile}: ${BYTES_PROBLEM}`,
     )
     expect(outputLines[problemIndex + 1]).toBe('wishem: product: the last correct model stays')
     expect(hashOf(productModel(), ASSET_1)).toContain(H2)
@@ -365,7 +383,7 @@ describe('the test guide: the command with the assets of a product', () => {
       () => readFileSync(modelFile, 'utf8'),
     )
     process.kill(-commandPid, 'SIGINT')
-    expect(await run.exit).toBe(0)
+    expect(await withinLimit(run.exit, EXIT_WAIT_MS, () => `no exit: ${run.output()}`)).toBe(0)
     expect(run.output()).toContain('wishem: construct play stopped')
     await until(
       () => !alive(pid),
