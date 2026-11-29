@@ -45,6 +45,7 @@ const withView = views(
 
 /** Each entity has a `List` component that names the entity given for it, or no field. */
 const model = (refs: Record<string, string | undefined>): Model => ({
+  assets: [],
   definitions: [
     { id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'reference' }] },
     { id: CT_PLAIN, label: 'Plain', fields: [{ id: FLD_PLAIN_NEXT, label: 'next', type: 'reference' }] },
@@ -146,6 +147,7 @@ describe('findHolds', () => {
 
   it('holds no entity for a field that is not a reference and has the ID of an entity', () => {
     const text: Model = {
+      assets: [],
       definitions: [{ id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'string' }] }],
       entities: [
         { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
@@ -162,6 +164,7 @@ describe('findHolds', () => {
       comp(holder, CT_LIST, { [FLD_FIRST]: first, ...(second === undefined ? {} : { [FLD_SECOND]: second }) }),
     ]
     const diamond: Model = {
+      assets: [],
       definitions: [
         {
           id: CT_LIST,
@@ -206,6 +209,7 @@ describe('findHolds', () => {
   describe('a reference-list field', () => {
     const FLD_CARDS = 'fld_aaaaaaaa-0000-4000-8000-000000000031'
     const deck = (cards: string[] | undefined, componentType = CT_LIST): Model => ({
+      assets: [],
       definitions: [
         { id: componentType, label: 'Deck', fields: [{ id: FLD_CARDS, label: 'cards', type: 'reference-list' }] },
       ],

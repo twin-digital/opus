@@ -48,6 +48,7 @@ const entity = (id: string, color?: string): Entity => ({
 })
 
 const modelOf = (...entities: Entity[]): Model => ({
+  assets: [],
   definitions: [
     { id: CLEAR_COLOR, label: 'Clear color', fields: [{ id: COLOR_FIELD, label: 'Color', type: 'string' }] },
     { id: OTHER_TYPE, label: 'Other', fields: [] },
@@ -369,6 +370,7 @@ describe('startRenderer: props and viewport', () => {
   it('gives the value of the field of the map when two labels have one name, and no warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const model: Model = {
+      assets: [],
       definitions: [
         {
           id: CLEAR_COLOR,
@@ -405,6 +407,7 @@ describe('startRenderer: props and viewport', () => {
 
     await editor.submit(
       storeInputs().replaceModel({
+        assets: [],
         definitions: [{ id: CLEAR_COLOR, label: 'Clear color', fields: [{ id: COLOR_FIELD, label, type: 'string' }] }],
         entities: [entity(E1, RED)],
       }),
@@ -459,6 +462,7 @@ describe('startRenderer: a reference-list field', () => {
   const DECK = 'e_8b0e2c4a-9d13-4f7e-8a26-3c1d4e5f6a7b'
 
   const deckModel = (cards: string[]): Model => ({
+    assets: [],
     definitions: [
       { id: CLEAR_COLOR, label: 'Clear color', fields: [{ id: COLOR_FIELD, label: 'Color', type: 'string' }] },
       { id: DECK_TYPE, label: 'Deck', fields: [{ id: CARDS_FIELD, label: 'Cards', type: 'reference-list' }] },
@@ -1211,6 +1215,7 @@ describe('startRenderer: warnings', () => {
   it('writes the line again after a model with no problem, then one with the problem', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const withField: Model = {
+      assets: [],
       definitions: [
         {
           id: CLEAR_COLOR,
@@ -1289,6 +1294,7 @@ describe('startRenderer: warnings through a link', () => {
     expect(warn).toHaveBeenCalledTimes(1)
 
     const defined: Model = {
+      assets: [],
       definitions: [...model.definitions, { id: MISSING_TYPE, label: 'Missing', fields: [] }],
       entities: [{ id: E1, enabled: true, components: [comp(E1, MISSING_TYPE)] }],
     }

@@ -42,7 +42,11 @@ const entity = (id: string, count: FieldValue | undefined): Entity => ({
 
 const stringCounter = { ...counter, fields: [{ ...counter.fields[0], type: 'string' }] }
 
-const modelOf = (...entities: Entity[]): Model => ({ definitions: [color, counter] as Model['definitions'], entities })
+const modelOf = (...entities: Entity[]): Model => ({
+  assets: [],
+  definitions: [color, counter] as Model['definitions'],
+  entities,
+})
 
 const sampleModel = (): Model => ({ ...modelOf(), entities: state.entities as unknown as Entity[] })
 

@@ -406,7 +406,7 @@ describe('the storage subsystem for files', () => {
 
     it('does not write a removed component type', async () => {
       const entities = [{ id: E, enabled: true, components: [] }]
-      expect((await client.submit(inputs.replaceModel({ definitions: [], entities }))).ok).toBe(true)
+      expect((await client.submit(inputs.replaceModel({ assets: [], definitions: [], entities }))).ok).toBe(true)
       await unchanged()
       expect(await readdir(path.join(folder, 'definitions'))).toEqual([`${CT}.json`])
     })
@@ -538,7 +538,9 @@ describe('the storage subsystem for files', () => {
       expect((await setTitle('Waiting')).ok).toBe(true)
       await pause(200)
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
-      await client.submit(inputs.replaceModel({ definitions: disk.definitions, entities: store().entities }))
+      await client.submit(
+        inputs.replaceModel({ assets: [], definitions: disk.definitions, entities: store().entities }),
+      )
       await eventually(() => lines.filter(isEqualAgain).length === 1)
       await eventually(async () => (await fileTitle()) === 'Waiting')
     })

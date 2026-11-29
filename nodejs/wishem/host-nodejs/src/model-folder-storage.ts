@@ -115,6 +115,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       const next: Model = {
         definitions: sameDefinitions(read, synced) ? store.definitions : read.definitions,
         entities: sameEntities(read.entities, synced.entities) ? store.entities : read.entities,
+        assets: store.assets,
       }
       let changed = false
       if (!isEqual(next, store)) {

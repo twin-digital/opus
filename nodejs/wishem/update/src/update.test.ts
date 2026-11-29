@@ -24,6 +24,7 @@ const fieldsOf = (entity: Model['entities'][number] | undefined, type: string) =
   entity?.components.find((candidate) => candidate.type === type)?.fields
 
 const model = (count = 0): Model => ({
+  assets: [],
   definitions: [
     {
       id: COUNTER,

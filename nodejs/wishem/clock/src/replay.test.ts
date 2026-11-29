@@ -18,6 +18,7 @@ const ENT = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const ENT2 = 'e_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 
 const model: Model = {
+  assets: [],
   definitions: [{ id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] }],
   entities: [{ id: ENT, enabled: true, components: [comp(ENT, CT, { [FLD]: 'Wishem' })] }],
 }

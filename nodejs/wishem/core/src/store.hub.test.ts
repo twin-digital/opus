@@ -321,7 +321,6 @@ describe('the example of the README', () => {
 
 describe('the flag inputs in a hub', () => {
   const twoModel: Model = {
-    assets: [],
     ...model,
     entities: [
       {

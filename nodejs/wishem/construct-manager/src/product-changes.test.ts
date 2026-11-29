@@ -52,6 +52,7 @@ const part = (model: Model, index: number, type: string): Component => {
 }
 
 const base = (): Model => ({
+  assets: [],
   definitions: [
     { id: CT_A, label: 'A', fields: [{ id: F_A, label: 'a', type: 'string' }] },
     { id: CT_B, label: 'B', fields: [{ id: F_B, label: 'b', type: 'string' }] },
@@ -374,6 +375,7 @@ describe('productChanges', () => {
     })
 
     const modelOf = (...entities: Entity[]): Model => ({
+      assets: [],
       definitions: [
         { id: CT_A, label: 'A', fields: [{ id: F_A, label: 'a', type: 'string' }] },
         {

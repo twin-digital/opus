@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { serveHub } from './serve-hub.js'
 import type { HubServer, ServeHubOptions } from './serve-hub.js'
 
-const model: Model = { definitions: [], entities: [] }
+const model: Model = { assets: [], definitions: [], entities: [] }
 
 const makeHub = () => createHub({ subsystems: [createTime(), createStore({ model })] })
 
