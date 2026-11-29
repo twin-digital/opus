@@ -73,6 +73,25 @@ describe('readScript', () => {
   })
 })
 
+describe('a target with product folders and no product store', () => {
+  const noProductStore = (): ToolContext => {
+    const hub = createHub({ subsystems: [createStore({ model: MODEL })] })
+    hub.start()
+    hubs.push(hub)
+    return toolContext(hub, {
+      workbench: { views: WORKBENCH_VIEWS },
+      product: { views: wishemPath('sample-product/views/react'), scripts: SCRIPTS },
+    })
+  }
+
+  it('gives the text of the product and no code, for readScript and readView', async () => {
+    const context = noProductStore()
+    const none = { ok: false, text: 'The workbench has no product.' }
+    expect(await readScript(context, { target: 'product', name: 'Color' })).toEqual(none)
+    expect(await readView(context, { target: 'product', name: 'Color' })).toEqual(none)
+  })
+})
+
 describe('readView', () => {
   it('gives the code and the sidecar of a view of the workbench', async () => {
     const result = await readView(await contextOf(), { target: 'workbench', name: 'AppBar' })

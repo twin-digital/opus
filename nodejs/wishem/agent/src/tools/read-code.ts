@@ -17,13 +17,12 @@ const read = async (context: ToolContext, target: Target, name: string, kind: Ki
   if (!isCodeName(name)) {
     return { ok: false, text: `The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.` }
   }
+  if (target === 'product' && !resolveTarget(context, target).ok) {
+    return { ok: false, text: NO_PRODUCT }
+  }
   const folder = context.folders[target]?.[kind.folder]
   if (folder === undefined) {
-    if (target === 'workbench') {
-      return { ok: false, text: `The workbench has no ${kind.folder} folder.` }
-    }
-    const resolved = resolveTarget(context, target)
-    return { ok: false, text: resolved.ok ? `The product has no ${kind.folder} folder.` : NO_PRODUCT }
+    return { ok: false, text: `The ${target} has no ${kind.folder} folder.` }
   }
   try {
     const code = await readCodeFile(folder, `${name}${kind.codeSuffix}`)
