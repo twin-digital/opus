@@ -1,5 +1,5 @@
 // Test support: `node run.mjs` of a real build in its own process group, and the helpers of the tests of its processes.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -10,6 +10,9 @@ import type { RemoteLink } from '@thrashplay/wishem-hub'
 import { reapWhenParentDies } from './reap.js'
 
 export const HOLD_LISTEN = join(import.meta.dirname, 'hold-listen.ts')
+export const HOLD_EARLY = join(import.meta.dirname, 'hold-early.ts')
+export const BLOCK_STOP = join(import.meta.dirname, 'block-stop.ts')
+export const END_AT_LISTENING = join(import.meta.dirname, 'end-at-listening.ts')
 
 /** The limit of each wait for an event of a process. */
 export const WAIT_MS = 15_000
@@ -151,6 +154,39 @@ export const isFree = (port: number): Promise<boolean> =>
 /** The address of the link in the output of `run.mjs`. */
 export const linkOf = (output: string): string | undefined =>
   /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/.exec(output)?.[1]
+
+/** The process ID of the construct process of a running product, or `undefined` when it has none. */
+export const constructPid = (product: RunningProduct): number | undefined => {
+  try {
+    const text = execFileSync('pgrep', ['-P', String(product.child.pid ?? 0), '-f', 'construct.mjs'], {
+      encoding: 'utf8',
+    })
+    const pid = Number(text.trim().split('\n')[0])
+    return Number.isInteger(pid) && pid > 0 ? pid : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Tells if a process exists. */
+export const pidAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+/** Opens the link with an output port `viewer` and an input port `input`. `cleanupRuns` closes it. */
+export const connectWithInput = async (linkUrl: string): Promise<RemoteLink> => {
+  const link = await openLink(await webSocketChannel(new WebSocket(linkUrl)), [
+    { id: 'viewer', kind: 'output' },
+    { id: 'input', kind: 'input' },
+  ])
+  links.push(link)
+  return link
+}
 
 /** Opens an output port of the link. `cleanupRuns` closes it. */
 export const connect = async (linkUrl: string): Promise<RemoteLink> => {

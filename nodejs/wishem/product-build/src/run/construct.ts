@@ -40,6 +40,8 @@ const stop = () => {
 
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
+// The IPC channel closes when run.mjs ends, also after SIGKILL.
+process.on('disconnect', stop)
 
 const main = async () => {
   const { values } = parseArgs({

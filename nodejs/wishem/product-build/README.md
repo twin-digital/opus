@@ -27,6 +27,13 @@ When a handler of a script throws, the construct process writes `wishem: the scr
 
 On `SIGINT` or `SIGTERM`, `run.mjs` sends `SIGTERM` to the construct process, stops the Godot application, and ends with exit code 0 when the construct process ends. The construct process stops the clock and the hub, closes each link, and releases the port. When the construct process ends for a different reason, `run.mjs` stops the Godot application and ends with its exit code (1 for a signal). A port in use gives exit code 1. A build with no Godot application refuses `--godot` with exit code 2.
 
+The limits of the two processes:
+
+- The stop: when the construct process does not end in 5 seconds after `run.mjs` sends it `SIGTERM`, `run.mjs` sends `SIGKILL`, prints `wishem: the construct process did not stop in 5 seconds`, and ends with exit code 1.
+- The start: when the construct process does not send `listening` in 20 seconds, `run.mjs` sends `SIGKILL`, prints `wishem: the construct process did not start in 20 seconds`, and ends with exit code 1. When the construct process ends before `listening`, `run.mjs` ends with its exit code (1 for a signal).
+- The end of `run.mjs`: the construct process stops when its IPC channel closes. A reaper (`src/run/reaper.ts`) also ends it. The reaper is a small detached Node.js process with no permission model. It checks `run.mjs` and the construct process about each 500 milliseconds, and sends `SIGKILL` to the construct process when `run.mjs` is gone. It ends the construct process also when a handler of a script blocks the event loop.
+- A Godot application that `run.mjs` is starting when the construct process ends gets the stop in the same way as a Godot application that runs.
+
 ### What a script can reach
 
 A script is trusted code. `run.mjs` starts `construct.mjs` with `constructProcessOptions(buildFolder)` (`src/run/construct-options.ts`):
@@ -44,7 +51,12 @@ The environment of the construct process is empty. On Windows it holds only `Sys
 - The IPC channel to `run.mjs` stays open. A script can send a message on it.
 - The permission model is not a boundary against code that is written to attack. Run only builds that you trust.
 
-The tests set two variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOAD` gives the path of a preload for the construct process (`constructProcessOptions` adds `--import=<path>` and `--allow-fs-read=<path>`). The tests give the preload `src/run/hold-listen.ts`, which holds the listen call of the construct process until a signal.
+The tests set two variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOAD` gives the path of a preload for the construct process (`constructProcessOptions` adds `--import=<path>` and `--allow-fs-read=<path>`). `WISHEM_TEST_START_LIMIT_MS` gives the limit of the start in milliseconds (a positive integer). The tests give these preloads:
+
+- `src/run/hold-listen.ts` holds the listen call of the construct process until a signal.
+- `src/run/hold-early.ts` holds `construct.mjs` before its listeners, so a signal ends it.
+- `src/run/block-stop.ts` blocks the event loop at `SIGTERM`, so the construct process does not stop.
+- `src/run/end-at-listening.ts` ends the construct process with exit code 5 when it sends `listening`.
 
 ## The product page
 
@@ -103,7 +115,7 @@ The construct process cannot run from source under the permission model. Each te
 | ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
 | `main.usage.test.ts`            | 1      | The options, the usage errors, the refusal of Godot, the ports                                         |
 | `main.test.ts`                  | 3      | The lines of the product, the two processes, the fault line, `--paused`, a bad model                   |
-| `main.stop.test.ts`             | 1      | Ctrl+C, `SIGTERM`, a signal before the link line, a failed start after a signal                        |
+| `main.stop.test.ts`             | 3      | The stop, the kill, the start limit, `SIGKILL` of `run.mjs`, the end of the construct process, Godot   |
 | `main.godot.test.ts`            | 1      | The arguments of Godot, a Godot that does not start, the stop of Godot, a Godot that ignores `SIGTERM` |
 | `construct-permissions.test.ts` | 4      | A read, a write, a child process, and an environment variable of a script; the flags                   |
 
@@ -141,7 +153,8 @@ Each archive has the notice "All rights reserved." Wishem has no licence. Each n
 - `src/run/construct.ts`: the entry of `construct.mjs` (the construct process).
 - `src/run/construct-options.ts`: `constructProcessOptions`, the flags and the environment of the construct process.
 - `src/run/godot.ts`: `startGodot`, the start and the stop of the Godot application.
-- `src/run/hold-listen.ts`: the test preload that holds the listen call.
+- `src/run/reaper.ts`: `startReaper`, which ends the construct process when `run.mjs` is gone.
+- `src/run/hold-listen.ts`, `hold-early.ts`, `block-stop.ts`, `end-at-listening.ts`: the test preloads.
 - `src/run/run-build.ts` and `src/run/run-process.ts`: test support. A real build with the scripts of a test, and `node run.mjs` in its own process group.
 - `src/page/`: the product page (`ProductPage`, `main.tsx`, `index.html`).
 - `src/build/page-config.ts`: `pageConfig`.

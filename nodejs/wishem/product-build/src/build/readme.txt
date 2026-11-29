@@ -27,6 +27,13 @@ Files:
   NOTICE.txt                 The notice of the product.
   THIRD-PARTY-NOTICES.txt    The licences of the packages in this build.
 
+Stop:
+
+  Press Ctrl+C, or send SIGINT or SIGTERM to run.mjs. run.mjs stops construct.mjs and the Godot application.
+  If construct.mjs does not end in 5 seconds, run.mjs kills it, prints a line, and ends with exit code 1.
+  If construct.mjs does not start in 20 seconds, run.mjs kills it, prints a line, and ends with exit code 1.
+  If run.mjs ends in any way, construct.mjs ends too.
+
 What a script can reach:
 
   A script is trusted code. The scripts of this build run in construct.mjs.
