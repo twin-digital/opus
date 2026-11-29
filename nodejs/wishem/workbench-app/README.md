@@ -62,6 +62,14 @@ The code of a script runs in a child process, the workbench script process. The 
 
 The child process runs with the permission model: it reads only the code of the workbench packages and the scripts folder, writes no file, starts no child process and no worker thread, and gets none of the variables of the workbench process. It has no network on Node.js 25 or later. Node.js 24 has no flag for the network, so a script can open a connection there. The permission model is not a boundary against code that attacks. The reply of the child process is trusted: a handler can send a message that looks like the answer of the call, so it can write a different component or name a different script. The IPC channel to the workbench process is open to the code. See "The trust model of the script process" in `construct-manager/README.md`.
 
+#### A write into the product, and a refused input
+
+With `--product`, a script of the workbench reads and writes the product model through a `component` field (`ref` and `through` in `@thrashplay/wishem-scripts`). `startWorkbench` gives the script process the part `product` as a target, and wraps the store `product` with `wrapProduct` so that a write of a handler reaches it. The part `product` changes, the storage subsystem writes the `state.json` of the product folder, and the construct manager sends the change to a running product construct. A rewind undoes the write in the product with its input. The workbench `state.json` holds no value of such a write.
+
+When the reference is not valid (no target, or a target that lacks a field of the requirement), the hub refuses the input with the reason `invalid`, records nothing, and keeps each part. The terminal prints `wishem: <message> The input <type> is refused.` The page shows the problem in the row of the change. A hand edit of `state.json` logs the problem and `wishem: the last correct model stays`. A reload of a script that writes through a reference that is not valid prints `The input update/reload is refused.` The input `update/start` is the exception: it gives a fault of the script.
+
+`WorkbenchOptions.onStorageIdle(store)` is for tests: it runs when the writes of the `state.json` of `store` or `product` end.
+
 #### The callout of a fault
 
 While the part `update` of the workbench link holds a fault, the page shows a callout (`ScriptFault` in `src/tools/ScriptFault.tsx`) between the pictures of the views and the main area. It uses the catalog `Callout` (variant `danger`, title `Script error`), has the role `alert`, and goes when the part holds no fault. It shows the line `faultLine(fault, update)` of `src/tools/script-fault.ts`, the name of the component (for example `AppBar C_5D1F8A3E`), and the button `Resume`. The button sends `update/resume` and shows its loading state until the outcome. When the hub refuses the input, the callout stays and a line under the button shows the first problem. For a fault of the script process (the script `workbench scripts`), the callout says `The workbench scripts stopped: <message>` and has no button.
@@ -79,6 +87,8 @@ The script prints these lines:
 | `wishem: scripts: <line>`                                                                       | A line that a script writes with `console.*` |
 | `wishem: the script <name> failed at the event <event>: <message>`                              | A new fault of a handler                     |
 | `wishem: the script <name> set <label> of <component ID> (input <seq>, <type>)`                 | A write of a handler, not after a rewind     |
+| `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`  | A write of a handler into the product        |
+| `wishem: <message> The input <type> is refused.`                                                | A refused write through a reference          |
 | `wishem: the scripts are loaded again (version <n>): <names>`                                   | A change to the folder that loads            |
 | `wishem: the scripts cannot be loaded again: <message>`                                         | A change to the folder that fails            |
 | `wishem: the workbench scripts stopped: <message>. Restart the workbench to run scripts again.` | The child process failed                     |

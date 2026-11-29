@@ -75,10 +75,13 @@ const construct = await startConstruct({ folder, subsystems: [counter] })
 
 ## Start hooks
 
-`startConstruct` takes two hooks. A caller that adds subsystems around the store uses them.
+`startConstruct` takes three hooks. A caller that adds subsystems around the store uses them.
 
 - `wrapStore(store)` gets the store `store` and gives the list of model subsystems that the hub gets in its place. The last subsystem of the list has the ID `store`. The storage subsystem writes the part `store`.
 - `onStart(hub)` runs in the task of `hub.start()`. It can return a promise.
+- `wrapProduct(store)` gets the store `product` and gives the model subsystem that the hub gets in its place. The result has the ID `product`, or `startConstruct` rejects and opens no server. The order of the hub does not change: `store`, `product-bytes`, `product`. The storage subsystem writes the part `product`. `startConstruct` does not call it when no product is mounted.
+
+`onStorageIdle(store)` is an option for tests. It runs when the queue of reads and writes of the storage subsystem of `store` or `product` is empty. It is the known event that a write of a `state.json` ended.
 
 The order of the start with no `onStart`: serve the link, start the hub, start the watch.
 

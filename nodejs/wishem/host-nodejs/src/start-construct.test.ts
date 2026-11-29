@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import type { FSWatcher, PathLike } from 'node:fs'
-import { watch } from 'node:fs'
+import { readFileSync, watch } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import type { AddressInfo } from 'node:net'
@@ -618,7 +618,9 @@ describe('startConstruct with a product', () => {
   }
 
   const start = async (
-    options: { folder?: string; port?: number; product?: string; onWatchError?: (error: Error) => void } = {},
+    options: Partial<
+      Pick<ConstructOptions, 'folder' | 'port' | 'product' | 'onWatchError' | 'wrapProduct' | 'onStorageIdle'>
+    > = {},
   ) => {
     construct = await startConstruct({
       folder,
@@ -953,6 +955,72 @@ describe('startConstruct with a product', () => {
         storeInputs('product').addEntity({ id, components: [comp(id, COUNTER_CT, { [COUNT_FLD]: '1' })] }),
       )
       expect(control.ok).toBe(true)
+    })
+  })
+
+  describe('wrapProduct and onStorageIdle', () => {
+    /** Counts the inputs that the wrapped store applies. */
+    const counting = () => {
+      const seen: string[] = []
+      const wrap = (store: ModelSubsystem<Model>): ModelSubsystem<Model> => ({
+        ...store,
+        apply: (current, input, context) => {
+          seen.push(input.type)
+          return store.apply(current, input, context)
+        },
+      })
+      return { seen, wrap }
+    }
+
+    it('gives the hub the wrapped store in place of the store product, after the store and its byte index', async () => {
+      const { seen, wrap } = counting()
+      const started = await start({ wrapProduct: wrap })
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'product-bytes', 'product'])
+      expect((await setCount(client(started), '7')).ok).toBe(true)
+      expect(seen).toEqual(['product/set-field'])
+      expect(count(started)).toBe('7')
+    })
+
+    it('writes the state.json of the product for a change of the part product', async () => {
+      const { wrap } = counting()
+      const started = await start({ wrapProduct: wrap })
+      await setCount(client(started), '7')
+      await eventually(() => fileHas(productFolder, '"7"'))
+    })
+
+    it('does not call wrapProduct with no product', async () => {
+      const wrap = vi.fn((store: ModelSubsystem<Model>) => store)
+      const started = await start({ product: undefined, wrapProduct: wrap })
+      expect(wrap).not.toHaveBeenCalled()
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store'])
+    })
+
+    it('rejects a result with the ID store, and opens no server', async () => {
+      vi.mocked(serveHub).mockClear()
+      await expect(start({ wrapProduct: (store) => ({ ...store, id: 'store' }) })).rejects.toThrow('product')
+      expect(serveHub).not.toHaveBeenCalled()
+    })
+
+    it('calls onStorageIdle with product after the write of the product state.json', async () => {
+      const idle: { store: string; written: boolean }[] = []
+      const started = await start({
+        onStorageIdle: (store) => {
+          idle.push({ store, written: readFileSync(productFile(), 'utf8').includes('"7"') })
+        },
+      })
+      await setCount(client(started), '7')
+      await eventually(() => idle.some(({ store, written }) => store === 'product' && written))
+    })
+
+    it('calls onStorageIdle with store after the write of the workbench state.json', async () => {
+      const idle: { store: string; written: boolean }[] = []
+      const started = await start({
+        onStorageIdle: (store) => {
+          idle.push({ store, written: readFileSync(path.join(folder, 'state.json'), 'utf8').includes('Second') })
+        },
+      })
+      await setTitle(client(started), 'Second')
+      await eventually(() => idle.some(({ store, written }) => store === 'store' && written))
     })
   })
 

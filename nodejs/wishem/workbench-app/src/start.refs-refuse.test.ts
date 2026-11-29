@@ -1,0 +1,178 @@
+// @vitest-environment node
+import { spawnSync } from 'node:child_process'
+import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { storeInputs } from '@thrashplay/wishem-core'
+import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
+import { startWorkbench } from '../scripts/start.js'
+import type { Workbench } from '../scripts/start.js'
+
+const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
+
+vi.mock('vite', async (importActual) => {
+  const actual = await importActual<typeof import('vite')>()
+  return { searchForWorkspaceRoot: actual.searchForWorkspaceRoot, createServer: vite.createServer }
+})
+
+const wishem = join(import.meta.dirname, '..', '..')
+const fixture = join(import.meta.dirname, '..', 'tests', 'fixtures', 'refs-write')
+
+const C_GENERATOR = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
+const C_SPRITE = 'c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b'
+const PROMPT = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+const H1 = 'sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae'
+
+/** The limit of the start of `startWorkbench`. */
+const START_LIMIT_MS = 10_000
+/** The limit of each wait after the start. */
+const WAIT_LIMIT_MS = 10_000
+const NONE_LIMIT_MS = 5000
+
+const REFUSED = `The script Generator cannot write through the reference "target" of the component ${C_GENERATOR}: no component has the ID ${C_SPRITE}.`
+
+/** Rejects when the promise does not settle in `limitMs`. */
+const within = <T>(promise: Promise<T>, limitMs: number, what: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${what} did not end in ${String(limitMs)} ms`))
+    }, limitMs)
+  })
+  return Promise.race([promise, limit]).finally(() => {
+    clearTimeout(timer)
+  })
+}
+
+/** The IDs of the processes that hold `text` in their command line. */
+const processesOf = (text: string): number[] =>
+  spawnSync('pgrep', ['-f', text], { encoding: 'utf8' })
+    .stdout.split('\n')
+    .filter((line) => line !== '')
+    .map(Number)
+
+/** Waits at most `limitMs` until no process holds `text` in its command line. */
+const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
+  const end = Date.now() + limitMs
+  let found = processesOf(text)
+  while (found.length > 0 && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    found = processesOf(text)
+  }
+  return found
+}
+
+/** Writes a file in one step: a temporary file and a rename. */
+const writeOnce = (file: string, text: string) => {
+  writeFileSync(`${file}.tmp`, text)
+  renameSync(`${file}.tmp`, file)
+}
+
+describe('a write through a reference that is not valid refuses the input of the workbench', () => {
+  let folder = ''
+  let workbench: Workbench | undefined
+  const lines: string[] = []
+  const watchers: { text: string; resolve: () => void }[] = []
+
+  /** Gives a promise that ends at the next line that holds `text`. Make it before the change that causes the line. */
+  const nextLine = (text: string) =>
+    new Promise<void>((resolve) => {
+      watchers.push({ text, resolve })
+    })
+
+  beforeEach(() => {
+    lines.length = 0
+    watchers.length = 0
+    vite.createServer.mockReset()
+    vite.createServer.mockResolvedValue({
+      listen: () => Promise.resolve(),
+      httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
+      close: () => Promise.resolve(),
+    })
+    folder = mkdtempSync(join(tmpdir(), 'refs-refuse-'))
+    cpSync(join(wishem, 'workbench', 'model'), join(folder, 'model'), { recursive: true })
+    cpSync(join(fixture, 'model'), join(folder, 'model'), { recursive: true })
+    cpSync(join(wishem, 'sample-product', 'model'), join(folder, 'product'), { recursive: true })
+    cpSync(join(fixture, 'product'), join(folder, 'product'), { recursive: true })
+    cpSync(join(fixture, 'scripts'), join(folder, 'scripts'), { recursive: true })
+  })
+
+  afterEach(async () => {
+    await workbench?.close()
+    workbench = undefined
+    expect(await untilNone(folder, NONE_LIMIT_MS)).toEqual([])
+    rmSync(folder, { recursive: true, force: true })
+  }, 10_000)
+
+  it('refuses a hand edit and a reload, and keeps the last correct state', { timeout: 75_000 }, async () => {
+    workbench = await within(
+      startWorkbench({
+        model: join(folder, 'model'),
+        scripts: join(folder, 'scripts'),
+        product: join(folder, 'product'),
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: (line) => {
+          lines.push(line)
+          watchers
+            .splice(0)
+            .filter((watcher) => {
+              if (line.includes(watcher.text)) {
+                watcher.resolve()
+                return false
+              }
+              return true
+            })
+            .forEach((watcher) => watchers.push(watcher))
+        },
+      }),
+      START_LIMIT_MS,
+      'the start of the workbench',
+    )
+    const link = await openLink(await webSocketChannel(new WebSocket(workbench.linkUrl)), [
+      { id: 'page-input', kind: 'input' },
+    ])
+    try {
+      const removed = await within(
+        link.ports['page-input'].submit(storeInputs('product').removeComponent({ component: C_SPRITE })),
+        WAIT_LIMIT_MS,
+        'the removal of the target',
+      )
+      expect(removed.ok).toBe(true)
+
+      // A hand edit: the prompt changes, so the handler writes through the target that is gone.
+      const stateFile = join(folder, 'model', 'state.json')
+      const before = readFileSync(stateFile, 'utf8')
+      const edited = JSON.parse(before) as {
+        entities: { components: { id: string; fields: Record<string, unknown> }[] }[]
+      }
+      const generator = edited.entities.flatMap((entity) => entity.components).find((c) => c.id === C_GENERATOR)
+      if (generator === undefined) {
+        expect.fail('the fixture has no Generator')
+      }
+      generator.fields[PROMPT] = 'c'
+      const kept = nextLine('wishem: the last correct model stays')
+      writeOnce(stateFile, JSON.stringify(edited))
+      await within(kept, WAIT_LIMIT_MS, 'the line of the hand edit')
+      expect(lines.some((line) => line.includes(REFUSED))).toBe(true)
+      expect(readFileSync(stateFile, 'utf8')).not.toBe(before)
+    } finally {
+      link.close()
+    }
+
+    // A reload: a handler of `reload` writes through the target that is gone.
+    const script = join(folder, 'scripts', 'Generator.ts')
+    const reloaded = nextLine('The input update/reload is refused.')
+    writeOnce(
+      script,
+      readFileSync(script, 'utf8').replace(
+        'export default {',
+        `export default {\n  reload: () => ({ through: { target: { image: '${H1}' } } }),`,
+      ),
+    )
+    await within(reloaded, WAIT_LIMIT_MS, 'the line of the reload')
+    expect(lines).toContain(`wishem: ${REFUSED} The input update/reload is refused.`)
+  })
+})

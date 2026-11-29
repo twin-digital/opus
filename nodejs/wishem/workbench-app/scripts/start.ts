@@ -24,7 +24,7 @@ import { ModelError, type Model } from '@thrashplay/wishem-core'
 import { PRODUCT_ID, startConstruct } from '@thrashplay/wishem-host-nodejs'
 import { createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
-import type { Hub } from '@thrashplay/wishem-hub'
+import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
 import { viewTypesLines } from './view-types-report.ts'
@@ -65,6 +65,8 @@ export interface WorkbenchOptions {
   cacheDir?: string
   /** More folders that the page server can serve. Default: none. */
   serveFolders?: readonly string[]
+  /** For tests: called when the queue of writes of a `state.json` is empty. `store` is `store` or `product`. */
+  onStorageIdle?: (store: 'store' | 'product') => void
   /** Default: write to the terminal. */
   log?: (line: string) => void
 }
@@ -365,6 +367,19 @@ const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T>
   return result
 }
 
+/**
+ * The store `product` with the writes of the update subsystem. Only an input that the update subsystem handles
+ * applies the writes of its part, so an input of the product alone never applies an earlier write again.
+ */
+const wrapProduct = (store: ModelSubsystem<Model>, updateInputs: readonly string[]): ModelSubsystem<Model> => {
+  const writes = createWritesStore(store, { owner: 'store', inputs: updateInputs })
+  const handled = new Set(updateInputs)
+  return {
+    ...writes,
+    apply: (part, input, context) => (handled.has(input.type) ? writes : store).apply(part, input, context),
+  }
+}
+
 export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Workbench> => {
   const {
     model = modelFolder,
@@ -437,6 +452,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       host = await startScriptHost({
         folder: resolve(scripts),
         byteIndex: 'bytes',
+        ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
         ...(options.callTimeoutMs === undefined ? {} : { callTimeoutMs: options.callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
         onLine: (text) => {
@@ -465,10 +481,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       port: hubPort,
       log,
       subsystems: product === undefined ? undefined : [createConstructList()],
+      ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
       ...(scriptHost === undefined ?
         {}
       : {
           wrapStore: (store) => [scriptHost.update, createWritesStore(store)],
+          wrapProduct: (store) => wrapProduct(store, scriptHost.update.inputs),
           onStart: async (hub: Hub) => {
             attached = await attachScriptHost(hub, scriptHost, {
               onLine: log,
