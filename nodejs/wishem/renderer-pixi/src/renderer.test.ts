@@ -1336,3 +1336,65 @@ describe('startRenderer: warnings through a link', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('startRenderer: assets', () => {
+  const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const IMAGE_TYPE = 'ct_8c1e2a9f-1b47-4d0a-9e51-6c2f7a1b0d37'
+  const IMAGE_FIELD = 'fld_3a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c60'
+  const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
+  it('keeps no object for a component of an asset that has a view, and reports no error', () => {
+    const model: Model = {
+      ...modelOf(entity(E1, BLUE)),
+      assets: [{ id: ASSET, enabled: true, components: [comp(ASSET, CLEAR_COLOR, { [COLOR_FIELD]: RED })] }],
+    }
+    const { screen } = makeHub(model)
+    const view = makeView()
+    const onError = vi.fn()
+    const stage = new Container()
+
+    startRenderer({ port: screen, views: tableOf(view), stage, viewport: VIEWPORT, onError })
+
+    expect(objectsOf(stage)).toHaveLength(1)
+    expect(tintsOf(stage)).toEqual([hex(BLUE)])
+    expect(view.create).toHaveBeenCalledTimes(1)
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('gives the view the string of the value of an asset field and of a bytes field', () => {
+    const model: Model = {
+      assets: [{ id: ASSET, enabled: true, components: [comp(ASSET, CLEAR_COLOR)] }],
+      definitions: [
+        { id: CLEAR_COLOR, label: 'Clear color', fields: [{ id: SECOND_FIELD, label: 'Color', type: 'string' }] },
+        {
+          id: IMAGE_TYPE,
+          label: 'Image',
+          fields: [
+            { id: IMAGE_FIELD, label: 'Image', type: 'asset', requires: CLEAR_COLOR },
+            { id: COLOR_FIELD, label: 'Data', type: 'bytes', accept: ['image/*'] },
+          ],
+        },
+      ],
+      entities: [
+        { id: E1, enabled: true, components: [comp(E1, IMAGE_TYPE, { [IMAGE_FIELD]: ASSET, [COLOR_FIELD]: HASH })] },
+      ],
+    }
+    const { screen } = makeHub(model)
+    const view: TestView = { create: vi.fn(() => new Sprite(Texture.WHITE)), update: vi.fn() }
+    const table: ViewTable = new Map([
+      [
+        IMAGE_TYPE,
+        {
+          sidecar: 'Image.view.json',
+          componentType: IMAGE_TYPE,
+          props: { image: IMAGE_FIELD, data: COLOR_FIELD },
+          view,
+        },
+      ],
+    ])
+
+    startRenderer({ port: screen, views: table, stage: new Container(), viewport: VIEWPORT })
+
+    expect(view.update.mock.calls[0][1]).toEqual({ image: ASSET, data: HASH })
+  })
+})
