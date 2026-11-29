@@ -534,7 +534,7 @@ describe('createUpdate: an asset', () => {
   }
 
   it('runs the behavior for the entity and not for the asset', async () => {
-    const { after } = await run(withAsset([model().entities[0] as Model['entities'][number]]))
+    const { after } = await run(withAsset([model().entities[0]]))
     expect(fieldsOf(after.entities[0], COUNTER)?.[COUNT]).toBe(1)
     expect(fieldsOf(after.assets[0], COUNTER)?.[COUNT]).toBe(5)
   })
