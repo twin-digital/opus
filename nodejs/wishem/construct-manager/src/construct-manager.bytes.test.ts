@@ -164,6 +164,20 @@ describe('attachConstructManager with a byte index', () => {
     expect(countOf(play())).toBe(25)
   })
 
+  it('sends bytes/add before store/set-field when one pass changes both', async () => {
+    attach()
+    await start()
+    const mark = play().seq
+    const results = await Promise.all([tester.submit(addBytes(H2)), tester.submit(setHash(H2))])
+    expect(results.every((result) => result.ok)).toBe(true)
+    await eventually(() => hashOf(play()) === H2)
+    const types = play()
+      .record()
+      .filter((recorded) => recorded.seq > mark && recorded.source === CONSTRUCT_MANAGER_ID)
+      .map((recorded) => recorded.type)
+    expect(types).toEqual(['bytes/add', 'store/set-field'])
+  })
+
   it('sends bytes/add for a new entry with no change of the product', async () => {
     attach()
     await start()
