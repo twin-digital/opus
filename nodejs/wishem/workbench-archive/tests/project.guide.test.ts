@@ -286,7 +286,14 @@ await test('the project of the installed workbench', async (t) => {
       // Step 5: a link client through the address of the page.
       const link = await connect(`${ws}link`)
       const reader = port(link)
-      assert.deepEqual(Object.keys(reader.read()).sort(), ['bytes', 'constructs', 'product', 'product-bytes', 'store', 'update'])
+      assert.deepEqual(Object.keys(reader.read()).sort(), [
+        'bytes',
+        'constructs',
+        'product',
+        'product-bytes',
+        'store',
+        'update',
+      ])
       assert.match(JSON.stringify(reader.read().store), /"Wishem"/)
       assert.match(JSON.stringify(reader.read().product), /"entities":\[\]/)
 
