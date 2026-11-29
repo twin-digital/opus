@@ -35,6 +35,18 @@ describe('EntityList', () => {
   const leaves = (button?: Element) =>
     Array.from(button?.querySelectorAll('span') ?? []).filter((span) => span.children.length === 0)
 
+  it('marks the label and the short ID of each item for the guide scripts, also for a disabled entity', () => {
+    draw({ items: [items[0], { ...items[1], enabled: false }] })
+    const marks = buttons().map((button) => [
+      button.querySelector('[data-entity-name]')?.textContent,
+      button.querySelector('[data-entity-id]')?.textContent,
+    ])
+    expect(marks).toEqual([
+      ['Color, Counter', 'e_99969ed3'],
+      ['Switch', 'e_5f0c1d2e'],
+    ])
+  })
+
   it('is a nav named Entities', () => {
     draw()
     expect(container.querySelector('nav')?.getAttribute('aria-label')).toBe('Entities')
