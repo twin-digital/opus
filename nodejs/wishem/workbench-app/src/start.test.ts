@@ -182,7 +182,7 @@ describe('the start script of the workbench', () => {
 
     expect(run.output()).toMatch(
       new RegExp(
-        `^wishem: model ${model.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\nwishem: link at ws://127\\.0\\.0\\.1:\\d+/link\\nwishem: workbench at http://127\\.0\\.0\\.1:\\d+/\\n`,
+        `^wishem: model ${model.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\nwishem: link at ws://127\\.0\\.0\\.1:\\d+/link\\nwishem: tool server at http://127\\.0\\.0\\.1:\\d+/mcp\\nwishem: workbench at http://127\\.0\\.0\\.1:\\d+/\\n`,
       ),
     )
   })
@@ -625,9 +625,10 @@ describe('the start script of the workbench', () => {
 
     expect(workbench.pageUrl).toBe('http://127.0.0.1:5555/')
     expect(workbench.linkUrl).toBe(`ws://127.0.0.1:${String(hubPort)}/link`)
-    expect(lines.slice(0, 3)).toEqual([
+    expect(lines.slice(0, 4)).toEqual([
       `wishem: model ${model}`,
       `wishem: link at ${workbench.linkUrl}`,
+      `wishem: tool server at ${workbench.tools.url}`,
       `wishem: workbench at ${workbench.pageUrl}`,
     ])
 

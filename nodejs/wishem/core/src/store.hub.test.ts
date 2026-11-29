@@ -589,3 +589,93 @@ describe('a link that carries the assets of a store', () => {
     expect(applied[1]?.parts.store.assets).toEqual([])
   })
 })
+
+describe('the inputs of the component types, fields, and components in a hub', () => {
+  const COLOR = 'ct_10000000-0000-4000-8000-000000000001'
+  const COUNTER = 'ct_10000000-0000-4000-8000-000000000002'
+  const FLICKER = 'ct_10000000-0000-4000-8000-000000000003'
+  const F_COLOR = 'fld_10000000-0000-4000-8000-000000000001'
+  const F_COUNT = 'fld_10000000-0000-4000-8000-000000000002'
+  const F_RATE = 'fld_10000000-0000-4000-8000-000000000003'
+  const E1 = 'e_10000000-0000-4000-8000-000000000001'
+  const K_COLOR = 'c_10000000-0000-4000-8000-000000000001'
+  const K_COUNT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+  const K_NEW = 'c_10000000-0000-4000-8000-000000000004'
+
+  const sample: Model = {
+    assets: [],
+    definitions: [
+      { id: COLOR, label: 'Color', fields: [{ id: F_COLOR, label: 'color', type: 'string' }] },
+      { id: COUNTER, label: 'Counter', fields: [{ id: F_COUNT, label: 'count', type: 'number' }] },
+    ],
+    entities: [
+      {
+        id: E1,
+        enabled: true,
+        components: [
+          { id: K_COLOR, type: COLOR, enabled: true, fields: { [F_COLOR]: '#1d4ed8' } },
+          { id: K_COUNT, type: COUNTER, enabled: true, fields: { [F_COUNT]: 3 } },
+        ],
+      },
+    ],
+  }
+
+  const startSample = () => {
+    const hub = createHub({ subsystems: [createStore({ model: sample })], checkpointInterval: 50, recordLimit: 100 })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+
+  it('restores the field and its value with a rewind of remove-field', async () => {
+    const { hub, form } = startSample()
+    await form.submit(storeInputs().setField({ component: K_COLOR, field: F_COLOR, value: '#b91c1c' }))
+    expect(await form.submit(storeInputs().removeField({ componentType: COLOR, field: F_COLOR }))).toEqual({
+      ok: true,
+      seq: 2,
+    })
+    expect(partOf(hub).definitions[0]?.fields).toEqual([])
+    expect(partOf(hub).entities[0]?.components[0]?.fields).toEqual({})
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions[0]?.fields.map((field) => field.id)).toEqual([F_COLOR])
+    expect(partOf(hub).entities[0]?.components[0]?.fields).toEqual({ [F_COLOR]: '#b91c1c' })
+  })
+
+  it('restores the component at its position with a rewind of remove-component', async () => {
+    const { hub, form } = startSample()
+    await form.submit(storeInputs().setField({ component: K_COUNT, field: F_COUNT, value: 9 }))
+    expect(await form.submit(storeInputs().removeComponent({ component: K_COUNT }))).toEqual({ ok: true, seq: 2 })
+    expect(partOf(hub).entities[0]?.components.map((component) => component.id)).toEqual([K_COLOR])
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).entities[0]?.components.map((component) => component.id)).toEqual([K_COLOR, K_COUNT])
+    expect(partOf(hub).entities[0]?.components[1]?.fields).toEqual({ [F_COUNT]: 9 })
+  })
+
+  it('records one input of each of the six types with its source, and a replay gives an equal part', async () => {
+    const { hub, form } = startSample()
+    const inputs = storeInputs()
+    const submitted = [
+      inputs.addComponentType({
+        componentType: { id: FLICKER, label: 'Flicker', fields: [{ id: F_RATE, label: 'rate', type: 'number' }] },
+      }),
+      inputs.addField({ componentType: COLOR, field: { id: F_RATE, label: 'alpha', type: 'number' } }),
+      inputs.addComponent({ entity: E1, component: { id: K_NEW, type: FLICKER, fields: { [F_RATE]: 2 } } }),
+      inputs.removeComponent({ component: K_NEW }),
+      inputs.removeField({ componentType: COLOR, field: F_COLOR }),
+      inputs.removeComponentType({ componentType: FLICKER }),
+    ]
+    for (const input of submitted) {
+      expect(await form.submit(input)).toMatchObject({ ok: true })
+    }
+    const record = hub.record()
+    expect(record.map((entry) => entry.type)).toEqual(submitted.map((input) => input.type))
+    expect(record.every((entry) => entry.source === 'form')).toBe(true)
+
+    const replay = createHub({
+      subsystems: [createStore({ model: sample })],
+      record: { start: { seq: 0, state: { store: sample } }, inputs: record },
+    })
+    expect(partOf(replay)).toEqual(partOf(hub))
+  })
+})

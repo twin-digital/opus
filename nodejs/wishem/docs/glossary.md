@@ -228,7 +228,17 @@ Terms in each group are in alphabetical order.
 
 ## Tools
 
-**Tool**: A part of the designer's view of the product: a screen view, an inspector, a table, an overlay. A tool of the page reads the joined state and sends inputs through the ports of the page. It is not a view. (**Proposed**)
+**Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
+
+**Tool**: A part of the designer's view of the product: a screen view, an inspector, a table, an overlay. A tool of the page reads the joined state and sends inputs through the ports of the page. (**Proposed**) This is not a tool of the agent, and it is not a view.
+
+**Tool (of the agent)** (**Proposed**): One operation of the tool server, such as `query`, `setField`, or `guide`. The agent calls it to read or change the project. It is not a tool of the page (a panel of `workbench-app`) and not a tool of a view (`ViewTools`).
+
+**Tool server** (**Proposed**): The MCP server of the workbench process. It listens on `127.0.0.1` and serves the tools of the agent. A client of a wish session calls it with a bearer token. `startToolServer` of the package `agent` starts it, and the `start` script of `workbench-app` calls that function.
+
+**Wish** (**Proposed**): A request of the designer that the agent makes into changes. Each wish has a wish ID. The wish ID is the source of each change that the agent makes for the wish.
+
+**Wish session** (**Proposed**): The connection of one wish to the tool server. It has a bearer token and an input port of the hub. The wish ID is the ID of the port. The session ends when the caller closes it or when the tool server stops.
 
 ## Planning
 

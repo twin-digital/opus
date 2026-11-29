@@ -80,7 +80,7 @@ The option `--product-views <folder>` names a folder of React views of the produ
 pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-scripts nodejs/wishem/sample-product/scripts --product-views nodejs/wishem/sample-product/views/react
 ```
 
-While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. A change to `state.json` does not run the generator. A sidecar with no prop map gets its map from the current labels. The script prints one line for each file that it wrote, changed, or removed. The line of a new or changed prop map names the new props. A new label changes only the comment of a generated file, so its line names no prop. It prints each error of the generator and continues to serve the page. With `--no-view-types`, the script writes no generated file.
+While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. It reads the definitions of the store, because the storage subsystem writes each change of the definitions to the definition files. A change to `state.json` does not run the generator. A sidecar with no prop map gets its map from the current labels. The script prints one line for each file that it wrote, changed, or removed. The line of a new or changed prop map names the new props. A new label changes only the comment of a generated file, so its line names no prop. It prints each error of the generator and continues to serve the page. With `--no-view-types`, the script writes no generated file.
 
 ### Run controls and stage
 
@@ -106,6 +106,50 @@ While `reloadError` of the part `update` holds a message, the toolbar shows a se
 The run bar has the attribute `data-scripts-version` with `version` of the part `update`. The attribute does not show, and it is not there when the stage link has no part `update`. A browser test waits for the next value to know that a reload is done. `RunTool` makes the lines with `faultLine` and `reloadErrorLine` of `src/tools/script-fault.ts`.
 
 The page opens the stage link one time, in `Content` of `src/Page.tsx`, and gives it as `stage` (`StageState`) to `RunTool` and to `ProductTool`. The stage opens a link at `/constructs/play/link` while `play` runs. The link has one output subsystem `page-<hex>-stage`. The stage draws the part `store` of that link with the React views of the product, and it gives the views no input port. The stage shows a zero state when it has no picture: `play` does not run, the link connects, the page has no views of the product, or the views are not correct. When the link is down, the stage keeps the last picture and shows a note. The page loads the views of the product with `GET /@wishem/product-views.json` (see `--product-views`).
+
+### The tool server
+
+The `start` script starts the tool server of the agent (`startToolServer` of `@thrashplay/wishem-agent`) in the same process, after the construct starts. The server listens on `127.0.0.1` on a port that the system selects. The script prints the address before the address of the page:
+
+```
+wishem: link at ws://127.0.0.1:44793/link
+wishem: tool server at http://127.0.0.1:45151/mcp
+wishem: workbench at http://127.0.0.1:42379/
+```
+
+The tool server reads the folder `--views` for the target `workbench`. With `--product`, it reads `--product-views` and `--product-scripts` for the target `product`. The script prints no token: only the code that opens a wish session gets a token. `startWorkbench` gives that code `Workbench.tools`, a `ToolServer`. The option `toolPort` of `WorkbenchOptions` selects the port, for a test only. The stop of the script stops the tool server before the construct manager. When the tool server cannot listen, the script prints `wishem: the tool server cannot start on 127.0.0.1:<port>: <reason>`, stops each part that it started, and ends with exit code 1.
+
+### Send tool calls from a file
+
+The dev script `scripts/call-tools.ts` runs the workbench, opens one wish session, and sends the tool calls of a file through the real transport and the token. It needs no agent. It is not a part of the workbench archive.
+
+```
+pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
+  --product /tmp/try/model --product-views /tmp/try/views/react --product-scripts /tmp/try/scripts \
+  --calls tests/fixtures/guide-calls.json
+```
+
+The script takes the options of the `start` script and `--calls <file>`. The file is a JSON list of objects with `tool` and `arguments` (`arguments` is optional). When the file is not a correct list, the script prints a line that names the file, starts no workbench, and ends with exit code 1.
+
+The script prints one line for each call, then `wishem: the calls are done`, and keeps the workbench until `SIGINT` or `SIGTERM`. A line is `wishem: call <n> <tool>: ok <JSON of the result>` or `wishem: call <n> <tool>: error: <text on one line>`. A call that the store refuses gives an error line, and the next call is sent. A run of `tests/fixtures/guide-calls.json` prints these lines (the long results are cut here):
+
+```
+wishem: call 1 guide: ok {"topics":[{"name":"model-contract", ...
+wishem: call 5 addComponentType: ok {"ok":true,"seq":1,"componentType":"ct_3ec07d93-...","fields":["fld_598a0989-..."]}
+wishem: call 6 addEntity: ok {"ok":true,"seq":2,"entity":"e_21fbcf60-...","components":["c_5323bce2-..."]}
+wishem: call 8 setField: error: The store refused the change. - Entity e_99969ed3-... has the value "ten" for the field "count" of "Counter", but the type of the field is "number" (at entities.0.components.0.fields.fld_ef085a2e-...)
+wishem: call 10 readScript: error: The name "../secret" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.
+wishem: the calls are done
+```
+
+A string in the `arguments` can refer to the result of an earlier call. The form is `$<n>.<path>`: `<n>` is the number of the call (the first call is 1), and `<path>` is a list of names that are separated by dots. Each name selects a key of the `structuredContent` of that result, or an index when the value is a list. `"$5.componentType"` is the ID of the component type that call 5 made. `"$5.fields.0"` is the ID of its first field.
+
+- A reference works as a string value and as the key of an object.
+- The whole string is the reference. A string that has `$` in a different form is not a reference.
+- A string that starts with `$$` is the same string with one `$` removed.
+- A reference to a call that did not run, to a call that gave an error result, or to a name that the result does not have gives the line `wishem: call <n> <tool>: error: The reference "<reference>" does not resolve: call <m> has no result.` or `... has no field "<name>".` The script sends no call for that line and continues with the next call.
+
+The test `src/call-tools.guide.test.ts` runs this script as a child process with the calls file `tests/fixtures/guide-calls.json`.
 
 ### Change the picture by hand
 

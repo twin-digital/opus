@@ -575,15 +575,16 @@ const legend = (c, item) => {
 // Package dependency view: bands and cards
 // ---------------------------------------------------------------------------
 
-const BAND = { x: 24, w: 992, top: 64, pad: 14, spacing: 14 }
-const GRID = { columns: 3, left: 124, cardW: 176, gutter: 112 }
+const BAND = { x: 24, w: 1420, top: 64, pad: 14, spacing: 14 }
+const GRID = { columns: 6, left: 124, cardW: 176, gutter: 48 }
 const ROUTE = {
-  portGap: 12,
+  portGap: 11,
   stagger: 4,
   trackGap: 12,
   trackClear: 6,
   channelPad: 28,
-  laneGap: 10,
+  laneGap: 8,
+  laneGapMin: 6,
   portClear: 6,
   edge: 8,
 }
@@ -799,7 +800,7 @@ const cProcess = el(
   538,
   'Workbench process',
   '[Container: Node.js]',
-  'Runs the constructs and serves the page.',
+  'Runs the constructs, and serves the page and the tools.',
   { pkg: 'Package: workbench-app' },
 )
 const cPcp = el(
@@ -1040,7 +1041,6 @@ const stacked = (tone, from, to, x, line) => {
 }
 
 const MODEL_X = 304
-// Lane positions (x) and the heights (from the top of the card) where a lane leaves (ex) and enters (en) a card.
 // Lane positions (x) and heights from the top of a card where a lane leaves (ex) or enters (en); placeLabels needs a clear stretch for each chip.
 const LY = {
   pr: { x: 580, ex: 90, en: 90 },
@@ -1050,6 +1050,7 @@ const LY = {
   ps: { x: 558, ex: 78, en: 90 },
   cs: { x: 542, ex: 81, en: 70 },
   ms: { x: 520, ex: 38, en: 14 },
+  pt: { x: 692, ex: 29, en: 100 },
   mq: { x: 580, ex: 28, en: 98 },
   mb: { ex: 98 },
   me: { ex: 55 },
@@ -1063,6 +1064,7 @@ const LANE_PROCESS_CHECK_X = LY.pc.x
 const LANE_COMMAND_REAPER_X = LY.mr.x
 const LANE_COMMAND_PCP_X = LY.mp.x
 const LANE_COMMAND_SCRIPTS_X = LY.ms.x
+const LANE_PROCESS_SCRIPTS_X = LY.pt.x
 const LANE_CHECK_SCRIPTS_X = LY.cs.x
 const LANE_PCP_SCRIPTS_X = LY.ps.x
 const LANE_PRODUCT_CONSTRUCT_X = 470
@@ -1133,7 +1135,7 @@ const placeLabels = (items) => {
     candidates.sort((x, y) => x.d - y.d)
     const found = candidates.find((candidate) => clear(item, candidate.at))
     if (found === undefined) {
-      throw new Error(`The label has no clear place on its arrow: ${item.label.line}`)
+      throw new Error(`The label has no clear place on its arrow: ${item.label.line} ${JSON.stringify(item.points)}`)
     }
     item.label.at = found.at
     boxes.set(item, box(item, found.at))
@@ -1144,7 +1146,7 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has twenty-four containers. The designer starts the five processes and the Godot runner, edits the model folder, the product model folder, and the product scripts folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, and the designer installs the workbench archive with npm.',
+    'Wishem has twenty-four containers. The designer starts the five processes and the Godot runner, edits the model folder, the product model folder, and the product scripts folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads the product scripts folder. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, and the designer installs the workbench archive with npm.',
   width: WIDTH_PX,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1210,6 +1212,17 @@ const containers = {
     ),
 
     // The reaper, the check process, and the product scripts folder
+    rel(
+      'quiet',
+      [
+        right(cProcess, cProcess.y + LY.pt.ex),
+        [LANE_PROCESS_SCRIPTS_X, cProcess.y + LY.pt.ex],
+        [LANE_PROCESS_SCRIPTS_X, cScripts.y + LY.pt.en],
+        right(cScripts, cScripts.y + LY.pt.en),
+      ],
+      'Reads\n[file system]',
+      [LANE_PROCESS_SCRIPTS_X, cScripts.y - 40],
+    ),
     rel(
       'quiet',
       [
@@ -1705,25 +1718,43 @@ const wStorage = wpComponent(
   4,
   'Storage subsystems',
   '[Component: host-nodejs]',
-  'Read, watch, and write the model folders.',
+  'Read and watch the model folders, and write their files.',
 )
+const wClient = el(
+  'container',
+  MIDDLE,
+  64,
+  'MCP client',
+  '[External: agent process]',
+  'Reads and changes the project with a wish session.',
+)
+const wFiles = el(
+  'store',
+  LEFT,
+  64,
+  'Views, scripts, and guide',
+  '[Container: files]',
+  'Holds the views, the scripts, the guide, and the prompt.',
+  { h: 112 },
+)
+const wTool = wpComponent(LEFT, 1, 'Tool server', '[Component: agent]', 'Serves the tools of the agent over MCP.')
 const wStart = wpComponent(
   LEFT,
-  1,
+  2,
   'Start script',
   '[Component: workbench-app]',
   'Reads the options and starts each part.',
 )
 const wManager = wpComponent(
   LEFT,
-  2,
+  3,
   'Construct manager',
   '[Component: construct-manager]',
   'Starts and stops the product constructs.',
 )
 const wLauncher = wpComponent(
   LEFT,
-  3,
+  4,
   'Launcher',
   '[Component: construct-manager]',
   'Starts, stops, and reaches a product construct process.',
@@ -1761,18 +1792,21 @@ const wProduct = el(
   { h: WP_FOLDER_H },
 )
 const WP_LEGEND_Y = WP_PRODUCT_Y + WP_FOLDER_H + 40
-const WP_LANE = { construct: 440, code: 380, storage: 545, product: 560 }
+const WP_LANE = { client: 392, start: 360, tool: 440, code: 425, manager: 345, storage: 545, product: 560 }
 const WP_MID = (row) => WP_ROW(row) + CARD_H + 48
 
 const componentsWorkbenchProcess = {
   name: 'components-workbench-process',
   title: 'Component diagram: the workbench process',
   description:
-    'The workbench process has seven components. The start script checks the product scripts with the launcher, starts the workbench construct and the Vite development server, and attaches the construct manager with the launcher. The page gets page code from the Vite development server and connects to the hub and to each product construct through it. The Vite development server passes the link to the workbench construct, and the link of each product construct to its product construct process, outside the boundary. The storage subsystems read, watch, and write the model folder and the product model folder, and send the model to the workbench construct. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link. The generator of the view types reads the definitions from the workbench construct.',
+    'The workbench process has eight components. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. An MCP client outside the process calls the tools of the tool server with a bearer token. The tool server reads the model and sends the changes through a port of the workbench construct, and reads the views, the scripts, the guide, and the system prompt in the files of its store. The page gets page code from the Vite development server and connects to the hub and to each product construct through it. The Vite development server passes the link to the workbench construct, and the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files and state.json of each one, and send the model to the workbench construct. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link. The generator of the view types reads the definitions from the workbench construct.',
   width: WIDTH_PX,
   height: WP_LEGEND_Y + LEGEND_H + 24,
   items: [
     wPage,
+    wClient,
+    wFiles,
+    wTool,
     {
       kind: 'group',
       x: 24,
@@ -1808,40 +1842,68 @@ const componentsWorkbenchProcess = {
       [410, WP_FOLDER_Y + 52],
     ),
 
+    // The tool server
+    rel(
+      'flow',
+      [bottom(wClient, WP_LANE.client), [WP_LANE.client, WP_ROW(1) + 26], right(wTool, WP_ROW(1) + 26)],
+      'Calls the tools\n[MCP, Streamable\nHTTP on 127.0.0.1,\nbearer token]',
+      [WP_LANE.client, 240],
+    ),
+    rel('quiet', [top(wTool, 258), bottom(wFiles, 258)], 'Reads [file system]', [258, 230]),
+    rel('quiet', [top(wStart, 173), bottom(wTool, 173)], 'Starts', [173, WP_MID(1)]),
+    rel(
+      'flow',
+      [
+        right(wTool, WP_ROW(1) + 78),
+        [WP_LANE.tool, WP_ROW(1) + 78],
+        [WP_LANE.tool, WP_ROW(2) + 20],
+        left(wConstruct, WP_ROW(2) + 20),
+      ],
+      'Reads and\nchanges [port]',
+      [WP_LANE.tool, WP_ROW(1) + 148],
+    ),
+
     // The start script
-    rel('quiet', [right(wStart, WP_ROW(1) + 26), left(wVite, WP_ROW(1) + 26)], 'Starts', [440, WP_ROW(1) + 26]),
     rel(
       'quiet',
       [
-        right(wStart, WP_ROW(1) + 78),
-        [WP_LANE.construct, WP_ROW(1) + 78],
-        [WP_LANE.construct, WP_ROW(2) + 18],
-        left(wConstruct, WP_ROW(2) + 18),
+        right(wStart, WP_ROW(2) + 16),
+        [WP_LANE.start, WP_ROW(2) + 16],
+        [WP_LANE.start, WP_ROW(1) + 52],
+        left(wVite, WP_ROW(1) + 52),
       ],
       'Starts',
-      [WP_LANE.construct, WP_ROW(1) + 150],
+      [470, WP_ROW(1) + 52],
     ),
-    rel('quiet', [bottom(wStart, 173), top(wManager, 173)], 'Attaches with the launcher', [173, WP_MID(1)]),
+    rel('quiet', [right(wStart, WP_ROW(2) + 46), left(wConstruct, WP_ROW(2) + 46)], 'Starts', [470, WP_ROW(2) + 46]),
+    rel('quiet', [bottom(wStart, 173), top(wManager, 173)], 'Attaches with the launcher', [173, WP_MID(2)]),
     rel(
       'quiet',
       [
-        right(wStart, WP_ROW(1) + 52),
-        [WP_LANE.code, WP_ROW(1) + 52],
-        [WP_LANE.code, WP_ROW(3) + 52],
-        right(wLauncher, WP_ROW(3) + 52),
+        right(wStart, WP_ROW(2) + 82),
+        [WP_LANE.code, WP_ROW(2) + 82],
+        [WP_LANE.code, WP_ROW(4) + 52],
+        right(wLauncher, WP_ROW(4) + 52),
       ],
       'Checks the\nproduct scripts',
-      [WP_LANE.code, WP_MID(2)],
+      [WP_LANE.code, WP_ROW(3) + 60],
     ),
 
     // The construct manager and the product constructs
-    rel('quiet', [right(wManager, WP_ROW(2) + 52), left(wConstruct, WP_ROW(2) + 52)], 'Reads and\nreports [port]', [
-      450,
-      WP_ROW(2) + 52,
-    ]),
+    rel(
+      'quiet',
+      [
+        right(wManager, WP_ROW(3) + 26),
+        [WP_LANE.manager, WP_ROW(3) + 26],
+        [WP_LANE.manager, WP_ROW(2) + 66],
+        left(wConstruct, WP_ROW(2) + 66),
+      ],
+      'Reads and\nreports [port]',
+      [WP_LANE.manager, WP_ROW(3) - 24],
+    ),
     rel('flow', [bottom(wManager, 173), top(wLauncher, 173)], 'Starts and stops each\nproduct construct', [
       173,
-      WP_MID(2),
+      WP_MID(3),
     ]),
     rel(
       'flow',
@@ -1985,6 +2047,7 @@ const packageLayers = [
       'renderer-pixi',
       'renderer-godot',
       'sample-product',
+      'agent',
     ],
   },
   { name: 'Commands', packages: ['command', 'product-build'] },
@@ -2310,16 +2373,17 @@ const assignPorts = (packages, routes, column) => {
   }
 }
 
-/** The lane of each route that passes a row: a vertical line in a gutter, in the margin, or in a free column. */
-const assignLanes = (routes, rows, column) => {
+/** Tries one spacing of the lanes. Returns false when an arrow has no free lane. */
+const tryLanes = (routes, rows, column, gap) => {
+  for (const route of routes) route.lane = undefined
   const slots = []
   for (let index = 0; index < GRID.columns; index++) {
-    for (let x = colX(index) + ROUTE.laneGap; x <= colX(index) + GRID.cardW - ROUTE.laneGap; x += ROUTE.laneGap) {
+    for (let x = colX(index) + gap; x <= colX(index) + GRID.cardW - gap; x += gap) {
       slots.push({ x, column: index, used: [] })
     }
     const start = colX(index) + GRID.cardW
-    const limit = index === GRID.columns - 1 ? BAND.x + BAND.w - ROUTE.edge : colX(index + 1) - ROUTE.laneGap
-    for (let x = start + ROUTE.laneGap; x <= limit; x += ROUTE.laneGap) {
+    const limit = index === GRID.columns - 1 ? BAND.x + BAND.w - ROUTE.edge : colX(index + 1) - gap
+    for (let x = start + gap; x <= limit; x += gap) {
       slots.push({ x, column: undefined, used: [] })
     }
   }
@@ -2340,12 +2404,20 @@ const assignLanes = (routes, rows, column) => {
             Math.abs(p.x - route.in) -
             (Math.abs(q.x - route.out) + Math.abs(q.x - route.in)) || p.x - q.x,
       )
-    if (free.length === 0) {
-      throw new Error(`The arrow ${route.edge.from} -> ${route.edge.to} has no free lane`)
-    }
+    if (free.length === 0) return false
     free[0].used.push([route.a, route.b - 1])
     route.lane = free[0].x
   }
+  return true
+}
+
+/** The lane of each route that passes a row: a vertical line in a gutter, in the margin, or in a free column. The spacing narrows from `ROUTE.laneGap` to `ROUTE.laneGapMin` when a graph needs more lanes. */
+const assignLanes = (routes, rows, column) => {
+  for (let gap = ROUTE.laneGap; gap >= ROUTE.laneGapMin; gap -= 2) {
+    if (tryLanes(routes, rows, column, gap)) return
+  }
+  const lost = routes.find((route) => route.b - route.a >= 2 && route.lane === undefined)
+  throw new Error(`The arrow ${lost?.edge.from} -> ${lost?.edge.to} has no free lane`)
 }
 
 /** The package dependency view: one band for each layer (the highest at the top), the cards, and the arrows. */
