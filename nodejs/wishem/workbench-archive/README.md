@@ -1,6 +1,6 @@
 # @thrashplay/wishem
 
-The workbench archive of Wishem. This package holds the archive writer and the `wishem` launcher of an installed workbench. It is private.
+The workbench archive of Wishem. This package holds the archive writer, the `wishem` launcher of an installed workbench, and the script `release-assets` that writes the files of a release. It is private.
 
 ## The archive writer
 

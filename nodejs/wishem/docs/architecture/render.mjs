@@ -1077,7 +1077,7 @@ const GODOT_LINK_LANE_X = LY.gl.x
 const COMMAND_BUILD_X = 770
 const COMMAND_EXPORT_X = 714
 const ARCHIVE_LANE_X = 830
-const WRITER_LANE_X = 790
+const WRITER_LANE_X = 798
 const LEGEND_Y = cEndUser.y + cEndUser.h + 62
 
 const CHIP_CLEAR = 0

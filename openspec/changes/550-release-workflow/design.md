@@ -287,7 +287,7 @@ export const writeWorkbenchArchiveFrom: (
 ) => Promise<WorkbenchArchive>
 ```
 
-The script contract of `release-assets` (`scripts/release-assets.ts`): no argument; output `.release-assets/wishem-workbench-<version>.tgz` and `.release-assets/sample-product.tar.gz`, with `<version>` from `package.json`; exit code 0, or 1 with the line of the failed step.
+The script contract of `release-assets` (`scripts/release-assets.ts`): no argument for use (the options `--out`, `--sample`, and `--entry` are for tests); output `.release-assets/wishem-workbench-<version>.tgz` and `.release-assets/sample-product.tar.gz`, with `<version>` from `package.json`; exit code 0, or 1 with the line of the failed step.
 
 ## Examples
 
@@ -297,9 +297,10 @@ The script in a checkout (the version is `0.2.0`):
 $ pnpm build --filter "@thrashplay/wishem..."
 $ pnpm --filter @thrashplay/wishem release-assets
 wishem: archive at /work/opus/nodejs/wishem/workbench-archive/.release-assets/wishem-workbench-0.2.0.tgz
-wishem: product /work/opus/nodejs/wishem/workbench-archive/node_modules/@thrashplay/wishem-sample-product/model
-wishem: product scripts /work/opus/nodejs/wishem/workbench-archive/node_modules/@thrashplay/wishem-sample-product/scripts
-wishem: views /work/opus/nodejs/wishem/workbench-archive/node_modules/@thrashplay/wishem-sample-product/views/react
+wishem: product /work/opus/nodejs/wishem/sample-product/model
+wishem: product scripts /work/opus/nodejs/wishem/sample-product/scripts
+wishem: views /work/opus/nodejs/wishem/sample-product/views/react
+wishem: 2 component types, 1 entity
 wishem: build at /tmp/wishem-release-assets-Xk2Jd8/sample-product
 wishem: archive at /tmp/wishem-release-assets-Xk2Jd8/sample-product.tar.gz
 wishem: release assets at /work/opus/nodejs/wishem/workbench-archive/.release-assets: wishem-workbench-0.2.0.tgz, sample-product.tar.gz
@@ -433,10 +434,11 @@ The results are the results after the change. Run each step from the root of the
 10. The task graph of the job: `pnpm exec turbo run release-assets --filter @thrashplay/wishem --dry=json`. Result: the tasks hold `@thrashplay/wishem#release-assets` and the `build` of `@thrashplay/wishem`, `@thrashplay/wishem-command`, `@thrashplay/wishem-product-build`, `@thrashplay/wishem-sample-product`, and `@thrashplay/wishem-workbench-app`.
     Steps after the merge (the lead agent, after the merge of this change):
 
-11. The first release from CI: merge the Version Packages pull request one time (`docs/autonomous-flow.md`, with its check that each bumped package is private). Open the CI run of `main` of that merge. Result: the jobs `publish`, `release-assets-matrix`, and `release-assets (@thrashplay/wishem)` pass.
+11. The first release from CI: merge the Version Packages pull request one time (`docs/autonomous-flow.md`, with its check that each bumped package is private). Open the CI run of `main` of that merge. Result: the jobs `publish`, `release-assets-matrix`, and the release-assets job of @thrashplay/wishem pass.
 12. The files of the release:
 
     ```bash
+    git fetch origin main
     V=$(git show origin/main:nodejs/wishem/workbench-archive/package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
     D=$(mktemp -d)
     GH_ORG=twin-digital gh release download "@thrashplay/wishem@$V" -R twin-digital/opus -D "$D"
