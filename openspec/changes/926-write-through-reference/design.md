@@ -564,8 +564,8 @@ The script of the fixture of the workbench (`refs-write/scripts/Generator.ts`):
 import type { Handlers } from './Generator.script.gen.js'
 
 const IMAGES: Readonly<Record<string, string>> = {
-  a: 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-  b: 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+  a: 'sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae',
+  b: 'sha256-cfe82242eac1b52b5dd717913f0811d7d7c256d6261b41f8ade200c9afbe9184',
 }
 
 export default {
@@ -584,8 +584,8 @@ The script of the fixture of the product (`refs-write/product-scripts/Painter.ts
 ```ts
 import type { Handlers } from './Painter.script.gen.js'
 
-const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
-const H2 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+const H1 = 'sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae'
+const H2 = 'sha256-cfe82242eac1b52b5dd717913f0811d7d7c256d6261b41f8ade200c9afbe9184'
 
 export default {
   'time/advance': (_props, { event }) => ({ through: { target: { image: event.ticks % 2 === 0 ? H1 : H2 } } }),
@@ -633,8 +633,8 @@ wishem: product …/workbench-app/.e2e-refs-write-product
 wishem: workbench scripts run in the process 41822
 wishem: link at ws://127.0.0.1:38411/link
 wishem: workbench at http://127.0.0.1:4193/
-wishem: scripts: target image before: no value
 wishem: the script Generator set image of c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b in the product (input 2, store/set-field)
+wishem: scripts: target image before: no value
 wishem: The script Generator cannot write through the reference "target" of the component c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b. The input store/set-field is refused.
 ```
 
@@ -852,8 +852,8 @@ pnpm build --filter "@thrashplay/wishem*"
 W=nodejs/wishem/workbench-app
 RAW=nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs
 REWIND=nodejs/wishem/docs/milestones/a2-time/rewind-client.mjs
-H1=sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-H2=sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+H1=sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae
+H2=sha256-cfe82242eac1b52b5dd717913f0811d7d7c256d6261b41f8ade200c9afbe9184
 # Prints the image of the Poster Sprite in a state.json, or "no value", or "no component".
 IMAGE='node -e "const s=JSON.parse(require(\"fs\").readFileSync(process.argv[1],\"utf8\"));const c=s.entities.flatMap(e=>e.components).find(c=>c.id===\"c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b\");console.log(c?(c.fields[\"fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a\"]??\"no value\"):\"no component\")"'
 # Prints the prompt of the Generator in a state.json, or "no value".
@@ -862,11 +862,11 @@ PROMPT='node -e "const s=JSON.parse(require(\"fs\").readFileSync(process.argv[1]
 
 0. On `main`: a handler that returns `{ through: { target: { image: <hash> } } }` at a tick gives the fault message `The prop "through" is not in the prop map.`, and the tick result `ok` (the real run of "Context").
 1. Terminal 1: `node $W/scripts/e2e-server.ts --refs-write`. Result: the lines of the terminal session of "Examples" up to `wishem: workbench at http://127.0.0.1:4193/`. Note the address of the line `wishem: link at` as `L`. Open `http://127.0.0.1:4193/`. Select `Workbench` in the select `Model`, and select `Generator`. Result: the row `target` shows `Sprite · c_8e9f0a1b in Sprite, Painter · e_7f8a9b0c` with no reason line, and the row `prompt` shows no value.
-2. Commit `a` in the row `prompt`. Result: the terminal shows `wishem: scripts: target image before: no value` and `wishem: the script Generator set image of c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b in the product (input <n>, store/set-field)`. `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H1`, and `eval $PROMPT $W/.e2e-refs-write-model/state.json` prints `a`. Select `Product` in the select `Model`, and select `Sprite, Painter`. Result: the row `image` of the `Sprite` group shows `$H1`.
-3. Press `Run`. Result: the stage shows `image sha256-e3b0c442`. Select `Workbench` and `Generator` again, and commit `b` in the row `prompt`. Result: the terminal shows `wishem: scripts: target image before: sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`, and the stage shows `image sha256-ba7816bf`. Note the `seq` of the line of the write as `S`.
-4. Undo the write: `node $REWIND --url $L --seq <S-1>`. Result: `"ok":true`. The row `prompt` shows `a`, `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H1`, and the stage shows `image sha256-e3b0c442`: the restored value differs from `$H2`.
+2. Commit `a` in the row `prompt`. Result: the terminal shows `wishem: the script Generator set image of c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b in the product (input <n>, store/set-field)` and then `wishem: scripts: target image before: no value`. `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H1`, and `eval $PROMPT $W/.e2e-refs-write-model/state.json` prints `a`. Select `Product` in the select `Model`, and select `Sprite, Painter`. Result: the row `image` of the `Sprite` group is a text box with no text (the panel shows no value of a field of the type `bytes`).
+3. Press `Run`. Result: the stage shows `image sha256-a3239354`. Select `Workbench` and `Generator` again, and commit `b` in the row `prompt`. Result: the terminal shows `wishem: scripts: target image before: sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae`, and the stage shows `image sha256-cfe82242`. Note the `seq` of the line of the write as `S`.
+4. Undo the write: `node $REWIND --url $L --seq <S-1>`. Result: `"ok":true`. The row `prompt` shows `a`, `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H1`, and the stage shows `image sha256-a3239354`: the restored value differs from `$H2`.
 5. Remove the target: `node $RAW --url $L --once --send '{"type":"product/remove-component","payload":{"component":"c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b"}}' | grep '"result"'`. Result: `"ok":true`. Note the `seq` as `R`. The row `target` shows `c_8e9f0a1b (not valid)` and the line `The reference is not valid: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b. Select a different component.`
-6. Commit `c` in the row `prompt`. Result: the row `prompt` shows the line `The script Generator cannot write through the reference "target" of the component c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b.`, the terminal shows the refused line of "Examples", and `eval $PROMPT $W/.e2e-refs-write-model/state.json` prints `a`: the input is refused.
+6. Commit `c` in the row `prompt`. Result: the row `prompt` shows the line `The value is not saved. The script Generator cannot write through the reference "target" of the component c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b.`, the terminal shows the refused line of "Examples", and `eval $PROMPT $W/.e2e-refs-write-model/state.json` prints `a`: the input is refused.
 7. Repair: `node $REWIND --url $L --seq <R-1>`. Result: `"ok":true`, the row `target` shows no reason line, and `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H1`. Commit `b` in the row `prompt`. Result: the row `prompt` shows no line, and `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H2`.
 8. A product script through a reference whose target is gone: `play` runs, and `Painter` writes through `target` at each tick. `node $RAW --url $L --once --send '{"type":"product/remove-asset","payload":{"asset":"a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f"}}' | grep '"result"'`. Result: `"ok":true` (note the `seq` as `Q`). The run bar shows `Paused` and the line `The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a. Select a different component, or repair the target, then press Resume.` Select `Product`, and select `Painter`. Result: the group `Painter C_6E7F8A9B` shows the callout `Script error` with the text `The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a.`
 9. Repair and continue: `node $REWIND --url $L --seq <Q-1>`. Result: the asset is in `$W/.e2e-refs-write-product/state.json` again. Press `Resume`. Result: the line goes, the status is `Running`, and no new fault comes. Stop terminal 1 with Ctrl+C. Result: exit code 0, and no workbench script process and no product construct process stays.
