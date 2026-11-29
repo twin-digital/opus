@@ -86,7 +86,7 @@ A handler SHALL return an object of props or `undefined`. Each name SHALL be a n
 
 ### Requirement: The generator writes a type of the props of each script
 
-`generateScriptTypes` of the entry `script-types` SHALL write `<Name>.script.gen.ts` for each script sidecar of a folder whose component type has a definition. The file SHALL export `Props` (one member for each name of the map whose field the definition has, in the order of the map), `Refs` (one member for each `component` prop), and `Handlers<Custom extends string = never>` (`Script<Props, Custom, Refs>`). The header SHALL name the command of the caller.
+`generateScriptTypes` of the entry `script-types` SHALL write `<Name>.script.gen.ts` for each script sidecar of a folder whose component type has a definition. The file SHALL export the interface `Props` (one member for each name of the prop map whose field the definition has, in the order of the map), the type `Refs`, and the generic type `Handlers<Custom extends string = never>` (`Script<Props, Custom, Refs>`). The header SHALL name the command of the caller.
 
 #### Scenario: The type of the color
 
@@ -121,7 +121,7 @@ A handler SHALL return an object of props or `undefined`. Each name SHALL be a n
 #### Scenario: The type of a reference
 
 - **WHEN** the prop map names the field `target` of the type `component` with `requires: [{ "name": "image", "type": "bytes", "accept": "image/*" }]`
-- **THEN** `Refs` has the member `readonly target: { readonly image: string | undefined }`
+- **THEN** `Refs` has one member for each `component` prop, and the member of `target` is `readonly target: { readonly image: string | undefined }`
 
 ### Requirement: The generator writes the prop map of a new script sidecar
 

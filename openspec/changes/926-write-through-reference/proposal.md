@@ -15,7 +15,7 @@ The milestone `[WSH] Component references` (#924) lets a script write to the com
 - A handler can return `through`: for each `component` prop, the props of the target to write, by the names of the requirement. Example: `{ prompt: 'a', through: { target: { image: 'sha256-…' } } }`. A value of `undefined` clears the field of the target. A handler cannot write to a different component.
 - `through` is a reserved name of a script prop map. **BREAKING** for a script sidecar whose prop map has the name `through`: the load fails. No sidecar of the repository has it.
 - The generator of the script types writes the type `Refs` for each `component` prop, and `Handlers` types `ref` and `through` with it.
-- A write through a reference that is not valid is a handler error. In a product construct, it is a fault: the construct pauses, and the run bar and the inspector show it on the component of the script. In the workbench construct, the hub refuses the input. The sender gets the problem, which names the script, the component, and the reference, and the terminal prints it. The product panel shows the problem on the component of the script.
+- A write through a reference that is not valid is a handler error. In a product construct, it is a fault: the construct pauses, and the run bar and the inspector show it on the component of the script. In the workbench construct, the hub refuses the input, also a hand edit, `update/reload`, `update/send`, and `update/resume`. `update/start` of the workbench gives a fault (a question for the owner, `design.md` Open question 1). The sender gets the problem, which names the script, the component, and the reference, and the terminal prints it. The product panel shows the problem on the component of the script.
 - A workbench script can write through a reference into the product store. The update subsystem gets the other stores of its construct. The wrapped product store of the workbench construct applies the writes to the product. The workbench script process gets the part `product` in each call.
 - The writes apply in the order of the handlers (the model order). In one handler, the own props come first, then the props of `through`. The last write of a field wins (question 1 of #924).
 - A write through a reference sends no `changed` to its target (question 2 of #924).
@@ -33,7 +33,7 @@ None.
 
 - `wishem/scripts/script-contract`: the read `ref` of the context, the return key `through`, the reserved name `through`, and the type `Refs` of the generator.
 - `wishem/update/update-subsystem`: the writes through a reference, their store, their order, no `changed` for a write, the fault of a write through a reference that is not valid, the refusal mode, and the other stores of the construct.
-- `wishem/workbench/workbench-scripts`: the call holds the part `product`, a workbench script writes into the product store, a write through a reference that is not valid is refused, and its terminal line.
+- `wishem/workbench/workbench-scripts`: the call holds the part `product`, a workbench script writes into the product store, a write through a reference that is not valid is refused (a fault at `update/start`), and its terminal line.
 - `wishem/host-nodejs/server`: `startConstruct` can wrap the store `product`.
 - `wishem/workbench/product-panel`: the problem of a refused write shows on the component of the script, and the reason of a fault of a write through a reference.
 - `wishem/workbench/run-controls`: the run bar names the reference in the line of a fault of a write through a reference.
