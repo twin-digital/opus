@@ -1340,6 +1340,27 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
       expect(construct.linkUrl).toBe(`ws://127.0.0.1:${port}/link`)
     })
 
+    it('closes the storage subsystem of the model folder when onStart fails', async () => {
+      const actual = await vi.importActual<typeof import('./model-folder-storage.js')>('./model-folder-storage.js')
+      const closes: ReturnType<typeof vi.fn>[] = []
+      vi.mocked(attachModelFolderStorage).mockImplementationOnce((storageOptions) => {
+        const storage = actual.attachModelFolderStorage(storageOptions)
+        const close = vi.fn(() => storage.close())
+        closes.push(close)
+        return { ...storage, close }
+      })
+      await expect(
+        startConstruct({
+          folder,
+          port: 0,
+          log: () => undefined,
+          onStart: () => Promise.reject(new Error('onStart failed')),
+        }),
+      ).rejects.toThrow('onStart failed')
+      expect(closes).toHaveLength(1)
+      expect(closes[0]).toHaveBeenCalledTimes(1)
+    })
+
     it('rejects with the error of the link when the port is in use after onStart, and stops the hub', async () => {
       const blocker = createServer()
       await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
