@@ -1,7 +1,7 @@
 import { fork, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { createServer } from 'node:net'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -44,6 +44,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 // The child has no source condition, so it loads the built file.
 const PRODUCT_CODE = new URL('../../sample-product/dist/index.js', import.meta.url).href
+const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 const NODE_ENTRY = new URL('../dist/node.js', import.meta.url).href
 
 let model: Model
@@ -115,6 +116,30 @@ describe('the messages of the product construct process', () => {
     await seen('failed')
     expect(messages.find((message) => message.t === 'failed')?.message).toContain('missing')
     expect(await exit).toBe(1)
+  })
+
+  it('sends failed and ends with the exit code 1 when the product scripts folder is missing', async () => {
+    const { child, messages, exit, seen } = rawChild()
+    child.send({ t: 'start', id: 'play', model, running: true, productScripts: '/missing/scripts' })
+    await seen('failed')
+    expect(messages.find((message) => message.t === 'failed')?.message).toContain('/missing/scripts')
+    expect(await exit).toBe(1)
+  })
+
+  it('answers check-scripts with the count and ends with the exit code 0', async () => {
+    const { child, messages, exit, seen } = rawChild()
+    child.send({ t: 'check-scripts', folder: SAMPLE_SCRIPTS })
+    await seen('checked')
+    expect(messages[0]).toEqual({ t: 'checked', count: 2 })
+    expect(await exit).toBe(0)
+  })
+
+  it('answers check-scripts with refused and the reason scripts for a folder that is missing', async () => {
+    const { child, messages, exit, seen } = rawChild()
+    child.send({ t: 'check-scripts', folder: '/missing/scripts' })
+    await seen('refused')
+    expect(messages[0]).toMatchObject({ t: 'refused', reason: 'scripts' })
+    expect(await exit).toBe(0)
   })
 
   it('sends failed and ends with the exit code 1 for serve before start', async () => {
@@ -354,6 +379,75 @@ describe('the product construct process', () => {
     await launch({ productCode }, { onLine: (line) => lines.push(line) })
     await vi.waitFor(() => {
       expect(lines).toContain('line from the behavior')
+    })
+  })
+
+  describe('with product scripts', () => {
+    const writeScripts = async (code: string) => {
+      const scripts = join(folder, 'scripts')
+      await mkdir(scripts, { recursive: true })
+      await writeFile(
+        join(scripts, 'Counter.script.json'),
+        JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } }),
+      )
+      await writeFile(join(scripts, 'Counter.ts'), code)
+      return scripts
+    }
+
+    const launchScripts = async (productScripts: string, hooks: { onLine?: (line: string) => void } = {}) => {
+      const construct = await childProcessLauncher({ productScripts, stepMs: 10 })(
+        { id: 'play', model, running: true },
+        hooks,
+      )
+      launched.push(construct)
+      return construct
+    }
+
+    it('starts update first, and grows the count with the sample scripts', async () => {
+      await setup()
+      const construct = await launchScripts(SAMPLE_SCRIPTS)
+      await vi.waitFor(() => {
+        expect(countOf(construct.reader.read())).toBeGreaterThan(2)
+      })
+      expect((construct.reader.read().update as { begun: boolean }).begun).toBe(true)
+    })
+
+    it('writes the fault line of a handler that throws, one time, and pauses the time', async () => {
+      await setup()
+      const scripts = await writeScripts("export default { 'time/advance': () => { throw new Error('boom') } }\n")
+      const lines: string[] = []
+      const construct = await launchScripts(scripts, { onLine: (line) => lines.push(line) })
+      await vi.waitFor(() => {
+        expect((construct.reader.read().time as TimePart).running).toBe(false)
+      })
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(lines.filter((line) => line.includes('failed at the event'))).toEqual([
+        'the script Counter failed at the event time/advance: boom',
+      ])
+    })
+
+    it('rejects the launch with a message that names the file of a script that cannot be loaded, and ends the process', async () => {
+      await setup()
+      const scripts = await writeScripts('export default {\n')
+      const pids: number[] = []
+      await expect(
+        childProcessLauncher({ productScripts: scripts })(
+          { id: 'play', model, running: true },
+          { onProcess: (pid) => pids.push(pid) },
+        ),
+      ).rejects.toThrow('Counter.ts')
+      expect(alive(pids[0])).toBe(false)
+    })
+
+    it('runs the code of a script in the process of the construct', async () => {
+      await setup()
+      const scripts = await writeScripts(
+        "console.log(`pid ${process.pid}`)\nexport default { 'time/advance': () => undefined }\n",
+      )
+      const lines: string[] = []
+      const construct = await launchScripts(scripts, { onLine: (line) => lines.push(line) })
+      expect(lines).toContain(`pid ${construct.pid}`)
+      expect(construct.pid).not.toBe(process.pid)
     })
   })
 

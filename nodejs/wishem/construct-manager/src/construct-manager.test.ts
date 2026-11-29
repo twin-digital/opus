@@ -5,6 +5,7 @@ import { createStore, type Entity, type Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub, hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Hub, HubEvent, Input, Port, RemoteLink } from '@thrashplay/wishem-hub'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import type { NativeBehavior } from '@thrashplay/wishem-update'
 import {
   COLOR_COMPONENT,
@@ -217,7 +218,7 @@ const limitReports = (hub: Hub) => {
   return guard
 }
 
-type TestOptions = Partial<ConstructManagerOptions> & Pick<InProcessLauncherOptions, 'behaviors' | 'stepMs'>
+type TestOptions = Partial<ConstructManagerOptions> & Pick<InProcessLauncherOptions, 'behaviors' | 'scripts' | 'stepMs'>
 
 describe('attachConstructManager', () => {
   let clock: ReturnType<typeof makeClock>
@@ -229,12 +230,13 @@ describe('attachConstructManager', () => {
   let links: RemoteLink[]
   let guard: { exceeded: boolean }
 
-  const attachManager = ({ behaviors: list = behaviors, stepMs, ...rest }: TestOptions) =>
+  const attachManager = ({ behaviors: list = behaviors, scripts, stepMs, ...rest }: TestOptions) =>
     attachConstructManager({
       hub,
       log: (line) => lines.push(line),
       launch: inProcessLauncher({
         behaviors: list,
+        ...(scripts === undefined ? {} : { scripts }),
         ...(stepMs === undefined ? {} : { stepMs }),
         timer: clock.timer,
         now: clock.now,
@@ -1044,6 +1046,42 @@ describe('attachConstructManager', () => {
     clock.fire(50)
     expect(countOf(construct('play').hub)).toBe(0)
     expect(timeOf(construct('play').hub).ticks).toBe(2)
+  })
+
+  it('runs a script of the test in the construct', async () => {
+    const counter: LoadedScript = {
+      name: 'Counter',
+      componentType: COUNTER_TYPE,
+      props: { count: COUNT_FIELD },
+      handlers: { 'time/advance': ({ count }) => ({ count: Number(count) + 7 }) },
+    }
+    setup({ behaviors: [], scripts: [counter] })
+    await start()
+    clock.fire(50)
+    clock.fire(50)
+    expect(countOf(construct('play').hub)).toBe(14)
+  })
+
+  it('logs one line for a fault of a script, after the text of the construct', async () => {
+    const broken: LoadedScript = {
+      name: 'Counter',
+      componentType: COUNTER_TYPE,
+      props: { count: COUNT_FIELD },
+      handlers: {
+        'time/advance': () => {
+          throw new Error('it broke')
+        },
+      },
+    }
+    setup({ behaviors: [], scripts: [broken] })
+    await start()
+    const result = await send({ type: 'time/advance', payload: { ms: 50 } })
+    expect(entry('play')?.lastSend?.result).toMatchObject({ ok: true })
+    expect(result).toBeGreaterThan(0)
+    await eventually(() => !timeOf(construct('play').hub).running)
+    expect(lines.filter((line) => line.includes('failed at the event'))).toEqual([
+      'wishem: construct play: the script Counter failed at the event time/advance: it broke',
+    ])
   })
 
   it('gives a pass of time/advance with ok false and invalid for a behavior that throws, and names it', async () => {

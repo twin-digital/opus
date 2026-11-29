@@ -124,10 +124,12 @@ The construct manager attaches the input port `construct-manager` and the output
 
 A product construct (`startProductConstruct`, or a product construct process) holds:
 
-- a hub with the parts `time` and `store`, and the update subsystem, which runs the `behaviors`. The part `time` holds `stepMs`, the step length of the clock (default 50 milliseconds)
+- a hub with the parts `time`, `update`, and `store`. The update subsystem runs the `scripts` and the `behaviors`. The part `time` holds `stepMs`, the step length of the clock (default 50 milliseconds)
 - a link server on the port of the option `port` (`linkUrl`, for example `ws://127.0.0.1:41377/link`). The default is 0: the system selects a free port. A port in use rejects `startProductConstruct` with `EADDRINUSE`, and then no timer and no open port stay.
 - the option `handleRequest(request, response)`. The link server gives it each HTTP request that does not open a WebSocket. `url` is the HTTP address of the link server (for example `http://127.0.0.1:41377`). The construct manager gives no handler: `GET /` gets status 404. When the handler throws or rejects, the link server answers status 500, or ends the response if the handler sent the headers. The link keeps running.
 - a clock on the port `clock`
+
+With the option `scripts` (a list of `LoadedScript`), `startProductConstruct` attaches the input subsystem `scripts` (`attachScripts` of `update`). It sends `update/start` after the hub starts and before the clock starts, so `update/start` is the first input. A fault of a script gives one line to `onFaultLine` (default `console.error`): `the script <name> failed at the event <event>: <message>`. The time pauses while the fault is held. The test option `holdScriptsStart` is a promise that the start waits for before `update/start` and the clock. `startProductConstruct` resolves before the hold ends, so a test can send an input at that point.
 
 Only the source `construct-manager` can rewind the hub of a product construct. The construct manager rewinds it when a client sends the input `hub/rewind` with `constructs/send`.
 
@@ -162,7 +164,7 @@ The construct manager writes these log lines:
 
 The order of the start:
 
-1. The launcher forks the process and sends `start`. The child loads the product code (`productCode`, a file URL), checks it, makes the hub, and starts the hub.
+1. The launcher forks the process and sends `start`. The child loads the product code (`productCode`, a file URL) and the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScripts`), checks them, makes the hub, starts the hub, and sends `update/start` when it has product scripts.
 2. The child answers `ready`. The launcher opens a link on the IPC channel with the IDs `construct-manager` (input) and `construct-manager-reader` (output).
 3. The launcher sends `serve`. The child serves the WebSocket link on a port that the system selects, starts the clock, and answers `serving` with the address.
 
@@ -186,10 +188,16 @@ Each fault gives `ended` a message, and the manager reports `failed`. The launch
 | No result of a `submit` in `answerMs`                                                  | The `submit` of `input` rejects with the same message. The launcher kills the process.                |
 | The process does not end in `stopMs` after `close()`                                   | The launcher sends `SIGKILL`.                                                                         |
 
-A new process loads the current product code file. A running construct keeps the code that it loaded.
+A new process loads the current product code file and the current product scripts. A running construct keeps the code that it loaded. The process writes the fault line of a script to its standard error, so the construct manager prints `wishem: construct <id>: the script <name> failed at the event <event>: <message>`. A script that cannot be loaded rejects the launch with a message that names its file.
 
 ## The check of the product code
 
 `checkProductCode(url, { answerMs })` imports the product code in a short child process and checks the behaviors. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message }`. `reason` is `load` (the import failed, or the check did not end in `answerMs`, default 5000) or `behaviors` (the message of `checkBehaviors`). The process ends in each case.
 
 `inProcessLauncher(options)` runs the construct in this process with `startProductConstruct`, for tests with a fake clock. Its `LaunchedConstruct` also has `hub`.
+
+## The check of the product scripts
+
+`checkProductScripts(folder, { onLine, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message }`. `reason` is `scripts` (the message of an error of the loader) or `load` (the child failed, or the check did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
+
+`inProcessLauncher({ scripts })` gives the scripts to the construct. The fault line of a construct goes to `onLine` of the hooks of the launch.

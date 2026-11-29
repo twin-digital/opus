@@ -3345,6 +3345,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-scripts':
+        specifier: workspace:*
+        version: link:../scripts
       '@thrashplay/wishem-update':
         specifier: workspace:*
         version: link:../update

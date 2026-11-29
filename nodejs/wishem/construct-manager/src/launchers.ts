@@ -6,6 +6,7 @@ import type { ClockTimer } from '@thrashplay/wishem-clock'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink } from '@thrashplay/wishem-hub'
 import type { Hub, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import type { NativeBehavior } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { ipcChannel } from './ipc-channel.js'
@@ -48,6 +49,8 @@ export type ProductConstructLauncher = (start: ProductConstructStart, hooks?: La
 export interface ChildProcessLauncherOptions {
   /** The file URL of the product code. Default: no behaviors. */
   productCode?: string
+  /** The absolute path of the folder of the product scripts. Default: no script. */
+  productScripts?: string
   /** Default 50. */
   stepMs?: number
   /** Default 2000. */
@@ -68,8 +71,20 @@ export interface CheckProductCodeOptions {
   answerMs?: number
 }
 
+export type ProductScriptsCheck =
+  { ok: true; count: number } | { ok: false; reason: 'load' | 'scripts'; message: string }
+
+export interface CheckProductScriptsOptions {
+  /** Gets each line of the standard output and the standard error of the child process. */
+  onLine?: (line: string) => void
+  /** The limit of the check in milliseconds. Default 5000. */
+  answerMs?: number
+}
+
 export interface InProcessLauncherOptions {
   behaviors?: readonly NativeBehavior[]
+  /** Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch. */
+  scripts?: readonly LoadedScript[]
   stepMs?: number
   timer?: ClockTimer
   now?: () => number
@@ -209,6 +224,7 @@ export const childProcessLauncher =
         running: start.running,
         ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
         ...(options.productCode === undefined ? {} : { productCode: options.productCode }),
+        ...(options.productScripts === undefined ? {} : { productScripts: options.productScripts }),
       })
       await ready
       link = await Promise.race([
@@ -329,11 +345,15 @@ export const inProcessLauncher =
       model: start.model,
       running: start.running,
       ...(options.behaviors === undefined ? {} : { behaviors: options.behaviors }),
+      ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
       ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
       ...(options.timer === undefined ? {} : { timer: options.timer }),
       ...(options.now === undefined ? {} : { now: options.now }),
       onError: (error) => {
         hooks.onLine?.(messageOf(error))
+      },
+      onFaultLine: (line) => {
+        hooks.onLine?.(line)
       },
     })
     let input: Port
@@ -410,6 +430,64 @@ export const checkProductCode = async (
   })
   try {
     child.send({ t: 'check', productCode }, () => undefined)
+    return await Promise.race([result, timeout])
+  } finally {
+    clearTimeout(timer)
+    child.kill('SIGKILL')
+    await closed
+  }
+}
+
+/**
+ * Loads the product scripts of `folder` in a short child process, and gives each output line of the child to `onLine`.
+ * Never rejects. The reason `scripts` is an error of the loader. The reason `load` is a check that did not end, or a child that failed.
+ */
+export const checkProductScripts = async (
+  folder: string,
+  options: CheckProductScriptsOptions = {},
+): Promise<ProductScriptsCheck> => {
+  const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
+  const child = fork(PROCESS_FILE, [], {
+    execArgv: [],
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    serialization: 'json',
+  })
+  const closed = new Promise<string>((resolve) => {
+    child.once('close', (code, signal) => {
+      resolve(exitText(code, signal))
+    })
+  })
+  for (const stream of [child.stdout, child.stderr]) {
+    if (stream) {
+      createInterface({ input: stream }).on('line', (line) => {
+        options.onLine?.(line)
+      })
+    }
+  }
+  const result = new Promise<ProductScriptsCheck>((resolve) => {
+    child.on('error', (error) => {
+      resolve({ ok: false, reason: 'load', message: messageOf(error) })
+    })
+    child.on('message', (message: unknown) => {
+      const item = objectOf(message)
+      if (item.t === 'checked') {
+        resolve({ ok: true, count: Number(item.count) })
+      } else if (item.t === 'refused') {
+        resolve({ ok: false, reason: 'scripts', message: String(item.message) })
+      }
+    })
+    void closed.then((text) => {
+      resolve({ ok: false, reason: 'load', message: text })
+    })
+  })
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<ProductScriptsCheck>((resolve) => {
+    timer = setTimeout(() => {
+      resolve({ ok: false, reason: 'load', message: `The check did not end in ${secondsText(answerMs)}.` })
+    }, answerMs)
+  })
+  try {
+    child.send({ t: 'check-scripts', folder }, () => undefined)
     return await Promise.race([result, timeout])
   } finally {
     clearTimeout(timer)

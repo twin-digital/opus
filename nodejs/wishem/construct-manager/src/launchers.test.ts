@@ -23,7 +23,7 @@ vi.mock('node:child_process', () => ({
   },
 }))
 
-const { checkProductCode, childProcessLauncher } = await import('./launchers.js')
+const { checkProductCode, checkProductScripts, childProcessLauncher } = await import('./launchers.js')
 
 type SendCallback = (error: Error | null) => void
 
@@ -204,6 +204,13 @@ describe('childProcessLauncher on the start', () => {
     const launched = await childProcessLauncher()({ ...start, running: false })
     expect(sent[0]).toEqual({ t: 'start', id: 'play', model, running: false })
     expect(Object.keys(sent[0])).toEqual(['t', 'id', 'model', 'running'])
+    await launched.close()
+  })
+
+  it('sends productScripts in the start message when the option is set', async () => {
+    const { sent } = makeLiveChild()
+    const launched = await childProcessLauncher({ productScripts: '/product/scripts' })(start)
+    expect(sent[0]).toMatchObject({ t: 'start', productScripts: '/product/scripts' })
     await launched.close()
   })
 
@@ -491,6 +498,46 @@ describe('checkProductCode with a stub child', () => {
       queueMicrotask(() => self.emit('message', { t: 'checked', count: 2 }))
     })
     expect(await checkProductCode('file:///product.js')).toEqual({ ok: true, count: 2 })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('checkProductScripts with a stub child', () => {
+  beforeEach(() => {
+    stubs.children.length = 0
+    stubs.forks.length = 0
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('sends the folder, forks with a piped output, and gives the count', async () => {
+    const child = makeChild((_message, _callback, self) => {
+      queueMicrotask(() => self.emit('message', { t: 'checked', count: 2 }))
+    })
+    expect(await checkProductScripts('/product/scripts')).toEqual({ ok: true, count: 2 })
+    expect(child.send).toHaveBeenCalledWith({ t: 'check-scripts', folder: '/product/scripts' }, expect.any(Function))
+    expect(stubs.forks[0][2]).toMatchObject({ stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
+  })
+
+  it('gives scripts with the message of a refusal', async () => {
+    makeChild((_message, _callback, self) => {
+      queueMicrotask(() => self.emit('message', { t: 'refused', reason: 'scripts', message: 'Count.ts: no' }))
+    })
+    expect(await checkProductScripts('/product/scripts')).toEqual({
+      ok: false,
+      reason: 'scripts',
+      message: 'Count.ts: no',
+    })
+  })
+
+  it('gives load when the check does not end in answerMs, and kills the child', async () => {
+    vi.useFakeTimers()
+    const child = makeChild(() => undefined)
+    const result = checkProductScripts('/product/scripts', { answerMs: 3000 })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await result).toEqual({ ok: false, reason: 'load', message: 'The check did not end in 3 seconds.' })
+    expect(child.kill).toHaveBeenCalledWith('SIGKILL')
     expect(vi.getTimerCount()).toBe(0)
   })
 })

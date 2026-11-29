@@ -6,8 +6,9 @@ import type { Model } from '@thrashplay/wishem-core'
 import { serveHub } from '@thrashplay/wishem-host-nodejs'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
-import { createUpdate } from '@thrashplay/wishem-update'
-import type { NativeBehavior } from '@thrashplay/wishem-update'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import { attachScripts, createUpdate } from '@thrashplay/wishem-update'
+import type { NativeBehavior, ScriptFault, ScriptsPort } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID } from './ids.js'
 
 const DEFAULT_STEP_MS = 50
@@ -18,6 +19,12 @@ export interface ProductConstructOptions {
   model: Model
   /** The native behaviors of the product, run in each tick. Default: none. */
   behaviors?: readonly NativeBehavior[]
+  /** The scripts of the product. With this option, `update/start` is the first input. Default: none. */
+  scripts?: readonly LoadedScript[]
+  /** For tests: the start waits for this promise before `update/start`. */
+  holdScriptsStart?: Promise<void>
+  /** Gets each fault line. Default: `console.error`. */
+  onFaultLine?: (line: string) => void
   /** The first `running` value of the part `time`. */
   running: boolean
   /** The port of the link. Default 0: the system selects a free port. */
@@ -48,6 +55,7 @@ export interface ProductConstruct {
 
 export interface ProductHubOptions {
   model: Model
+  scripts?: readonly LoadedScript[]
   behaviors?: readonly NativeBehavior[]
   running: boolean
   stepMs?: number
@@ -63,12 +71,29 @@ export interface ProductClockOptions {
 /** Makes a hub, not started, with the parts `time`, `update`, and `store`. Only the source `construct-manager` can rewind it. */
 export const createProductHub = (options: ProductHubOptions): Hub => {
   const stepMs = options.stepMs ?? DEFAULT_STEP_MS
-  const update = createUpdate({ store: createStore({ model: options.model }), behaviors: options.behaviors ?? [] })
+  const update = createUpdate({
+    store: createStore({ model: options.model }),
+    ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
+    behaviors: options.behaviors ?? [],
+  })
   return createHub({
     subsystems: [createTime({ running: options.running, stepMs }), ...update],
     rewindSources: [CONSTRUCT_MANAGER_ID],
     ...(options.onError === undefined ? {} : { onError: options.onError }),
   })
+}
+
+/** The line of a fault, for example `the script Count failed at the event time/advance: boom`. */
+export const faultLine = (fault: ScriptFault): string =>
+  `the script ${fault.script} failed at the event ${fault.event}: ${fault.message}`
+
+/** Sends `update/start`, and gives each fault to `onLine`. Pauses the time while a fault is held. */
+export const attachScriptsWithLines = (hub: Hub, onLine: (line: string) => void): ScriptsPort => {
+  const port = attachScripts(hub)
+  port.onFault((fault) => {
+    onLine(faultLine(fault))
+  })
+  return port
 }
 
 /** Starts a clock on a running hub. Throws when the clock cannot start, and then holds no port and no timer. */
@@ -94,7 +119,8 @@ export const startProductClock = (hub: Hub, options: ProductClockOptions = {}): 
 }
 
 /**
- * Starts a hub with the parts `time` and `store`. The update subsystem runs the behaviors.
+ * Starts a hub with the parts `time`, `update`, and `store`. The update subsystem runs the scripts and the behaviors.
+ * With `scripts`, `update/start` is the first input, and a fault gives one line to `onFaultLine` and pauses the time.
  * Serves the link on the port `port` (default: a port that the system selects), and starts a clock.
  * Only the source `construct-manager` can rewind the hub.
  * Rejects with the error of a step, and then holds no port and no timer.
@@ -106,11 +132,33 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
     ...(options.handleRequest === undefined ? {} : { handleRequest: options.handleRequest }),
   })
 
-  let clock: { stop(): void }
+  let clock: { stop(): void } | undefined
+  let scriptsPort: ScriptsPort | undefined
+  const onFaultLine =
+    options.onFaultLine ??
+    ((line: string) => {
+      console.error(line)
+    })
+  const startScripts = () => {
+    if (options.scripts !== undefined) {
+      scriptsPort = attachScriptsWithLines(hub, onFaultLine)
+    }
+    clock = startProductClock(hub, options)
+  }
+  let held: Promise<void> | undefined
+
   try {
     hub.start()
-    clock = startProductClock(hub, options)
+    if (options.holdScriptsStart === undefined) {
+      startScripts()
+    } else {
+      held = options.holdScriptsStart.then(startScripts)
+      held.catch((error: unknown) => {
+        options.onError?.(error)
+      })
+    }
   } catch (error) {
+    scriptsPort?.close()
     await server.close()
     throw error
   }
@@ -125,7 +173,9 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
     close: () => {
       closing ??= (async () => {
         try {
-          clock.stop()
+          await held?.catch(() => undefined)
+          scriptsPort?.close()
+          clock?.stop()
         } finally {
           await server.close()
         }

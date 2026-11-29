@@ -8,11 +8,13 @@ import type { HubServer } from '@thrashplay/wishem-host-nodejs'
 import { serveLink } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { Model } from '@thrashplay/wishem-core'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { checkBehaviors } from '@thrashplay/wishem-update'
 import type { NativeBehavior } from '@thrashplay/wishem-update'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
-import { createProductHub, startProductClock } from './product-construct.js'
+import { attachScriptsWithLines, createProductHub, startProductClock } from './product-construct.js'
 
 interface StartMessage {
   t: 'start'
@@ -21,6 +23,7 @@ interface StartMessage {
   running: boolean
   stepMs?: number
   productCode?: string
+  productScripts?: string
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -73,13 +76,18 @@ const loadBehaviors = async (productCode: string | undefined): Promise<readonly 
   return checkBehaviors(loaded.behaviors)
 }
 
+const loadProductScripts = async (folder: string | undefined): Promise<readonly LoadedScript[] | undefined> =>
+  folder === undefined ? undefined : loadScripts(folder)
+
 const onStart = async (message: StartMessage): Promise<void> => {
   try {
     const behaviors = await loadBehaviors(message.productCode)
+    const scripts = await loadProductScripts(message.productScripts)
     stepMs = message.stepMs
     hub = createProductHub({
       model: message.model,
       behaviors,
+      ...(scripts === undefined ? {} : { scripts }),
       running: message.running,
       ...(stepMs === undefined ? {} : { stepMs }),
       onError: (error) => {
@@ -87,6 +95,11 @@ const onStart = async (message: StartMessage): Promise<void> => {
       },
     })
     hub.start()
+    if (scripts !== undefined) {
+      attachScriptsWithLines(hub, (line) => {
+        console.error(line)
+      })
+    }
     serveLink(hub, ipcChannel(process as unknown as IpcEndpoint))
     await send({ t: 'ready' })
   } catch (error) {
@@ -110,6 +123,19 @@ const check = async (productCode: string): Promise<object> => {
 
 const onCheck = async (productCode: string): Promise<void> => {
   await send(await check(productCode))
+  process.exit(0)
+}
+
+const checkScripts = async (folder: string): Promise<object> => {
+  try {
+    return { t: 'checked', count: (await loadScripts(folder)).length }
+  } catch (error) {
+    return { t: 'refused', reason: 'scripts', message: messageOf(error) }
+  }
+}
+
+const onCheckScripts = async (folder: string): Promise<void> => {
+  await send(await checkScripts(folder))
   process.exit(0)
 }
 
@@ -169,6 +195,8 @@ process.on('message', (message: unknown) => {
     void send({ t: 'pong' })
   } else if (t === 'check') {
     void onCheck(String((message as { productCode?: unknown }).productCode))
+  } else if (t === 'check-scripts') {
+    void onCheckScripts(String((message as { folder?: unknown }).folder))
   } else if (t === 'stop') {
     void end(0)
   }
