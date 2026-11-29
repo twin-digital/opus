@@ -9,6 +9,7 @@ import { ProductPanelSpecimens } from './components/ProductPanelSpecimens.js'
 import { PromptBoxes } from './components/PromptBoxes.js'
 import { RunControls } from './components/RunControls.js'
 import { SelectSpecimens } from './components/SelectSpecimens.js'
+import { WorkbenchScriptFault } from './components/WorkbenchScriptFault.js'
 
 /**
  * The components of the workbench, each in each state. One file of `components/` holds each group.
@@ -16,6 +17,7 @@ import { SelectSpecimens } from './components/SelectSpecimens.js'
 export const Components = () => (
   <Section id='components' title='Components' stacked>
     <AppBarAndZeroState />
+    <WorkbenchScriptFault />
     <Buttons />
     <Controls />
     <SelectSpecimens />

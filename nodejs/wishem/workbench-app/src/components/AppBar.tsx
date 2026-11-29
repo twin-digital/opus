@@ -16,6 +16,8 @@ export interface AppBarProps {
   onRename?: (title: string) => Promise<RenameOutcome>
   /** With no value, the bar has no button `Reset title`. */
   onResetTitle?: () => Promise<ResetOutcome>
+  /** The first state of the button `Reset title`, for the style guide. */
+  initialReset?: { state: 'saving' } | { state: 'not-reset'; reason: string }
   /** The first state, for the style guide and the tests. */
   initial?: { state: 'edit' | 'saving' | 'not-saved'; draft: string; reason?: string }
 }
@@ -23,16 +25,18 @@ export interface AppBarProps {
 const titleClass = 'min-w-0 truncate font-display text-xl font-extrabold tracking-[-0.02em]'
 
 /** The bar at the top of the workbench. It shows the title, with a full stop in the maker color. */
-export const AppBar = ({ title, onRename, onResetTitle, initial }: AppBarProps) => {
+export const AppBar = ({ title, onRename, onResetTitle, initialReset, initial }: AppBarProps) => {
   const [phase, setPhase] = useState<Phase>(initial?.state ?? 'read')
   const [draft, setDraft] = useState(initial?.draft ?? '')
   const [reason, setReason] = useState(initial?.reason ?? '')
   // The phase as a ref, so that a handler sees a change before the next render.
   const phaseRef = useRef<Phase>(phase)
   const mounted = useRef(true)
-  const [resetting, setResetting] = useState(false)
-  const [resetLine, setResetLine] = useState<string>()
-  const resettingRef = useRef(false)
+  const [resetting, setResetting] = useState(initialReset?.state === 'saving')
+  const [resetLine, setResetLine] = useState<string | undefined>(
+    initialReset?.state === 'not-reset' ? `The title is not reset. ${initialReset.reason}` : undefined,
+  )
+  const resettingRef = useRef(initialReset?.state === 'saving')
   const focusField = useRef(false)
   const focusButton = useRef(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -111,7 +115,7 @@ export const AppBar = ({ title, onRename, onResetTitle, initial }: AppBarProps) 
   }
 
   const resetButton = onResetTitle && (
-    <span className='ml-auto shrink-0'>
+    <span className='ml-auto shrink-0 [&>button]:text-on-night'>
       <Button variant='quiet' loading={resetting} onClick={resetTitle}>
         Reset title
       </Button>

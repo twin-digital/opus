@@ -24,6 +24,41 @@ const componentName = (model: Model | undefined, id: string): string => {
   return `${label === undefined ? '' : `${label} `}${shortId(id).toUpperCase()}`
 }
 
+export interface ScriptFaultCalloutProps {
+  /** The line of the fault. */
+  text: string
+  /** The name of the component. */
+  component?: string
+  /** Shows the loading state of `Resume`. */
+  busy?: boolean
+  /** A line under the button. */
+  line?: string
+  /** With no value, the callout has no button. */
+  onResume?: () => void
+}
+
+/** The callout of a fault of a workbench script, with no state. */
+export const ScriptFaultCallout = ({ text, component, busy = false, line, onResume }: ScriptFaultCalloutProps) => (
+  <div role='alert' className='border-b border-line px-4 py-3'>
+    <Callout variant='danger' title='Script error'>
+      <div className='grid gap-2'>
+        <p>{text}</p>
+        {onResume && (
+          <div className='flex flex-wrap items-center gap-3'>
+            {component !== undefined && (
+              <span className='font-mono text-label font-medium text-fg-muted uppercase'>{component}</span>
+            )}
+            <Button variant='neutral' loading={busy} onClick={onResume}>
+              Resume
+            </Button>
+          </div>
+        )}
+        {line !== undefined && <p className='text-ui text-danger-text'>{line}</p>}
+      </div>
+    </Callout>
+  </div>
+)
+
 /** The callout of a fault of a workbench script. It draws nothing when the part `update` holds no fault. */
 export const ScriptFault = ({ port, input }: ScriptFaultProps): ReactNode => {
   const update = usePart(port, 'update') as UpdatePart | undefined
@@ -32,12 +67,11 @@ export const ScriptFault = ({ port, input }: ScriptFaultProps): ReactNode => {
   const [line, setLine] = useState<string>()
   const busyRef = useRef(false)
   const fault = update?.fault
+  const stopped = fault?.script === WORKBENCH_SCRIPTS
 
   if (!update || !fault) {
     return null
   }
-
-  const stopped = fault.script === WORKBENCH_SCRIPTS
 
   const resume = () => {
     if (busyRef.current) {
@@ -56,23 +90,12 @@ export const ScriptFault = ({ port, input }: ScriptFaultProps): ReactNode => {
   }
 
   return (
-    <div role='alert' className='border-b border-line px-4 py-3'>
-      <Callout variant='danger' title='Script error'>
-        <div className='grid gap-2'>
-          <p>{stopped ? `The workbench scripts stopped: ${fault.message}` : faultLine(fault, update)}</p>
-          {!stopped && (
-            <div className='flex flex-wrap items-center gap-3'>
-              <span className='font-mono text-label font-medium text-fg-muted uppercase'>
-                {componentName(model, fault.component)}
-              </span>
-              <Button variant='neutral' loading={busy} disabled={input === undefined} onClick={resume}>
-                Resume
-              </Button>
-            </div>
-          )}
-          {line !== undefined && <p className='text-ui text-danger-text'>{line}</p>}
-        </div>
-      </Callout>
-    </div>
+    <ScriptFaultCallout
+      text={stopped ? `The workbench scripts stopped: ${fault.message}` : faultLine(fault, update)}
+      component={componentName(model, fault.component)}
+      busy={busy}
+      line={line}
+      onResume={stopped ? undefined : resume}
+    />
   )
 }

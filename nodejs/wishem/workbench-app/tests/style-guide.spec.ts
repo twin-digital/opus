@@ -273,6 +273,63 @@ test.describe('components section', () => {
       )
     })
 
+    test(`${id}: the specimens of the workbench script show the button, the line, and the callout`, async ({
+      page,
+    }) => {
+      const reset = specimen(page, id, 'App bar, reset title')
+      await expect(reset.getByRole('button', { name: 'Reset title' })).toBeVisible()
+      await expect(
+        specimen(page, id, 'App bar, reset title saving').getByRole('button', { name: 'Reset title' }),
+      ).toHaveAttribute('aria-busy', 'true')
+      await expect(specimen(page, id, 'App bar, reset title not reset').getByRole('alert')).toHaveText(
+        'The title is not reset. A fault of the script AppBar holds the construct.',
+      )
+      const fault = specimen(page, id, 'Workbench script fault')
+      await expect(fault.getByRole('alert')).toContainText(
+        'The script AppBar failed at the event changed: boom. Correct the script, then press Resume.',
+      )
+      await expect(fault.getByText('AppBar C_5D1F8A3E')).toBeVisible()
+      await expect(fault.getByRole('button', { name: 'Resume' })).toBeVisible()
+      await expect(
+        specimen(page, id, 'Workbench script fault, resuming').getByRole('button', { name: 'Resume' }),
+      ).toHaveAttribute('aria-busy', 'true')
+      const stopped = specimen(page, id, 'Workbench script fault, script process stopped')
+      await expect(stopped.getByRole('alert')).toContainText('The workbench scripts stopped:')
+      await expect(stopped.getByRole('button')).toHaveCount(0)
+    })
+
+    test(`${id}: at 390 pixels the app bar and the callout of the workbench script need no horizontal scroll`, async ({
+      page,
+    }) => {
+      const labels: Record<string, string> = {
+        'app-bar-reset-narrow': 'App bar, reset title, narrow',
+        'app-bar-reset-saving-narrow': 'App bar, reset title saving, narrow',
+        'app-bar-reset-not-reset-narrow': 'App bar, reset title not reset, narrow',
+        'workbench-fault-narrow': 'Workbench script fault, narrow',
+        'workbench-fault-resuming-narrow': 'Workbench script fault, resuming, narrow',
+        'workbench-fault-stopped-narrow': 'Workbench script fault, script process stopped, narrow',
+      }
+      for (const [testId, label] of Object.entries(labels)) {
+        const sizes = await specimen(page, id, label)
+          .getByTestId(testId)
+          .evaluate((e) => {
+            const limit = e.getBoundingClientRect().right + 0.5
+            return {
+              scrolls: e.scrollWidth > e.clientWidth,
+              wider: Array.from(e.querySelectorAll('*'))
+                .filter((child) => !child.closest('.truncate') && child.getBoundingClientRect().right > limit)
+                .map((child) => `${child.tagName} ${child.className}`),
+            }
+          })
+        expect({ label, ...sizes }).toEqual({ label, scrolls: false, wider: [] })
+      }
+      const button = specimen(page, id, 'App bar, reset title, narrow').getByRole('button', { name: 'Reset title' })
+      expect((await button.boundingBox())?.height ?? 0).toBeLessThan(40)
+      const wrapped = specimen(page, id, 'Workbench script fault, narrow')
+      const text = (await wrapped.locator('p').first().boundingBox())?.y ?? 0
+      expect((await wrapped.getByRole('button', { name: 'Resume' }).boundingBox())?.y ?? 0).toBeGreaterThan(text)
+    })
+
     test(`${id}: at 390 pixels the callout and the line of the fault wrap and the page needs no horizontal scroll`, async ({
       page,
     }) => {

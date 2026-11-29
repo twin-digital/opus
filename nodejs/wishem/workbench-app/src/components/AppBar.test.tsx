@@ -434,7 +434,7 @@ describe('AppBar with the button Reset title', () => {
     expect(container.querySelector('h1')?.compareDocumentPosition(reset() as Node)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
-    expect(reset()?.className).toContain('text-fg-muted')
+    expect(reset()?.parentElement?.className).toContain('text-on-night')
   })
 
   it('shows no button with no function', () => {
