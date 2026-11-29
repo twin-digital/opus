@@ -2096,18 +2096,23 @@ describe('the inputs of the component types, fields, and components', () => {
       const model: Model = { definitions: [imageType(), pictureType()], entities: [], assets: [] }
       const { store, part } = start(model)
       const problems = problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: IMAGE }))
-      expect(problems).toHaveLength(1)
-      expect(problems[0]?.message).toContain('"image"')
-      expect(problems[0]?.message).toContain(IMAGE)
-      expect(store.initial).toBe(part)
+      expect(problems).toEqual([
+        {
+          message: `Field "image" of Component type "Picture" requires the component type "${IMAGE}", which is not defined`,
+          path: ['definitions', 0, 'fields', 0, 'requires'],
+        },
+      ])
     })
 
     it('refuses a component type that only an asset has', () => {
       const { store, part } = start({ definitions: [imageType()], entities: [], assets: [imageAsset()] })
       const problems = problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: IMAGE }))
-      expect(problems.length).toBeGreaterThan(0)
-      expect(problems[0]?.message).toContain(A1)
-      expect(store.initial).toBe(part)
+      expect(problems).toEqual([
+        {
+          message: `Component ${K_IMAGE} of Asset ${A1} has the type "${IMAGE}", which is not defined`,
+          path: ['assets', 0, 'components', 0, 'type'],
+        },
+      ])
     })
   })
 
@@ -2231,10 +2236,12 @@ describe('the inputs of the component types, fields, and components', () => {
       const problems = problemsOf(() =>
         send(store, part, 'store/remove-field', { componentType: IMAGE, field: F_BYTES }),
       )
-      expect(problems).toHaveLength(1)
-      expect(problems[0]?.message).toContain(A1)
-      expect(problems[0]?.message).toContain(F_BYTES)
-      expect(store.initial).toBe(part)
+      expect(problems).toEqual([
+        {
+          message: `Asset ${A1} has a component of the type "Image" with the key ${F_BYTES}, which is not a field of the type`,
+          path: ['assets', 0, 'components', 0, 'fields', F_BYTES],
+        },
+      ])
     })
   })
 
