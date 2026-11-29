@@ -46,6 +46,8 @@ Terms in each group are in alphabetical order.
 
 **Asset file**: The file in `assets/` of a model folder that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash.
 
+**Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each asset file to the asset, the component, and the field of each value that it holds. It holds no hash. Git holds it.
+
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
 **Behavior**: Something a component does during play. A behavior has a prompt, code, fields, checks, and a history.
@@ -222,7 +224,7 @@ Terms in each group are in alphabetical order.
 
 **Sidecar** (**Agreed**): A data file beside a view or a script. It holds the kind of the view (a view only), the ID of its component type, and the prop map.
 
-**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files.
+**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files. It also keeps the bytes of the assets: the asset files, the asset file map, and the hidden store.
 
 **Store** (**Proposed**): The built-in model subsystem that holds the definitions and the entities. A write is an input to the store. The store holds the list of entities.
 

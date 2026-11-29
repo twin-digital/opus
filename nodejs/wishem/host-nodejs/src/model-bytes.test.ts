@@ -85,7 +85,7 @@ describe('readModelBytes', () => {
 
   const blobReads = () =>
     readFileSpy.mock.calls
-      .map(([target]) => String(target))
+      .map(([target]) => (typeof target === 'string' ? target : ''))
       .filter((target) => target.includes(`${path.sep}.wishem${path.sep}blobs${path.sep}`))
       .map((target) => path.basename(target))
 
