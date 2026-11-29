@@ -76,7 +76,31 @@ export const Narrow = () => (
             enabled: new Set(['stop', 'resume', 'back']),
             readout: { ticks: 3, seconds: '0.15' },
           }}
-          alert={`${FAULT}. Correct the script, then press Stop and Run.`}
+          alert={`${FAULT}. Correct the script, then press Resume.`}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Run controls, failed reload, narrow'>
+      <div className='w-[390px] p-4' data-testid='run-controls-reload-narrow'>
+        <RunBar
+          state={{
+            status: 'Running',
+            enabled: new Set(['stop', 'pause']),
+            readout: { ticks: 57, seconds: '2.85' },
+          }}
+          alert="The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: Unexpected token '}'. The construct runs the earlier code."
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Run controls, fault after a reload, narrow'>
+      <div className='w-[390px] p-4' data-testid='run-controls-fault-reload-narrow'>
+        <RunBar
+          state={{
+            status: 'Paused',
+            enabled: new Set(['stop', 'resume', 'back']),
+            readout: { ticks: 3, seconds: '0.15' },
+          }}
+          alert={`${FAULT}. The construct has the new code. Press Resume to continue.`}
         />
       </div>
     </Specimen>

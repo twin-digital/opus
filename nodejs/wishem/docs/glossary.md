@@ -62,7 +62,7 @@ Terms in each group are in alphabetical order.
 
 **Entity definition** (**Proposed**): The declaration of a kind of entity, such as "goat": its name and its component types.
 
-**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, and `changed` for a component. A construct can make a bookmark at an event. An event is not a hub event.
+**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, `changed`, and `reload` for a component. A construct can make a bookmark at an event. An event is not a hub event.
 
 **Field**: One declared value in a component. A field has one of seven types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, or `asset`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have.
 
@@ -81,6 +81,8 @@ Terms in each group are in alphabetical order.
 **Registry**: The part that reports the definitions. The agent queries it. The registry does not hold the things themselves. The things are in the authored state and the live state. The registry is not a job of the hub. The store holds it (**Proposed**).
 
 **Relation**: A declared field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. Examples: a room contains an entity, and a held item is attached to the hero.
+
+**Reload**: A load of the changed code of the scripts into a construct that runs. It is an input in the record (`update/reload`). It keeps the live state and sends `reload`, not `start`.
 
 **State**: The authored state and the live state together.
 
@@ -220,7 +222,7 @@ Terms in each group are in alphabetical order.
 
 **Subsystem**: A part of a construct that has one job. Wishem provides it, or a library provides it through an adapter. A subsystem has one kind, and the hub knows the kind (**Proposed**).
 
-**Update subsystem** (**Agreed**): The model subsystem that runs the handlers of the scripts of a product. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. For one input, it gives each started component at most one event, in the order of the model, and runs the handler of the script of its component type. Each write goes through the store ([#843](https://github.com/twin-digital/opus/issues/843)).
+**Update subsystem** (**Agreed**): The model subsystem that runs the handlers of the scripts of a product. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. For one input, it gives each started component at most one event, in the order of the model (a clear that holds a reload gives `reload` and then `changed` to one component), and runs the handler of the script of its component type. Each write goes through the store ([#843](https://github.com/twin-digital/opus/issues/843)).
 
 **View** (**Agreed**): Code that a renderer runs to draw a component type. A view is content of the product, and it is not part of the renderer. Each renderer has its own kind of view. A view is a pure function of its props. A sidecar attaches a view to its component type.
 

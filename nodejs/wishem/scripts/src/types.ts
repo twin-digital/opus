@@ -1,11 +1,11 @@
 import type { Id, PropMap } from '@thrashplay/wishem-core'
 
-export const SCRIPT_EVENTS = ['time/advance', 'start', 'enable', 'disable', 'changed'] as const
+export const SCRIPT_EVENTS = ['time/advance', 'start', 'enable', 'disable', 'changed', 'reload'] as const
 export type ScriptEventType = (typeof SCRIPT_EVENTS)[number]
 
 export type ScriptEvent =
   | { readonly type: 'time/advance'; readonly ms: number; readonly ticks: number; readonly now: number }
-  | { readonly type: 'start' | 'enable' | 'disable' }
+  | { readonly type: 'start' | 'enable' | 'disable' | 'reload' }
   | { readonly type: 'changed'; readonly props: readonly string[] }
 
 export type PropValue = string | number | boolean | readonly string[] | undefined
@@ -59,6 +59,7 @@ export interface Script<P = Record<string, PropValue>> {
   readonly enable?: Handler<P, { readonly type: 'enable' }>
   readonly disable?: Handler<P, { readonly type: 'disable' }>
   readonly changed?: Handler<P, Extract<ScriptEvent, { type: 'changed' }>>
+  readonly reload?: Handler<P, { readonly type: 'reload' }>
 }
 
 export interface ScriptSidecar {
@@ -81,6 +82,15 @@ export interface LoadedScript {
   readonly props: PropMap
   /** Each own key of the default export whose value is a function. */
   readonly handlers: Readonly<Record<string, Handler<Record<string, PropValue>>>>
+}
+
+/** The scripts of one load of a folder. */
+export interface ScriptSet {
+  readonly scripts: readonly LoadedScript[]
+  /** One digest for each name of a script. Empty for a set that a bundle or a test gives. */
+  readonly digests: Readonly<Record<string, string>>
+  /** SHA-256 of the lines `<name>:<digest>`, in the order of the names. `""` for a set with no digests. */
+  readonly digest: string
 }
 
 export class ScriptError extends Error {

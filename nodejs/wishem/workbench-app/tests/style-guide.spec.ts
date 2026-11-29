@@ -259,20 +259,31 @@ test.describe('components section', () => {
       await expect(inspector.getByRole('group').filter({ hasText: /^Counter/ })).not.toContainText('Script error')
       const bar = specimen(page, id, 'Run bar, script fault')
       await expect(bar.getByRole('alert')).toHaveText(
-        'The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+        'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.',
       )
       await expect(bar.getByRole('button', { name: 'Step', exact: true })).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    test(`${id}: the specimens of the reload show the failed reload and the fault after a reload`, async ({ page }) => {
+      await expect(specimen(page, id, 'Run controls, failed reload').getByRole('alert')).toHaveText(
+        "The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: Unexpected token '}'. The construct runs the earlier code.",
+      )
+      await expect(specimen(page, id, 'Run controls, fault after a reload').getByRole('alert')).toHaveText(
+        'The script Color failed at the event time/advance: boom. The construct has the new code. Press Resume to continue.',
+      )
     })
 
     test(`${id}: at 390 pixels the callout and the line of the fault wrap and the page needs no horizontal scroll`, async ({
       page,
     }) => {
-      for (const testId of ['inspector-fault-narrow', 'run-bar-fault-narrow']) {
-        const sizes = await specimen(
-          page,
-          id,
-          testId === 'inspector-fault-narrow' ? 'Inspector, script fault, narrow' : 'Run bar, script fault, narrow',
-        )
+      const labels: Record<string, string> = {
+        'inspector-fault-narrow': 'Inspector, script fault, narrow',
+        'run-bar-fault-narrow': 'Run bar, script fault, narrow',
+        'run-controls-reload-narrow': 'Run controls, failed reload, narrow',
+        'run-controls-fault-reload-narrow': 'Run controls, fault after a reload, narrow',
+      }
+      for (const [testId, label] of Object.entries(labels)) {
+        const sizes = await specimen(page, id, label)
           .getByTestId(testId)
           .evaluate((e) => {
             const limit = e.getBoundingClientRect().right + 0.5

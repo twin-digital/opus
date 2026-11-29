@@ -7,12 +7,16 @@ import type { Model } from '@thrashplay/wishem-core'
 import { openLink } from '@thrashplay/wishem-hub'
 import type { Hub, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import { createScriptLibrary } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
 import { startReaper } from './reaper.js'
 import { scriptProcessOptions } from './script-process.js'
+import { watchProductScripts } from './watch-product-scripts.js'
+import type { ScriptsScan } from './watch-product-scripts.js'
 
 export interface ProductConstructStart {
   /** The ID in the construct list. */
@@ -75,6 +79,10 @@ export interface CheckProductScriptsOptions {
 export interface InProcessLauncherOptions {
   /** Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch. */
   scripts?: readonly LoadedScript[]
+  /** For tests: loads and watches this folder in the test process. Not with `scripts`. */
+  productScripts?: string
+  /** For tests: the `onScan` of the watch. */
+  onScriptsScan?: (scan: ScriptsScan) => void
   stepMs?: number
   timer?: ClockTimer
   now?: () => number
@@ -332,11 +340,25 @@ export const inProcessLauncher =
   (options: InProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {
     hooks.onProcess?.(process.pid)
+    const { productScripts } = options
+    const set = productScripts === undefined ? undefined : await loadScriptSet(productScripts)
     const construct = await startProductConstruct({
       id: start.id,
       model: start.model,
       running: start.running,
       ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
+      ...(productScripts === undefined || set === undefined ?
+        {}
+      : {
+          library: createScriptLibrary(set),
+          startWatch: (port) =>
+            watchProductScripts(productScripts, port, set, {
+              onLine: (line) => {
+                hooks.onLine?.(line)
+              },
+              ...(options.onScriptsScan === undefined ? {} : { onScan: options.onScriptsScan }),
+            }),
+        }),
       ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
       ...(options.timer === undefined ? {} : { timer: options.timer }),
       ...(options.now === undefined ? {} : { now: options.now }),

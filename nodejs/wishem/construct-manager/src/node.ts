@@ -17,3 +17,5 @@ export type {
 export { startReaper } from './reaper.js'
 export { scriptProcessOptions } from './script-process.js'
 export type { ScriptProcessContext, ScriptProcessOptions } from './script-process.js'
+export { watchProductScripts } from './watch-product-scripts.js'
+export type { ScriptsScan, WatchProductScriptsOptions } from './watch-product-scripts.js'

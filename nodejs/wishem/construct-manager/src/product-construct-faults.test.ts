@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -179,20 +179,33 @@ describe('the faults of a product construct process', () => {
     expect(resolved).toBe(false)
   })
 
-  it('gives the new handler in the next launch and keeps the old handler in the running construct', async () => {
+  it('gives the new handler to the running construct after its reload, and to the next launch at its start', async () => {
     await setup()
     const code = (value: number) => `export default { 'time/advance': () => ({ count: ${String(value)} }) }\n`
     const productScripts = await writeScripts('changing', code(1))
     const first = await launch({ productScripts, stepMs: 5 })
-    await vi.waitFor(() => {
-      expect(countOf(first.reader.read())).toBe(1)
-    })
-    await writeFile(join(productScripts, 'Counter.ts'), code(2))
+    await vi.waitFor(
+      () => {
+        expect(countOf(first.reader.read())).toBe(1)
+      },
+      { timeout: 10000 },
+    )
+    // One step: a temporary file outside the folder, and a rename.
+    await writeFile(join(folder, 'Counter.ts.tmp'), code(2))
+    await rename(join(folder, 'Counter.ts.tmp'), join(productScripts, 'Counter.ts'))
+    await vi.waitFor(
+      () => {
+        expect((first.reader.read().update as { version: number }).version).toBe(2)
+        expect(countOf(first.reader.read())).toBe(2)
+      },
+      { timeout: 10000 },
+    )
     const second = await launch({ productScripts, stepMs: 5 })
-    await vi.waitFor(() => {
-      expect(countOf(second.reader.read())).toBe(2)
-    })
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(countOf(first.reader.read())).toBe(1)
-  })
+    await vi.waitFor(
+      () => {
+        expect(countOf(second.reader.read())).toBe(2)
+      },
+      { timeout: 10000 },
+    )
+  }, 40000)
 })

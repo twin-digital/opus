@@ -304,7 +304,7 @@ describe('Page', () => {
         await settle()
         expect(FakeSocket.instances).toHaveLength(1)
         expect(container.querySelector('aside [role="alert"]')?.textContent).toBe(
-          'The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+          'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.',
         )
         expect(container.querySelector('nav button')?.textContent).toContain('Script error')
         const items = container.querySelectorAll('nav button')

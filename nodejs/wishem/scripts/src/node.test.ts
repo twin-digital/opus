@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ScriptError } from './index.js'
-import { loadScripts, readScriptSources } from './node.js'
+import { loadScripts, loadScriptSet, readScriptSources } from './node.js'
 
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
@@ -139,6 +139,28 @@ describe('the loader of the scripts of a folder', () => {
     write('Count.script.json', '{ not json')
     write('Count.ts', 'export default {}\n')
     expect(await failure(() => loadScripts(folder))).toBe('Count.script.json: the text is not valid JSON')
+  })
+
+  it('gives the scripts, the digests, and the digest of the set with loadScriptSet', async () => {
+    script('Count', COUNTER, COUNT_FIELD, 'count')
+    script('Color', COLOR, COLOR_FIELD, 'color')
+    const set = await loadScriptSet(folder)
+    expect(set.scripts.map(({ name }) => name)).toEqual(['Color', 'Count'])
+    expect(Object.keys(set.digests)).toEqual(['Color', 'Count'])
+    expect(set.digest).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('rejects with a ScriptError from loadScriptSet', async () => {
+    write('Count.script.json', '{ not json')
+    write('Count.ts', 'export default {}\n')
+    expect(await failure(() => loadScriptSet(folder))).toBe('Count.script.json: the text is not valid JSON')
+  })
+
+  it('imports a code file at the address of the token that the caller gives', async () => {
+    script('Count', COUNTER, COUNT_FIELD, 'count', 'export default { start: () => ({ url: import.meta.url }) }\n')
+    const [source] = await readScriptSources(folder, { token: 4242 })
+    const { url } = (source.code as { default: { start: () => { url: string } } }).default.start()
+    expect(url).toMatch(/Count\.ts\?load=4242$/)
   })
 
   it('fails with the name of a folder that does not exist', async () => {
