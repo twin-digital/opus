@@ -538,8 +538,12 @@ const exitAfter = (error: unknown): never => {
 /**
  * Starts the workbench and keeps it until SIGINT or SIGTERM. The signal handlers are in place before the start.
  * Ends the process: exit code 0 after a stop, 1 after a start that failed.
+ * `afterStart` runs once the workbench runs; an error of it is printed and the workbench keeps running.
  */
-export const runWorkbench = async (options: WorkbenchOptions): Promise<void> => {
+export const runWorkbench = async (
+  options: WorkbenchOptions,
+  afterStart?: (workbench: Workbench) => Promise<void>,
+): Promise<void> => {
   try {
     // The handler is in place before the start prints the addresses.
     const stopState: { requested: boolean; run?: () => void } = { requested: false }
@@ -572,54 +576,67 @@ export const runWorkbench = async (options: WorkbenchOptions): Promise<void> => 
     stopState.run = stopWorkbench
     if (stopState.requested) {
       stopWorkbench()
+    } else if (afterStart !== undefined) {
+      afterStart(workbench).catch((error: unknown) => {
+        console.error(`wishem: error: ${errorMessage(error)}`)
+      })
     }
   } catch (error) {
     exitAfter(error)
   }
 }
 
+/** The command-line options of the workbench, for `parseArgs`. */
+export const OPTION_SPEC = {
+  model: { type: 'string' },
+  product: { type: 'string' },
+  'product-scripts': { type: 'string' },
+  'product-views': { type: 'string' },
+  port: { type: 'string' },
+  'hub-port': { type: 'string' },
+  views: { type: 'string' },
+  'no-view-types': { type: 'boolean' },
+} as const
+
+type OptionValues = Partial<Record<keyof typeof OPTION_SPEC, string | boolean>>
+
+/** Turns parsed command-line values into options. Throws an `Error` for a value that is not correct. */
+export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
+  const text = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views') => {
+    const value = values[name]
+    return typeof value === 'string' ? value : undefined
+  }
+  for (const name of ['product', 'product-views', 'product-scripts'] as const) {
+    if (text(name) === '') {
+      throw new Error(`--${name} must be a folder`)
+    }
+  }
+  const base = process.env.INIT_CWD ?? process.cwd()
+  const path = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views') => {
+    const value = text(name)
+    // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
+    return value === undefined ? undefined : resolve(base, value)
+  }
+  const portText = (name: 'port' | 'hub-port') => {
+    const value = values[name]
+    return typeof value === 'string' ? value : undefined
+  }
+  return {
+    model: path('model'),
+    product: path('product'),
+    productScripts: path('product-scripts'),
+    productViews: path('product-views'),
+    port: parsePort('--port', portText('port'), DEFAULT_PAGE_PORT),
+    hubPort: parsePort('--hub-port', portText('hub-port'), DEFAULT_HUB_PORT),
+    views: path('views'),
+    viewTypes: values['no-view-types'] !== true,
+  }
+}
+
 const main = async () => {
   let options: WorkbenchOptions
   try {
-    const { values } = parseArgs({
-      options: {
-        model: { type: 'string' },
-        product: { type: 'string' },
-        'product-scripts': { type: 'string' },
-        'product-views': { type: 'string' },
-        port: { type: 'string' },
-        'hub-port': { type: 'string' },
-        views: { type: 'string' },
-        'no-view-types': { type: 'boolean' },
-      },
-    })
-    if (values.product === '') {
-      throw new Error('--product must be a folder')
-    }
-    if (values['product-views'] === '') {
-      throw new Error('--product-views must be a folder')
-    }
-    if (values['product-scripts'] === '') {
-      throw new Error('--product-scripts must be a folder')
-    }
-    options = {
-      // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
-      model: values.model === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.model),
-      product:
-        values.product === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.product),
-      productScripts:
-        values['product-scripts'] === undefined ?
-          undefined
-        : resolve(process.env.INIT_CWD ?? process.cwd(), values['product-scripts']),
-      productViews:
-        values['product-views'] === undefined ?
-          undefined
-        : resolve(process.env.INIT_CWD ?? process.cwd(), values['product-views']),
-      port: parsePort('--port', values.port, DEFAULT_PAGE_PORT),
-      hubPort: parsePort('--hub-port', values['hub-port'], DEFAULT_HUB_PORT),
-      views: values.views === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.views),
-      viewTypes: values['no-view-types'] !== true,
-    }
+    options = optionsFromValues(parseArgs({ options: OPTION_SPEC }).values)
   } catch (error) {
     return exitAfter(error)
   }
