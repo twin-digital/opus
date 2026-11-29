@@ -143,6 +143,13 @@ describe('the container diagram', () => {
     expect(svg).toContain('detached')
   })
 
+  it('shows the workbench script process and the workbench scripts folder', () => {
+    for (const name of ['Workbench script process', 'Workbench scripts folder']) {
+      expect(svg).toContain(`>${name}</text>`)
+    }
+    expect(svg).toContain('calls the handlers')
+  })
+
   it('shows the Godot export container and the command process that exports', () => {
     expect(svg).toContain('Godot export')
     expect(svg).toContain('Exports the')
@@ -154,6 +161,7 @@ describe('the container diagram', () => {
       'Example: sample-product',
       'Example: sample-product',
       'Package: command',
+      'Package: construct-manager',
       'Package: construct-manager',
       'Package: construct-manager',
       'Package: construct-manager',
@@ -172,6 +180,7 @@ describe('the container diagram', () => {
       'Package: three-renderers',
       'Package: three-renderers',
       'Package: workbench',
+      'Package: workbench',
       'Package: workbench-app',
       'Package: workbench-app',
       'Package: workbench-archive',
@@ -187,7 +196,7 @@ describe('the component diagram of the workbench process', () => {
     })
   }
 
-  it('names the seven components', () => {
+  it('names the components', () => {
     const svg = readFileSync(join(architectureFolder, 'components-workbench-process-light.svg'), 'utf8')
     for (const name of [
       'Start script',
@@ -196,11 +205,14 @@ describe('the component diagram of the workbench process', () => {
       'Storage subsystems',
       'Construct manager',
       'Launcher',
+      'Script host',
+      'Script bridge',
       'Generator of the view types',
     ]) {
       expect(svg).toContain(name)
     }
     expect(svg).toContain('Product construct process')
+    expect(svg).toContain('Workbench script process')
   })
 })
 
