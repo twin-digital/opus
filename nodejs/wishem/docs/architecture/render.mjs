@@ -1039,24 +1039,105 @@ const stacked = (tone, from, to, x, line) => {
 }
 
 const MODEL_X = 304
-const LANE_PROCESS_REAPER_X = 395
-const LANE_PROCESS_CHECK_X = 422
-const LANE_COMMAND_REAPER_X = 449
-const LANE_COMMAND_PCP_X = 476
-const LANE_COMMAND_SCRIPTS_X = 503
-const LANE_CHECK_SCRIPTS_X = 530
-const LANE_PCP_SCRIPTS_X = 584
+// Lane positions (x) and the heights (from the top of the card) where a lane leaves (ex) and enters (en) a card.
+// Lane positions (x) and heights from the top of a card where a lane leaves (ex) or enters (en); placeLabels needs a clear stretch for each chip.
+const LY = {
+  pr: { x: 580, ex: 90, en: 90 },
+  pc: { x: 355, ex: 18, en: 70 },
+  mr: { x: 442, ex: 14, en: 51 },
+  mp: { x: 518, ex: 14, en: 21 },
+  ps: { x: 558, ex: 78, en: 90 },
+  cs: { x: 542, ex: 81, en: 70 },
+  ms: { x: 520, ex: 38, en: 14 },
+  mq: { x: 580, ex: 28, en: 98 },
+  mb: { ex: 98 },
+  me: { ex: 55 },
+  dk1: 8,
+  dk4: 76,
+  gl: { x: 575 },
+  eg: 81,
+}
+const LANE_PROCESS_REAPER_X = LY.pr.x
+const LANE_PROCESS_CHECK_X = LY.pc.x
+const LANE_COMMAND_REAPER_X = LY.mr.x
+const LANE_COMMAND_PCP_X = LY.mp.x
+const LANE_COMMAND_SCRIPTS_X = LY.ms.x
+const LANE_CHECK_SCRIPTS_X = LY.cs.x
+const LANE_PCP_SCRIPTS_X = LY.ps.x
 const LANE_PRODUCT_CONSTRUCT_X = 470
 const SKIP_X = 376
-const COMMAND_X = 550
+const COMMAND_X = LY.mq.x
 const LANE_SAMPLE_X = 330
 const LANE_TCP_X = 370
 const BUILD_LANE_X = 345
-const GODOT_LINK_LANE_X = 530
+const GODOT_LINK_LANE_X = LY.gl.x
 const COMMAND_BUILD_X = 770
 const COMMAND_EXPORT_X = 714
 const ARCHIVE_LANE_X = 830
 const LEGEND_Y = cEndUser.y + cEndUser.h + 62
+
+const CHIP_CLEAR = 0
+
+/** True when the segment from `a` to `b` runs through the box `r`. */
+const segmentInBox = (a, b, r) =>
+  Math.max(a[0], b[0]) > r.x - CHIP_CLEAR &&
+  Math.min(a[0], b[0]) < r.x + r.w + CHIP_CLEAR &&
+  Math.max(a[1], b[1]) > r.y - CHIP_CLEAR &&
+  Math.min(a[1], b[1]) < r.y + r.h + CHIP_CLEAR
+
+/**
+ * Moves the chip of each labeled arrow along its own line to the nearest place where no line of another arrow, no
+ * element, and no other chip touches it. A chip that already has a clear place stays where it is.
+ */
+const placeLabels = (items) => {
+  const arrows = items.filter((item) => item.kind === 'arrow')
+  const elements = items.filter((item) => item.kind === 'element')
+  const boxes = new Map()
+  const box = (item, at) => {
+    const chip = chipSize(item.label.line)
+    return { x: at[0] - chip.w / 2, y: at[1] - chip.h / 2, w: chip.w, h: chip.h }
+  }
+  const clear = (item, at) => {
+    const r = box(item, at)
+    for (const other of arrows) {
+      if (other === item) continue
+      for (let i = 1; i < other.points.length; i++) {
+        if (segmentInBox(other.points[i - 1], other.points[i], r)) return false
+      }
+      const o = boxes.get(other)
+      if (o !== undefined && r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y) return false
+    }
+    return !elements.some((e) => r.x < e.x + e.w && r.x + r.w > e.x && r.y < e.y + e.h && r.y + r.h > e.y)
+  }
+  for (const item of arrows) {
+    const preferred = item.label.at
+    const candidates = []
+    for (let i = 1; i < item.points.length; i++) {
+      const [ax, ay] = item.points[i - 1]
+      const [bx, by] = item.points[i]
+      const chip = chipSize(item.label.line)
+      const horizontal = ay === by
+      const half = (horizontal ? chip.w : chip.h) / 2
+      const start = i === 1 ? MIN_SIDE : ARROW_RADIUS + 2
+      const end = i === item.points.length - 1 ? MIN_SIDE : ARROW_RADIUS + 2
+      const from = horizontal ? ax : ay
+      const to = horizontal ? bx : by
+      const lo = Math.min(from, to) + half + (from < to ? start : end)
+      const hi = Math.max(from, to) - half - (from < to ? end : start)
+      for (let t = Math.ceil(lo); t <= hi; t += 2) {
+        const at = horizontal ? [t, ay] : [ax, t]
+        candidates.push({ at, d: Math.hypot(at[0] - preferred[0], at[1] - preferred[1]) })
+      }
+    }
+    candidates.sort((x, y) => x.d - y.d)
+    const found = candidates.find((candidate) => clear(item, candidate.at))
+    if (found === undefined) {
+      throw new Error(`The label has no clear place on its arrow: ${item.label.line}`)
+    }
+    item.label.at = found.at
+    boxes.set(item, box(item, found.at))
+  }
+}
 
 const containers = {
   name: 'containers',
@@ -1097,10 +1178,10 @@ const containers = {
 
     // The designer
     designerArrow(0, 'flow', cPage, 340, 'Looks at [web browser]'),
-    designerArrow(1, 'quiet', cProcess, 590, 'Starts and stops [terminal]'),
+    designerArrow(1, 'quiet', cProcess, cProcess.y + LY.dk1, 'Starts and stops [terminal]'),
     designerArrow(2, 'flow', cModel, cModel.y + 64, 'Edits files [text editor]'),
     designerArrow(3, 'quiet', cProduct, cProduct.y + 40, 'Edits files [text editor]'),
-    designerArrow(4, 'quiet', cCommand, cCommand.y + 64, 'Starts and stops [terminal]'),
+    designerArrow(4, 'quiet', cCommand, cCommand.y + LY.dk4, 'Starts and stops [terminal]'),
     designerArrow(5, 'flow', cReactPage, cReactPage.y + 40, 'Looks at [web browser]'),
     designerArrow(6, 'quiet', cReactServer, cReactServer.y + 52, 'Starts and stops [terminal]'),
     designerArrow(7, 'quiet', cSample, cSample.y + 52, 'Starts and stops [terminal]'),
@@ -1130,10 +1211,10 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cProcess, cProcess.y + 42),
-        [LANE_PROCESS_REAPER_X, cProcess.y + 42],
-        [LANE_PROCESS_REAPER_X, cReaper.y + 30],
-        right(cReaper, cReaper.y + 30),
+        right(cProcess, cProcess.y + LY.pr.ex),
+        [LANE_PROCESS_REAPER_X, cProcess.y + LY.pr.ex],
+        [LANE_PROCESS_REAPER_X, cReaper.y + LY.pr.en],
+        right(cReaper, cReaper.y + LY.pr.en),
       ],
       'Starts\n[child process,\ndetached]',
       [LANE_PROCESS_REAPER_X, cReaper.y - 110],
@@ -1141,10 +1222,10 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cProcess, cProcess.y + 22),
-        [LANE_PROCESS_CHECK_X, cProcess.y + 22],
-        [LANE_PROCESS_CHECK_X, cCheck.y + 30],
-        right(cCheck, cCheck.y + 30),
+        right(cProcess, cProcess.y + LY.pc.ex),
+        [LANE_PROCESS_CHECK_X, cProcess.y + LY.pc.ex],
+        [LANE_PROCESS_CHECK_X, cCheck.y + LY.pc.en],
+        right(cCheck, cCheck.y + LY.pc.en),
       ],
       'Starts\n[child process]',
       [LANE_PROCESS_CHECK_X, cCheck.y - 90],
@@ -1155,10 +1236,10 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cCommand, cCommand.y + 64),
-        [LANE_COMMAND_REAPER_X, cCommand.y + 64],
-        [LANE_COMMAND_REAPER_X, cReaper.y + 52],
-        right(cReaper, cReaper.y + 52),
+        right(cCommand, cCommand.y + LY.mr.ex),
+        [LANE_COMMAND_REAPER_X, cCommand.y + LY.mr.ex],
+        [LANE_COMMAND_REAPER_X, cReaper.y + LY.mr.en],
+        right(cReaper, cReaper.y + LY.mr.en),
       ],
       'Starts\n[child process,\ndetached]',
       [LANE_COMMAND_REAPER_X, cCheck.y + 110],
@@ -1166,10 +1247,10 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cPcp, cPcp.y + 78),
-        [LANE_PCP_SCRIPTS_X, cPcp.y + 78],
-        [LANE_PCP_SCRIPTS_X, cScripts.y + 90],
-        right(cScripts, cScripts.y + 90),
+        right(cPcp, cPcp.y + LY.ps.ex),
+        [LANE_PCP_SCRIPTS_X, cPcp.y + LY.ps.ex],
+        [LANE_PCP_SCRIPTS_X, cScripts.y + LY.ps.en],
+        right(cScripts, cScripts.y + LY.ps.en),
       ],
       'Reads\n[file system]',
       [LANE_PCP_SCRIPTS_X, cPcp.y + 400],
@@ -1177,10 +1258,10 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cCheck, cCheck.y + 78),
-        [LANE_CHECK_SCRIPTS_X, cCheck.y + 78],
-        [LANE_CHECK_SCRIPTS_X, cScripts.y + 60],
-        right(cScripts, cScripts.y + 60),
+        right(cCheck, cCheck.y + LY.cs.ex),
+        [LANE_CHECK_SCRIPTS_X, cCheck.y + LY.cs.ex],
+        [LANE_CHECK_SCRIPTS_X, cScripts.y + LY.cs.en],
+        right(cScripts, cScripts.y + LY.cs.en),
       ],
       'Reads\n[file system]',
       [LANE_CHECK_SCRIPTS_X, cCheck.y + 400],
@@ -1188,10 +1269,10 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cCommand, cCommand.y + 40),
-        [LANE_COMMAND_SCRIPTS_X, cCommand.y + 40],
-        [LANE_COMMAND_SCRIPTS_X, cScripts.y + 30],
-        right(cScripts, cScripts.y + 30),
+        right(cCommand, cCommand.y + LY.ms.ex),
+        [LANE_COMMAND_SCRIPTS_X, cCommand.y + LY.ms.ex],
+        [LANE_COMMAND_SCRIPTS_X, cScripts.y + LY.ms.en],
+        right(cScripts, cScripts.y + LY.ms.en),
       ],
       'Reads\n[file system]',
       [LANE_COMMAND_SCRIPTS_X, cScripts.y - 40],
@@ -1201,10 +1282,10 @@ const containers = {
     rel(
       'flow',
       [
-        right(cCommand, cCommand.y + 45),
-        [LANE_COMMAND_PCP_X, cCommand.y + 45],
-        [LANE_COMMAND_PCP_X, cPcp.y + 52],
-        right(cPcp, cPcp.y + 52),
+        right(cCommand, cCommand.y + LY.mp.ex),
+        [LANE_COMMAND_PCP_X, cCommand.y + LY.mp.ex],
+        [LANE_COMMAND_PCP_X, cPcp.y + LY.mp.en],
+        right(cPcp, cPcp.y + LY.mp.en),
       ],
       'Starts, stops,\nand reaches\nthe hub [IPC]',
       [LANE_COMMAND_PCP_X, cCheck.y + 190],
@@ -1213,10 +1294,10 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cCommand, cCommand.y + 20),
-        [COMMAND_X, cCommand.y + 20],
-        [COMMAND_X, cProduct.y + 90],
-        right(cProduct, cProduct.y + 90),
+        right(cCommand, cCommand.y + LY.mq.ex),
+        [COMMAND_X, cCommand.y + LY.mq.ex],
+        [COMMAND_X, cProduct.y + LY.mq.en],
+        right(cProduct, cProduct.y + LY.mq.en),
       ],
       'Reads,\nwatches, and\nwrites\n[file system]',
       [COMMAND_X, (cModel.y + STORE_H + cProduct.y) / 2],
@@ -1264,8 +1345,8 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cCommand, cCommand.y + 104),
-        [COMMAND_EXPORT_X, cCommand.y + 104],
+        right(cCommand, cCommand.y + LY.me.ex),
+        [COMMAND_EXPORT_X, cCommand.y + LY.me.ex],
         [COMMAND_EXPORT_X, cGodotExport.y + 40],
         right(cGodotExport, cGodotExport.y + 40),
       ],
@@ -1275,8 +1356,8 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cCommand, cCommand.y + 84),
-        [COMMAND_BUILD_X, cCommand.y + 84],
+        right(cCommand, cCommand.y + LY.mb.ex),
+        [COMMAND_BUILD_X, cCommand.y + LY.mb.ex],
         [COMMAND_BUILD_X, cBuild.y + 30],
         right(cBuild, cBuild.y + 30),
       ],
@@ -1329,7 +1410,7 @@ const containers = {
       'Installs [npm]',
       [720, cArchive.y + 64],
     ),
-    endUserArrow(0, 'flow', cBuildGodot, cBuildGodot.y + 52, 'Looks at [Godot window]'),
+    endUserArrow(0, 'flow', cBuildGodot, cBuildGodot.y + LY.eg, 'Looks at [Godot window]'),
     endUserArrow(1, 'quiet', cProductProcess, cProductProcess.y + 52, 'Runs node run.mjs [terminal]'),
     endUserArrow(2, 'flow', cProductPage, cProductPage.y + 52, 'Looks at [web browser]'),
     {
@@ -1348,6 +1429,8 @@ const containers = {
     },
   ],
 }
+
+placeLabels(containers.items)
 
 // Dynamic: the path of a change
 const dDesigner = el('person', LEFT, 72, 'Designer', '[Person]')
