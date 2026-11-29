@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --scripts] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -7,27 +7,32 @@
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
+// With `--scripts`, the workbench runs the scripts of the base workbench from a copy in `.e2e-scripts/`, and its model is
+// in `.e2e-scripts-model/`.
 import { cp } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { modelFolder } from '@thrashplay/wishem-workbench'
+import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 
 const { values } = parseArgs({
   options: {
     product: { type: 'boolean' },
     run: { type: 'boolean' },
     list: { type: 'boolean' },
+    scripts: { type: 'boolean' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
 })
 const withRun = values.run === true
 const withList = values.list === true
+const withScripts = values.scripts === true
 const withProduct = values.product === true || withRun || withList
 
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
+  : withScripts ? 4189
   : withList ? 4188
   : withRun ? 4186
   : withProduct ? 4184
@@ -36,6 +41,7 @@ const root = resolve(import.meta.dirname, '..')
 const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
+  : withScripts ? '.e2e-scripts-model'
   : withList ? '.e2e-list-model'
   : withRun ? '.e2e-run-model'
   : withProduct ? '.e2e-product-model'
@@ -49,6 +55,7 @@ const productCopy = resolve(
 )
 const viewsCopy = resolve(root, '.e2e-run-views')
 const scriptsCopy = resolve(root, '.e2e-run-scripts')
+const workbenchScriptsCopy = resolve(root, '.e2e-scripts')
 
 // Overwrites files. Deletes nothing.
 await cp(modelFolder, copy, { recursive: true })
@@ -56,6 +63,9 @@ if (withList) {
   await cp(resolve(root, 'tests', 'fixtures', 'list-product'), productCopy, { recursive: true })
 } else if (withProduct) {
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
+}
+if (withScripts) {
+  await cp(scriptsFolder, workbenchScriptsCopy, { recursive: true })
 }
 if (withRun) {
   await cp(resolve(root, '..', 'sample-product', 'scripts'), scriptsCopy, { recursive: true })
@@ -86,6 +96,7 @@ process.on('SIGTERM', stop)
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
+  ...(withScripts ? { scripts: workbenchScriptsCopy } : {}),
   product: withProduct ? productCopy : undefined,
   productScripts: withRun ? scriptsCopy : undefined,
   productViews: withRun ? viewsCopy : undefined,

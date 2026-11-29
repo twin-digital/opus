@@ -13,6 +13,8 @@ const PRODUCT_URL = 'http://127.0.0.1:4184'
 const RUN_URL = 'http://127.0.0.1:4186'
 // The workbench with the fixture product of a deck (`--list`).
 const LIST_URL = 'http://127.0.0.1:4188'
+// The workbench with the scripts of the base workbench (`--scripts`).
+const SCRIPTS_URL = 'http://127.0.0.1:4189'
 
 const server = (command: string, url: string) => ({
   command,
@@ -38,6 +40,7 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --product', PRODUCT_URL),
     server('node scripts/e2e-server.ts --run', RUN_URL),
     server('node scripts/e2e-server.ts --list', LIST_URL),
+    server('node scripts/e2e-server.ts --scripts', SCRIPTS_URL),
   ],
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -63,6 +66,15 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         baseURL: WORKBENCH_URL,
         // The browser sends its requests to loopback addresses through this connection to the test runner.
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'workbench-scripts',
+      testMatch: 'workbench-scripts.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: SCRIPTS_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

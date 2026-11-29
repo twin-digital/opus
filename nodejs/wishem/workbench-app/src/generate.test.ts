@@ -339,7 +339,7 @@ describe('the generate script with --scripts', () => {
     expect(run.lines).toEqual([`wishem: model ${sampleModel}`, 'wishem: the generated files of 2 scripts are current'])
   })
 
-  it('prints that the generated file of 1 script is current', () => {
+  it('prints that the generated files of 1 script is current', () => {
     sidecar('Count', COUNT, { count: COUNT_FIELD })
     generate()
     expect(generate('--check').lines).toEqual([
@@ -376,6 +376,21 @@ describe('the generate script with --scripts', () => {
     expect(run.status).toBe(1)
     expect(run.stdout).toContain(`wishem: error: ${missing}: the folder of the scripts cannot be read`)
     expect(run.stdout).not.toContain('are current')
+  })
+
+  it('finds the generated file of the scripts of the base workbench current', () => {
+    const run = spawnSync(
+      'node',
+      [script, '--check', '--model', baseModel, '--scripts', join(baseModel, '..', 'scripts')],
+      SPAWN_OPTIONS,
+    )
+
+    expect(run.error).toBeUndefined()
+    expect(run.stdout.split('\n').filter((line) => line !== '')).toEqual([
+      `wishem: model ${baseModel}`,
+      'wishem: the generated files of 1 script is current',
+    ])
+    expect(run.status).toBe(0)
   })
 
   it('writes the views and the scripts with --views and --scripts', () => {
