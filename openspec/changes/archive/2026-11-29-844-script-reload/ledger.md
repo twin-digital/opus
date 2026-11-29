@@ -1,10 +1,11 @@
 # SDD ledger — plan: openspec/changes/844-script-reload/tasks.md
+
 Spec: openspec/changes/844-script-reload/ (design.md, specs/). Plan history: .superpowers/sdd/ledger-844.md (planner bec266b6 opus; review; revision a701f720 sonnet; reconcile with #843 and #895 ddec1c9d opus). Draft PR #890.
 Ruling: run the tasks in plan order, one at a time — cost if wrong: none (the order is the plan's).
 Ruling: an editor swap or backup file in the scripts folder (for example Count.ts~) is out of scope; a follow-up issue (finisher) — cost if wrong: extra reloads.
 Task 1: dispatched (implementer: sonnet), base ddec1c9d
 Task 1: implementer DONE_WITH_CONCERNS, commits e67fe389, 54a5b23a (scripts 126 tests; probe under --permission on Node.js 24.16 passed: resolve hook, re-import, fs.watch; finish-check ok). Concerns: 1.3/1.4 tests with the code (breaks fail 3 and 6); dependents not run; permission child fixture maps .js to .ts; digest order by file name vs changedScripts by script name. Review dispatched (sonnet).
-Task 1: review (sonnet): spec ✅, Approved, 4 Minor deferred (M1 suffix constants in three files; M2 a script named __proto__; M3 digests read before the import; M4 load counter per module copy). Digest order is correct; permission test needs each read path; dependents pass.
+Task 1: review (sonnet): spec ✅, Approved, 4 Minor deferred (M1 suffix constants in three files; M2 a script named **proto**; M3 digests read before the import; M4 load counter per module copy). Digest order is correct; permission test needs each read path; dependents pass.
 Task 1: complete (commits ddec1c9..54a5b23). Pushed.
 Task 2: dispatched (implementer: sonnet), base 54a5b23a
 Task 2: implementer DONE_WITH_CONCERNS, commit 4d6fd62c (watch.test.ts 7 tests, red first, 3 passes in a row; scripts 133; dependents 33 tasks; finish-check ok). Concerns: folder removal detected by a stat after each rename event; README watch section has no code example; burst test uses quietMs 200. Review dispatched (sonnet).
