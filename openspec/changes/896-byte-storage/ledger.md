@@ -54,3 +54,8 @@ Task 7: dispatched (implementer: sonnet), base 5cb70c57
 - Task 10: review (sonnet) spec ✅, Needs fixes, 0 C / 1 I / 3 M. I1: no test pins bytes/add before store/set-field in the main loop (swap survives). Minors (polls with eventually where a hub event exists, and others) go to the final review. Fix round 1 dispatched (sonnet), base 94e5eda0.
 - Task 10: fix round 1 DONE, commit 82124d14 (new one-pass order test; fails with the sends swapped). Scoped re-review dispatched (sonnet).
 - Task 10: scoped re-review (sonnet) Clean, 0 C / 0 I / 1 M (the broken run fails by timeout, not by the order assertion). Task 10 complete.
+- Task 11: dispatched (implementer: sonnet), base fbeb1ab6
+- Task 11: implementer DONE_WITH_CONCERNS, commit 0877d020. Concerns: bytes build error reuses reason model; new ProductProcessErrorReason bytes; new test-support asset-product.ts and option asset; main.bytes.test polls the address line; tests/ folder not run. Review dispatched (sonnet).
+- Task 11: review (sonnet) spec ✅, Approved, 0 C / 0 I / 4 M. Lead ruling: M2 (groupAlive in afterEach right after SIGKILL) is Important, because the same race failed CI on PR #893 (#845). Fix round 1 (M2 + M4: exact problem text of a hash with no bytes; clear the welcome timer) dispatched (sonnet), base 0877d020. M1 and M3 go to the final review.
+- Task 11: fix round 1 DONE, commit d78f4e07 (afterEach SIGTERM + exit before the group check; exact problem text). Scoped re-review dispatched (sonnet).
+- Task 11: scoped re-review (sonnet) Clean, 0 C / 0 I / 1 M (the afterEach group check runs after cleanupRuns, so it sees a stray process only while it is a zombie; check before cleanupRuns). Task 11 complete.
