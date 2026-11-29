@@ -1,0 +1,88 @@
+import { expect, test } from '@playwright/test'
+import type { Model } from '@thrashplay/wishem-core'
+import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
+import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
+
+// Step 11 of "The test guide": a product view on the stage sends a custom event to the product construct.
+// 5 waits of 10 seconds (the start of `play` takes about 1 second) and the actions: the timeout is 90 seconds.
+const LINK = 'ws://127.0.0.1:4191/link'
+const WAIT_MS = 10_000
+
+test.setTimeout(90_000)
+
+/** Waits for the known event of a link: `check` holds after a started or applied event. */
+const until = (port: Port, name: string, check: () => boolean): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      unsubscribe()
+      reject(new Error(`Timeout of ${WAIT_MS} ms while waiting for: ${name}`))
+    }, WAIT_MS)
+    const done = () => {
+      if (check()) {
+        clearTimeout(timer)
+        unsubscribe()
+        resolve()
+        return true
+      }
+      return false
+    }
+    const unsubscribe = port.subscribe(() => {
+      done()
+    })
+    done()
+  })
+
+const countOf = (port: Port): number => {
+  const model = port.read().store as Model | undefined
+  const value = model?.entities.flatMap(({ components }) => components).find((c) => COUNT_FIELD in c.fields)?.fields[
+    COUNT_FIELD
+  ]
+  return typeof value === 'number' ? value : -1
+}
+
+test('step 11: a product view on the stage sends reset and the count goes back to 0', async ({ page }) => {
+  const workbench = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const manager: Port = workbench.ports.guide
+  const entry = () => (manager.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
+  let probe: Awaited<ReturnType<typeof openLink>> | undefined
+  try {
+    await page.goto('/')
+    const area = page.getByRole('complementary', { name: 'Run' })
+    const stage = area.getByRole('region', { name: 'Stage' })
+    const control = (name: string) =>
+      area.getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
+
+    await control('Run').click()
+    // Wait 1: `play` runs and its link is known.
+    await until(manager, 'play runs with a link', () => entry()?.status === 'running' && entry()?.link !== undefined)
+    probe = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+      { id: 'probe', kind: 'output' },
+    ])
+    const play = probe.ports.probe
+    // Wait 2: the applied event of the stage link with a count of 5 or more.
+    await until(play, 'a count of 5 or more', () => countOf(play) >= 5)
+
+    await control('Pause').click()
+    // Wait 3: the clock of `play` is paused.
+    await until(play, 'play paused', () => (play.read().time as { running: boolean } | undefined)?.running === false)
+
+    // Wait 4: the stage shows the paused count.
+    const shown = stage.locator('p', { hasText: /^Count \d+$/ })
+    await expect(shown).toHaveText(/^Count ([5-9]|\d{2,})$/, { timeout: WAIT_MS })
+    const before = Number(/\d+/.exec((await shown.textContent()) ?? '')?.[0])
+    expect(before).toBeGreaterThanOrEqual(5)
+
+    await stage.getByRole('button', { name: 'Reset count' }).click()
+    // Wait 5: the stage shows the count 0, which differs from the count before the press.
+    await expect(shown).toHaveText('Count 0', { timeout: WAIT_MS })
+    expect(countOf(play)).toBe(0)
+  } finally {
+    probe?.close()
+    if (entry() !== undefined && entry()?.status !== 'stopped') {
+      await manager.submit(constructInputs.stop('play'))
+      await until(manager, 'play stopped', () => entry()?.status === 'stopped').catch(() => undefined)
+    }
+    workbench.close()
+  }
+})

@@ -73,6 +73,31 @@ const counter: ModelSubsystem<number> = {
 const construct = await startConstruct({ folder, subsystems: [counter] })
 ```
 
+## Start hooks
+
+`startConstruct` takes two hooks. A caller that adds subsystems around the store uses them.
+
+- `wrapStore(store)` gets the store `store` and gives the list of model subsystems that the hub gets in its place. The last subsystem of the list has the ID `store`. The storage subsystem writes the part `store`.
+- `onStart(hub)` runs in the task of `hub.start()`. It can return a promise.
+
+The order of the start with no `onStart`: serve the link, start the hub, start the watch.
+
+The order of the start with `onStart`: start the hub, call `onStart(hub)` and wait for it, serve the link, start the watch of each storage subsystem. The hub has the status `running` in `onStart`. No client and no hand edit can send an input before `onStart` ends, so the input of `onStart` is the first input of the record. A hand edit saved while `onStart` runs comes after it.
+
+A rejection of `onStart`, or a failure to serve the link after it, stops the hub, closes each storage subsystem and each server that the start opened, and rejects `startConstruct` with that error.
+
+```ts
+const construct = await startConstruct({
+  folder,
+  wrapStore: (store) => [update, store],
+  onStart: async (hub) => {
+    await hub.attach({ id: 'boot', kind: 'input' }).submit({ type: 'update/start' })
+  },
+})
+```
+
+The storage subsystem of `attachModelFolderStorage` takes the option `onIdle` for tests. It is called each time the queue of reads and writes becomes empty: after a write, and after the read that follows it. It is not called while a job runs.
+
 ## The product folder
 
 The product folder has the same form as the model folder. The construct mounts it as a second store with the ID `product`. The joined state has the parts `store` and `product`. The input types of the product start with `product/`, for example `product/set-field`.

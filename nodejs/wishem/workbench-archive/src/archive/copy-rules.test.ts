@@ -100,4 +100,24 @@ describe('copyPackage', () => {
     await copyPackage(entry(from), to)
     expect(existsSync(join(to, 'guide'))).toBe(false)
   })
+
+  it('copies scripts/ of the workbench package and drops test files in it', async () => {
+    const { root, from } = await fixture()
+    await mkdir(join(from, 'scripts'))
+    await writeFile(join(from, 'scripts', 'AppBar.ts'), 'S')
+    await writeFile(join(from, 'scripts', 'AppBar.test.ts'), '')
+    const to = join(root, 'to')
+    await copyPackage(entry(from, '@thrashplay/wishem-workbench'), to)
+    expect(await readFile(join(to, 'scripts', 'AppBar.ts'), 'utf8')).toBe('S')
+    expect(existsSync(join(to, 'scripts', 'AppBar.test.ts'))).toBe(false)
+  })
+
+  it('copies no scripts/ of another package', async () => {
+    const { root, from } = await fixture()
+    await mkdir(join(from, 'scripts'))
+    await writeFile(join(from, 'scripts', 'AppBar.ts'), 'S')
+    const to = join(root, 'to')
+    await copyPackage(entry(from), to)
+    expect(existsSync(join(to, 'scripts'))).toBe(false)
+  })
 })

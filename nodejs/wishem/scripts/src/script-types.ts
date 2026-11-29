@@ -73,7 +73,7 @@ const renderScriptTypes = (
     `/** The props of the component type ${component}. */\n` +
     `export interface Props {\n${members.join('')}}\n\n` +
     `/** The handlers of a script of the component type ${component}. */\n` +
-    'export type Handlers = Script<Props>\n'
+    'export type Handlers<Custom extends string = never> = Script<Props, Custom>\n'
   )
 }
 

@@ -17,8 +17,9 @@ describe('the base workbench model', () => {
     expect(result.model.definitions).toHaveLength(1)
     const type = result.model.definitions[0]
     expect(type.label).toBe('AppBar')
-    expect(type.fields).toHaveLength(1)
+    expect(type.fields).toHaveLength(2)
     expect(type.fields[0]).toMatchObject({ label: 'title', type: 'string' })
+    expect(type.fields[1]).toEqual({ id: 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45', label: 'renames', type: 'number' })
 
     expect(result.model.entities).toHaveLength(1)
     expect(result.model.entities[0].enabled).toBe(true)
@@ -37,5 +38,16 @@ describe('the base workbench model', () => {
     const type = result.model.definitions[0]
     const title = type.fields[0]
     expect(result.model.entities[0].components[0].fields).toEqual({ [title.id]: 'Wishem' })
+  })
+
+  it('gives the field renames no value', async () => {
+    const folder = await readModelFolder(modelFolder)
+    const result = validateModel(folder.data)
+    if (!result.ok) {
+      expect.fail(JSON.stringify(result.problems))
+    }
+
+    const fields = result.model.entities[0].components[0].fields
+    expect(Object.keys(fields)).toEqual(['fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'])
   })
 })

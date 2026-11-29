@@ -97,6 +97,9 @@ const connect = async (address: string): Promise<Link> => {
 /** The link client of an address: the first port of the link. */
 const port = (link: Link): Port => Object.values(link.ports)[0]
 
+/** The line of the workbench script process, with its process ID. */
+const PROCESS_LINE = /^wishem: workbench scripts run in the process \d+$/
+
 const lineWith = (proc: Proc, prefix: string) => () => proc.lines.find((line) => line.startsWith(prefix))
 
 const groupGone = (pid: number) => () => {
@@ -222,12 +225,18 @@ await test('the project of the installed workbench', async (t) => {
       const { page, ws } = await addressesOf(first)
       const expected = [
         `wishem: model ${join(project, 'workbench', 'model')}`,
+        `wishem: scripts ${join(project, 'workbench', 'scripts')}`,
         `wishem: product ${join(project, 'product', 'model')}`,
         `wishem: product scripts ${join(project, 'product', 'scripts')}`,
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
         'wishem: product: 0 component types, 0 entities',
       ]
-      assert.deepEqual(first.lines.slice(0, 5), expected)
+      const head = first.lines.slice(0, 7)
+      assert.equal(head.filter((line) => PROCESS_LINE.test(line)).length, 1)
+      assert.deepEqual(
+        head.filter((line) => !PROCESS_LINE.test(line)),
+        expected,
+      )
       assert.match(
         first.lines.find((line) => line.startsWith('wishem: link at ')) ?? '',
         /^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/,
@@ -245,7 +254,7 @@ await test('the project of the installed workbench', async (t) => {
       // Step 5: a link client through the address of the page.
       const link = await connect(`${ws}link`)
       const reader = port(link)
-      assert.deepEqual(Object.keys(reader.read()).sort(), ['constructs', 'product', 'store'])
+      assert.deepEqual(Object.keys(reader.read()).sort(), ['constructs', 'product', 'store', 'update'])
       assert.match(JSON.stringify(reader.read().store), /"Wishem"/)
       assert.match(JSON.stringify(reader.read().product), /"entities":\[\]/)
 

@@ -30,6 +30,8 @@ export interface ModelFolderStorageOptions {
   subsystemIds?: { input: string; output: string }
   /** When `true`, the source of each problem is the absolute path of its file. Default `false`. */
   absoluteSources?: boolean
+  /** For tests: called each time the queue of reads and writes becomes empty. */
+  onIdle?: () => void
 }
 
 export interface ModelFolderStorage {
@@ -181,8 +183,25 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   let closed = false
   let closing: Promise<void> | undefined
 
+  // The jobs that wait or run, in the queue and in the window reads.
+  let pending = 0
+
+  const tracked = (job: () => Promise<void>) => {
+    pending += 1
+    return async () => {
+      try {
+        await job()
+      } finally {
+        pending -= 1
+        if (pending === 0) {
+          options.onIdle?.()
+        }
+      }
+    }
+  }
+
   const enqueue = (job: () => Promise<void>) => {
-    queue = queue.then(job)
+    queue = queue.then(tracked(job))
   }
 
   const displayName = (file: string) => (absoluteSources ? path.resolve(folder, file) : file)
@@ -411,7 +430,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     timer = setTimeout(() => {
       if (activeJob !== undefined && activeJob.done > 0) {
         // The job waits for a write, and its folder is known: the read does not wait for the job.
-        windowReads = windowReads.then(() => read(quiet))
+        windowReads = windowReads.then(tracked(() => read(quiet)))
       } else {
         enqueue(async () => {
           await windowReads

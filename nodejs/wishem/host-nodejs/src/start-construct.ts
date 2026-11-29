@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { createStore, ModelError, validateModel } from '@thrashplay/wishem-core'
-import type { Problem } from '@thrashplay/wishem-core'
+import type { Model, Problem } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
 import { formatProblem } from './format.js'
@@ -29,6 +29,13 @@ export interface ConstructOptions {
   log?: (line: string) => void
   /** Called when the watch of the model folder fails. */
   onWatchError?: (error: Error) => void
+  /** Replaces the store `store`. The last subsystem of the list has the ID `store`. */
+  wrapStore?: (store: ModelSubsystem<Model>) => readonly ModelSubsystem[]
+  /**
+   * Runs in the task of `hub.start()`. When it is given, the link serves and the watch of each storage subsystem
+   * start only after it ends. A rejection stops the start.
+   */
+  onStart?: (hub: Hub) => void | Promise<void>
 }
 
 export interface Construct {
@@ -94,9 +101,10 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     log(nameProduct(formatProblem(warning)))
   })
 
+  const store = createStore({ model: first })
   const hub = createHub({
     subsystems: [
-      createStore({ model: first }),
+      ...(options.wrapStore?.(store) ?? [store]),
       ...(productFirst === undefined ? [] : [createStore({ id: PRODUCT_ID, model: productFirst })]),
       ...(options.subsystems ?? []),
     ],
@@ -130,21 +138,39 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }
   }
 
-  let server: HubServer
-  try {
-    server = await serveHub(hub, { port })
-  } catch (error) {
-    await closeStorages()
-    throw error
+  const stopHub = () => {
+    if (hub.status === 'running') {
+      hub.stop()
+    }
   }
 
-  hub.start()
+  let server: HubServer
+  if (options.onStart === undefined) {
+    try {
+      server = await serveHub(hub, { port })
+    } catch (error) {
+      await closeStorages()
+      throw error
+    }
+    hub.start()
+  } else {
+    hub.start()
+    try {
+      await options.onStart(hub)
+      server = await serveHub(hub, { port })
+    } catch (error) {
+      stopHub()
+      await closeStorages()
+      throw error
+    }
+  }
+
   try {
     storages.forEach((storage) => {
       storage.watch()
     })
   } catch (error) {
-    hub.stop()
+    stopHub()
     await closeStorages()
     await server.close()
     throw error

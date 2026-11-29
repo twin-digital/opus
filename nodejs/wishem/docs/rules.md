@@ -115,6 +115,6 @@ Reason: the link between a hub and a renderer in different processes is the thin
 Rejected: a hub in the page of a renderer, with no link. The owner rejected it for the PixiJS renderer on 2026-11-27.
 
 **R22. One model subsystem is the update subsystem of a tick. A behavior is data and code that this subsystem runs. A behavior is not a subsystem.** (**Agreed**)
-The update subsystem runs the handlers of the scripts in an order that the specification of the update subsystem gives. It gives each handler the event of the tick with the delta. Rule R4 gives the contract of a behavior.
+The update subsystem runs the handlers of the scripts in an order that the specification of the update subsystem gives. It gives each handler the event of the tick with the delta. Rule R4 gives the contract of a behavior. The workbench construct holds a proxy for the update subsystem, and the handlers run in the workbench script process. The proxy runs no rule, so the rule holds.
 Reason: the order of the rules of a tick is in one place, and the workbench can show it. A rule can read what an earlier rule did in the same tick. No rule wraps the store by itself.
 Rejected: each rule is a model subsystem of its own, in the order of a list in code. The order is then the order of the wraps. A rule cannot easily read what a different rule did in the same tick. Each rule that changes entities wraps the store again.

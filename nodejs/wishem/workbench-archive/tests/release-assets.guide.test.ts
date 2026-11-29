@@ -64,6 +64,13 @@ await test('the release-assets script and its files', { timeout: 135_000 }, asyn
         ].sort(),
       )
 
+      const listing = await run('the listing', 'tar', ['-tzf', join(ASSETS, ARCHIVE)], LIST_MS)
+      assert.equal(listing.code, 0, listing.lines.join('\n'))
+      for (const name of ['AppBar.ts', 'AppBar.script.json', 'AppBar.script.gen.ts']) {
+        const file = `wishem-workbench-${version}/node_modules/@thrashplay/wishem-workbench/scripts/${name}`
+        assert.ok(listing.lines.includes(file), `${file} is not in the archive`)
+      }
+
       const extract = await tempFolder()
       const unpacked = await run(
         'the extract',

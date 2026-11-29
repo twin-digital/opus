@@ -4148,6 +4148,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-scripts':
+        specifier: workspace:*
+        version: link:../scripts
     devDependencies:
       '@eslint/js':
         specifier: 'catalog:'
@@ -4546,6 +4549,9 @@ importers:
       '@thrashplay/wishem-core':
         specifier: workspace:*
         version: link:../core
+      '@thrashplay/wishem-scripts':
+        specifier: workspace:*
+        version: link:../scripts
     devDependencies:
       '@eslint/js':
         specifier: 'catalog:'
@@ -4556,6 +4562,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-update':
+        specifier: workspace:*
+        version: link:../update
       '@twin-digital/eslint-config':
         specifier: workspace:*
         version: link:../../devtools/eslint-config

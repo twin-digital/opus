@@ -1,5 +1,13 @@
+import { isCustomEventName } from './custom-event.js'
 import { parseScriptSidecar } from './sidecar.js'
-import { ScriptError, type Handler, type LoadedScript, type PropValue, type ScriptSource } from './types.js'
+import {
+  SCRIPT_EVENTS,
+  ScriptError,
+  type Handler,
+  type LoadedScript,
+  type PropValue,
+  type ScriptSource,
+} from './types.js'
 
 type AnyHandler = Handler<Record<string, PropValue>>
 
@@ -12,6 +20,11 @@ const handlersOf = (name: string, code: unknown): Record<string, AnyHandler> => 
   for (const [key, value] of Object.entries(exported)) {
     if (typeof value !== 'function') {
       throw new ScriptError(`${name}.ts: the handler "${key}" is not a function`)
+    }
+    if (!(SCRIPT_EVENTS as readonly string[]).includes(key) && !isCustomEventName(key)) {
+      throw new ScriptError(
+        `${name}.ts: the handler name "${key}" is not correct. A custom name has lowercase letters, digits, and hyphens.`,
+      )
     }
     handlers[key] = value as AnyHandler
   }

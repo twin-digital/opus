@@ -1,11 +1,12 @@
 import { createStore, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { TIME_ID, createTime, startClock, timeInputs, type ClockTimer, type TimePart } from '@thrashplay/wishem-clock'
 import { createHub, hubInputs, type Hub } from '@thrashplay/wishem-hub'
-import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import type { LoadedScript, ScriptSet } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
+import { createScriptLibrary } from './library.js'
 import type { ScriptFault, UpdatePart } from './part.js'
 import { attachScripts } from './scripts-port.js'
-import { UPDATE_ID, UPDATE_START, createUpdate } from './update.js'
+import { UPDATE_ID, UPDATE_RESUME, UPDATE_START, createUpdate } from './update.js'
 
 const THING = 'ct_11111111-1111-4111-8111-111111111111'
 const COUNT = 'fld_11111111-1111-4111-8111-111111111111'
@@ -272,5 +273,229 @@ describe('attachScripts', () => {
   it('throws when the hub is not running', () => {
     const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store: createStore({ model }) })] })
     expect(() => attachScripts(hub)).toThrow('The hub is not running.')
+  })
+})
+
+const countOf = (hub: Hub) => (hub.read().store as Model).entities[0]?.components[0]?.fields[COUNT]
+
+const setOf = (label: string, handlers: LoadedScript['handlers']): ScriptSet => ({
+  scripts: [{ name: 'Thing', componentType: THING, props: { count: COUNT }, handlers }],
+  digests: { Thing: label },
+  digest: label,
+})
+
+/** A hub with no part `time`. */
+const buildPlain = (first: ScriptSet) => {
+  const library = createScriptLibrary(first)
+  const hub = createHub({
+    subsystems: [...createUpdate({ store: createStore({ model }), library })],
+    checkpointInterval: 1000,
+  })
+  const controls = hub.attach({ id: 'controls', kind: 'input' })
+  hub.start()
+  return { hub, controls, library }
+}
+
+const boom: LoadedScript['handlers'] = {
+  start: () => {
+    throw new Error('startboom')
+  },
+}
+
+describe('a construct with no part time', () => {
+  it('pauses nothing, and gives the fault one time', async () => {
+    const { hub, controls, library } = buildPlain(
+      setOf('d1', {
+        boom: () => {
+          throw new Error('boom')
+        },
+      }),
+    )
+    const faults: ScriptFault[] = []
+    attachScripts(hub, { library, onFault: (fault) => faults.push(fault) })
+    await flush()
+    await controls.submit({ type: 'update/send', payload: { component: C1, name: 'boom' } })
+    await flush()
+    expect(types(hub)).toEqual(['scripts:update/start', 'controls:update/send'])
+    expect(faults).toHaveLength(1)
+    expect(faults[0]).toMatchObject({ script: 'Thing', event: 'boom', message: 'boom' })
+  })
+
+  const steps: LoadedScript['handlers'] = {
+    start: (props) => ({ count: (props.count as number) + 1 }),
+    bump: (props) => ({ count: (props.count as number) + 10 }),
+  }
+
+  it('sends update/start after a rewind to the sequence number 0', async () => {
+    const { hub, controls, library } = buildPlain(setOf('d1', steps))
+    attachScripts(hub, { library })
+    await flush()
+    await controls.submit({ type: 'update/send', payload: { component: C1, name: 'bump' } })
+    expect(countOf(hub)).toBe(11)
+    await controls.submit(hubInputs.rewind(0))
+    await flush()
+    expect(types(hub).slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/start'])
+    expect(update(hub).begun).toBe(true)
+    expect(countOf(hub)).toBe(1)
+  })
+
+  it('sends no update/start after a rewind to a later state', async () => {
+    const { hub, controls, library } = buildPlain(setOf('d1', steps))
+    attachScripts(hub, { library })
+    await flush()
+    await controls.submit({ type: 'update/send', payload: { component: C1, name: 'bump' } })
+    await controls.submit(hubInputs.rewind(1))
+    await flush()
+    expect(types(hub).slice(-1)).toEqual(['controls:hub/rewind'])
+    expect(countOf(hub)).toBe(1)
+  })
+
+  it('sends no update/start and no fault after a rewind to a held fault of the start', async () => {
+    const { hub, controls, library } = buildPlain(setOf('d1', boom))
+    const faults: ScriptFault[] = []
+    attachScripts(hub, { library, onFault: (fault) => faults.push(fault) })
+    await flush()
+    expect(faults).toHaveLength(1)
+    await controls.submit({ type: 'update/reload', payload: { version: 1, digest: 'd1' } })
+    await controls.submit(hubInputs.rewind(1))
+    await flush()
+    expect(types(hub).slice(-1)).toEqual(['controls:hub/rewind'])
+    expect(update(hub).begun).toBe(false)
+    expect(update(hub).fault).not.toBeNull()
+    expect(faults).toHaveLength(1)
+  })
+
+  it('sends update/start after update/resume of a fault of the start, with the corrected code', async () => {
+    const { hub, controls, library } = buildPlain(setOf('d1', boom))
+    const port = attachScripts(hub, { library })
+    await flush()
+    expect(update(hub).fault).not.toBeNull()
+    await port.reload(setOf('d2', steps))
+    await controls.submit({ type: UPDATE_RESUME })
+    await flush()
+    expect(types(hub)).toEqual([
+      'scripts:update/start',
+      'scripts:update/reload',
+      'controls:update/resume',
+      'scripts:update/start',
+    ])
+    expect(update(hub).begun).toBe(true)
+    expect(update(hub).fault).toBeNull()
+    expect(countOf(hub)).toBe(1)
+  })
+})
+
+describe('a product construct with a part time', () => {
+  it('runs the handlers again after a step back to the first state', async () => {
+    const { hub, controls } = build({ 'time/advance': (props) => ({ count: (props.count as number) + 1 }) })
+    attachScripts(hub)
+    await flush()
+    await controls.submit(timeInputs.setRunning(true))
+    for (let i = 0; i < 3; i++) {
+      await controls.submit(timeInputs.advance(50))
+    }
+    expect(countOf(hub)).toBe(3)
+    await controls.submit(hubInputs.rewind(0))
+    await flush()
+    expect(types(hub).slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/start'])
+    expect(countOf(hub)).toBe(0)
+    await controls.submit(timeInputs.advance(50))
+    expect(countOf(hub)).toBe(1)
+  })
+})
+
+describe('reloaded', () => {
+  const setOf = (label: string): ScriptSet => ({
+    scripts: [{ name: 'Thing', componentType: THING, props: { count: COUNT }, handlers: {} }],
+    digests: { Thing: label },
+    digest: label,
+  })
+
+  /** A hub whose update subsystem has the sets d1 to d3, and a port with the library or without it. */
+  const open = (withLibrary: boolean) => {
+    const library = createScriptLibrary(setOf('d1'))
+    library.add(setOf('d2'))
+    library.add(setOf('d3'))
+    const hub = createHub({
+      subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), library })],
+      checkpointInterval: 1000,
+    })
+    const controls = hub.attach({ id: 'controls', kind: 'input' })
+    hub.start()
+    const port = attachScripts(hub, withLibrary ? { library } : {})
+    return { hub, controls, port }
+  }
+
+  it('waits for update/start and sends update/reload with the version and the digest', async () => {
+    const { hub, port } = open(false)
+    const result = await port.reloaded(2, 'd2', ['AppBar'])
+    expect(result).toEqual({ ok: true, version: 2, changed: ['AppBar'] })
+    expect(types(hub)).toEqual(['scripts:update/start', 'scripts:update/reload'])
+    expect(hub.record()[1]?.payload).toEqual({ version: 2, digest: 'd2' })
+  })
+
+  it('refuses a version that the update subsystem does not have', async () => {
+    const { port } = open(false)
+    expect(await port.reloaded(9, 'd9', [])).toMatchObject({ ok: false, reason: 'invalid' })
+  })
+
+  it('sends update/reload with the last version after a rewind, with a library', async () => {
+    const { hub, controls, port } = open(true)
+    await flush()
+    const start = hub.seq
+    await port.reloaded(2, 'd2', ['Thing'])
+    await port.reloaded(3, 'd3', ['Thing'])
+    expect(update(hub).version).toBe(3)
+    await controls.submit(hubInputs.rewind(start))
+    await flush()
+    expect(types(hub).slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/reload'])
+    expect(hub.record().at(-1)?.payload).toEqual({ version: 3, digest: 'd3' })
+    expect(update(hub)).toMatchObject({ version: 3, digest: 'd3' })
+  })
+
+  it('sends update/reload with the last load after a rewind, with no library', async () => {
+    const { hub, controls, port } = open(false)
+    await flush()
+    const start = hub.seq
+    await port.reloaded(2, 'd2', ['Thing'])
+    await controls.submit(hubInputs.rewind(start))
+    await flush()
+    expect(types(hub).slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/reload'])
+    expect(hub.record().at(-1)?.payload).toEqual({ version: 2, digest: 'd2' })
+    expect(update(hub)).toMatchObject({ version: 2, digest: 'd2' })
+  })
+
+  it('sends update/reload-failed with the message after a rewind, with no library', async () => {
+    const { hub, controls, port } = open(false)
+    await flush()
+    const start = hub.seq
+    await port.reloaded(2, 'd2', ['Thing'])
+    await port.reloadFailed('Thing.ts: broken')
+    await controls.submit(hubInputs.rewind(start))
+    await flush()
+    expect(types(hub).slice(-3)).toEqual([
+      'controls:hub/rewind',
+      'scripts:update/reload',
+      'scripts:update/reload-failed',
+    ])
+    expect(update(hub)).toMatchObject({ version: 2, reloadError: { message: 'Thing.ts: broken' } })
+  })
+
+  it('sends only update/reload-failed after a rewind when no load came before it, with no library', async () => {
+    const { hub, controls, port } = open(false)
+    await flush()
+    const start = hub.seq
+    await port.reloadFailed('Thing.ts: broken')
+    await controls.submit(hubInputs.rewind(start))
+    await flush()
+    expect(types(hub).slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/reload-failed'])
+  })
+
+  it('sends no input after a rewind with no library and no load', async () => {
+    const { hub, controls } = open(false)
+    await flush()
+    await controls.submit(hubInputs.rewind(hub.seq))
+    await flush()
+    expect(types(hub).at(-1)).toBe('controls:hub/rewind')
   })
 })

@@ -1,0 +1,146 @@
+import { InputRefusedError } from '@thrashplay/wishem-hub'
+import type { ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
+import { UPDATE_ID, UPDATE_RESUME, UPDATE_SEND } from '@thrashplay/wishem-update'
+import type { UpdatePart } from '@thrashplay/wishem-update'
+import type { CallResult } from './call-sync.js'
+import type { ApplyRequest, HostReply, HostState } from './protocol.js'
+
+const STORE_ID = 'store'
+const TIME_ID = 'time'
+const WORKBENCH_SCRIPTS = 'workbench scripts'
+const NOT_RUNNING = 'The workbench script process is not running. Restart the workbench.'
+
+export interface UpdateProxyOptions {
+  /** The part `update` of the script process at its start. */
+  initial: UpdatePart
+  /** The input types of the update subsystem of the script process. */
+  inputs: readonly string[]
+  /** One synchronous call to the script process. */
+  call: (request: ApplyRequest, limitMs: number) => CallResult<HostReply>
+  /** The limit of one call. */
+  callTimeoutMs: number
+  /** Called one time, with the message of the failure, when the script process does not answer or ends. */
+  onDown?: (message: string) => void
+}
+
+export interface UpdateProxy {
+  /** A model subsystem with the ID `update`. */
+  readonly update: ModelSubsystem<UpdatePart>
+  readonly state: 'running' | 'down'
+  /** The message of the failure, when `state` is `down`. */
+  readonly failure: string | undefined
+  /** Goes down at once, with no call, when the script process ended. Has no effect when the proxy is down. */
+  ended(code: number | null, signal: string | null): void
+}
+
+const seconds = (ms: number): string => {
+  const value = ms / 1000
+  return `${value} second${value === 1 ? '' : 's'}`
+}
+
+const endText = (code: number | null, signal: string | null): string =>
+  code === null ?
+    `The workbench script process ended with the signal ${signal ?? 'unknown'}.`
+  : `The workbench script process ended with the exit code ${code}.`
+
+/** The proxy of the update subsystem: one synchronous call for each input, and the kept answers after a failure. */
+export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
+  const answers = new WeakMap<RecordedInput, UpdatePart>()
+  let highest = 0
+  let failure: string | undefined
+  let nextId = 1
+
+  const keep = (input: RecordedInput, part: UpdatePart): UpdatePart => {
+    answers.set(input, part)
+    highest = Math.max(highest, input.seq)
+    return part
+  }
+
+  const refuse = () => new InputRefusedError([{ message: NOT_RUNNING }])
+
+  /** The part of an input that no handler ran for. */
+  const faulted = (part: UpdatePart, input: RecordedInput, message: string): UpdatePart => {
+    const fault = part.fault ?? {
+      script: WORKBENCH_SCRIPTS,
+      event: input.type,
+      entity: '',
+      component: '',
+      message,
+      seq: input.seq,
+    }
+    return part.fault === fault && part.writes.length === 0 ? part : { ...part, fault, writes: [] }
+  }
+
+  const stateOf = (joined: Readonly<Record<string, unknown>>): HostState => ({
+    store: joined[STORE_ID] as HostState['store'],
+    ...(TIME_ID in joined ? { time: joined[TIME_ID] } : {}),
+  })
+
+  const goDown = (message: string): string => {
+    if (failure !== undefined) {
+      return failure
+    }
+    failure = message
+    options.onDown?.(message)
+    return message
+  }
+
+  const update: ModelSubsystem<UpdatePart> = {
+    id: UPDATE_ID,
+    inputs: options.inputs,
+    initial: options.initial,
+    apply: (part, input, context) => {
+      if (failure !== undefined) {
+        const kept = answers.get(input)
+        if (kept !== undefined) {
+          return kept
+        }
+        if (input.seq < highest || input.type === UPDATE_SEND || input.type === UPDATE_RESUME) {
+          throw refuse()
+        }
+        return keep(input, faulted(part, input, failure))
+      }
+      const result = options.call(
+        { id: nextId++, type: 'apply', part, input, state: stateOf(context.read()) },
+        options.callTimeoutMs,
+      )
+      if (result.kind !== 'reply') {
+        const message =
+          result.kind === 'timed-out' ?
+            `The workbench script process did not answer in ${seconds(options.callTimeoutMs)}.`
+          : result.kind === 'ended' ? endText(result.code, result.signal)
+          : 'The workbench script process is closed.'
+        return keep(input, faulted(part, input, goDown(message)))
+      }
+      const reply = result.reply
+      switch (reply.type) {
+        case 'part':
+          return keep(input, reply.part)
+        case 'same':
+          return keep(input, part)
+        case 'refused':
+          throw new InputRefusedError(reply.problems)
+        case 'error':
+          return keep(input, faulted(part, input, goDown(reply.message)))
+        default:
+          return keep(
+            input,
+            faulted(part, input, goDown(`The workbench script process gave the answer ${reply.type}.`)),
+          )
+      }
+    },
+  }
+
+  return {
+    update,
+    get state() {
+      return failure === undefined ? 'running' : 'down'
+    },
+    get failure() {
+      return failure
+    },
+    ended: (code, signal) => {
+      goDown(endText(code, signal))
+    },
+  }
+}

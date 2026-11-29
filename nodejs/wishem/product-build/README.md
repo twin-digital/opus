@@ -60,7 +60,7 @@ The tests set two variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOA
 
 ## The product page
 
-The product page is a React application. The product process serves its files from `page/` of the build. The page opens one link at `/link` of its own address, with one output subsystem and one input subsystem. It draws the part `store` with the React renderer and the React views of the product. It gives the views the input port.
+The product page is a React application. The product process serves its files from `page/` of the build. The page opens one link at `/link` of its own address, with one output subsystem and one input subsystem. It draws the part `store` with the React renderer and the React views of the product. It gives the views the input port. A view can call `wishem.send(name)`. The page then submits `update/send` for the component of the view, and the handler of the custom name in the script runs. While the part `update` holds a fault, the hub refuses the input.
 
 | State      | Status text                      |
 | ---------- | -------------------------------- |
@@ -118,6 +118,7 @@ The construct process cannot run from source under the permission model. Each te
 | `main.stop.test.ts`             | 1      | The stop on a signal, the hold points, the kill of a construct process that does not stop              |
 | `main.end.test.ts`              | 3      | `SIGKILL` of `run.mjs`, the start limit, the port in use, the end of the construct process, Godot      |
 | `main.godot.test.ts`            | 1      | The arguments of Godot, a Godot that does not start, the stop of Godot, a Godot that ignores `SIGTERM` |
+| `construct-send.test.ts`        | 2      | `update/send` of a custom name through the link, and its refusal while a fault is held                 |
 | `construct-permissions.test.ts` | 4      | A read, a write, a child process, and an environment variable of a script; the flags                   |
 
 ## Release steps

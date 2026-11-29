@@ -1,6 +1,6 @@
 # @thrashplay/wishem-workbench
 
-The base workbench of Wishem. It holds the first model and a command to start it. The model has one component type, `AppBar`, and one entity with an `AppBar` component.
+The base workbench of Wishem. It holds the first model, the first script, and a command to start it. The model has one component type, `AppBar`, and one entity with an `AppBar` component.
 
 ## Start
 
@@ -39,8 +39,29 @@ model/
   state.json
 ```
 
-- `definitions/ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34.json` declares the component type `AppBar`. The component type has one field, `title`, of type `string`.
-- `state.json` holds one entity. The entity has one `AppBar` component. The value of the `title` field is `Wishem`.
+- `definitions/ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34.json` declares the component type `AppBar`. The component type has two fields: `title` (type `string`) and `renames` (type `number`).
+- `state.json` holds one entity. The entity has one `AppBar` component. The value of the `title` field is `Wishem`. The `renames` field has no value.
+
+## The script
+
+```
+scripts/
+  AppBar.ts
+  AppBar.script.json
+  AppBar.script.gen.ts
+```
+
+- `AppBar.ts` is the script `AppBar`. Its handler `changed` adds 1 to `renames` when the title changes. Its handler `reset-title` sets the title to `Wishem`. The button `Reset title` of the app bar sends `reset-title`.
+- `AppBar.script.json` is the sidecar. It names the component type and maps the props `title` and `renames` to their fields.
+- `AppBar.script.gen.ts` holds the types of the props. The generator writes it. Do not edit it.
+
+To change the script, edit `AppBar.ts`. To change the fields or the sidecar, write the types again:
+
+```
+pnpm --filter @thrashplay/wishem-workbench-app generate --scripts nodejs/wishem/workbench/scripts
+```
+
+The path is relative to the folder where you run the command. Add `--check` to test that the file is current.
 
 ## Change the model by hand
 
@@ -56,7 +77,8 @@ If a saved file is not correct, the command prints each problem and the model do
 ## Use in code
 
 ```ts
-import { modelFolder } from '@thrashplay/wishem-workbench'
+import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 
 console.log(modelFolder) // the absolute path of model/
+console.log(scriptsFolder) // the absolute path of scripts/
 ```
