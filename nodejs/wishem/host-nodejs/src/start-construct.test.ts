@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import type { FSWatcher, PathLike } from 'node:fs'
 import { watch } from 'node:fs'
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
@@ -728,6 +728,11 @@ describe('startConstruct with a product', () => {
       entities: [{ id: owner, enabled: true, components: [comp(owner, GEN, { [TARGET]: value })] }],
     })
     const warnings = () => lines.filter((line) => line.includes('warning'))
+    /** Writes a file in one step: a temporary file in the same folder, and a rename. */
+    const replaceFile = async (file: string, content: string) => {
+      await writeFile(`${file}.part`, content)
+      await rename(`${file}.part`, file)
+    }
 
     it('prints no warning for a valid reference into the product', async () => {
       await writeModel(folder, [generator], generatorState(E, SPRITE_COMPONENT))
@@ -778,7 +783,7 @@ describe('startConstruct with a product', () => {
             }
           })
         })
-        await writeFile(
+        await replaceFile(
           productFile(),
           JSON.stringify({
             entities: [
@@ -836,7 +841,7 @@ describe('startConstruct with a product', () => {
         const started = await start()
         expect(warnings()).toEqual([])
         const replaced = nextReplace(started)
-        await writeFile(path.join(folder, 'state.json'), JSON.stringify(generatorState(E, PLAIN_COMPONENT)))
+        await replaceFile(path.join(folder, 'state.json'), JSON.stringify(generatorState(E, PLAIN_COMPONENT)))
         await replaced
         // One yield: the storage prints its warnings in the continuation of the `submit` await.
         await new Promise((resolve) => setImmediate(resolve))

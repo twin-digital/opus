@@ -22,6 +22,9 @@ const SAMPLE_ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
 /** The limit of each wait. The measured time of a start is 0.1 second. */
 const LIMIT = 10_000
 
+/** The limit of a wait for one answer or one exit. */
+const STEP_LIMIT = 5000
+
 interface Client {
   port: Port
   close: () => void
@@ -42,6 +45,21 @@ const until = async (check: () => boolean, describeState: () => string, ms = LIM
       throw new Error(`timeout: ${describeState()}`)
     }
     await wait(25)
+  }
+}
+
+/** Waits for the promise, and fails with the name of the wait at the limit. */
+const within = async <T>(name: string, promise: Promise<T>, ms = STEP_LIMIT): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`timeout of ${String(ms)} ms: ${name}`))
+    }, ms)
+  })
+  try {
+    return await Promise.race([promise, limit])
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -109,7 +127,10 @@ describe('the test guide: a component field in the command', () => {
 
   const connect = async (address: string, id: string): Promise<Client> => {
     const socket = new WebSocket(address)
-    const link = await openLink(await webSocketChannel(socket), [{ id, kind: 'input' }])
+    const link = await within(
+      'connect to the link',
+      webSocketChannel(socket).then((channel) => openLink(channel, [{ id, kind: 'input' }])),
+    )
     const client = {
       port: link.ports[id],
       close: () => {
@@ -139,7 +160,7 @@ describe('the test guide: a component field in the command', () => {
     for (const run of runs.splice(0)) {
       if (run.child.exitCode === null && run.child.signalCode === null) {
         run.child.kill('SIGKILL')
-        await run.exit
+        await within('exit after SIGKILL', run.exit)
       }
       pids.push(run.child.pid ?? 0)
     }
@@ -164,7 +185,7 @@ describe('the test guide: a component field in the command', () => {
     expect(targetIn(modelState)).toBe(SPRITE_COMPONENT)
 
     // Step 3: a value that no component has is accepted, and it reaches the file.
-    const set = await client.port.submit(setField(MISSING))
+    const set = await within('submit of step 3', client.port.submit(setField(MISSING)))
     expect(set).toMatchObject({ ok: true })
     const seq = (set as { seq: number }).seq
     await until(
@@ -173,14 +194,14 @@ describe('the test guide: a component field in the command', () => {
     )
 
     // Step 4: the undo restores a value that differs from the current value.
-    expect(await client.port.submit(hubInputs.rewind(seq - 1))).toMatchObject({ ok: true })
+    expect(await within('submit of step 4', client.port.submit(hubInputs.rewind(seq - 1)))).toMatchObject({ ok: true })
     await until(
       () => targetIn(modelState) === SPRITE_COMPONENT,
       () => String(targetIn(modelState)),
     )
 
     // Step 5: an entity ID has the wrong prefix.
-    const refused = await client.port.submit(setField(SAMPLE_ENTITY))
+    const refused = await within('submit of step 5', client.port.submit(setField(SAMPLE_ENTITY)))
     expect(refused).toMatchObject({ ok: false, reason: 'invalid' })
     expect((refused as { problems: { message: string }[] }).problems.map((problem) => problem.message)).toEqual([
       `Entity ${GENERATOR_ENTITY} has the field "target" of "Generator", which has the ID "${SAMPLE_ENTITY}" with the prefix "e_", but the prefix "c_" is necessary`,
@@ -193,7 +214,7 @@ describe('the test guide: a component field in the command', () => {
       () => run.child.exitCode !== null || run.child.signalCode !== null,
       () => run.output(),
     )
-    expect(await run.exit).toBe(0)
+    expect(await within('exit of the first start', run.exit)).toBe(0)
     client.close()
     const state = JSON.parse(readFileSync(modelState, 'utf8')) as {
       entities: { id: string; components: { fields: Record<string, unknown> }[] }[]
@@ -214,6 +235,6 @@ describe('the test guide: a component field in the command', () => {
       `wishem: link at ${again.address}`,
     ])
     process.kill(-(again.run.child.pid ?? 0), 'SIGTERM')
-    expect(await again.run.exit).toBe(0)
+    expect(await within('exit of the second start', again.run.exit)).toBe(0)
   })
 })

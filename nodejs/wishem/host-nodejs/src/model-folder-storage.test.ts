@@ -1646,10 +1646,13 @@ describe('The option targets', () => {
         }
       })
     })
+    // One step: a temporary file in the same folder, and a rename.
+    const file = path.join(folder, 'state.json')
     await actualWriteFile(
-      path.join(folder, 'state.json'),
+      `${file}.part`,
       JSON.stringify(generatorState({ [TARGET]: SPRITE_COMPONENT, [OTHER_TARGET]: SPRITE_COMPONENT })),
     )
+    await actualFs.rename(`${file}.part`, file)
     await replaced
     await new Promise((resolve) => setImmediate(resolve))
   }
