@@ -43,6 +43,8 @@ export interface ScriptHost {
   /** The message of the failure, when `state` is `down`. */
   readonly failure: string | undefined
   onScan(listener: (scan: HostScanMessage) => void): () => void
+  /** Gets each line of the watch of the script process. With no listener, the lines go to `onLine`. */
+  onWatchLine(listener: (line: string) => void): () => void
   onDown(listener: (message: string) => void): () => void
   /** Gives the script process the result of the submit of the scan `scan`. */
   scanned(scan: number, result: ReloadResult | SubmitResult): void
@@ -75,6 +77,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     })
 
   const scanListeners = new Set<(scan: HostScanMessage) => void>()
+  const watchListeners = new Set<(line: string) => void>()
   const scanBacklog: HostScanMessage[] = []
   let onReady: ((message: Extract<HostReply, { type: 'ready' | 'start-failed' }>) => void) | undefined
 
@@ -85,8 +88,15 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
         onReady?.(message)
         break
       case 'line':
-      case 'watch-line':
         onLine(message.text)
+        break
+      case 'watch-line':
+        if (watchListeners.size === 0) {
+          onLine(message.text)
+        }
+        for (const listener of [...watchListeners]) {
+          listener(message.text)
+        }
         break
       case 'scan': {
         const { type: _type, ...scan } = message
@@ -170,6 +180,12 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       }
       return () => {
         scanListeners.delete(listener)
+      }
+    },
+    onWatchLine: (listener) => {
+      watchListeners.add(listener)
+      return () => {
+        watchListeners.delete(listener)
       }
     },
     onDown: (listener) => {
