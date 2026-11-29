@@ -12,3 +12,6 @@ Apply started 2026-11-29 (plan a3efd5c0, draft PR #928). Base a3efd5c0.
 - Task 3: review (sonnet) spec ✅, Needs fixes, 0 C / 1 I / 2 M. I1: no test checks that the product storage gets no targets (a mutant with targets passes 171 tests). Minors: hand-edit test location (accepted); setImmediate yield is safe (microtasks), add a comment. Fix round 1 dispatched (sonnet), base 6da57188.
 - Task 3: fix round 1 DONE, commit 5a7e15b0 (test: product storage gets no targets; fails with the break; setImmediate comments). Scoped re-review dispatched (sonnet).
 - Task 3: scoped re-review (sonnet) Clean, 0 C / 0 I / 0 M. Task 3 complete.
+- Task 4: dispatched (implementer: sonnet), base b248d8c7
+- Task 4: implementer DONE_WITH_CONCERNS, commit f8cfddba (test:godot 166 pass). Concerns: first hold test used a component ID and passed with the break (changed to an entity ID); set-field test of 4.4 passes with namedBy broken (added a test for an added entity with a component value); prettier on two test files. Review dispatched (sonnet).
+- Task 4: review (sonnet) spec ✅, Approved, 0 C / 0 I / 3 M (set-field test does not say it is not the namedBy guard; as never cast in update.test.ts; Renderer.test.tsx relies on hold.test.ts for no hold). Minors go to the final review. Task 4 complete.
