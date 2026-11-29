@@ -323,25 +323,26 @@ The brief of each subagent says: report each thing that is not in the scope of t
 - Do not use a port on the "bad ports" list of the WHATWG Fetch standard. The `WebSocket` of Node.js refuses such a port. Example: 4190.
 - A change that adds or moves a port updates the table below in the same change. Find the ports in use with `git grep -n -E '\b4[0-9]{3}\b' -- nodejs/wishem`.
 
-| Port | Package                                          | Use                                              |
-| ---- | ------------------------------------------------ | ------------------------------------------------ |
-| 4173 | `workbench-app`                                  | static server of the browser tests               |
-| 4180 | `workbench-app`                                  | end-to-end server without a product              |
-| 4181 | `pixi-page`                                      | page server of the Playwright tests              |
-| 4183 | `pixi-page`                                      | construct of the Playwright tests (`--hub-port`) |
-| 4184 | `workbench-app`                                  | end-to-end server with a product                 |
-| 4186 | `workbench-app`                                  | end-to-end server with a run                     |
-| 4188 | `workbench-app`                                  | end-to-end server with a list product (`--list`) |
-| 4747 | `host-nodejs`                                    | default port of a construct                      |
-| 4748 | `host-nodejs`                                    | example port of a hub in the documentation       |
-| 4749 | `renderer-godot`                                 | link of the unit tests of the Godot code         |
-| 4750 | `pixi-page`, `three-renderers`, `renderer-godot` | default port of the sample construct             |
-| 4751 | `pixi-page`                                      | `--hub-port` of a unit test                      |
-| 4760 | `renderer-godot`                                 | `hubPort` of a unit test                         |
-| 4770 | `product-build`                                  | default port of the product process              |
-| 5173 | `workbench-app`                                  | default port of the page                         |
-| 5174 | `pixi-page`                                      | default port of the page                         |
-| 5175 | `three-renderers`                                | default port of the page                         |
+| Port | Package                                          | Use                                                |
+| ---- | ------------------------------------------------ | -------------------------------------------------- |
+| 4173 | `workbench-app`                                  | static server of the browser tests                 |
+| 4180 | `workbench-app`                                  | end-to-end server without a product                |
+| 4181 | `pixi-page`                                      | page server of the Playwright tests                |
+| 4183 | `pixi-page`                                      | construct of the Playwright tests (`--hub-port`)   |
+| 4184 | `workbench-app`                                  | end-to-end server with a product                   |
+| 4186 | `workbench-app`                                  | end-to-end server with a run                       |
+| 4188 | `workbench-app`                                  | end-to-end server with a list product (`--list`)   |
+| 4192 | `workbench-app`                                  | end-to-end server with component fields (`--refs`) |
+| 4747 | `host-nodejs`                                    | default port of a construct                        |
+| 4748 | `host-nodejs`                                    | example port of a hub in the documentation         |
+| 4749 | `renderer-godot`                                 | link of the unit tests of the Godot code           |
+| 4750 | `pixi-page`, `three-renderers`, `renderer-godot` | default port of the sample construct               |
+| 4751 | `pixi-page`                                      | `--hub-port` of a unit test                        |
+| 4760 | `renderer-godot`                                 | `hubPort` of a unit test                           |
+| 4770 | `product-build`                                  | default port of the product process                |
+| 5173 | `workbench-app`                                  | default port of the page                           |
+| 5174 | `pixi-page`                                      | default port of the page                           |
+| 5175 | `three-renderers`                                | default port of the page                           |
 
 - A test of two or more packages that run at the same time on one Docker daemon checks only the containers and the processes of its own run. Select them by a label or by a name that is unique to the run (see `godotLabel` in `renderer-godot`). A check of all containers with a label of the package finds the containers of a different package, or of a different run, and removes or reports them wrongly (#542, #767).
 

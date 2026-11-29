@@ -14,6 +14,9 @@ const RUN_URL = 'http://127.0.0.1:4186'
 // The workbench with the fixture product of a deck (`--list`).
 const LIST_URL = 'http://127.0.0.1:4188'
 
+// The workbench with the fixture of component fields (`--refs`).
+const REFS_URL = 'http://127.0.0.1:4192'
+
 const server = (command: string, url: string) => ({
   command,
   url,
@@ -38,6 +41,7 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --product', PRODUCT_URL),
     server('node scripts/e2e-server.ts --run', RUN_URL),
     server('node scripts/e2e-server.ts --list', LIST_URL),
+    server('node scripts/e2e-server.ts --refs', REFS_URL),
   ],
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -81,6 +85,15 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: LIST_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'refs',
+      testMatch: 'refs.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: REFS_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
