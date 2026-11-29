@@ -91,6 +91,8 @@ describe('openSession', () => {
   it('closes the input port of the session, so the hub has no port with its wish ID', async () => {
     const session = fixture.server.openSession(newWishId())
     await session.close()
-    expect(() => fixture.hub.attach({ id: session.wish, kind: 'input' }).close()).not.toThrow()
+    expect(() => {
+      fixture.hub.attach({ id: session.wish, kind: 'input' }).close()
+    }).not.toThrow()
   })
 })

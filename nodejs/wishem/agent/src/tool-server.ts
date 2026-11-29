@@ -99,5 +99,5 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
     return closing
   }
 
-  return { url, openSession: sessions.open, close }
+  return { url, openSession: (wish) => sessions.open(wish), close }
 }

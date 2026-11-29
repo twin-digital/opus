@@ -242,6 +242,7 @@ node nodejs/wishem/docs/architecture/render.mjs --check
 | `update`            | 2     | The update subsystem. It runs the handlers of the scripts of a product in each tick.                                                                                                                                     |
 | `host-nodejs`       | 3     | Runs a construct in a Node.js process, serves the link, and writes the definition files and `state.json`.                                                                                                                |
 | `construct-manager` | 3     | The construct list and `productChanges`. The entry `node` holds the construct manager, the launchers, `checkProductScripts`, and the product construct process.                                                          |
+| `agent`             | 3     | The tool server of the agent (an MCP endpoint on the loopback address), its wish sessions, and the guide folder.                                                                                                         |
 | `renderer-react`    | 3     | The React renderer. It draws React views from a port, and it writes the types of the props of the views.                                                                                                                 |
 | `renderer-pixi`     | 3     | The PixiJS renderer. It draws PixiJS views from a port.                                                                                                                                                                  |
 | `renderer-godot`    | 3     | The Godot renderer: the remote port in GDScript, the Godot application, and the Godot runner.                                                                                                                            |
@@ -310,6 +311,8 @@ The files of the model folder are `definitions/*.json` for the component types a
 - [`wishem/sample-product/model`](../../../../openspec/specs/wishem/sample-product/model/spec.md): the model of the sample product, and the scripts that it holds.
 - [`wishem/core/model`](../../../../openspec/specs/wishem/core/model/spec.md): the data of a model, its IDs, and the rules of a correct model.
 - [`wishem/core/store`](../../../../openspec/specs/wishem/core/store/spec.md): the store.
+- [`wishem/agent/tool-server`](../../../../openspec/specs/wishem/agent/tool-server/spec.md): the tool server, who can connect, the wish sessions, and the tools.
+- [`wishem/agent/guide`](../../../../openspec/specs/wishem/agent/guide/spec.md): the guide folder, the tool `guide`, and the system prompt.
 - [`wishem/host-nodejs/cli`](../../../../openspec/specs/wishem/host-nodejs/cli/spec.md): the `wishem` command.
 - [`wishem/host-nodejs/model-folder`](../../../../openspec/specs/wishem/host-nodejs/model-folder/spec.md): the model folder, the storage subsystem, and `state.json`.
 - [`wishem/host-nodejs/server`](../../../../openspec/specs/wishem/host-nodejs/server/spec.md): the local server that carries the link as a WebSocket.

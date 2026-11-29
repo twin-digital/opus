@@ -575,15 +575,15 @@ const legend = (c, item) => {
 // Package dependency view: bands and cards
 // ---------------------------------------------------------------------------
 
-const BAND = { x: 24, w: 992, top: 64, pad: 14, spacing: 14 }
-const GRID = { columns: 3, left: 124, cardW: 176, gutter: 112 }
+const BAND = { x: 24, w: 1420, top: 64, pad: 14, spacing: 14 }
+const GRID = { columns: 6, left: 124, cardW: 176, gutter: 48 }
 const ROUTE = {
-  portGap: 12,
+  portGap: 11,
   stagger: 4,
   trackGap: 12,
   trackClear: 6,
   channelPad: 28,
-  laneGap: 11,
+  laneGap: 8,
   portClear: 6,
   edge: 8,
 }
@@ -1983,6 +1983,7 @@ const packageLayers = [
       'renderer-pixi',
       'renderer-godot',
       'sample-product',
+      'agent',
     ],
   },
   { name: 'Commands', packages: ['command', 'product-build'] },

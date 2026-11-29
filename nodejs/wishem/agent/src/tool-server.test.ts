@@ -116,7 +116,11 @@ describe('close', () => {
 
     const closed = await Promise.race([
       fixture.server.close().then(() => 'closed'),
-      new Promise<string>((resolve) => setTimeout(() => resolve('waited'), 5000)),
+      new Promise<string>((resolve) =>
+        setTimeout(() => {
+          resolve('waited')
+        }, 5000),
+      ),
     ])
     hanging.destroy()
     stream.destroy()
@@ -135,7 +139,9 @@ describe('close', () => {
       const probe = createServer()
       probe.once('error', reject)
       probe.listen(port, '127.0.0.1', () => {
-        probe.close(() => resolve())
+        probe.close(() => {
+          resolve()
+        })
       })
     })
   })

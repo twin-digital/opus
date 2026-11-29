@@ -5,14 +5,14 @@ import { guide } from './tools/guide.js'
 import { guideSchema } from './tools/schemas.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
 
-interface ToolDefinition<S extends z.ZodType> {
+interface ToolDefinition<S extends z.ZodObject> {
   readonly name: string
   readonly description: string
   readonly schema: S
   readonly run: Tool<z.infer<S>>
 }
 
-const defineTool = <S extends z.ZodType>(definition: ToolDefinition<S>): ToolDefinition<S> => definition
+const defineTool = <S extends z.ZodObject>(definition: ToolDefinition<S>): ToolDefinition<S> => definition
 
 const TOOLS = [
   defineTool({
@@ -37,13 +37,17 @@ const toCallToolResult = (result: ToolResult): CallToolResult => {
   }
 }
 
+const register = (server: McpServer, context: ToolContext, tool: ToolDefinition<z.ZodObject>) => {
+  server.registerTool(tool.name, { description: tool.description, inputSchema: tool.schema }, async (args) =>
+    toCallToolResult(await tool.run(context, args)),
+  )
+}
+
 /** Registers each tool function on a new `McpServer`, with the context of one wish session. */
 export const createMcpServer = (context: ToolContext): McpServer => {
   const server = new McpServer({ name: 'wishem-tools', version: '0.0.0' })
   for (const tool of TOOLS) {
-    server.registerTool(tool.name, { description: tool.description, inputSchema: tool.schema }, async (args: never) =>
-      toCallToolResult(await (tool.run as Tool<never>)(context, args)),
-    )
+    register(server, context, tool)
   }
   return server
 }

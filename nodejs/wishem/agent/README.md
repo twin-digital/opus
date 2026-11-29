@@ -1,0 +1,75 @@
+# @thrashplay/wishem-agent
+
+The tool server of the Wishem agent, and the guide that the agent reads. The package is private. It runs in Node.js.
+
+## The tool server
+
+`startToolServer` starts an MCP server with the transport Streamable HTTP. The server serves the path `/mcp` and listens on `127.0.0.1` only. A port of the system is used by default. The option `port` selects a port.
+
+The server accepts a client of the MCP revision 2026-07-28 and a client of a 2025 revision. Each request is one POST. The server keeps no MCP session.
+
+A tool is a function in `src/tools/`. It takes a plain object and gives a plain object. `src/mcp.ts` registers each tool on an `McpServer` with its Zod schema. The list of the tool names is `TOOL_NAMES`.
+
+Each result has one text content with the JSON of the result, and the same value as `structuredContent`. An error result has `isError: true`.
+
+## Who can connect
+
+The server applies three checks to each request, in this order:
+
+1. The host name of the `Host` header must be `127.0.0.1` or `localhost`. The check ignores the port. Else the answer is `403`.
+2. The request must have no `Origin` header. Else the answer is `403`.
+3. The `Authorization` header must be `Bearer <token>`, and the token must be the token of an open wish session. Else the answer is `401` with the header `WWW-Authenticate: Bearer`.
+
+A refused request reaches no tool. The server compares the SHA-256 digests of the tokens with `timingSafeEqual`.
+
+The token protects the tool server only. It does not protect the link of the workbench.
+
+## The wish session
+
+`openSession(wish)` opens a wish session. A wish ID has the form `wish-<UUID in lowercase>`. `newWishId` makes one, and `isWishId` checks one. `openSession` throws `WishSessionError` for a wish ID that is not correct, and for a wish ID that an open session has.
+
+A session has its own token of 256 random bits, in base64url text of 43 characters. Only the caller of `openSession` gets the token. The server prints no token, logs no token, and writes no token to a file.
+
+The session attaches one input port with the wish ID as its ID to the hub. Each change of the session goes through that port. Thus the source of each change in the record of the hub is the wish ID.
+
+`WishSession.close()` removes the token and closes the port. The server refuses the token of a closed session with `401`. `ToolServer.close()` closes each session, ends the open connections, stops to listen, and releases the port.
+
+## The guide folder
+
+The folder `guide/` holds one Markdown file for each topic. The name of a topic is the name of its file with no `.md`. It matches `^[a-z0-9]+(-[a-z0-9]+)*$`. A file with a different name is not a topic.
+
+The title of a topic is its first line that starts with `# `. The summary is the first paragraph after the title.
+
+The tool `guide` reads the folder at each call. With no `topic`, it gives the name, the title, and the summary of each topic in the order of the names. With a `topic`, it gives the text of that topic. A new file adds a topic with no restart. The option `guideFolder` selects a different folder.
+
+## Example
+
+The test `src/readme-example.test.ts` runs this example.
+
+```ts
+import { createStore } from '@thrashplay/wishem-core'
+import { createHub } from '@thrashplay/wishem-hub'
+import { newWishId, startToolServer } from '@thrashplay/wishem-agent'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+
+const hub = createHub({ subsystems: [createStore()] })
+hub.start()
+
+const server = await startToolServer({ hub, folders: {} })
+const session = server.openSession(newWishId())
+
+const client = new Client({ name: 'example', version: '1.0.0' })
+await client.connect(
+  new StreamableHTTPClientTransport(new URL(session.url), {
+    requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
+  }),
+)
+
+const topics = await client.callTool({ name: 'guide', arguments: {} })
+console.log(topics.structuredContent)
+
+await client.close()
+await session.close()
+await server.close()
+hub.stop()
+```
