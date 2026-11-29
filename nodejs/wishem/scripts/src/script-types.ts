@@ -2,6 +2,7 @@
 // Writes the types of the props of each script from the sidecars and the definitions.
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { GENERATED_SUFFIX, SIDECAR_SUFFIX } from './suffixes.js'
 import {
   mappedProps,
   newPropMap,
@@ -40,9 +41,6 @@ export interface ScriptTypesResult {
   warnings: string[]
   errors: string[]
 }
-
-const SIDECAR_SUFFIX = '.script.json'
-const GENERATED_SUFFIX = '.script.gen.ts'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

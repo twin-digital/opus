@@ -93,6 +93,9 @@ export const watchProductScripts = (
         return
       }
       imports += 1
+      if (imports % warnEvery === 0) {
+        log(`the scripts are loaded ${String(imports)} times; each load stays in memory; press Stop and Run to free it`)
+      }
       set = await loadScriptSet(folder)
     } catch (error) {
       await fail(errorText(error))
@@ -120,9 +123,6 @@ export const watchProductScripts = (
     log(
       `the scripts are loaded again (version ${String(version)})${changed.length === 0 ? '' : `: ${changed.join(', ')}`}`,
     )
-    if (imports % warnEvery === 0) {
-      log(`the scripts are loaded ${String(imports)} times; each load stays in memory; press Stop and Run to free it`)
-    }
   }
 
   /** One scan at a time. A change during a scan sets the dirty flag (a request count), and one more scan follows. */

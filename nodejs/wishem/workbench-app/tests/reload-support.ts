@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { isEqual } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { copyOnce } from './write-script.js'
@@ -19,9 +20,12 @@ const LINK = 'ws://127.0.0.1:4186/link'
 /** The limit of a wait for a reload: at least 3 times the expected time of less than 3 seconds. */
 export const RELOAD = { timeout: 10_000 }
 /** The limit of each other wait: at least 3 times the expected time of less than 1 second. */
-export const WAIT = { timeout: 5_000 }
+export const WAIT = { timeout: 3_000 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** The sum of the limits of a reset: the link, the stop of `play`, and the restored state, 3 seconds each (less 1). */
+export const RESET_LIMIT = 8_000
 
 const poll = async (name: string, check: () => boolean) => {
   const deadline = Date.now() + WAIT.timeout
@@ -45,9 +49,13 @@ export const reset = async () => {
     }
     await copyOnce(ORIGINAL_COUNT, COUNT_PATH)
     await copyOnce(ORIGINAL_COLOR, COLOR_PATH)
-    await writeFile(statePath, await readFile(originalState, 'utf8'))
-    // The hub reads the file through a watcher.
-    await wait(300)
+    const state = await readFile(originalState, 'utf8')
+    await writeFile(statePath, state)
+    // The known event: the part `product` of the link holds the restored entities.
+    const { entities } = JSON.parse(state) as { entities: unknown }
+    await poll('the restored state', () =>
+      isEqual((port.read().product as { entities: unknown } | undefined)?.entities, entities),
+    )
   } finally {
     link.close()
   }

@@ -85,10 +85,7 @@ export const RunControls = () => (
     </Specimen>
     <Specimen label='Run bar, failed'>
       <div className='p-4'>
-        <RunBar
-          state={runBarStates.failed}
-          alert='The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.'
-        />
+        <RunBar state={runBarStates.failed} alert='The process of the construct ended with the exit code 1.' />
       </div>
     </Specimen>
     <Specimen label='Run bar, not done'>

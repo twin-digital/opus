@@ -16,7 +16,7 @@ describe('a reloaded script runs with the permission model of its process (reads
     return fixture.reloaded(construct, 2)
   }
 
-  it('gives a fault with ERR_ACCESS_DENIED when reload reads a file', { timeout: 40000 }, async () => {
+  it('gives a fault with ERR_ACCESS_DENIED when reload reads a file', { timeout: 35000 }, async () => {
     const path = JSON.stringify(join(await fixture.folder(), 'secret.txt'))
     const state = await reloadWith(
       `return { color: readFileSync(${path}, 'utf8') }`,
@@ -26,12 +26,12 @@ describe('a reloaded script runs with the permission model of its process (reads
     expect(JSON.stringify(state.store)).not.toContain(SECRET)
   })
 
-  it('gives a fault with ERR_ACCESS_DENIED when reload starts a child process', { timeout: 40000 }, async () => {
+  it('gives a fault with ERR_ACCESS_DENIED when reload starts a child process', { timeout: 35000 }, async () => {
     const state = await reloadWith("spawnSync('node', ['--version'])", "import { spawnSync } from 'node:child_process'")
     expect(updateOf(state).fault?.message).toContain('ERR_ACCESS_DENIED')
   })
 
-  it('gives a fault with ERR_ACCESS_DENIED when reload starts a worker thread', { timeout: 40000 }, async () => {
+  it('gives a fault with ERR_ACCESS_DENIED when reload starts a worker thread', { timeout: 35000 }, async () => {
     const worker = join(await fixture.folder(), 'worker.mjs')
     await writeFile(worker, 'export {}\n')
     const state = await reloadWith(
@@ -44,7 +44,7 @@ describe('a reloaded script runs with the permission model of its process (reads
   it(
     'gives the reason of a failed reload with ERR_ACCESS_DENIED when a code file reads a file at load',
     {
-      timeout: 40000,
+      timeout: 35000,
     },
     async () => {
       const construct = await fixture.start(script('start: () => undefined'))
@@ -63,6 +63,7 @@ describe('a reloaded script runs with the permission model of its process (reads
       }
       const state = construct.reader.read()
       expect(updateOf(state).reloadError?.message).toContain('ERR_ACCESS_DENIED')
+      expect(updateOf(state).reloadError?.message).toContain('Probe.ts')
       expect(updateOf(state).version).toBe(1)
       expect(JSON.stringify(state)).not.toContain(SECRET)
     },

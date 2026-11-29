@@ -504,15 +504,13 @@ describe('RunTool', () => {
     const failedReload = { message: `Count.ts: the code file cannot be loaded: SyntaxError: x`, seq: 9 }
     const bar = () => container.querySelector('[role="toolbar"]')?.parentElement as HTMLElement
 
-    const stageOf = async (update: unknown, running: 'running' | 'paused' = 'paused') => {
+    const stageOf = async (update: unknown, mode: 'running' | 'paused' = 'paused') => {
       draw()
-      await running_(running)
-      const port = fakeStagePort({ time: time(3, running === 'running'), ...(update ? { update } : {}) })
+      await running(mode)
+      const port = fakeStagePort({ time: time(3, mode === 'running'), ...(update ? { update } : {}) })
       draw(input, withViews, connected(port))
       return port
     }
-    const running_ = running
-
     it('shows the line of a fault with Resume', async () => {
       await stageOf(updatePart(colorFault()))
       expect(lines()).toEqual([FAULT_LINE])

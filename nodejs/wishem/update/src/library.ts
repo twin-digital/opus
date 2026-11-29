@@ -11,7 +11,7 @@ export interface ScriptLibrary {
 
 const frozen = (set: ScriptSet): ScriptSet =>
   Object.freeze({
-    scripts: Object.freeze(set.scripts.map((script) => script)),
+    scripts: Object.freeze([...set.scripts]),
     digests: Object.freeze({ ...set.digests }),
     digest: set.digest,
   })

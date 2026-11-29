@@ -401,10 +401,26 @@ describe('a product construct that loads a changed script again', () => {
       await applied(3)
       expect(lines).toEqual([
         'the scripts are loaded again (version 2): Count',
-        'the scripts are loaded again (version 3): Count',
         'the scripts are loaded 3 times; each load stays in memory; press Stop and Run to free it',
+        'the scripts are loaded again (version 3): Count',
       ])
     })
+
+    it(
+      'prints the line about the memory when the import that reaches warnEvery fails',
+      { timeout: TEST_TIMEOUT },
+      async () => {
+        await begin({ warnEvery: 2 })
+        await scanned(1)
+        await write('Count.ts', 'export default {\n')
+        await applied(2)
+        expect(lines).toHaveLength(2)
+        expect(lines[0]).toBe(
+          'the scripts are loaded 2 times; each load stays in memory; press Stop and Run to free it',
+        )
+        expect(lines[1]).toContain('the scripts cannot be loaded again:')
+      },
+    )
   })
 
   describe('with a construct manager', () => {

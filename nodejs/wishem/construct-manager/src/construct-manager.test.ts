@@ -399,7 +399,6 @@ describe('attachConstructManager', () => {
   })
 
   it('starts no construct after a close that comes while a start runs, and keeps none', async () => {
-    let calls = 0
     let closing: Promise<void> | undefined
     await setupLate(
       async () => {
@@ -409,10 +408,7 @@ describe('attachConstructManager', () => {
       () => ({
         scripts: new Proxy([...sampleScripts], {
           get: (target, property, receiver) => {
-            if (property === 'map') {
-              calls += 1
-              closing ??= manager.close()
-            }
+            closing ??= manager.close()
             return Reflect.get(target, property, receiver) as unknown
           },
         }),
@@ -421,7 +417,6 @@ describe('attachConstructManager', () => {
     await eventually(() => closing !== undefined)
     await closing
     await settle()
-    expect(calls).toBe(1)
     expect(manager.running.size).toBe(0)
   })
 

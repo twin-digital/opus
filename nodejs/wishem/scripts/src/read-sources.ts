@@ -3,10 +3,9 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { errorText } from './error-text.js'
+import { SIDECAR_SUFFIX } from './suffixes.js'
 import { ScriptError, type ScriptSource } from './types.js'
 import { registerVersionHook } from './version-hook.js'
-
-const SIDECAR_SUFFIX = '.script.json'
 
 const readSidecar = async (folder: string, file: string): Promise<unknown> => {
   let text: string

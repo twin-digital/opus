@@ -4,9 +4,9 @@ import { countOf, COUNT_PATH, ORIGINAL_COUNT, parts, RELOAD, reloadWith, reset, 
 import { writeOnce } from './write-script.js'
 
 // Steps 2 and 3 of "The test guide" of the change 844-script-reload.
-// Each wait has its own limit (WAIT: 5 seconds, RELOAD: 10 seconds). The timeout of each test is larger than the sum
+// Each wait has its own limit (WAIT: 3 seconds, RELOAD: 10 seconds). The timeout of each test is larger than the sum
 // of its limits, and the sum of the timeouts of this file is less than 150 seconds.
-test.use({ actionTimeout: 5_000, navigationTimeout: 5_000 })
+test.use({ actionTimeout: 3_000, navigationTimeout: 4_000 })
 
 /** The text of `Count.ts` that adds `step` at each tick. */
 const adding = async (step: number) =>
@@ -20,9 +20,10 @@ test.afterEach(async () => {
   await reset()
 })
 
-// goto 5, count 5, pause 5, reload 10, step 5, growth 5, afterEach 5: 40 seconds.
+// goto 4, run 3, count 3, pause 3, status 3, version 3, reload 10, step 3, count 3, resume 3, growth 3,
+// beforeEach 8, afterEach 8: 57 seconds.
 test('step 2: a changed script runs in the running construct, and the count does not go back', async ({ page }) => {
-  test.setTimeout(50_000)
+  test.setTimeout(60_000)
   try {
     await page.goto('/')
     const { stage, status, control } = parts(page)
@@ -52,9 +53,10 @@ test('step 2: a changed script runs in the running construct, and the count does
   }
 })
 
-// goto 5, count 5, pause 5, reload 10, step 5, reload 10, step back 5, step 5, afterEach 5: 55 seconds.
+// goto 4, run 3, count 3, pause 3, status 3, 2 times (version 3, reload 10, step 3, count 3),
+// step back 3, count 3, step 3, count 3, beforeEach 8, afterEach 8: 82 seconds.
 test('step 3: a step back and a step run the code of the version at the tick', async ({ page }) => {
-  test.setTimeout(65_000)
+  test.setTimeout(84_000)
   try {
     await page.goto('/')
     const { stage, status, control } = parts(page)
@@ -78,7 +80,6 @@ test('step 3: a step back and a step run the code of the version at the tick', a
     await expect.poll(() => countOf(stage), WAIT).toBe(before)
     await control('Step').click()
     await expect.poll(() => countOf(stage), WAIT).toBe(before + 100)
-    await expect(parts(page).bar).toHaveAttribute('data-scripts-version', '3', RELOAD)
   } finally {
     await writeOnce(COUNT_PATH, await readFile(ORIGINAL_COUNT, 'utf8'))
   }

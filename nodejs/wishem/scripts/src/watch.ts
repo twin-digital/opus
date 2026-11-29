@@ -1,6 +1,7 @@
 import { watch, statSync, type FSWatcher } from 'node:fs'
 import { basename } from 'node:path'
 import { stat } from 'node:fs/promises'
+import { GENERATED_SUFFIX, TEST_SUFFIX } from './suffixes.js'
 
 export interface WatchScriptsOptions {
   /** The names of the files of one burst. */
@@ -14,7 +15,7 @@ export interface ScriptsWatch {
   close(): void
 }
 
-const isIgnored = (file: string): boolean => file.endsWith('.script.gen.ts') || file.endsWith('.test.ts')
+const isIgnored = (file: string): boolean => file.endsWith(GENERATED_SUFFIX) || file.endsWith(TEST_SUFFIX)
 
 /**
  * Watches one folder (not its sub-folders) with `fs.watch`. Calls `onChange` once for each burst of

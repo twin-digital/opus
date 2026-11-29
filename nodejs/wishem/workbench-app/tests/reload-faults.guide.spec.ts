@@ -17,9 +17,9 @@ import {
 import { writeOnce } from './write-script.js'
 
 // Steps 4 and 5 of "The test guide" of the change 844-script-reload.
-// Each wait has its own limit (WAIT: 5 seconds, RELOAD: 10 seconds). The timeout of each test is larger than the sum
+// Each wait has its own limit (WAIT: 3 seconds, RELOAD: 10 seconds). The timeout of each test is larger than the sum
 // of its limits, and the sum of the timeouts of this file is less than 150 seconds.
-test.use({ actionTimeout: 5_000, navigationTimeout: 5_000 })
+test.use({ actionTimeout: 3_000, navigationTimeout: 4_000 })
 
 /** The script `Color` throws at each tick. */
 const THROWING = `import type { Handlers } from './Color.script.gen.js'
@@ -43,11 +43,12 @@ test.afterEach(async () => {
   await reset()
 })
 
-// goto 5, count 5, pause 5, failed reload 10, step 5, correction 10, afterEach 5: 45 seconds.
+// goto 4, run 3, count 3, pause 3, status 3, failed reload 10, end of the line 3, version 3, step 3, count 3,
+// line gone 10, version 3, beforeEach 8, afterEach 8: 67 seconds.
 test('step 4: a file with an error shows a failed reload, and the construct runs the earlier code', async ({
   page,
 }) => {
-  test.setTimeout(55_000)
+  test.setTimeout(70_000)
   const original = await readFile(ORIGINAL_COUNT, 'utf8')
   try {
     await page.goto('/')
@@ -60,8 +61,8 @@ test('step 4: a file with an error shows a failed reload, and the construct runs
 
     await writeOnce(COUNT_PATH, `${original}}\n`)
     await expect(line).toContainText(FAILED_START, RELOAD)
-    await expect(line).toContainText(FAILED_END)
-    await expect(bar).toHaveAttribute('data-scripts-version', '1')
+    await expect(line).toContainText(FAILED_END, WAIT)
+    await expect(bar).toHaveAttribute('data-scripts-version', '1', WAIT)
 
     // The construct runs the code of the version 1.
     await control('Step').click()
@@ -76,9 +77,10 @@ test('step 4: a file with an error shows a failed reload, and the construct runs
   }
 })
 
-// goto 5, count 5, reload 10, fault 5, reload 10, line 5, resume 5, status 5, color 5, count 5, afterEach 5: 70 seconds.
+// goto 4, run 3, count 3, 2 times (version 3, reload 10), line 3 twice, resume 3, line 3, status 3, color 3, count 3,
+// beforeEach 8, afterEach 8: 73 seconds.
 test('step 5: a script of a fault that the construct loads again runs after Resume', async ({ page }) => {
-  test.setTimeout(85_000)
+  test.setTimeout(75_000)
   try {
     await page.goto('/')
     const { stage, status, control, line } = parts(page)

@@ -3,11 +3,8 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorText } from './error-text.js'
+import { GENERATED_SUFFIX, SIDECAR_SUFFIX, TEST_SUFFIX } from './suffixes.js'
 import { ScriptError } from './types.js'
-
-export const SIDECAR_SUFFIX = '.script.json'
-const GENERATED_SUFFIX = '.script.gen.ts'
-const TEST_SUFFIX = '.test.ts'
 
 const sha256 = (...parts: (string | Buffer)[]): string => {
   const hash = createHash('sha256')
