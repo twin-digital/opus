@@ -314,6 +314,7 @@ const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
 }
 
 const HELD_LINE = 'wishem: the start is held'
+const SCRIPT_HOST_HELD_LINE = 'wishem: the script host start is held'
 
 /** With `WISHEM_TEST_HOLD_START=1`, holds the start until SIGINT or SIGTERM arrives. Only the tests set it. */
 const holdForTest = async (log: (line: string) => void) => {
@@ -332,17 +333,19 @@ const holdForTest = async (log: (line: string) => void) => {
 }
 
 /** With `WISHEM_TEST_HOLD_SCRIPT_HOST=1`, gives a promise that settles at SIGINT or SIGTERM. Only the tests set it. */
-const scriptHostHold = (): Promise<void> | undefined => {
+const scriptHostHold = (log: (line: string) => void): Promise<void> | undefined => {
   if (process.env.WISHEM_TEST_HOLD_SCRIPT_HOST !== '1') {
     return undefined
   }
-  return new Promise<void>((resolve) => {
+  const arrived = new Promise<void>((resolve) => {
     const release = () => {
       resolve()
     }
     process.once('SIGTERM', release)
     process.once('SIGINT', release)
   })
+  log(SCRIPT_HOST_HELD_LINE)
+  return arrived
 }
 
 /** The limit of the start of the script process, from `WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS`. Only the tests set it. */
@@ -451,7 +454,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         onLine: (text) => {
           log(`wishem: scripts: ${text}`)
         },
-        holdStart: scriptHostHold(),
+        holdStart: scriptHostHold(log),
       })
     } catch (error) {
       log(`wishem: the workbench scripts are not correct: ${scriptStartMessage(error)}`)
