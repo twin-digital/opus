@@ -54,6 +54,6 @@ The arguments of a call give the target first:
 After a change, tell the designer what you changed. Tag each change "game" or "workbench", and state each assumption.
 
 - "game": I added a component type Flicker with the field rate.
-- "workbench": I changed the label of the toolbar.
+- "workbench": I changed the title in the app bar.
 
 Use the words of the product with the designer. Say "the game", not "the product", when the product is a game.

@@ -10,6 +10,7 @@ import type {
   SetEnabledArgs,
   SetFieldArgs,
 } from './schemas.js'
+import { resolveTarget } from './target.js'
 import type { Tool } from './types.js'
 
 interface NewComponentArgs {
@@ -72,6 +73,10 @@ export const clearField: Tool<ClearFieldArgs> = (context, args) =>
 
 export const setEnabled: Tool<SetEnabledArgs> = (context, args) => {
   const { id, enabled } = args
+  const resolved = resolveTarget(context, args.target)
+  if (!resolved.ok) {
+    return Promise.resolve(resolved)
+  }
   if (id.startsWith('e_')) {
     return submit(context, 'setEnabled', args.target, (inputs) => inputs.setEntityEnabled({ entity: id, enabled }))
   }

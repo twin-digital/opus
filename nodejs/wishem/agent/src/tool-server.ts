@@ -29,7 +29,7 @@ export interface ToolServerOptions {
 export interface ToolServer {
   /** For example `http://127.0.0.1:40123/mcp`. */
   readonly url: string
-  /** Throws `WishSessionError` for a wish ID that is not correct or that an open session has. */
+  /** Throws `WishSessionError` for a wish ID that is not correct, a wish ID that an open session has, or a closed server. */
   openSession(wish: string): WishSession
   /** Closes each session, stops to listen, and releases the port. Gives the same promise on each call. */
   close(): Promise<void>

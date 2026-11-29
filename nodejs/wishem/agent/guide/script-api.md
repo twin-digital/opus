@@ -112,13 +112,15 @@ export default script
 A change of the target `product` goes to the running product construct. The construct gives these events:
 
 - `addEntity` and `addComponent`: `start` for each new component that is live. A new component that is disabled gets `start` when it is live the first time.
-- `addComponentType` and `addField`: no event for a component. The product construct gets the new definitions. A kept component gets `changed` only for a mapped prop whose value changed.
+- `addComponentType` and `addField`: no event for a component. The product construct gets the new definitions. A kept component gets `changed` only for a mapped prop whose value changed. See "Live values" below.
 - `removeEntity` and `removeComponent`: no event for a removed component.
 - `removeComponentType`: no event. The store refuses the removal while a component has the type, so no component of the type remains. The sidecar of its script stays.
 - `removeField`: the store clears the value of the removed field in each component of the type. A started live component that had a value gets `changed` for the prop that a sidecar maps to the removed field. The prop has no value then. The sidecar stays. The tool gives a warning for each sidecar that maps a prop to the removed field.
 - `setField` and `clearField`: `changed` for a mapped prop, for a started live component. A field that no sidecar maps causes no event.
 - `setEnabled`: `enable` or `disable` for a started component, or `start` for a component that is live the first time.
 - A component of an asset gets no event. An asset is not live.
+
+**Live values.** These tools make the product construct replace its model with the authored model: `addComponentType`, `addField`, `addComponent`, and `removeComponent`. Each live value in the running product then goes back to its authored value. For example, a count that a script raised to 5 goes back to the authored 0. Real runs showed this for each of the four tools. `addEntity`, `setField`, `clearField`, and `setEnabled` keep the live values of the other components. Before you call one of the four tools on a running product, tell the designer that the live values will go back to their authored values.
 
 A component that keeps its ID and gets a different type is a removal and an addition. The script of the new type gets `start`, and the script of the old type gets no more events. No change tool does this.
 

@@ -45,8 +45,12 @@ export const createSessionRegistry = (hub: Hub, url: () => string): SessionRegis
     shutdown: () => void
   }
   const entries = new Map<string, Entry>()
+  let isClosed = false
 
   const open = (wish: string): WishSession => {
+    if (isClosed) {
+      throw new WishSessionError('The tool server is closed.')
+    }
     if (!isWishId(wish)) {
       throw new WishSessionError(
         `The wish ID "${wish}" is not correct. A wish ID has the form wish-<UUID in lowercase>.`,
@@ -94,6 +98,7 @@ export const createSessionRegistry = (hub: Hub, url: () => string): SessionRegis
     find,
     get: (wish) => entries.get(wish)?.session,
     closeAll: () => {
+      isClosed = true
       for (const entry of [...entries.values()]) {
         entry.shutdown()
       }

@@ -72,7 +72,7 @@ Follow these rules when you write an example:
 - Give each model literal the list `assets`.
 - For an example that the check cannot take (PixiJS, Godot, or a fragment), use the block language `text`.
 
-The test `src/test/bad-example.md` is a topic with a type error. The test uses it to check that the check can fail.
+The test `tests/bad-example.md` is a topic with a type error. The test uses it to check that the check can fail.
 
 ## The system prompt
 
@@ -82,7 +82,7 @@ The file `prompt/system.md` is the system prompt of the agent. `SYSTEM_PROMPT_FI
 
 Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` gives the views folder and the scripts folder of each target. The target `product` with no product gives the error `The workbench has no product.`
 
-- `query` gives `componentTypes` and `entities` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The argument `componentType` limits the result to one component type. The result has no asset. A sidecar that does not parse is not in the result, and `warnings` names its file.
+- `query` gives `componentTypes` and `entities` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The argument `componentType` limits the result to one component type. The result has no asset. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. A sidecar that does not parse is not in the result, and `warnings` names its file.
 - `readScript` gives `name`, `code` (`<name>.ts`), and `sidecar` (`<name>.script.json`) of a script.
 - `readView` gives `name`, `code` (`<name>.tsx`), and `sidecar` (`<name>.view.json`) of a view.
 

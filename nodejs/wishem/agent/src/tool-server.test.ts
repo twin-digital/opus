@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOL_NAMES } from './mcp.js'
 import { connect, portOf, startFixture } from './test-support.js'
 import type { Fixture } from './test-support.js'
+import { WishSessionError } from './tool-server.js'
 import { newWishId } from './wish-id.js'
 
 let fixture: Fixture
@@ -44,7 +45,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the fifteen tools, with readOnlyHint for the read tools and destructiveHint for each removal', async () => {
+  it('names the fifteen tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -68,8 +69,13 @@ describe('tools/list', () => {
       expect(tools.map((tool) => tool.name)).toEqual(names)
       expect(TOOL_NAMES).toEqual(names)
       for (const tool of tools) {
-        expect(tool.annotations?.readOnlyHint === true).toBe(names.indexOf(tool.name) < 4)
-        expect(tool.annotations?.destructiveHint === true).toBe(tool.name.startsWith('remove'))
+        const reads = names.indexOf(tool.name) < 4
+        const removes = tool.name.startsWith('remove')
+        expect(tool.annotations?.readOnlyHint === true).toBe(reads)
+        expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
+        expect(tool.annotations?.idempotentHint === true).toBe(
+          ['setField', 'clearField', 'setEnabled'].includes(tool.name),
+        )
       }
     } finally {
       await connection.close()
@@ -154,6 +160,12 @@ describe('close', () => {
 
   it('gives the same promise on each call', () => {
     expect(fixture.server.close()).toBe(fixture.server.close())
+  })
+
+  it('throws WishSessionError for openSession after the close', async () => {
+    await fixture.server.close()
+    expect(() => fixture.server.openSession(newWishId())).toThrow(WishSessionError)
+    expect(() => fixture.server.openSession(newWishId())).toThrow('The tool server is closed.')
   })
 
   it('leaves the port free', async () => {

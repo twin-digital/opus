@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { connect, sampleProductModel, startFixture, toolContext } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
+import { SESSION_CLOSED } from './change.js'
 import { setField } from './entities.js'
 
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
@@ -37,6 +38,21 @@ describe('a change tool that the store accepts', () => {
     expect(hub.record().map((input) => [input.type, input.source])).toEqual([
       ['product/set-field', context.port.subsystem.id],
     ])
+  })
+})
+
+describe('a change tool of a closed session', () => {
+  it('gives the closed text and sends no input', async () => {
+    const { hub } = await start()
+    const context = { ...toolContext(hub), isOpen: () => false }
+    const result = await setField(context, {
+      target: 'product',
+      component: COLOR_COMPONENT,
+      field: COLOR_FIELD,
+      value: '#b91c1c',
+    })
+    expect(result).toEqual({ ok: false, text: SESSION_CLOSED })
+    expect(hub.record()).toEqual([])
   })
 })
 

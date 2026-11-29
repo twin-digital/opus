@@ -40,6 +40,7 @@ interface ToolDefinition<S extends z.ZodObject> {
   readonly run: Tool<z.infer<S>>
   readonly readOnly?: boolean
   readonly destructive?: boolean
+  readonly idempotent?: boolean
 }
 
 const defineTool = <S extends z.ZodObject>(definition: ToolDefinition<S>): ToolDefinition<S> => definition
@@ -135,18 +136,21 @@ const TOOLS = [
     description: 'Sets the value of a field of a component.',
     schema: setFieldSchema,
     run: setField,
+    idempotent: true,
   }),
   defineTool({
     name: 'clearField',
     description: 'Removes the value of a field of a component.',
     schema: clearFieldSchema,
     run: clearField,
+    idempotent: true,
   }),
   defineTool({
     name: 'setEnabled',
     description: 'Enables or disables an entity (ID "e_") or a component (ID "c_").',
     schema: setEnabledSchema,
     run: setEnabled,
+    idempotent: true,
   }),
 ] as const
 
@@ -172,8 +176,10 @@ const register = (server: McpServer, context: ToolContext, tool: ToolDefinition<
     {
       description: tool.description,
       inputSchema: tool.schema,
-      ...(tool.readOnly === true ? { annotations: { readOnlyHint: true } } : {}),
-      ...(tool.destructive === true ? { annotations: { destructiveHint: true } } : {}),
+      annotations:
+        tool.readOnly === true ? { readOnlyHint: true }
+        : tool.destructive === true ? { destructiveHint: true }
+        : { destructiveHint: false, ...(tool.idempotent === true ? { idempotentHint: true } : {}) },
     },
     async (args) => toCallToolResult(await tool.run(context, args)),
   )

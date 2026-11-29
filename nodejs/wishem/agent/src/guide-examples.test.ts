@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GUIDE_FOLDER } from './guide.js'
-import { blocksOf } from './test/markdown-blocks.js'
-import type { Block } from './test/markdown-blocks.js'
+import { blocksOf } from '../tests/markdown-blocks.js'
+import type { Block } from '../tests/markdown-blocks.js'
 
 const PACKAGE_FOLDER = fileURLToPath(new URL('..', import.meta.url))
 
@@ -88,7 +88,7 @@ const readMarkdown = async (folder: string): Promise<MarkdownFile[]> => {
 
 describe('the check of the code examples', () => {
   it('fails for a block with a type error and names the file, the line, and the error', async () => {
-    const fixture = fileURLToPath(new URL('test/bad-example.md', import.meta.url))
+    const fixture = fileURLToPath(new URL('../tests/bad-example.md', import.meta.url))
     const text = await readFile(fixture, 'utf8')
     const line = text.split('\n').findIndex((content) => content.includes('label: 42')) + 1
     const failures = checkMarkdown([{ name: 'bad-example.md', text }])

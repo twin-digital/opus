@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { sampleProductModel, startFixture, toolContext } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
 import { addComponent, addEntity, clearField, removeComponent, removeEntity, setEnabled, setField } from './entities.js'
-import type { ToolResult } from './types.js'
+import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
+import type { ToolContext, ToolResult } from './types.js'
 
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
@@ -174,13 +175,36 @@ describe('the target of the change tools', () => {
     expect(fixture.hub.record().map((input) => input.type)).toEqual(['store/set-field'])
   })
 
-  it('gives The workbench has no product. for each change tool when no product is mounted', async () => {
+  const NO_PRODUCT = { ok: false, text: 'The workbench has no product.' }
+
+  it.each([
+    ['addEntity', (c: ToolContext) => addEntity(c, { target: 'product' })],
+    ['removeEntity', (c: ToolContext) => removeEntity(c, { target: 'product', entity: ENTITY })],
+    ['addComponent', (c: ToolContext) => addComponent(c, { target: 'product', entity: ENTITY, type: COUNTER })],
+    ['removeComponent', (c: ToolContext) => removeComponent(c, { target: 'product', component: COUNT_COMPONENT })],
+    [
+      'setField',
+      (c: ToolContext) => setField(c, { target: 'product', component: COUNT_COMPONENT, field: COUNT_FIELD, value: 1 }),
+    ],
+    [
+      'clearField',
+      (c: ToolContext) => clearField(c, { target: 'product', component: COUNT_COMPONENT, field: COUNT_FIELD }),
+    ],
+    ['setEnabled', (c: ToolContext) => setEnabled(c, { target: 'product', id: ENTITY, enabled: true })],
+    ['setEnabled with a bad ID', (c: ToolContext) => setEnabled(c, { target: 'product', id: 'x_1', enabled: true })],
+    ['addComponentType', (c: ToolContext) => addComponentType(c, { target: 'product', label: 'Flicker' })],
+    ['removeComponentType', (c: ToolContext) => removeComponentType(c, { target: 'product', componentType: COUNTER })],
+    [
+      'addField',
+      (c: ToolContext) => addField(c, { target: 'product', componentType: COUNTER, label: 'x', type: 'number' }),
+    ],
+    [
+      'removeField',
+      (c: ToolContext) => removeField(c, { target: 'product', componentType: COUNTER, field: COUNT_FIELD }),
+    ],
+  ])('gives The workbench has no product. for %s when no product is mounted', async (_name, call) => {
     fixture = await startFixture()
-    const context = toolContext(fixture.hub)
-    const text = 'The workbench has no product.'
-    expect(await addEntity(context, { target: 'product' })).toEqual({ ok: false, text })
-    expect(await removeEntity(context, { target: 'product', entity: ENTITY })).toEqual({ ok: false, text })
-    expect(await setEnabled(context, { target: 'product', id: ENTITY, enabled: true })).toEqual({ ok: false, text })
+    expect(await call(toolContext(fixture.hub))).toEqual(NO_PRODUCT)
     expect(fixture.hub.record()).toEqual([])
   })
 })

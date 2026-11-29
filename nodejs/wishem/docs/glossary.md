@@ -228,7 +228,7 @@ Terms in each group are in alphabetical order.
 
 **Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
 
-**Tool**: A part of the designer's view of the product: a screen view, an inspector, a table, an overlay. A tool of the page reads the joined state and sends inputs through the ports of the page. It is not a view. (**Proposed**) This is not a tool of the agent, and it is not a view.
+**Tool**: A part of the designer's view of the product: a screen view, an inspector, a table, an overlay. A tool of the page reads the joined state and sends inputs through the ports of the page. (**Proposed**) This is not a tool of the agent, and it is not a view.
 
 **Tool (of the agent)** (**Proposed**): One operation of the tool server, such as `query`, `setField`, or `guide`. The agent calls it to read or change the project. It is not a tool of the page (a panel of `workbench-app`) and not a tool of a view (`ViewTools`).
 

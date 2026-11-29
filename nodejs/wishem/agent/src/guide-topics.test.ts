@@ -5,7 +5,7 @@ import { SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
-import { blocksOf } from './test/markdown-blocks.js'
+import { blocksOf } from '../tests/markdown-blocks.js'
 
 const TOPICS = ['model-contract', 'renderers', 'script-api', 'sidecars', 'view-api', 'workbench-and-product']
 

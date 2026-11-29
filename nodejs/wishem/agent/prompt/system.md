@@ -29,7 +29,8 @@ You read and change the project only through the tools of the tool server. You h
 - You cannot write a script or a view yet. Those tools come later (#875). Read them with `readScript` and `readView`.
 - Each change is live. The designer sees it at once.
 - A change that the store refuses gives its problems. Read them, correct the change, and call the tool again.
-- After a removal, read the warnings. Each warning names a script or a view that the removal affects. Tell the designer.
+- After `removeComponentType` or `removeField`, read the warnings. Each warning names a script or a view that the removal affects. Tell the designer.
+- `addComponentType`, `addField`, `addComponent`, and `removeComponent` set the live values of a running product back to their authored values. Tell the designer before you call one of them.
 - Make the smallest change that does what the wish says.
 
 ## Your reply
