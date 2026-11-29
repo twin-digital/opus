@@ -8,7 +8,12 @@ The package uses no Node.js API. It runs in a web browser and in Node.js.
 
 A model is data with three parts.
 
-- `definitions`: a list of component types. Each component type has an `id`, a `label`, and a list of `fields`. Each field has an `id`, a `label`, and a `type`. The types are `string`, `number`, `boolean`, `reference`, and `reference-list`. A value of a `reference` field is the ID of an entity of the model. A value of a `reference-list` field is a list of entity IDs of the model. The list holds no ID two times, and its order is part of the value. `[]` is a correct value and is different from an omitted field.
+- `definitions`: a list of component types. Each component type has an `id`, a `label`, and a list of `fields`. Each field has an `id`, a `label`, and a `type`. The types are `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, and `asset`. A value of a `reference` field is the ID of an entity of the model. A value of a `reference-list` field is a list of entity IDs of the model. The list holds no ID two times, and its order is part of the value. `[]` is a correct value and is different from an omitted field.
+
+A value of a `bytes` field is a content hash: `sha256-` and 64 hexadecimal digits in lowercase. The model never holds the bytes. A `bytes` field must have `accept`, a list of one media type or more. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. A value of an `asset` field is the ID of an asset of the model. An `asset` field can have `requires`, the ID of a component type: the asset must then have a component of that type. Only a `bytes` field has `accept`, and only an `asset` field has `requires`. The validation does not check that bytes with a hash exist. It does not read the flag `enabled` for `requires`.
+
+A use is a component with an `asset` field that names an asset. A use reads only the enabled components of an enabled asset: `assetComponent(model, asset, componentType)` gives the first enabled component of that type, or `undefined`.
+
 - `entities`: a list of entities. Each entity has an `id`, the flag `enabled`, and a `components` list. An entity is live.
 - `assets`: a list of assets. An asset has the form of an entity: an `id`, the flag `enabled`, and a `components` list. An asset is not live: it gets no event, it has no place in the model order, and no renderer draws it. Model data can omit `assets`. The model that `validateModel` gives always holds `assets`, as `[]` when the data has none.
 
@@ -124,6 +129,10 @@ const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-40
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
+- `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
+- `isBytesHash(value)`: tells whether a value is a content hash.
+- `isMediaTypePattern(value)`: tells whether a value is `<type>/<subtype>`, `<type>/*`, or `*/*` in lowercase.
+- `acceptsMediaType(accept, mediaType)`: tells whether one item of the list `accept` matches a media type.
 - `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
 
 ## Migration of a model folder of the earlier form

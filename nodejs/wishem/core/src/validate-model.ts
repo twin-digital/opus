@@ -1,3 +1,4 @@
+import { isBytesHash, isMediaTypePattern } from './media-types.js'
 import { FIELD_TYPES } from './model.js'
 import type {
   Asset,
@@ -112,6 +113,8 @@ export const validateModel = (data: unknown): ValidationResult => {
   const typesById = new Map<Id, ComponentTypeDefinition>()
   const typeIdsByLabel = new Map<string, { id: Id; index: number }[]>()
 
+  const requiresChecks: { value: unknown; path: Path; thing: string }[] = []
+
   rawDefinitions.forEach((raw: unknown, index) => {
     const path: Path = ['definitions', index]
     if (!isRecord(raw)) {
@@ -160,8 +163,50 @@ export const validateModel = (data: unknown): ValidationResult => {
             `${fieldThing} has the type ${describeValue(rawField.type)}, but the types are ${FIELD_TYPE_NAMES}`,
           )
         }
+        const definition: FieldDefinition = {
+          id: rawField.id as Id,
+          label: rawField.label as string,
+          type: rawField.type as FieldType,
+        }
+        if (typeOk) {
+          if (rawField.type === 'bytes') {
+            const accept = rawField.accept
+            const acceptPath = [...fieldPath, 'accept']
+            if (!Array.isArray(accept) || accept.length === 0) {
+              error(acceptPath, `${fieldThing} has the type "bytes" and no \`accept\` list with one media type or more`)
+            } else {
+              const before = problems.length
+              accept.forEach((item: unknown, itemIndex) => {
+                if (!isMediaTypePattern(item)) {
+                  error(
+                    [...acceptPath, itemIndex],
+                    `${fieldThing} has the media type ${describeValue(item)} in \`accept\`, which is not "<type>/<subtype>", "<type>/*", or "*/*" in lowercase`,
+                  )
+                }
+              })
+              if (problems.length === before) {
+                definition.accept = [...(accept as string[])]
+              }
+            }
+          } else if (rawField.accept !== undefined) {
+            error([...fieldPath, 'accept'], `${fieldThing} has \`accept\`, but only a field of the type "bytes" has it`)
+          }
+          if (rawField.type === 'asset') {
+            if (rawField.requires !== undefined) {
+              requiresChecks.push({ value: rawField.requires, path: [...fieldPath, 'requires'], thing: fieldThing })
+              if (typeof rawField.requires === 'string') {
+                definition.requires = rawField.requires
+              }
+            }
+          } else if (rawField.requires !== undefined) {
+            error(
+              [...fieldPath, 'requires'],
+              `${fieldThing} has \`requires\`, but only a field of the type "asset" has it`,
+            )
+          }
+        }
         if (fieldIdOk && fieldLabelOk && typeOk) {
-          fields.push({ id: rawField.id as Id, label: rawField.label as string, type: rawField.type as FieldType })
+          fields.push(definition)
         }
       })
     }
@@ -177,7 +222,14 @@ export const validateModel = (data: unknown): ValidationResult => {
     }
   })
 
+  for (const { value, path, thing } of requiresChecks) {
+    if (typeof value !== 'string' || !typesById.has(value)) {
+      error(path, `${thing} requires the component type ${describeValue(value)}, which is not defined`)
+    }
+  }
+
   const references: { id: string; path: Path; thing: string }[] = []
+  const assetUses: { id: string; path: Path; thing: string; requires?: Id }[] = []
   const entityIds = new Set<Id>()
   const assetIds = new Set<Id>()
   const componentIds = new Set<Id>()
@@ -282,6 +334,21 @@ export const validateModel = (data: unknown): ValidationResult => {
             if (problems.length === before) {
               fields[fieldId] = [...(value as Id[])]
             }
+          } else if (field.type === 'bytes') {
+            if (isBytesHash(value)) {
+              fields[fieldId] = value
+            } else {
+              error(
+                fieldPath,
+                `${thing} has the value ${describeValue(value)} for the field "${field.label}" of "${type.label}", which is not "sha256-" and 64 hexadecimal digits in lowercase`,
+              )
+            }
+          } else if (field.type === 'asset') {
+            const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
+            if (checkId(value, 'a', valueThing, fieldPath)) {
+              fields[fieldId] = value
+              assetUses.push({ id: value, path: fieldPath, thing: valueThing, requires: field.requires })
+            }
           } else {
             const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
             if (field.type !== 'reference' || checkId(value, 'e', valueThing, fieldPath)) {
@@ -307,6 +374,18 @@ export const validateModel = (data: unknown): ValidationResult => {
   for (const { id, path, thing } of references) {
     if (!entityIds.has(id)) {
       error(path, `${thing} refers to the entity "${id}", and no entity has that ID`)
+    }
+  }
+
+  for (const { id, path, thing, requires } of assetUses) {
+    const asset = assets.find((candidate) => candidate.id === id)
+    if (asset === undefined) {
+      if (!assetIds.has(id)) {
+        error(path, `${thing} refers to the asset "${id}", and no asset has that ID`)
+      }
+    } else if (requires !== undefined && !asset.components.some((component) => component.type === requires)) {
+      const label = typesById.get(requires)?.label ?? requires
+      error(path, `${thing} refers to the asset "${id}", which has no component of the type "${label}"`)
     }
   }
 

@@ -84,7 +84,26 @@ Entities relate to each other. A room contains the entities in it. An entity can
 
 A relation is a field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. The order of the list is part of the value. The store refuses the removal of an entity that a reference or a list of a different entity names. It is part of a snapshot, and the registry reports it, in the same way as any other field.
 
+A field of the type `asset` is also a relation, but it names an asset and not an entity. See "Assets".
+
 Which relations exist in every product, and which a product adds, is an open question.
+
+### Assets
+
+An asset has three layers. Each layer has its own name. (**Agreed**)
+
+- The **bytes** are the content of a file, such as a PNG. They are not in the model. A **content hash** names them.
+- The **asset** is an item of `assets`. It holds components. A component of the asset has a `bytes` field with the content hash. The ID of the asset does not change when it gets new bytes.
+- The **use** is a component of an entity or of an asset with an `asset` field. The value is the ID of the asset.
+
+The two field types: (**Agreed**)
+
+- A `bytes` field holds a content hash. The model never holds the bytes. The definition of the field has `accept`, a list of the media types that it accepts, such as `image/*`. The helper `acceptsMediaType` applies the list.
+- An `asset` field holds the ID of an asset. The definition can have `requires`, the ID of a component type that the asset must have. The store refuses a value that names no asset, and an asset that has no component of that type.
+
+A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. A change of a flag does not make the model incorrect.
+
+An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 
 ### References (**Open**)
 
