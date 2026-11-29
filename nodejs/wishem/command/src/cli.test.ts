@@ -111,6 +111,20 @@ describe('wishem command', () => {
     await rm(productFolder, { recursive: true, force: true })
   })
 
+  it('names two assets in the count line of the model', async () => {
+    const asset = (id: string) => ({ id, enabled: true, components: [comp(id, CT, { [FLD]: 'x' })] })
+    await writeFile(
+      path.join(folder, 'state.json'),
+      JSON.stringify({
+        entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: 'Wishem' })] }],
+        assets: [asset('a_5b3f9c2d-7e41-4a86-9d0c-1f2e3a4b5c6d'), asset('a_6c4a0d3e-8f52-4b97-8e1d-2a3f4b5c6d7e')],
+      }),
+    )
+    const process_ = start(['start', folder, '--port', '0'])
+    await until(() => process_.stdout().includes('link at'))
+    expect(process_.stdout()).toContain('wishem: 1 component type, 1 entity, 2 assets\n')
+  })
+
   it('prints the address of a correct model and keeps running', async () => {
     const process_ = start(['start', folder, '--port', '0'])
     await until(() => process_.stdout().includes('link at'))
@@ -208,7 +222,7 @@ describe('wishem command', () => {
     const process_ = start([arg(first), arg(second), '--port', '0'])
     expect(await process_.exit).not.toBe(0)
     expect(process_.stderr()).toContain(
-      'usage: wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]',
+      'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
     )
     expect(process_.stdout()).not.toContain('link at')
   })
@@ -217,7 +231,7 @@ describe('wishem command', () => {
     const process_ = start(['start', folder, '--nope'])
     expect(await process_.exit).not.toBe(0)
     expect(process_.stderr()).toContain(
-      'usage: wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]',
+      'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
     )
   })
 
@@ -276,7 +290,7 @@ describe('wishem command', () => {
     const process_ = start(['start'])
     expect(await process_.exit).not.toBe(0)
     expect(process_.stderr()).toContain(
-      'usage: wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]',
+      'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
     )
   })
 
@@ -286,7 +300,7 @@ describe('wishem command', () => {
       const process_ = start(['start', folder, '--port', value])
       expect(await process_.exit).not.toBe(0)
       expect(process_.stderr()).toContain(
-        'usage: wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]',
+        'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
       )
       expect(process_.stdout()).not.toContain('link at')
     },
@@ -324,6 +338,23 @@ describe('wishem command', () => {
       ])
       expect(lines[4]).toMatch(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/)
       expect(lines).toHaveLength(5)
+    })
+
+    it('names the assets of the product in the count line', async () => {
+      const asset = 'a_5b3f9c2d-7e41-4a86-9d0c-1f2e3a4b5c6d'
+      await writeFile(
+        path.join(productFolder, 'state.json'),
+        JSON.stringify({
+          entities: [
+            { id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, PRODUCT_CT, { [PRODUCT_FLD]: '0' })] },
+          ],
+          assets: [{ id: asset, enabled: true, components: [comp(asset, PRODUCT_CT2, { [PRODUCT_FLD2]: 'x' })] }],
+        }),
+      )
+      const process_ = start(['start', folder, '--product', productFolder, '--port', '0'])
+      await until(() => process_.stdout().includes('link at'))
+      expect(process_.stdout()).toContain('wishem: product: 2 component types, 1 entity, 1 asset\n')
+      expect(process_.stdout()).toContain('wishem: 1 component type, 1 entity\n')
     })
 
     it('mounts the product as the part product on the link', async () => {
@@ -380,11 +411,104 @@ describe('wishem command', () => {
         const process_ = start(['start', folder, ...extra, '--port', '0'])
         expect(await process_.exit).toBe(2)
         expect(process_.stderr()).toContain(
-          'usage: wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]',
+          'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
         )
         expect(process_.stdout()).not.toContain('link at')
       },
     )
+
+    describe('the option --product-scripts', () => {
+      const USAGE = 'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]'
+      let scripts: string
+
+      beforeEach(async () => {
+        scripts = path.join(folder, 'scripts')
+        await mkdir(scripts)
+      })
+
+      it('prints the usage and exits with code 2 when no product folder is given', async () => {
+        const process_ = start(['start', folder, '--product-scripts', scripts, '--port', '0'])
+        expect(await process_.exit).toBe(2)
+        expect(process_.stderr()).toContain('wishem: --product-scripts needs --product')
+        expect(process_.stderr()).toContain(USAGE)
+        expect(process_.stdout()).not.toContain('link at')
+      })
+
+      it('prints the usage and exits with code 2 for an empty value', async () => {
+        const process_ = start(['start', folder, '--product', productFolder, '--product-scripts', '', '--port', '0'])
+        expect(await process_.exit).toBe(2)
+        expect(process_.stderr()).toContain(USAGE)
+        expect(process_.stdout()).not.toContain('link at')
+      })
+
+      it('exits with code 1 for a folder that does not exist, and starts no server', async () => {
+        const missing = path.join(folder, 'missing')
+        const process_ = start([
+          'start',
+          folder,
+          '--product',
+          productFolder,
+          '--product-scripts',
+          missing,
+          '--port',
+          '0',
+        ])
+        expect(await process_.exit).toBe(1)
+        expect(process_.stderr()).toContain(`wishem: the product scripts folder ${missing} does not exist`)
+        expect(process_.stdout()).not.toContain('link at')
+      })
+
+      it('prints the reason for a sidecar with no prop map, and starts no server', async () => {
+        await writeFile(path.join(scripts, 'Count.script.json'), JSON.stringify({ componentType: PRODUCT_CT }))
+        await writeFile(path.join(scripts, 'Count.ts'), 'export default {}\n')
+        const process_ = start([
+          'start',
+          folder,
+          '--product',
+          productFolder,
+          '--product-scripts',
+          scripts,
+          '--port',
+          '0',
+        ])
+        expect(await process_.exit).toBe(1)
+        expect(process_.stderr()).toContain(
+          'wishem: the product scripts are not correct: Count.script.json: the sidecar has no prop map. Run the generator to write it.',
+        )
+        expect(process_.stdout()).toContain(`wishem: product scripts ${scripts}`)
+        expect(process_.stdout()).not.toContain('link at')
+      })
+
+      it(
+        'prints the line of the scripts after the line of the product, and each line of the check',
+        { timeout: 20_000 },
+        async () => {
+          await writeFile(
+            path.join(scripts, 'Count.script.json'),
+            JSON.stringify({ componentType: PRODUCT_CT, props: { value: PRODUCT_FLD } }),
+          )
+          await writeFile(path.join(scripts, 'Count.ts'), "console.log('hello')\nexport default {}\n")
+          const process_ = start([
+            'start',
+            folder,
+            '--product',
+            productFolder,
+            '--product-scripts',
+            scripts,
+            '--port',
+            '0',
+          ])
+          await until(() => process_.stdout().includes('link at'), 12_000)
+          expect(process_.stdout().split('\n').slice(0, 5)).toEqual([
+            `wishem: model ${folder}`,
+            `wishem: product ${productFolder}`,
+            `wishem: product scripts ${scripts}`,
+            'wishem: check: hello',
+            'wishem: 1 component type, 1 entity',
+          ])
+        },
+      )
+    })
 
     it('prints a problem of the product during a run with the prefix, and that the model is correct again', async () => {
       const process_ = start(['start', folder, '--product', productFolder, '--port', '0'])

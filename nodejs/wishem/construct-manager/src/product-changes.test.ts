@@ -52,6 +52,7 @@ const part = (model: Model, index: number, type: string): Component => {
 }
 
 const base = (): Model => ({
+  assets: [],
   definitions: [
     { id: CT_A, label: 'A', fields: [{ id: F_A, label: 'a', type: 'string' }] },
     { id: CT_B, label: 'B', fields: [{ id: F_B, label: 'b', type: 'string' }] },
@@ -374,6 +375,7 @@ describe('productChanges', () => {
     })
 
     const modelOf = (...entities: Entity[]): Model => ({
+      assets: [],
       definitions: [
         { id: CT_A, label: 'A', fields: [{ id: F_A, label: 'a', type: 'string' }] },
         {
@@ -568,6 +570,266 @@ describe('productChanges', () => {
     ])('gives the exact inputs for %s, and the store holds the model after', async (_name, before, after, inputs) => {
       expect(productChanges(before, after)).toEqual(inputs)
       expect(isEqual(await applied(before, productChanges(before, after)), after)).toBe(true)
+    })
+  })
+
+  describe('added and removed assets', () => {
+    const CT_BYTES = 'ct_bbbb0000-bbbb-4bbb-8bbb-bbbbbbbb0000'
+    const CT_USE = 'ct_aaaa0000-aaaa-4aaa-8aaa-aaaaaaaa0000'
+    const F_HASH = 'fld_bbbb0000-bbbb-4bbb-8bbb-bbbbbbbb0000'
+    const F_ASSET = 'fld_aaaa0000-aaaa-4aaa-8aaa-aaaaaaaa0000'
+    const F_ROOM = 'fld_cccc0000-cccc-4ccc-8ccc-cccccccc0000'
+    const H1 = `sha256-${'e3b0c442'.padEnd(64, '0')}`
+    const H2 = `sha256-${'ba7816bf'.padEnd(64, '0')}`
+    const A_RING = 'a_11111111-1111-4111-8111-111111111111'
+    const A_GEM = 'a_22222222-2222-4222-8222-222222222222'
+    const A_MAP = 'a_33333333-3333-4333-8333-333333333333'
+
+    interface Uses {
+      hash?: string
+      asset?: string
+      room?: string
+    }
+
+    /** An owner with a component of the type Bytes (hash), and a component of the type Use (asset, room). */
+    const owner = (id: string, { hash, asset, room }: Uses = {}): Entity => ({
+      id,
+      enabled: true,
+      components: [
+        component(id, CT_BYTES, hash === undefined ? {} : { [F_HASH]: hash }),
+        component(id, CT_USE, {
+          ...(asset === undefined ? {} : { [F_ASSET]: asset }),
+          ...(room === undefined ? {} : { [F_ROOM]: room }),
+        }),
+      ],
+    })
+
+    const modelOf = (entities: Entity[], assets: Entity[]): Model => ({
+      definitions: [
+        { id: CT_BYTES, label: 'Bytes', fields: [{ id: F_HASH, label: 'hash', type: 'bytes', accept: ['image/*'] }] },
+        {
+          id: CT_USE,
+          label: 'Use',
+          fields: [
+            { id: F_ASSET, label: 'asset', type: 'asset' },
+            { id: F_ROOM, label: 'room', type: 'reference' },
+          ],
+        },
+      ],
+      entities,
+      assets,
+    })
+
+    const ring = owner(A_RING, { hash: H1 })
+    const gem = owner(A_GEM, { hash: H1 })
+    const hero = owner(E_1)
+    const hero2 = owner(E_2)
+
+    const addAsset = (added: Entity, index?: number): Input => ({
+      type: 'store/add-asset',
+      payload: index === undefined ? { asset: added } : { asset: added, index },
+    })
+    const addEntity = (added: Entity, index?: number): Input => ({
+      type: 'store/add-entity',
+      payload: index === undefined ? { entity: added } : { entity: added, index },
+    })
+    const removeAsset = (id: string): Input => ({ type: 'store/remove-asset', payload: { asset: id } })
+    const removeEntity = (id: string): Input => ({ type: 'store/remove-entity', payload: { entity: id } })
+    const set = (id: string, type: string, field: string, value: unknown): Input => ({
+      type: 'store/set-field',
+      payload: { component: cid(id, type), field, value },
+    })
+    const clear = (id: string, type: string, field: string): Input => ({
+      type: 'store/clear-field',
+      payload: { component: cid(id, type), field },
+    })
+    const replace = (next: Model): Input => ({ type: 'store/replace-model', payload: { model: next } })
+
+    const cases: [string, Model, Model, Input[]][] = [
+      ['an added asset at the end', modelOf([], [ring]), modelOf([], [ring, gem]), [addAsset(gem)]],
+      ['an added asset at the start', modelOf([], [ring]), modelOf([], [gem, ring]), [addAsset(gem, 0)]],
+      [
+        'an added asset between two assets',
+        modelOf([], [ring, owner(A_MAP)]),
+        modelOf([], [ring, gem, owner(A_MAP)]),
+        [addAsset(gem, 1)],
+      ],
+      ['a removed asset', modelOf([], [ring, gem]), modelOf([], [gem]), [removeAsset(A_RING)]],
+      [
+        'a new hash',
+        modelOf([], [ring]),
+        modelOf([], [owner(A_RING, { hash: H2 })]),
+        [set(A_RING, CT_BYTES, F_HASH, H2)],
+      ],
+      ['a removed hash', modelOf([], [ring]), modelOf([], [owner(A_RING)]), [clear(A_RING, CT_BYTES, F_HASH)]],
+      [
+        'a new entity that uses a new asset',
+        modelOf([], []),
+        modelOf([owner(E_1, { asset: A_RING })], [ring]),
+        [addAsset(ring), addEntity(owner(E_1, { asset: A_RING }))],
+      ],
+      [
+        'an entity of the store that uses a new asset',
+        modelOf([hero], []),
+        modelOf([owner(E_1, { asset: A_GEM })], [gem]),
+        [addAsset(gem), set(E_1, CT_USE, F_ASSET, A_GEM)],
+      ],
+      [
+        'a use that moves from a removed asset to a new asset',
+        modelOf([owner(E_1, { asset: A_RING })], [ring]),
+        modelOf([owner(E_1, { asset: A_GEM })], [gem]),
+        [addAsset(gem, 0), set(E_1, CT_USE, F_ASSET, A_GEM), removeAsset(A_RING)],
+      ],
+      [
+        'a removed entity that uses a removed asset',
+        modelOf([hero2, owner(E_1, { asset: A_RING })], [ring]),
+        modelOf([hero2], []),
+        [removeEntity(E_1), removeAsset(A_RING)],
+      ],
+      [
+        'a new asset that refers to a new entity',
+        modelOf([hero], []),
+        modelOf([hero, hero2], [owner(A_MAP, { room: E_2 })]),
+        [addAsset(owner(A_MAP)), addEntity(hero2), set(A_MAP, CT_USE, F_ROOM, E_2)],
+      ],
+      [
+        'a new asset that refers to an entity of the store',
+        modelOf([hero], []),
+        modelOf([hero], [owner(A_MAP, { room: E_1 })]),
+        [addAsset(owner(A_MAP, { room: E_1 }))],
+      ],
+      [
+        'a removed asset that refers to a removed entity',
+        modelOf([hero, hero2], [owner(A_MAP, { room: E_2 })]),
+        modelOf([hero], []),
+        [clear(A_MAP, CT_USE, F_ROOM), removeEntity(E_2), removeAsset(A_MAP)],
+      ],
+      [
+        'a removed entity and a removed asset that name each other',
+        modelOf([owner(E_1, { asset: A_MAP })], [owner(A_MAP, { room: E_1 })]),
+        modelOf([], []),
+        [clear(A_MAP, CT_USE, F_ROOM), removeEntity(E_1), removeAsset(A_MAP)],
+      ],
+      [
+        'two new assets that name each other',
+        modelOf([], []),
+        modelOf([], [owner(A_RING, { asset: A_GEM }), owner(A_GEM, { asset: A_RING })]),
+        [addAsset(owner(A_RING)), addAsset(owner(A_GEM, { asset: A_RING })), set(A_RING, CT_USE, F_ASSET, A_GEM)],
+      ],
+      [
+        'two removed assets that name each other',
+        modelOf([], [owner(A_RING, { asset: A_GEM }), owner(A_GEM, { asset: A_RING })]),
+        modelOf([], []),
+        [clear(A_RING, CT_USE, F_ASSET), clear(A_GEM, CT_USE, F_ASSET), removeAsset(A_RING), removeAsset(A_GEM)],
+      ],
+      [
+        'a new asset that names itself',
+        modelOf([], []),
+        modelOf([], [owner(A_RING, { asset: A_RING })]),
+        [addAsset(owner(A_RING, { asset: A_RING }))],
+      ],
+      [
+        'a flag of an asset and of a component of an asset',
+        modelOf([], [ring]),
+        modelOf(
+          [],
+          [{ ...ring, enabled: false, components: [{ ...ring.components[0], enabled: false }, ring.components[1]] }],
+        ),
+        [
+          { type: 'store/set-asset-enabled', payload: { asset: A_RING, enabled: false } },
+          { type: 'store/set-component-enabled', payload: { component: cid(A_RING, CT_BYTES), enabled: false } },
+        ],
+      ],
+      [
+        'an added asset with its flags',
+        modelOf([], []),
+        modelOf([], [{ ...ring, enabled: false }]),
+        [addAsset({ ...ring, enabled: false })],
+      ],
+      [
+        'additions of an asset and an entity, then values, then removals',
+        modelOf([owner(E_1, { asset: A_RING }), hero2], [ring]),
+        modelOf([owner(E_1, { asset: A_GEM }), owner(E_3)], [gem]),
+        [
+          addAsset(gem, 0),
+          addEntity(owner(E_3), 1),
+          set(E_1, CT_USE, F_ASSET, A_GEM),
+          removeEntity(E_2),
+          removeAsset(A_RING),
+        ],
+      ],
+    ]
+
+    const renamed = (model: Model): Model => {
+      const next = structuredClone(model)
+      next.definitions[0].label = 'Renamed'
+      return next
+    }
+
+    const replaced: [string, Model, Model][] = [
+      ['a new order of the assets', modelOf([], [ring, gem]), modelOf([], [gem, ring])],
+      ['a new order of the assets, with an addition', modelOf([], [ring, gem]), modelOf([], [gem, ring, owner(A_MAP)])],
+      [
+        'a new component of an asset',
+        modelOf([], [ring]),
+        modelOf(
+          [],
+          [{ ...ring, components: [...ring.components, { ...component(A_RING, 'extra', {}), type: CT_USE }] }],
+        ),
+      ],
+      [
+        'a new order of the components of an asset',
+        modelOf([], [ring]),
+        modelOf([], [{ ...ring, components: [...ring.components].reverse() }]),
+      ],
+      [
+        'an added asset with the component ID of a removed entity',
+        modelOf([hero], []),
+        modelOf([], [{ ...ring, components: hero.components }]),
+      ],
+      [
+        'an added entity with the component ID of a removed asset',
+        modelOf([], [ring]),
+        modelOf([{ ...hero, components: ring.components }], []),
+      ],
+      ['a changed definition with an added asset', modelOf([], [ring]), renamed(modelOf([], [ring, gem]))],
+    ]
+
+    const applied = async (before: Model, inputs: Input[]): Promise<Model> => {
+      const hub = createHub({ subsystems: [createStore({ model: before })] })
+      const port = hub.attach({ id: 'tester', kind: 'input' })
+      hub.start()
+      for (const input of inputs) {
+        const result = await port.submit(input)
+        expect(result, JSON.stringify(input)).toMatchObject({ ok: true })
+      }
+      return hub.read().store as Model
+    }
+
+    it.each([
+      ...cases,
+      ...replaced.map(([name, before, after]): [string, Model, Model, Input[]] => [
+        name,
+        before,
+        after,
+        [replace(after)],
+      ]),
+    ])('gives the exact inputs for %s, and the store holds the model after', async (_name, before, after, inputs) => {
+      expect(productChanges(before, after)).toEqual(inputs)
+      expect(isEqual(await applied(before, productChanges(before, after)), after)).toBe(true)
+    })
+
+    it('gives no input for equal models with assets', () => {
+      expect(productChanges(modelOf([hero], [ring]), structuredClone(modelOf([hero], [ring])))).toEqual([])
+    })
+
+    it('uses the ID of the store for the inputs of an asset', () => {
+      expect(productChanges(modelOf([], []), modelOf([], [ring]), 'product').map((input) => input.type)).toEqual([
+        'product/add-asset',
+      ])
+      expect(productChanges(modelOf([], [ring]), modelOf([], []), 'product').map((input) => input.type)).toEqual([
+        'product/remove-asset',
+      ])
     })
   })
 })

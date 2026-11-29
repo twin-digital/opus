@@ -2,7 +2,7 @@ import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { InputProblem, Input, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import { ModelError } from './errors.js'
 import { deepFreeze, isEqual } from './equality.js'
-import type { Component, Entity, FieldValue, Id, Model, Problem } from './model.js'
+import type { Component, ComponentOwner, FieldValue, Id, Model, Problem } from './model.js'
 import { validateModel } from './validate-model.js'
 
 export interface StoreOptions {
@@ -16,17 +16,36 @@ export interface ReplaceModelPayload {
   model: Model
 }
 
-/** The form of an entity in an input: `enabled` is optional, and the default is `true`. */
-export interface NewEntity {
+/** The form of an entity or an asset in an input: `enabled` is optional, and the default is `true`. */
+export interface NewComponentOwner {
   id: Id
   enabled?: boolean
   components: (Omit<Component, 'enabled'> & { enabled?: boolean })[]
 }
 
+export type NewEntity = NewComponentOwner
+export type NewAsset = NewComponentOwner
+
 export interface AddEntityPayload {
   entity: NewEntity
   /** The position of the entity, an integer from 0 to the number of entities. Default: the end. */
   index?: number
+}
+
+export interface AddAssetPayload {
+  asset: NewAsset
+  /** The position of the asset, an integer from 0 to the number of assets. Default: the end. */
+  index?: number
+}
+
+export interface RemoveAssetPayload {
+  /** The ID of the asset. */
+  asset: Id
+}
+
+export interface SetAssetEnabledPayload {
+  asset: Id
+  enabled: boolean
 }
 
 export interface RemoveEntityPayload {
@@ -78,6 +97,9 @@ export interface StoreInputs {
   removeReference(payload: ReferencePayload): Input
   setEntityEnabled(payload: SetEntityEnabledPayload): Input
   setComponentEnabled(payload: SetComponentEnabledPayload): Input
+  addAsset(asset: NewAsset, index?: number): Input
+  removeAsset(asset: Id): Input
+  setAssetEnabled(payload: SetAssetEnabledPayload): Input
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -131,19 +153,30 @@ const check = (next: unknown): Model => {
 const isPosition = (value: unknown, count: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= count
 
-const addEntity = (part: Model, payload: unknown): Model => {
-  const { entity, index } = requirePayload(payload)
-  if (!isRecord(entity)) {
-    return refuse('The payload has no "entity" object', ['payload', 'entity'])
+const takenComponentIds = (part: Model): Set<Id> =>
+  new Set([...part.entities, ...part.assets].flatMap((owner) => owner.components.map((component) => component.id)))
+
+/** The two lists that hold components, with the words of their problems. */
+const OWNER_KINDS = {
+  entity: { list: 'entities', article: 'An entity' },
+  asset: { list: 'assets', article: 'An asset' },
+} as const
+
+const addOwner = (kind: keyof typeof OWNER_KINDS, part: Model, payload: unknown): Model => {
+  const { list, article } = OWNER_KINDS[kind]
+  const { [kind]: owner, index } = requirePayload(payload)
+  if (!isRecord(owner)) {
+    return refuse(`The payload has no "${kind}" object`, ['payload', kind])
   }
   const problems: InputProblem[] = []
-  if (typeof entity.id !== 'string') {
-    problems.push({ message: 'The entity has no string "id" key', path: ['payload', 'entity', 'id'] })
+  if (typeof owner.id !== 'string') {
+    problems.push({ message: `The ${kind} has no string "id" key`, path: ['payload', kind, 'id'] })
   }
-  if (!Array.isArray(entity.components)) {
-    problems.push({ message: 'The entity has no "components" list', path: ['payload', 'entity', 'components'] })
+  if (!Array.isArray(owner.components)) {
+    problems.push({ message: `The ${kind} has no "components" list`, path: ['payload', kind, 'components'] })
   }
-  const count = part.entities.length
+  const owners: readonly ComponentOwner[] = part[list]
+  const count = owners.length
   const requested = index === undefined ? count : index
   const at = isPosition(requested, count) ? requested : undefined
   if (at === undefined) {
@@ -152,16 +185,16 @@ const addEntity = (part: Model, payload: unknown): Model => {
   if (at === undefined || problems.length > 0) {
     throw new InputRefusedError(problems)
   }
-  if (part.entities.some((existing) => existing.id === entity.id)) {
-    return refuse(`An entity has the ID "${String(entity.id)}"`, ['payload', 'entity', 'id'])
+  if (owners.some((existing) => existing.id === owner.id)) {
+    return refuse(`${article} has the ID "${String(owner.id)}"`, ['payload', kind, 'id'])
   }
-  const taken = new Set(part.entities.flatMap((existing) => existing.components.map((component) => component.id)))
-  const newComponents = entity.components as unknown[]
+  const taken = takenComponentIds(part)
+  const newComponents = owner.components as unknown[]
   const clash = newComponents.findIndex((component) => isRecord(component) && taken.has(component.id as string))
   if (clash >= 0) {
     return refuse(`A component has the ID "${String((newComponents[clash] as { id: unknown }).id)}"`, [
       'payload',
-      'entity',
+      kind,
       'components',
       clash,
       'id',
@@ -169,31 +202,77 @@ const addEntity = (part: Model, payload: unknown): Model => {
   }
   const checked = check({
     definitions: part.definitions,
-    entities: [...part.entities.slice(0, at), entity, ...part.entities.slice(at)],
+    entities: part.entities,
+    assets: part.assets,
+    [list]: [...owners.slice(0, at), owner, ...owners.slice(at)],
   })
   return deepFreeze({
     definitions: part.definitions,
-    entities: [...part.entities.slice(0, at), ...checked.entities.slice(at, at + 1), ...part.entities.slice(at)],
+    entities: part.entities,
+    assets: part.assets,
+    [list]: [...owners.slice(0, at), ...checked[list].slice(at, at + 1), ...owners.slice(at)],
   })
 }
+
+const addEntity = (part: Model, payload: unknown): Model => addOwner('entity', part, payload)
+
+const addAsset = (part: Model, payload: unknown): Model => addOwner('asset', part, payload)
 
 const removeEntity = (part: Model, payload: unknown): Model => {
   const id = requireString(requirePayload(payload), 'entity')
   if (!part.entities.some((entity) => entity.id === id)) {
     return refuse(`No entity has the ID "${id}"`, ['payload', 'entity'])
   }
-  const next = { definitions: part.definitions, entities: part.entities.filter((entity) => entity.id !== id) }
+  const next = {
+    definitions: part.definitions,
+    assets: part.assets,
+    entities: part.entities.filter((entity) => entity.id !== id),
+  }
   check(next)
   return deepFreeze(next)
 }
 
+const removeAsset = (part: Model, payload: unknown): Model => {
+  const id = requireString(requirePayload(payload), 'asset')
+  if (!part.assets.some((asset) => asset.id === id)) {
+    return refuse(`No asset has the ID "${id}"`, ['payload', 'asset'])
+  }
+  const next = {
+    definitions: part.definitions,
+    entities: part.entities,
+    assets: part.assets.filter((asset) => asset.id !== id),
+  }
+  check(next)
+  return deepFreeze(next)
+}
+
+type OwnerList = 'entities' | 'assets'
+
 interface Target {
   fields: Record<string, unknown>
-  /** The index of the entity of the component. */
+  /** The list that holds the owner of the component. */
+  list: OwnerList
+  /** The index of the owner of the component in that list. */
   index: number
-  entity: Entity
+  owner: ComponentOwner
   component: Component
   field: string
+}
+
+/** Finds a component by its ID in the entities, and then in the assets. */
+const findComponent = (
+  part: Model,
+  id: unknown,
+): { list: OwnerList; index: number; owner: ComponentOwner; component: Component } | undefined => {
+  for (const list of ['entities', 'assets'] as const) {
+    const index = part[list].findIndex((owner) => owner.components.some((component) => component.id === id))
+    const owner = index < 0 ? undefined : part[list][index]
+    const component = owner?.components.find((candidate) => candidate.id === id)
+    if (owner !== undefined && component !== undefined) {
+      return { list, index, owner, component }
+    }
+  }
+  return undefined
 }
 
 /** Checks the keys `component` and `field` of a payload, and that each names a thing of the part. */
@@ -215,12 +294,11 @@ const locate = (part: Model, payload: unknown, extraKeys: readonly string[]): Ta
   }
   const { component: componentId, field } = fields
 
-  const index = part.entities.findIndex((entity) => entity.components.some((component) => component.id === componentId))
-  const entity = index < 0 ? undefined : part.entities[index]
-  const component = entity?.components.find((candidate) => candidate.id === componentId)
-  if (entity === undefined || component === undefined) {
+  const found = findComponent(part, componentId)
+  if (found === undefined) {
     return refuse(`No component has the ID "${String(componentId)}"`, ['payload', 'component'])
   }
+  const { component } = found
   const type = part.definitions.find((definition) => definition.id === component.type)
   if (typeof field !== 'string' || type?.fields.some((definition) => definition.id === field) !== true) {
     return refuse(`The component type "${type?.label ?? component.type}" has no field with the ID "${String(field)}"`, [
@@ -228,25 +306,23 @@ const locate = (part: Model, payload: unknown, extraKeys: readonly string[]): Ta
       'field',
     ])
   }
-  return { fields, index, entity, component, field }
+  return { ...found, fields, field }
 }
 
+/** Gives the part with the owner at `index` of `list` replaced by `owner`. */
+const withOwner = (part: Model, list: OwnerList, index: number, owner: ComponentOwner): Model => ({
+  definitions: part.definitions,
+  entities: list === 'entities' ? part.entities.map((existing, i) => (i === index ? owner : existing)) : part.entities,
+  assets: list === 'assets' ? part.assets.map((existing, i) => (i === index ? owner : existing)) : part.assets,
+})
+
 /** Gives the part with the component of the target replaced by a checked component that has `fields`. */
-const withFields = (part: Model, { index, entity, component }: Target, fields: Record<Id, FieldValue>): Model => {
+const withFields = (part: Model, { list, index, owner, component }: Target, fields: Record<Id, FieldValue>): Model => {
   const swap = (replacement: Component): Component[] =>
-    entity.components.map((existing) => (existing.id === component.id ? replacement : existing))
-  const checked = check({
-    definitions: part.definitions,
-    entities: part.entities.map((existing, position) =>
-      position === index ? { ...entity, components: swap({ ...component, fields }) } : existing,
-    ),
-  })
-  const checkedComponent = checked.entities[index].components.find((candidate) => candidate.id === component.id)
-  const next: Entity = { ...entity, components: swap(checkedComponent ?? component) }
-  return deepFreeze({
-    definitions: part.definitions,
-    entities: part.entities.map((existing, position) => (position === index ? next : existing)),
-  })
+    owner.components.map((existing) => (existing.id === component.id ? replacement : existing))
+  const checked = check(withOwner(part, list, index, { ...owner, components: swap({ ...component, fields }) }))
+  const checkedComponent = checked[list][index].components.find((candidate) => candidate.id === component.id)
+  return deepFreeze(withOwner(part, list, index, { ...owner, components: swap(checkedComponent ?? component) }))
 }
 
 const setField = (part: Model, payload: unknown): Model => {
@@ -328,7 +404,27 @@ const setEntityEnabled = (part: Model, payload: unknown): Model => {
   }
   return deepFreeze({
     definitions: part.definitions,
+    assets: part.assets,
     entities: part.entities.map((existing, position) => (position === index ? { ...entity, enabled } : existing)),
+  })
+}
+
+const setAssetEnabled = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const id = requireString(fields, 'asset')
+  const enabled = requireEnabled(fields)
+  const index = part.assets.findIndex((asset) => asset.id === id)
+  const asset = index < 0 ? undefined : part.assets[index]
+  if (asset === undefined) {
+    return refuse(`No asset has the ID "${id}"`, ['payload', 'asset'])
+  }
+  if (asset.enabled === enabled) {
+    return part
+  }
+  return deepFreeze({
+    definitions: part.definitions,
+    entities: part.entities,
+    assets: part.assets.map((existing, position) => (position === index ? { ...asset, enabled } : existing)),
   })
 }
 
@@ -336,23 +432,19 @@ const setComponentEnabled = (part: Model, payload: unknown): Model => {
   const fields = requirePayload(payload)
   const id = requireString(fields, 'component')
   const enabled = requireEnabled(fields)
-  const index = part.entities.findIndex((entity) => entity.components.some((component) => component.id === id))
-  const entity = index < 0 ? undefined : part.entities[index]
-  const component = entity?.components.find((candidate) => candidate.id === id)
-  if (entity === undefined || component === undefined) {
+  const found = findComponent(part, id)
+  if (found === undefined) {
     return refuse(`No component has the ID "${id}"`, ['payload', 'component'])
   }
+  const { list, index, owner, component } = found
   if (component.enabled === enabled) {
     return part
   }
-  const next: Entity = {
-    ...entity,
-    components: entity.components.map((existing) => (existing === component ? { ...component, enabled } : existing)),
+  const next: ComponentOwner = {
+    ...owner,
+    components: owner.components.map((existing) => (existing === component ? { ...component, enabled } : existing)),
   }
-  return deepFreeze({
-    definitions: part.definitions,
-    entities: part.entities.map((existing, position) => (position === index ? next : existing)),
-  })
+  return deepFreeze(withOwner(part, list, index, next))
 }
 
 const OPERATIONS = [
@@ -365,6 +457,9 @@ const OPERATIONS = [
   'remove-reference',
   'set-entity-enabled',
   'set-component-enabled',
+  'add-asset',
+  'remove-asset',
+  'set-asset-enabled',
 ] as const
 
 const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unknown) => Model> = {
@@ -377,6 +472,9 @@ const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unkno
   'remove-reference': removeReference,
   'set-entity-enabled': setEntityEnabled,
   'set-component-enabled': setComponentEnabled,
+  'add-asset': addAsset,
+  'remove-asset': removeAsset,
+  'set-asset-enabled': setAssetEnabled,
 }
 
 /** Throws a `ModelError` when the first model is not correct. */
@@ -416,4 +514,10 @@ export const storeInputs = (id = 'store'): StoreInputs => ({
   removeReference: (payload) => ({ type: `${id}/remove-reference`, payload }),
   setEntityEnabled: (payload) => ({ type: `${id}/set-entity-enabled`, payload }),
   setComponentEnabled: (payload) => ({ type: `${id}/set-component-enabled`, payload }),
+  addAsset: (asset, index) => ({
+    type: `${id}/add-asset`,
+    payload: index === undefined ? { asset } : { asset, index },
+  }),
+  removeAsset: (asset) => ({ type: `${id}/remove-asset`, payload: { asset } }),
+  setAssetEnabled: (payload) => ({ type: `${id}/set-asset-enabled`, payload }),
 })

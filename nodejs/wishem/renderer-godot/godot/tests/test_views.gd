@@ -64,6 +64,18 @@ func test_props_gives_an_array_of_the_ids_for_a_reference_list() -> void:
 	assert_true(Views.props(map, definition, {"fld_cards": []})["cards"] is Array, "an Array")
 
 
+func test_props_gives_the_string_of_an_asset_field_and_of_a_bytes_field() -> void:
+	var definition := {"id": CT1, "label": "Picture", "fields": [
+		{"id": "fld_image", "label": "Image", "type": "asset", "requires": CT2},
+		{"id": "fld_data", "label": "Data", "type": "bytes", "accept": ["image/*"]},
+	]}
+	var map := {"image": "fld_image", "data": "fld_data"}
+	var hash := "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	var props := Views.props(map, definition, {"fld_image": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f", "fld_data": hash})
+	assert_equal(props, {"image": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f", "data": hash})
+	assert_true(props["image"] is String, "a String")
+
+
 func test_props_gives_no_prop_for_a_field_that_the_map_does_not_name() -> void:
 	var props := Views.props({"title": "fld_1"}, _definition(["Max health", "title"]), {"fld_0": "10", "fld_1": "x"})
 	assert_equal(props, {"title": "x"})

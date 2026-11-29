@@ -57,6 +57,8 @@ Result: `wishem-godot: image wishem-godot:4.7.2-833918f15432 is ready`. The 12 c
 
 ## 1. The sample construct and its command
 
+The text of this section describes the milestone as it was built. It names a color behavior. The product scripts `Count` and `Color` replace the native behaviors since #843.
+
 The sample construct is the construct of the sample product. It runs in a Node.js process of its own. It has the clock and a color behavior that sets a color at each tick. The renderers draw it.
 
 Terminal 1:
@@ -126,6 +128,8 @@ Start the construct of section 1 (terminal 1).
 Result: in less than 5 seconds, the status line says "Connected (link 1). Space: pause or run. Period: one step." The canvas of 640 by 360 pixels is blue.
 
 ## 4. The Godot application
+
+The text of this section describes the milestone as it was built. It shows `seq 0`. The product scripts replace the native behaviors since #843, and the first picture of the sample construct has `seq 1`.
 
 Do this section with the construct stopped. Terminal 4:
 
@@ -217,6 +221,8 @@ The keys of the PixiJS page send their inputs to the sample construct through th
 The PixiJS page has no key for a rewind. The sample construct refuses a rewind from a client of the link. See "What the milestone did not build".
 
 ## 9. A stop and a start of the construct
+
+The text of this section describes the milestone as it was built. It shows `seq 0`. The product scripts replace the native behaviors since #843, and the first picture of the sample construct has `seq 1`.
 
 1. Terminal 1: press Ctrl+C. Result: the command ends. `echo $?` gives `0`. In less than 5 seconds, the two pages keep their last color and say "The construct is not reachable. The page tries again." Terminals 2 and 3 each print `wishem: no construct at ws://127.0.0.1:4750/link; the page connects again` one time. Terminal 4 prints `wishem-godot: the hub is not reachable. Godot tries again.` one time and no new shot.
 2. Terminal 1: run the command of section 1 again. Result: in less than 10 seconds, the React page says "Connected (link 2).", the PixiJS page says "Connected (link 2). Space: pause or run. Period: one step.", and terminal 4 prints `connected (link 2)` and `shot ... seq 0 color #1d4ed8`. Each picture is blue again. Neither page reloaded. The writer put a marker in each page (`window.__marker`) before the stop, and read it after the start.

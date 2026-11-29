@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Runs the steps 1, 2, 5, 6, 7, 10, 11, and 12 of the test guide of the change 628 with the script as a child process.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -61,23 +61,24 @@ describe('the test guide: each product construct runs in a process of its own', 
   let model = ''
   let product = ''
   let views = ''
+  let scripts = ''
   const runs: Run[] = []
   const clients: Client[] = []
 
   const writeCode = (body: string, tail = '') => {
     writeFileSync(
-      join(folder, 'code.mjs'),
+      join(scripts, 'Count.ts'),
       [
-        "import { appendFileSync } from 'node:fs'",
-        "appendFileSync(new URL('./loaded.txt', import.meta.url), process.pid + '\\n')",
         "console.log('guide: loaded in ' + process.pid)",
-        `export const behaviors = [{ id: 'guide/count', componentType: '${COUNTER_TYPE}', update: (f) => { ${body} } }]`,
+        `export default { 'time/advance': ({ count }) => { ${body} } }`,
         tail,
       ].join('\n'),
     )
   }
-  const addTo = (amount: number) => `return { ...f, '${COUNT_FIELD}': f['${COUNT_FIELD}'] + ${String(amount)} }`
-  const loadedIds = () => readFileSync(join(folder, 'loaded.txt'), 'utf8').trim().split('\n').map(Number)
+  const addTo = (amount: number) => `return { count: count + ${String(amount)} }`
+  // The check child and each product construct child print their pid. The scripts have no file access.
+  const loadedIds = () =>
+    runs.flatMap((run) => [...run.output().matchAll(/guide: loaded in (\d+)/g)].map((match) => Number(match[1])))
 
   const start = (args: string[], env: Record<string, string> = {}): Run => {
     const child = spawn(
@@ -98,7 +99,7 @@ describe('the test guide: each product construct runs in a process of its own', 
   }
 
   const startWorkbench = async () => {
-    const run = start(['--product', product, '--product-code', './code.mjs'], { INIT_CWD: folder })
+    const run = start(['--product', product, '--product-scripts', './scripts'], { INIT_CWD: folder })
     await until(
       () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
       () => run.output(),
@@ -127,6 +128,12 @@ describe('the test guide: each product construct runs in a process of its own', 
     model = join(folder, 'model')
     product = join(folder, 'product')
     views = join(folder, 'views')
+    scripts = join(folder, 'scripts')
+    mkdirSync(scripts)
+    writeFileSync(
+      join(scripts, 'Count.script.json'),
+      JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } }),
+    )
     cpSync(workbenchModel, model, { recursive: true })
     cpSync(sampleModel, product, { recursive: true })
     writeCode(addTo(1))
@@ -136,7 +143,7 @@ describe('the test guide: each product construct runs in a process of its own', 
     clients.splice(0).forEach((client) => {
       client.close()
     })
-    const pids = new Set<number>()
+    const pids = new Set<number>(loadedIds())
     for (const run of runs.splice(0)) {
       if (run.child.exitCode === null && run.child.signalCode === null) {
         run.child.kill('SIGKILL')
@@ -145,12 +152,6 @@ describe('the test guide: each product construct runs in a process of its own', 
       for (const match of run.output().matchAll(/runs in the process (\d+)/g)) {
         pids.add(Number(match[1]))
       }
-    }
-    // The check child and each product construct child write their pid to loaded.txt.
-    try {
-      loadedIds().forEach((pid) => pids.add(pid))
-    } catch {
-      // no process loaded the code
     }
     for (const pid of pids) {
       if (!Number.isInteger(pid) || pid <= 1) {
@@ -172,6 +173,8 @@ describe('the test guide: each product construct runs in a process of its own', 
     expect(loadedIds()).toHaveLength(1)
     expect(loadedIds()).not.toContain(scriptPid)
     expect(alive(loadedIds()[0] ?? 0)).toBe(false)
+    expect(run.output()).toMatch(/wishem: check: guide: loaded in \d+\n(?:.*\n)*wishem: workbench at/)
+    expect(run.output()).toContain(`wishem: check: guide: loaded in ${String(loadedIds()[0])}\n`)
     const address = /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/.exec(run.output())?.[1] ?? ''
     const page = /wishem: workbench at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(run.output())?.[1] ?? ''
     const pageSocket = page.replace('http:', 'ws:')
@@ -310,21 +313,42 @@ describe('the test guide: each product construct runs in a process of its own', 
   })
 
   it('does the step 12: the checks at the start', { timeout: 60000 }, async () => {
-    writeCode('return f', 'for (;;) {}')
+    writeCode('return undefined', 'for (;;) {}')
     const started = Date.now()
-    const endless = start(['--product', product, '--product-code', './code.mjs'], { INIT_CWD: folder })
-    expect(await endless.exit).toBe(1)
+    const endless = start(['--product', product, '--product-scripts', './scripts'], { INIT_CWD: folder })
+    // The wait has its own limit, less than the timeout of the test.
+    let limit: NodeJS.Timeout | undefined
+    const ended = await Promise.race([
+      endless.exit,
+      new Promise<'limit'>((resolve) => {
+        limit = setTimeout(() => {
+          resolve('limit')
+        }, 21000)
+      }),
+    ])
+    clearTimeout(limit)
+    expect(ended).toBe(1)
     const elapsed = Date.now() - started
     expect(elapsed).toBeGreaterThan(4500)
-    expect(elapsed).toBeLessThan(7000)
+    expect(elapsed).toBeLessThanOrEqual(7000)
     expect(endless.output()).toContain(
-      'wishem: the product code ./code.mjs cannot be loaded: The check did not end in 5 seconds.',
+      `wishem: the product scripts ${scripts} cannot be loaded: The check did not end in 5 seconds.`,
     )
     expect(endless.output()).not.toContain('wishem: workbench at')
 
-    const missing = start(['--product', product, '--product-code', './missing.mjs'], { INIT_CWD: folder })
-    expect(await missing.exit).toBe(1)
-    expect(missing.output()).toMatch(/wishem: the product code \.\/missing\.mjs cannot be loaded: .*missing\.mjs/)
+    const missing = start(['--product', product, '--product-scripts', './missing'], { INIT_CWD: folder })
+    let missingLimit: NodeJS.Timeout | undefined
+    const missingEnded = await Promise.race([
+      missing.exit,
+      new Promise<'limit'>((resolve) => {
+        missingLimit = setTimeout(() => {
+          resolve('limit')
+        }, 15000)
+      }),
+    ])
+    clearTimeout(missingLimit)
+    expect(missingEnded).toBe(1)
+    expect(missing.output()).toContain(`wishem: the product scripts folder ${join(folder, 'missing')} does not exist`)
     expect(loadedIds()).toHaveLength(1)
     expect(alive(loadedIds()[0] ?? 0)).toBe(false)
   })

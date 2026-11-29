@@ -13,6 +13,7 @@ const ENTITY = 'e_5b0e2c4a-9d13-4f7e-8a26-3c1d4e5f6a7b'
 const COMPONENT = 'c_3b6d1f4a-7c28-4e90-8a15-6d2e9f0b4c37'
 
 const model: Model = {
+  assets: [],
   definitions: [
     { id: CLEAR_COLOR, label: 'Clear color', fields: [{ id: COLOR_FIELD, label: 'Color', type: 'string' }] },
   ],

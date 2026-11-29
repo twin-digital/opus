@@ -2,7 +2,7 @@
 
 `@thrashplay/wishem-three-renderers` holds the sample construct of Wishem and its command, and the React page that draws it. It is private.
 
-The sample construct (**Proposed** term) is the product construct of the sample product. It runs in a Node.js process of its own. It has the `time` subsystem, the update subsystem with the count behavior and the color behavior, and a clock with a step of 500 milliseconds. It reads the model folder of `sample-product` and writes no file. The renderers draw it through its link.
+The sample construct (**Proposed** term) is the product construct of the sample product. It runs in a Node.js process of its own. It has the `time` subsystem, the update subsystem with the scripts `Count` and `Color` of the sample product (`sample-product/scripts`, loaded with `loadScripts`), and a clock with a step of 500 milliseconds. It reads the model folder of `sample-product` and writes no file. The renderers draw it through its link.
 
 ## Start the sample construct
 

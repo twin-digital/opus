@@ -54,7 +54,7 @@ const GENERATED_SUFFIX = '.view.gen.ts'
 
 /** The TypeScript type of the value of a field. */
 const valueType = (type: FieldType): string =>
-  type === 'reference' ? 'string'
+  type === 'reference' || type === 'bytes' || type === 'asset' ? 'string'
   : type === 'reference-list' ? 'readonly string[]'
   : type
 
@@ -62,7 +62,7 @@ const valueType = (type: FieldType): string =>
 const propType = (type: FieldType): string =>
   type === 'reference' ? 'ReactNode'
   : type === 'reference-list' ? 'readonly ReactNode[] | undefined'
-  : `${type} | undefined`
+  : `${valueType(type)} | undefined`
 
 /** The text of a generated file. The prop map defaults to the map of the labels. No definition gives `Props` with only `wishem`, and `Values` with no member. */
 export const renderViewTypes = (

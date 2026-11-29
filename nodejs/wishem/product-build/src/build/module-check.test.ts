@@ -43,6 +43,12 @@ describe('findWorkbenchModule', () => {
     },
   )
 
+  it('passes the reaper of construct-manager', () => {
+    expect(
+      findWorkbenchModule([`${REPO}/construct-manager/src/reaper.ts`, `${REPO}/construct-manager/dist/reaper.js`]),
+    ).toBeUndefined()
+  })
+
   it('passes the product construct and the ids of construct-manager', () => {
     expect(
       findWorkbenchModule([

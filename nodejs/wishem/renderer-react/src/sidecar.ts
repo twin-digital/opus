@@ -1,7 +1,7 @@
-import type { Id } from '@thrashplay/wishem-core'
+import { isPropName, type Id, type PropMap } from '@thrashplay/wishem-core'
 
-/** The name of each prop, mapped to the ID of a field. */
-export type PropMap = Readonly<Record<string, Id>>
+export { isPropName }
+export type { PropMap }
 
 export interface Sidecar {
   kind: string
@@ -11,9 +11,6 @@ export interface Sidecar {
 }
 
 export const REACT_KIND = 'react'
-
-/** True for a name of the form `^[A-Za-z][A-Za-z0-9]*$`. */
-export const isPropName = (name: string): boolean => /^[A-Za-z][A-Za-z0-9]*$/.test(name)
 
 const isPropMap = (value: unknown): value is PropMap =>
   typeof value === 'object' &&

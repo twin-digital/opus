@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, sep } from 'node:path'
 
@@ -49,6 +49,8 @@ const resolveInside = (root: string, requestPath: string): string | undefined =>
 /** Makes a request handler that sends the files of `root` for `GET` and `HEAD`. Each other request gets status 404. */
 export const createStaticFiles = (root: string) => {
   const base = join(root)
+  const realBase = realpath(base).catch(() => base)
+  const isInside = async (real: string) => real.startsWith((await realBase) + sep)
   const respond = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       notFound(response)
@@ -56,8 +58,9 @@ export const createStaticFiles = (root: string) => {
     }
     const pathname = (request.url ?? '/').split(/[?#]/)[0] ?? '/'
     const file = resolveInside(base, pathname)
-    const info = file === undefined ? undefined : await stat(file).catch(() => undefined)
-    if (file === undefined || !info?.isFile()) {
+    const real = file === undefined ? undefined : await realpath(file).catch(() => undefined)
+    const info = real === undefined ? undefined : await stat(real).catch(() => undefined)
+    if (file === undefined || real === undefined || !(await isInside(real)) || !info?.isFile()) {
       notFound(response)
       return
     }
@@ -69,7 +72,7 @@ export const createStaticFiles = (root: string) => {
       response.end()
       return
     }
-    createReadStream(file)
+    createReadStream(real)
       .on('error', () => {
         response.destroy()
       })

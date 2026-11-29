@@ -8,7 +8,7 @@ Defines how a Node.js process stores a Wishem model as files in a model folder: 
 
 ### Requirement: Model folder layout
 
-A model folder SHALL hold a `definitions` folder and a `state.json` file. Each `.json` file in `definitions` SHALL hold one component type. `state.json` SHALL hold an object with the key `entities`, the list of the entities. A file in `definitions` that does not end in `.json` SHALL be ignored.
+A model folder SHALL hold a `definitions` folder and a `state.json` file. Each `.json` file in `definitions` SHALL hold one component type. `state.json` SHALL hold an object with the key `entities`, the list of the entities, and MAY hold the key `assets`, the list of the assets. A file in `definitions` that does not end in `.json` SHALL be ignored.
 
 #### Scenario: A model with one component type and one entity
 
@@ -34,6 +34,11 @@ A model folder SHALL hold a `definitions` folder and a `state.json` file. Each `
 
 - **WHEN** the path of the model folder does not exist
 - **THEN** the folder gives no model, and the problem names the path
+
+#### Scenario: A state file with assets
+
+- **WHEN** `state.json` holds the keys `entities` and `assets`
+- **THEN** the model data has the entities of `state.json` in `entities` and the assets of `state.json` in `assets`
 
 ### Requirement: The name of a definition file has no meaning
 
@@ -76,6 +81,11 @@ When the model data from a folder is not correct, each problem that comes from o
 
 - **WHEN** the definition files `definitions/a.json` and `definitions/b.json` of the model folder have the label `AppBar` and different IDs
 - **THEN** the terminal shows the line `wishem: warning in definitions/b.json: ` and the text of the warning, and the model is correct
+
+#### Scenario: A problem of an asset
+
+- **WHEN** an asset in `state.json` has a `bytes` field with a value that is not a content hash
+- **THEN** the problem names `state.json`
 
 ### Requirement: The store follows the model files
 
@@ -318,3 +328,51 @@ Each problem and each warning of a file of the product folder SHALL name the abs
 
 - **WHEN** the construct runs, and a person adds the file `definitions/b.json` to the product folder `/tmp/a4-product` with the label of the component type in `definitions/a.json` and a different ID
 - **THEN** the terminal shows a line that starts with `wishem: warning in /tmp/a4-product/definitions/b.json: `, and no line that starts with `wishem: product: warning`
+
+### Requirement: state.json holds the assets
+
+`state.json` MAY hold the key `assets`, the list of the assets of the model. A `state.json` with no `assets` SHALL give a model with no asset. The storage subsystem SHALL compare the assets with the assets that were last read from or written to `state.json`, in the same way as the entities. A hand edit of the assets SHALL go to the store as one `replace-model` input.
+
+#### Scenario: A model folder with an asset
+
+- **WHEN** `state.json` holds one entity and one asset, and the definition files declare the component types of the two
+- **THEN** the part `store` holds the entity and the asset
+
+#### Scenario: A hand edit of a hash
+
+- **WHEN** the construct runs, and a person changes the hash of an asset in `state.json` and saves the file
+- **THEN** the record of the hub holds one `store/replace-model` input with the source `files`, and the part `store` holds the new hash
+
+#### Scenario: A hand edit that removes an asset that an entity uses
+
+- **WHEN** the construct runs, and a person removes from `state.json` an asset that an `asset` field of an entity names
+- **THEN** the terminal shows a problem that names `state.json` and the ID of the asset, the part `store` does not change, and the record of the hub holds no new input
+
+### Requirement: A change of the assets is written to state.json
+
+The rules for a write of the entities SHALL also apply to the assets: when the assets of the store differ from the assets that were last read from or written to `state.json`, and the store has the definitions of the disk, the storage subsystem SHALL write `state.json`. The file SHALL hold the key `entities`, and then the key `assets` when the store has one asset or more.
+
+#### Scenario: An input adds an asset
+
+- **WHEN** the store holds no asset, and an input subsystem sends `store/add-asset`
+- **THEN** `state.json` holds the key `entities` and then the key `assets` with the new asset, and a new read of the model folder gives the same model as the part `store`
+
+#### Scenario: An input removes the last asset
+
+- **WHEN** the store holds one asset that no field names, and an input subsystem sends `store/remove-asset` for it
+- **THEN** `state.json` holds only the key `entities`
+
+#### Scenario: A rewind restores a hash
+
+- **WHEN** an input sets the hash of an asset from `H1` to `H2`, and then an input subsystem sends `hub/rewind` with the sequence number before that input
+- **THEN** `state.json` holds `H1` after the write ends
+
+#### Scenario: A model folder with no asset
+
+- **WHEN** the construct runs for the base workbench, and an input sets a title
+- **THEN** `state.json` holds no key `assets`
+
+#### Scenario: A change of a definition and an asset
+
+- **WHEN** the `definitions` folder is read-only, an input changes a label of a component type, and then an input adds an asset
+- **THEN** the storage subsystem does not write `state.json`

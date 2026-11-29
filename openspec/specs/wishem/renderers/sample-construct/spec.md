@@ -27,7 +27,7 @@ The sample construct SHALL be a product construct of the sample product, in a No
 
 ### Requirement: The sample construct starts from the model folder of the sample product
 
-The process SHALL read the model folder of the sample product at each start, and the store SHALL start from that model at tick 0. The store SHALL run the behaviors of the sample product. The process SHALL write no file.
+The process SHALL read the model folder of the sample product at each start, and the store SHALL start from that model at tick 0. The store SHALL run the scripts of the folder `scripts/` of the sample product. The process SHALL write no file.
 
 #### Scenario: The first state
 
@@ -146,12 +146,12 @@ For no value of the field `color`, and for a value that is not a color, the `Cle
 
 ### Requirement: One table of color cases
 
-The package `@thrashplay/wishem-sample-product` SHALL export a table of color cases and the fallback color from its subpath `color-cases`. Each case SHALL hold a name, a value or no value, and the color in lower case that a view draws for it. The table SHALL hold each value of the scenarios of "A color of the sample construct is #rrggbb", no value, and each color of the color behavior. The tests of each of the three `ClearColor` views SHALL check each case.
+The package `@thrashplay/wishem-sample-product` SHALL export a table of color cases and the fallback color from its subpath `color-cases`. Each case SHALL hold a name, a value or no value, and the color in lower case that a view draws for it. The table SHALL hold each value of the scenarios of "A color of the sample construct is #rrggbb", no value, and each color of the script `Color`. The tests of each of the three `ClearColor` views SHALL check each case.
 
 #### Scenario: The colors of the color behavior
 
 - **WHEN** a test reads the table
-- **THEN** each color of the color behavior is a case that gives the same color
+- **THEN** each color of the script `Color` is a case that gives the same color
 
 #### Scenario: A renderer that does not follow the rule
 

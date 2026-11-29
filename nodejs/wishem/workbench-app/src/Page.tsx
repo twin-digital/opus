@@ -1,9 +1,11 @@
+import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type PortReader, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { ZeroState } from './components/ZeroState.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
 import { RunTool } from './tools/RunTool.js'
 import { usePart } from './tools/use-part.js'
+import { useStageLink, type StageState } from './tools/use-stage-link.js'
 import { useWideLayout } from './use-wide-layout.js'
 
 export interface PageProps {
@@ -19,32 +21,35 @@ export interface PageProps {
 interface BelowProps {
   port: PortReader
   input: InputPort | undefined
+  stage: StageState
 }
 
 /** The product panel when the port reads a part `product`, and the zero state when it does not. */
-const Below = ({ port, input }: BelowProps) =>
+const Below = ({ port, input, stage }: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
-  : <ProductTool port={port} input={input} />
+  : <ProductTool port={port} input={input} stage={stage} />
 
-interface ContentProps extends BelowProps {
+interface ContentProps extends Omit<BelowProps, 'stage'> {
   productViews: ProductViews | undefined
 }
 
 /** The product panel, with the run area beside it when the port reads a part `constructs`. */
 const Content = ({ port, input, productViews }: ContentProps) => {
-  const hasRun = usePart(port, 'constructs') !== undefined
+  const constructs = usePart(port, 'constructs') as ConstructList | undefined
+  const hasRun = constructs !== undefined
+  const stage = useStageLink('play', constructs?.constructs.play)
   const wide = useWideLayout()
   if (!hasRun) {
     return (
       <main className='min-h-0 flex-1 overflow-y-auto'>
-        <Below port={port} input={input} />
+        <Below port={port} input={input} stage={stage} />
       </main>
     )
   }
   const panel = (
     <div key='panel' className='min-w-0 flex-1 min-[1200px]:overflow-y-auto'>
-      <Below port={port} input={input} />
+      <Below port={port} input={input} stage={stage} />
     </div>
   )
   const run = (
@@ -53,7 +58,7 @@ const Content = ({ port, input, productViews }: ContentProps) => {
       aria-label='Run'
       className='shrink-0 border-b border-line p-4 min-[1200px]:w-[672px] min-[1200px]:overflow-y-auto min-[1200px]:border-b-0 min-[1200px]:border-l'
     >
-      <RunTool port={port} input={input} productViews={productViews} />
+      <RunTool port={port} input={input} productViews={productViews} stage={stage} />
     </aside>
   )
   return (

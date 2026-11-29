@@ -45,6 +45,7 @@ const withView = views(
 
 /** Each entity has a `List` component that names the entity given for it, or no field. */
 const model = (refs: Record<string, string | undefined>): Model => ({
+  assets: [],
   definitions: [
     { id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'reference' }] },
     { id: CT_PLAIN, label: 'Plain', fields: [{ id: FLD_PLAIN_NEXT, label: 'next', type: 'reference' }] },
@@ -146,6 +147,7 @@ describe('findHolds', () => {
 
   it('holds no entity for a field that is not a reference and has the ID of an entity', () => {
     const text: Model = {
+      assets: [],
       definitions: [{ id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'string' }] }],
       entities: [
         { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
@@ -155,6 +157,46 @@ describe('findHolds', () => {
     expect([...findHolds(withView, text).held]).toEqual([])
   })
 
+  it('holds no entity for an asset field that has the ID of an entity', () => {
+    const asset: Model = {
+      assets: [],
+      definitions: [{ id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'asset' }] }],
+      entities: [
+        { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
+        { id: B, enabled: true, components: [comp(B, CT_LIST)] },
+      ],
+    }
+    const { held, cycles } = findHolds(withView, asset)
+    expect([...held]).toEqual([])
+    expect(cycles).toEqual([])
+  })
+
+  it('holds no entity for a bytes field', () => {
+    const bytes: Model = {
+      assets: [],
+      definitions: [{ id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'bytes' }] }],
+      entities: [{ id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] }],
+    }
+    expect([...findHolds(withView, bytes).held]).toEqual([])
+  })
+
+  it('holds no entity for a reference of a component of an asset', () => {
+    const base = model({ [A]: undefined, [B]: undefined })
+    const withAsset: Model = {
+      ...base,
+      assets: [
+        {
+          id: 'a_11111111-1111-4111-8111-111111111111',
+          enabled: true,
+          components: [comp('x', CT_LIST, { [FLD_FIRST]: B })],
+        },
+      ],
+    }
+    const { held, cycles } = findHolds(withView, withAsset)
+    expect([...held]).toEqual([])
+    expect(cycles).toEqual([])
+  })
+
   it('gives one cycle when two paths reach the same cycle', () => {
     const FLD_SECOND = 'fld_aaaaaaaa-0000-4000-8000-000000000013'
     const D = 'e_aaaaaaaa-0000-4000-8000-000000000024'
@@ -162,6 +204,7 @@ describe('findHolds', () => {
       comp(holder, CT_LIST, { [FLD_FIRST]: first, ...(second === undefined ? {} : { [FLD_SECOND]: second }) }),
     ]
     const diamond: Model = {
+      assets: [],
       definitions: [
         {
           id: CT_LIST,
@@ -206,6 +249,7 @@ describe('findHolds', () => {
   describe('a reference-list field', () => {
     const FLD_CARDS = 'fld_aaaaaaaa-0000-4000-8000-000000000031'
     const deck = (cards: string[] | undefined, componentType = CT_LIST): Model => ({
+      assets: [],
       definitions: [
         { id: componentType, label: 'Deck', fields: [{ id: FLD_CARDS, label: 'cards', type: 'reference-list' }] },
       ],

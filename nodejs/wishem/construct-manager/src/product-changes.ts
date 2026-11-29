@@ -1,71 +1,95 @@
 import { isEqual, storeInputs } from '@thrashplay/wishem-core'
-import type { Component, Entity, Model } from '@thrashplay/wishem-core'
+import type { Component, ComponentOwner, Model } from '@thrashplay/wishem-core'
 import type { Input } from '@thrashplay/wishem-hub'
 
 /** True when the components have the same IDs and types, in the same order. */
-const sameComponents = (a: Entity, b: Entity): boolean =>
+const sameComponents = (a: ComponentOwner, b: ComponentOwner): boolean =>
   a.components.length === b.components.length &&
   a.components.every((component, index) => {
     const other = b.components[index]
     return component.id === other.id && component.type === other.type
   })
 
-/** True when the entities that both models hold are in the same order and have the same components. */
-const commonEntitiesMatch = (before: Model, after: Model): boolean => {
-  const beforeIds = new Set(before.entities.map((entity) => entity.id))
-  const afterIds = new Set(after.entities.map((entity) => entity.id))
-  const kept = before.entities.filter((entity) => afterIds.has(entity.id))
-  const next = after.entities.filter((entity) => beforeIds.has(entity.id))
-  return kept.every((entity, index) => {
-    const other = next[index] as Entity | undefined
-    return entity.id === other?.id && sameComponents(entity, other)
+/** True when the owners that both lists hold are in the same order and have the same components. */
+const commonOwnersMatch = (before: readonly ComponentOwner[], after: readonly ComponentOwner[]): boolean => {
+  const beforeIds = new Set(before.map((owner) => owner.id))
+  const afterIds = new Set(after.map((owner) => owner.id))
+  const kept = before.filter((owner) => afterIds.has(owner.id))
+  const next = after.filter((owner) => beforeIds.has(owner.id))
+  return kept.every((owner, index) => {
+    const other = next[index] as ComponentOwner | undefined
+    return owner.id === other?.id && sameComponents(owner, other)
   })
 }
 
-/** True when an added entity holds the ID of a component of a removed entity. */
+/** The owners of the list that the other list does not hold. */
+const ownersNotIn = (list: readonly ComponentOwner[], other: readonly ComponentOwner[]): ComponentOwner[] => {
+  const ids = new Set(other.map((owner) => owner.id))
+  return list.filter((owner) => !ids.has(owner.id))
+}
+
+/** True when an added entity or asset holds the ID of a component of a removed entity or asset. */
 const reusesRemovedComponentId = (before: Model, after: Model): boolean => {
-  const beforeIds = new Set(before.entities.map((entity) => entity.id))
-  const afterIds = new Set(after.entities.map((entity) => entity.id))
   const removed = new Set(
-    before.entities
-      .filter((entity) => !afterIds.has(entity.id))
-      .flatMap((entity) => entity.components.map((c) => c.id)),
+    [...ownersNotIn(before.entities, after.entities), ...ownersNotIn(before.assets, after.assets)].flatMap((owner) =>
+      owner.components.map((c) => c.id),
+    ),
   )
-  return after.entities
-    .filter((entity) => !beforeIds.has(entity.id))
-    .some((entity) => entity.components.some((component) => removed.has(component.id)))
+  return [...ownersNotIn(after.entities, before.entities), ...ownersNotIn(after.assets, before.assets)].some((owner) =>
+    owner.components.some((component) => removed.has(component.id)),
+  )
 }
 
 /** True when the part inputs cannot make the change. */
 const needsReplace = (before: Model, after: Model): boolean =>
-  !isEqual({ definitions: before.definitions, entities: [] }, { definitions: after.definitions, entities: [] }) ||
-  !commonEntitiesMatch(before, after) ||
+  !isEqual(
+    { definitions: before.definitions, entities: [], assets: [] },
+    { definitions: after.definitions, entities: [], assets: [] },
+  ) ||
+  !commonOwnersMatch(before.entities, after.entities) ||
+  !commonOwnersMatch(before.assets, after.assets) ||
   reusesRemovedComponentId(before, after)
 
-/** The IDs of the entities that a value names, by the type of its field. */
-const namedBy = (model: Model, componentType: string, field: string, value: unknown): string[] => {
+type Kind = 'entity' | 'asset'
+
+interface Named {
+  kind: Kind
+  id: string
+}
+
+/** The entities and assets that a value names, by the type of its field. */
+const namedBy = (model: Model, componentType: string, field: string, value: unknown): Named[] => {
   const type = model.definitions
     .find((definition) => definition.id === componentType)
     ?.fields.find((candidate) => candidate.id === field)?.type
   if (type === 'reference' && typeof value === 'string') {
-    return [value]
+    return [{ kind: 'entity', id: value }]
+  }
+  if (type === 'asset' && typeof value === 'string') {
+    return [{ kind: 'asset', id: value }]
   }
   if (type === 'reference-list' && Array.isArray(value)) {
-    return value.filter((item): item is string => typeof item === 'string')
+    return value.filter((item): item is string => typeof item === 'string').map((id) => ({ kind: 'entity', id }))
   }
   return []
 }
 
 /**
  * The inputs that change a product construct from the model `before` to the model `after`.
- * When the definitions, the order of the common entities, and their component IDs and types are equal, and no
- * added entity holds the component ID of a removed entity, the inputs are
- * in four phases: one `<storeId>/add-entity` for each added entity (with an `index` unless it goes last), then
- * the `<storeId>/set-field` and `<storeId>/clear-field` inputs of the values, then one
- * `<storeId>/set-entity-enabled` or `<storeId>/set-component-enabled` for each changed flag, then
- * `<storeId>/clear-field` for the references between removed entities and one `<storeId>/remove-entity` for each
- * removed entity.
- * A reference or a list that names an entity that a later input adds waits for a `set-field`.
+ * When the definitions are equal, the entities and the assets that both models hold are in the same order and have
+ * the same component IDs and types in the same order, and no added entity or asset holds the component ID of a
+ * removed one, the inputs are in this order:
+ *
+ * 1. `<storeId>/add-asset` for each added asset, then `<storeId>/add-entity` for each added entity (each with an
+ *    `index` unless it goes last)
+ * 2. `<storeId>/set-field` and `<storeId>/clear-field` for the changed values of the entities, then of the assets
+ * 3. `<storeId>/set-field` for the values that waited in step 1
+ * 4. `<storeId>/set-entity-enabled`, `<storeId>/set-asset-enabled`, and `<storeId>/set-component-enabled` for the
+ *    changed flags
+ * 5. `<storeId>/clear-field` for each value of a removed owner that names a different removed owner that goes later
+ * 6. `<storeId>/remove-entity` for each removed entity, then `<storeId>/remove-asset` for each removed asset
+ *
+ * A value that names an entity or an asset that a later input adds waits for a `set-field`.
  * Else one `<storeId>/replace-model`. An empty list when the models are equal. Default `storeId`: `store`.
  */
 export const productChanges = (before: Model, after: Model, storeId = 'store'): Input[] => {
@@ -76,90 +100,133 @@ export const productChanges = (before: Model, after: Model, storeId = 'store'): 
   if (needsReplace(before, after)) {
     return [inputs.replaceModel(after)]
   }
-  const beforeById = new Map(before.entities.map((entity) => [entity.id, entity]))
-  const afterIds = new Set(after.entities.map((entity) => entity.id))
-  const stored = before.entities.map((entity) => entity.id)
+  const stored: Record<Kind, string[]> = {
+    entity: before.entities.map((entity) => entity.id),
+    asset: before.assets.map((asset) => asset.id),
+  }
   const later: Input[] = []
 
-  const additions: Input[] = []
-  for (const [at, entity] of after.entities.entries()) {
-    if (beforeById.has(entity.id)) {
-      continue
-    }
-    const previous = after.entities[at - 1] as Entity | undefined
-    const position = previous ? stored.indexOf(previous.id) + 1 : 0
-    const end = position === stored.length
-    stored.splice(position, 0, entity.id)
-    const components: Entity['components'] = entity.components.map((component) => {
-      const kept: Component['fields'] = {}
-      for (const [field, value] of Object.entries(component.fields)) {
-        if (namedBy(after, component.type, field, value).every((id) => stored.includes(id))) {
-          kept[field] = value
-        } else {
-          later.push(inputs.setField({ component: component.id, field, value }))
-        }
+  /** One add input for each added owner of the list, in the order of `after`. */
+  const additions = (
+    kind: Kind,
+    previous: readonly ComponentOwner[],
+    list: readonly ComponentOwner[],
+    add: (owner: ComponentOwner, index?: number) => Input,
+  ): Input[] => {
+    const known = new Set(previous.map((owner) => owner.id))
+    return list.flatMap((owner, at) => {
+      if (known.has(owner.id)) {
+        return []
       }
-      return { ...component, fields: kept }
+      const prior = list[at - 1] as ComponentOwner | undefined
+      const position = prior ? stored[kind].indexOf(prior.id) + 1 : 0
+      const end = position === stored[kind].length
+      stored[kind].splice(position, 0, owner.id)
+      const components: ComponentOwner['components'] = owner.components.map((component) => {
+        const kept: Component['fields'] = {}
+        for (const [field, value] of Object.entries(component.fields)) {
+          if (namedBy(after, component.type, field, value).every((named) => stored[named.kind].includes(named.id))) {
+            kept[field] = value
+          } else {
+            later.push(inputs.setField({ component: component.id, field, value }))
+          }
+        }
+        return { ...component, fields: kept }
+      })
+      return [add({ id: owner.id, enabled: owner.enabled, components }, end ? undefined : position)]
     })
-    additions.push(inputs.addEntity({ id: entity.id, enabled: entity.enabled, components }, end ? undefined : position))
   }
 
-  const values = after.entities.flatMap((entity) => {
-    const old = beforeById.get(entity.id)
-    if (!old) {
-      return []
-    }
-    return entity.components.flatMap((component, index) => {
-      const { fields } = component
-      const oldFields = old.components[index].fields
-      return [
-        ...Object.entries(fields).flatMap(([field, value]) =>
-          Object.hasOwn(oldFields, field) && isEqual(oldFields[field], value) ?
-            []
-          : [inputs.setField({ component: component.id, field, value })],
-        ),
-        ...Object.keys(oldFields)
-          .filter((field) => !Object.hasOwn(fields, field))
-          .map((field) => inputs.clearField({ component: component.id, field })),
-      ]
-    })
-  })
-
-  const flags = after.entities.flatMap((entity) => {
-    const old = beforeById.get(entity.id)
-    if (!old) {
-      return []
-    }
-    return [
-      ...(entity.enabled === old.enabled ?
-        []
-      : [inputs.setEntityEnabled({ entity: entity.id, enabled: entity.enabled })]),
-      ...entity.components.flatMap((component, index) =>
-        component.enabled === old.components[index].enabled ?
-          []
-        : [inputs.setComponentEnabled({ component: component.id, enabled: component.enabled })],
-      ),
-    ]
-  })
-
-  const removed = before.entities.filter((entity) => !afterIds.has(entity.id))
-  const removedIds = new Set(removed.map((entity) => entity.id))
-  const clears = removed.flatMap((entity) =>
-    entity.components.flatMap((component) =>
-      Object.entries(component.fields)
-        .filter(([field, value]) =>
-          namedBy(before, component.type, field, value).some((id) => id !== entity.id && removedIds.has(id)),
-        )
-        .map(([field]) => inputs.clearField({ component: component.id, field })),
-    ),
+  const assetAdditions = additions('asset', before.assets, after.assets, (asset, index) =>
+    inputs.addAsset(asset, index),
+  )
+  const entityAdditions = additions('entity', before.entities, after.entities, (entity, index) =>
+    inputs.addEntity(entity, index),
   )
 
+  /** The inputs of the changed values of the owners that both lists hold. */
+  const valuesOf = (previous: readonly ComponentOwner[], list: readonly ComponentOwner[]): Input[] => {
+    const byId = new Map(previous.map((owner) => [owner.id, owner]))
+    return list.flatMap((owner) => {
+      const old = byId.get(owner.id)
+      if (!old) {
+        return []
+      }
+      return owner.components.flatMap((component, index) => {
+        const { fields } = component
+        const oldFields = old.components[index].fields
+        return [
+          ...Object.entries(fields).flatMap(([field, value]) =>
+            Object.hasOwn(oldFields, field) && isEqual(oldFields[field], value) ?
+              []
+            : [inputs.setField({ component: component.id, field, value })],
+          ),
+          ...Object.keys(oldFields)
+            .filter((field) => !Object.hasOwn(fields, field))
+            .map((field) => inputs.clearField({ component: component.id, field })),
+        ]
+      })
+    })
+  }
+
+  /** The inputs of the changed flags of the owners that both lists hold. */
+  const flagsOf = (
+    previous: readonly ComponentOwner[],
+    list: readonly ComponentOwner[],
+    setEnabled: (id: string, enabled: boolean) => Input,
+  ): Input[] => {
+    const byId = new Map(previous.map((owner) => [owner.id, owner]))
+    return list.flatMap((owner) => {
+      const old = byId.get(owner.id)
+      if (!old) {
+        return []
+      }
+      return [
+        ...(owner.enabled === old.enabled ? [] : [setEnabled(owner.id, owner.enabled)]),
+        ...owner.components.flatMap((component, index) =>
+          component.enabled === old.components[index].enabled ?
+            []
+          : [inputs.setComponentEnabled({ component: component.id, enabled: component.enabled })],
+        ),
+      ]
+    })
+  }
+
+  const removedEntities = ownersNotIn(before.entities, after.entities)
+  const removedAssets = ownersNotIn(before.assets, after.assets)
+  const removedIds: Record<Kind, Set<string>> = {
+    entity: new Set(removedEntities.map((entity) => entity.id)),
+    asset: new Set(removedAssets.map((asset) => asset.id)),
+  }
+
+  /** The clears of the values of removed owners that name a different removed owner of one of the kinds `names`. */
+  const clearsOf = (kind: Kind, removed: readonly ComponentOwner[], names: readonly Kind[]): Input[] =>
+    removed.flatMap((owner) =>
+      owner.components.flatMap((component) =>
+        Object.entries(component.fields)
+          .filter(([field, value]) =>
+            namedBy(before, component.type, field, value).some(
+              (named) =>
+                names.includes(named.kind) &&
+                removedIds[named.kind].has(named.id) &&
+                !(named.kind === kind && named.id === owner.id),
+            ),
+          )
+          .map(([field]) => inputs.clearField({ component: component.id, field })),
+      ),
+    )
+
   return [
-    ...additions,
-    ...values,
+    ...assetAdditions,
+    ...entityAdditions,
+    ...valuesOf(before.entities, after.entities),
+    ...valuesOf(before.assets, after.assets),
     ...later,
-    ...flags,
-    ...clears,
-    ...removed.map((entity) => inputs.removeEntity(entity.id)),
+    ...flagsOf(before.entities, after.entities, (entity, enabled) => inputs.setEntityEnabled({ entity, enabled })),
+    ...flagsOf(before.assets, after.assets, (asset, enabled) => inputs.setAssetEnabled({ asset, enabled })),
+    ...clearsOf('entity', removedEntities, ['entity']),
+    ...clearsOf('asset', removedAssets, ['entity', 'asset']),
+    ...removedEntities.map((entity) => inputs.removeEntity(entity.id)),
+    ...removedAssets.map((asset) => inputs.removeAsset(asset.id)),
   ]
 }

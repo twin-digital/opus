@@ -149,9 +149,13 @@ describe('RunBar', () => {
   })
 
   it('shows the alert line below the toolbar in danger-text', () => {
-    draw({ alert: 'Two behaviors have the ID sample-product/count.' })
+    draw({
+      alert: 'The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+    })
     const alert = container.querySelector('[role="alert"]')
-    expect(alert?.textContent).toBe('Two behaviors have the ID sample-product/count.')
+    expect(alert?.textContent).toBe(
+      'The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+    )
     expect(alert?.classList.contains('text-danger-text')).toBe(true)
     expect(toolbar().contains(alert)).toBe(false)
   })

@@ -30,6 +30,11 @@ packages:
     # generated exports would offer its internals to a consumer that does not exist.
     rules:
       package-manifest: false
+  '@thrashplay/wishem-browser-server':
+    # A Node.js library: Vite is a dependency (the page server), so there is no static Vite application
+    # to build, serve or preview.
+    rules:
+      vite: false
   '@thrashplay/wishem-pixi-page':
     # Nothing imports a browser application: what it publishes is a built asset tree, so the
     # generated exports would offer its internals to a consumer that does not exist.

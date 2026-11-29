@@ -72,11 +72,12 @@ export const readModelFolder = async (folder: string): Promise<ModelFolderResult
     return failure(...problems)
   }
 
-  const entities = (state.value as { entities?: unknown } | null)?.entities
+  const { entities, assets } = (state.value ?? {}) as { entities?: unknown; assets?: unknown }
   return {
     data: {
       definitions: definitions.map((parsed) => (parsed.ok ? parsed.value : undefined)),
       entities,
+      ...(assets === undefined ? {} : { assets }),
     },
     problems: [],
     definitionFiles,
@@ -90,7 +91,7 @@ export const withSource = (problems: Problem[], result: Pick<ModelFolderResult, 
     if (problem.source !== undefined) {
       return problem
     }
-    if (section === 'entities') {
+    if (section === 'entities' || section === 'assets') {
       return { ...problem, source: STATE_FILE }
     }
     if (section === 'definitions' && typeof index === 'number') {

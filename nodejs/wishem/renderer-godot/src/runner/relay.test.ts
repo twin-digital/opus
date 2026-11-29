@@ -120,7 +120,7 @@ describe('startRelay', () => {
     const channel = await webSocketChannel(socket)
     const remote = await openLink(channel, [{ id: 'controls', kind: 'input' }])
     const result = await remote.ports.controls.submit({ type: 'time/advance', payload: { ms: 500 } })
-    expect(result).toMatchObject({ ok: true, seq: 1 })
+    expect(result).toMatchObject({ ok: true, seq: 2 })
   })
 
   it('carries equal bytes in each direction', async () => {

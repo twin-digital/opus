@@ -88,6 +88,17 @@ describe('startSampleConstruct', () => {
     expect(countOf(viewer.read())).toBe(0)
   })
 
+  it('runs the scripts of the sample product: update/start is the first input, one tick gives the second color and count 1', async () => {
+    const construct = await start({ paused: true })
+    const { viewer, keys } = await open(construct)
+
+    expect((viewer.read().update as { begun: boolean }).begun).toBe(true)
+    await keys.submit(timeInputs.advance(SAMPLE_STEP_MS))
+
+    expect(colorOf(viewer.read())).toBe('#b91c1c')
+    expect(countOf(viewer.read())).toBe(1)
+  })
+
   it('applies one time/advance from a client: the second color and count 1', async () => {
     const construct = await start({ paused: true })
     const { viewer, keys } = await open(construct)

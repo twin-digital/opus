@@ -248,6 +248,47 @@ test.describe('components section', () => {
       await expect(alert).toHaveText('The change is not saved. The workbench does not run. Start it, and try again.')
     })
 
+    test(`${id}: the specimens of the script fault show the badge, the callout, and the line`, async ({ page }) => {
+      const badge = specimen(page, id, 'Entity list, script fault').getByRole('button', { name: /Script error/ })
+      await expect(badge).toHaveCount(1)
+      const inspector = specimen(page, id, 'Inspector, script fault')
+      await expect(inspector.getByText('Script error', { exact: true })).toHaveCount(1)
+      await expect(inspector.getByRole('group').filter({ hasText: /^Color/ })).toContainText(
+        'The script Color failed at the event time/advance: boom',
+      )
+      await expect(inspector.getByRole('group').filter({ hasText: /^Counter/ })).not.toContainText('Script error')
+      const bar = specimen(page, id, 'Run bar, script fault')
+      await expect(bar.getByRole('alert')).toHaveText(
+        'The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+      )
+      await expect(bar.getByRole('button', { name: 'Step', exact: true })).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    test(`${id}: at 390 pixels the callout and the line of the fault wrap and the page needs no horizontal scroll`, async ({
+      page,
+    }) => {
+      for (const testId of ['inspector-fault-narrow', 'run-bar-fault-narrow']) {
+        const sizes = await specimen(
+          page,
+          id,
+          testId === 'inspector-fault-narrow' ? 'Inspector, script fault, narrow' : 'Run bar, script fault, narrow',
+        )
+          .getByTestId(testId)
+          .evaluate((e) => {
+            const limit = e.getBoundingClientRect().right + 0.5
+            return {
+              scrolls: e.scrollWidth > e.clientWidth,
+              wider: Array.from(e.querySelectorAll('*')).filter((child) => child.getBoundingClientRect().right > limit)
+                .length,
+            }
+          })
+        expect(sizes).toEqual({ scrolls: false, wider: 0 })
+      }
+      const callout = specimen(page, id, 'Inspector, script fault, narrow').locator('[data-slot="title"]').locator('..')
+      const lineHeight = await callout.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+      expect((await callout.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 3)
+    })
+
     test(`${id}: a long title is cut with an ellipsis`, async ({ page }) => {
       const heading = specimen(page, id, 'App bar, long title').locator('h1')
       const cut = await heading.evaluate((e) => ({

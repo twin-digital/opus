@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { enabledComponents } from './enabled.js'
-import type { Component, Entity } from './model.js'
+import { assetComponent, enabledComponents } from './enabled.js'
+import type { Asset, Component, Entity, Model } from './model.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const CT2 = 'ct_7d1e2f30-4a5b-4c6d-8e7f-90a1b2c3d4e5'
@@ -53,5 +53,76 @@ describe('enabledComponents', () => {
     const e = entity([component('1', CT, false), component('2')])
     enabledComponents(e)
     expect(e.components).toHaveLength(2)
+  })
+})
+
+describe('enabledComponents for an asset', () => {
+  it('gives no component for a disabled asset whose components are enabled', () => {
+    const asset: Asset = {
+      id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+      enabled: false,
+      components: [component('1'), component('2')],
+    }
+    expect(enabledComponents(asset)).toEqual([])
+  })
+
+  it('gives the enabled components of an enabled asset', () => {
+    const a = component('1')
+    const asset: Asset = {
+      id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+      enabled: true,
+      components: [a, component('2', CT, false)],
+    }
+    expect(enabledComponents(asset)).toEqual([a])
+  })
+})
+
+describe('assetComponent', () => {
+  const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const ASSET2 = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const modelOf = (...assets: Asset[]): Model => ({ definitions: [], entities: [], assets })
+  const assetOf = (components: Component[], enabled = true, id = ASSET): Asset => ({ id, enabled, components })
+
+  it('gives the enabled component of an enabled asset', () => {
+    const a = component('1')
+    expect(assetComponent(modelOf(assetOf([a])), ASSET, CT)).toBe(a)
+  })
+
+  it('gives no component for a disabled asset', () => {
+    expect(assetComponent(modelOf(assetOf([component('1')], false)), ASSET, CT)).toBeUndefined()
+  })
+
+  it('gives the second component when the first one is disabled', () => {
+    const first = component('1', CT, false)
+    const second = component('2')
+    expect(assetComponent(modelOf(assetOf([first, second])), ASSET, CT)).toBe(second)
+  })
+
+  it('gives the first of two enabled components of the type', () => {
+    const first = component('1')
+    expect(assetComponent(modelOf(assetOf([first, component('2')])), ASSET, CT)).toBe(first)
+  })
+
+  it('gives no component when the asset has no component of the type', () => {
+    expect(assetComponent(modelOf(assetOf([component('1', CT2)])), ASSET, CT)).toBeUndefined()
+  })
+
+  it('gives no component when each component of the type is disabled', () => {
+    expect(assetComponent(modelOf(assetOf([component('1', CT, false)])), ASSET, CT)).toBeUndefined()
+  })
+
+  it('gives no component for an ID that no asset has', () => {
+    expect(assetComponent(modelOf(assetOf([component('1')])), ASSET2, CT)).toBeUndefined()
+  })
+
+  it('finds the asset among others', () => {
+    const wanted = component('2')
+    const model = modelOf(assetOf([component('1')], true, ASSET2), assetOf([wanted]))
+    expect(assetComponent(model, ASSET, CT)).toBe(wanted)
+  })
+
+  it('does not read the entities', () => {
+    const model: Model = { definitions: [], entities: [{ ...entity([component('1')]), id: ASSET }], assets: [] }
+    expect(assetComponent(model, ASSET, CT)).toBeUndefined()
   })
 })

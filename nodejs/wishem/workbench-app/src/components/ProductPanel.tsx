@@ -25,15 +25,18 @@ export interface ProductPanelProps {
   onSelect: (id: Id) => void
   onChange?: (change: ProductChange) => Promise<ChangeOutcome>
   onClear?: (change: ClearFieldPayload) => Promise<ChangeOutcome>
+  /** The fault of a script: its entity and component, and the text for the callout. */
+  fault?: { entity: Id; component: Id; text: string }
 }
 
 /** The entity list and the inspector of a model: two columns from 768 pixels, one column below. */
-export const ProductPanel = ({ model, selected, onSelect, onChange, onClear }: ProductPanelProps) => {
+export const ProductPanel = ({ model, selected, onSelect, onChange, onClear, fault }: ProductPanelProps) => {
   const items = model.entities.map((entity) => ({
     id: entity.id,
     name: entityName(entity, model.definitions),
     shortId: shortId(entity.id),
     enabled: entity.enabled,
+    scriptError: fault?.entity === entity.id,
   }))
   const options: ReferenceOption[] = items.map((item) => ({ id: item.id, text: `${item.name} · ${item.shortId}` }))
 
@@ -60,6 +63,7 @@ export const ProductPanel = ({ model, selected, onSelect, onChange, onClear }: P
       <EntityInspector
         key={entity?.id}
         entity={inspected}
+        fault={fault && { component: fault.component, text: fault.text }}
         options={options}
         onChange={
           onChange &&

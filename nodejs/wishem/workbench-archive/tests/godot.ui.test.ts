@@ -1,7 +1,7 @@
 // Step 12 of the test guide of the change 544-distribute-workbench: a Godot build from the installed workbench.
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cp, mkdir, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -17,7 +17,6 @@ const dockerRuns = spawnSync('docker', ['info'], { stdio: 'ignore' }).status ===
 const DOCKER_MESSAGE = 'Docker does not run: `docker info` failed'
 const dockerRequired = !dockerRuns && (process.env.CI ?? '') !== ''
 const GODOT_VIEWS = join(REPO, 'nodejs', 'wishem', 'renderer-godot', 'godot', 'views')
-const BEHAVIORS = 'export const behaviors = []\n'
 
 after(cleanup)
 
@@ -38,7 +37,6 @@ await test(
     const project = join(work, 'my-game')
     await mkdir(join(project, 'product', 'views', 'godot'), { recursive: true })
     await cp(GODOT_VIEWS, join(project, 'product', 'views', 'godot'), { recursive: true })
-    await writeFile(join(project, 'product', 'behaviors.mjs'), BEHAVIORS)
 
     const out = join(project, 'build', 'my-game-godot')
     const url = pathToFileURL(
@@ -54,8 +52,8 @@ await test(
           'build',
           '--product',
           'product/model',
-          '--product-code',
-          './product/behaviors.mjs',
+          '--product-scripts',
+          'product/scripts',
           '--godot-views',
           'product/views/godot',
           '--name',
@@ -72,6 +70,8 @@ await test(
         built.lines.join('\n'),
       )
       assert.ok((await stat(join(out, 'godot', 'product.pck'))).size > 0)
+      assert.ok((await stat(join(out, 'run.mjs'))).size > 0, 'the build holds run.mjs')
+      assert.ok((await stat(join(out, 'construct.mjs'))).size > 0, 'the build holds construct.mjs')
       assert.deepEqual(containersOf(label), [], 'a container of the run remains')
     } finally {
       const ids = containersOf(label)

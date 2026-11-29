@@ -18,7 +18,7 @@ const WAIT_MS = 60_000
 const EXPORT_MS = 90_000
 // Greater than EXPORT_MS + WAIT_MS + the 30 s limit of each of the Docker commands.
 const TEST_MS = 400_000
-const PICTURE = 'wishem-godot: picture 1 seq 0 color #1d4ed8'
+const PICTURE = 'wishem-godot: picture 1 seq 1 color #1d4ed8'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
