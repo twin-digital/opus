@@ -21,12 +21,17 @@ export { assetComponent, enabledComponents } from './enabled.js'
 export { acceptsMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
 export { createStore, storeInputs } from './store.js'
 export type {
+  AddAssetPayload,
   AddEntityPayload,
   ClearFieldPayload,
   ReferencePayload,
+  NewAsset,
+  NewComponentOwner,
   NewEntity,
+  RemoveAssetPayload,
   RemoveEntityPayload,
   ReplaceModelPayload,
+  SetAssetEnabledPayload,
   SetComponentEnabledPayload,
   SetEntityEnabledPayload,
   SetFieldPayload,

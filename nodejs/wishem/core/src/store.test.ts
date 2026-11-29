@@ -115,7 +115,7 @@ const sameType = (): Model => ({
 const validateModelOk = (model: Model): boolean => validateModel(model).ok
 
 describe('createStore', () => {
-  it('is a model subsystem with the ID store and nine input types', () => {
+  it('is a model subsystem with the ID store and twelve input types', () => {
     const store = createStore()
     expect(store.id).toBe('store')
     expect(store.inputs).toEqual([
@@ -128,6 +128,9 @@ describe('createStore', () => {
       'store/remove-reference',
       'store/set-entity-enabled',
       'store/set-component-enabled',
+      'store/add-asset',
+      'store/remove-asset',
+      'store/set-asset-enabled',
     ])
   })
 
@@ -1484,4 +1487,277 @@ describe('a store that holds assets', () => {
   it('freezes the assets of the first model', () => {
     expect(frozenDeep(createStore({ model: assetModel() }).initial.assets)).toBe(true)
   })
+})
+
+describe('the inputs of the assets', () => {
+  const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  const H2 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const PIC = 'ct_99999999-aaaa-4bbb-8ccc-dddddddddddd'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const USE = 'fld_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
+  const A1 = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const A2 = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const A3 = 'a_7b2a3f4e-5d6c-4e7f-8a0b-1c2d3e4f5a6b'
+  const A4 = 'a_00000000-0000-4000-8000-000000000000'
+  const CA1 = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CA2 = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const CA3 = 'c_1f0e9d8c-7b6a-4f5e-8d4c-3b2a1f0e9d8c'
+  const CP = 'c_2a1f0e9d-8c7b-4a6f-9e5d-4c3b2a1f0e9d'
+  const CQ = 'c_3b2a1f0e-9d8c-4b7a-8f6e-5d4c3b2a1f0e'
+
+  const definitionsOf = () => [
+    { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' as const }] },
+    { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes' as const, accept: ['image/*'] }] },
+    { id: PIC, label: 'Picture', fields: [{ id: USE, label: 'image', type: 'asset' as const, requires: IMG }] },
+  ]
+  const image = (id: string, hash = H1) => ({ id, type: IMG, enabled: true, fields: { [BYTES]: hash } })
+  const appBar = {
+    id: ENT,
+    enabled: true,
+    components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: 'Wishem' } }],
+  }
+  const withAssets = (assets: Model['assets'], entities: Model['entities'] = [appBar]): Model => ({
+    definitions: definitionsOf(),
+    entities,
+    assets,
+  })
+  const assetOf = (id: string, component: string, hash = H1) => ({
+    id,
+    enabled: true,
+    components: [image(component, hash)],
+  })
+  const startWith = (model: Model) => createStore({ model })
+
+  describe('add-asset', () => {
+    const newAsset = (id = A1, component = CA1) => ({
+      id,
+      components: [{ id: component, type: IMG, fields: { [BYTES]: H1 } }],
+    })
+
+    it('adds a first asset with the flags true and keeps each entity and the definitions', () => {
+      const store = startWith(withAssets([]))
+      const next = send(store, store.initial, 'store/add-asset', { asset: newAsset() })
+      expect(next.assets).toEqual([assetOf(A1, CA1)])
+      expect(next.entities).toBe(store.initial.entities)
+      expect(next.definitions).toBe(store.initial.definitions)
+      expect(frozenDeep(next)).toBe(true)
+      expect(store.initial.assets).toEqual([])
+    })
+
+    it('adds an asset with the flags that the input gives', () => {
+      const store = startWith(withAssets([]))
+      const asset = { id: A1, enabled: false, components: [{ ...image(CA1), enabled: false }] }
+      const next = send(store, store.initial, 'store/add-asset', { asset })
+      expect(next.assets).toEqual([asset])
+    })
+
+    it('adds an asset at the end with no index', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1), assetOf(A2, CA2)]))
+      const next = send(store, store.initial, 'store/add-asset', { asset: newAsset(A3, CA3) })
+      expect(next.assets.map((asset) => asset.id)).toEqual([A1, A2, A3])
+    })
+
+    it('adds an asset at the start with the index 0 and keeps the other assets', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1), assetOf(A2, CA2)]))
+      const next = send(store, store.initial, 'store/add-asset', { asset: newAsset(A3, CA3), index: 0 })
+      expect(next.assets.map((asset) => asset.id)).toEqual([A3, A1, A2])
+      expect(next.assets[1]).toBe(store.initial.assets[0])
+      expect(next.assets[2]).toBe(store.initial.assets[1])
+      expect(next.entities).toBe(store.initial.entities)
+    })
+
+    it('refuses the ID of an asset that exists', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)]))
+      const error = refusal(() => send(store, store.initial, 'store/add-asset', { asset: newAsset(A1, CA2) }))
+      expect(error.problems).toEqual([{ message: `An asset has the ID "${A1}"`, path: ['payload', 'asset', 'id'] }])
+      expect(store.initial.assets).toHaveLength(1)
+    })
+
+    it.each([3, -1, 1.5, '1'])('refuses the index %j', (index) => {
+      const store = startWith(withAssets([assetOf(A1, CA1), assetOf(A2, CA2)]))
+      const error = refusal(() => send(store, store.initial, 'store/add-asset', { asset: newAsset(A3, CA3), index }))
+      expect(error.problems).toEqual([
+        { message: 'The index is not an integer from 0 to 2', path: ['payload', 'index'] },
+      ])
+    })
+
+    it('refuses a payload with no asset', () => {
+      const store = startWith(withAssets([]))
+      const error = refusal(() => send(store, store.initial, 'store/add-asset', {}))
+      expect(error.problems).toEqual([{ message: 'The payload has no "asset" object', path: ['payload', 'asset'] }])
+    })
+
+    it('refuses an asset with no ID and no components list', () => {
+      const store = startWith(withAssets([]))
+      const error = refusal(() => send(store, store.initial, 'store/add-asset', { asset: {} }))
+      expect(error.problems.map((problem) => problem.path)).toEqual([
+        ['payload', 'asset', 'id'],
+        ['payload', 'asset', 'components'],
+      ])
+    })
+
+    it('refuses a hash that is not correct and names the field', () => {
+      const store = startWith(withAssets([]))
+      const asset = { id: A1, components: [{ id: CA1, type: IMG, fields: { [BYTES]: 'abc' } }] }
+      const error = refusal(() => send(store, store.initial, 'store/add-asset', { asset }))
+      expect(error.problems).toEqual([
+        {
+          message: `Asset ${A1} has the value "abc" for the field "bytes" of "Image", which is not "sha256-" and 64 hexadecimal digits in lowercase`,
+          path: ['assets', 0, 'components', 0, 'fields', BYTES],
+        },
+      ])
+    })
+
+    it('refuses the ID of a component of an entity', () => {
+      const store = startWith(withAssets([]))
+      const error = refusal(() => send(store, store.initial, 'store/add-asset', { asset: newAsset(A1, C1) }))
+      expect(error.problems).toEqual([
+        { message: `A component has the ID "${C1}"`, path: ['payload', 'asset', 'components', 0, 'id'] },
+      ])
+    })
+
+    it('refuses the ID of a component of an asset', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)]))
+      const error = refusal(() => send(store, store.initial, 'store/add-asset', { asset: newAsset(A2, CA1) }))
+      expect(error.problems).toEqual([
+        { message: `A component has the ID "${CA1}"`, path: ['payload', 'asset', 'components', 0, 'id'] },
+      ])
+    })
+  })
+
+  describe('remove-asset', () => {
+    it('removes the first asset and keeps each entity and the other asset', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1), assetOf(A2, CA2)]))
+      const next = send(store, store.initial, 'store/remove-asset', { asset: A1 })
+      expect(next.assets).toEqual([assetOf(A2, CA2)])
+      expect(next.assets[0]).toBe(store.initial.assets[1])
+      expect(next.entities).toBe(store.initial.entities)
+      expect(next.definitions).toBe(store.initial.definitions)
+    })
+
+    it('refuses an ID that no asset has', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)]))
+      const error = refusal(() => send(store, store.initial, 'store/remove-asset', { asset: A4 }))
+      expect(error.problems).toEqual([{ message: `No asset has the ID "${A4}"`, path: ['payload', 'asset'] }])
+    })
+
+    it('refuses a payload with no string asset', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)]))
+      const error = refusal(() => send(store, store.initial, 'store/remove-asset', { asset: 7 }))
+      expect(error.problems).toEqual([{ message: 'The payload has no string "asset" key', path: ['payload', 'asset'] }])
+    })
+
+    const user = (asset: string) => ({
+      id: ENT2,
+      enabled: true,
+      components: [{ id: CP, type: PIC, enabled: true, fields: { [USE]: asset } }],
+    })
+
+    it('refuses an asset that an entity uses and names the entity, the field, and the ID', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)], [appBar, user(A1)]))
+      const error = refusal(() => send(store, store.initial, 'store/remove-asset', { asset: A1 }))
+      expect(error.problems).toEqual([
+        {
+          message: `Entity ${ENT2} has the field "image" of "Picture", which refers to the asset "${A1}", and no asset has that ID`,
+          path: ['entities', 1, 'components', 0, 'fields', USE],
+        },
+      ])
+    })
+
+    it('refuses an asset that a different asset uses', () => {
+      const sheet = { id: A2, enabled: true, components: [{ id: CQ, type: PIC, enabled: true, fields: { [USE]: A1 } }] }
+      const store = startWith(withAssets([assetOf(A1, CA1), sheet]))
+      const error = refusal(() => send(store, store.initial, 'store/remove-asset', { asset: A1 }))
+      expect(error.problems).toEqual([
+        {
+          message: `Asset ${A2} has the field "image" of "Picture", which refers to the asset "${A1}", and no asset has that ID`,
+          path: ['assets', 0, 'components', 0, 'fields', USE],
+        },
+      ])
+    })
+
+    it('removes an asset whose own field names it', () => {
+      const self = {
+        id: A1,
+        enabled: true,
+        components: [image(CA1), { id: CQ, type: PIC, enabled: true, fields: { [USE]: A1 } }],
+      }
+      const store = startWith(withAssets([self]))
+      expect(send(store, store.initial, 'store/remove-asset', { asset: A1 }).assets).toEqual([])
+    })
+
+    it('removes an asset after the clear of its use', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)], [appBar, user(A1)]))
+      const cleared = send(store, store.initial, 'store/clear-field', { component: CP, field: USE })
+      expect(send(store, cleared, 'store/remove-asset', { asset: A1 }).assets).toEqual([])
+    })
+  })
+
+  describe('set-asset-enabled', () => {
+    it('disables an asset and keeps the flags of its components', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1), assetOf(A2, CA2)]))
+      const next = send(store, store.initial, 'store/set-asset-enabled', { asset: A1, enabled: false })
+      expect(next.assets[0]?.enabled).toBe(false)
+      expect(next.assets[0]?.components.map((component) => component.enabled)).toEqual([true])
+      expect(next.assets[0]?.components[0]).toBe(store.initial.assets[0]?.components[0])
+      expect(next.assets[1]).toBe(store.initial.assets[1])
+      expect(next.entities).toBe(store.initial.entities)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('gives the same part for the value that the asset has', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)]))
+      expect(send(store, store.initial, 'store/set-asset-enabled', { asset: A1, enabled: true })).toBe(store.initial)
+    })
+
+    it('refuses an ID that no asset has', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)]))
+      const error = refusal(() => send(store, store.initial, 'store/set-asset-enabled', { asset: A4, enabled: true }))
+      expect(error.problems).toEqual([{ message: `No asset has the ID "${A4}"`, path: ['payload', 'asset'] }])
+    })
+
+    it('refuses a value that is not a boolean', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)]))
+      const error = refusal(() =>
+        send(store, store.initial, 'store/set-asset-enabled', { asset: A1, enabled: 'false' }),
+      )
+      expect(error.problems).toEqual([
+        { message: 'The payload has no boolean "enabled" key', path: ['payload', 'enabled'] },
+      ])
+    })
+
+    it('refuses a payload with no string asset', () => {
+      const store = startWith(withAssets([assetOf(A1, CA1)]))
+      const error = refusal(() => send(store, store.initial, 'store/set-asset-enabled', { enabled: true }))
+      expect(error.problems).toEqual([{ message: 'The payload has no string "asset" key', path: ['payload', 'asset'] }])
+    })
+  })
+
+  describe('storeInputs', () => {
+    it('makes the inputs of the assets', () => {
+      const inputs = storeInputs('product')
+      const asset = { id: A1, components: [] }
+      expect(inputs.addAsset(asset)).toEqual({ type: 'product/add-asset', payload: { asset } })
+      expect(inputs.addAsset(asset).payload).not.toHaveProperty('index')
+      expect(inputs.addAsset(asset, 0)).toEqual({ type: 'product/add-asset', payload: { asset, index: 0 } })
+      expect(inputs.removeAsset(A1)).toEqual({ type: 'product/remove-asset', payload: { asset: A1 } })
+      expect(inputs.setAssetEnabled({ asset: A1, enabled: false })).toEqual({
+        type: 'product/set-asset-enabled',
+        payload: { asset: A1, enabled: false },
+      })
+    })
+  })
+
+  describe('createStore', () => {
+    it('lists the three input types of the assets after the nine others', () => {
+      expect(createStore().inputs.slice(9)).toEqual([
+        'store/add-asset',
+        'store/remove-asset',
+        'store/set-asset-enabled',
+      ])
+    })
+  })
+
+  void H2
 })
