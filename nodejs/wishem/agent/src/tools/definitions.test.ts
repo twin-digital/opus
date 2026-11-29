@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
+import { MODEL, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
+import { addFieldSchema } from './schemas.js'
 import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
 import type { ToolResult } from './types.js'
 
@@ -12,6 +13,7 @@ const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const COLOR_COMPONENT = 'c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94'
+const CT = MODEL.definitions[0]?.id ?? ''
 const UNUSED = 'ct_0a1b2c3d-1111-4222-8333-444455556666'
 
 const ID_RULE = (prefix: string) =>
@@ -138,6 +140,64 @@ describe('addField', () => {
       expect(result.text).toContain('accept')
     }
     expect(f.hub.record()).toEqual([])
+  })
+})
+
+const COMPONENT_REQUIRES = [{ name: 'image', type: 'bytes' as const, accept: 'image/*' }]
+
+describe('a component field with a requirement', () => {
+  it('addField adds the field with the same requires', async () => {
+    const f = await start()
+    const result = values(
+      await addField(toolContext(f.hub), {
+        target: 'workbench',
+        componentType: CT,
+        label: 'target',
+        type: 'component',
+        requires: COMPONENT_REQUIRES,
+      }),
+    )
+    expect(result.ok).toBe(true)
+    const added = (f.hub.read().store as Model).definitions[0]?.fields.at(-1)
+    expect(added).toEqual({ id: result.field, label: 'target', type: 'component', requires: COMPONENT_REQUIRES })
+  })
+
+  it('addComponentType adds a type with a component field and its requires', async () => {
+    const f = await start()
+    const result = values(
+      await addComponentType(toolContext(f.hub), {
+        target: 'workbench',
+        label: 'Generator',
+        fields: [{ label: 'target', type: 'component', requires: COMPONENT_REQUIRES }],
+      }),
+    )
+    const added = (f.hub.read().store as Model).definitions.find((definition) => definition.id === result.componentType)
+    expect(added?.fields[0]).toMatchObject({ type: 'component', requires: COMPONENT_REQUIRES })
+  })
+
+  it('addField refuses an item whose name is not a prop name, with the problem of the store', async () => {
+    const f = await start()
+    const result = await addField(toolContext(f.hub), {
+      target: 'workbench',
+      componentType: CT,
+      label: 'target',
+      type: 'component',
+      requires: [{ name: 'the image', type: 'bytes' }],
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toMatch(/^The store refused the change\.\n- /)
+      expect(result.text).toContain('the image')
+    }
+    expect(f.hub.record()).toEqual([])
+    expect((f.hub.read().store as Model).definitions[0]?.fields).toHaveLength(1)
+  })
+
+  it('the schema takes the text form and the list form of requires', () => {
+    const base = { target: 'product', componentType: COLOR, label: 'x', type: 'asset' } as const
+    expect(addFieldSchema.safeParse({ ...base, requires: COUNTER }).success).toBe(true)
+    expect(addFieldSchema.safeParse({ ...base, type: 'component', requires: COMPONENT_REQUIRES }).success).toBe(true)
+    expect(addFieldSchema.safeParse({ ...base, requires: [{ name: 'a' }] }).success).toBe(false)
   })
 })
 
