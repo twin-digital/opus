@@ -697,7 +697,13 @@ describe('the start script of the workbench', () => {
           expect(run.output()).toMatch(
             new RegExp(`^wishem: model ${escaped(model)}\\nwishem: product ${escaped(product)}\\n`),
           )
-          expect(Object.keys(reader.read()).sort()).toEqual(['constructs', 'product', 'store'])
+          expect(Object.keys(reader.read()).sort()).toEqual([
+            'bytes',
+            'constructs',
+            'product',
+            'product-bytes',
+            'store',
+          ])
           expect(JSON.stringify(reader.read().product)).toContain('#1d4ed8')
         } finally {
           link.close()
@@ -854,7 +860,13 @@ describe('the start script of the workbench', () => {
             `wishem: product ${product}`,
             `wishem: product scripts ${SAMPLE_SCRIPTS}`,
           ])
-          expect(Object.keys(reader.read()).sort()).toEqual(['constructs', 'product', 'store'])
+          expect(Object.keys(reader.read()).sort()).toEqual([
+            'bytes',
+            'constructs',
+            'product',
+            'product-bytes',
+            'store',
+          ])
 
           expect(await tester.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
           await vi.waitFor(() => {
@@ -1527,7 +1539,13 @@ describe('the start script of the workbench', () => {
       const { run, socketBase } = await startProduct()
       const workbench = await startPlay(run, socketBase)
       try {
-        expect(Object.keys(workbench.reader.read()).sort()).toEqual(['constructs', 'product', 'store'])
+        expect(Object.keys(workbench.reader.read()).sort()).toEqual([
+          'bytes',
+          'constructs',
+          'product',
+          'product-bytes',
+          'store',
+        ])
       } finally {
         workbench.link.close()
       }

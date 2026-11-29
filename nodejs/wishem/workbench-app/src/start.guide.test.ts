@@ -177,7 +177,13 @@ describe('the test guide: run, pause, step, and step back through the page serve
     expect(lines[6]).toMatch(/^wishem: tool server at http:\/\/127\.0\.0\.1:\d+\/mcp$/)
     expect(lines[7]).toBe(`wishem: workbench at ${page}`)
     const workbench = await connect('link')
-    expect(Object.keys(workbench.port.read()).sort()).toEqual(['constructs', 'product', 'store'])
+    expect(Object.keys(workbench.port.read()).sort()).toEqual([
+      'bytes',
+      'constructs',
+      'product',
+      'product-bytes',
+      'store',
+    ])
     expect(await upgradeStatus(new URL('constructs/play/link', page))).toBe(404)
 
     // Step 3: run, and a link client reads the construct through the page address.
