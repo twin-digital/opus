@@ -6,6 +6,8 @@ export const REFS_SCRIPTS = fileURLToPath(new URL('./fixtures/refs/', import.met
 
 export const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 export const H2 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+/** A hash that no byte index of the tests holds; the script `Generator` writes it for the prompt `missing`. */
+export const H_MISSING = 'sha256-2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881'
 export const GENERATOR = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
 export const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
 export const TARGET = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
