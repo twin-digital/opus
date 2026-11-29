@@ -42,6 +42,42 @@ The title of a topic is its first line that starts with `# `. The summary is the
 
 The tool `guide` reads the folder at each call. With no `topic`, it gives the name, the title, and the summary of each topic in the order of the names. With a `topic`, it gives the text of that topic. A new file adds a topic with no restart. The option `guideFolder` selects a different folder.
 
+## The first topics
+
+The guide has six topics:
+
+| Topic                   | Content                                                       |
+| ----------------------- | ------------------------------------------------------------- |
+| `model-contract`        | The model, the assets, the IDs, and the field types.          |
+| `renderers`             | The React, PixiJS, and Godot renderers and their views.       |
+| `script-api`            | A script, its handlers, its context, the events, and a fault. |
+| `sidecars`              | The sidecars and the prop map.                                |
+| `view-api`              | A React view and its prop `wishem`.                           |
+| `workbench-and-product` | The two targets, and the tags "game" and "workbench".         |
+
+To add a topic, add a file `guide/<name>.md`. Start it with a line `# <Title>`, then an empty line and a summary paragraph. No code changes.
+
+## The code examples
+
+Each fenced block of a topic with the language `ts`, `tsx`, or `json` is checked. The test `src/guide-examples.test.ts` does these steps:
+
+- It gives each `ts` and `tsx` block to the TypeScript compiler API as one module, with the options of `tsconfig.json` of the package and `jsx: react-jsx`. The examples import `@thrashplay/wishem-scripts`, `@thrashplay/wishem-core`, and `@thrashplay/wishem-renderer-react`.
+- It parses each `json` block with `JSON.parse`.
+- It reports each failure as `<file>:<line>: error TS<code>: <message>`. The line is the line of the topic.
+
+Follow these rules when you write an example:
+
+- Make the block one whole module with an `import` or an `export`.
+- Declare the type of the props in the block.
+- Give each model literal the list `assets`.
+- For an example that the check cannot take (PixiJS, Godot, or a fragment), use the block language `text`.
+
+The test `src/test/bad-example.md` is a topic with a type error. The test uses it to check that the check can fail.
+
+## The system prompt
+
+The file `prompt/system.md` is the system prompt of the agent. `SYSTEM_PROMPT_FILE` is its absolute path. `readSystemPrompt()` reads the file at each call, so an edit gives the new text. The test `src/system-prompt.test.ts` checks that the prompt names each tool of `TOOL_NAMES` in backticks, and no tool that the server does not have.
+
 ## The read tools
 
 Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` gives the views folder and the scripts folder of each target. The target `product` with no product gives the error `The workbench has no product.`
