@@ -15,7 +15,7 @@ A value of a `bytes` field is a content hash: `sha256-` and 64 hexadecimal digit
 A use is a component with an `asset` field that names an asset. A use reads only the enabled components of an enabled asset: `assetComponent(model, asset, componentType)` gives the first enabled component of that type, or `undefined`.
 
 - `entities`: a list of entities. Each entity has an `id`, the flag `enabled`, and a `components` list. An entity is live.
-- `assets`: a list of assets. An asset has the form of an entity: an `id`, the flag `enabled`, and a `components` list. An asset is not live: it gets no event, it has no place in the model order, and no renderer draws it. Model data can omit `assets`. The model that `validateModel` gives always holds `assets`, as `[]` when the data has none.
+- `assets`: a list of assets. An asset has the form of an entity: an `id`, the flag `enabled`, and a `components` list. An asset is not live: it gets no event, it has no place in the model order, and no renderer draws it. Model data can omit `assets`. The file `state.json` of a model folder holds `assets` (see [`host-nodejs`](../host-nodejs/README.md)). The model that `validateModel` gives always holds `assets`, as `[]` when the data has none.
 
 Each component in the `components` list has an `id`, a `type`, the flag `enabled`, and a `fields` record. The `type` is the ID of a component type. The `fields` record maps the ID of a field to a value. A component can omit a field.
 

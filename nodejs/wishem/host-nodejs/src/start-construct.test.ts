@@ -131,7 +131,10 @@ describe('startConstruct', () => {
 
   describe('The model folder holds an asset', () => {
     const A = 'a_5b3f9c2d-7e41-4a86-9d0c-1f2e3a4b5c6d'
-    const withAsset = { ...state('Wishem'), assets: [{ id: A, enabled: true, components: [comp(A, CT, { [FLD]: 'x' })] }] }
+    const withAsset = {
+      ...state('Wishem'),
+      assets: [{ id: A, enabled: true, components: [comp(A, CT, { [FLD]: 'x' })] }],
+    }
 
     it('starts with the asset in the store, and names it in the line of a corrected model', async () => {
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(withAsset))

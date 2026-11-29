@@ -179,7 +179,10 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
     const temporary = path.join(folder, `.${STATE_FILE}.${randomBytes(4).toString('hex')}.tmp`)
     try {
-      await writeFile(temporary, `${JSON.stringify(assets.length === 0 ? { entities } : { entities, assets }, null, 2)}\n`)
+      await writeFile(
+        temporary,
+        `${JSON.stringify(assets.length === 0 ? { entities } : { entities, assets }, null, 2)}\n`,
+      )
       await rename(temporary, stateFile)
       synced = { ...synced, entities, assets }
       checked = { store, disk }

@@ -45,11 +45,11 @@ model/
 ```
 
 - Each `.json` file in `definitions` holds one component type. The `id` in the file is the ID of the component type. The file name has no meaning. Other files in `definitions` are ignored. The construct never writes a definition file.
-- `state.json` holds an object with the key `entities`, the list of the entities.
+- `state.json` holds an object with the key `entities`, the list of the entities. It can also hold the key `assets`, the list of the assets. A `state.json` with no key `assets` gives a model with no asset.
 
 The construct watches the model folder. After a change of a file, it reads the folder again and gives the new model to the store. A client of the link sees the change.
 
-When a client changes an entity through the store, the construct writes `state.json`. The write is atomic: the construct writes a temporary file in the model folder and renames it to `state.json`. The file is a JSON object with the key `entities`. The construct ignores the change of the watch that its own write causes.
+When a client changes an entity or an asset through the store, the construct writes `state.json`. The write is atomic: the construct writes a temporary file in the model folder and renames it to `state.json`. The file is a JSON object with the key `entities`, and then the key `assets` when the store has one asset or more. A model with no asset gives a file with no key `assets`. The construct ignores the change of the watch that its own write causes.
 
 ## More model subsystems
 

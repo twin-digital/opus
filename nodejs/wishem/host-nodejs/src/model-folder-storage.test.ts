@@ -445,7 +445,11 @@ describe('the storage subsystem for files', () => {
     const H1 = `sha256-${'1'.repeat(64)}`
     const H2 = `sha256-${'2'.repeat(64)}`
     const H3 = `sha256-${'3'.repeat(64)}`
-    const bytesDefinition = { id: CTB, label: 'Image', fields: [{ id: FB, label: 'data', type: 'bytes', accept: ['image/*'] }] }
+    const bytesDefinition = {
+      id: CTB,
+      label: 'Image',
+      fields: [{ id: FB, label: 'data', type: 'bytes', accept: ['image/*'] }],
+    }
     const useDefinition = { id: CTU, label: 'Use', fields: [{ id: FU, label: 'asset', type: 'asset' }] }
     const newAsset = (hash: string) => ({ id: A1, components: [comp(A1, CTB, { [FB]: hash })] })
     const addAsset = (hash = H1) => client.submit(inputs.addAsset(newAsset(hash)))
@@ -524,7 +528,10 @@ describe('the storage subsystem for files', () => {
         const definitions = path.join(folder, 'definitions')
         await chmod(definitions, 0o555)
         try {
-          const model = { definitions: [definition('Renamed'), bytesDefinition, useDefinition], entities: store().entities }
+          const model = {
+            definitions: [definition('Renamed'), bytesDefinition, useDefinition],
+            entities: store().entities,
+          }
           expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
           expect((await addAsset()).ok).toBe(true)
           await pause(300)
