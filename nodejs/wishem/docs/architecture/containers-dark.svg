@@ -226,9 +226,9 @@
 <text x="565" y="3710" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[terminal]</text>
 <path d="M290 66 L858 66 Q868 66 868 76 L868 2114 Q868 2124 858 2124 L300 2124" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="290,2124 301,2118.5 301,2129.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="558.2" y="2104" width="115.6" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="616" y="2121" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Edits files</text>
-<text x="616" y="2136" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[text editor]</text>
+<rect x="570.2" y="2104" width="115.6" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="628" y="2121" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Edits files</text>
+<text x="628" y="2136" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[text editor]</text>
 <path d="M100 388 L100 528" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="100,538 94.5,527 105.5,527" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="38.6" y="442" width="122.8" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>

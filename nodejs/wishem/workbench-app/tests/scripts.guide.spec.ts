@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { copyFile, readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { TIME_ID, type TimePart } from '@thrashplay/wishem-clock'
@@ -7,6 +7,7 @@ import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import type { Model } from '@thrashplay/wishem-core'
 import { COLOR_FIELD, COLOR_TYPE } from '@thrashplay/wishem-sample-product'
 import type { UpdatePart } from '@thrashplay/wishem-update'
+import { copyOnce, writeOnce } from './write-script.js'
 
 const scriptsFolder = join(import.meta.dirname, '..', '.e2e-run-scripts')
 const colorPath = join(scriptsFolder, 'Color.ts')
@@ -15,8 +16,7 @@ const statePath = join(import.meta.dirname, '..', '.e2e-run-product', 'state.jso
 const originalState = join(import.meta.dirname, '..', '..', 'sample-product', 'model', 'state.json')
 const LINK = 'ws://127.0.0.1:4186/link'
 const COLOR_BOX = 'Color c_8e2a5c71 enabled'
-const FAULT_LINE =
-  'The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.'
+const FAULT_LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
 
 /** The script `Color` throws from the third tick. */
 const THROWING = `import type { Handlers } from './Color.script.gen.js'
@@ -67,7 +67,7 @@ const reset = async () => {
       await port.submit(constructInputs.stop('play'))
       await poll('play stopped', () => entry()?.status === 'stopped')
     }
-    await copyFile(originalColor, colorPath)
+    await copyOnce(originalColor, colorPath)
     await writeFile(statePath, await readFile(originalState, 'utf8'))
     // The hub reads the file through a watcher.
     await wait(300)
@@ -104,6 +104,8 @@ const parts = (page: Page) => {
   const area = page.getByRole('complementary', { name: 'Run' })
   return {
     area,
+    /** The run bar. Its attribute `data-scripts-version` has the version of the scripts that the construct runs. */
+    bar: area.locator('[data-scripts-version]'),
     status: area.getByRole('status'),
     line: area.getByRole('alert'),
     picture: area.getByRole('region', { name: 'Stage' }).getByRole('img', { name: /^Color #/ }),
@@ -128,6 +130,14 @@ const restart = async (page: Page) => {
   await control('Run').click()
 }
 
+/** Changes a script of the running construct in one step, and waits for the reload (the next `data-scripts-version`). */
+const reloadWith = async (page: Page, change: () => Promise<void>) => {
+  const { bar } = parts(page)
+  const before = Number(await bar.getAttribute('data-scripts-version', WAIT))
+  await change()
+  await expect(bar).toHaveAttribute('data-scripts-version', String(before + 1), WAIT)
+}
+
 test.beforeEach(async () => {
   await reset()
 })
@@ -150,7 +160,7 @@ test('steps 3 to 7: the fault of a script shows in the controls, the list, and t
     await expect(line).toHaveCount(0)
 
     // Step 4: a script that throws at the third tick.
-    await writeFile(colorPath, THROWING)
+    await reloadWith(page, () => writeOnce(colorPath, THROWING))
     await restart(page)
     await expect(status).toHaveText('Paused', WAIT)
     await expect(line).toHaveText(FAULT_LINE, WAIT)
@@ -179,7 +189,7 @@ test('steps 3 to 7: the fault of a script shows in the controls, the list, and t
     }
 
     // Step 6: the corrected script runs with no fault.
-    await copyFile(originalColor, colorPath)
+    await reloadWith(page, () => copyOnce(originalColor, colorPath))
     await restart(page)
     await expect(status).toHaveText('Running', WAIT)
     await expect(line).toHaveCount(0)
@@ -221,6 +231,6 @@ test('steps 3 to 7: the fault of a script shows in the controls, the list, and t
       live.stage.close()
     }
   } finally {
-    await copyFile(originalColor, colorPath)
+    await copyOnce(originalColor, colorPath)
   }
 })

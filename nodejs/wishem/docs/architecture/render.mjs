@@ -1024,11 +1024,12 @@ const endUserArrow = (k, tone, target, at, line) => {
 }
 
 // The arrow k of the designer: it leaves the right edge of the designer at a height that depends on k, runs to a
-// position that depends on k, and enters the right edge of `target` at `at`. The label sits in the middle of the last line.
-const designerArrow = (k, tone, target, at, line) => {
+// position that depends on k, and enters the right edge of `target` at `at`. The label sits in the middle of the last
+// line, or at `labelX` when a lane is too near to the middle.
+const designerArrow = (k, tone, target, at, line, labelX = (560 + 28 * k + CARD_W + COLUMN) / 2) => {
   const x = 560 + 28 * k
   const y = 176 - 10 * k
-  return rel(tone, [right(cDesigner, y), [x, y], [x, at], right(target, at)], line, [(x + CARD_W + COLUMN) / 2, at])
+  return rel(tone, [right(cDesigner, y), [x, y], [x, at], right(target, at)], line, [labelX, at])
 }
 
 // A vertical arrow between two stacked units, at the horizontal position `x`.
@@ -1188,7 +1189,7 @@ const containers = {
     designerArrow(8, 'quiet', cPixiProcess, cPixiProcess.y + 52, 'Starts and stops [terminal]'),
     designerArrow(9, 'flow', cPixiPage, cPixiPage.y + 40, 'Looks at and presses keys [web browser]'),
     designerArrow(10, 'quiet', cGodotRunner, cGodotRunner.y + 52, 'Starts and looks at the screenshots [terminal]'),
-    designerArrow(11, 'quiet', cScripts, cScripts.y + 40, 'Edits files [text editor]'),
+    designerArrow(11, 'quiet', cScripts, cScripts.y + 40, 'Edits files [text editor]', 629),
 
     // The workbench process
     stacked('quiet', cPage, cProcess, 100, 'Gets page code [HTTP]'),

@@ -95,7 +95,7 @@ The app bar shows the title `Wishem`. Select the title to change it. The new tit
 | Scripts                       | `product/scripts/<Name>.ts` and `product/scripts/<Name>.script.json`        |
 | React views and their sidecar | `product/views/react/<Name>.tsx` and `product/views/react/<Name>.view.json` |
 
-You can add these files while the workbench runs. The product panel and the list of views change with no restart. The product scripts load when a product construct starts, so stop and start the construct after a change.
+You can add these files while the workbench runs. The product panel and the list of views change with no restart. A running construct loads a changed script again (see "Change a script while the construct runs"). A change of a file in a sub-folder of `scripts/` needs a `Stop` and a `Run`.
 
 A view of a project has no generated types for its props (issue #733). Write the types of the props by hand.
 
@@ -110,6 +110,28 @@ The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the
 ```
 
 The installed `wishem` command has no generator for the map. Write the map by hand until issue #733.
+
+## Change a script while the construct runs
+
+Save a script file while the construct runs. Wishem loads the scripts again. The construct keeps its state: the count does not go back to the count of the model. The construct runs the new code from the next tick. The terminal shows one line for each reload:
+
+```
+wishem: construct play: the scripts are loaded again (version 2): Count
+```
+
+A script keeps no state at the top level of its file, because each reload loads the file again. Keep state in the fields of the model.
+
+`Step back` and a rewind run the code that was current at that tick. After `Step back`, the next `Step` runs the new code.
+
+If a file has an error, the run bar shows a line and the construct runs the earlier code:
+
+```
+The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: <message>. The construct runs the earlier code.
+```
+
+Correct the file and save it. The line goes after the next reload.
+
+If a script fails at an event, the run bar shows the line of the fault and the status is `Paused`. Correct the script and save it. The line then ends with `The construct has the new code. Press Resume to continue.` Press `Resume`. The line goes, and the construct runs the new code. `Stop` and `Run` also work, but they start the construct again from the state of the model.
 
 ## What a script can reach
 
