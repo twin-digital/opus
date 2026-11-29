@@ -34,6 +34,20 @@ The storage subsystem SHALL watch `state.json` and the `definitions` folder. Aft
 - **WHEN** the storage subsystem writes a file in `.wishem/`
 - **THEN** the storage subsystem sends no input for it, and does not read `state.json` again
 
+### Requirement: The storage subsystem can tell a test that it is idle
+
+The storage subsystem SHALL take the test option `onIdle`, and SHALL call it each time its queue of reads and writes becomes empty. The queue SHALL hold the write jobs, the reads of the model folder, the asset steps of a write job, and the scans of the asset files.
+
+#### Scenario: A write and the read after it
+
+- **WHEN** a change of the store makes the storage subsystem write `state.json`
+- **THEN** `onIdle` is called after the write and after the read that follows it, and not while a job runs
+
+#### Scenario: A scan of an asset file
+
+- **WHEN** a person saves an asset file, and the storage subsystem scans it
+- **THEN** `onIdle` is called after the scan and the jobs that it starts end, and not while the scan runs
+
 ## ADDED Requirements
 
 ### Requirement: The asset files and the hidden store are not model data

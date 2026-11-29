@@ -65,6 +65,7 @@ describe('the storage subsystem watches the asset files', () => {
   const bytesInputs = byteIndexInputs('bytes')
   const scans: AssetScan[] = []
   const writes: AssetWrite[] = []
+  const idles: number[] = []
   let waiters: (() => void)[] = []
 
   const store = () => hub.read().store as Model
@@ -215,6 +216,10 @@ describe('the storage subsystem watches the asset files', () => {
       },
       byteIndex: 'bytes',
       firstBytes,
+      onIdle: () => {
+        idles.push(scans.length * 100 + writes.length)
+        notify()
+      },
       onAssetScan: (scan) => {
         scans.push(scan)
         notify()
@@ -239,6 +244,7 @@ describe('the storage subsystem watches the asset files', () => {
     lines = []
     scans.length = 0
     writes.length = 0
+    idles.length = 0
     waiters = []
     reads.length = 0
     vi.mocked(readModelFolder).mockReset()
@@ -262,6 +268,15 @@ describe('the storage subsystem watches the asset files', () => {
   })
 
   describe('The storage subsystem watches the asset files', () => {
+    it('calls onIdle after the scan of an asset file and after the write job that follows a save', async () => {
+      await start({ assets: [[A1, RING_HASH]] })
+      await until(() => idles.length > 0, 'idle')
+      const before = idles.length
+      await scanAfter(() => save(PATH1, RING2))
+      await until(() => idles.length > before && idles.length >= 1 && writes.length > 0, 'idle after the scan')
+      expect(idles.at(-1)).toBeGreaterThan(idles[before - 1])
+    })
+
     it('sends bytes/add and then set-field for a save of new bytes', async () => {
       await start({ assets: [[A1, RING_HASH]] })
       const scan = await scanAfter(() => save(PATH1, RING2))

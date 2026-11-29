@@ -1200,7 +1200,7 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
   describe('wrapStore', () => {
     it('gives the hub the subsystems of the list in place of the store', async () => {
       const started = await start({ wrapStore: (store) => [marker, store], subsystems: [extra] })
-      expect(Object.keys(started.hub.read())).toEqual(['marker', 'store', 'extra'])
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'marker', 'store', 'extra'])
     })
 
     it('writes the part store with the storage subsystem', async () => {
@@ -1213,7 +1213,7 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
       })
     })
 
-    it('gives the store first, and serves the link before the hub starts, with no option', async () => {
+    it('gives the byte index and the store first, and serves the link before the hub starts, with no option', async () => {
       let statusAtServe: string | undefined
       const actual = await vi.importActual<typeof import('./serve-hub.js')>('./serve-hub.js')
       vi.mocked(serveHub).mockImplementationOnce((hub, serveOptions) => {
@@ -1221,7 +1221,7 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
         return actual.serveHub(hub, serveOptions)
       })
       const started = await start({ subsystems: [extra] })
-      expect(Object.keys(started.hub.read())).toEqual(['store', 'extra'])
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra'])
       expect(statusAtServe).toBe('created')
     })
   })

@@ -2,6 +2,7 @@ import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import { UPDATE_ID, UPDATE_RESUME, UPDATE_SEND } from '@thrashplay/wishem-update'
 import type { UpdatePart } from '@thrashplay/wishem-update'
+import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { CallResult } from './call-sync.js'
 import type { ApplyRequest, HostReply, HostState } from './protocol.js'
 
@@ -15,6 +16,8 @@ export interface UpdateProxyOptions {
   initial: UpdatePart
   /** The input types of the update subsystem of the script process. */
   inputs: readonly string[]
+  /** The ID of the byte index. With it, the request holds its part. */
+  byteIndex?: string
   /** One synchronous call to the script process. */
   call: (request: ApplyRequest, limitMs: number) => CallResult<HostReply>
   /** The limit of one call. */
@@ -74,6 +77,9 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
   const stateOf = (joined: Readonly<Record<string, unknown>>): HostState => ({
     store: joined[STORE_ID] as HostState['store'],
     ...(TIME_ID in joined ? { time: joined[TIME_ID] } : {}),
+    ...(options.byteIndex !== undefined && options.byteIndex in joined ?
+      { bytes: joined[options.byteIndex] as ByteIndexPart }
+    : {}),
   })
 
   const goDown = (message: string): string => {

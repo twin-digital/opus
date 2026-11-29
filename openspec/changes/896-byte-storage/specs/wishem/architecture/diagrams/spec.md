@@ -130,8 +130,13 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: The archive writer writes the workbench archive
 
-- **WHEN** a person runs the archive writer of `@thrashplay/wishem-workbench-archive`, and the designer installs the archive
+- **WHEN** a person runs the archive writer of `@thrashplay/wishem`, and the designer installs the archive
 - **THEN** the container diagram shows the archive writer as a Node.js container, the workbench archive as a store of files, a relationship from the archive writer to the workbench archive with the label "Writes [file system]", and a relationship from the designer to the workbench archive with the label "Installs [npm]"
+
+#### Scenario: The release-assets script builds the sample product
+
+- **WHEN** the `release-assets` script of `@thrashplay/wishem` writes the workbench archive and runs `wishem build` for the sample product build
+- **THEN** the container diagram shows a relationship from the archive writer to the Wishem command process with the label "Starts [child process]", and the row of the archive writer in the table names `scripts/write-archive.ts`, `scripts/release-assets.ts`, and the job `release-assets` of the CI run of `main`
 
 #### Scenario: The designer starts the workbench of a project
 
@@ -141,7 +146,17 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: A product construct process watches the product scripts
 
 - **WHEN** each product construct process loads the scripts of the product scripts folder at its start and again when a file of a script changes, the check process loads the folder before a start, `wishem build` reads the folder to bundle the scripts, and the designer edits the scripts
-- **THEN** the container diagram shows the product scripts folder as a store of `.ts` and JSON files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the check process to it with the label "Reads [file system]", and a relationship from the Wishem command process to it with the label "Reads [file system]", and no relationship from the workbench process to it
+- **THEN** the container diagram shows the product scripts folder as a store of `.ts` and JSON files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the check process to it with the label "Reads [file system]", a relationship from the Wishem command process to it with the label "Reads [file system]", and a relationship from the workbench process to it with the label "Reads [file system]"
+
+#### Scenario: The workbench process starts a workbench script process
+
+- **WHEN** the `start` script of `workbench-app` starts the workbench script process as a Node.js child process of the workbench process, and the process loads the scripts folder of the workbench
+- **THEN** the container diagram shows the workbench script process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and calls the handlers [child process, IPC]", the workbench scripts folder as a store of `.ts` and JSON files, a relationship from the workbench script process to it with the label "Reads and watches [file system]", a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the reaper to the workbench script process with the label "Kills [SIGKILL]", and the table row of the workbench process says that it never loads a workbench script
+
+#### Scenario: The workbench script process has no link
+
+- **WHEN** a person reads the container diagram for the workbench script process
+- **THEN** the diagram shows no relationship from a page or a renderer to the workbench script process, and the table row says that the process serves no link and runs with the permission model of Node.js
 
 #### Scenario: The storage subsystems keep the hidden byte stores
 
@@ -181,6 +196,16 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 
 - **WHEN** a change adds a part with its own purpose to the workbench process, or removes one
 - **THEN** the component diagram shows the parts and their relationships after the change
+
+#### Scenario: The script host runs the workbench scripts
+
+- **WHEN** the start script starts the workbench script process through the script host, and the workbench construct holds the update proxy that calls it through the script bridge
+- **THEN** the component diagram shows the script host and the script bridge inside the process boundary, a relationship from the start script to the script host, a relationship from the workbench construct to the script bridge with the label "Calls once for each input [synchronous]", a relationship from the script host to the workbench script process outside the boundary with the label "Starts, stops, and calls the handlers [child process, IPC]", and the table of the components says that the workbench process never loads a workbench script
+
+#### Scenario: The scripts port feeds the construct
+
+- **WHEN** the start script attaches the scripts port to the hub of the workbench construct
+- **THEN** the component diagram shows a relationship from the script host to the workbench construct with the label "Sends the start and reload inputs"
 
 #### Scenario: The storage subsystems keep the bytes
 

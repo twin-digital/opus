@@ -60,6 +60,20 @@ describe('startScriptHost', () => {
     ])
   }, 10_000)
 
+  it('gives a script the entry of a hash from the byte index when the host has byteIndex', async () => {
+    const hash = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+    const code = `export default { probe: (_props, context) => ({ count: context.bytes('${hash}')?.width }) }`
+    const host = await startScriptHost({ folder: await scripts(code), byteIndex: 'bytes', onLine: () => undefined })
+    hosts.push(host)
+    const started = host.update.apply(host.update.initial, input('update/start'), context())
+    const bytes = { [hash]: { mediaType: 'image/png', size: 75, width: 2, height: 2 } }
+    const joined = { read: () => ({ bytes, store: MODEL }) }
+    const probed = host.update.apply(started, send('probe'), joined)
+    expect(probed.writes).toMatchObject([{ type: 'set-field', payload: { component: C1, field: COUNT, value: 2 } }])
+    const missing = host.update.apply(started, send('probe'), context())
+    expect(missing.writes).toEqual([])
+  }, 10_000)
+
   it('gives the same part when nothing changes', async () => {
     const { host } = await open()
     const started = host.update.apply(host.update.initial, input('update/start'), context())

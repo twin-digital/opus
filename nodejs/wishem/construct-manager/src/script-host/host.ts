@@ -24,6 +24,8 @@ export interface ScriptHostOptions {
   onLine?: (line: string) => void
   /** For tests: the start waits for this promise after the fork and before `ready`. */
   holdStart?: Promise<void>
+  /** The ID of the byte index of the hub. With it, a script reads `context.bytes(hash)`, and the store checks each hash. */
+  byteIndex?: string
   /** The options of `watchProductScripts`. */
   quietMs?: number
   warnEvery?: number
@@ -117,6 +119,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   bridge.post({
     type: 'start',
     folder: options.folder,
+    ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
     ...(options.quietMs === undefined ? {} : { quietMs: options.quietMs }),
     ...(options.warnEvery === undefined ? {} : { warnEvery: options.warnEvery }),
   })
@@ -150,6 +153,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     inputs: first.inputs,
     call: (request, limitMs) => bridge.callSync(request, limitMs),
     callTimeoutMs,
+    ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
     onDown: (message) => {
       kill(pid)
       for (const listener of [...downListeners]) {

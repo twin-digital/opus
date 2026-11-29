@@ -30,6 +30,7 @@ for (const name of ['log', 'info', 'warn', 'error', 'debug'] as const) {
 }
 
 let update: ModelSubsystem<UpdatePart> | undefined
+let byteIndex: string | undefined
 let watch: { close(): void } | undefined
 let scanCount = 0
 const scans = new Map<number, (result: ReloadResult | SubmitResult) => void>()
@@ -65,7 +66,12 @@ const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promis
   try {
     const set = await loadScriptSet(message.folder)
     const library = createScriptLibrary(set)
-    update = createUpdateSubsystem({ store: createStore(), library })
+    byteIndex = message.byteIndex
+    update = createUpdateSubsystem({
+      store: createStore(byteIndex === undefined ? {} : { byteIndex }),
+      library,
+      ...(byteIndex === undefined ? {} : { byteIndex }),
+    })
     send({ type: 'ready', initial: update.initial, inputs: update.inputs, pid: process.pid })
     watch = await watchProductScripts(message.folder, makePort(library), set, {
       onLine: (text) => {
@@ -86,7 +92,11 @@ const onApply = (request: ApplyRequest): void => {
     send({ id, type: 'error', message: 'The script process has not started.' })
     return
   }
-  const joined = { store: request.state.store, ...('time' in request.state ? { time: request.state.time } : {}) }
+  const joined: Record<string, unknown> = {
+    store: request.state.store,
+    ...('time' in request.state ? { time: request.state.time } : {}),
+    ...(byteIndex !== undefined && request.state.bytes !== undefined ? { [byteIndex]: request.state.bytes } : {}),
+  }
   try {
     const next = update.apply(request.part, request.input, { read: () => joined })
     send(next === request.part ? { id, type: 'same' } : { id, type: 'part', part: next })

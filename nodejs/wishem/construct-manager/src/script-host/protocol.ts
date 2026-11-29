@@ -1,4 +1,4 @@
-import type { Model } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import type { InputProblem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import type { ReloadResult, UpdatePart } from '@thrashplay/wishem-update'
 
@@ -16,6 +16,8 @@ export interface HostScan {
 export interface HostState {
   store: Model
   time?: unknown
+  /** The part of the byte index, when the update subsystem has `byteIndex`. */
+  bytes?: ByteIndexPart
 }
 
 /** What the workbench process sends to the script process. */
@@ -28,7 +30,7 @@ export type HostRequest =
       state: HostState
     }
   /** Starts the script process: the folder to load and the options of the watch. */
-  | { type: 'start'; folder: string; quietMs?: number; warnEvery?: number }
+  | { type: 'start'; folder: string; byteIndex?: string; quietMs?: number; warnEvery?: number }
   /** The result of the submit of the scan `scan`. */
   | { type: 'scanned'; scan: number; result: ReloadResult | SubmitResult }
   | { type: 'close' }

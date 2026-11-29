@@ -436,6 +436,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     try {
       host = await startScriptHost({
         folder: resolve(scripts),
+        byteIndex: 'bytes',
         ...(options.callTimeoutMs === undefined ? {} : { callTimeoutMs: options.callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
         onLine: (text) => {

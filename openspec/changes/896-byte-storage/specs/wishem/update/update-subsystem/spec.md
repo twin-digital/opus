@@ -2,7 +2,7 @@
 
 ### Requirement: The update subsystem can read a byte index
 
-The code that makes the update subsystem MAY give the ID of a byte index that is earlier in the order of the hub. The update subsystem SHALL then give the part of that byte index of the same input to the lookup `bytes` of each handler. The update subsystem SHALL give the `context` of its input to the store for each write of a handler, so that a store with a byte index checks each write.
+The code that makes the update subsystem (`createUpdate` or `createUpdateSubsystem`) MAY give the ID of a byte index that is earlier in the order of the hub. The update subsystem SHALL then give the part of that byte index of the same input to the lookup `bytes` of each handler. The update subsystem SHALL give the `context` of its input to the store for each write of a handler, so that a store with a byte index checks each write.
 
 #### Scenario: A handler reads the size of an image
 

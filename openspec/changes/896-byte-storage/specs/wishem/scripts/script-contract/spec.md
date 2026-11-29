@@ -2,7 +2,7 @@
 
 ### Requirement: The context gives the entry of the bytes of a hash
 
-The context of a handler SHALL give the lookup `bytes(hash)`. It SHALL give the frozen entry of the hash from the byte index of the product construct: `mediaType`, `size`, and, for bytes with a known picture size, `width` and `height`. It SHALL give no value when the byte index has no entry for the hash, or when the product construct has no byte index. The lookup SHALL read the part of the byte index of the same input.
+The context of a handler SHALL give the lookup `bytes(hash)`. It SHALL give the frozen entry of the hash from the byte index of the product construct or of the workbench construct: `mediaType`, `size`, and, for bytes with a known picture size, `width` and `height`. It SHALL give no value when the byte index has no entry for the hash, or when the construct has no byte index. The lookup SHALL read the part of the byte index of the same input.
 
 #### Scenario: The size of an image
 
