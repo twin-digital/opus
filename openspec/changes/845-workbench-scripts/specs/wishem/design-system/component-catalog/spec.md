@@ -45,12 +45,12 @@ After a rejection, a line below the bar SHALL show `The title is not reset.` and
 
 ### Requirement: The callout of a workbench script fault
 
-The page SHALL show a fault of a workbench script in the catalog `Callout` (variant `danger`, title `Script error`) between the pictures of the workbench views and the main area. The callout SHALL hold the text of the fault, the name of the component, and the catalog `Button` `Resume` (variant `neutral`), which shows a loading state while it waits. The callout SHALL use no new component and no new token, and SHALL have the role `alert`. A fault of the script process SHALL have no button.
+The page SHALL show a fault of a workbench script in the catalog `Callout` (variant `danger`, title `Script error`) between the pictures of the workbench views and the main area. The callout SHALL hold the line of the fault (`faultLine` of `script-fault.ts`), the name of the component, and the catalog `Button` `Resume` (variant `neutral`). The callout SHALL use no new component and no new token, and SHALL have the role `alert`. A fault of the script process SHALL have no button.
 
 #### Scenario: A fault with a component
 
-- **WHEN** the part `update` holds a fault of `AppBar` at `changed`
-- **THEN** the callout shows `Script error`, the text of the fault, `AppBar C_5D1F8A3E`, and the button `Resume`
+- **WHEN** the part `update` holds a fault of `AppBar` at `changed` with the message `boom`
+- **THEN** the callout shows `Script error`, the text `The script AppBar failed at the event changed: boom. Correct the script, then press Resume.`, `AppBar C_5D1F8A3E`, and the button `Resume`
 
 #### Scenario: Resume waits
 

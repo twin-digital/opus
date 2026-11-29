@@ -9,6 +9,11 @@ The update subsystem and the wrapped store SHALL declare the same input types: e
 - **WHEN** the handler of `time/advance` of `Count` adds 1 to `count` from `0` in a tick, and then an input `store/set-field` changes a field of a different component
 - **THEN** the count is `1`, `writes` of the part `update` is empty, and the store did not apply the write of the tick a second time
 
+#### Scenario: The input types of a reload
+
+- **WHEN** the update wraps a store
+- **THEN** the input types of the update subsystem and of the wrapped store each hold `update/reload` and `update/reload-failed`
+
 #### Scenario: The input types of a custom event and of a resume
 
 - **WHEN** the update wraps a store
@@ -16,7 +21,7 @@ The update subsystem and the wrapped store SHALL declare the same input types: e
 
 ### Requirement: A held fault stops the handlers until the time runs again
 
-While the part `update` holds a fault, the update subsystem SHALL run no handler, the wrapped store SHALL apply each input of the store, and the update subsystem SHALL refuse each input that is not an input of the store and is not `time/set-running`, `update/reload`, `update/reload-failed`, or `update/resume`. The update subsystem SHALL refuse `update/send` with the problem `A fault of the script <name> holds the construct.`. Each input of the store SHALL add the names of its changed mapped props to `changed` of `missed`. `time/set-running` with `running` `true` SHALL set `fault` and `missed` to `null`. `update/resume` SHALL set `fault` and `missed` to `null` too.
+While the part `update` holds a fault, the update subsystem SHALL run no handler, the wrapped store SHALL apply each input of the store, and the update subsystem SHALL refuse each input that is not an input of the store, `time/set-running`, `update/reload`, `update/reload-failed`, or `update/resume`. Each input of the store SHALL add the names of its changed mapped props to `changed` of `missed`. `update/resume` and `time/set-running` with `running` `true` SHALL clear `fault` and `missed`.
 
 #### Scenario: A tick while a fault is held
 
@@ -32,6 +37,11 @@ While the part `update` holds a fault, the update subsystem SHALL run no handler
 
 - **WHEN** the part `update` holds a fault, and an input `store/set-field` changes a color
 - **THEN** the store holds the new color, no handler runs, and `changed` of `missed` holds `color` for that component
+
+#### Scenario: A failed reload while a fault is held
+
+- **WHEN** the part `update` holds a fault, and an input subsystem sends `update/reload-failed` with a message
+- **THEN** the result is `ok`, `reloadError` holds the message, the fault stays, and no handler runs
 
 #### Scenario: Resume clears the fault
 
@@ -90,7 +100,7 @@ The update subsystem and the wrapped store SHALL declare the input type `update/
 
 ### Requirement: The update subsystem refuses an update/send that cannot run
 
-The update subsystem SHALL refuse `update/send` with the reason `invalid`, and the record SHALL hold no input, when the payload is not correct, the name is not a custom name, the component is not in the model, the component or its entity is disabled, `begun` is `false`, the part `update` holds a fault, or the script has no handler of that name. Each problem SHALL name the cause, with the path `['payload', 'component']` or `['payload', 'name']` for a field of the payload.
+The update subsystem SHALL refuse `update/send` with the reason `invalid`, and the record SHALL hold no input, when the payload is not correct, the name is not a custom name, the component is not a component of an entity (also a component of an asset), the component or its entity is disabled, `begun` is `false`, the part `update` holds a fault, or the script has no handler of that name. Each problem SHALL name the cause, with the path `['payload', <field>]` for a field of the payload.
 
 #### Scenario: A name that is an event
 
@@ -101,6 +111,11 @@ The update subsystem SHALL refuse `update/send` with the reason `invalid`, and t
 
 - **WHEN** an input `update/send` names a component that is not in the model
 - **THEN** the result is `invalid`, and the problem names the component
+
+#### Scenario: A component of an asset
+
+- **WHEN** an asset has a component of the type of the script `AppBar`, and an input `update/send` names that component
+- **THEN** the result is `invalid`, the problem names the component, and no handler runs
 
 #### Scenario: A disabled component
 
@@ -134,7 +149,7 @@ The update subsystem SHALL refuse `update/send` with the reason `invalid`, and t
 
 ### Requirement: The input update/resume clears a held fault
 
-The update subsystem and the wrapped store SHALL declare the input type `update/resume`. The input SHALL clear `fault` and `missed` of a held fault, and SHALL send the events that the fault held back with the rules of the clear of `time/set-running` with `running` `true`. With no held fault, the input SHALL change nothing, and the update subsystem SHALL give the same part object.
+The update subsystem and the wrapped store SHALL declare the input type `update/resume`. The input SHALL clear `fault` and `missed` of a held fault, and SHALL send the events that the fault held back with the rules of the clear of `time/set-running` with `running` `true`. With no held fault, the input SHALL run no handler and SHALL set `writes` to an empty list, and the update subsystem SHALL give the same part object when `writes` is already empty.
 
 #### Scenario: A clear with held events
 
@@ -148,8 +163,13 @@ The update subsystem and the wrapped store SHALL declare the input type `update/
 
 #### Scenario: No fault
 
-- **WHEN** the part `update` holds no fault, and an input `update/resume` comes
+- **WHEN** the part `update` holds no fault and no write, and an input `update/resume` comes
 - **THEN** the part `update` is the same object as before
+
+#### Scenario: No fault after a write
+
+- **WHEN** the input before held one write of a handler, the part `update` holds no fault, and an input `update/resume` comes
+- **THEN** `writes` of the part `update` is empty, and the store does not apply the write a second time
 
 ### Requirement: The scripts port pauses nothing in a construct with no part time
 
@@ -162,12 +182,22 @@ The scripts port SHALL send `time/set-running` only when the joined state has a 
 
 ### Requirement: The scripts port starts the scripts again after a rewind to a position before the start
 
-After each rewind that leaves `begun` `false` in the part `update`, the scripts port SHALL send `update/start`. The port SHALL send it in the same drain as the rewind, before an input of a timer. The rule SHALL hold for each construct, also a product construct with a part `time`.
+After each rewind that leaves `begun` `false` and no fault in the part `update`, the scripts port SHALL send `update/start`. After each applied `update/resume` that leaves `begun` `false` and no fault, the port SHALL send `update/start` too, as it does after `time/set-running` with `running` `true`. The port SHALL send it in the same drain as the rewind or the resume, before an input of a timer. The rule SHALL hold for each construct, also a product construct with a part `time`.
 
 #### Scenario: A rewind to the first state
 
 - **WHEN** the record holds `update/start` and three inputs, and `hub/rewind` returns to the sequence number 0
 - **THEN** the port sends `update/start`, the record holds `hub/rewind` and then `update/start`, and `begun` is `true`
+
+#### Scenario: A rewind to a held fault of the start
+
+- **WHEN** a handler of `start` threw in `update/start`, and `hub/rewind` returns to the state after that input, at which the part `update` holds the fault and `begun` is `false`
+- **THEN** the port sends no `update/start`, and the listeners of `onFault` get no call
+
+#### Scenario: A resume of a fault of the start
+
+- **WHEN** a handler of `start` threw in `update/start` in a construct with no part `time`, a reload corrected the script, and an input `update/resume` comes
+- **THEN** the fault clears, the port sends `update/start`, the record holds `update/resume` and then `update/start` from the source `scripts`, `begun` is `true`, and the handler of `start` of the new code runs
 
 #### Scenario: A rewind to a later state
 

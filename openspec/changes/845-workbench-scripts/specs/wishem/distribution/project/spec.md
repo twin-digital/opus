@@ -16,7 +16,7 @@ The folder of a new project SHALL also hold `workbench/scripts/`, a copy of the 
 
 ### Requirement: wishem workbench gives the scripts of the project to the workbench
 
-The command `wishem workbench [<folder>]` SHALL start the workbench with `--scripts <folder>/workbench/scripts` when that folder exists. When the folder does not exist, the command SHALL start the workbench with no scripts and SHALL print no error.
+The command `wishem workbench [<folder>]` SHALL start the workbench with the option `scripts` of `runWorkbench` set to `<folder>/workbench/scripts` when that folder exists, as the option `--scripts` of the `start` script does. When the folder does not exist, the command SHALL start the workbench with no scripts and SHALL print no error.
 
 #### Scenario: The scripts of a new project run
 
@@ -27,6 +27,11 @@ The command `wishem workbench [<folder>]` SHALL start the workbench with `--scri
 
 - **WHEN** the workbench of a project runs, and the designer changes `workbench/scripts/AppBar.ts`
 - **THEN** the terminal shows `wishem: the scripts are loaded again (version 2): AppBar`
+
+#### Scenario: The model of the project is not in the reach of a script
+
+- **WHEN** the workbench of a new project of an installed workbench runs, and a script in `workbench/scripts/` reads `workbench/model/state.json` of the project in its handler of `changed`
+- **THEN** the part `update` holds a fault whose message holds `ERR_ACCESS_DENIED`
 
 #### Scenario: A project of an earlier version
 

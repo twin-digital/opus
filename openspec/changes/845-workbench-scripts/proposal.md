@@ -14,9 +14,9 @@ This change gives the workbench construct the update subsystem and the reload, a
 ## What Changes
 
 - The workbench construct has the update subsystem with no clock: the events `start`, `enable`, `disable`, `changed`, `reload`, and the custom events. It has no `time/advance`.
-- The scripts of the workbench run in the **workbench script process**, a child process of the workbench process. The update subsystem runs there. The workbench process holds a proxy that makes one synchronous call for each input, through a worker thread. A call that does not end in 5 seconds, or a process that ends, holds the scripts. The workbench process does not start the process again. A rewind still works after the failure: the proxy keeps the answer of each input of the record.
+- The scripts of the workbench run in the **workbench script process**, a child process of the workbench process. The update subsystem runs there. The workbench process holds a proxy that makes one synchronous call for each input, through a worker thread. A call that does not end in 5 seconds, or a process that ends, holds the scripts. A reaper kills the process when the workbench process ends. The workbench process does not start the process again. A rewind still works after the failure: the proxy keeps the answer of each input of the record.
 - The script process runs with the permission model of #843 and serves no link, so on Node.js 25 or later it has no network. On Node.js 24 the network is not limited (Question #885).
-- The new inputs `update/send` (a custom event for one component) and `update/resume` (clear a held fault). The scripts port pauses nothing in a construct with no clock, and starts the scripts again after a rewind to a position before the start.
+- The new inputs `update/send` (a custom event for one component) and `update/resume` (clear a held fault). The scripts port pauses nothing in a construct with no clock, and starts the scripts again after a rewind to a position before the start and after a resume of a fault of the start.
 - A handler of the workbench that writes a field changes the authored state, also in `start`. The record holds the input of the event, and the part `update` holds each write with the name of its script (`scriptWrites`), so the script is the source of the change. An undo (`hub/rewind`) removes the writes with their input.
 - The workbench loads a changed script again, with the rules of #844. The workbench prints the lines of a reload, of a fault, and of each write.
 - A fault of a workbench script shows in a callout under the views of the workbench, with the button `Resume`.
@@ -50,7 +50,7 @@ This change gives the workbench construct the update subsystem and the reload, a
 ## Impact
 
 - Packages: `scripts`, `update`, `renderer-react`, `host-nodejs`, `construct-manager`, `workbench`, `workbench-app`, `workbench-archive`, `sample-product`, and `product-build` (see "Package Impact" in `design.md`).
-- The plan builds on #843 and #844, which are not merged. Apply starts after both merge. `design.md` names each interface that the plan consumes, and each requirement that #843 or #844 also changes.
+- The plan builds on #843, #844, and #895, which are merged. `design.md` names each interface that the plan consumes, each requirement of `main` that it modifies, and each file and requirement that it shares with #874 (the tool server of the agent, not merged).
 - The joined state of the workbench construct gets the part `update` when it has scripts. A test that asserts the parts of the workbench construct with the default model changes.
 - The base workbench model gets the field `renames` of `AppBar`. A project of an earlier version keeps its model and has no workbench scripts.
 - Two new ports: 4189 for the end-to-end server `--scripts` and 4191 for the end-to-end server `--stage-send` of `workbench-app`.

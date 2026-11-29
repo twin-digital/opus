@@ -86,8 +86,8 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: The wishem command builds a product
 
-- **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build
-- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process as a Node.js container with a relationship to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the product process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the product process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
+- **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build, which starts the construct process `construct.mjs`
+- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process (`run.mjs`) and the construct process (`construct.mjs`) as Node.js containers, a relationship from the product process to the construct process with the label "Starts and stops [child process, IPC]", a relationship from the construct process to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the construct process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the construct process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
 
 #### Scenario: The archive writer writes the workbench archive
 
@@ -99,10 +99,15 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 - **WHEN** the designer runs `wishem workbench` or `wishem new` of an installed workbench
 - **THEN** the row of the workbench process in the table names `workbench-archive` (`wishem workbench`), and the row of the Wishem command process names `workbench-archive` (`wishem new`) and says that `wishem new` writes the model folder and the product model folder of a new project
 
+#### Scenario: A product construct process watches the product scripts
+
+- **WHEN** each product construct process loads the scripts of the product scripts folder at its start and again when a file of a script changes, the check process loads the folder before a start, `wishem build` reads the folder to bundle the scripts, and the designer edits the scripts
+- **THEN** the container diagram shows the product scripts folder as a store of `.ts` and JSON files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the check process to it with the label "Reads [file system]", and a relationship from the Wishem command process to it with the label "Reads [file system]", and no relationship from the workbench process to it
+
 #### Scenario: The workbench process starts a workbench script process
 
 - **WHEN** the `start` script of `workbench-app` starts the workbench script process as a Node.js child process of the workbench process, and the process loads the scripts folder of the workbench
-- **THEN** the container diagram shows the workbench script process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and calls the handlers [child process, IPC]", the workbench scripts folder as a store of TypeScript files, a relationship from the workbench script process to it with the label "Reads and watches [file system]", a relationship from the designer to it with the label "Edits files [text editor]", and the table row of the workbench process says that it never loads a workbench script
+- **THEN** the container diagram shows the workbench script process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and calls the handlers [child process, IPC]", the workbench scripts folder as a store of `.ts` and JSON files, a relationship from the workbench script process to it with the label "Reads and watches [file system]", a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the reaper to the workbench script process with the label "Kills [SIGKILL]", and the table row of the workbench process says that it never loads a workbench script
 
 #### Scenario: The workbench script process has no link
 
@@ -115,7 +120,7 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 
 #### Scenario: The parts of the workbench process
 
-- **WHEN** the `start` script of `@thrashplay/wishem-workbench-app` starts the workbench process with `--product` and `--product-code`
+- **WHEN** the `start` script of `@thrashplay/wishem-workbench-app` starts the workbench process with `--product` and `--product-scripts`
 - **THEN** the component diagram shows the start script, the workbench construct, the storage subsystems, the construct manager, the launcher of the product construct processes, the Vite development server, and the generator of the view types inside the process boundary, and the product construct process outside it
 
 #### Scenario: The construct manager runs the product constructs
@@ -125,13 +130,13 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 
 #### Scenario: A product construct runs the behaviors
 
-- **WHEN** each product construct process loads the product code and runs its native behaviors in its update subsystem
-- **THEN** the component diagram shows no update subsystem and no product code inside the process boundary, and the table of the components says that the product construct process loads the product code
+- **WHEN** each product construct process loads the product scripts and runs their handlers in its update subsystem
+- **THEN** the component diagram shows no update subsystem and no script inside the process boundary, and the table of the components says that the product construct process loads the product scripts
 
 #### Scenario: The start script checks the product code
 
-- **WHEN** the start script checks the product code in a child process before the workbench construct starts
-- **THEN** the component diagram shows a relationship from the start script to the launcher with the label "Checks the product code"
+- **WHEN** the start script checks the product scripts in a child process before the workbench construct starts
+- **THEN** the component diagram shows a relationship from the start script to the launcher with the label "Checks the product scripts"
 
 #### Scenario: The page connects through the Vite development server
 

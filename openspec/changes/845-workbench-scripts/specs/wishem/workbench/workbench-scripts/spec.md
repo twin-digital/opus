@@ -54,7 +54,7 @@ For each input that the hub gives to the subsystem `update`, the proxy SHALL mak
 
 ### Requirement: The workbench script process runs with the permission model
 
-The workbench script process SHALL run with the options of `scriptProcessOptions(folder, { link: false })`: the permission model with read paths only for its packages and the scripts folder, no write, no child process, no worker thread, and no variable of the workbench process. A denied operation SHALL give a fault of the handler that holds `ERR_ACCESS_DENIED`. The process SHALL get no `--allow-net`, so on Node.js 25 or later it has no network. On Node.js 24 the network is not limited.
+The workbench script process SHALL run with the options of `scriptProcessOptions(folder, { link: false })`: the read paths of "Each process that loads product scripts runs with the permission model" (`wishem/workbench/construct-manager`) with the scripts folder, no write, no child process, no worker thread, and no variable of the workbench process. The process SHALL get no `--allow-net`, so on Node.js 25 or later it has no network. On Node.js 24 the network is not limited.
 
 #### Scenario: A script reads a file of the model folder
 
@@ -235,7 +235,7 @@ A rewind of the workbench hub SHALL apply the recorded inputs again, and the scr
 
 ### Requirement: The workbench construct loads a changed script again
 
-The workbench script process SHALL watch the scripts folder and SHALL load a changed script with the rules of "A running product construct loads a changed script again" (`wishem/workbench/construct-manager`). A load that adds a version SHALL give one input `update/reload` with the source `scripts`. A load that fails SHALL give one input `update/reload-failed` and SHALL keep the earlier code. The workbench SHALL print one line for each.
+The workbench script process SHALL watch the scripts folder with the rules of "A running product construct loads a changed script again" (`wishem/workbench/construct-manager`). A load that adds a version SHALL give one `update/reload` from the source `scripts`. A load that fails SHALL give one `update/reload-failed` and keep the earlier code. The workbench SHALL print each line of the watch after `wishem: `. After a rewind, the scripts port SHALL send the current code, also with no library.
 
 #### Scenario: A change of a handler
 
@@ -247,6 +247,16 @@ The workbench script process SHALL watch the scripts folder and SHALL load a cha
 - **WHEN** a person adds a line `}` at the end of `AppBar.ts`
 - **THEN** the terminal shows `wishem: the scripts cannot be loaded again: AppBar.ts: …`, the part `update` holds `reloadError`, and the next rename of the title adds the number of the earlier code
 
+#### Scenario: A removed script stops
+
+- **WHEN** the workbench runs, and a person removes `AppBar.ts` and `AppBar.script.json` from the scripts folder
+- **THEN** the terminal shows `wishem: the scripts are loaded again (version 2): AppBar`, and the next rename of the title does not change `renames`
+
+#### Scenario: A rewind across a reload
+
+- **WHEN** a rename with the version 1 gives `renames` `1`, a reload gives the version 2 that adds 10, a rename gives `renames` `11`, and `hub/rewind` returns to the first rename
+- **THEN** `renames` is `1`, the port sends `update/reload` with the version 2 after the `hub/rewind`, and the next rename adds 10
+
 #### Scenario: A reload with a scripts folder that is a copy
 
 - **WHEN** the workbench runs with `--scripts` for a copy of the scripts folder, and a person changes the file in the copy
@@ -254,12 +264,17 @@ The workbench script process SHALL watch the scripts folder and SHALL load a cha
 
 ### Requirement: A fault of a workbench script holds the scripts
 
-When a handler throws, returns a value that is not correct, or makes the store refuse a write, the part `update` SHALL hold the fault, and the input SHALL apply with no write of a handler. While the fault is held, no handler SHALL run, the hub SHALL refuse `update/send`, and each other input SHALL apply. The scripts port SHALL pause nothing, because the construct has no clock. A fault SHALL give one terminal line: `wishem: the script <name> failed at the event <event>: <message>`.
+When a handler throws, returns a value that is not correct, or makes the store refuse a write, the part `update` SHALL hold the fault, and the input SHALL apply with no write of a handler. While the fault is held, no handler SHALL run, the hub SHALL refuse `update/send`, and each other input SHALL apply. A fault SHALL give one terminal line, also a fault of the start: `wishem: the script <name> failed at the event <event>: <message>`.
 
 #### Scenario: A handler that throws
 
 - **WHEN** the handler of `changed` of `AppBar` throws `boom`, and a client sends `store/set-field` for the title
 - **THEN** the title changes, `renames` does not change, the part `update` holds a fault with the script `AppBar`, the event `changed`, the component of the app bar, and the message `boom`, and the terminal shows `wishem: the script AppBar failed at the event changed: boom`
+
+#### Scenario: A fault of the start
+
+- **WHEN** the handler of `start` of `AppBar` throws `boom`, and the workbench starts
+- **THEN** the terminal shows `wishem: the script AppBar failed at the event start: boom`, and the part `update` holds the fault with `begun` `false`
 
 #### Scenario: A change of the title while the fault is held
 
@@ -273,7 +288,7 @@ When a handler throws, returns a value that is not correct, or makes the store r
 
 ### Requirement: The input update/resume continues the workbench scripts
 
-`update/resume` SHALL clear the fault and `missed`, and SHALL send the events that the fault held back, in the model order, with the code that the part names. A fault of a handler of the clear SHALL give a new fault.
+`update/resume` SHALL clear the fault and `missed`, and SHALL send the events that the fault held back, in the model order, with the code that the part names. A fault of a handler of the clear SHALL give a new fault. When `begun` is `false` after the clear (a fault of the start), the scripts port SHALL send `update/start` again.
 
 #### Scenario: Resume with corrected code
 
@@ -285,19 +300,29 @@ When a handler throws, returns a value that is not correct, or makes the store r
 - **WHEN** the fault is held, the code did not change, `missed` holds `changed` for the title, and a client sends `update/resume`
 - **THEN** the handler throws again and the part `update` holds a new fault
 
+#### Scenario: Resume of a fault of the start
+
+- **WHEN** the handler of `start` of `AppBar` threw, a person corrects `AppBar.ts`, the reload gives the version 2, and a client sends `update/resume`
+- **THEN** the fault clears, the record holds `update/resume` and then `update/start` from the source `scripts`, `begun` is `true`, and the handler of `start` of the version 2 runs
+
 #### Scenario: Resume with no fault
 
-- **WHEN** the part `update` holds no fault, and a client sends `update/resume`
+- **WHEN** the part `update` holds no fault and no write, and a client sends `update/resume`
 - **THEN** the hub accepts the input, and the part `update` is the same object as before
 
 ### Requirement: The page shows a fault of a workbench script
 
-When the part `update` of the workbench link holds a fault, the page SHALL show a callout with the title `Script error` under the pictures of the workbench views. The callout SHALL give the text of the fault, the name of the component when the fault has one, and a button `Resume` that sends `update/resume`. For a fault of the script process, the callout SHALL say `The workbench scripts stopped: <message>` and have no button. With no fault, the page SHALL show no callout.
+When the part `update` of the workbench link holds a fault, the page SHALL show a callout with the title `Script error` under the workbench views. The callout SHALL give the text of `faultLine(fault, update)` of `script-fault.ts`, the name of the component of the fault, and a button `Resume` that sends `update/resume`. For a fault of the script process, the callout SHALL say `The workbench scripts stopped: <message>` and have no button. With no fault, the page SHALL show no callout.
 
 #### Scenario: A fault with a component
 
 - **WHEN** the part `update` holds a fault of `AppBar` at `changed` with the message `boom`
-- **THEN** the page shows the callout `Script error` with the text `The script AppBar failed at the event changed: boom` and the name `AppBar C_5D1F8A3E`, and a button `Resume`
+- **THEN** the page shows the callout `Script error` with the text `The script AppBar failed at the event changed: boom. Correct the script, then press Resume.` and the name `AppBar C_5D1F8A3E`, and a button `Resume`
+
+#### Scenario: A reload that corrects the script
+
+- **WHEN** the part `update` holds a fault of `AppBar` at `changed` with the message `boom`, and `missed.corrected` holds `AppBar` after a reload
+- **THEN** the callout shows the text `The script AppBar failed at the event changed: boom. The construct has the new code. Press Resume to continue.` and the button `Resume`
 
 #### Scenario: Resume
 
@@ -321,7 +346,7 @@ When the part `update` of the workbench link holds a fault, the page SHALL show 
 
 ### Requirement: The workbench stops its script process with the workbench
 
-When the workbench closes, it SHALL stop the hub, and then SHALL close the workbench script process: a message `close`, then `SIGKILL` after 5 seconds. When the workbench process ends with `SIGKILL`, the IPC channel SHALL disconnect and the workbench script process SHALL end. A signal during the start of the script process SHALL stop the start, end the process, and give exit code 0.
+When the workbench closes, it SHALL stop the hub, and then SHALL close the workbench script process: a message `close`, then `SIGKILL` after 5 seconds. When the workbench process ends with `SIGKILL`, the workbench script process SHALL end; a reaper SHALL kill it also when a handler blocks it. A signal during the start of the script process SHALL stop the start, end the process, and give exit code 0.
 
 #### Scenario: Ctrl+C
 
@@ -332,6 +357,11 @@ When the workbench closes, it SHALL stop the hub, and then SHALL close the workb
 
 - **WHEN** the workbench process ends with `SIGKILL`
 - **THEN** the workbench script process ends
+
+#### Scenario: The workbench process is killed while a handler does not end
+
+- **WHEN** a handler of `changed` does not end, a call to it runs, and the workbench process ends with `SIGKILL`
+- **THEN** the workbench script process ends in less than 5 seconds, and no reaper is left
 
 #### Scenario: A signal during the start
 
