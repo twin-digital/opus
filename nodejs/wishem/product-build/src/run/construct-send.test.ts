@@ -33,8 +33,14 @@ afterAll(async () => {
 })
 
 afterEach(async () => {
+  // run.mjs ends its construct process before it exits.
+  const ended = started.splice(0)
+  for (const product of ended) {
+    product.signalGroup('SIGTERM')
+    await product.exit
+  }
   await cleanupRuns()
-  expect(started.splice(0).filter(groupAlive)).toEqual([])
+  expect(ended.filter(groupAlive)).toEqual([])
 })
 
 const run = async (build: RunBuild) => {
