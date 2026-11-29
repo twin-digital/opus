@@ -82,7 +82,7 @@ Options:
 - `id`: the ID of the store. The default is `store`. Each input type starts with the ID and a slash.
 - `model`: the first model. The default is a model with no definitions, no entities, and no assets.
 
-The store applies nine inputs.
+The store applies twelve inputs.
 
 | Input type                    | Payload                            | Effect                                                                                                                 |
 | ----------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -95,14 +95,17 @@ The store applies nine inputs.
 | `store/remove-reference`      | `{ component, field, reference }`  | Removes the ID `reference` from the list. Keeps the order of the other items. Leaves `[]` after the last item.         |
 | `store/set-entity-enabled`    | `{ entity, enabled }`              | Sets the flag `enabled` of the entity. The flags of its components do not change.                                      |
 | `store/set-component-enabled` | `{ component, enabled }`           | Sets the flag `enabled` of the component. Each other component is the same object as before.                           |
+| `store/add-asset`             | `{ asset, index? }`                | Adds the asset at `index`, or at the end with no `index`. The IDs of the asset and its components must be new.         |
+| `store/remove-asset`          | `{ asset }`, the ID of the asset   | Removes the asset. The input is refused when an `asset` field names the asset.                                         |
+| `store/set-asset-enabled`     | `{ asset, enabled }`               | Sets the flag `enabled` of the asset. The flags of its components do not change.                                       |
 
-A field input addresses a component by its ID. A payload with the keys `entity` and `componentType` and no key `component` is refused with a problem at `payload`, `component`. In `add-entity`, an entity or a component with no `enabled` is added with `enabled: true`.
+A field input and `set-component-enabled` address a component by its ID. The store finds the component in the entities, and then in the assets. A payload with the keys `entity` and `componentType` and no key `component` is refused with a problem at `payload`, `component`. In `add-entity`, an entity or a component with no `enabled` is added with `enabled: true`.
 
 The key `reference` is the ID of an entity. `add-reference` refuses an ID that no entity has. An input that changes nothing keeps the same part object. This applies to an `add-reference` of an ID that the list holds, to a `remove-reference` of an ID that the list does not hold, and to a flag input with the value that the flag has. Both inputs refuse a field that does not have the type `reference-list`.
 
-`storeInputs(id)` gives the functions that make these inputs: `replaceModel`, `addEntity(entity, index?)`, `removeEntity`, `setField`, `clearField`, `addReference`, `removeReference`, `setEntityEnabled`, and `setComponentEnabled`.
+`storeInputs(id)` gives the functions that make these inputs: `replaceModel`, `addEntity(entity, index?)`, `removeEntity`, `setField`, `clearField`, `addReference`, `removeReference`, `setEntityEnabled`, `setComponentEnabled`, `addAsset(asset, index?)`, `removeAsset`, and `setAssetEnabled`.
 
-The store applies an input only when the model after the input is correct. Otherwise, the store refuses the input with problems. Each problem has a `message` and a `path`. The part and the record of the hub do not change. An input that changes nothing keeps the same part object. Each part is frozen. An entity that an input does not change is the same object in the new part.
+The store applies an input only when the model after the input is correct. Otherwise, the store refuses the input with problems. Each problem has a `message` and a `path`. The part and the record of the hub do not change. An input that changes nothing keeps the same part object. Each part is frozen. An entity or an asset that an input does not change is the same object in the new part. In `add-asset`, an asset or a component with no `enabled` is added with `enabled: true`.
 
 ```ts
 const hub = createHub({ subsystems: [createStore({ model })] })

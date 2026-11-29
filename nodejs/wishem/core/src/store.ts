@@ -2,7 +2,7 @@ import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { InputProblem, Input, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import { ModelError } from './errors.js'
 import { deepFreeze, isEqual } from './equality.js'
-import type { Component, ComponentOwner, Entity, FieldValue, Id, Model, Problem } from './model.js'
+import type { Component, ComponentOwner, FieldValue, Id, Model, Problem } from './model.js'
 import { validateModel } from './validate-model.js'
 
 export interface StoreOptions {

@@ -1,4 +1,4 @@
-import { createHub, hubInputs } from '@thrashplay/wishem-hub'
+import { createChannelPair, createHub, hubInputs, LINK_PROTOCOL_VERSION, serveLink } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
 import type { Model } from './model.js'
 import { createStore, storeInputs } from './store.js'
@@ -388,5 +388,196 @@ describe('the flag inputs in a hub', () => {
     expect(result).toMatchObject({ ok: false, reason: 'invalid' })
     expect(result.ok ? [] : result.problems.map((problem) => problem.path)).toEqual([['payload', 'component']])
     expect(hub.record()).toHaveLength(0)
+  })
+})
+
+describe('the inputs of the assets in a hub', () => {
+  const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  const H2 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const RING = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const GEM = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const MAP = 'a_7b2a3f4e-5d6c-4e7f-8a0b-1c2d3e4f5a6b'
+  const CRING = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CGEM = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const CMAP = 'c_1f0e9d8c-7b6a-4f5e-8d4c-3b2a1f0e9d8c'
+
+  const image = (id: string, hash: string) => ({ id, type: IMG, enabled: true, fields: { [BYTES]: hash } })
+  const asset = (id: string, component: string, hash: string) => ({
+    id,
+    enabled: true,
+    components: [image(component, hash)],
+  })
+  const assetModel: Model = {
+    definitions: [
+      ...model.definitions,
+      { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+    ],
+    entities: model.entities,
+    assets: [asset(RING, CRING, H1), asset(GEM, CGEM, H1)],
+  }
+
+  /** A checkpoint interval that is larger than the number of inputs: no rewind target is a checkpoint. */
+  const startAssets = () => {
+    const hub = createHub({
+      subsystems: [createStore({ model: assetModel })],
+      checkpointInterval: 50,
+      recordLimit: 100,
+    })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+
+  it('restores a hash with a rewind of set-field from H1 to H2', async () => {
+    const { hub, form } = startAssets()
+    await form.submit(storeInputs().setField({ component: CRING, field: BYTES, value: H2 }))
+    expect(partOf(hub).assets[0]?.components[0]?.fields[BYTES]).toBe(H2)
+    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(partOf(hub).assets[0]?.components[0]?.fields[BYTES]).toBe(H1)
+  })
+
+  it('restores a removed asset at its position with its components', async () => {
+    const { hub, form } = startAssets()
+    const before = partOf(hub)
+    expect(await form.submit(storeInputs().removeAsset(RING))).toEqual({ ok: true, seq: 1 })
+    expect(partOf(hub).assets.map((item) => item.id)).toEqual([GEM])
+    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(partOf(hub).assets.map((item) => item.id)).toEqual([RING, GEM])
+    expect(partOf(hub).assets[0]).toEqual(before.assets[0])
+  })
+
+  it('restores the flag true of an asset with a rewind of set-asset-enabled false', async () => {
+    const { hub, form } = startAssets()
+    await form.submit(storeInputs().setAssetEnabled({ asset: RING, enabled: false }))
+    expect(partOf(hub).assets[0]?.enabled).toBe(false)
+    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(partOf(hub).assets[0]?.enabled).toBe(true)
+  })
+
+  it('restores an added asset to no asset with a rewind of add-asset', async () => {
+    const { hub, form } = startAssets()
+    await form.submit(storeInputs().addAsset({ id: MAP, components: [image(CMAP, H2)] }, 0))
+    expect(partOf(hub).assets.map((item) => item.id)).toEqual([MAP, RING, GEM])
+    await form.submit(hubInputs.rewind(0))
+    expect(partOf(hub).assets.map((item) => item.id)).toEqual([RING, GEM])
+  })
+
+  it('gives the same part in a new hub that replays the record', async () => {
+    const first = startAssets()
+    const inputs = storeInputs()
+    await first.form.submit(inputs.addAsset({ id: MAP, components: [image(CMAP, H1)] }))
+    await first.form.submit(inputs.setField({ component: CMAP, field: BYTES, value: H2 }))
+    await first.form.submit(inputs.setAssetEnabled({ asset: MAP, enabled: false }))
+    await first.form.submit(inputs.removeAsset(GEM))
+    const record = first.hub.record()
+    expect(record.map((item) => item.type)).toEqual([
+      'store/add-asset',
+      'store/set-field',
+      'store/set-asset-enabled',
+      'store/remove-asset',
+    ])
+
+    const second = startAssets()
+    for (const recorded of record) {
+      await second.form.submit({ type: recorded.type, payload: recorded.payload })
+    }
+    expect(second.hub.read().store).toEqual(first.hub.read().store)
+    expect(partOf(second.hub).assets.map((item) => item.id)).toEqual([RING, MAP])
+  })
+
+  it('records no refused input of an asset', async () => {
+    const { hub, form } = startAssets()
+    const result = await form.submit(storeInputs().removeAsset(MAP))
+    expect(result).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(hub.record()).toHaveLength(0)
+  })
+})
+
+describe('a link that carries the assets of a store', () => {
+  const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const RING = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const GEM = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const CRING = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CGEM = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const ring = {
+    id: RING,
+    enabled: true,
+    components: [{ id: CRING, type: IMG, enabled: true, fields: { [BYTES]: H1 } }],
+  }
+  const linkModel: Model = {
+    definitions: [
+      ...model.definitions,
+      { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+    ],
+    entities: model.entities,
+    assets: [ring],
+  }
+
+  const settle = async () => {
+    for (let i = 0; i < 30; i++) {
+      await Promise.resolve()
+    }
+  }
+
+  const connect = async () => {
+    const hub = createHub({ subsystems: [createStore({ model: linkModel })] })
+    hub.start()
+    const [client, server] = createChannelPair()
+    serveLink(hub, server)
+    const received: Record<string, unknown>[] = []
+    client.onMessage((text) => received.push(JSON.parse(text) as Record<string, unknown>))
+    client.send(
+      JSON.stringify({
+        t: 'hello',
+        protocol: LINK_PROTOCOL_VERSION,
+        subsystems: [{ id: 'page-controls', kind: 'input' }],
+      }),
+    )
+    await settle()
+    return { client, received }
+  }
+
+  it('gives the asset in the part store of the welcome message', async () => {
+    const { received } = await connect()
+    const welcome = received.find((message) => message.t === 'welcome') as { state: { store: Model } }
+    expect(welcome.state.store.assets).toEqual([ring])
+  })
+
+  it('accepts add-asset from a client and sends the part store with the new asset', async () => {
+    const { client, received } = await connect()
+    const gem = { id: GEM, components: [{ id: CGEM, type: IMG, fields: { [BYTES]: H1 } }] }
+    client.send(
+      JSON.stringify({
+        t: 'submit',
+        request: 1,
+        subsystem: 'page-controls',
+        input: storeInputs().addAsset(gem),
+      }),
+    )
+    await settle()
+    expect(received.find((message) => message.t === 'result')).toMatchObject({ request: 1, result: { ok: true } })
+    const applied = received.find((message) => message.t === 'applied') as { parts: { store: Model } }
+    expect(applied.parts.store.assets.map((item) => item.id)).toEqual([RING, GEM])
+    expect(applied.parts.store.assets[1]?.enabled).toBe(true)
+  })
+
+  it('accepts a change and a removal of an asset from a client', async () => {
+    const { client, received } = await connect()
+    const send = (request: number, input: unknown) => {
+      client.send(JSON.stringify({ t: 'submit', request, subsystem: 'page-controls', input }))
+    }
+    send(1, storeInputs().setAssetEnabled({ asset: RING, enabled: false }))
+    send(2, storeInputs().removeAsset(RING))
+    await settle()
+    const results = received.filter((message) => message.t === 'result')
+    expect(results.map((message) => (message.result as { ok: boolean }).ok)).toEqual([true, true])
+    const applied = received.filter((message) => message.t === 'applied') as { parts: { store: Model } }[]
+    expect(applied[0]?.parts.store.assets[0]?.enabled).toBe(false)
+    expect(applied[1]?.parts.store.assets).toEqual([])
   })
 })
