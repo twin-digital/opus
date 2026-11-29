@@ -85,11 +85,11 @@ export const faultLine = (fault: ScriptFault): string =>
 
 /** Sends `update/start`, and gives each fault to `onLine`. Pauses the time while a fault is held. */
 export const attachScriptsWithLines = (hub: Hub, onLine: (line: string) => void): ScriptsPort => {
-  const port = attachScripts(hub)
-  port.onFault((fault) => {
-    onLine(faultLine(fault))
+  return attachScripts(hub, {
+    onFault: (fault) => {
+      onLine(faultLine(fault))
+    },
   })
-  return port
 }
 
 /** Starts a clock on a running hub. Throws when the clock cannot start, and then holds no port and no timer. */

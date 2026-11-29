@@ -71,6 +71,19 @@ describe('attachScripts', () => {
     expect(update(hub).begun).toBe(true)
   })
 
+  it('gives the fault of a start that throws to the option onFault, one time', async () => {
+    const { hub } = build({
+      start: () => {
+        throw new Error('startboom')
+      },
+    })
+    const faults: ScriptFault[] = []
+    attachScripts(hub, { onFault: (fault) => faults.push(fault) })
+    await flush()
+    expect(faults).toHaveLength(1)
+    expect(faults[0]).toMatchObject({ script: 'Thing', event: 'start', message: 'startboom' })
+  })
+
   it('pauses the time after a new fault', async () => {
     const { handlers } = failingAt(3)
     const { hub, controls } = build(handlers)

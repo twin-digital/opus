@@ -156,7 +156,7 @@ Terms in each group are in alphabetical order.
 
 **Product construct process** (**Proposed**): The Node.js child process of the workbench process or of the Wishem command process that runs one product construct. It loads the product scripts, serves the link of the construct, and ends when its parent process ends.
 
-**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `model/`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
+**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
 
 **Workbench archive** (**Proposed**): The `.tgz` file of an npm package (`@thrashplay/wishem`) that holds the Wishem packages that the workbench needs. The archive writer makes it. A designer installs it with `npm install --global`.
 
@@ -166,7 +166,7 @@ Terms in each group are in alphabetical order.
 
 **Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes its cache in `.wishem/` of the folder. A project folder is the files of a project.
 
-**Product process** (**Proposed**): The Node.js process that an end user starts with `node run.mjs` in a product build. It holds the hub, the subsystems, and the clock of the product construct, serves the link at `/link`, and serves the files of `page/` on the same port of `127.0.0.1` (default 4770). With `--godot <path>`, it starts the Godot application of the build. It writes no file.
+**Product process** (**Proposed**): The Node.js process that an end user starts with `node run.mjs` in a product build. It holds no hub and no script. It starts the construct process (`construct.mjs`), which holds the hub, the subsystems, the clock, and the scripts of the product construct, serves the link at `/link`, and serves the files of `page/` on the same port of `127.0.0.1` (default 4770). With `--godot <path>`, the product process starts the Godot application of the build. It writes no file.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
 

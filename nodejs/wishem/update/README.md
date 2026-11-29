@@ -74,11 +74,11 @@ While `fault` is not `null`:
 
 ## The scripts port
 
-`attachScripts(hub)` gives a `ScriptsPort`:
+`attachScripts(hub, options?)` gives a `ScriptsPort`. The option `onFault` is a listener that exists before `update/start`, so it gets a fault of the event `start`. A listener that `onFault` of the port adds gets only the faults after it.
 
 - It sends `update/start` after the attach, and again when a fault of `update/start` clears.
 - After each applied input, when `fault` is not `null` and `running` of the part `time` is `true`, it sends `time/set-running` with `running` `false`. It sends one pause for the ticks of one call of the clock, and one after a rewind to a held fault. It does not pause after Resume.
-- `onFault(listener)` calls the listener one time for each fault with a `seq` that the port has not seen. A rewind to a held fault gives no call. A refusal of `update/start` gives a call with the event `update/start`. That fault has the script `update`, empty `entity` and `component`, and the text of the refusal as `message`. It returns a function that removes the listener.
+- `onFault(listener)` calls the listener one time for each fault with a `seq` that the port has not seen, from the time of the call. A fault of `update/start` that the hub applies during `attachScripts` goes only to the option `onFault`. A rewind to a held fault gives no call. A refusal of `update/start` gives a call with the event `update/start`. That fault has the script `update`, empty `entity` and `component`, and the text of the refusal as `message`. It returns a function that removes the listener.
 - `close()` detaches the port.
 
 ## The refusal of an input

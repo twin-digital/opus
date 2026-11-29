@@ -454,7 +454,7 @@ Delete `check.mjs` after the run. The function `writeWorkbenchArchive` of `workb
 rm -rf "$HOME"/wishem-a6-*
 ```
 
-Make sure that no process of the guide runs (`pgrep -f run.mjs`) and that `docker ps -a` shows no container of the guide.
+Make sure that no process of the guide runs (`pgrep -f "run.mjs|construct.mjs"`) and that `docker ps -a` shows no container of the guide.
 
 ## Observed faults
 

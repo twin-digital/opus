@@ -106,6 +106,7 @@ describe('the construct process of a real build runs with the permission model',
 
     expect(fault).toMatchObject({ script: 'Count', event: 'start' })
     expect(fault.message).toContain('ERR_ACCESS_DENIED')
+    expect(started.output()).toMatch(/wishem: the script Count failed at the event start: .*ERR_ACCESS_DENIED/)
     expect(started.output()).not.toContain(SECRET)
     started.signalGroup('SIGINT')
     expect(await started.exit).toBe(0)
@@ -118,6 +119,7 @@ describe('the construct process of a real build runs with the permission model',
 
     expect(fault).toMatchObject({ script: 'Count', event: 'start' })
     expect(fault.message).toContain('ERR_ACCESS_DENIED')
+    expect(started.output()).toMatch(/wishem: the script Count failed at the event start: .*ERR_ACCESS_DENIED/)
     started.signalGroup('SIGINT')
     expect(await started.exit).toBe(0)
     expect(await exists(join(writing.folder, 'written.txt'))).toBe(false)

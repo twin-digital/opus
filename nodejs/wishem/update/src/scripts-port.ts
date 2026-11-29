@@ -13,13 +13,19 @@ export interface ScriptsPort {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
+export interface AttachScriptsOptions {
+  /** Listens from before `update/start`, so it sees a fault of the start. */
+  onFault?: (fault: ScriptFault) => void
+}
+
 const ignore = (): void => undefined
 
 /**
  * Attaches the input subsystem `scripts` to a running hub and sends `update/start`.
  * While the part `update` holds a fault, it pauses the time. Throws when the hub is not running or has no update subsystem.
+ * The option `onFault` is a listener that exists before `update/start`.
  */
-export const attachScripts = (hub: Hub): ScriptsPort => {
+export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): ScriptsPort => {
   if (hub.status !== 'running') {
     throw new Error('The hub is not running.')
   }
@@ -28,6 +34,9 @@ export const attachScripts = (hub: Hub): ScriptsPort => {
   }
   const port = hub.attach({ id: SCRIPTS_ID, kind: 'input' })
   const listeners = new Set<(fault: ScriptFault) => void>()
+  if (options.onFault !== undefined) {
+    listeners.add(options.onFault)
+  }
   const seen = new Set<number>()
   let pausing = false
   let starting = false

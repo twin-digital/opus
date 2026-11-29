@@ -490,7 +490,7 @@ A built-in subsystem needs no adapter. A library can replace a built-in subsyste
 
 ## Distribution
 
-- A product is distributed as a product build: a folder and its `.tar.gz` archive that `wishem build` writes. The build holds `run.mjs` (the product process, with the hub, the subsystems, the clock, and the product scripts), the model, and optionally the page and a Godot pack. (**Proposed**, decision of the lead agent in #543)
+- A product is distributed as a product build: a folder and its `.tar.gz` archive that `wishem build` writes. The build holds `run.mjs` (the product process, which starts the construct process) and `construct.mjs` (the construct process, with the hub, the subsystems, the clock, and the product scripts), the model, and optionally the page and a Godot pack. (**Proposed**, decision of the lead agent in #543)
 - An end user runs the build with `node run.mjs` on a computer with Node.js 24. The build needs no checkout, no package manager, and no `node_modules`. A Godot renderer runs with the Godot 4.7.2 of the end user. (**Proposed**, decision of the lead agent in #543)
 - For the MVP, the hub of each construct is in a Node.js process, and each renderer reads it through a link. The product process holds the hub, and the page and the Godot application reach it through the link. (**Agreed**, owner, 2026-11-27)
 - The build holds no module of the workbench. The builder checks the module list of each bundle at each build.

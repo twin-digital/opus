@@ -510,12 +510,12 @@ export interface ScriptsPort {
   close(): void
 }
 /** Attaches the input subsystem `scripts` to a running hub, sends `update/start`, and pauses the time while a fault is held. */
-export const attachScripts: (hub: Hub) => ScriptsPort
+export const attachScripts: (hub: Hub, options?: { onFault?: (fault: ScriptFault) => void }) => ScriptsPort
 ```
 
 `Fields`, `Tick`, `NativeBehavior`, and `checkBehaviors` are removed.
 
-`ScriptsPort.onFault` reads the applied events of the hub, so a process prints the line of a fault from the state (D10). It is not a request between two subsystems.
+The option `onFault` of `attachScripts` is a listener that exists before `update/start`, so it gets a fault of the event `start`. `ScriptsPort.onFault` adds listeners that get the faults after the call. `ScriptsPort.onFault` reads the applied events of the hub, so a process prints the line of a fault from the state (D10). It is not a request between two subsystems.
 
 `@thrashplay/wishem-construct-manager/node`:
 

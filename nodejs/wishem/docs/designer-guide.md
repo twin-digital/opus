@@ -133,7 +133,7 @@ wishem: build at /home/ana/games/my-game/build/my-game
 wishem: archive at /home/ana/games/my-game/build/my-game.tar.gz
 ```
 
-The build holds `run.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build and holds their licences.
+The build holds `run.mjs`, `construct.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build and holds their licences.
 
 If the folder of the views holds no React view, the command prints `wishem: the folder <path> holds no React view`, writes no file, and ends with exit code 1. A new project has no view, so add a view first.
 

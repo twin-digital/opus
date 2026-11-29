@@ -40,7 +40,7 @@ wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--p
 
 The command makes a product build of the model folder `--product`: the folder `--out` and the archive `<out>.tar.gz`. The code is in [`@thrashplay/wishem-product-build`](../product-build/README.md). The command needs `--product-views` or `--godot-views`.
 
-- `--product-scripts` is the folder of the product scripts. The command resolves it from the folder of the command process, and the builder checks it with `checkProductScripts` and puts the scripts into `run.mjs`.
+- `--product-scripts` is the folder of the product scripts. The command resolves it from the folder of the command process, and the builder checks it with `checkProductScripts` and puts the scripts into `construct.mjs`.
 - `--product-views` is a folder of React views with sidecars. `--godot-views` is a folder of Godot views. The second option needs Docker.
 - `--name` is the name of the product. The default is the base name of `--out`.
 - `--step-ms` is the step of the clock in milliseconds. The default is 50.

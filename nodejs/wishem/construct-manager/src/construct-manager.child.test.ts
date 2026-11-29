@@ -543,6 +543,15 @@ describe('attachConstructManager with product construct processes', () => {
       expect(lines.filter((line) => line.includes('failed at the event'))).toHaveLength(1)
     })
 
+    it('logs the fault line of a start that throws', { timeout: 20000 }, async () => {
+      const scripts = await writeScripts("export default { start: () => { throw new Error('startboom') } }\n")
+      setup({ productScripts: scripts })
+      await start('play', false)
+      await eventually(() =>
+        lines.includes('wishem: construct play: the script Counter failed at the event start: startboom'),
+      )
+    })
+
     it('logs the line of the process that a script writes when it loads', { timeout: 20000 }, async () => {
       const scripts = await writeScripts(`console.log(\`pid \${process.pid}\`)\n${handlerCode('return undefined')}`)
       setup({ productScripts: scripts })
