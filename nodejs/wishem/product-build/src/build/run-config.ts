@@ -7,7 +7,10 @@ export const PRODUCT_SCRIPTS_MODULE_ID = 'virtual:wishem-product-scripts'
 
 // Two folders below the package root in `src/build` and in `dist/build`.
 const PACKAGE_ROOT = resolve(import.meta.dirname, '..', '..')
-const MAIN = resolve(PACKAGE_ROOT, 'src', 'run', 'main.ts')
+const ENTRIES = {
+  run: { source: resolve(PACKAGE_ROOT, 'src', 'run', 'main.ts'), file: 'run.mjs' },
+  construct: { source: resolve(PACKAGE_ROOT, 'src', 'run', 'construct.ts'), file: 'construct.mjs' },
+}
 const RESOLVED = `\0${PRODUCT_SCRIPTS_MODULE_ID}`
 const SIDECAR_SUFFIX = '.script.json'
 
@@ -32,7 +35,9 @@ const productScriptsPlugin = (productScripts: string | undefined): Plugin => ({
   name: 'wishem-product-scripts',
   enforce: 'pre',
   resolveId: (id, importer) =>
-    id === PRODUCT_SCRIPTS_MODULE_ID || (id === './product-scripts.js' && importer === MAIN) ? RESOLVED : undefined,
+    id === PRODUCT_SCRIPTS_MODULE_ID || (id === './product-scripts.js' && importer === ENTRIES.construct.source) ?
+      RESOLVED
+    : undefined,
   load: (id) => {
     if (id !== RESOLVED) {
       return undefined
@@ -42,18 +47,20 @@ const productScriptsPlugin = (productScripts: string | undefined): Plugin => ({
 })
 
 export interface RunConfigOptions {
+  /** `run` builds the product process `run.mjs`. `construct` builds the construct process `construct.mjs`. */
+  entry: keyof typeof ENTRIES
   /** The absolute path of the folder of the product scripts. */
   productScripts?: string | undefined
-  /** The build folder. The build writes `run.mjs` and keeps the other files. */
+  /** The build folder. The build writes one file and keeps the other files. */
   outDir: string
 }
 
-/** The Vite settings that build the product process into `run.mjs`. */
+/** The Vite settings that build one process of the product into one file. Only `construct.mjs` holds the scripts. */
 export const runConfig = (options: RunConfigOptions): InlineConfig => ({
   root: PACKAGE_ROOT,
   configFile: false,
   logLevel: 'warn',
-  plugins: [productScriptsPlugin(options.productScripts)],
+  plugins: options.entry === 'construct' ? [productScriptsPlugin(options.productScripts)] : [],
   resolve: { conditions: ['source'] },
   ssr: {
     noExternal: true,
@@ -61,14 +68,14 @@ export const runConfig = (options: RunConfigOptions): InlineConfig => ({
     resolve: { conditions: ['source', ...defaultServerConditions] },
   },
   build: {
-    ssr: MAIN,
+    ssr: ENTRIES[options.entry].source,
     outDir: options.outDir,
     emptyOutDir: false,
     minify: false,
     sourcemap: false,
     target: 'node24',
     rolldownOptions: {
-      output: { entryFileNames: 'run.mjs', format: 'es', codeSplitting: false },
+      output: { entryFileNames: ENTRIES[options.entry].file, format: 'es', codeSplitting: false },
     },
   },
 })

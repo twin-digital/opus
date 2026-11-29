@@ -42,7 +42,7 @@ export interface ProductBuild {
   folder: string
   archive: string
   /** The module IDs of each bundle, for the check of the workbench and its tests. */
-  modules: { page: readonly string[]; run: readonly string[] }
+  modules: { page: readonly string[]; run: readonly string[]; construct: readonly string[] }
 }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -182,9 +182,12 @@ const writeBuild = async (
   if (options.productViews !== undefined) {
     pageModules = moduleIds(await build(pageConfig(options.productViews, join(folder, 'page'))))
   }
-  const runModules = moduleIds(await build(runConfig({ productScripts: options.productScripts, outDir: folder })))
+  const runModules = moduleIds(await build(runConfig({ entry: 'run', outDir: folder })))
+  const constructModules = moduleIds(
+    await build(runConfig({ entry: 'construct', productScripts: options.productScripts, outDir: folder })),
+  )
 
-  const offender = findWorkbenchModule([...pageModules, ...runModules])
+  const offender = findWorkbenchModule([...pageModules, ...runModules, ...constructModules])
   if (offender !== undefined) {
     throw new BuildError('workbench-module', workbenchModuleLine(offender))
   }
@@ -215,8 +218,8 @@ const writeBuild = async (
     })}\n`,
   )
   await writeFile(join(folder, 'README.txt'), await readFile(README_FILE, 'utf8'))
-  await writeNotices(folder, [...pageModules, ...runModules])
+  await writeNotices(folder, [...pageModules, ...runModules, ...constructModules])
   await writeArchive(folder, archive)
 
-  return { folder, archive, modules: { page: pageModules, run: runModules } }
+  return { folder, archive, modules: { page: pageModules, run: runModules, construct: constructModules } }
 }

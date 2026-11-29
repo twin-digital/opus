@@ -20,6 +20,7 @@ describe('the readme of a product build', () => {
   it('names each file of a build', () => {
     for (const file of [
       'run.mjs',
+      'construct.mjs',
       'model/',
       'product.json',
       'page/',
@@ -28,6 +29,19 @@ describe('the readme of a product build', () => {
       'THIRD-PARTY-NOTICES.txt',
     ]) {
       expect(text).toContain(file)
+    }
+  })
+
+  it('says what a script can reach', () => {
+    for (const phrase of [
+      '--permission',
+      '--allow-fs-read',
+      'Node.js 25 or later',
+      '--allow-net',
+      'The network is not limited.',
+      'A script is trusted code.',
+    ]) {
+      expect(text).toContain(phrase)
     }
   })
 })

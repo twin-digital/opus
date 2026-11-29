@@ -1,0 +1,129 @@
+// @vitest-environment node
+// One build in beforeAll (measured: about 0.2 s). The beforeAll limit and the limits of the 5 tests add up to
+// 15 + 5 * 20 = 115 seconds.
+import { createServer } from 'node:net'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import type { HubEvent } from '@thrashplay/wishem-hub'
+import { makeRunBuild } from './run-build.js'
+import type { RunBuild } from './run-build.js'
+import {
+  cleanupRuns,
+  connect,
+  freePort,
+  groupAlive,
+  HOLD_LISTEN,
+  isFree,
+  linkOf,
+  runProduct,
+  until,
+} from './run-process.js'
+
+const BUILD_MS = 15_000
+const TEST_MS = 20_000
+
+let build: RunBuild
+
+beforeAll(async () => {
+  build = await makeRunBuild()
+}, BUILD_MS)
+
+afterAll(async () => {
+  await build.dispose()
+})
+
+afterEach(cleanupRuns)
+
+describe('run.mjs of a real build: the stop', () => {
+  it('stops on Ctrl+C with an open link: stopping, exit code 0, and a free port', { timeout: TEST_MS }, async () => {
+    const port = await freePort()
+    const started = runProduct(build.folder, ['--port', String(port)])
+    await until(
+      () => linkOf(started.output()) !== undefined,
+      () => started.output(),
+    )
+    const link = await connect(linkOf(started.output()) ?? '')
+    const events: HubEvent[] = []
+    link.ports.viewer.subscribe((event) => events.push(event))
+
+    started.signalGroup('SIGINT')
+
+    expect(await started.exit).toBe(0)
+    await link.closed
+    expect(events.some((event) => event.type === 'stopping')).toBe(true)
+    expect(await isFree(port)).toBe(true)
+    expect(groupAlive(started)).toBe(false)
+  })
+
+  it('ends with exit code 0 and a free port for SIGTERM before the link line', { timeout: TEST_MS }, async () => {
+    const port = await freePort()
+    const started = runProduct(build.folder, ['--port', String(port)], { preload: HOLD_LISTEN })
+    await until(
+      () => started.output().includes('wishem: product fixture'),
+      () => started.output(),
+    )
+
+    expect(linkOf(started.output())).toBeUndefined()
+    const signalled = Date.now()
+    started.child.kill('SIGTERM')
+
+    expect(await started.exit).toBe(0)
+    expect(Date.now() - signalled).toBeLessThan(5000)
+    expect(await isFree(port)).toBe(true)
+    expect(groupAlive(started)).toBe(false)
+  })
+
+  it(
+    'ends with exit code 0 for Ctrl+C before the link line, with no wait for the hold',
+    { timeout: TEST_MS },
+    async () => {
+      const started = runProduct(build.folder, ['--port', '0'], { preload: HOLD_LISTEN })
+      await until(
+        () => started.output().includes('wishem: product fixture'),
+        () => started.output(),
+      )
+      const signalled = Date.now()
+
+      started.signalGroup('SIGINT')
+
+      expect(await started.exit).toBe(0)
+      expect(Date.now() - signalled).toBeLessThan(5000)
+      expect(groupAlive(started)).toBe(false)
+    },
+  )
+
+  it('ends with exit code 0 when the start fails after a SIGTERM', { timeout: TEST_MS }, async () => {
+    const blocker = createServer()
+    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+    const port = (blocker.address() as { port: number }).port
+    try {
+      const started = runProduct(build.folder, ['--port', String(port)], { preload: HOLD_LISTEN })
+      await until(
+        () => started.output().includes('wishem: product fixture'),
+        () => started.output(),
+      )
+
+      started.child.kill('SIGTERM')
+
+      expect(await started.exit).toBe(0)
+      expect(started.output()).not.toContain('is in use')
+      expect(groupAlive(started)).toBe(false)
+    } finally {
+      await new Promise((resolve) => blocker.close(resolve))
+    }
+  })
+
+  it('ends the construct process and frees the port for SIGTERM to run.mjs only', { timeout: TEST_MS }, async () => {
+    const port = await freePort()
+    const started = runProduct(build.folder, ['--port', String(port)])
+    await until(
+      () => linkOf(started.output()) !== undefined,
+      () => started.output(),
+    )
+
+    started.child.kill('SIGTERM')
+
+    expect(await started.exit).toBe(0)
+    expect(await isFree(port)).toBe(true)
+    expect(groupAlive(started)).toBe(false)
+  })
+})

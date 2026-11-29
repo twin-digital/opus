@@ -8,7 +8,7 @@ import { PRODUCT_SCRIPTS_MODULE_ID, runConfig } from './run-config.js'
 const RESOLVED = `\0${PRODUCT_SCRIPTS_MODULE_ID}`
 
 const scriptsPlugin = (productScripts?: string): Plugin => {
-  const found = runConfig({ outDir: '/out', productScripts })
+  const found = runConfig({ entry: 'construct', outDir: '/out', productScripts })
     .plugins?.flat()
     .find((plugin): plugin is Plugin => typeof plugin === 'object' && plugin !== null && 'name' in plugin)
   if (!found) {
@@ -24,17 +24,36 @@ const call = (hook: unknown, ...args: unknown[]): unknown => {
 
 describe('runConfig', () => {
   it('builds the entry of the product process into run.mjs, with each dependency in the bundle', () => {
-    const config = runConfig({ outDir: '/out' })
+    const config = runConfig({ entry: 'run', outDir: '/out' })
 
     expect(config.build?.outDir).toBe('/out')
     expect(config.build?.emptyOutDir).toBe(false)
     expect(config.build?.minify).toBe(false)
+    expect(config.build?.ssr).toBe(join(import.meta.dirname, '..', 'run', 'main.ts'))
     expect(config.ssr?.noExternal).toBe(true)
     expect(JSON.stringify(config.build)).toContain('run.mjs')
+    expect(JSON.stringify(config.build)).not.toContain('construct.mjs')
   })
 
-  it('builds one file for Node.js 24 with no source map and the source condition', () => {
-    const config = runConfig({ outDir: '/out' })
+  it('builds the entry of the construct process into construct.mjs, with each dependency in the bundle', () => {
+    const config = runConfig({ entry: 'construct', outDir: '/out' })
+
+    expect(config.build?.outDir).toBe('/out')
+    expect(config.build?.emptyOutDir).toBe(false)
+    expect(config.build?.ssr).toBe(join(import.meta.dirname, '..', 'run', 'construct.ts'))
+    expect(config.ssr?.noExternal).toBe(true)
+    expect(JSON.stringify(config.build)).toContain('construct.mjs')
+    expect(JSON.stringify(config.build)).not.toContain('run.mjs')
+  })
+
+  it('gives the bundle of run.mjs no module of the scripts', () => {
+    const config = runConfig({ entry: 'run', outDir: '/out', productScripts: '/scripts' })
+
+    expect(config.plugins).toEqual([])
+  })
+
+  it.each(['run', 'construct'] as const)('builds one file for Node.js 24 with no source map (%s)', (entry) => {
+    const config = runConfig({ entry, outDir: '/out' })
     const output = (config.build?.rolldownOptions?.output ?? {}) as { codeSplitting?: unknown; format?: unknown }
 
     expect(config.build?.target).toBe('node24')
@@ -84,7 +103,7 @@ describe('runConfig', () => {
 
     it('replaces the stub module of the product process', () => {
       const plugin = scriptsPlugin()
-      const importer = join(import.meta.dirname, '..', 'run', 'main.ts')
+      const importer = join(import.meta.dirname, '..', 'run', 'construct.ts')
 
       expect(call(plugin.resolveId, './product-scripts.js', importer)).toBe(RESOLVED)
       expect(call(plugin.resolveId, './product-scripts.js', '/other.ts')).toBeUndefined()

@@ -1,0 +1,117 @@
+// @vitest-environment node
+// One build in beforeAll (measured: about 0.2 s). The tests run `run.mjs` and end before or at the start of the construct process.
+// The beforeAll limit and the limits of the 12 tests add up to 15 + 9 * 5 + 20 + 2 * 10 = 100 seconds.
+import { createServer } from 'node:net'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { cleanupRuns, linkOf, runProduct, until } from './run-process.js'
+import { makeRunBuild } from './run-build.js'
+import type { RunBuild } from './run-build.js'
+
+const BUILD_MS = 15_000
+const FAST_MS = 5_000
+const RUN_MS = 20_000
+const START_MS = 10_000
+
+let build: RunBuild
+
+beforeAll(async () => {
+  build = await makeRunBuild()
+}, BUILD_MS)
+
+afterAll(async () => {
+  await build.dispose()
+})
+
+afterEach(cleanupRuns)
+
+describe('run.mjs of a real build: the options and the start', () => {
+  it.each([
+    ['an empty port', ['--port', '']],
+    ['a port of 65536', ['--port', '65536']],
+    ['a port with a sign', ['--port', '-1']],
+    ['a port that is not a number', ['--port', 'many']],
+    ['an empty path of Godot', ['--godot', '']],
+    ['arguments for Godot with no --godot', ['--', '--x']],
+    ['an option that does not exist', ['--bogus']],
+  ])('ends with exit code 2 and the usage line for %s', { timeout: FAST_MS }, async (_name, args) => {
+    const started = runProduct(build.folder, args, { exitMs: FAST_MS })
+
+    expect(await started.exit).toBe(2)
+    expect(started.output()).toContain('usage: node run.mjs')
+    expect(started.output()).toMatch(/^wishem: \S/m)
+    expect(linkOf(started.output())).toBeUndefined()
+  })
+
+  it('refuses --godot for a build with no Godot application with exit code 2', { timeout: FAST_MS }, async () => {
+    const started = runProduct(build.folder, ['--port', '0', '--godot', 'godot'], { exitMs: FAST_MS })
+
+    expect(await started.exit).toBe(2)
+    expect(started.output()).toContain('wishem: this build has no Godot application')
+    expect(linkOf(started.output())).toBeUndefined()
+  })
+
+  it('refuses a Node.js older than 24 with exit code 1', { timeout: FAST_MS }, async () => {
+    const fake = "data:text/javascript,Object.defineProperty(process.versions,'node',{value:'20.1.0'})"
+    const child = runProduct(build.folder, ['--port', '0'], {
+      exitMs: FAST_MS,
+      env: { NODE_OPTIONS: `--import=${fake}` },
+    })
+
+    expect(await child.exit).toBe(1)
+    expect(child.output()).toContain('wishem: this product needs Node.js 24 or later')
+    expect(linkOf(child.output())).toBeUndefined()
+  })
+
+  it('accepts the port 65535', { timeout: RUN_MS }, async () => {
+    const started = runProduct(build.folder, ['--port', '65535'])
+    await until(
+      () => linkOf(started.output()) !== undefined,
+      () => started.output(),
+    )
+
+    expect(linkOf(started.output())).toBe('ws://127.0.0.1:65535/link')
+    started.signalGroup('SIGINT')
+    expect(await started.exit).toBe(0)
+  })
+
+  it('names the port and ends with exit code 1 when the port is in use', { timeout: START_MS }, async () => {
+    const blocker = createServer()
+    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+    const port = (blocker.address() as { port: number }).port
+    try {
+      const started = runProduct(build.folder, ['--port', String(port)], { exitMs: START_MS })
+
+      expect(await started.exit).toBe(1)
+      expect(started.output()).toContain(`wishem: port ${String(port)} is in use`)
+      expect(linkOf(started.output())).toBeUndefined()
+    } finally {
+      await new Promise((resolve) => blocker.close(resolve))
+    }
+  })
+
+  it(
+    'names the port 4770 and ends with exit code 1 when it gets no port and 4770 is in use',
+    { timeout: START_MS },
+    async () => {
+      const blocker = createServer()
+      const held = await new Promise<boolean>((resolve) => {
+        blocker.once('error', () => {
+          resolve(false)
+        })
+        blocker.listen(4770, '127.0.0.1', () => {
+          resolve(true)
+        })
+      })
+      try {
+        const started = runProduct(build.folder, [], { exitMs: START_MS })
+
+        expect(await started.exit).toBe(1)
+        expect(started.output()).toContain('wishem: port 4770 is in use')
+      } finally {
+        if (held) {
+          await new Promise((resolve) => blocker.close(resolve))
+        }
+      }
+    },
+  )
+})

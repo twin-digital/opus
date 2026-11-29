@@ -91,6 +91,7 @@ describe('buildProduct', () => {
     expect(files).toEqual(
       expect.arrayContaining([
         'run.mjs',
+        'construct.mjs',
         'product.json',
         'README.txt',
         'NOTICE.txt',
@@ -122,18 +123,33 @@ describe('buildProduct', () => {
   })
 
   it('holds no module of the workbench, and no hub in the page', () => {
-    const all = [...build.modules.page, ...build.modules.run]
+    const all = [...build.modules.page, ...build.modules.run, ...build.modules.construct]
 
     expect(all.length).toBeGreaterThan(0)
     expect(all.filter((id) => /\/(?:workbench|workbench-app|command)\//.test(id))).toEqual([])
     expect(build.modules.page.some((id) => id.endsWith('/hub/src/hub.ts'))).toBe(false)
-    expect(build.modules.run.some((id) => id.endsWith('/product-construct.ts'))).toBe(true)
-    expect(build.modules.run.some((id) => id.endsWith('/sample-scripts/Count.ts'))).toBe(true)
-    const manager = build.modules.run
+    expect(build.modules.construct.some((id) => id.endsWith('/product-construct.ts'))).toBe(true)
+    expect(build.modules.construct.some((id) => id.endsWith('/sample-scripts/Count.ts'))).toBe(true)
+    const manager = build.modules.construct
       .filter((id) => /\/construct-manager\/(?:src|dist)\//.test(id))
       .map((id) => id.replace(/^.*\/construct-manager\/(?:src|dist)\//, ''))
       .sort()
     expect(manager).toEqual(['ids.ts', 'product-construct.ts'])
+  })
+
+  it('holds no module of a script and no module of the hub in run.mjs', async () => {
+    const run = await readFile(join(build.folder, 'run.mjs'), 'utf8')
+
+    expect(build.modules.run.length).toBeGreaterThan(0)
+    expect(build.modules.run.some((id) => id.endsWith('/run/main.ts'))).toBe(true)
+    expect(
+      build.modules.run.filter((id) =>
+        /\/(?:hub|scripts|update|construct-manager|sample-product|core)\/|\/node_modules\/ws\/|\/sample-scripts\//.test(
+          id,
+        ),
+      ),
+    ).toEqual([])
+    expect(run).not.toContain('time/advance')
   })
 
   it('names react, react-dom, and ws in the third-party notices', async () => {
@@ -326,15 +342,15 @@ describe('buildProduct', () => {
   }
 
   it(
-    'holds the scripts in run.mjs, with no scripts folder, and runs them from the build',
+    'holds the scripts in construct.mjs, with no scripts folder, and runs them from the build',
     { timeout: RUN_MS },
     async () => {
       const files = await names(build.folder)
-      const run = await readFile(join(build.folder, 'run.mjs'), 'utf8')
+      const construct = await readFile(join(build.folder, 'construct.mjs'), 'utf8')
       await rm(scriptsCopy, { recursive: true, force: true })
 
       expect(files.some((file) => file.startsWith('scripts/'))).toBe(false)
-      expect(run).toContain('time/advance')
+      expect(construct).toContain('time/advance')
 
       await running(build.folder, async (link) => {
         const count = () =>
@@ -364,13 +380,17 @@ describe('buildProduct', () => {
     },
   )
 
-  it('bundles each package into run.mjs, so that it imports no package', async () => {
-    const run = await readFile(join(build.folder, 'run.mjs'), 'utf8')
-    const imported = [...run.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((match) => match[1])
+  it.each(['run.mjs', 'construct.mjs'])('bundles each package into %s, so that it imports no package', async (file) => {
+    const text = await readFile(join(build.folder, file), 'utf8')
+    const imported = [...text.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((match) => match[1])
 
     expect(imported.length).toBeGreaterThan(0)
     expect(imported.filter((name) => !name.startsWith('node:'))).toEqual([])
-    expect(build.modules.run.some((id) => id.includes('/node_modules/ws/'))).toBe(true)
+  })
+
+  it('holds ws in construct.mjs only', () => {
+    expect(build.modules.construct.some((id) => id.includes('/node_modules/ws/'))).toBe(true)
+    expect(build.modules.run.some((id) => id.includes('/node_modules/ws/'))).toBe(false)
   })
 
   it('refuses a Godot views folder that does not exist, and writes no file', async () => {

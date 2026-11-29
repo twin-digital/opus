@@ -70,6 +70,8 @@ await test(
         built.lines.join('\n'),
       )
       assert.ok((await stat(join(out, 'godot', 'product.pck'))).size > 0)
+      assert.ok((await stat(join(out, 'run.mjs'))).size > 0, 'the build holds run.mjs')
+      assert.ok((await stat(join(out, 'construct.mjs'))).size > 0, 'the build holds construct.mjs')
       assert.deepEqual(containersOf(label), [], 'a container of the run remains')
     } finally {
       const ids = containersOf(label)

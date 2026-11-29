@@ -1,0 +1,160 @@
+// Test support: `node run.mjs` of a real build in its own process group, and the helpers of the tests of its processes.
+import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { cp, mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
+import type { RemoteLink } from '@thrashplay/wishem-hub'
+import { reapWhenParentDies } from './reap.js'
+
+export const HOLD_LISTEN = join(import.meta.dirname, 'hold-listen.ts')
+
+/** The limit of each wait for an event of a process. */
+export const WAIT_MS = 15_000
+
+export interface RunningProduct {
+  child: ChildProcess
+  /** The lines of the standard output and the standard error, in the order of arrival. */
+  output(): string
+  /** Resolves with the exit code of `run.mjs`. Rejects after `WAIT_MS`. */
+  exit: Promise<number | null>
+  /** Sends a signal to the process group. */
+  signalGroup(signal: NodeJS.Signals): void
+}
+
+export interface RunOptions {
+  env?: Record<string, string>
+  /** Gives the path of a preload for the construct process (`WISHEM_TEST_CONSTRUCT_PRELOAD`). */
+  preload?: string
+  /** Default: the limit of `exit`. */
+  exitMs?: number
+}
+
+const running: RunningProduct[] = []
+const folders: string[] = []
+const links: RemoteLink[] = []
+
+/** Runs `node run.mjs <args>` in the build folder, in its own process group. `cleanupRuns` ends the group. */
+export const runProduct = (folder: string, args: string[], options: RunOptions = {}): RunningProduct => {
+  const child = spawn(process.execPath, ['run.mjs', ...args], {
+    cwd: folder,
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      ...(options.preload === undefined ? {} : { WISHEM_TEST_CONSTRUCT_PRELOAD: options.preload }),
+      ...options.env,
+    },
+  })
+  if (child.pid !== undefined) {
+    reapWhenParentDies(child.pid)
+  }
+  let text = ''
+  child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
+  child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
+  const limit = options.exitMs ?? WAIT_MS
+  const exit = new Promise<number | null>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`no exit within ${String(limit)} ms:\n${text}`))
+    }, limit)
+    child.once('close', (code) => {
+      clearTimeout(timer)
+      resolve(code)
+    })
+  })
+  exit.catch(() => undefined)
+  const product: RunningProduct = {
+    child,
+    output: () => text,
+    exit,
+    signalGroup: (signal) => {
+      if (child.pid !== undefined) {
+        try {
+          process.kill(-child.pid, signal)
+        } catch {
+          // The group has ended.
+        }
+      }
+    },
+  }
+  running.push(product)
+  return product
+}
+
+/** Tells if a process of the group of `run.mjs` is left. */
+export const groupAlive = (product: RunningProduct): boolean => {
+  try {
+    process.kill(-(product.child.pid ?? 0), 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Ends each process group, closes each link, and removes each folder that `copyBuild` made. */
+export const cleanupRuns = async (): Promise<void> => {
+  for (const link of links.splice(0)) {
+    link.close()
+  }
+  for (const product of running.splice(0)) {
+    product.signalGroup('SIGKILL')
+    if (product.child.exitCode === null && product.child.signalCode === null) {
+      await new Promise((resolve) => product.child.once('close', resolve))
+    }
+  }
+  await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
+}
+
+/** Copies a build, so that a test can change a file of it. Gives the path of the copy. */
+export const copyBuild = async (folder: string): Promise<string> => {
+  const root = await mkdtemp(join(tmpdir(), 'wishem-run-copy-'))
+  folders.push(root)
+  const copy = join(root, basename(folder))
+  await cp(folder, copy, { recursive: true })
+  return copy
+}
+
+/** Polls until `check` is true. Each wait has its own limit. */
+export const until = async (check: () => boolean, describeState: () => string, ms = WAIT_MS): Promise<void> => {
+  const deadline = Date.now() + ms
+  while (!check()) {
+    if (Date.now() > deadline) {
+      throw new Error(`timeout: ${describeState()}`)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+export const freePort = async (): Promise<number> => {
+  const probe = createServer()
+  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve))
+  const port = (probe.address() as { port: number }).port
+  await new Promise((resolve) => probe.close(resolve))
+  return port
+}
+
+export const isFree = (port: number): Promise<boolean> =>
+  new Promise<boolean>((resolve) => {
+    const probe = createServer()
+    probe.once('error', () => {
+      resolve(false)
+    })
+    probe.listen(port, '127.0.0.1', () => {
+      probe.close(() => {
+        resolve(true)
+      })
+    })
+  })
+
+/** The address of the link in the output of `run.mjs`. */
+export const linkOf = (output: string): string | undefined =>
+  /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/.exec(output)?.[1]
+
+/** Opens an output port of the link. `cleanupRuns` closes it. */
+export const connect = async (linkUrl: string): Promise<RemoteLink> => {
+  const link = await openLink(await webSocketChannel(new WebSocket(linkUrl)), [{ id: 'viewer', kind: 'output' }])
+  links.push(link)
+  return link
+}

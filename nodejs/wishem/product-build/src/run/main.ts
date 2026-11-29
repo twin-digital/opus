@@ -1,8 +1,15 @@
-// The entry of run.mjs. Usage: node run.mjs [--port <number>] [--paused] [--godot <path>] [-- <godot argument>...]
+// The entry of run.mjs, the product process. Usage: node run.mjs [--port <number>] [--paused] [--godot <path>] [-- <godot argument>...]
+// It starts the construct process construct.mjs and the Godot application. It loads no script and no module of the hub.
 // The first lines register the signal listeners and load nothing else, so that a signal during the start is not lost.
+import { fork } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { constructProcessOptions } from './construct-options.js'
+import { startGodot } from './godot.js'
+import type { GodotRun } from './godot.js'
 import { nodeVersionProblem } from './node-version.js'
-import type { ProductProcess } from './product-process.js'
 
 const USAGE = 'usage: node run.mjs [--port <number>] [--paused] [--godot <path> [-- <godot argument>...]]'
 
@@ -22,34 +29,47 @@ const usageError = (message?: string): never => {
   return process.exit(2)
 }
 
-let product: ProductProcess | undefined
+let construct: ChildProcess | undefined
+let godot: GodotRun | undefined
 let stopRequested = false
-let ending = false
+let stopping = false
+let exitCode = 0
 
-const finish = (code: number) => {
-  if (ending) {
+/** Ends the construct process and the Godot application. `run.mjs` ends with `code` when the construct process ends. */
+const beginStop = (code: number) => {
+  if (stopping) {
     return
   }
-  ending = true
-  const closing = product === undefined ? Promise.resolve() : product.close()
-  closing.then(
-    () => process.exit(code),
-    (error: unknown) => {
-      complain(`wishem: cannot stop: ${error instanceof Error ? error.message : String(error)}`)
-      process.exit(1)
-    },
-  )
+  stopping = true
+  exitCode = code
+  void godot?.stop()
+  if (construct?.exitCode === null && construct.signalCode === null) {
+    construct.kill('SIGTERM')
+  }
 }
 
 const stop = () => {
   stopRequested = true
-  if (product !== undefined) {
-    finish(0)
+  if (construct !== undefined) {
+    beginStop(0)
   }
 }
 
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
+
+interface Manifest {
+  godot?: unknown
+}
+
+const readManifest = async (root: string): Promise<Manifest | undefined> => {
+  try {
+    return JSON.parse(await readFile(join(root, 'product.json'), 'utf8')) as Manifest
+  } catch {
+    // The construct process reports a manifest that cannot be read.
+    return undefined
+  }
+}
 
 const main = async () => {
   const versionProblem = nodeVersionProblem(process.versions.node)
@@ -68,7 +88,6 @@ const main = async () => {
     ;({ values } = parseArgs({
       args: own,
       options: {
-        root: { type: 'string' },
         port: { type: 'string' },
         paused: { type: 'boolean' },
         godot: { type: 'string' },
@@ -93,57 +112,63 @@ const main = async () => {
     return usageError('the arguments after -- need --godot')
   }
 
-  const { startProductProcess, ProductProcessError } = await import('./product-process.js')
-  const { sources } = await import('./product-scripts.js')
-  const { checkScripts, ScriptError } = await import('@thrashplay/wishem-scripts')
-  const { ModelError } = await import('@thrashplay/wishem-core')
-  const { formatProblem } = await import('@thrashplay/wishem-host-nodejs/format')
-
-  let scripts
-  try {
-    scripts = checkScripts(sources)
-  } catch (error) {
-    if (!(error instanceof ScriptError)) {
-      throw error
-    }
-    complain(`wishem: the product scripts are not correct: ${error.message}`)
-    return process.exit(1)
+  const root = import.meta.dirname
+  const godotCommand = values.godot
+  if (godotCommand !== undefined && (await readManifest(root))?.godot === false) {
+    complain('wishem: this build has no Godot application')
+    return process.exit(2)
   }
 
-  try {
-    const started = await startProductProcess({
-      root: values.root ?? import.meta.dirname,
-      ...(port === undefined ? {} : { port }),
-      paused: values.paused === true,
-      scripts,
-      ...(values.godot === undefined ? {} : { godot: { command: values.godot, args: godotArgs } }),
-      log: say,
-    })
-    product = started
-    void started.godotEnded?.then(() => {
-      finish(0)
-    })
-    if (stopRequested) {
-      finish(0)
+  const preload = process.env.WISHEM_TEST_CONSTRUCT_PRELOAD
+  const options = constructProcessOptions(root, preload === undefined ? {} : { preload: resolve(preload) })
+  const child = fork(
+    join(root, 'construct.mjs'),
+    [...(port === undefined ? [] : ['--port', String(port)]), ...(values.paused === true ? ['--paused'] : [])],
+    {
+      execArgv: options.execArgv,
+      env: options.env,
+      stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
+    },
+  )
+  construct = child
+
+  child.on('message', (message: { type?: unknown; linkUrl?: unknown }) => {
+    const linkUrl = message.linkUrl
+    if (message.type !== 'listening' || typeof linkUrl !== 'string' || godotCommand === undefined || stopping) {
+      return
     }
-  } catch (error) {
-    if (stopRequested) {
-      process.exit(0)
+    startGodot({ command: godotCommand, args: godotArgs, root, linkUrl, log: say }).then(
+      (run) => {
+        godot = run
+        if (stopping) {
+          void run.stop()
+          return
+        }
+        void run.ended.then(() => {
+          beginStop(0)
+        })
+      },
+      (error: unknown) => {
+        complain(`wishem: ${error instanceof Error ? error.message : String(error)}`)
+        beginStop(1)
+      },
+    )
+  })
+
+  child.on('exit', (code) => {
+    if (!stopping) {
+      beginStop(code ?? 1)
     }
-    if (error instanceof ModelError) {
-      error.problems.forEach((problem) => {
-        complain(formatProblem(problem))
-      })
-      complain('wishem: the model is not correct, so the product did not start')
-    } else if (error instanceof ProductProcessError) {
-      complain(`wishem: ${error.message}`)
-      process.exit(error.reason === 'no-godot' ? 2 : 1)
-    } else if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') {
-      complain(`wishem: port ${String(port ?? 4770)} is in use`)
-    } else {
-      complain(`wishem: ${error instanceof Error ? error.message : String(error)}`)
-    }
+    const finish = () => process.exit(exitCode)
+    void (godot === undefined ? Promise.resolve() : godot.stop()).then(finish, finish)
+  })
+  child.on('error', (error) => {
+    complain(`wishem: cannot start the construct process: ${error.message}`)
     process.exit(1)
+  })
+
+  if (stopRequested) {
+    beginStop(0)
   }
 }
 

@@ -88,6 +88,9 @@ await test('a product build from the installed workbench', { timeout: 120_000 },
     assert.equal(built.code, 0, built.lines.join('\n'))
     assert.deepEqual(built.lines.slice(-2), [`wishem: build at ${out}`, `wishem: archive at ${out}.tar.gz`])
 
+    assert.equal(existsSync(join(out, 'run.mjs')), true, 'the build holds run.mjs')
+    assert.equal(existsSync(join(out, 'construct.mjs')), true, 'the build holds construct.mjs')
+
     const notices = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
     for (const name of ['react', 'react-dom', 'ws']) {
       assert.match(notices, new RegExp(`^${name} \\d+\\.\\d+\\.\\d+$`, 'm'), `${name} is not in the notices`)

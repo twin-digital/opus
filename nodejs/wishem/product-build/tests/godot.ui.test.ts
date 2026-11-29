@@ -32,6 +32,7 @@ await test('the Godot build runs in the Godot image and draws the sample product
       'NOTICE.txt',
       'README.txt',
       'THIRD-PARTY-NOTICES.txt',
+      'construct.mjs',
       'godot',
       'model',
       'product.json',
