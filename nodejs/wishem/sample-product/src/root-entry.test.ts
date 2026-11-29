@@ -29,7 +29,7 @@ describe('the root entry', () => {
       }
       seen.add(name)
       const text = sources[name] ?? ''
-      const specifiers = [...text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1] ?? '')
+      const specifiers = [...text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1])
       for (const specifier of specifiers) {
         expect(specifier, name).not.toMatch(/(^|\/)scripts(\/|$)/)
         expect(specifier, name).not.toMatch(/\.script(\.gen)?(\.js|\.json)?$/)
