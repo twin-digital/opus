@@ -73,6 +73,11 @@ The architecture document SHALL hold a C4 component diagram of the page of the w
 - **WHEN** the product panel reads the part `product` through the output port and sends `product/set-field`, `product/clear-field`, `product/set-entity-enabled`, and `product/set-component-enabled` through the input port
 - **THEN** the component diagram shows the product panel as a component with its relationship to the client of the hub, which names the field inputs and the inputs of the flag `enabled`, and its relationship to the catalog
 
+#### Scenario: The product panel reads the model of its select
+
+- **WHEN** the product panel reads the part `product` or the part `store`, as the select `Model` gives, and sends the field inputs and the inputs of the flag `enabled` to the store of that part (`product/<operation>` or `store/<operation>`)
+- **THEN** the relationship from the product panel to the client of the hub names the parts `product` and `store`, and the text and the alt text of the document say that the select `Model` gives the part and the store
+
 ### Requirement: The entity diagram of the model folder
 
 The architecture document SHALL hold an entity diagram of the model folder, in `nodejs/wishem/docs/architecture/entities-model-folder-light.svg` and `entities-model-folder-dark.svg`. The diagram SHALL show each entity of the model folder, its keys, and each relationship with its cardinality. The diagram SHALL apply to each model folder: the model folder of the workbench and the product folder have the same entities.
@@ -111,6 +116,11 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 
 - **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and values with the same hash share one file
 - **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "one or more" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties a file to each value, and that the start compares the hash of its bytes with the value in `state.json`
+
+#### Scenario: A field value names a component
+
+- **WHEN** a field of the type `component` holds the ID of a component
+- **THEN** the entity diagram shows a relationship from `FieldValue` to `Component` with the label "Names", with the mark "zero or one" at `Component`, and the mark "zero or more" at `FieldValue`, and the text of the document says that the component can be in the product folder for a value of the workbench folder, and that a value that names no component stays in the folder with a warning
 
 ### Requirement: Each diagram is written by the render script
 
