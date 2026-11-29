@@ -47,6 +47,7 @@ my-game/
   README.txt                  the next commands, with the paths of this project
   .gitignore                  .wishem/ and build/
   workbench/model/            a copy of the model of the workbench
+  workbench/scripts/          a copy of the scripts of the workbench (AppBar)
   product/model/definitions/  the component types of your product (empty)
   product/model/state.json    the entities of your product (none)
   product/views/react/        the React views of your product (empty)
@@ -66,9 +67,11 @@ wishem workbench
 
 ```
 wishem: model /home/ana/games/my-game/workbench/model
+wishem: scripts /home/ana/games/my-game/workbench/scripts
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
+wishem: workbench scripts run in the process 4242
 wishem: product: 0 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
@@ -84,7 +87,7 @@ wishem: /home/ana/games is not a Wishem project: workbench/model does not exist.
 
 ## What you see
 
-The app bar shows the title `Wishem`. Select the title to change it. The new title stays after you stop and start the workbench. The product panel lists the entities of your product. A new project has none. The run area has the run controls. The stage shows the views of your product.
+The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product. A new project has none. The run area has the run controls. The stage shows the views of your product.
 
 ## Where each part of your product goes
 
@@ -136,6 +139,58 @@ If a script fails at an event, the run bar shows the line of the fault and the s
 ## What a script can reach
 
 A script runs in a Node.js process with the permission model. A script reads the files of its own folder and the code of Wishem. In the checkout of Wishem, it also reads the packages that the links of pnpm reach, for example `sample-product` with its `model/state.json`. It keeps an open channel to the workbench, and it can send a message on it. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the run bar shows it. A script that Wishem loads again after you change a file has the same reach: the same process, the same flags, the same environment, and no flag that the reload adds. The network is not limited. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
+
+## Write a workbench script
+
+The workbench has scripts of its own. A project has them in `workbench/scripts/`. The script `AppBar` counts the renames of the title in the field `renames`, and it handles the button `Reset title`. A workbench script has the same files and the same handlers as a product script. The sections "Where each part of your product goes" and "Change a script while the construct runs" describe those files and the reload.
+
+To change the script, edit `workbench/scripts/AppBar.ts` while the workbench runs. The terminal shows one line for each change:
+
+```
+wishem: the scripts are loaded again (version 2): AppBar
+```
+
+A handler that writes a field shows one line in the terminal:
+
+```
+wishem: the script AppBar set renames of c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05 (input 2, store/set-field)
+```
+
+### The button of a view
+
+A view calls `wishem.send(name)` to send a custom event. The name has lowercase letters, digits, and hyphens. The script of the component of the view needs a handler with that name. The button `Reset title` calls `wishem.send('reset-title')`, and the handler `reset-title` of `AppBar` sets the title. A write of a handler does not send `changed`.
+
+If the workbench refuses the event, a line shows below the bar. Example: `The title is not reset. A fault of the script AppBar holds the construct.`
+
+### A fault and Resume
+
+If a handler throws, the workbench holds the scripts. The page shows the callout `Script error` with the text of the fault:
+
+```
+The script AppBar failed at the event changed: boom. Correct the script, then press Resume.
+```
+
+While the callout shows, no handler runs. You can still change the title and the other fields. Correct the script and save it. The callout then says `The construct has the new code. Press Resume to continue.` Press `Resume`. The held events run with the new code, and the callout goes.
+
+### Undo
+
+An undo is a rewind. A rewind restores the model and the part of the scripts of the target. The writes of a handler go back with their input. You cannot undo a write of a script alone.
+
+### What a workbench script can reach
+
+A workbench script runs in a Node.js process with the permission model. It reads the code of Wishem and its own folder. In the installed workbench, it also reads the whole `node_modules` folder of the installed workbench. It does not read the files of your project. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable of the workbench. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the callout shows it. The network is not limited on Node.js 24. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
+
+### When the script process fails
+
+If a handler does not end in 5 seconds, or the script process ends, Wishem stops that process. The callout says `The workbench scripts stopped: <message>`, and it has no `Resume` button. The terminal shows this line:
+
+```
+wishem: the workbench scripts stopped: <message>. Restart the workbench to run scripts again.
+```
+
+You can still change the title and the other fields, and an undo still works. No handler runs again. Press Ctrl+C and start the workbench again to run the scripts.
+
+If the scripts cannot be loaded at the start, the workbench prints `wishem: the workbench scripts are not correct: <message>`, starts no server, and ends with exit code 1. A project of an earlier version has no `workbench/scripts/` folder and runs no workbench script.
 
 ## Build your product
 

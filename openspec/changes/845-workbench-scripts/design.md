@@ -751,7 +751,8 @@ wishem: model /workspace/opus/nodejs/wishem/workbench/model
 wishem: scripts /workspace/opus/nodejs/wishem/workbench/scripts
 wishem: workbench scripts run in the process 51207
 wishem: link at ws://127.0.0.1:4747/link
-wishem: workbench at http://localhost:5173/
+wishem: tool server at http://127.0.0.1:42605/mcp
+wishem: workbench at http://127.0.0.1:5173/
 wishem: the script AppBar set renames of c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05 (input 2, store/set-field)
 wishem: the scripts are loaded again (version 2): AppBar
 wishem: the script AppBar failed at the event changed: boom
@@ -994,9 +995,9 @@ cp -r nodejs/wishem/workbench/scripts "$GUIDE/scripts"
    pnpm --filter @thrashplay/wishem-workbench-app start --model "$GUIDE/model" --scripts "$GUIDE/scripts"
    ```
 
-   Result: the lines `wishem: model <GUIDE>/model`, `wishem: scripts <GUIDE>/scripts`, `wishem: workbench scripts run in the process <pid>`, the link, and `wishem: workbench at http://localhost:5173/`.
+   Result: the lines `wishem: model <GUIDE>/model`, `wishem: scripts <GUIDE>/scripts`, `wishem: workbench scripts run in the process <pid>`, `wishem: link at ws://127.0.0.1:4747/link`, `wishem: tool server at http://127.0.0.1:<port>/mcp` (#874), and `wishem: workbench at http://127.0.0.1:5173/`.
 
-3. Open `http://localhost:5173/`. The app bar shows `wishem.` and the button `Reset title`. Select the title, type `Wishem studio`, and press Enter. Result: the title is `Wishem studio`, and the terminal shows `wishem: the script AppBar set renames of c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05 (input 2, store/set-field)`. After one second, `$GUIDE/model/state.json` holds `"renames": 1` and the new title.
+3. Open `http://127.0.0.1:5173/`. The app bar shows `wishem.` and the button `Reset title`. Select the title, type `Wishem studio`, and press Enter. Result: the title is `Wishem studio`, and the terminal shows `wishem: the script AppBar set renames of c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05 (input 2, store/set-field)`. After one second, `$GUIDE/model/state.json` holds `"renames": 1` and the new title.
 4. Press `Reset title`. Result: the title is `Wishem` again, the terminal shows a line of a write for `title` (input 3, `update/send`), and `renames` stays `1` (the write of a handler sends no `changed`).
 5. Change the script while the workbench runs. Run `sed -i 's/+ 1 }/+ 10 }/' "$GUIDE/scripts/AppBar.ts"`. Result: the terminal shows `wishem: the scripts are loaded again (version 2): AppBar` (input 4, `update/reload`). Rename the title to `Studio two`. Result: `renames` is `11` in `state.json` (input 5).
 6. Make `changed` throw. Run `sed -i "s/changed: (/changed: () => { throw new Error('boom') }, old: (/" "$GUIDE/scripts/AppBar.ts"`. Result: the terminal shows `wishem: the scripts are loaded again (version 3): AppBar` (input 6). Rename the title to `Studio three`. Result: the title changes, the page shows the callout `Script error` with `The script AppBar failed at the event changed: boom. Correct the script, then press Resume.` and `AppBar C_5D1F8A3E`, `renames` stays `11`, and the terminal shows `wishem: the script AppBar failed at the event changed: boom` (input 7). Press `Reset title`. Result: the line `The title is not reset. A fault of the script AppBar holds the construct.` shows below the bar, and the record gets no input.
