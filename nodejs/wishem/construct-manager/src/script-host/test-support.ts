@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { scriptProcessOptions } from '../script-process.js'
 import { startBridge } from './call-sync.js'
@@ -14,6 +13,8 @@ export interface Call {
   value?: unknown
   path?: string
   code?: number
+  /** For the op `print-line`: the lines to print and to send. */
+  text?: string
 }
 
 export interface Answer {
@@ -22,25 +23,23 @@ export interface Answer {
   code?: string
   type?: string
   text?: string
+  pid?: number
 }
 
-/** The process IDs of the fixture children that are alive. */
-export const children = (): number[] => {
+/** True when the process `pid` exists. */
+export const alive = (pid: number): boolean => {
   try {
-    return execFileSync('pgrep', ['-f', FIXTURES], { encoding: 'utf8' })
-      .split('\n')
-      .filter((line) => line !== '')
-      .map(Number)
-      .filter((pid) => pid !== process.pid)
+    process.kill(pid, 0)
+    return true
   } catch {
-    return []
+    return false
   }
 }
 
-/** Waits at most `limitMs` until no fixture child is alive. */
-export const untilNoChildren = async (limitMs: number): Promise<void> => {
+/** Waits at most `limitMs` until none of the processes `pids` is alive. */
+export const untilDead = async (pids: readonly number[], limitMs: number): Promise<void> => {
   const end = Date.now() + limitMs
-  while (children().length > 0 && Date.now() < end) {
+  while (pids.some(alive) && Date.now() < end) {
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
 }
@@ -66,3 +65,34 @@ export const waitFor = (bridge: Bridge<Call, Answer>, type: string, limitMs = 90
       }
     })
   })
+
+/** The bridges and the child process IDs of one test. */
+export const createSession = () => {
+  const pids: number[] = []
+  const closers: (() => Promise<void>)[] = []
+  return {
+    /** Starts a bridge to a fixture child, waits for its `ready` message, and tracks the child PID. */
+    start: async (modulePath = ECHO) => {
+      const { bridge, execArgv } = startFixtureBridge(modulePath)
+      closers.push(() => bridge.close())
+      const ready = await waitFor(bridge, 'ready')
+      const pid = ready.pid ?? 0
+      pids.push(pid)
+      return { bridge, execArgv, pid }
+    },
+    /** Tracks a process ID that the test did not start through `start`. */
+    track: (pid: number): void => {
+      pids.push(pid)
+    },
+    /** The tracked processes that are alive. */
+    alive: (): number[] => pids.filter(alive),
+    /** Closes each bridge, then waits until each tracked process is dead. */
+    cleanup: async (): Promise<number[]> => {
+      for (const close of closers.splice(0)) {
+        await close()
+      }
+      await untilDead(pids, 5000)
+      return pids.splice(0).filter(alive)
+    },
+  }
+}

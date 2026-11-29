@@ -359,7 +359,7 @@ export interface ScriptHostOptions {
   callTimeoutMs?: number
   /** Default 20000. */
   startTimeoutMs?: number
-  /** Gets each line that the script process writes to its standard output or standard error. Default: `console.log`. */
+  /** Gets the text of each `line` message of the script process. Default: `console.log`. */
   onLine?: (line: string) => void
   /** For tests: the start waits for this promise after the fork and before `ready`. */
   holdStart?: Promise<void>
@@ -424,15 +424,17 @@ The synchronous call (`construct-manager/src/script-host/call-sync.ts`, not expo
 type CallResult<Reply> =
   | { readonly kind: 'reply'; readonly reply: Reply }
   | { readonly kind: 'timed-out' }
+  /** The bridge is closed or closing. */
+  | { readonly kind: 'closed' }
   | { readonly kind: 'ended'; readonly code: number | null; readonly signal: string | null }
 interface Bridge<Request, Reply> {
-  /** Posts the request to the worker, waits with `Atomics.wait` for at most `limitMs`, and reads the answer with `receiveMessageOnPort`. */
+  /** Posts the request to the worker, waits with `Atomics.wait` for at most `limitMs`, and reads the answer with `receiveMessageOnPort`. Each `id` is unique. After `close`, it gives `closed` at once. */
   callSync(request: Request, limitMs: number): CallResult<Reply>
   /** Gets each message of the child that is not the answer of a call (`ready`, `scan`, `line`, `watch-line`). */
   onMessage(listener: (message: Reply) => void): () => void
   /** Sends a message to the child that is not a call (`scanned`, `close`). */
   post(message: Request): void
-  /** Ends the child and the worker thread. Gives the same promise on each call. */
+  /** Sends a `close` message to the child, then `SIGKILL` after 5 seconds, then ends the worker thread. Gives the same promise on each call. */
   close(): Promise<void>
 }
 /** Starts the bridge worker thread, which forks `modulePath` with `execArgv` and `env`, and calls `startReaper` for the child. */
@@ -465,7 +467,10 @@ type HostReply =
   | { id: number; type: 'refused'; problems: InputProblem[] }
   | { id: number; type: 'error'; message: string }
   | ({ type: 'scan'; scan: number } & HostScan)
-  /** A line that a script writes to its standard output or standard error. */
+  /**
+   * A line that a script writes. The script process sends it over IPC and is the only source of `line` messages.
+   * The standard output and the standard error of the process go to the terminal of the workbench as raw text.
+   */
   | { type: 'line'; text: string }
   /** A line of `watchProductScripts`. */
   | { type: 'watch-line'; text: string }

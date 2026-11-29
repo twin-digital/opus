@@ -370,7 +370,7 @@ When the workbench closes, it SHALL stop the hub, and then SHALL close the workb
 
 ### Requirement: The terminal shows the lines of the workbench scripts
 
-The `start` script SHALL print `wishem: scripts <absolute path>` after the line of the model folder, and `wishem: workbench scripts run in the process <pid>` after the start of the script process. It SHALL print each line that the script process writes to its standard output or standard error after `wishem: scripts: `.
+The `start` script SHALL print `wishem: scripts <absolute path>` after the line of the model folder, and `wishem: workbench scripts run in the process <pid>` after the start of the script process. It SHALL print each line that a script writes (the `line` message of the script process) after `wishem: scripts: `. The standard output and the standard error of the script process SHALL go to the terminal as raw text.
 
 #### Scenario: The lines at the start
 

@@ -1,23 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { ECHO, children, startFixtureBridge, untilNoChildren, waitFor } from './test-support.js'
+import { ECHO, createSession } from './test-support.js'
 
 describe('the probe of the synchronous call', () => {
-  const closers: (() => Promise<void>)[] = []
+  const session = createSession()
 
   afterEach(async () => {
-    for (const close of closers.splice(0)) {
-      await close()
-    }
-    await untilNoChildren(5000)
-    expect(children()).toEqual([])
-  })
+    expect(await session.cleanup()).toEqual([])
+  }, 20_000)
 
-  const start = async () => {
-    const started = startFixtureBridge()
-    closers.push(() => started.bridge.close())
-    await waitFor(started.bridge, 'ready')
-    return started
-  }
+  const start = session.start
 
   it('answers 200 calls in order, under the permission model', async () => {
     const { bridge, execArgv } = await start()
@@ -63,13 +54,12 @@ describe('the probe of the synchronous call', () => {
     expect(result).toEqual({ kind: 'timed-out' })
     expect(elapsed).toBeGreaterThanOrEqual(900)
     expect(elapsed).toBeLessThan(3000)
-  }, 9000)
+  }, 20_000)
 
   it('leaves no child after close', async () => {
     const { bridge } = await start()
-    expect(children().length).toBeGreaterThan(0)
+    expect(session.alive().length).toBe(1)
     await bridge.close()
-    await untilNoChildren(5000)
-    expect(children()).toEqual([])
+    expect(await session.cleanup()).toEqual([])
   }, 30_000)
 })

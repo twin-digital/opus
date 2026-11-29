@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 
 const send = (message) => process.send?.(message)
+let ignoreClose = false
 
 process.on('message', (message) => {
   switch (message.op) {
@@ -26,11 +27,26 @@ process.on('message', (message) => {
       break
     case 'twice':
       send({ id: message.id, value: 'first' })
-      send({ id: message.id, value: 'second' })
+      setTimeout(() => send({ id: message.id, value: 'second' }), 100)
       break
     case 'unknown':
-      send({ id: 987654, value: 'unknown' })
+      setTimeout(() => send({ id: 987654, value: 'unknown' }), 100)
       send({ id: message.id, value: 'known' })
+      break
+    case 'late':
+      setTimeout(() => send({ id: message.id, value: 'late' }), 600)
+      break
+    case 'delayed':
+      setTimeout(() => send({ id: message.id, value: 'delayed' }), 1000)
+      break
+    case 'print-line':
+      console.log('printed')
+      console.error('printed to stderr')
+      send({ type: 'line', text: 'sent' })
+      setTimeout(() => send({ type: 'done' }), 300)
+      break
+    case 'ignore-close':
+      ignoreClose = true
       break
     case 'line':
       send({ type: 'line', text: 'a line' })
@@ -43,6 +59,10 @@ process.on('message', (message) => {
     default:
       if (message.type === 'ping') {
         send({ type: 'pong', value: message.value })
+      }
+      if (message.type === 'close' && !ignoreClose) {
+        send({ type: 'closing' })
+        process.exit(0)
       }
   }
 })

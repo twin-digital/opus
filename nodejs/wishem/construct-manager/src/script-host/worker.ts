@@ -1,9 +1,9 @@
 import { fork } from 'node:child_process'
-import { createInterface } from 'node:readline'
-import type { Readable } from 'node:stream'
 import { workerData } from 'node:worker_threads'
 import { startReaper } from '../reaper.js'
 import type { FromWorker, ToWorker, WorkerInput } from './call-sync.js'
+
+const KILL_AFTER_MS = 5000
 
 const input = workerData as WorkerInput
 const { port, flag } = input
@@ -18,7 +18,7 @@ const emit = (message: FromWorker): void => {
 const child = fork(input.modulePath, [], {
   execArgv: [...input.execArgv],
   env: input.env,
-  stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+  stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
   serialization: 'json',
 })
 startReaper(child.pid)
@@ -33,17 +33,6 @@ const exit = new Promise<void>((resolve) => {
   })
 })
 child.on('error', () => undefined)
-
-const lines = (stream: Readable | null): void => {
-  if (stream === null) {
-    return
-  }
-  createInterface({ input: stream }).on('line', (text) => {
-    emit({ kind: 'message', message: { type: 'line', text } })
-  })
-}
-lines(child.stdout)
-lines(child.stderr)
 
 child.on('message', (message: unknown) => {
   const id = (message as { id?: unknown } | null)?.id
@@ -72,9 +61,12 @@ port.on('message', (message: ToWorker) => {
       send(message.message)
       break
     case 'close':
-      if (!exited) {
-        child.kill('SIGKILL')
-      }
+      send({ type: 'close' })
+      setTimeout(() => {
+        if (!exited) {
+          child.kill('SIGKILL')
+        }
+      }, KILL_AFTER_MS).unref()
       void exit.then(() => {
         port.close()
       })

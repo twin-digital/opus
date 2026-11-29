@@ -2,11 +2,13 @@ import { MessageChannel, Worker, receiveMessageOnPort } from 'node:worker_thread
 import type { MessagePort } from 'node:worker_threads'
 
 const WORKER_FILE = new URL('../../dist/script-host/worker.js', import.meta.url)
-const CLOSE_LIMIT_MS = 5000
+const CLOSE_LIMIT_MS = 7000
 
 export type CallResult<Reply> =
   | { readonly kind: 'reply'; readonly reply: Reply }
   | { readonly kind: 'timed-out' }
+  /** The bridge is closed or closing. */
+  | { readonly kind: 'closed' }
   | { readonly kind: 'ended'; readonly code: number | null; readonly signal: string | null }
 
 /** What the bridge worker sends to the thread that starts the bridge. */
@@ -29,13 +31,17 @@ export interface WorkerInput {
 }
 
 export interface Bridge<Request, Reply> {
-  /** Posts the request to the worker, waits with `Atomics.wait` for at most `limitMs`, and reads the answer with `receiveMessageOnPort`. */
+  /**
+   * Posts the request to the worker, waits with `Atomics.wait` for at most `limitMs`, and reads the answer with
+   * `receiveMessageOnPort`. Each `id` is unique: an answer that comes after its call timed out is never the answer of a
+   * later call. After `close`, the call gives `closed` at once.
+   */
   callSync: (request: Request & { id: number }, limitMs: number) => CallResult<Reply>
-  /** Gets each message of the child that is not the answer of a call. */
+  /** Gets each message of the child that is not the answer of a call. Messages wait in a backlog until a listener exists. */
   onMessage: (listener: (message: Reply) => void) => () => void
   /** Sends a message to the child that is not a call. */
   post: (message: Request) => void
-  /** Ends the child and the worker thread. Gives the same promise on each call. */
+  /** Sends a `close` message to the child, then `SIGKILL` after 5 seconds, then ends the worker thread. Gives the same promise on each call. */
   close: () => Promise<void>
 }
 
@@ -119,7 +125,12 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
     port1.postMessage(message)
   }
 
+  let closing: Promise<void> | undefined
+
   const callSync = (request: Request & { id: number }, limitMs: number): CallResult<Reply> => {
+    if (closing !== undefined) {
+      return { kind: 'closed' }
+    }
     const early = endedState()
     if (early !== undefined) {
       return { kind: 'ended', ...early }
@@ -152,7 +163,6 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
     }
   }
 
-  let closing: Promise<void> | undefined
   const close = (): Promise<void> => {
     closing ??= (async () => {
       send({ kind: 'close' })
