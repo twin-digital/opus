@@ -32,8 +32,11 @@ const runBarStates = {
   noLink: { status: 'Not running', enabled: controls() },
 } satisfies Record<string, RunState>
 
-const FAULT_LINE =
-  'The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.'
+const FAULT_LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
+const FAULT_RELOADED_LINE =
+  'The script Color failed at the event time/advance: boom. The construct has the new code. Press Resume to continue.'
+const FAILED_RELOAD_LINE =
+  "The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: Unexpected token '}'. The construct runs the earlier code."
 
 /**
  * The button of the run bar, the run bar, and the stage frame.
@@ -82,10 +85,7 @@ export const RunControls = () => (
     </Specimen>
     <Specimen label='Run bar, failed'>
       <div className='p-4'>
-        <RunBar
-          state={runBarStates.failed}
-          alert='The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.'
-        />
+        <RunBar state={runBarStates.failed} alert='The process of the construct ended with the exit code 1.' />
       </div>
     </Specimen>
     <Specimen label='Run bar, not done'>
@@ -99,6 +99,16 @@ export const RunControls = () => (
     <Specimen label='Run bar, script fault'>
       <div className='p-4'>
         <RunBar state={runBarStates.pausedWithFault} alert={FAULT_LINE} />
+      </div>
+    </Specimen>
+    <Specimen label='Run controls, failed reload'>
+      <div className='p-4'>
+        <RunBar state={runBarStates.running} alert={FAILED_RELOAD_LINE} scriptsVersion={2} />
+      </div>
+    </Specimen>
+    <Specimen label='Run controls, fault after a reload'>
+      <div className='p-4'>
+        <RunBar state={runBarStates.pausedWithFault} alert={FAULT_RELOADED_LINE} scriptsVersion={2} />
       </div>
     </Specimen>
     <Specimen label='Run bar, no link'>

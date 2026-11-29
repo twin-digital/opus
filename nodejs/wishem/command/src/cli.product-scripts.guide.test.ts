@@ -1,6 +1,6 @@
 // Runs the scenarios of the product scripts of `wishem start` with the command as a child process.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -88,9 +88,24 @@ describe('the command loads the product scripts', () => {
 
   /** Writes `Count.ts`. It writes its process ID when it loads. `handlers` is the body of the default export. */
   const writeCount = (handlers: string) => {
+    // One step: a temporary file outside the folder of the scripts, and a rename.
     writeFileSync(
-      path.join(scripts, 'Count.ts'),
+      path.join(folder, 'Count.ts.tmp'),
       ["console.log('pid ' + process.pid)", `export default { ${handlers} }`].join('\n'),
+    )
+    renameSync(path.join(folder, 'Count.ts.tmp'), path.join(scripts, 'Count.ts'))
+  }
+
+  const reloadsOf = (run: Run) => [...run.output().matchAll(/the scripts are loaded again/g)].length
+
+  /** Writes `Count.ts` while a construct runs, and waits for the reload of the construct. */
+  const writeCountAndWait = async (run: Run, handlers: string) => {
+    const before = reloadsOf(run)
+    writeCount(handlers)
+    await until(
+      () => reloadsOf(run) > before,
+      () => run.output(),
+      10000,
     )
   }
 
@@ -280,7 +295,10 @@ describe('the command loads the product scripts', () => {
     await advance(command, play, base)
     expect(countAndTicks(play).count).toBe(base + 1)
 
-    writeStep(10)
+    await writeCountAndWait(
+      run,
+      "'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 10 } : undefined)",
+    )
     await stopPlay(command)
     expect(run.output()).toContain('wishem: construct play stopped')
     const second = await startPlay(run, command, false)
@@ -316,7 +334,7 @@ describe('the command loads the product scripts', () => {
     const { run, address } = await started()
     const command = await connect(address, 'guide-command')
     const first = await startPlay(run, command, false)
-    writeCount("start: () => { process.exit(3) }, 'time/advance': () => undefined")
+    await writeCountAndWait(run, "start: () => { process.exit(3) }, 'time/advance': () => undefined")
     await stopPlay(command)
     expect(await command.port.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
     await until(

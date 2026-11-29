@@ -1,7 +1,7 @@
 // Steps 4 to 9, 13, and 14 of the test guide of the change 544-distribute-workbench, with the installed workbench.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -371,6 +371,30 @@ await test('the project of the installed workbench', async (t) => {
         POLL_MS,
       )
       await waitFor('a higher count', () => (countOf() > firstCount ? true : undefined), POLL_MS)
+
+      // A change of the script Count: the reload runs under the permission model, and the count grows by 10.
+      const updateVersion = () => (play.read().update as { version: number }).version
+      const version = updateVersion()
+      const countScript = join(product, 'scripts', 'Count.ts')
+      const original = await readFile(countScript, 'utf8')
+      const changed = original.replace('count + 1 }', 'count + 10 }')
+      assert.notEqual(changed, original)
+      await writeFile(join(project, 'Count.ts.tmp'), changed)
+      await rename(join(project, 'Count.ts.tmp'), countScript)
+      const reloaded = await waitFor(
+        'the reload of Count',
+        () => {
+          const state = play.read()
+          return (state.update as { version: number }).version === version + 1 ? state : undefined
+        },
+        POLL_MS,
+      )
+      assert.equal(updateVersion() >= version + 1, true)
+      assert.equal((reloaded.update as { fault: unknown }).fault, null)
+      const countAfter = Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(reloaded.store))?.[1])
+      assert.notEqual(countAfter, modelCount)
+      await waitFor('a count that grew by 10', () => (countOf() >= countAfter + 10 ? true : undefined), POLL_MS)
+      assert.equal((countOf() - countAfter) % 10, 0)
 
       // Step 9: the stop, and no new file in the install folder.
       await stop(second)

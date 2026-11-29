@@ -9,7 +9,7 @@ import { StageFrame } from '../components/StageFrame.js'
 import { outcomeText } from '../outcome-text.js'
 import type { ProductViews } from './product-views.js'
 import { runState } from './run-state.js'
-import { faultText, NO_PORT, stagePortOf, useScriptFault } from './script-fault.js'
+import { faultLine, NO_PORT, reloadErrorLine, stagePortOf, useUpdatePart } from './script-fault.js'
 import type { StageState } from './use-stage-link.js'
 import { usePart } from './use-part.js'
 
@@ -79,7 +79,8 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const entry = constructs?.constructs[CONSTRUCT]
   const stagePort = stagePortOf(stage)
-  const fault = useScriptFault(stage)
+  const update = useUpdatePart(stage)
+  const fault = update?.fault ?? undefined
   const time = usePart(stagePort ?? NO_PORT, 'time') as TimePart | undefined
   const [busy, setBusy] = useState<RunControl>()
   const [line, setLine] = useState<string>()
@@ -173,12 +174,18 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
     )
   })()
 
-  const faultLine = fault && `${faultText(fault).replace(/\.$/, '')}. Correct the script, then press Stop and Run.`
-  const alert = faultLine ?? line ?? (state.status === 'Failed' ? state.message : undefined)
+  const reloadLine = reloadErrorLine(update)
+  const alert = ((): string[] => {
+    if (fault && update) {
+      return [faultLine(fault, update), ...(reloadLine ? [reloadLine] : [])]
+    }
+    const other = line ?? (state.status === 'Failed' ? state.message : undefined)
+    return [reloadLine, other].filter((text): text is string => text !== undefined)
+  })()
 
   return (
     <div className='grid gap-4'>
-      <RunBar state={shown} busy={busy} alert={alert} onControl={onControl} />
+      <RunBar state={shown} busy={busy} alert={alert} scriptsVersion={update?.version} onControl={onControl} />
       {frame}
     </div>
   )

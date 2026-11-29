@@ -379,6 +379,8 @@ The accumulator keeps the time of the construct near the real time. When the tim
 
 One model subsystem is the update subsystem. It runs the handlers of the scripts in an order that the specification of the update subsystem gives. A script is code that this subsystem runs. It is not a subsystem. (rule R22)
 
+The part `update` holds the version of the code of the scripts and the digest of its set. A construct keeps each version that its process loaded. A rewind, a step back, and a replay in the same process run each recorded input with the version of its position, and the next input runs the code that the process loaded last. A replay in a process that does not have a version, or has other code for it, fails with the version in the error. A reload is the input `update/reload`: it keeps the live state and sends `reload`, not `start`, to the components of the changed scripts.
+
 The scripts `Count` and `Color` of the sample product are its first scripts. The changes are [#617](https://github.com/twin-digital/opus/issues/617) and [#843](https://github.com/twin-digital/opus/issues/843). The declaration of a behavior in the model, the prompt, the history, and the replacement of code while the product runs belong to the behavior feature ([#481](https://github.com/twin-digital/opus/issues/481)).
 
 ### Decision: interpolation in a renderer (**Agreed**)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkScripts } from './check.js'
-import { ScriptError, type ScriptSource } from './types.js'
+import { SCRIPT_EVENTS, ScriptError, type ScriptSource } from './types.js'
 
 const TYPE_A = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const TYPE_B = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
@@ -46,6 +46,12 @@ describe('checkScripts', () => {
   it('keeps a custom name', () => {
     const scripts = checkScripts([source('Count', { code: { default: { generate: handler } } })])
     expect(scripts[0].handlers).toEqual({ generate: handler })
+  })
+
+  it('accepts a handler of reload', () => {
+    const scripts = checkScripts([source('Count', { code: { default: { reload: handler } } })])
+    expect(Object.keys(scripts[0].handlers)).toEqual(['reload'])
+    expect(SCRIPT_EVENTS).toContain('reload')
   })
 
   it('fails when there is no default export', () => {

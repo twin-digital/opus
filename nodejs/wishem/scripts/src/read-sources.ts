@@ -3,9 +3,9 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { errorText } from './error-text.js'
+import { SIDECAR_SUFFIX } from './suffixes.js'
 import { ScriptError, type ScriptSource } from './types.js'
-
-const SIDECAR_SUFFIX = '.script.json'
+import { registerVersionHook } from './version-hook.js'
 
 const readSidecar = async (folder: string, file: string): Promise<unknown> => {
   let text: string
@@ -21,11 +21,27 @@ const readSidecar = async (folder: string, file: string): Promise<unknown> => {
   }
 }
 
+let loadCounter = 0
+
+/** Takes the next number of the load counter of the process. */
+export const nextLoadToken = (): number => ++loadCounter
+
+export interface ReadScriptSourcesOptions {
+  /** The query `load` of the import URLs. Default: the next number of the load counter of the process. */
+  token?: number
+}
+
 /**
  * Reads the sidecars and imports the code files of the folder, in the order of the names.
- * Node.js caches each imported module, so a second call in one process gives the first version of a changed code file.
+ * Each code file and each helper file of the folder gets the query `load=<token>`, so a call gives the files as they
+ * are at the time of the call.
  */
-export const readScriptSources = async (folder: string): Promise<ScriptSource[]> => {
+export const readScriptSources = async (
+  folder: string,
+  options: ReadScriptSourcesOptions = {},
+): Promise<ScriptSource[]> => {
+  const token = options.token ?? nextLoadToken()
+  registerVersionHook()
   let names: string[]
   try {
     names = await readdir(folder)
@@ -43,7 +59,7 @@ export const readScriptSources = async (folder: string): Promise<ScriptSource[]>
     const sidecar = await readSidecar(folder, file)
     let code: unknown
     try {
-      code = await import(/* @vite-ignore */ pathToFileURL(join(folder, codeFile)).href)
+      code = await import(/* @vite-ignore */ `${pathToFileURL(join(folder, codeFile)).href}?load=${token}`)
     } catch (error) {
       throw new ScriptError(`${codeFile}: the code file cannot be loaded: ${errorText(error)}`)
     }

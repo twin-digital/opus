@@ -84,13 +84,15 @@ The command stops each product construct before it stops the construct. This hap
 
 ## The product scripts
 
-`--product-scripts <folder>` names the folder of the scripts of the product. Each product construct process loads the scripts at its start. The command process does not load them. The command resolves a relative path from the folder of the command process, as it does for `<folder>` and `--product`.
+`--product-scripts <folder>` names the folder of the scripts of the product. Each product construct process loads the scripts at its start, watches the folder, and loads the scripts again when a file changes. The command process does not load them. The command resolves a relative path from the folder of the command process, as it does for `<folder>` and `--product`.
 
-The command prints `wishem: product scripts <absolute path>` after the line of the product folder. Before the start, it checks the folder with `checkProductScripts` in a child process, and prints each line that the child writes after `wishem: check: `. The check fails when the child gives no answer in 5 seconds. A new version of a script runs after a stop and a start of the product construct.
+The command prints `wishem: product scripts <absolute path>` after the line of the product folder. Before the start, it checks the folder with `checkProductScripts` in a child process, and prints each line that the child writes after `wishem: check: `. The check fails when the child gives no answer in 5 seconds. A new version of a script runs in a running product construct after its reload, and in a new product construct from its start.
 
 ```
 wishem start ./model --product ./product --product-scripts ./scripts
 ```
+
+When a file of a script changes while a product construct runs, the command prints one line for the reload. The product construct keeps its process and its state. The line has the form `wishem: construct play: the scripts are loaded again (version 2): Count`. When the new code cannot be loaded, the product construct runs the earlier code, and the line has the form `wishem: construct play: the scripts cannot be loaded again: <reason>`.
 
 If the scripts cannot be used, the command prints the reason, starts no server, and stops:
 

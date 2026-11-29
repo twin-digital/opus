@@ -91,7 +91,14 @@ describe('createUpdate: the store', () => {
     expect(update.id).toBe('update')
     expect(wrapped.id).toBe('store')
     expect(wrapped.initial).toBe(store.initial)
-    expect(wrapped.inputs).toEqual([...store.inputs, 'time/advance', 'time/set-running', 'update/start'])
+    expect(wrapped.inputs).toEqual([
+      ...store.inputs,
+      'time/advance',
+      'time/set-running',
+      'update/start',
+      'update/reload',
+      'update/reload-failed',
+    ])
     expect(update.inputs).toEqual(wrapped.inputs)
   })
 
@@ -121,6 +128,8 @@ describe('createUpdate: the store', () => {
       'time/advance',
       'time/set-running',
       'update/start',
+      'update/reload',
+      'update/reload-failed',
     ])
     expect(subsystems[1]?.inputs).toEqual(subsystems[2]?.inputs)
     await input.submit({ type: 'update/start' })
@@ -217,7 +226,16 @@ describe('createUpdate: scripts', () => {
   describe('the part update', () => {
     it('is the first part before any input', () => {
       const [update] = createUpdate({ store: createStore({ model: model() }) })
-      expect(update.initial).toEqual({ begun: false, started: [], fault: null, missed: null, writes: [] })
+      expect(update.initial).toEqual({
+        begun: false,
+        started: [],
+        fault: null,
+        missed: null,
+        writes: [],
+        version: 1,
+        digest: '',
+        reloadError: null,
+      })
     })
 
     it('holds the started components after update/start, also of a type with no script', async () => {
@@ -314,7 +332,16 @@ describe('createUpdate: scripts', () => {
           }),
         ],
       })
-      const started = { begun: true, started: [C1], fault: null, missed: null, writes: [] }
+      const started = {
+        begun: true,
+        started: [C1],
+        fault: null,
+        missed: null,
+        writes: [],
+        version: 1,
+        digest: '',
+        reloadError: null,
+      }
       for (const payload of [{}, undefined, null, { ms: 'x' }]) {
         update.apply(started, { ...tickInput, payload }, timeContext)
       }
@@ -332,7 +359,16 @@ describe('createUpdate: scripts', () => {
           }),
         ],
       })
-      const started = { begun: true, started: [C1, C2, C3], fault: null, missed: null, writes: [] }
+      const started = {
+        begun: true,
+        started: [C1, C2, C3],
+        fault: null,
+        missed: null,
+        writes: [],
+        version: 1,
+        digest: '',
+        reloadError: null,
+      }
       const current = model(7)
       const next = update.apply(started, tickInput, {
         read: () => ({ [TIME_ID]: { ticks: 9, now: 450 }, store: current }),

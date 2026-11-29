@@ -13,6 +13,8 @@ A script is two files in one folder:
 
 A sidecar with no code file is an error. A `.ts` file with no sidecar, a file that ends with `.script.gen.ts`, and a file that ends with `.test.ts` are not scripts. A component type has one script or none.
 
+A helper file is a file of the folder that is not a code file, a sidecar, a generated file (`.script.gen.ts`), or a test file (`.test.ts`). For example, `colors.ts` and `table.json` are helper files. A code file imports a helper file of the folder. A file in a sub-folder is not a helper file: a change of it changes no digest, so it needs a Stop and a Run.
+
 ## The sidecar
 
 ```json
@@ -36,7 +38,7 @@ The first argument holds one key for each name of the prop map. The value is the
 
 A handler returns the props that it changes, or `undefined`. A key of a different name is an error. A value of `undefined` clears the field.
 
-A handler is a pure function (rule R4). A script keeps no state at module level and does not use `Math.random` or `Date.now`, because a replay then gives a different result. Use `random()` of the context and the fields of the component.
+A handler is a pure function (rule R4). A script keeps no state at module level and does not use `Math.random` or `Date.now`, because a replay then gives a different result. Use `random()` of the context and the fields of the component. A reload loads the module again, so state at module level is lost at each reload.
 
 A key of the default export that is not the name of an event is kept, and a product construct does not call it. `checkScripts` fails when a value is not a function.
 
@@ -49,8 +51,11 @@ A key of the default export that is not the name of an event is kept, and a prod
 | `enable`       | `{ type }`                                        |
 | `disable`      | `{ type }`                                        |
 | `changed`      | `{ type, props }`: the names of the changed props |
+| `reload`       | `{ type }`                                        |
 
 `SCRIPT_EVENTS` lists the names in this order.
+
+`reload` goes to each live component of a type whose script changed, after the code of the script is loaded again. A reload does not send `start`. A handler of `reload` must give the same result for each number of reloads.
 
 ## The context
 
@@ -86,6 +91,7 @@ A process that loads the scripts of a product runs with the Node.js permission m
 - The list of read paths is not the full reach. Node.js follows symbolic links.
   - In the checkout, the links of pnpm in a granted `node_modules` folder reach other package folders. A script reads `sample-product` with `model/state.json`, `eslint`, `vitest`, and the other linked packages.
   - In the installed workbench, a script reads the whole enclosing `node_modules` folder. It holds only the code of the workbench.
+- A reloaded script has the same reach as a script of the start. The reload runs in the same process, with the same flags and the same environment, and it adds no flag. A handler of `reload` and the top level of a changed code file cannot read outside the read paths, cannot write a file, cannot start a process or a worker thread, and sees no secret of the parent environment. The network is the same as for a script of the start (question #885).
 - The IPC channel to the parent process stays open. A script can send a message on it, also a message that looks like a message of the protocol.
 - The permission model is not a boundary against code that is written to attack. A script can use an open file descriptor or follow a symbolic link out of a read path.
 
@@ -99,12 +105,40 @@ import { loadScripts, readScriptSources } from '@thrashplay/wishem-scripts/node'
 const scripts = await loadScripts('./scripts') // checked scripts, in the order of their names
 ```
 
-`readScriptSources(folder)` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. `loadScripts(folder)` gives `checkScripts` of the result. Each failure is a `ScriptError`:
+`readScriptSources(folder, { token })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. `loadScripts(folder)` gives the scripts of `loadScriptSet(folder)`. Each failure is a `ScriptError`:
 
 - The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
 - A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
 - A sidecar is not valid JSON: `<Name>.script.json: the text is not valid JSON`.
 - A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>`.
+
+### Digests and loads
+
+`loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing.
+
+`changedScripts(previous, next)` (root entry) gives the names of the scripts of `next` that are new or whose digest differs from `previous`, and the names of the scripts of `previous` that `next` lacks, in the order of the names. A set with no digests (`digests` is `{}`) has each script changed.
+
+Each load takes the next number of a load counter of the process, also a load that fails. The load imports each code file at the address `<file URL>?load=<number>`. A resolve hook, which the first load registers with `module.registerHooks`, gives the same query to each file that a code file imports from its own folder. Thus a load runs the files as they are at the time of the load, and never gives a module or an error of an earlier load. The scripts of an earlier load keep their code. Node.js cannot unload a module, so each load stays in memory until the process ends.
+
+```ts
+import { changedScripts } from '@thrashplay/wishem-scripts'
+import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
+
+const first = await loadScriptSet('./scripts')
+// A person changes ./scripts/Count.ts.
+const second = await loadScriptSet('./scripts')
+changedScripts(first, second) // ['Count']
+```
+
+### The watch
+
+`watchScripts(folder, { onChange, onError, quietMs })` watches one folder with `fs.watch`. It does not watch a sub-folder. It returns `{ close() }`.
+
+- `onChange(files)` runs one time for each burst of events, after `quietMs` (default 50) with no event. `files` holds the names of the files of the burst, with no repeat.
+- The watch reports a code file, a sidecar, and a helper file. It ignores a file that ends with `.script.gen.ts` or `.test.ts`.
+- `onError(error)` runs one time when the watch fails or the folder is removed. The message names the folder. The watch then closes.
+
+The watch reports a name. It does not read a file. Use `readScriptDigests` to find out what changed.
 
 ## The generator of the types
 

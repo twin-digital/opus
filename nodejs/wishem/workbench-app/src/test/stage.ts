@@ -1,6 +1,6 @@
 import type { HubEvent } from '@thrashplay/wishem-hub'
 import type { PortReader } from '@thrashplay/wishem-renderer-react'
-import type { ScriptFault } from '@thrashplay/wishem-update'
+import type { ScriptFault, UpdatePart } from '@thrashplay/wishem-update'
 import type { StageState } from '../tools/use-stage-link.js'
 
 export interface FakeStage extends PortReader {
@@ -33,12 +33,16 @@ export const STAGE_OFF: StageState = { state: 'off' }
 export const connected = (port: PortReader): StageState => ({ state: 'connected', port })
 
 /** The part `update` of a started script engine. */
-export const updatePart = (fault: ScriptFault | null) => ({
+export const updatePart = (fault: ScriptFault | null, patch: Partial<UpdatePart> = {}): UpdatePart => ({
   begun: true,
   started: [],
   fault,
-  missed: fault ? { live: [], changed: {} } : null,
+  missed: fault ? { live: [], changed: {}, reloaded: [], corrected: [] } : null,
   writes: [],
+  version: 1,
+  digest: '',
+  reloadError: null,
+  ...patch,
 })
 
 export const colorFault = (patch: Partial<ScriptFault> = {}): ScriptFault => ({
