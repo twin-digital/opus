@@ -41,13 +41,14 @@ A renderer draws a picture of the live state of a construct and owns none of tha
 
 ### Entities and components (**Agreed**)
 
-- An **entity** is a thing in a model: the hero, a goat, an iron ring, a door.
+- An **entity** is a live thing in a model: the hero, a goat, an iron ring, a door.
+- An **asset** is a thing in a model that is not live: an image, a palette. An asset has the form of an entity: the ordered list of its components and the flag `enabled`. An asset gets no event, it has no place in the model order, and no renderer draws it. The model holds the assets in the list `assets`, next to `entities`.
 - A **component** is a declared set of fields with optional behavior. An entity is the set of its components.
 - A **component type** is the declaration of a component: its label and its fields. The declaration is data in the model, not code. A component type can have behaviors.
 - Each component has a component type. No component exists without a type. A component type that only one entity uses is normal.
 - The entities of a model are in an order, and the components of an entity are in an order. The order is part of the model. (**Agreed**)
 - An entity can have more than one component of one component type. Each one is a separate component, with its own ID and its own fields. (**Agreed**)
-- An entity and a component each have the flag `enabled`. The default is `true`. A change of `enabled` is an input, so the record holds it. (**Agreed**)
+- An entity, an asset, and a component each have the flag `enabled`. The default is `true`. A change of `enabled` is an input, so the record holds it. (**Agreed**)
 - A component takes part in the construct only when the component and its entity are enabled. A disabled entity has no component that takes part. (**Agreed**)
 - An input addresses a component by its ID. (**Agreed**)
 

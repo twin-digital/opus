@@ -42,6 +42,8 @@ Terms in each group are in alphabetical order.
 
 ## The model
 
+**Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` names it, and a renderer draws that use. An asset can be imported or made by the agent. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
+
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
 **Behavior**: Something a component does during play. A behavior has a prompt, code, fields, checks, and a history.
@@ -52,9 +54,9 @@ Terms in each group are in alphabetical order.
 
 **Definitions**: The declared kinds in a model: component types, entity definitions, and relations. They say what can exist. The registry reports them.
 
-**Enabled**: The flag of an entity and of a component, `true` or `false`, with the default `true`. A component takes part in a construct only when the component and its entity are both enabled. A change of the flag is an input.
+**Enabled**: The flag of an entity, of an asset, and of a component, `true` or `false`, with the default `true`. A component takes part in a construct only when the component and its entity are both enabled. A change of the flag is an input.
 
-**Entity**: A thing in a model. An entity is the ordered list of its components, and it has the flag **enabled**. The entities of a model are in an order. The components of one entity can be in different subsystems.
+**Entity**: A live thing in a model. An entity and an asset are both made of components, and the form has no term of its own. An entity is the ordered list of its components, and it has the flag **enabled**. The entities of a model are in an order. The components of one entity can be in different subsystems.
 
 **Entity definition** (**Proposed**): The declaration of a kind of entity, such as "goat": its name and its component types.
 
@@ -62,7 +64,7 @@ Terms in each group are in alphabetical order.
 
 **Field**: One declared value in a component. A field has one of five types: `string`, `number`, `boolean`, `reference`, or `reference-list`.
 
-**ID** (**Agreed** for a component type, a field, and an entity): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity.
+**ID** (**Agreed** for a component type, a field, an entity, and an asset): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity, `a_` for an asset, `c_` for a component.
 
 **Label** (**Agreed** for a component type and a field): The name of a registered thing that the designer sees. The designer can change it. A change of a label does not change the name of a prop.
 
@@ -108,7 +110,7 @@ Terms in each group are in alphabetical order.
 
 ## Directives
 
-**Asset prompt**: A prompt with a one-time effect that produces an asset.
+**Asset prompt**: A prompt with a one-time effect that produces an asset or content of the world, such as a room layout.
 
 **Behavior prompt**: The designer's description of a behavior. It is the source of the behavior.
 
@@ -117,8 +119,6 @@ Terms in each group are in alphabetical order.
 **Expectation**: Natural-language text from the designer that states something that must stay true. It is stored with the thing it describes. Example: "cannot cross the gap without the grapple".
 
 ## Generated things
-
-**Asset**: A generated or imported thing that the product uses: a sprite, a room layout, a sound.
 
 **Hand edit**: A direct change by the designer to a generated thing, such as a drag.
 

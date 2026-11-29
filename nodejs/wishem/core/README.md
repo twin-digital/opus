@@ -6,18 +6,19 @@ The package uses no Node.js API. It runs in a web browser and in Node.js.
 
 ## The model
 
-A model is data with two parts.
+A model is data with three parts.
 
 - `definitions`: a list of component types. Each component type has an `id`, a `label`, and a list of `fields`. Each field has an `id`, a `label`, and a `type`. The types are `string`, `number`, `boolean`, `reference`, and `reference-list`. A value of a `reference` field is the ID of an entity of the model. A value of a `reference-list` field is a list of entity IDs of the model. The list holds no ID two times, and its order is part of the value. `[]` is a correct value and is different from an omitted field.
-- `entities`: a list of entities. Each entity has an `id`, the flag `enabled`, and a `components` list.
+- `entities`: a list of entities. Each entity has an `id`, the flag `enabled`, and a `components` list. An entity is live.
+- `assets`: a list of assets. An asset has the form of an entity: an `id`, the flag `enabled`, and a `components` list. An asset is not live: it gets no event, it has no place in the model order, and no renderer draws it. Model data can omit `assets`. The model that `validateModel` gives always holds `assets`, as `[]` when the data has none.
 
 Each component in the `components` list has an `id`, a `type`, the flag `enabled`, and a `fields` record. The `type` is the ID of a component type. The `fields` record maps the ID of a field to a value. A component can omit a field.
 
-The order of the entities and the order of the components of an entity are part of the model. An entity can have more than one component of one component type. Each such component has its own ID and its own fields.
+The order of the entities, the order of the assets, and the order of the components of an entity or of an asset are part of the model. An entity can have more than one component of one component type. Each such component has its own ID and its own fields.
 
-The flag `enabled` is `true` or `false`. A file or an input can omit it. The default is `true`. The model that `validateModel` gives always holds `enabled` for each entity and for each component. A component takes part in the construct only when the component and its entity both have `enabled: true`. `enabledComponents(entity)` gives the components that take part, in their order. It gives no component for a disabled entity.
+The flag `enabled` is `true` or `false`. A file or an input can omit it. The default is `true`. The model that `validateModel` gives always holds `enabled` for each entity, for each asset, and for each component. A component takes part in the construct only when the component and its entity both have `enabled: true`. `enabledComponents(owner)` gives the components that take part, in their order. It gives no component for a disabled entity or a disabled asset. The type `ComponentOwner` is the form of an entity and of an asset. The types `Entity` and `Asset` name it.
 
-Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The prefix is `ct` for a component type, `fld` for a field, `e` for an entity, and `c` for a component. The ID of a component is unique in the model, not only in its entity.
+Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The prefix is `ct` for a component type, `fld` for a field, `e` for an entity, `a` for an asset, and `c` for a component. The ID of a component is unique in the model, not only in its entity or its asset. An asset can hold a `reference` or a `reference-list` field. The value names an entity of the model.
 
 ```json
 {
@@ -41,15 +42,31 @@ Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The p
         }
       ]
     }
+  ],
+  "assets": [
+    {
+      "id": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "type": "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34",
+          "enabled": true,
+          "fields": { "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62": "ring" }
+        }
+      ]
+    }
   ]
 }
 ```
+
+The file `state.json` of a model folder holds `entities` and, when the model has an asset, `assets`.
 
 Two component types with the same label cause a warning. The model stays correct. The path of the warning is `definitions`, the index of the later of the two component types, and `label`.
 
 ## Validation
 
-`validateModel(data)` checks data against the rules of the model. It returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`. Each problem has a `severity`, a `message`, and a `path`. The path of a problem in a component starts with `entities`, the index of the entity, `components`, and the index of the component. For example: `['entities', 0, 'components', 1, 'fields', 'fld_…']` or `['entities', 0, 'components', 1, 'type']`.
+`validateModel(data)` checks data against the rules of the model. It returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`. Each problem has a `severity`, a `message`, and a `path`. The path of a problem in a component starts with `entities` (or `assets`), the index of the entity (or of the asset), `components`, and the index of the component. For example: `['entities', 0, 'components', 1, 'fields', 'fld_…']` or `['entities', 0, 'components', 1, 'type']`.
 
 `ModelError` is the error that `createStore` throws when the first model is not correct. The error has the list `problems`.
 
@@ -60,7 +77,7 @@ The store is a model subsystem of a hub (`@thrashplay/wishem-hub`). Its part of 
 Options:
 
 - `id`: the ID of the store. The default is `store`. Each input type starts with the ID and a slash.
-- `model`: the first model. The default is a model with no definitions and no entities.
+- `model`: the first model. The default is a model with no definitions, no entities, and no assets.
 
 The store applies nine inputs.
 
@@ -108,7 +125,7 @@ const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-40
 - `ModelError`: the error with the list `problems`. `createStore` throws it for a first model that is not correct.
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
-- `enabledComponents(entity)`: gives the enabled components of an enabled entity, in their order.
+- `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
 
 ## Migration of a model folder of the earlier form
