@@ -117,7 +117,7 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
 
 The owner decided these rules on 2026-11-29. Reason: the work used the weekly limit of the account on 2026-11-28 at about 17:00 UTC, about 8 hours before the reset, and the owner needs tokens for other work.
 
-- The budget does not change the limit of subagents in "Limits on agents".
+- At most 2 subagents work at one time. The owner decided this on 2026-11-29 at 03:50 UTC ([Process notes](https://github.com/twin-digital/opus/issues/521#issuecomment-7250213359)). It overrides the target and the steps of "Limits on agents" until the owner changes it. Reason: with 4 to 5 subagents, the work used about 6 % of the weekly limit in one hour. The lead agent compares the spend rate with an even pace at each report of the owner.
 - Plan a change only when each change that it depends on is fully planned (its plan is reviewed and its fix round is done), or merged. For a dependency on one interface only, the lead agent decides whether the plan can start. Reason: plans of #844, #845, and #874 were made on the design of #843 while that design still changed, and #843 itself was brought in line with `main` two times.
 - A planner and a reviser of a plan use sonnet. The review of a plan and the final review of a change use opus. If the opus review of a plan finds many problems (for example a Critical finding, or more than three Important findings, in two plans in a row), go back to opus planners at once, and tell the owner. Reason: on 2026-11-28, opus plan reviews found Critical problems in two opus plans (#843, #844); a sonnet plan can have more.
 - A plan gets one review and one fix round. After that, a small text fix of the plan is permitted (sonnet), and the task reviews of the apply find the rest. The retrospective reports each gap of a plan that a task review or a final review found, and the cost of the implementers. If the plans get worse or the implementers cost more, the lead agent proposes a change of this rule.
@@ -143,7 +143,7 @@ The owner decided these rules on 2026-11-29. Reason: the work used the weekly li
 Three more limits apply:
 
 - Each new package is private. Do not publish to npm. A release to npm needs a discovery question that the owner answers with "yes". Prefer a different method, such as files on a GitHub release.
-- A release of Wishem is a prerelease on GitHub that the lead agent makes by hand with `gh release create`. The lead agent can create the tag and the prerelease in `twin-digital/opus`, on the condition that each npm package of Wishem is private. Each archive has the notice "All rights reserved". Wishem has no licence.
+- A release of Wishem is a release on GitHub, in `twin-digital/opus`, on the condition that each npm package of Wishem is private. Each archive has the notice "All rights reserved". Wishem has no licence. The owner decided on 2026-11-29 ([#851](https://github.com/twin-digital/opus/issues/851)) that the changesets publish makes the release `@thrashplay/wishem@<version>`, and that the `release-assets` script of `@thrashplay/wishem` gives its files (the change `550-release-workflow`). Until that change is merged, the lead agent makes a release by hand with `gh release create`.
 - Run Godot in a Docker container. A local installation of a tool needs a discovery question.
 - Do not close or rewrite an issue that this work did not create, with one exception: close an issue as replaced, with a link, when a merged specification covers it.
 
@@ -467,3 +467,5 @@ To start or to continue a session:
 3. For each change in work, read its ledger in full.
 4. Read the comments that the owner added to an issue of the type `Question` or `Review` since the last session, and apply each answer.
 5. Continue with each task that is not blocked, to the limit of subagents.
+
+After a summary of the context, do steps 1 to 4 again. A summary keeps the state of the work, but it can lose the steps that this file gives for each event: the commit of `ledger.md` after each task, a note in **Process notes**, and the status on the board. Reason: on 2026-11-29, after a summary at about 12:15 UTC, the lead agent did no commit of a ledger for nine tasks, wrote no note for four events, and did not set the status of two issues, until the owner asked (#521).
