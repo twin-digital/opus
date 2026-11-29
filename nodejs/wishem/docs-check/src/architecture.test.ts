@@ -158,6 +158,7 @@ describe('the container diagram', () => {
       'Package: construct-manager',
       'Package: construct-manager',
       'Package: construct-manager',
+      'Package: host-nodejs',
       'Package: pixi-page',
       'Package: pixi-page',
       'Package: product-build',
