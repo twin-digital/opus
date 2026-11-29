@@ -624,14 +624,16 @@ describe('buildProduct', () => {
       expect(await exists(`${options.out}.tar.gz`)).toBe(false)
     })
 
-    it('refuses a hash that no file holds, and names the hash', async () => {
+    it('refuses a hash that no file holds, and names the asset, the component, the field, and the hash', async () => {
       const lost = hashOf(new Uint8Array([1, 2, 3]))
       const product = await assetProduct('asset-lost', { hash: lost, file: null, hidden: [RING2] })
       const options = base('asset-lost-out', { product })
 
       const error = await refused(options)
 
-      expect(error.lines.join('\n')).toContain(lost)
+      expect(error.lines).toContain(
+        `wishem: problem in asset-files.json: The asset file "assets/ring.png" of the asset a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f, the component c_00000000-0000-4000-8000-0000000000a1, and the field "bytes" of "Image" does not exist, and no file of the hidden store holds bytes with the hash "${lost}"`,
+      )
       expect(await exists(options.out)).toBe(false)
     })
 

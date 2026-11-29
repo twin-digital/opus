@@ -25,6 +25,10 @@ afterAll(async () => {
 })
 
 afterEach(async () => {
+  for (const product of started) {
+    product.signalGroup('SIGTERM')
+    await product.exit.catch(() => undefined)
+  }
   await cleanupRuns()
   expect(started.splice(0).filter(groupAlive)).toEqual([])
 })
@@ -39,14 +43,17 @@ describe('run.mjs of a build with an asset', () => {
       WAIT_MS,
     )
 
+    let welcomeTimer: NodeJS.Timeout | undefined
     const link = await Promise.race([
       connect(linkOf(product.output()) ?? ''),
-      new Promise<never>((_resolve, reject) =>
-        setTimeout(() => {
+      new Promise<never>((_resolve, reject) => {
+        welcomeTimer = setTimeout(() => {
           reject(new Error(`no welcome:\n${product.output()}`))
-        }, WAIT_MS),
-      ),
-    ])
+        }, WAIT_MS)
+      }),
+    ]).finally(() => {
+      clearTimeout(welcomeTimer)
+    })
 
     const parts = link.ports.viewer.read()
     expect(Object.keys(parts).sort()).toEqual(['bytes', 'store', 'time', 'update'])
