@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import type { watch as watchType } from 'node:fs'
 import { watch } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import * as fsp from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachModelFolderStorage } from './model-folder-storage.js'
 import type { ModelFolderStorage } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
+import { startConstruct } from './start-construct.js'
 import { cid, comp } from './test/components.js'
 
 vi.mock('node:fs', async (importOriginal) => ({
@@ -42,6 +43,8 @@ const actualFs = await vi.importActual<typeof import('node:fs/promises')>('node:
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
+
+const rootCannotLock = process.getuid?.() === 0
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -128,6 +131,60 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     return gate.release
   }
 
+  const locked: string[] = []
+  /** The functions that end each hold of a test, so that a failed test leaves no hold. */
+  const gates: (() => void)[] = []
+  /** Makes the `definitions` folder that cannot be written. The test skips when the user is root. */
+  const lockDefinitions = async () => {
+    const definitions = path.join(folder, 'definitions')
+    await chmod(definitions, 0o555)
+    locked.push(definitions)
+  }
+
+  /** The write of the `n`-th file (counted from 1) ends when the returned function is called. */
+  const holdWrite = (n: number) => {
+    const gate = deferred()
+    gates.push(gate.release)
+    let calls = 0
+    vi.mocked(fsp.writeFile).mockImplementation(async (...args: Parameters<typeof writeFile>) => {
+      calls += 1
+      if (calls === n) {
+        await gate.promise
+      }
+      return actualFs.writeFile(...args)
+    })
+    return gate.release
+  }
+
+  /** The removal of a definition file ends when the returned function is called. */
+  const holdRemoval = () => {
+    const gate = deferred()
+    gates.push(gate.release)
+    vi.mocked(fsp.rm).mockImplementation(async (...args: Parameters<typeof rm>) => {
+      if (String(args[0]).endsWith('.json')) {
+        await gate.promise
+      }
+      return actualFs.rm(...args)
+    })
+    return gate.release
+  }
+
+  const writtenFiles = () => vi.mocked(fsp.rename).mock.calls.map(([, to]) => path.relative(folder, String(to)))
+  const removedFiles = () =>
+    vi
+      .mocked(fsp.rm)
+      .mock.calls.map(([target]) => path.relative(folder, String(target)))
+      .filter((name) => name.endsWith('.json'))
+
+  /** Emits the event of the watcher and waits for the end of the read that it starts. Gives the read. */
+  const readAfterEvent = async () => {
+    const count = reads()
+    watcher.change()
+    await eventually(() => reads() > count)
+    return (await vi.mocked(readModelFolder).mock.results.at(-1)?.value) as Awaited<ReturnType<typeof actualRead>>
+  }
+  const isProblemLine = (line: string) => line.includes('problem') || line.includes('the last correct model stays')
+
   const start = (customHub?: Hub) => {
     hub = customHub ?? createHub({ subsystems: [createStore({ model: first })] })
     storage = attachModelFolderStorage({ folder, hub, first, log: (line) => lines.push(line) })
@@ -166,10 +223,14 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
   })
 
   afterEach(async () => {
+    gates.splice(0).forEach((release) => {
+      release()
+    })
     await storage.close()
     if (hub.status === 'running') {
       hub.stop()
     }
+    await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
     await rm(folder, { recursive: true, force: true })
   })
 
@@ -289,9 +350,10 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
       expect(isEqual).not.toHaveBeenCalled()
     })
 
-    it('compares nothing while the definitions differ from the files', async () => {
+    it.skipIf(rootCannotLock)('compares nothing while the definitions differ from the files', async () => {
       startWithCounter()
       await pause(150)
+      await lockDefinitions()
       const model = { definitions: [{ ...definition, label: 'Renamed' }], entities: store().entities }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await eventually(() => lines.some((line) => line.includes('state.json is not written')))
@@ -303,27 +365,31 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
       expect(isEqual).not.toHaveBeenCalled()
     })
 
-    it('compares no entities when a rewind gives back the entities of the last write', async () => {
-      start()
-      await pause(150)
-      await setTitle('A')
-      await eventually(async () => (await fileTitle()) === 'A')
-      expect((await client.submit(hubInputs.rewind(hub.seq))).ok).toBe(true)
-      const written = hub.seq
-      const model = { definitions: [{ ...definition, label: 'Renamed' }], entities: store().entities }
-      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
-      await eventually(() => lines.some((line) => line.includes('state.json is not written')))
-      vi.mocked(isEqual).mockClear()
+    it.skipIf(rootCannotLock)(
+      'compares no entities when a rewind gives back the entities of the last write',
+      async () => {
+        start()
+        await pause(150)
+        await lockDefinitions()
+        await setTitle('A')
+        await eventually(async () => (await fileTitle()) === 'A')
+        expect((await client.submit(hubInputs.rewind(hub.seq))).ok).toBe(true)
+        const written = hub.seq
+        const model = { definitions: [{ ...definition, label: 'Renamed' }], entities: store().entities }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await eventually(() => lines.some((line) => line.includes('state.json is not written')))
+        vi.mocked(isEqual).mockClear()
 
-      expect((await client.submit(hubInputs.rewind(written))).ok).toBe(true)
-      await eventually(() => lines.some((line) => line.includes('are equal to the files in definitions again')))
+        expect((await client.submit(hubInputs.rewind(written))).ok).toBe(true)
+        await eventually(() => lines.some((line) => line.includes('are equal to the files in definitions again')))
 
-      const compared = vi.mocked(isEqual).mock.calls.filter(([a]) => {
-        const model = a as Model
-        return model.definitions.length === 0 && model.entities.length > 0
-      })
-      expect(compared).toHaveLength(0)
-    })
+        const compared = vi.mocked(isEqual).mock.calls.filter(([a]) => {
+          const model = a as Model
+          return model.definitions.length === 0 && model.entities.length > 0
+        })
+        expect(compared).toHaveLength(0)
+      },
+    )
 
     it('writes again after a failed write when an input leaves the store as it is', async () => {
       startWithCounter()
@@ -335,6 +401,129 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
       expect((await bump()).ok).toBe(true)
 
       await eventually(async () => (await fileTitle()) === 'A')
+    })
+  })
+
+  describe('The write order with a read between two writes', () => {
+    const CT2 = 'ct_7a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
+    const FLD2 = 'fld_1d2e3f40-5a6b-4c7d-8e9f-a0b1c2d3e4f5'
+    const E2 = 'e_d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6'
+    const FIRST = 'ct_0c6a3d41-5b2e-4f7a-9d18-3e4b5a6c7d80'
+    const flicker = { id: FIRST, label: 'Flicker', fields: [{ id: FLD2, label: 'rate', type: 'string' }] }
+    const flickerEntity = { id: E2, enabled: true, components: [comp(E2, FIRST, { [FLD2]: 'fast' })] }
+    const ctFile = `definitions/${CT}.json`
+    const noInputFromFiles = () => {
+      expect(hub.record().filter((input) => input.source === 'files')).toEqual([])
+      expect(hub.record().filter((input) => input.type === 'store/replace-model' && input.source !== 'client')).toEqual(
+        [],
+      )
+    }
+
+    const readOnlyChecks = (result: Awaited<ReturnType<typeof actualRead>>) => {
+      expect(result.problems).toEqual([])
+      expect(validateModel(result.data).ok).toBe(true)
+    }
+
+    it('writes state.json before the definition of a removed field, and a read after state.json is correct', async () => {
+      start()
+      await pause(150)
+      const release = holdWrite(2)
+      const outcome = await client.submit(inputs.removeField({ componentType: CT, field: FLD }))
+      expect(outcome.ok).toBe(true)
+      await eventually(() => writtenFiles().length === 1)
+      readOnlyChecks(await readAfterEvent())
+      release()
+      await storage.close()
+      expect(writtenFiles()).toEqual(['state.json', ctFile])
+      noInputFromFiles()
+      expect(lines.filter(isProblemLine)).toEqual([])
+    })
+
+    it('writes state.json before it removes the file of a removed component type, and a read after state.json is correct', async () => {
+      const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' }] }
+      await writeFile(path.join(folder, 'definitions', `${CT2}.json`), JSON.stringify(second))
+      const entities = [
+        ...state('Wishem').entities,
+        { id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] },
+      ]
+      await writeFile(path.join(folder, 'state.json'), JSON.stringify({ entities }))
+      const result = validateModel((await actualRead(folder)).data)
+      if (!result.ok) {
+        throw new Error('the fixture is not correct')
+      }
+      first = result.model
+      start()
+      await pause(150)
+      const release = holdRemoval()
+      const model = { definitions: [definition], entities: [state('Wishem').entities[0]], assets: [] }
+      expect((await client.submit(inputs.replaceModel(model as unknown as Model))).ok).toBe(true)
+      await eventually(() => writtenFiles().length === 1)
+      await eventually(() => removedFiles().length === 1)
+      const read = await readAfterEvent()
+      readOnlyChecks(read)
+      expect((read.data as { definitions: unknown[] }).definitions).toHaveLength(2)
+      release()
+      await storage.close()
+      expect(writtenFiles()).toEqual(['state.json'])
+      expect(removedFiles()).toEqual([`definitions/${CT2}.json`])
+      noInputFromFiles()
+      expect(lines.filter(isProblemLine)).toEqual([])
+    })
+
+    it.each([
+      [2, ['definitions/' + FIRST + '.json']],
+      [3, ['definitions/' + FIRST + '.json', 'state.json']],
+    ])(
+      'writes an added type, state.json, and then a removed field: a read before write %i is correct',
+      async (n, done) => {
+        start()
+        await pause(150)
+        const release = holdWrite(n)
+        const model = {
+          definitions: [{ ...definition, fields: [] }, flicker],
+          entities: [{ id: E, enabled: true, components: [comp(E, CT)] }, flickerEntity],
+          assets: [],
+        }
+        expect((await client.submit(inputs.replaceModel(model as unknown as Model))).ok).toBe(true)
+        await eventually(() => writtenFiles().length === n - 1)
+        expect(writtenFiles()).toEqual(done)
+        readOnlyChecks(await readAfterEvent())
+        release()
+        await storage.close()
+        expect(writtenFiles()).toEqual([`definitions/${FIRST}.json`, 'state.json', ctFile])
+        noInputFromFiles()
+        expect(lines.filter(isProblemLine)).toEqual([])
+      },
+    )
+
+    it('sends no input for a read that gives a new definition file at a different position', async () => {
+      start()
+      await pause(150)
+      const added = { id: FIRST, label: 'Flicker', fields: [] }
+      expect((await client.submit(inputs.addComponentType({ componentType: added }))).ok).toBe(true)
+      await eventually(() => writtenFiles().length === 1)
+      const read = await readAfterEvent()
+      expect(read.definitionFiles).toEqual([`definitions/${FIRST}.json`, ctFile])
+      await storage.close()
+      expect(store().definitions.map(({ id }) => id)).toEqual([CT, FIRST])
+      expect(hub.record().map(({ type }) => type)).toEqual(['store/add-component-type'])
+      expect(lines.filter(isProblemLine)).toEqual([])
+    })
+
+    it('starts a new construct from the folder when the second write of a removal does not happen', async () => {
+      start()
+      await pause(150)
+      const release = holdWrite(2)
+      expect((await client.submit(inputs.removeField({ componentType: CT, field: FLD }))).ok).toBe(true)
+      await eventually(() => writtenFiles().length === 1)
+
+      const started = await startConstruct({ folder, port: 0, log: () => undefined })
+      const model = started.hub.read().store as Model
+      expect(model.entities[0]?.components[0]?.fields).toEqual({})
+      await started.close()
+
+      release()
+      await storage.close()
     })
   })
 
