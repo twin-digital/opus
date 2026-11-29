@@ -24,3 +24,7 @@ Task 3: review (sonnet) Spec ok, Approved, 0 C / 0 I / 4 M (to the final review:
 Task 4: dispatched (implementer: sonnet), base 364b3b89
 Task 4: implementer DONE, commit 00604ef6 (finish-check ok). Concerns: a6-distribution.md sections 5 and 9 keep the old tags; install URL 404 until the first CI release; filter checked with a dry run; Tasks count 23 -> 26. Review dispatched (sonnet).
 Task 4: review (sonnet) Spec ok, Approved, 0 C / 0 I / 3 M (a6-distribution.md keeps the old tags as the record of A6). Task 4: complete (commit 00604ef6). All tasks complete. Final review (opus) next.
+Final review (opus) dispatched, head 171bda23. Brief .superpowers/sdd/final-review-brief.md.
+Final review (opus): Not ready, 0 C / 2 I / 11 M. I1 release-assets.ts leaves its temp folder when wishem build fails (process.exit in try); I2 'A package is not built' fails (static import before checkBuilt; write-archive.ts too). Test guide steps 1-10 gave their results; cold job ~52 s. Ruling: fix I1, I2, and N1-N11 (all in touched files, small). Final fix wave (sonnet) dispatched.
+Final fix wave (sonnet): 28bab355, 3201b520 (I1 temp folder removed on failure; I2 dynamic import and 'is not built' line, also write-archive.ts; N1-N11; test-only options --out --sample --entry; finish-check ok). Pushed. Scoped re-review (sonnet) dispatched.
+Scoped re-review (sonnet): Clean, 0 C / 0 I / 0 M (each I1/I2 break caught; checks pass). Finisher (sonnet) next.
