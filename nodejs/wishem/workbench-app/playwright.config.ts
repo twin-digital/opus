@@ -15,6 +15,8 @@ const RUN_URL = 'http://127.0.0.1:4186'
 const LIST_URL = 'http://127.0.0.1:4188'
 // The workbench with the scripts of the base workbench (`--scripts`).
 const SCRIPTS_URL = 'http://127.0.0.1:4189'
+// The workbench with the sample product and the fixture files of the stage send (`--stage-send`).
+const STAGE_SEND_URL = 'http://127.0.0.1:4191'
 
 const server = (command: string, url: string) => ({
   command,
@@ -41,6 +43,7 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --run', RUN_URL),
     server('node scripts/e2e-server.ts --list', LIST_URL),
     server('node scripts/e2e-server.ts --scripts', SCRIPTS_URL),
+    server('node scripts/e2e-server.ts --stage-send', STAGE_SEND_URL),
   ],
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -71,10 +74,19 @@ export default defineConfig({
     },
     {
       name: 'workbench-scripts',
-      testMatch: 'workbench-scripts.spec.ts',
+      testMatch: ['workbench-scripts.spec.ts', 'workbench-scripts.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: SCRIPTS_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'stage-send',
+      testMatch: 'stage-send.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: STAGE_SEND_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
