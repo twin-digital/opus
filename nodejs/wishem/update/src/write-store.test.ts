@@ -1,0 +1,125 @@
+import { createByteIndex, createStore, storeInputs, type ByteEntry, type Model } from '@thrashplay/wishem-core'
+import { createTime, timeInputs } from '@thrashplay/wishem-clock'
+import { createHub, hubInputs, type HubRecord, type ModelSubsystem } from '@thrashplay/wishem-hub'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import { describe, expect, it } from 'vitest'
+import type { UpdatePart } from './part.js'
+import { UPDATE_ID, createUpdateSubsystem, createWritesStore } from './update.js'
+
+const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+const H2 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+const PNG: ByteEntry = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+
+const GENERATOR = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+const TARGET = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
+const PROMPT = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+const IMAGE = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+const C_GENERATOR = 'c_11111111-1111-4111-8111-111111111111'
+const C_SPRITE = 'c_22222222-2222-4222-8222-222222222222'
+
+const IMAGE_ITEM = { name: 'image', type: 'bytes', accept: 'image/*' } as const
+
+const workbench: Model = {
+  assets: [],
+  definitions: [
+    {
+      id: GENERATOR,
+      label: 'Generator',
+      fields: [
+        { id: TARGET, label: 'target', type: 'component', requires: [IMAGE_ITEM] },
+        { id: PROMPT, label: 'prompt', type: 'string' },
+      ],
+    },
+  ],
+  entities: [
+    {
+      id: 'e_11111111-1111-4111-8111-111111111111',
+      enabled: true,
+      components: [{ id: C_GENERATOR, type: GENERATOR, enabled: true, fields: { [TARGET]: C_SPRITE } }],
+    },
+  ],
+}
+
+const product: Model = {
+  assets: [],
+  definitions: [
+    { id: SPRITE, label: 'Sprite', fields: [{ id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }] },
+  ],
+  entities: [
+    {
+      id: 'e_22222222-2222-4222-8222-222222222222',
+      enabled: true,
+      components: [{ id: C_SPRITE, type: SPRITE, enabled: true, fields: {} }],
+    },
+  ],
+}
+
+/** The first tick writes `H1` through the reference, and each later tick writes `H2`. */
+const generator: LoadedScript = {
+  name: 'Generator',
+  componentType: GENERATOR,
+  props: { target: TARGET, prompt: PROMPT },
+  handlers: {
+    'time/advance': (_props, { event }) => ({
+      through: { target: { image: event.type === 'time/advance' && event.ticks === 1 ? H1 : H2 } },
+    }),
+    start: (_props, { ref }) => ({ prompt: ref('target')?.image ?? 'none' }),
+  },
+}
+
+interface Options {
+  record?: HubRecord
+  targets?: boolean
+}
+
+const open = (options: Options = {}) => {
+  const bytes = createByteIndex({ id: 'bytes', entries: { [H1]: PNG, [H2]: PNG } })
+  const store = createStore({ model: workbench, byteIndex: 'bytes' })
+  const productStore = createStore({ id: 'product', model: product, byteIndex: 'bytes' })
+  const update = createUpdateSubsystem({
+    store,
+    scripts: [generator],
+    byteIndex: 'bytes',
+    ...(options.targets === false ? {} : { targets: [productStore] }),
+  })
+  const subsystems: ModelSubsystem[] = [
+    createTime(),
+    bytes,
+    update,
+    createWritesStore(store),
+    createWritesStore(productStore, { owner: 'store', inputs: update.inputs }),
+  ]
+  const hub = createHub({ subsystems, checkpointInterval: 1000, ...(options.record ? { record: options.record } : {}) })
+  const input = hub.attach({ id: 'input', kind: 'input' })
+  hub.start()
+  const image = () =>
+    (hub.read().product as Model).entities
+      .flatMap((entity) => entity.components)
+      .find((component) => component.id === C_SPRITE)?.fields[IMAGE]
+  const prompt = () => (hub.read().store as Model).entities[0]?.components[0]?.fields[PROMPT]
+  const part = () => hub.read()[UPDATE_ID] as UpdatePart
+  return { hub, input, image, prompt, part, update, productStore }
+}
+
+describe('review: an input of the target store that update does not handle', () => {
+  it('does not apply the writes of an earlier input again', async () => {
+    const { hub, input, image } = open()
+    await input.submit({ type: 'update/start' })
+    await input.submit(timeInputs.advance(50))
+    expect(image()).toBe(H1)
+    const result = await input.submit(storeInputs('product').removeComponent({ component: C_SPRITE }))
+    expect(result.ok).toBe(true)
+    expect((hub.read().product as Model).entities[0]?.components).toEqual([])
+  })
+
+  it('keeps the behavior of the store with no inputs option', async () => {
+    const { hub, input, prompt } = open({ targets: false })
+    await input.submit({ type: 'update/start' })
+    await input.submit(timeInputs.advance(50))
+    const id = (hub.read().store as Model).entities[0]?.components[0]?.id ?? ''
+    const result = await input.submit(storeInputs('store').setField({ component: id, field: PROMPT, value: 'edited' }))
+    expect(result.ok).toBe(true)
+    expect(prompt()).toBe('edited')
+  })
+})

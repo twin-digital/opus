@@ -15,13 +15,14 @@ export const writeInput = (store: ModelSubsystem<Model>, input: RecordedInput, w
 export interface WritesStoreOptions {
   /** The ID of the store of the update subsystem. A write with no `store` goes to it. Default: the ID of `store`. */
   owner?: string
-  /** More input types, for the wrapped store of a target: the input types of the update subsystem. Default: none. */
+  /** More input types, for the wrapped store of a target: the input types that the update subsystem handles. Default: none. */
   inputs?: readonly string[]
 }
 
 /**
  * The wrapped store (the ID and the first part of `store`): it applies each input of the store as the store does,
- * and then the `writes` of the part `update` whose store is its own. It needs no script.
+ * and then, for an input that the update subsystem handles, the `writes` of the part `update` whose store is its own.
+ * It needs no script.
  */
 export const createWritesStore = (
   store: ModelSubsystem<Model>,
@@ -29,12 +30,17 @@ export const createWritesStore = (
 ): ModelSubsystem<Model> => {
   const storeTypes = new Set(store.inputs)
   const owner = options.owner ?? store.id
+  const inputs = [...new Set([...updateInputTypes(store.inputs), ...(options.inputs ?? [])])]
+  const handled = new Set(options.inputs ?? updateInputTypes(store.inputs))
   return {
     id: store.id,
-    inputs: [...new Set([...updateInputTypes(store.inputs), ...(options.inputs ?? [])])],
+    inputs,
     initial: store.initial,
     apply: (part, input, context) => {
       let next = storeTypes.has(input.type) ? store.apply(part, input, context) : part
+      if (!handled.has(input.type)) {
+        return next
+      }
       const state = context.read()[UPDATE_ID]
       const writes = isRecord(state) ? (state.writes as readonly StoreWrite[] | undefined) : undefined
       for (const write of writes ?? []) {

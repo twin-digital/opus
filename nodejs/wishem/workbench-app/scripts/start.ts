@@ -24,7 +24,7 @@ import { ModelError, type Model } from '@thrashplay/wishem-core'
 import { PRODUCT_ID, startConstruct } from '@thrashplay/wishem-host-nodejs'
 import { createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
-import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
+import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
 import { viewTypesLines } from './view-types-report.ts'
@@ -367,19 +367,6 @@ const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T>
   return result
 }
 
-/**
- * The store `product` with the writes of the update subsystem. Only an input that the update subsystem handles
- * applies the writes of its part, so an input of the product alone never applies an earlier write again.
- */
-const wrapProduct = (store: ModelSubsystem<Model>, updateInputs: readonly string[]): ModelSubsystem<Model> => {
-  const writes = createWritesStore(store, { owner: 'store', inputs: updateInputs })
-  const handled = new Set(updateInputs)
-  return {
-    ...writes,
-    apply: (part, input, context) => (handled.has(input.type) ? writes : store).apply(part, input, context),
-  }
-}
-
 export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Workbench> => {
   const {
     model = modelFolder,
@@ -486,7 +473,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         {}
       : {
           wrapStore: (store) => [scriptHost.update, createWritesStore(store)],
-          wrapProduct: (store) => wrapProduct(store, scriptHost.update.inputs),
+          wrapProduct: (store) => createWritesStore(store, { owner: 'store', inputs: scriptHost.update.inputs }),
           onStart: async (hub: Hub) => {
             attached = await attachScriptHost(hub, scriptHost, {
               onLine: log,
