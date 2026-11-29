@@ -680,7 +680,7 @@ No package is published to npm. The changesets (one for each change, `~/.claude/
 2. `script-process` (minor): The network guard: each network module of Node.js throws `ERR_ACCESS_DENIED` in a script process.
 3. `script-process` (minor): The process guard: a script cannot send a signal, start an inspector, or use `process.send`.
 4. `script-process` (minor): `isHostReply` checks a message of a script process.
-5. `script-process` (minor): `startReaper` moves to this package.
+5. `script-process`, `construct-manager` (minor, the same change across packages): `startReaper` and the files of the script process move to `script-process`; `construct-manager` starts the script process from the bundle (`defaultScriptProcessFiles()`).
 6. `scripts` (minor): `watchProductScripts` is in `@thrashplay/wishem-scripts/node`.
 7. `scripts` (minor): The loader refuses a scripts folder that holds a symbolic link.
 8. `construct-manager` (minor): The script process reads only the bundle of `script-process` and its scripts folder (new flags of `scriptProcessOptions`).
@@ -755,6 +755,7 @@ Two changes touch the same files. #925 is on `main` (PR #928, commit `77e0aa07`)
 | Spec `wishem/architecture/diagrams`: adds "The diagrams show the writes through a reference"                                                                                                                                            | This change modifies two other requirements                                                                                                                                                                                                                        | 1        |
 | The scripts of `workbench/scripts/`                                                                                                                                                                                                     | The tests of Task 3 and Task 11 that use a workbench script (the installed workbench, the option `--scripts` of `e2e-server.ts`) read the folder after #926 and use a script that exists there. Task 1 lists the folder and reports a removed script               | 1, 3, 11 |
 | The reach of a workbench script: the call gets the part `product` (the product model)                                                                                                                                                   | The part `product` is data of the call, not a file, so it does not conflict with the read paths and the guards                                                                                                                                                     | 3        |
+| `workbench-app`: `scripts/e2e-server.ts`, `playwright.config.ts`, and the tests `start.refs*.test.ts` of #926                                                                                                                           | Run each of these tests after the merge of #926, and report each change that they need                                                                                                                                                                             | 11       |
 
 ## Issues of the same files
 
