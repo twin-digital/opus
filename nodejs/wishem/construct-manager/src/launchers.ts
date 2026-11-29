@@ -11,6 +11,7 @@ import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
+import { scriptProcessOptions } from './script-process.js'
 
 export interface ProductConstructStart {
   /** The ID in the construct list. */
@@ -131,8 +132,10 @@ const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Pro
 export const childProcessLauncher =
   (options: ChildProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {
+    const { execArgv, env } = scriptProcessOptions(options.productScripts, { link: true })
     const child = fork(PROCESS_FILE, [], {
-      execArgv: [],
+      execArgv,
+      env,
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       serialization: 'json',
     })
@@ -381,8 +384,10 @@ export const checkProductScripts = async (
   options: CheckProductScriptsOptions = {},
 ): Promise<ProductScriptsCheck> => {
   const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
+  const { execArgv, env } = scriptProcessOptions(folder, { link: false })
   const child = fork(PROCESS_FILE, [], {
-    execArgv: [],
+    execArgv,
+    env,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     serialization: 'json',
   })

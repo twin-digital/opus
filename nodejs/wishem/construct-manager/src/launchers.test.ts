@@ -189,13 +189,14 @@ describe('childProcessLauncher on the start', () => {
     vi.useRealTimers()
   })
 
-  it('forks the process file with no exec arguments, a piped output, and the JSON serialization', async () => {
+  it('forks the process file with the permission model, an empty environment, a piped output, and the JSON serialization', async () => {
     makeLiveChild()
     const launched = await childProcessLauncher()(start)
     const [file, args, options] = stubs.forks[0]
     expect(String(file)).toMatch(/product-construct-process\.js$/)
     expect(args).toEqual([])
-    expect(options).toEqual({ execArgv: [], stdio: ['ignore', 'pipe', 'pipe', 'ipc'], serialization: 'json' })
+    expect(options).toMatchObject({ env: {}, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], serialization: 'json' })
+    expect((options as { execArgv: string[] }).execArgv[0]).toBe('--permission')
     await launched.close()
   })
 
@@ -472,7 +473,10 @@ describe('checkProductScripts with a stub child', () => {
     })
     expect(await checkProductScripts('/product/scripts')).toEqual({ ok: true, count: 2 })
     expect(child.send).toHaveBeenCalledWith({ t: 'check-scripts', folder: '/product/scripts' }, expect.any(Function))
-    expect(stubs.forks[0][2]).toMatchObject({ stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
+    expect(stubs.forks[0][2]).toMatchObject({ env: {}, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
+    const { execArgv } = stubs.forks[0][2] as { execArgv: string[] }
+    expect(execArgv[0]).toBe('--permission')
+    expect(execArgv).not.toContain('--allow-net')
   })
 
   it('gives scripts with the message of a refusal', async () => {

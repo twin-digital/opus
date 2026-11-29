@@ -476,13 +476,7 @@ describe('attachConstructManager with product construct processes', () => {
       'reports failed for a handler that calls process.exit(3), and runs again after a stop and a start',
       { timeout: 30000 },
       async () => {
-        const flag = join(await folderOf(), 'flag')
-        const scripts = await writeScripts(
-          `import { existsSync, writeFileSync } from 'node:fs'\n` +
-            handlerCode(
-              `if (!existsSync(${JSON.stringify(flag)})) { writeFileSync(${JSON.stringify(flag)}, 'x'); process.exit(3) }`,
-            ),
-        )
+        const scripts = await writeScripts(handlerCode('process.exit(3)'))
         setup({ productScripts: scripts, stepMs: 20 })
         workbench = await serveHub(hub, { port: 0 })
         await start()
@@ -491,6 +485,7 @@ describe('attachConstructManager with product construct processes', () => {
         const viewer = await open(workbench.linkUrl)
         expect(Object.keys(viewer.read())).toContain('constructs')
         await tester.submit(constructInputs.stop('play'))
+        await writeFile(join(scripts, 'Counter.ts'), handlerCode('return undefined'))
         await tester.submit(constructInputs.start('play'))
         await eventually(() => entry('play')?.status === 'running')
         await wait(300)

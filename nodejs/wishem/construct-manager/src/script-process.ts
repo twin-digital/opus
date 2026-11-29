@@ -1,0 +1,94 @@
+import { readFileSync, realpathSync } from 'node:fs'
+import { findPackageJSON } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+/** The fork options of a process that loads the scripts of a folder. */
+export interface ScriptProcessOptions {
+  /** `--permission`, one `--allow-fs-read=<path>` for each read path, and `--allow-net` for a link on Node.js 25 or later. */
+  execArgv: string[]
+  /** Empty, or only `SystemRoot` on Windows. */
+  env: Record<string, string>
+}
+
+export interface ScriptProcessContext {
+  /** `true` for a product construct process, which serves a link; `false` for a check. */
+  link: boolean
+  /** Default: `process.versions.node`. */
+  nodeVersion?: string
+  /** Default: `process.platform`. */
+  platform?: NodeJS.Platform
+  /** The environment of the parent. Default: `process.env`. */
+  env?: NodeJS.ProcessEnv
+}
+
+/** Finds the package.json of `name` as seen from the package.json at `from`, or `undefined`. */
+const findDependency = (name: string, from: string): string | undefined => {
+  try {
+    return findPackageJSON(name, pathToFileURL(from).href)
+  } catch {
+    return undefined
+  }
+}
+
+const dependencyNames = (packageJson: string): string[] => {
+  const parsed = JSON.parse(readFileSync(packageJson, 'utf8')) as { dependencies?: Record<string, string> }
+  return Object.keys(parsed.dependencies ?? {})
+}
+
+/** The real path of `path`, or its absolute path when it does not exist. */
+const realPathOf = (path: string): string => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+/** The real folders of this package and of each package of the closure of its `dependencies`. */
+const packageFolders = (): string[] => {
+  const own = findPackageJSON('..', import.meta.url)
+  if (own === undefined) {
+    throw new Error('The package.json of @thrashplay/wishem-construct-manager was not found.')
+  }
+  const folders = new Set<string>()
+  const queue = [realpathSync(own)]
+  for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
+    const folder = dirname(current)
+    if (folders.has(folder)) {
+      continue
+    }
+    folders.add(folder)
+    for (const name of dependencyNames(current)) {
+      const found = findDependency(name, current)
+      if (found !== undefined) {
+        queue.push(realpathSync(found))
+      }
+    }
+  }
+  return [...folders]
+}
+
+/**
+ * Makes the fork options of a process that loads the scripts of `folder` with the permission model.
+ * The read paths come from the real folders of the packages at each call.
+ */
+export const scriptProcessOptions = (
+  folder: string | undefined,
+  context: ScriptProcessContext,
+): ScriptProcessOptions => {
+  const major = Number((context.nodeVersion ?? process.versions.node).split('.')[0])
+  const paths = new Set(packageFolders())
+  if (folder !== undefined) {
+    paths.add(realPathOf(folder))
+  }
+  const execArgv = ['--permission', ...[...paths].map((path) => `--allow-fs-read=${path}`)]
+  if (context.link && major >= 25) {
+    execArgv.push('--allow-net')
+  }
+  const parent = context.env ?? process.env
+  const systemRoot = parent.SystemRoot
+  const env: Record<string, string> =
+    (context.platform ?? process.platform) === 'win32' && systemRoot !== undefined ? { SystemRoot: systemRoot } : {}
+  return { execArgv, env }
+}
