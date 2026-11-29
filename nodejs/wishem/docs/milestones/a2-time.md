@@ -415,6 +415,8 @@ Stop terminal 3 and terminal 1 with Ctrl+C. To put things back, run the two comm
 
 ## 12. A rewind past a change of a definition
 
+> **Note:** This section describes the milestone as it was built. Since #874, the construct writes the definition files, and a label change is written to its definition file.
+
 The construct holds the write of `state.json` while the definitions of the store differ from the files in `definitions` (A1 section 6). A rewind can make them different, or equal again.
 
 ### 12.1 A rewind past a change by hand
@@ -509,6 +511,8 @@ The first line comes after the first command. The second line comes after the re
 The writer found no fault in the milestone.
 
 ## Not in this milestone
+
+> **Note:** This section describes the milestone as it was built. Since #874, the construct writes the definition files.
 
 You will not find these:
 

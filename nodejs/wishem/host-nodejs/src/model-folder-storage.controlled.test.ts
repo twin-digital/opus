@@ -108,6 +108,8 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     ).entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
   const setTitle = (value: string) => client.submit(inputs.setField({ component: cid(E, CT), field: FLD, value }))
   const reads = () => vi.mocked(readModelFolder).mock.calls.length
+  /** Waits until the storage has started its first read. */
+  const firstRead = () => eventually(() => reads() >= 1)
   const renames = () => vi.mocked(fsp.rename).mock.calls.length
 
   /** The next read ends when the returned function is called. It returns the file content from before the call. */
@@ -236,7 +238,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('keeps an input that arrives during a read, although the read ends with the old file', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const release = holdNextRead()
     watcher.change()
     await eventually(() => reads() >= 2)
@@ -249,7 +251,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('makes a read wait for a write, then reads the new file', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const release = holdNextWrite()
     await setTitle('A')
     await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
@@ -266,7 +268,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('makes a write wait for a read', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const release = holdNextRead()
     watcher.change()
     await eventually(() => reads() >= 2)
@@ -280,7 +282,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('joins two writes that are requested during a write into one more write, with the newest entities', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const release = holdNextWrite()
     await setTitle('A')
     await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
@@ -304,7 +306,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
       apply,
     }
     start(createHub({ subsystems: [refusing] }))
-    await pause(150)
+    await firstRead()
     await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('Edited')))
     watcher.change()
     await eventually(() => apply.mock.calls.length === 1)
@@ -317,7 +319,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('names state.json for a write that fails, removes the temporary file, and writes again for the next change', async () => {
     start()
-    await pause(150)
+    await firstRead()
     vi.mocked(fsp.writeFile).mockImplementationOnce(async (...args: Parameters<typeof writeFile>) => {
       await actualFs.writeFile(...args)
       throw new Error('EACCES: permission denied')
@@ -339,7 +341,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
     it('compares nothing after a write', async () => {
       startWithCounter()
-      await pause(150)
+      await firstRead()
       await setTitle('A')
       await eventually(async () => (await fileTitle()) === 'A')
       vi.mocked(isEqual).mockClear()
@@ -352,7 +354,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
     it.skipIf(rootCannotLock)('compares nothing while the definitions differ from the files', async () => {
       startWithCounter()
-      await pause(150)
+      await firstRead()
       await lockDefinitions()
       const model = { definitions: [{ ...definition, label: 'Renamed' }], entities: store().entities }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
@@ -369,7 +371,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
       'compares no entities when a rewind gives back the entities of the last write',
       async () => {
         start()
-        await pause(150)
+        await firstRead()
         await lockDefinitions()
         await setTitle('A')
         await eventually(async () => (await fileTitle()) === 'A')
@@ -393,7 +395,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
     it('writes again after a failed write when an input leaves the store as it is', async () => {
       startWithCounter()
-      await pause(150)
+      await firstRead()
       vi.mocked(fsp.writeFile).mockRejectedValueOnce(new Error('EACCES: permission denied'))
       await setTitle('A')
       await eventually(() => lines.some((line) => line.includes('cannot write state.json')))
@@ -426,7 +428,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
     it('writes state.json before the definition of a removed field, and a read after state.json is correct', async () => {
       start()
-      await pause(150)
+      await firstRead()
       const release = holdWrite(2)
       const outcome = await client.submit(inputs.removeField({ componentType: CT, field: FLD }))
       expect(outcome.ok).toBe(true)
@@ -456,7 +458,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
       }
       first = result.model
       start()
-      await pause(150)
+      await firstRead()
       const release = holdRemoval()
       const model = { definitions: [definition], entities: [state('Wishem').entities[0]], assets: [] }
       expect((await client.submit(inputs.replaceModel(model as unknown as Model))).ok).toBe(true)
@@ -480,7 +482,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
       'writes an added type, state.json, and then a removed field: a read before write %i is correct',
       async (n, done) => {
         start()
-        await pause(150)
+        await firstRead()
         const release = holdWrite(n)
         const model = {
           definitions: [{ ...definition, fields: [] }, flicker],
@@ -501,7 +503,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
     it('sends no input for a read that gives a new definition file at a different position', async () => {
       start()
-      await pause(150)
+      await firstRead()
       const added = { id: FIRST, label: 'Flicker', fields: [] }
       expect((await client.submit(inputs.addComponentType({ componentType: added }))).ok).toBe(true)
       await eventually(() => writtenFiles().length === 1)
@@ -515,7 +517,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
     it('starts a new construct from the folder when the second write of a removal does not happen', async () => {
       start()
-      await pause(150)
+      await firstRead()
       const release = holdWrite(2)
       expect((await client.submit(inputs.removeField({ componentType: CT, field: FLD }))).ok).toBe(true)
       await eventually(() => writtenFiles().length === 1)
@@ -532,7 +534,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('gives one promise for each call of close', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const one = storage.close()
     const two = storage.close()
     expect(two).toBe(one)
@@ -542,7 +544,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('waits for a read that is running at close, and prints no line for a stopped hub', async () => {
     start()
-    await pause(150)
+    await firstRead()
     await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('Hand edit')))
     const release = holdNextRead()
     watcher.change()
@@ -561,7 +563,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('writes a pending write before close resolves', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const release = holdNextRead()
     watcher.change()
     await eventually(() => reads() >= 2)
@@ -574,7 +576,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('does not read for a change that is pending at close', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const count = reads()
     watcher.change()
     await storage.close()
@@ -608,7 +610,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('closes each watcher at close', async () => {
     start()
-    await pause(150)
+    await firstRead()
     await storage.close()
     expect(watchers).toHaveLength(2)
     watchers.forEach((made) => {
@@ -622,7 +624,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     ['an undefined name', undefined],
   ])('attaches the watcher of definitions again for an event of the folder with %s', async (_label, name) => {
     start()
-    await pause(150)
+    await firstRead()
     const old = watchers[1]
     watchers[0]?.change('rename', name)
     expect(old.close).toHaveBeenCalledOnce()
@@ -639,7 +641,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('does not attach the watcher of definitions again for an event of the folder with another name', async () => {
     start()
-    await pause(150)
+    await firstRead()
     watchers[0]?.change('change', 'state.json')
     expect(watchers).toHaveLength(2)
     expect(watchers[1]?.close).not.toHaveBeenCalled()
@@ -647,7 +649,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('reports a watch that throws when it is attached again, and throws nothing out of the listener', async () => {
     const onWatchError = startWithErrorHandler()
-    await pause(150)
+    await firstRead()
     const failure = new Error('ENOSPC: no space')
     vi.mocked(watch).mockImplementationOnce(() => {
       throw failure
@@ -662,7 +664,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('reports a value that is not an Error when the watch throws it again', async () => {
     const onWatchError = startWithErrorHandler()
-    await pause(150)
+    await firstRead()
     vi.mocked(watch).mockImplementationOnce(() => {
       // eslint-disable-next-line @typescript-eslint/only-throw-error
       throw 'no space'
@@ -675,7 +677,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('does not attach the watcher of definitions again when the folder is removed', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const old = watchers[1]
     await rm(path.join(folder, 'definitions'), { recursive: true })
     watchers[0]?.change('rename', 'definitions')
@@ -687,7 +689,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('does not attach the watcher of definitions again for an event after close', async () => {
     start()
-    await pause(150)
+    await firstRead()
     await storage.close()
     watchers[0]?.change('rename', 'definitions')
     expect(watchers).toHaveLength(2)
@@ -696,7 +698,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('joins the changes of one wait into one read', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const count = reads()
     watcher.change()
     watcher.change()
@@ -725,7 +727,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('logs a read that fails, and keeps running', async () => {
     start()
-    await pause(150)
+    await firstRead()
     vi.mocked(readModelFolder).mockRejectedValueOnce(new Error('disk broke'))
     watcher.change()
     await eventually(() => lines.some((line) => line.includes('cannot read the model: Error: disk broke')))
@@ -737,7 +739,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('writes again when an input restores the content that was last read', async () => {
     start()
-    await pause(150)
+    await firstRead()
     await setTitle('A')
     await eventually(async () => (await fileTitle()) === 'A')
     await setTitle('Wishem')
@@ -762,7 +764,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     }
     first = result.model
     start()
-    await pause(150)
+    await firstRead()
     expect(lines.filter((line) => line.includes('warning'))).toHaveLength(0)
     const count = reads()
     watcher.change()
@@ -773,7 +775,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('does not read a change that waits behind a write when close starts', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const release = holdNextWrite()
     await setTitle('A')
     await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
@@ -788,7 +790,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   it('writes an input that arrives while close waits for a read', async () => {
     start()
-    await pause(150)
+    await firstRead()
     const release = holdNextRead()
     watcher.change()
     await eventually(() => reads() >= 2)
@@ -809,7 +811,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
       },
     }
     start(createHub({ subsystems: [refusing] }))
-    await pause(150)
+    await firstRead()
     await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('Edited')))
     watcher.change()
     await eventually(() => lines.includes('wishem: the last correct model stays'))
