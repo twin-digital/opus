@@ -251,6 +251,11 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
       model,
       changed: missed.changed,
       tick: false,
+      reloaded: new Set(
+        [...view.scripts.values()]
+          .filter((script) => missed.reloaded.includes(script.name))
+          .map((script) => script.componentType),
+      ),
     })
     const handled = runHandlers(result.events, model, input, context, undefined, view)
     if (handled.fault) {
@@ -260,8 +265,8 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     return { ...part, started, fault: null, missed: null, writes: handled.writes }
   }
 
-  /** `update/reload`: the handlers of `reload` of the new version run for the components of the changed scripts. */
-  const reload = (part: UpdatePart, current: ScriptSet, input: RecordedInput, context: ApplyContext): UpdatePart => {
+  /** Checks the payload of `update/reload`. Gives the new set and the names of the changed scripts. */
+  const resolveReload = (part: UpdatePart, current: ScriptSet, input: RecordedInput) => {
     const payload = input.payload
     if (!isRecord(payload) || typeof payload.version !== 'number' || typeof payload.digest !== 'string') {
       throw refusal('The payload of update/reload has no number version and no string digest.')
@@ -273,8 +278,28 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     if (next.digest !== payload.digest) {
       throw refusal(otherCode(payload.version))
     }
-    const version = payload.version
-    const names = version === part.version ? [] : changedScripts(current, next)
+    const names = payload.version === part.version ? [] : changedScripts(current, next)
+    return { version: payload.version, next, names }
+  }
+
+  /** `update/reload` while a fault is held: the code changes, no handler runs, and `missed.reloaded` keeps the names. */
+  const holdReload = (part: UpdatePart, current: ScriptSet, input: RecordedInput): UpdatePart => {
+    const { version, next, names } = resolveReload(part, current, input)
+    const missed = part.missed ?? { live: [], changed: {}, reloaded: [] }
+    const reloaded = [...new Set([...missed.reloaded, ...names])].sort()
+    return {
+      ...part,
+      version,
+      digest: next.digest,
+      reloadError: null,
+      missed: sameList(reloaded, missed.reloaded) ? missed : { ...missed, reloaded },
+      writes: [],
+    }
+  }
+
+  /** `update/reload`: the handlers of `reload` of the new version run for the components of the changed scripts. */
+  const reload = (part: UpdatePart, current: ScriptSet, input: RecordedInput, context: ApplyContext): UpdatePart => {
+    const { version, next, names } = resolveReload(part, current, input)
     const types = new Set(
       next.scripts.filter((script) => names.includes(script.name)).map((script) => script.componentType),
     )
@@ -342,6 +367,12 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
         return part.writes.length === 0 ? part : { ...part, writes: [] }
       }
       if (held !== null) {
+        if (input.type === UPDATE_RELOAD) {
+          return holdReload(part, current, input)
+        }
+        if (input.type === UPDATE_RELOAD_FAILED) {
+          return reloadFailed(part, input)
+        }
         return hold(part, held, input, context, view)
       }
       if (input.type === UPDATE_RELOAD) {
