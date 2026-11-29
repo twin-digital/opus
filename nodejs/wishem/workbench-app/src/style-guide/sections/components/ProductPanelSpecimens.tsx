@@ -18,6 +18,7 @@ import {
 } from '../../../components/FieldRow.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
 import { Specimen } from '../../Specimen.js'
+import { GENERATOR_ENTITY, workbenchModel, workbenchScope } from './workbench-panel.js'
 
 const field = (id: string, type: FieldDefinition['type']): FieldDefinition => ({ id: `f_${id}`, label: id, type })
 const options: ReferenceOption[] = [
@@ -367,8 +368,31 @@ export const ProductPanelSpecimens = () => (
       />
     </Specimen>
     <Specimen label='Product panel'>
-      <div className='w-[720px]'>
-        <ProductPanel model={model} selected={SAMPLE_ENTITY} onSelect={select} onChange={keep} onClear={keep} />
+      <div className='w-[720px] max-w-full'>
+        <ProductPanel
+          model={model}
+          scope={[{ store: 'product', model }]}
+          source='product'
+          onSource={select}
+          selected={SAMPLE_ENTITY}
+          onSelect={select}
+          onChange={keep}
+          onClear={keep}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Product panel, workbench'>
+      <div className='w-[720px] max-w-full'>
+        <ProductPanel
+          model={workbenchModel}
+          scope={workbenchScope}
+          source='workbench'
+          onSource={select}
+          selected={GENERATOR_ENTITY}
+          onSelect={select}
+          onChange={keep}
+          onClear={keep}
+        />
       </div>
     </Specimen>
   </>

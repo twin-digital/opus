@@ -136,6 +136,14 @@ describe('Page', () => {
       expect(container.querySelector('header')?.textContent).toBe('Wishem.')
     })
 
+    it('shows the select Model at Product above the one entity of the product', () => {
+      const hub = productHub()
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      const label = Array.from(container.querySelectorAll('main label')).find((item) => item.textContent === 'Model')
+      expect((label as HTMLLabelElement | undefined)?.control?.textContent).toBe('Product')
+      expect(container.querySelectorAll('main nav button')).toHaveLength(1)
+    })
+
     it('shows the zero state and no panel with no part product', () => {
       draw({ port: basePort(), input: undefined, views })
       expect(container.querySelector('nav')).toBeNull()

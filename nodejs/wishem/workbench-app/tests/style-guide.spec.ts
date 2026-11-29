@@ -300,6 +300,36 @@ test.describe('components section', () => {
       expect((await callout.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 3)
     })
 
+    test(`${id}: the specimen of the workbench model shows the select Model and the groups of the field`, async ({
+      page,
+    }) => {
+      const panel = specimen(page, id, 'Product panel, workbench')
+      const model = panel.getByRole('combobox', { name: 'Model' })
+      await expect(model).toHaveText('Workbench')
+      const list = panel.getByRole('navigation', { name: 'Entities' })
+      expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
+      const target = panel.getByRole('combobox', { name: 'target' })
+      await expect(target.locator('optgroup')).toHaveCount(1)
+      await expect(target.locator('optgroup')).toHaveAttribute('label', 'Product')
+      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset a_5f0e1d2c')
+    })
+
+    test(`${id}: at 390 pixels the select Model is above the list and the panel needs no horizontal scroll`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const panel = specimen(page, id, 'Product panel, workbench, narrow')
+      await expect(panel).toBeVisible()
+      const model = panel.getByRole('combobox', { name: 'Model' })
+      const list = panel.getByRole('navigation', { name: 'Entities' })
+      expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
+      const box = panel.getByTestId('product-panel-workbench-narrow')
+      expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
+    })
+
     test(`${id}: a long title is cut with an ellipsis`, async ({ page }) => {
       const heading = specimen(page, id, 'App bar, long title').locator('h1')
       const cut = await heading.evaluate((e) => ({

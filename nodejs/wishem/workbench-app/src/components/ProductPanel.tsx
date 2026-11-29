@@ -3,14 +3,18 @@ import type {
   Id,
   Model,
   ReferencePayload,
+  ReferenceScope,
   SetComponentEnabledPayload,
   SetEntityEnabledPayload,
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
+import { componentFieldView } from './component-field.js'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
+import { Field } from './Field.js'
+import { Select, type SelectOption } from './Select.js'
 
 /** A change that the panel sends: the operation of the store input and its payload. */
 export type ProductChange =
@@ -19,8 +23,22 @@ export type ProductChange =
   | { operation: 'set-entity-enabled'; payload: SetEntityEnabledPayload }
   | { operation: 'set-component-enabled'; payload: SetComponentEnabledPayload }
 
+/** The model that the panel shows: the product, or the workbench. */
+export type PanelModel = 'product' | 'workbench'
+
+const SOURCES: readonly SelectOption[] = [
+  { value: 'product', label: 'Product' },
+  { value: 'workbench', label: 'Workbench' },
+]
+
 export interface ProductPanelProps {
+  /** The model of the panel. */
   model: Model
+  /** The models that the `component` fields of `model` can name, `model` first. */
+  scope: ReferenceScope
+  /** The value of the select Model. */
+  source: PanelModel
+  onSource: (source: PanelModel) => void
   selected?: Id
   onSelect: (id: Id) => void
   onChange?: (change: ProductChange) => Promise<ChangeOutcome>
@@ -30,7 +48,17 @@ export interface ProductPanelProps {
 }
 
 /** The entity list and the inspector of a model: two columns from 768 pixels, one column below. */
-export const ProductPanel = ({ model, selected, onSelect, onChange, onClear, fault }: ProductPanelProps) => {
+export const ProductPanel = ({
+  model,
+  scope,
+  source,
+  onSource,
+  selected,
+  onSelect,
+  onChange,
+  onClear,
+  fault,
+}: ProductPanelProps) => {
   const items = model.entities.map((entity) => ({
     id: entity.id,
     name: entityName(entity, model.definitions),
@@ -50,7 +78,19 @@ export const ProductPanel = ({ model, selected, onSelect, onChange, onClear, fau
       components: entity.components.flatMap((component): InspectedComponent[] => {
         const definition = model.definitions.find((candidate) => candidate.id === component.type)
         return definition ?
-            [{ id: component.id, definition, enabled: component.enabled, values: component.fields }]
+            [
+              {
+                id: component.id,
+                definition,
+                enabled: component.enabled,
+                values: component.fields,
+                componentFields: Object.fromEntries(
+                  definition.fields
+                    .filter((field) => field.type === 'component')
+                    .map((field) => [field.id, componentFieldView(scope, field, component.fields[field.id])]),
+                ),
+              },
+            ]
           : []
       }),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
@@ -58,6 +98,17 @@ export const ProductPanel = ({ model, selected, onSelect, onChange, onClear, fau
   return (
     <div className='grid min-h-0 grid-cols-1 bg-surface md:grid-cols-[18rem_minmax(0,1fr)]'>
       <div className='min-w-0 border-b border-line md:border-e md:border-b-0'>
+        <div className='border-b border-line px-4 py-3'>
+          <Field label='Model'>
+            <Select
+              options={SOURCES}
+              value={source}
+              onChange={(next) => {
+                onSource(next === 'workbench' ? 'workbench' : 'product')
+              }}
+            />
+          </Field>
+        </div>
         <EntityList items={items} selected={entity?.id} onSelect={onSelect} />
       </div>
       <EntityInspector
