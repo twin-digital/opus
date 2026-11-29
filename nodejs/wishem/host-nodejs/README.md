@@ -173,7 +173,7 @@ After 50 milliseconds with no event, a scan reads the asset files of the events.
 - The hash equals the hash that the storage subsystem last read or wrote: no input.
 - The file does not exist: the storage subsystem writes it again from the hidden store, and sends no input.
 - The bytes are new: the storage subsystem writes them to the hidden store, sends `add` to the byte index when it has no entry, and then sends `set-field` for each value that holds the old hash. The source is the input subsystem of the storage subsystem.
-- The store refuses a save: the storage subsystem prints each problem with the path of the file, and `wishem: <store>: the last correct model stays`. It keeps the file, and sends no input again until the file changes.
+- The store refuses a save: the storage subsystem prints each problem with the path of the file, and `wishem: the last correct model stays` for the store `store`, and `wishem: product: the last correct model stays` for the store `product`. It keeps the file, and sends no input again until the file changes.
 
 A file that no value holds, and that is not the asset file of a value, gets one warning for its name: `no asset has this file, so it is ignored`. The first scan after the start reads each file of `assets/`, so it sends the bytes of a file that changed while no construct ran.
 

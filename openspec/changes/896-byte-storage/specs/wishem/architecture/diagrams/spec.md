@@ -221,7 +221,7 @@ The architecture document SHALL hold an entity diagram of the hidden byte store,
 #### Scenario: The bytes
 
 - **WHEN** the hidden byte store holds the files `blobs/<hash>`
-- **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value names one `Bytes` record by its hash, that the hidden byte store is a local cache that git ignores, and that a start needs no file of it
+- **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value names one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it
 
 #### Scenario: A change adds an entity to the hidden byte store
 

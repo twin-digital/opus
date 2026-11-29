@@ -454,7 +454,7 @@ await test('the project of the installed workbench', async (t) => {
 
   await t.test(
     'step 10: a save of an asset file reaches the part product of the installed workbench',
-    { timeout: 120_000 },
+    { timeout: 110_000 },
     async () => {
       // The project of `wishem new` gets the type Image, the asset with the hash of RING, and the file with the bytes of RING.
       const model = join(project, 'product', 'model')
