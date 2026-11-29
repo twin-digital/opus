@@ -43,11 +43,12 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names only guide in this task', async () => {
+  it('names guide, query, readScript, and readView, each read-only', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
-      expect(tools.map((tool) => tool.name)).toEqual(['guide'])
+      expect(tools.map((tool) => tool.name)).toEqual(['guide', 'query', 'readScript', 'readView'])
+      expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
     } finally {
       await connection.close()
     }

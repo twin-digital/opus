@@ -68,4 +68,16 @@ describe('a client of a 2025 revision', () => {
       structuredContent: { topics: [{ name: 'model-contract', title: 'Model contract' }] },
     })
   })
+
+  it('gets the result of query from its own POST', async () => {
+    const call = await post(
+      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'query', arguments: { target: 'workbench' } } },
+      { 'MCP-Protocol-Version': '2025-06-18' },
+    )
+    expect(call.status).toBe(200)
+    expect(call.body.error).toBeUndefined()
+    expect(call.body.result).toMatchObject({
+      structuredContent: { target: 'workbench', componentTypes: [{ label: 'AppBar' }], entities: [] },
+    })
+  })
 })

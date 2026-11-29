@@ -42,6 +42,16 @@ The title of a topic is its first line that starts with `# `. The summary is the
 
 The tool `guide` reads the folder at each call. With no `topic`, it gives the name, the title, and the summary of each topic in the order of the names. With a `topic`, it gives the text of that topic. A new file adds a topic with no restart. The option `guideFolder` selects a different folder.
 
+## The read tools
+
+Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` gives the views folder and the scripts folder of each target. The target `product` with no product gives the error `The workbench has no product.`
+
+- `query` gives `componentTypes` and `entities` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The argument `componentType` limits the result to one component type. The result has no asset. A sidecar that does not parse is not in the result, and `warnings` names its file.
+- `readScript` gives `name`, `code` (`<name>.ts`), and `sidecar` (`<name>.script.json`) of a script.
+- `readView` gives `name`, `code` (`<name>.tsx`), and `sidecar` (`<name>.view.json`) of a view.
+
+A name matches `^[A-Za-z][A-Za-z0-9]*$`. A tool reads no file out of its folder, also through a symbolic link. The target `workbench` has no scripts folder, so `readScript` gives `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
+
 ## Example
 
 The test `src/readme-example.test.ts` runs this example.
