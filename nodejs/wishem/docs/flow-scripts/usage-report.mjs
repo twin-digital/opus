@@ -3,15 +3,16 @@
 //   node usage-report.mjs add <percent> [--at <ISO time>] [--note <text>] [--issue <number>]
 //   node usage-report.mjs status [--json]
 // The week starts on Sunday at 01:00 UTC (the reset of the limit). The target is 100 % at the end of the week.
-// `status` ends with exit code 3 when the last report is more than 8 hours old.
+// `status` ends with exit code 3 when no report exists, or the last report is more than 8 hours old.
+// The environment variable WISHEM_UTILIZATION_FILE sets the path of the log (default ~/.local/state/wishem/utilization.csv).
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const dir = join(homedir(), '.local', 'state', 'wishem')
-const file = join(dir, 'utilization.csv')
+const file = process.env.WISHEM_UTILIZATION_FILE ?? join(homedir(), '.local', 'state', 'wishem', 'utilization.csv')
+const dir = dirname(file)
 const HOUR = 3600 * 1000
 const WEEK = 7 * 24 * HOUR
 const DUE_HOURS = 8
@@ -39,10 +40,12 @@ const reports = () =>
         const [at, percent, issue, ...note] = line.split(',')
         return { at: Date.parse(at), percent: Number(percent), issue, note: note.join(',') }
       })
+      .filter((r) => !Number.isNaN(r.at) && Number.isFinite(r.percent))
+      .sort((a, b) => a.at - b.at)
   : []
 
-/** The totals of `token-log.mjs` between two times. */
-const tokens = (since, until) => {
+/** The totals of `token-log.mjs` between two times, with the cumulative tokens up to each time of `upTo`. One scan. */
+const tokens = (since, until, upTo) => {
   const script = join(dirname(fileURLToPath(import.meta.url)), 'token-log.mjs')
   const out = execFileSync(
     process.execPath,
@@ -54,6 +57,7 @@ const tokens = (since, until) => {
       new Date(since).toISOString(),
       '--until',
       new Date(until).toISOString(),
+      ...(upTo.length ? ['--cumulative-at', upTo.map((t) => new Date(t).toISOString()).join(',')] : []),
       '--json',
     ],
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
@@ -63,33 +67,48 @@ const tokens = (since, until) => {
 
 const command = args[0]
 if (command === 'add') {
-  const percent = Number(args[1])
+  const percent = args[1]?.trim() ? Number(args[1]) : NaN
   if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
     console.error(
       'usage: node usage-report.mjs add <percent 0-100> [--at <ISO time>] [--note <text>] [--issue <number>]',
     )
     process.exit(2)
   }
-  const at = option('at') ? new Date(option('at')).toISOString() : new Date().toISOString()
+  const atTime = option('at') === undefined ? Date.now() : Date.parse(option('at'))
+  if (Number.isNaN(atTime)) {
+    console.error(`invalid time for --at: ${option('at')}`)
+    process.exit(2)
+  }
+  const at = new Date(atTime).toISOString()
   if (!existsSync(file)) {
     mkdirSync(dir, { recursive: true })
     appendFileSync(file, 'reported_at,percent,issue,note\n')
   }
-  appendFileSync(file, `${at},${percent},${option('issue') ?? ''},${(option('note') ?? '').replaceAll('\n', ' ')}\n`)
+  appendFileSync(
+    file,
+    `${at},${percent},${option('issue') ?? ''},${(option('note') ?? '').replaceAll(/[\n,]/g, ' ')}\n`,
+  )
   console.log(`recorded ${percent} % at ${at}`)
 } else if (command === 'status') {
   const now = Date.now()
   const start = weekStart(now)
   const elapsed = ((now - start) / WEEK) * 100
-  const week = reports().filter((r) => r.at >= start)
-  const last = reports().at(-1)
+  const all = reports()
+  const week = all.filter((r) => r.at >= start)
+  const last = all.at(-1)
   const hoursSince = last ? (now - last.at) / HOUR : Infinity
   const due = hoursSince > DUE_HOURS
-  const weekTokens = tokens(start, now)
-  const points = week.map((r) => {
-    const t = tokens(start, r.at).total
-    return { ...r, atIso: new Date(r.at).toISOString(), output: t.output, cacheWrite: t.cacheWrite }
-  })
+  const weekTokens = tokens(
+    start,
+    now,
+    week.map((r) => r.at),
+  )
+  const points = week.map((r, i) => ({
+    ...r,
+    atIso: new Date(r.at).toISOString(),
+    output: weekTokens.cumulative[i].output,
+    cacheWrite: weekTokens.cumulative[i].cacheWrite,
+  }))
   const latest = points.at(-1)
   const result = {
     now: new Date(now).toISOString(),
