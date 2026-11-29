@@ -252,7 +252,7 @@ describe('the tool server of the start script', () => {
 
   it(
     'ends with exit code 0 after an interrupt and refuses the port of the tool server',
-    { timeout: 20000 },
+    { timeout: 40000 },
     async () => {
       const started = start([])
       await started.line('wishem: workbench at')

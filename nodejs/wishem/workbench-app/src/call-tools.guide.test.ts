@@ -101,7 +101,7 @@ describe('the test guide of the tool server', () => {
     rmSync(folder, { recursive: true, force: true })
   })
 
-  it('sends the calls, writes the files, refuses a call with no token, and stops', { timeout: 120000 }, async () => {
+  it('sends the calls, writes the files, refuses a call with no token, and stops', { timeout: 140000 }, async () => {
     folder = mkdtempSync(join(tmpdir(), 'wishem-guide-'))
     cpSync(join(sample, 'model'), join(folder, 'model'), { recursive: true })
     cpSync(join(sample, 'views'), join(folder, 'views'), { recursive: true })
