@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { WorkbenchArchiveError, writeWorkbenchArchive, writeWorkbenchArchiveFrom } from './write-workbench-archive.js'
 
@@ -26,6 +26,8 @@ interface FixturePackage {
   dependencies?: Record<string, string>
   /** The version that the folder of the package resolves for each third-party dependency. */
   resolved?: Record<string, string>
+  /** Further files of the package folder, by relative path. */
+  files?: Record<string, string>
 }
 
 const writeJson = (file: string, value: unknown) => writeFile(file, JSON.stringify(value))
@@ -53,6 +55,10 @@ const fixture = async (packages: FixturePackage[]) => {
     if (entry.built !== false) {
       await mkdir(join(folder, 'dist'), { recursive: true })
       await writeFile(join(folder, 'dist', 'index.js'), '')
+    }
+    for (const [path, content] of Object.entries(entry.files ?? {})) {
+      await mkdir(dirname(join(folder, path)), { recursive: true })
+      await writeFile(join(folder, path), content)
     }
     await writeJson(join(folder, 'package.json'), {
       name: entry.name,
@@ -172,5 +178,47 @@ describe('writeWorkbenchArchive result', () => {
     expect(notices).toContain('This archive holds no third-party package.')
     expect(notices).toContain('npm installs')
     expect(notices).not.toContain('This product')
+  })
+})
+
+describe('writeWorkbenchArchive agent package', () => {
+  const AGENT = '@thrashplay/wishem-agent'
+  const writtenAgent = async () => {
+    const { root, out } = await fixture([
+      {
+        name: AGENT,
+        dependencies: { '@modelcontextprotocol/server': '^2.0.0', '@modelcontextprotocol/node': '^2.0.0', zod: '^4.0.0' },
+        resolved: { '@modelcontextprotocol/server': '2.0.1', '@modelcontextprotocol/node': '2.0.2', zod: '4.1.0' },
+        files: {
+          'guide/script-api.md': 'GUIDE',
+          'guide/script-api.test.md': 'X',
+          'prompt/system.md': 'PROMPT',
+          'src/tool.test.ts': '',
+        },
+      },
+    ])
+    const result = await writeWorkbenchArchiveFrom(root, { version: '0.1.0', out })
+    return unpack(result.archive, 'wishem-workbench-0.1.0')
+  }
+
+  it('holds the guide topics and the system prompt of the agent package, and no test file', async () => {
+    const top = await writtenAgent()
+    const agent = join(top, 'node_modules', '@thrashplay', 'wishem-agent')
+    expect(await readFile(join(agent, 'guide', 'script-api.md'), 'utf8')).toBe('GUIDE')
+    expect(await readFile(join(agent, 'prompt', 'system.md'), 'utf8')).toBe('PROMPT')
+    expect(existsSync(join(agent, 'src', 'tool.test.ts'))).toBe(false)
+  })
+
+  it('gives an exact version of each third-party package of the tool server', async () => {
+    const top = await writtenAgent()
+    const manifest = JSON.parse(await readFile(join(top, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+    }
+    expect(manifest.dependencies).toMatchObject({
+      '@modelcontextprotocol/server': '2.0.1',
+      '@modelcontextprotocol/node': '2.0.2',
+      zod: '4.1.0',
+    })
+    expect(manifest.dependencies).not.toHaveProperty('@modelcontextprotocol/client')
   })
 })

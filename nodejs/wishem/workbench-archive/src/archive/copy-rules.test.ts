@@ -35,8 +35,8 @@ const fixture = async () => {
   return { root, from }
 }
 
-const entry = (folder: string) => ({
-  name: 'x',
+const entry = (folder: string, name = 'x') => ({
+  name,
   folder,
   manifest: { name: 'x', version: '1.0.0', exports: { '.': './dist/index.js' } },
 })
@@ -76,5 +76,28 @@ describe('copyPackage', () => {
       license: 'ISC',
       exports: { '.': './dist/index.js' },
     })
+  })
+
+  it('copies guide/ and prompt/ of the agent package and drops test files in them', async () => {
+    const { root, from } = await fixture()
+    await mkdir(join(from, 'guide'))
+    await mkdir(join(from, 'prompt'))
+    await writeFile(join(from, 'guide', 'script-api.md'), 'G')
+    await writeFile(join(from, 'guide', 'a.test.ts'), '')
+    await writeFile(join(from, 'prompt', 'system.md'), 'P')
+    const to = join(root, 'to')
+    await copyPackage(entry(from, '@thrashplay/wishem-agent'), to)
+    expect(await readFile(join(to, 'guide', 'script-api.md'), 'utf8')).toBe('G')
+    expect(await readFile(join(to, 'prompt', 'system.md'), 'utf8')).toBe('P')
+    expect(existsSync(join(to, 'guide', 'a.test.ts'))).toBe(false)
+  })
+
+  it('copies no guide/ or prompt/ of another package', async () => {
+    const { root, from } = await fixture()
+    await mkdir(join(from, 'guide'))
+    await writeFile(join(from, 'guide', 'script-api.md'), 'G')
+    const to = join(root, 'to')
+    await copyPackage(entry(from), to)
+    expect(existsSync(join(to, 'guide'))).toBe(false)
   })
 })
