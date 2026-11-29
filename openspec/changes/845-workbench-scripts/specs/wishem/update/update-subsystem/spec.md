@@ -1,3 +1,53 @@
+## MODIFIED Requirements
+
+### Requirement: The two subsystems of the update declare the same input types
+
+The update subsystem and the wrapped store SHALL declare the same input types: each input type of the store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, `update/reload-failed`, `update/send`, and `update/resume`. For each input, the update subsystem SHALL set `writes` to the writes of the handlers of that input, or to an empty list.
+
+#### Scenario: The writes of a tick are applied one time
+
+- **WHEN** the handler of `time/advance` of `Count` adds 1 to `count` from `0` in a tick, and then an input `store/set-field` changes a field of a different component
+- **THEN** the count is `1`, `writes` of the part `update` is empty, and the store did not apply the write of the tick a second time
+
+#### Scenario: The input types of a custom event and of a resume
+
+- **WHEN** the update wraps a store
+- **THEN** the input types of the update subsystem and of the wrapped store each hold `update/send` and `update/resume`
+
+### Requirement: A held fault stops the handlers until the time runs again
+
+While the part `update` holds a fault, the update subsystem SHALL run no handler, the wrapped store SHALL apply each input of the store, and the update subsystem SHALL refuse each input that is not an input of the store and is not `time/set-running`, `update/reload`, `update/reload-failed`, or `update/resume`. The update subsystem SHALL refuse `update/send` with the problem `A fault of the script <name> holds the construct.`. Each input of the store SHALL add the names of its changed mapped props to `changed` of `missed`. `time/set-running` with `running` `true` SHALL set `fault` and `missed` to `null`. `update/resume` SHALL set `fault` and `missed` to `null` too.
+
+#### Scenario: A tick while a fault is held
+
+- **WHEN** the part `update` holds a fault of `Color`, and an input subsystem sends one tick
+- **THEN** the result is `invalid`, a problem says `A fault of the script Color holds the construct.`, and the part `time` does not change
+
+#### Scenario: update/start while a fault is held
+
+- **WHEN** the part `update` holds a fault, and an input subsystem sends `update/start`
+- **THEN** the result is `invalid`, a problem says `A fault of the script <name> holds the construct.`, and `onFault` of a scripts port gets a fault with the event `update/start`
+
+#### Scenario: A change of the panel while a fault is held
+
+- **WHEN** the part `update` holds a fault, and an input `store/set-field` changes a color
+- **THEN** the store holds the new color, no handler runs, and `changed` of `missed` holds `color` for that component
+
+#### Scenario: Resume clears the fault
+
+- **WHEN** the part `update` holds a fault, and an input `time/set-running` sets `running` to `true`
+- **THEN** `fault` and `missed` are `null`, and the next tick runs the handlers
+
+#### Scenario: update/resume clears the fault
+
+- **WHEN** the part `update` holds a fault, and an input `update/resume` comes
+- **THEN** `fault` and `missed` are `null`, and the part `time` does not change
+
+#### Scenario: update/send while a fault is held
+
+- **WHEN** the part `update` holds a fault of the script `AppBar`, and an input `update/send` comes
+- **THEN** the result is `invalid`, a problem says `A fault of the script AppBar holds the construct.`, and the record holds no input
+
 ## ADDED Requirements
 
 ### Requirement: The update subsystem and the wrapped store can be made one by one
@@ -112,7 +162,7 @@ The scripts port SHALL send `time/set-running` only when the joined state has a 
 
 ### Requirement: The scripts port starts the scripts again after a rewind to a position before the start
 
-After each rewind that leaves `begun` `false` in the part `update`, the scripts port SHALL send `update/start`. The port SHALL send it in the same drain as the rewind, before an input of a timer.
+After each rewind that leaves `begun` `false` in the part `update`, the scripts port SHALL send `update/start`. The port SHALL send it in the same drain as the rewind, before an input of a timer. The rule SHALL hold for each construct, also a product construct with a part `time`.
 
 #### Scenario: A rewind to the first state
 
@@ -123,6 +173,11 @@ After each rewind that leaves `begun` `false` in the part `update`, the scripts 
 
 - **WHEN** `hub/rewind` returns to a state at which `begun` is `true`
 - **THEN** the port sends no `update/start`
+
+#### Scenario: A step back of a product construct to the first state
+
+- **WHEN** a product construct with a part `time` applied `update/start` and three ticks, so that the count of `Count` is `3`, and `hub/rewind` returns to the sequence number 0
+- **THEN** the port sends `update/start` before the next tick, the count is `0` (it differs from the count `3` before the rewind), and the next tick runs the handler of `time/advance` and gives the count `1`
 
 ### Requirement: scriptWrites gives the script of each write
 

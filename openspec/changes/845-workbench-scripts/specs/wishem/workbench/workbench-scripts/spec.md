@@ -14,10 +14,10 @@ When the `start` script gets a folder of workbench scripts, the construct of the
 - **WHEN** the `start` script runs with `--model <folder>` and no `--scripts`
 - **THEN** the `welcome` message has no part `update`, and no script process runs
 
-#### Scenario: No tick
+#### Scenario: No clock
 
-- **WHEN** the workbench construct runs with scripts for 10 seconds
-- **THEN** the record holds no `time/advance`
+- **WHEN** the workbench construct runs with scripts, and a client sends `time/advance`
+- **THEN** the joined state has no part `time`, the result is `invalid`, and the record holds no `time/advance`
 
 ### Requirement: The workbench scripts run in the workbench script process
 
@@ -35,12 +35,12 @@ The workbench process SHALL NOT import the code of a workbench script. A child p
 
 ### Requirement: The workbench process calls the script process one time for each input
 
-For each input that the hub gives to the subsystem `update`, the proxy of the workbench process SHALL make one call to the workbench script process and wait for the answer, for at most 5 seconds. The call SHALL hold the part `update`, the recorded input, and the part `store`, and no other part. The answer SHALL be the new part, a sign that the part did not change, or a refusal with its problems. The script process SHALL run the update subsystem of `@thrashplay/wishem-update`.
+For each input that the hub gives to the subsystem `update`, the proxy SHALL make one call to the workbench script process, and wait at most 5 seconds. The call SHALL hold the part `update`, the input, and the parts `store` and `time` when they exist, and no other part. The answer SHALL be the new part, a sign of no change, or a refusal with its problems. The script process SHALL run the update subsystem of `@thrashplay/wishem-update`.
 
 #### Scenario: One call for one input
 
 - **WHEN** a client sends `store/set-field` for the title, and the script `AppBar` has a handler of `changed`
-- **THEN** the proxy sends one call to the script process, the call holds the part `store` and no part `product`, and the handler of `changed` runs one time
+- **THEN** the proxy sends one call to the script process, the call holds the part `store` and no part `product`, `constructs`, or `time`, and the handler of `changed` runs one time
 
 #### Scenario: A refusal
 
@@ -93,7 +93,7 @@ The workbench script process SHALL run with the options of `scriptProcessOptions
 
 ### Requirement: A script process that does not answer or that ends holds the scripts
 
-When a call takes longer than its limit, or the script process ends, the workbench process SHALL stop the process with `SIGKILL` and SHALL NOT start it again. The proxy SHALL then apply each later input without a handler: the part `update` SHALL hold a fault with the message of the failure, the script `workbench scripts`, and empty `entity` and `component`. The wrapped store SHALL apply the input of the store. The proxy SHALL make no more calls.
+When a call takes longer than its limit, or the script process ends, the workbench process SHALL stop the process with `SIGKILL` and SHALL NOT start it again. The proxy SHALL then apply each later new input without a handler: the part `update` SHALL hold a fault with the message of the failure, the script `workbench scripts`, and empty `entity` and `component`. The wrapped store SHALL apply the input of the store. The proxy SHALL make no more calls.
 
 #### Scenario: A handler that does not end
 
@@ -110,33 +110,56 @@ When a call takes longer than its limit, or the script process ends, the workben
 - **WHEN** the script process failed, and a client sends `store/set-field` for the title
 - **THEN** the title changes, no call is made, and the fault stays
 
-### Requirement: The held scripts refuse a custom event, a resume, and a rewind to an earlier position
+### Requirement: The held scripts refuse a custom event and a resume
 
-After the failure, the proxy SHALL refuse `update/send` and `update/resume` with the problem `The workbench script process is not running. Restart the workbench.`. It SHALL refuse each input whose sequence number is not greater than the last one that it applied while the process ran, so that a rewind never gives a state that the scripts did not make.
+After the failure, the proxy SHALL refuse a new `update/send` and a new `update/resume` with the problem `The workbench script process is not running. Restart the workbench.`. After the failure, the scripts port SHALL send no input.
 
 #### Scenario: A custom event after the failure
 
 - **WHEN** the script process failed, and a view calls `wishem.send('reset-title')`
 - **THEN** the outcome is a rejection with the reason `invalid` and the problem `The workbench script process is not running. Restart the workbench.`
 
+#### Scenario: No start after a rewind to the first state
+
+- **WHEN** the script process failed, and `hub/rewind` returns to the sequence number 0
+- **THEN** the part `update` has `begun` `false`, and the scripts port sends no `update/start`
+
+### Requirement: A rewind after a failure of the script process gives the kept answers
+
+The proxy SHALL keep the answer of each input that it applies, for the inputs of the record. After the failure, for an input that a rewind applies again, the proxy SHALL give the kept answer and make no call, so that a rewind gives the state of the first run at its target.
+
 #### Scenario: A rewind to a position before the failure
 
-- **WHEN** the script process failed at the input 7, and `hub/rewind` returns to the sequence number 3
-- **THEN** the hub refuses the rewind with the reason `invalid`, and the state does not change
+- **WHEN** the record holds `update/start` and the renames `T2` to `T7` (`renames` `6` after `T7`), the script process failed after the input 7, the renames `T8` and `T9` came after the failure, and `hub/rewind` returns to the sequence number 3
+- **THEN** the hub accepts the rewind, the title is `T3`, `renames` is `2`, the part `update` equals the part after the input 3 of the first run and holds no fault, and the proxy makes no call
 
 #### Scenario: A rewind to a position after the failure
 
-- **WHEN** the script process failed at the input 7, the hub has the input 9, and `hub/rewind` returns to the sequence number 8
-- **THEN** the hub accepts the rewind
+- **WHEN** the history is the history of the scenario above, after that rewind, and `hub/rewind` returns to the sequence number 8
+- **THEN** the hub accepts the rewind, the title is `T8`, `renames` is `6`, the part `update` holds the fault of the script process, and the state equals the state after the input 8 of the first run
+
+### Requirement: A replayed input with no kept answer fails the rewind
+
+After the failure, for a replayed input with no kept answer, the proxy SHALL throw an `InputRefusedError` with the problem `The workbench script process is not running. Restart the workbench.`. The hub SHALL reject the submit of the rewind with that error and keep its state, as it does for each error of a replayed input.
+
+#### Scenario: A replayed input with no kept answer
+
+- **WHEN** the script process failed, and the proxy gets an input with a sequence number less than the highest sequence number that it answered, and with no kept answer
+- **THEN** the proxy throws an `InputRefusedError` with the problem `The workbench script process is not running. Restart the workbench.`, and a hub that replays that input in a rewind rejects the submit with that error and keeps its state
 
 ### Requirement: The workbench construct starts its scripts before the other inputs
 
-`startConstruct` SHALL give the hub to the option `onStart` in the same task as `hub.start()`, before the watch of a storage subsystem starts. The workbench SHALL send `update/start` from `onStart`. The first input of the record SHALL be `update/start`. The scripts SHALL get `start` one time for each live component, in the model order. The test option `holdScriptsStart` SHALL hold the `update/start` until its promise settles.
+The workbench SHALL send `update/start` from the `onStart` of `startConstruct`, in the task of `onStart` when no hold is given, so that the link serves after it. The first input of the record SHALL be `update/start`. The scripts SHALL get `start` one time for each live component, in the model order. The test option `holdScriptsStart` SHALL hold the `update/start` until its promise settles, and the link SHALL not serve while it holds.
 
 #### Scenario: The first input
 
-- **WHEN** the workbench starts with its scripts and a client sends `store/set-field` as soon as the hub runs
+- **WHEN** the workbench starts with its scripts, and a client sends `store/set-field` as soon as the link accepts its connection
 - **THEN** the record holds `update/start` before that input
+
+#### Scenario: A client while the start is held
+
+- **WHEN** the start is held with `holdScriptsStart`, a client tries to connect to the port of the link, the hold ends, and the client connects again and sends `store/set-field`
+- **THEN** the first connection is refused, and the record holds `update/start` before the input of the client
 
 #### Scenario: A hand edit while the start is held
 
@@ -295,34 +318,6 @@ When the part `update` of the workbench link holds a fault, the page SHALL show 
 
 - **WHEN** the workbench runs with no scripts
 - **THEN** the page shows no callout
-
-### Requirement: startConstruct can wrap the store and run code after the start
-
-`startConstruct` SHALL take the optional `wrapStore(store)`, which gives the model subsystems that the hub gets in place of the store `store`; the last one has the ID `store`. It SHALL take the optional `onStart(hub)`, called in the same task as `hub.start()` and before the watch of each storage subsystem. A rejection of `onStart` SHALL stop the start and reject `startConstruct`.
-
-#### Scenario: A wrapped store
-
-- **WHEN** `wrapStore` gives `[update, wrappedStore]`
-- **THEN** the hub has the model subsystems `update` and `store` in this order, followed by the other subsystems, and the storage subsystem writes the part `store`
-
-#### Scenario: A rejection of onStart
-
-- **WHEN** `onStart` rejects with an error
-- **THEN** `startConstruct` rejects with that error, the port of the link is free again, and no watch runs
-
-#### Scenario: No option
-
-- **WHEN** `startConstruct` runs with neither option
-- **THEN** the hub has the same subsystems as before this change
-
-### Requirement: The storage subsystem can tell a test that it is idle
-
-The storage subsystem SHALL take the test option `onIdle`, and SHALL call it each time its queue of reads and writes becomes empty.
-
-#### Scenario: A write and the read after it
-
-- **WHEN** a change of the store makes the storage subsystem write `state.json`
-- **THEN** `onIdle` is called after the write and after the read that follows it, and not while a job runs
 
 ### Requirement: The workbench stops its script process with the workbench
 

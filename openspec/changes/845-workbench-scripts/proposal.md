@@ -14,7 +14,7 @@ This change gives the workbench construct the update subsystem and the reload, a
 ## What Changes
 
 - The workbench construct has the update subsystem with no clock: the events `start`, `enable`, `disable`, `changed`, `reload`, and the custom events. It has no `time/advance`.
-- The scripts of the workbench run in the **workbench script process**, a child process of the workbench process. The update subsystem runs there. The workbench process holds a proxy that makes one synchronous call for each input, through a worker thread. A call that does not end in 5 seconds, or a process that ends, holds the scripts. The workbench process does not start the process again.
+- The scripts of the workbench run in the **workbench script process**, a child process of the workbench process. The update subsystem runs there. The workbench process holds a proxy that makes one synchronous call for each input, through a worker thread. A call that does not end in 5 seconds, or a process that ends, holds the scripts. The workbench process does not start the process again. A rewind still works after the failure: the proxy keeps the answer of each input of the record.
 - The script process runs with the permission model of #843 and serves no link, so on Node.js 25 or later it has no network. On Node.js 24 the network is not limited (Question #885).
 - The new inputs `update/send` (a custom event for one component) and `update/resume` (clear a held fault). The scripts port pauses nothing in a construct with no clock, and starts the scripts again after a rewind to a position before the start.
 - A handler of the workbench that writes a field changes the authored state, also in `start`. The record holds the input of the event, and the part `update` holds each write with the name of its script (`scriptWrites`), so the script is the source of the change. An undo (`hub/rewind`) removes the writes with their input.
@@ -24,17 +24,19 @@ This change gives the workbench construct the update subsystem and the reload, a
 - A custom name is a lowercase name with hyphens. The check of a script fails a handler name that is not correct. `Handlers<Custom>` types the custom handlers.
 - The base workbench gets the script `AppBar` in `scripts/` of `@thrashplay/wishem-workbench`: it counts each rename of the title in the field `renames` (`changed`), and it sets the title to `Wishem` at the custom event `reset-title`. The app bar gets the button `Reset title`, which sends it.
 - The `start` script of `workbench-app` gets `--scripts <folder>` and `--no-scripts`. `wishem new` copies the scripts to `workbench/scripts/`, and `wishem workbench` gives that folder to the workbench.
-- `startConstruct` of `host-nodejs` gets the options `wrapStore` and `onStart`.
+- `startConstruct` of `host-nodejs` gets the options `wrapStore` and `onStart`. With `onStart`, the link serves after `onStart` ends.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `wishem/workbench/workbench-scripts`: the scripts of the workbench construct, the script process and its permission model, the synchronous call, the failure of the process, the reload, the fault and `Resume`, the source of a change, the undo, and the hooks of `startConstruct`.
+- `wishem/workbench/workbench-scripts`: the scripts of the workbench construct, the script process and its permission model, the synchronous call, the failure of the process and the rewind after it, the reload, the fault and `Resume`, the source of a change, and the undo.
 
 ### Modified Capabilities
 
-- `wishem/update/update-subsystem`: the inputs `update/send` and `update/resume`, the scripts port in a construct with no clock, and `createUpdateSubsystem`, `createWritesStore`, and `scriptWrites` (added requirements only).
+- `wishem/update/update-subsystem`: the inputs `update/send` and `update/resume`, the scripts port in a construct with no clock, and `createUpdateSubsystem`, `createWritesStore`, and `scriptWrites`. Two requirements of #843 are modified: the input types of the two subsystems, and the held fault.
+- `wishem/host-nodejs/server`: the hooks `wrapStore` and `onStart` of `startConstruct`; the link serves after `onStart`.
+- `wishem/host-nodejs/model-folder`: the test option `onIdle` of the storage subsystem.
 - `wishem/scripts/script-contract`: the handlers of custom names, the form of a custom name, and the generic `Handlers` (a capability that #843 adds).
 - `wishem/renderer-html/views`: the tool `wishem.send(name)` and its stub.
 - `wishem/renderer-html/renderer`: the renderer sends the input of `wishem.send`.
@@ -51,4 +53,4 @@ This change gives the workbench construct the update subsystem and the reload, a
 - The plan builds on #843 and #844, which are not merged. Apply starts after both merge. `design.md` names each interface that the plan consumes, and each requirement that #843 or #844 also changes.
 - The joined state of the workbench construct gets the part `update` when it has scripts. A test that asserts the parts of the workbench construct with the default model changes.
 - The base workbench model gets the field `renames` of `AppBar`. A project of an earlier version keeps its model and has no workbench scripts.
-- A new port: 4189 for the end-to-end server `--scripts` of `workbench-app`.
+- Two new ports: 4189 for the end-to-end server `--scripts` and 4191 for the end-to-end server `--stage-send` of `workbench-app`.
