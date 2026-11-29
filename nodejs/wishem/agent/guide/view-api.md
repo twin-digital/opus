@@ -128,4 +128,4 @@ export default List
 
 - A view draws from its props. The model holds the data of the product, not the view.
 - The names `wishem` and `key` are reserved. A prop map cannot use them.
-- Never write the type of a view prop by hand when the generator can write it. Run the generator after a change of the model or of a prop map.
+- The generator writes the type of each view prop. You have no tool that writes a view yet. The tools that write scripts and views come later (#875). Now you read views with `readView`.

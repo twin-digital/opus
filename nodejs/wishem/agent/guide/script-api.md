@@ -9,7 +9,7 @@ A script is two files in the folder of the scripts of the product:
 - `<Name>.ts`: the code file. Its default export is an object of handlers.
 - `<Name>.script.json`: the sidecar. It holds the `componentType` (the ID of one component type) and the prop map `props`.
 
-A component type has one script or none. Use `readScript` to read both files of a script. Use `query` to see which component types have a script.
+A component type has one script or none. Use `readScript` to read both files of a script. You have no tool that writes a script yet. The tools that write scripts come later (#875). Now you only read scripts. Use `query` to see which component types have a script.
 
 The sidecar maps the name of each prop to the ID of a field:
 
@@ -54,7 +54,7 @@ The props and the context are frozen. A handler never changes them.
 - Keep no state at module level. Keep state in a field of the component.
 - A code file uses only TypeScript syntax that Node.js can strip. It imports types with `import type`.
 - A code file imports no package, except the types of `@thrashplay/wishem-scripts`.
-- A script cannot read or write a file, start a process, or use a secret. Each attempt is a fault with the text `ERR_ACCESS_DENIED`.
+- A script can read the files of its scripts folder and of the Wishem packages that it imports. A script cannot write a file, start a process or a worker, or read the environment. Each of these attempts is a fault with the text `ERR_ACCESS_DENIED`.
 
 ## The events
 
@@ -114,7 +114,8 @@ A change of the target `product` goes to the running product construct. The cons
 - `addEntity` and `addComponent`: `start` for each new component that is live. A new component that is disabled gets `start` when it is live the first time.
 - `addComponentType` and `addField`: no event for a component. The product construct gets the new definitions. A kept component gets `changed` only for a mapped prop whose value changed.
 - `removeEntity` and `removeComponent`: no event for a removed component.
-- `removeField`: the prop that a sidecar maps to the removed field has no value after the change. The sidecar stays. The tool gives a warning for each sidecar that maps a prop to the removed field.
+- `removeComponentType`: no event. The store refuses the removal while a component has the type, so no component of the type remains. The sidecar of its script stays.
+- `removeField`: the store clears the value of the removed field in each component of the type. A started live component that had a value gets `changed` for the prop that a sidecar maps to the removed field. The prop has no value then. The sidecar stays. The tool gives a warning for each sidecar that maps a prop to the removed field.
 - `setField` and `clearField`: `changed` for a mapped prop, for a started live component. A field that no sidecar maps causes no event.
 - `setEnabled`: `enable` or `disable` for a started component, or `start` for a component that is live the first time.
 - A component of an asset gets no event. An asset is not live.

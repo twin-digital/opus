@@ -94,18 +94,25 @@ export const model: Model = {
 }
 ```
 
-The same model as JSON, as the model folder of a product holds it:
+The model folder of a product holds the same model in these files:
+
+- `definitions/<ID>.json`: one file for each component type. `<ID>` is the ID of the component type. The file holds the `id`, the `label`, and the `fields` of that type.
+- `state.json`: the `entities`, and the `assets` when the model has an asset.
+
+This is `definitions/ct_11111111-1111-4111-8111-111111111111.json` for the example:
 
 ```json
 {
-  "assets": [],
-  "definitions": [
-    {
-      "id": "ct_11111111-1111-4111-8111-111111111111",
-      "label": "Counter",
-      "fields": [{ "id": "fld_11111111-1111-4111-8111-111111111111", "label": "count", "type": "number" }]
-    }
-  ],
+  "id": "ct_11111111-1111-4111-8111-111111111111",
+  "label": "Counter",
+  "fields": [{ "id": "fld_11111111-1111-4111-8111-111111111111", "label": "count", "type": "number" }]
+}
+```
+
+This is `state.json` for the example:
+
+```json
+{
   "entities": [
     {
       "id": "e_11111111-1111-4111-8111-111111111111",

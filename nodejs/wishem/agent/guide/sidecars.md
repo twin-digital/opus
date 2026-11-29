@@ -36,7 +36,7 @@ The entry `props` is the prop map. It maps the name of each prop to the ID of a 
 - A name matches `^[A-Za-z][A-Za-z0-9]*$`.
 - Two names can map to one field.
 - The empty map `{}` is correct.
-- A sidecar with no prop map is an error. Run the generator to write the map.
+- A sidecar with no prop map is an error.
 - A view cannot use the names `wishem` and `key`.
 - A name whose field the component type does not have gives a prop with no value, and a warning.
 
@@ -44,9 +44,11 @@ A script or a view gets one prop for each name of the map. A field that the map 
 
 ## How the names are made
 
+You have no tool that writes a sidecar yet. The tools that write scripts and views come later (#875). Now you read a sidecar with `readScript` or `readView`. This section tells you how the names in a sidecar come to be.
+
 The generator makes the name of each prop from the label of the field: it joins the words of the label in camel case. The label `Hit points` gives the name `hitPoints`. A label that gives no usable name is an error: an empty name, a name that starts with a digit, a reserved name, or the same name for two fields.
 
-A name never changes after the generator writes it. A new label of a field changes no name. A removed field leaves its name in the map, and the generator gives a warning. Edit the map by hand to remove the name.
+A name never changes after the generator writes it. A new label of a field changes no name. A removed field leaves its name in the map, and the generator gives a warning.
 
 ## The generated types
 
@@ -57,7 +59,7 @@ The generator also writes the types of the props, next to each sidecar:
 | `<name>.view.gen.ts`   | `Values` and `Props` of a React view. `Props` has the member `wishem`. |
 | `<Name>.script.gen.ts` | `Props` and `Handlers` of a script. `Handlers` is `Script<Props>`.     |
 
-Do not edit a generated file. The header of the file gives the command that writes it again. The file only names the current label of a field in a comment, so a new label changes only the comment.
+The header of a generated file says that the generator wrote it. The file only names the current label of a field in a comment, so a new label changes only the comment.
 
 A script uses the generated types so:
 

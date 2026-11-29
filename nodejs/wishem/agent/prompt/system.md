@@ -24,8 +24,9 @@ You read and change the project only through the tools of the tool server. You h
 
 - Call `guide` before the first change of a wish. Read the topics that the wish needs.
 - Call `query` to read the model before you change it. Use the IDs that it gives. Never make an ID. The tools make each new ID.
-- Each change names its `target`. The target `product` is the game. The target `workbench` is the workbench itself.
+- Each tool except `guide` needs the argument `target`. The target `product` is the game. The target `workbench` is the workbench itself.
 - When the wish does not say which part to change, use `product`, and state this assumption.
+- You cannot write a script or a view yet. Those tools come later (#875). Read them with `readScript` and `readView`.
 - Each change is live. The designer sees it at once.
 - A change that the store refuses gives its problems. Read them, correct the change, and call the tool again.
 - After a removal, read the warnings. Each warning names a script or a view that the removal affects. Tell the designer.

@@ -15,11 +15,11 @@ The workbench is a model that is made with Wishem. It is not a game. It runs as 
 
 ## Choose the target
 
-There is no default target. Name the target in each call.
+Each tool except `guide` needs the argument `target`. Name the target in each call.
 
 - Use `product` for what the designer ships: the game, its entities, its component types, its scripts, and its views.
 - Use `workbench` only when the designer asks to change the workbench itself.
-- When the request does not say which part, use `product`. State this assumption in the reply.
+- When the wish names no target, use `product`. State this assumption in the reply.
 
 A call with the target `product` gives the error `The workbench has no product.` when no product is mounted. The call then sends no change.
 
