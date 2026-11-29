@@ -37,7 +37,7 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 #### Scenario: An asset file holds the current bytes of a value
 
 - **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and values with the same hash share one file
-- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "one or more" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the hash of its bytes ties a file to each value
+- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "one or more" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties a file to each value, and that the start compares the hash of its bytes with the value in `state.json`
 
 ### Requirement: The container diagram of the runtime units
 

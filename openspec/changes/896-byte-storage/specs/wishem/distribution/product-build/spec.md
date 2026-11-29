@@ -28,7 +28,7 @@ When the model has a `bytes` value, the product build SHALL hold `bytes.json`, w
 #### Scenario: A product with an asset
 
 - **WHEN** the designer builds a product folder that holds an asset with the hash `H1`, `assets/ring.png` with the bytes of `H1`, and `.wishem/blobs/` with two earlier versions
-- **THEN** the build holds `model/assets/ring.png`, `bytes.json` with the entry of `H1` only, and no `model/.wishem/`, and no module of `image-size` is in the bundle of `run.mjs`
+- **THEN** the build holds `model/assets/ring.png`, `model/asset-files.json`, `bytes.json` with the entry of `H1` only, and no `model/.wishem/`, and no module of `image-size` is in the bundle of `run.mjs`
 
 #### Scenario: A hash with no bytes
 

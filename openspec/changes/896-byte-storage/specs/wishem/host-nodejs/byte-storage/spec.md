@@ -37,11 +37,11 @@ Defines how a Node.js process keeps the bytes of the assets of a model folder: t
 
 ### Requirement: A start with a hash that has no bytes fails
 
-For a hash of the first model that no file of `assets/` holds, the start SHALL read only `.wishem/blobs/<hash>`. When neither holds bytes with the hash, `startConstruct` SHALL reject with a `ModelError` whose problem names the asset or the entity, the component, the field, and the hash, with the source `state.json`.
+For a hash of the first model that no asset file holds (by the map or by the search of the start), the start SHALL read only `.wishem/blobs/<hash>`. When neither holds bytes with the hash, `startConstruct` SHALL reject with a `ModelError` whose problem names the asset or the entity, the component, the field, and the hash, with the source `state.json`. A value whose asset file changed while no construct ran SHALL give no such problem.
 
 #### Scenario: No bytes for a hash
 
-- **WHEN** `state.json` of the product folder names `H1` in the component `c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a` of an asset, and neither `.wishem/blobs/` nor `assets/` holds bytes with the hash `H1`
+- **WHEN** `state.json` of the product folder names `H1` in the component `c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a` of an asset, the product folder has no `asset-files.json`, and neither `.wishem/blobs/` nor `assets/` holds bytes with the hash `H1`
 - **THEN** the command does not start, and the terminal shows a problem line that names the absolute path of `state.json`, the asset, the component `c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a`, the field `bytes` of `Image`, and `H1`
 
 #### Scenario: Bytes that do not agree with their hash
@@ -49,24 +49,66 @@ For a hash of the first model that no file of `assets/` holds, the start SHALL r
 - **WHEN** `.wishem/blobs/H1` holds bytes whose hash is not `H1`, a value names `H1`, and no asset file holds the bytes of `H1`
 - **THEN** the command does not start, the terminal shows the warning of that file, and the problem names `H1`
 
+### Requirement: The map of the asset files ties each file to its values
+
+The storage subsystem SHALL keep the file `asset-files.json` at the root of its model folder, next to `state.json`. The map SHALL hold, for each `bytes` value of an asset, one entry with the path of its asset file, the asset, the component, and the field. The map SHALL hold no hash. The storage subsystem SHALL write the map in the same write job as the asset files and `state.json`, and only when its content changes. The map SHALL NOT be in `.wishem/`, and it SHALL NOT be model data.
+
+#### Scenario: A new asset
+
+- **WHEN** an input adds an asset whose `Image` component has the hash `H1`, and the storage subsystem writes `assets/iron-ring.png`
+- **THEN** `asset-files.json` holds one entry with the path `assets/iron-ring.png`, the ID of the asset, the ID of the component, and the ID of the field
+
+#### Scenario: Two values with the same hash
+
+- **WHEN** two assets hold `H1`
+- **THEN** `asset-files.json` holds two entries with the same path
+
+#### Scenario: A map that is not valid
+
+- **WHEN** `asset-files.json` holds text that is not JSON of the form of the map, and the construct starts
+- **THEN** the terminal shows the warning `the map of the asset files is not valid, so it is ignored`, the start finds the files by their hash, and the first write job writes a new map
+
 ### Requirement: At the start, state.json is the truth
 
-At the start, the storage subsystem SHALL hash each file of `assets/`. The file whose hash a `bytes` value of an asset holds SHALL be the file of that value, and two values with the same hash SHALL share one file. The start SHALL write to the hidden store the bytes of each such file that it does not have.
+At the start, the storage subsystem SHALL read the file of each entry of the map. When the hash of the file equals the value in `state.json`, the file SHALL be the file of the value. When the file does not exist, the start SHALL give a problem that names the path, the asset, the component, and the field. The start SHALL write to the hidden store the bytes of each such file that it does not have.
 
-#### Scenario: A clone with no hidden store
+#### Scenario: A clone with the map and no hidden store
 
-- **WHEN** a person copies a project folder with no `.wishem/` folder, its `state.json` names `H1`, and `assets/ring.png` holds bytes with the hash `H1`, and the construct starts for the copy
-- **THEN** the construct starts with no problem, the part `product` equals the model of `state.json`, `assets/ring.png` is the file of the value, and `.wishem/blobs/H1` holds those bytes
+- **WHEN** a person copies a project folder with `asset-files.json` and with no `.wishem/` folder, its `state.json` names `H1`, and `assets/ring.png` holds bytes with the hash `H1`, and the construct starts for the copy
+- **THEN** the construct starts with no problem and no line about a changed file, the part `product` equals the model of `state.json`, `assets/ring.png` is the file of the value, and `.wishem/blobs/H1` holds those bytes
+
+#### Scenario: A missing asset file
+
+- **WHEN** the map ties `assets/ring.png` to a value, and the file does not exist
+- **THEN** the command does not start, and the terminal shows a problem line that names `assets/ring.png`, the asset, the component, and the field
 
 #### Scenario: Two values with the same hash
 
 - **WHEN** `state.json` names `H1` in two assets, and `assets/` holds one file with the bytes of `H1`
 - **THEN** the construct starts, and no second file is written for `H1`
 
-#### Scenario: A save while the construct was stopped
+### Requirement: A file that changed while no construct ran is a new version
 
-- **WHEN** `state.json` names `H2`, the hidden store holds `H2`, and a person saves the asset file of `H2` with the bytes of `H1` while no construct runs, and then the construct starts
-- **THEN** `state.json` still holds `H2`, the terminal shows the warning `no asset has this file, so it is ignored` for the saved file, and a new asset file holds the bytes of `H2`
+When the hash of the file of a map entry differs from the value in `state.json`, the file changed while no construct ran. The start SHALL print one line that names the file, and the first scan of the watch SHALL send the new bytes as a save of the file.
+
+#### Scenario: An edit while no construct runs
+
+- **WHEN** `state.json` names `H2`, the map ties `assets/ring.png` to the value, a person saves `assets/ring.png` with the bytes of `H1` while no construct runs, and then the construct starts
+- **THEN** the terminal shows the line `wishem: <path>/assets/ring.png changed while no construct ran, so its new bytes are sent`, the record holds `product-bytes/add` for `H1` and then `product/set-field` with `H1`, and `state.json` holds `H1`
+
+#### Scenario: An edit with no earlier bytes
+
+- **WHEN** an asset file changed while no construct ran, and neither `assets/` nor `.wishem/blobs/` holds bytes with the hash of `state.json`
+- **THEN** the construct starts with no problem, and the value has the hash of the new bytes after the first scan
+
+### Requirement: A value with no map entry is found by its hash
+
+For a `bytes` value of an asset with no entry in the map, the start SHALL hash each file of `assets/`, and the file whose hash the value holds SHALL be its file. Two values with the same hash SHALL share one file.
+
+#### Scenario: A project with no map
+
+- **WHEN** a project folder has `state.json` that names `H1`, `assets/ring.png` with the bytes of `H1`, and no `asset-files.json`
+- **THEN** the construct starts with no problem, `assets/ring.png` is the file of the value, and the first write job writes `asset-files.json` with the entry of the value
 
 ### Requirement: The hidden store keeps the bytes of each hash
 
@@ -217,7 +259,7 @@ When the hub applies an input after which a `bytes` value of an asset differs fr
 
 ### Requirement: The write order of the asset files
 
-The storage subsystem SHALL write the asset files, then `state.json`, and SHALL remove each asset file whose hash no value holds last.
+The storage subsystem SHALL write the asset files, then `asset-files.json`, then `state.json`, and SHALL remove each asset file whose hash no value holds last.
 
 #### Scenario: A removed asset
 
@@ -245,7 +287,7 @@ When a person saves an asset file of a hash that a value of the store holds, wit
 
 ### Requirement: A write of an asset file does not come back as a change
 
-After the storage subsystem writes an asset file, the read that the watch starts SHALL send no input. An event of the model folder for `assets` or `.wishem` SHALL NOT start a read of `state.json`.
+After the storage subsystem writes an asset file, the read that the watch starts SHALL send no input. An event of the model folder for `assets`, `.wishem`, or `asset-files.json` SHALL NOT start a read of `state.json`.
 
 #### Scenario: The watch sees the write
 
@@ -295,17 +337,17 @@ When a read of `state.json` gives a hash that the byte index does not have, and 
 
 ### Requirement: A storage subsystem with no byte index keeps no bytes
 
-A storage subsystem that its options give no byte index SHALL write no asset file and no file of the hidden store, and SHALL NOT watch `assets/`. A storage subsystem with a byte index and a model with no `bytes` value SHALL write no `assets/` and no `.wishem/`.
+A storage subsystem that its options give no byte index SHALL write no asset file, no map, and no file of the hidden store, and SHALL NOT watch `assets/`. A storage subsystem with a byte index and a model with no `bytes` value SHALL write no `assets/`, no `asset-files.json`, and no `.wishem/`.
 
 #### Scenario: A storage subsystem of a test
 
 - **WHEN** a test attaches a storage subsystem with no byte index, and an input adds an asset
-- **THEN** `state.json` holds the asset, and the folder has no `assets/` and no `.wishem/`
+- **THEN** `state.json` holds the asset, and the folder has no `assets/`, no `asset-files.json`, and no `.wishem/`
 
 #### Scenario: A model folder with no bytes value
 
 - **WHEN** the construct starts for the base workbench, and an input changes the title
-- **THEN** the model folder has no `assets/` and no `.wishem/`
+- **THEN** the model folder has no `assets/`, no `asset-files.json`, and no `.wishem/`
 
 ### Requirement: The jobs of the asset files give a known event to a test
 
@@ -338,4 +380,4 @@ The hidden store, the asset files, and the file watch SHALL work in each layout 
 #### Scenario: A product build of a product with an asset
 
 - **WHEN** the designer runs `wishem build` for a product folder with an asset with the hash `H1`, its asset file, and a hidden store, and an end user runs `node run.mjs --port 0` in the build
-- **THEN** the build holds `model/assets/` with the asset file, `bytes.json` with the entry of `H1`, and no `model/.wishem/`, and a client of the link gets a `welcome` whose part `bytes` holds the entry of `H1` and whose part `store` holds `H1`
+- **THEN** the build holds `model/assets/` with the asset file, `model/asset-files.json`, `bytes.json` with the entry of `H1`, and no `model/.wishem/`, and a client of the link gets a `welcome` whose part `bytes` holds the entry of `H1` and whose part `store` holds `H1`
