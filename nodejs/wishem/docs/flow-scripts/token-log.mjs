@@ -1,6 +1,7 @@
 // Sums the tokens of each Claude Code session and of its subagents, from the transcripts of all projects of this user.
 // Usage: node token-log.mjs [--session <id>] [--since <ISO time>] [--until <ISO time>] [--by agent|model|day|hour|change|session] [--json] [--cumulative-at <ISO time>,...]
-// `--cumulative-at` adds `cumulative` to the JSON: the output and cache write tokens from `--since` up to each time.
+// `--cumulative-at` adds `cumulative` to the JSON: the output, cache write, and weighted units from `--since` up to each time.
+// `weighted` is the estimate of the cost in units (MODEL_WEIGHTS and TOKEN_WEIGHTS below).
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -146,10 +147,25 @@ const keyOf = (source, call) =>
   : by === 'session' ? source.session
   : `${source.session.slice(0, 8)} ${source.agent} ${source.name}`.trim()
 
+/**
+ * The weights of the weighted units: an estimate of the cost of a call, in millions of input tokens of a sonnet model.
+ * A model whose name has no key here gets the weight 1. The weights are a fit to the reports of the owner, not a price list.
+ */
+export const MODEL_WEIGHTS = { opus: 5, sonnet: 1, haiku: 1 / 3 }
+export const TOKEN_WEIGHTS = { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 }
+const modelWeight = (model) => Object.entries(MODEL_WEIGHTS).find(([name]) => String(model).includes(name))?.[1] ?? 1
+const weightedOf = (model, u) =>
+  (modelWeight(model) *
+    ((u.input_tokens ?? 0) * TOKEN_WEIGHTS.input +
+      (u.cache_creation_input_tokens ?? 0) * TOKEN_WEIGHTS.cacheWrite +
+      (u.cache_read_input_tokens ?? 0) * TOKEN_WEIGHTS.cacheRead +
+      (u.output_tokens ?? 0) * TOKEN_WEIGHTS.output)) /
+  1e6
+
 const rows = new Map()
 const seenIds = new Set()
-const cumulative = cumulativeAt.map((at) => ({ at, output: 0, cacheWrite: 0 }))
-const total = { calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }
+const cumulative = cumulativeAt.map((at) => ({ at, output: 0, cacheWrite: 0, weighted: 0 }))
+const total = { calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, weighted: 0 }
 for (const source of sources) {
   if (!existsSync(source.file)) continue
   for (const call of calls(source.file)) {
@@ -160,12 +176,23 @@ for (const source of sources) {
       if (call.time < c.at) {
         c.output += call.usage.output_tokens ?? 0
         c.cacheWrite += call.usage.cache_creation_input_tokens ?? 0
+        c.weighted += weightedOf(call.model, call.usage)
       }
     const key = keyOf(source, call)
-    const row = rows.get(key) ?? { key, calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, models: new Set() }
+    const row = rows.get(key) ?? {
+      key,
+      calls: 0,
+      input: 0,
+      cacheWrite: 0,
+      cacheRead: 0,
+      output: 0,
+      weighted: 0,
+      models: new Set(),
+    }
     const u = call.usage
     for (const target of [row, total]) {
       target.calls += 1
+      target.weighted += weightedOf(call.model, u)
       target.input += u.input_tokens ?? 0
       target.cacheWrite += u.cache_creation_input_tokens ?? 0
       target.cacheRead += u.cache_read_input_tokens ?? 0
@@ -196,10 +223,12 @@ if (asJson) {
 } else {
   const k = (n) => `${(n / 1000).toFixed(0)}k`
   console.log(`session ${onlySession ?? 'all'}, by ${by}`)
-  console.log('calls\tinput\tcache_write\tcache_read\toutput\tkey')
+  console.log('calls\tinput\tcache_write\tcache_read\toutput\tweighted\tkey')
   for (const r of sorted)
-    console.log(`${r.calls}\t${k(r.input)}\t${k(r.cacheWrite)}\t${k(r.cacheRead)}\t${k(r.output)}\t${r.key}`)
+    console.log(
+      `${r.calls}\t${k(r.input)}\t${k(r.cacheWrite)}\t${k(r.cacheRead)}\t${k(r.output)}\t${r.weighted.toFixed(1)}\t${r.key}`,
+    )
   console.log(
-    `${total.calls}\t${k(total.input)}\t${k(total.cacheWrite)}\t${k(total.cacheRead)}\t${k(total.output)}\ttotal`,
+    `${total.calls}\t${k(total.input)}\t${k(total.cacheWrite)}\t${k(total.cacheRead)}\t${k(total.output)}\t${total.weighted.toFixed(1)}\ttotal`,
   )
 }
