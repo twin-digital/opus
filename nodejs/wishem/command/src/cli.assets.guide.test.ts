@@ -1,6 +1,6 @@
 // Runs the steps 1 to 11 of the test guide of the change 895 with the command as a child process.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -103,8 +103,11 @@ const alive = (pid: number) => {
 
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 const readJson = <T>(file: string) => JSON.parse(readFileSync(file, 'utf8')) as T
+// A rename makes the hand edit one change, so the file watch never reads a part of the file.
 const writeJson = (file: string, value: unknown) => {
-  writeFileSync(file, JSON.stringify(value, null, 2))
+  const part = `${file}.part`
+  writeFileSync(part, JSON.stringify(value, null, 2))
+  renameSync(part, file)
 }
 
 const assetIds = (model: Model) => model.assets.map((asset) => asset.id)
