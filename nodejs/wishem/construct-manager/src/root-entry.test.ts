@@ -59,5 +59,6 @@ it('exports these names from the node entry', () => {
     'scriptProcessOptions',
     'startProductConstruct',
     'startReaper',
+    'watchProductScripts',
   ])
 })

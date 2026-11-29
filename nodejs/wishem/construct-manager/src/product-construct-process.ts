@@ -7,11 +7,13 @@ import type { HubServer } from '@thrashplay/wishem-host-nodejs'
 import { serveLink } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { Model } from '@thrashplay/wishem-core'
-import { loadScripts } from '@thrashplay/wishem-scripts/node'
-import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import { loadScripts, loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
+import { createScriptLibrary } from '@thrashplay/wishem-update'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { attachScriptsWithLines, createProductHub, startProductClock } from './product-construct.js'
+import { watchProductScripts } from './watch-product-scripts.js'
 
 interface StartMessage {
   t: 'start'
@@ -38,6 +40,7 @@ const send = (message: object): Promise<void> =>
 let hub: Hub | undefined
 let server: HubServer | undefined
 let clock: { stop(): void } | undefined
+let watch: ScriptsWatch | undefined
 let stepMs: number | undefined
 let ending = false
 
@@ -48,6 +51,7 @@ const end = async (code: number): Promise<void> => {
   ending = true
   try {
     clock?.stop()
+    watch?.close()
     if (server === undefined) {
       hub?.stop()
     } else {
@@ -64,16 +68,15 @@ const fail = async (error: unknown): Promise<void> => {
   await end(1)
 }
 
-const loadProductScripts = async (folder: string | undefined): Promise<readonly LoadedScript[] | undefined> =>
-  folder === undefined ? undefined : loadScripts(folder)
-
 const onStart = async (message: StartMessage): Promise<void> => {
   try {
-    const scripts = await loadProductScripts(message.productScripts)
+    const folder = message.productScripts
+    const set = folder === undefined ? undefined : await loadScriptSet(folder)
+    const library = set === undefined ? undefined : createScriptLibrary(set)
     stepMs = message.stepMs
     hub = createProductHub({
       model: message.model,
-      ...(scripts === undefined ? {} : { scripts }),
+      ...(library === undefined ? {} : { library }),
       running: message.running,
       ...(stepMs === undefined ? {} : { stepMs }),
       onError: (error) => {
@@ -81,10 +84,15 @@ const onStart = async (message: StartMessage): Promise<void> => {
       },
     })
     hub.start()
-    if (scripts !== undefined) {
-      attachScriptsWithLines(hub, (line) => {
-        console.error(line)
-      })
+    if (folder !== undefined && set !== undefined) {
+      const port = attachScriptsWithLines(
+        hub,
+        (line) => {
+          console.error(line)
+        },
+        library,
+      )
+      watch = await watchProductScripts(folder, port, set)
     }
     serveLink(hub, ipcChannel(process as unknown as IpcEndpoint))
     await send({ t: 'ready' })

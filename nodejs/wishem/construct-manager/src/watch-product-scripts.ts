@@ -1,0 +1,164 @@
+import { changedScripts, errorText } from '@thrashplay/wishem-scripts'
+import type { ScriptSet } from '@thrashplay/wishem-scripts'
+import { loadScriptSet, readScriptDigests, watchScripts } from '@thrashplay/wishem-scripts/node'
+import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
+import type { ScriptsPort } from '@thrashplay/wishem-update'
+
+const DEFAULT_WARN_EVERY = 500
+
+export interface ScriptsScan {
+  /** The new version, when the scan sent `update/reload`. */
+  version?: number
+  changed: readonly string[]
+  /** The message, when the scan sent `update/reload-failed`. */
+  error?: string
+  /** The submit of the input of the scan. Not set when the scan sent no input. */
+  submitted?: Promise<unknown>
+}
+
+export interface WatchProductScriptsOptions {
+  /** Gets each line of a reload. Default: `console.log` and `console.error`. */
+  onLine?: (line: string) => void
+  /**
+   * For tests: called when the compare of a scan ends, before the submit of the scan is applied
+   * (the start of the watch makes the first scan). The known event of the watch.
+   */
+  onScan?: (scan: ScriptsScan) => void
+  /** The quiet time of the watch in milliseconds. Default: 50. */
+  quietMs?: number
+  /** Default: 500. The number of imports after which the watch prints the line about the memory. */
+  warnEvery?: number
+}
+
+/**
+ * Starts the first scan, and sends each reload through `port`. The caller starts it right after `attachScripts`.
+ * `current` is the set that the process loaded at its start. `close()` ends the watch.
+ */
+export const watchProductScripts = (
+  folder: string,
+  port: ScriptsPort,
+  current: ScriptSet,
+  options: WatchProductScriptsOptions = {},
+): Promise<ScriptsWatch> => {
+  const warnEvery = options.warnEvery ?? DEFAULT_WARN_EVERY
+  const log = (line: string) => {
+    if (options.onLine === undefined) {
+      console.log(line)
+    } else {
+      options.onLine(line)
+    }
+  }
+  const logError = (line: string) => {
+    if (options.onLine === undefined) {
+      console.error(line)
+    } else {
+      options.onLine(line)
+    }
+  }
+
+  /** The set of the last load that succeeded: the digest of the next compare. */
+  let loaded = current
+  /** The set of the last version that the library holds. */
+  let versioned = current
+  let version = 1
+  /** The load of the start counts as one import. */
+  let imports = 1
+  let failed = false
+  let running = false
+  let requests = 0
+  const flags = { closed: false }
+
+  const done = async (submitted: Promise<unknown>): Promise<void> => {
+    try {
+      await submitted
+    } catch {
+      // The port or the hub ended. The next scan reports it.
+    }
+  }
+
+  const fail = async (message: string): Promise<void> => {
+    failed = true
+    const submitted = port.reloadFailed(message)
+    options.onScan?.({ changed: [], error: message, submitted })
+    logError(`the scripts cannot be loaded again: ${message}`)
+    await done(submitted)
+  }
+
+  const scan = async (): Promise<void> => {
+    let set: ScriptSet
+    try {
+      const { digest } = await readScriptDigests(folder)
+      if (digest === loaded.digest && !failed) {
+        options.onScan?.({ changed: [] })
+        return
+      }
+      imports += 1
+      set = await loadScriptSet(folder)
+    } catch (error) {
+      await fail(errorText(error))
+      return
+    }
+    const changed = changedScripts(versioned, set)
+    const next = changed.length === 0 ? version : version + 1
+    const submitted = port.reload(set)
+    options.onScan?.({ version: next, changed, submitted })
+    const result = await submitted.then(
+      (value) => value,
+      (error: unknown) => ({ ok: false as const, message: errorText(error) }),
+    )
+    if (!result.ok) {
+      failed = true
+      logError(`the scripts cannot be loaded again: ${'message' in result ? result.message : result.reason}`)
+      return
+    }
+    failed = false
+    loaded = set
+    version = result.version
+    if (changed.length > 0) {
+      versioned = set
+    }
+    log(
+      `the scripts are loaded again (version ${String(version)})${changed.length === 0 ? '' : `: ${changed.join(', ')}`}`,
+    )
+    if (imports % warnEvery === 0) {
+      log(`the scripts are loaded ${String(imports)} times; each load stays in memory; press Stop and Run to free it`)
+    }
+  }
+
+  /** One scan at a time. A change during a scan sets the dirty flag (a request count), and one more scan follows. */
+  const run = async (): Promise<void> => {
+    if (running) {
+      requests += 1
+      return
+    }
+    running = true
+    let seen: number
+    try {
+      do {
+        seen = requests
+        await scan()
+      } while (requests !== seen && !flags.closed)
+    } finally {
+      running = false
+    }
+  }
+
+  const watch = watchScripts(folder, {
+    quietMs: options.quietMs ?? 50,
+    onChange: () => {
+      if (!flags.closed) {
+        void run()
+      }
+    },
+    onError: (error) => {
+      logError(`the scripts cannot be watched: ${errorText(error)}`)
+    },
+  })
+  void run()
+  return Promise.resolve({
+    close: () => {
+      flags.closed = true
+      watch.close()
+    },
+  })
+}
