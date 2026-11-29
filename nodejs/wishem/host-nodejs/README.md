@@ -83,6 +83,14 @@ The product folder has the same form as the model folder. The construct mounts i
 - The product folder and the model folder must be different folders. A product folder inside the model folder is permitted.
 - Each problem and each warning of a file of the product folder names the absolute path of the file. Each other line about the product starts with `wishem: product: `, for example `wishem: product: the last correct model stays`.
 
+## The hidden store and the entry of bytes
+
+The hidden store keeps the bytes of each content hash of a model folder in `.wishem/blobs/<hash>`. It is a local cache: no file that the start needs is in `.wishem/`. A write uses a temporary file and a rename, so that a reader never gets part of a file. A hash that has a file is not written again. The store never changes or removes a file.
+
+A read of a value that is not a content hash gives no value and reads no file. A read of a file whose bytes do not agree with its name gives no bytes and the warning `the bytes do not agree with the hash, so they are ignored` for the path `.wishem/blobs/<hash>`.
+
+`describeBytes(data, hint)` gives the entry of bytes for the byte index. The media type of a PNG, JPEG, GIF, WebP, or SVG image comes only from the bytes, with its `width` and `height` when both are positive integers. Other bytes get the normalized media type of the writer, else the media type of the extension (`.wav`, `.ogg`, `.mp3`), else `application/octet-stream`, and no size of a picture. `contentHash(data)` gives `sha256-` and 64 lowercase hexadecimal digits. Both functions are internal: the root entry does not export them.
+
 ## Problems
 
 The `wishem` command of [`@thrashplay/wishem-command`](../command/README.md) prints the lines below.
