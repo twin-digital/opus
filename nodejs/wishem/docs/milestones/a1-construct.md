@@ -35,7 +35,7 @@ The milestone A1 delivered a construct that runs in a Node.js process and a work
 
 ```sh
 pnpm install
-pnpm build --filter "@thrashplay/wishem-*"
+pnpm build --filter "@thrashplay/wishem*"
 ```
 
 - The install time depends on your network. The writer did not measure it, because the worktree of the writer already had its packages.

@@ -15,7 +15,7 @@ You do not need a checkout of the repository or pnpm.
 Run this command:
 
 ```bash
-npm install --global https://github.com/twin-digital/opus/releases/download/wishem-workbench-v0.1.0/wishem-workbench-0.1.0.tgz
+npm install --global https://github.com/twin-digital/opus/releases/download/%40thrashplay%2Fwishem%400.2.0/wishem-workbench-0.2.0.tgz
 ```
 
 npm installs the workbench and the `wishem` command. Run `wishem` with no argument to see the usage lines.
@@ -199,7 +199,7 @@ The first Godot build makes a Docker image, so it takes more time. If Docker doe
 
 ## Install a new version
 
-Run the install command again with the address of the new archive. npm replaces the old workbench.
+Find the newest release `@thrashplay/wishem@<version>` in the [list of the releases](https://github.com/twin-digital/opus/releases?q=%40thrashplay%2Fwishem%40). Run the install command again with that version in the two places of the address: `%40thrashplay%2Fwishem%40<version>` and `wishem-workbench-<version>.tgz`. npm replaces the old workbench.
 
 ## Remove
 

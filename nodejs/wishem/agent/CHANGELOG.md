@@ -1,0 +1,95 @@
+# @thrashplay/wishem-agent
+
+## 0.1.0
+
+### Minor Changes
+
+- 3717332: The tools `addField` and `addComponentType` accept the field types `bytes` and `asset`, with `accept` and `requires`.
+- 3717332: The tool server has the tools that change the model: `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addComponent`, and `removeComponent`. Each change names the workbench or the product as its target.
+- 3717332: The package has a guide folder with the first six topics, and the tool `guide` gives the list of topics or one topic. The type check covers each code example of the guide.
+- 3717332: The tool server has the read tools `query`, `readScript`, and `readView`.
+- 3717332: The package has the system prompt of the agent as a Markdown file.
+- 3717332: New package: the tool server of the agent. `startToolServer` serves an MCP endpoint on `127.0.0.1` with a token for each wish session.
+
+### Patch Changes
+
+- Updated dependencies [5ea9a44]
+- Updated dependencies [5ea9a44]
+- Updated dependencies [d823333]
+- Updated dependencies [ced6862]
+- Updated dependencies [d107430]
+- Updated dependencies [ea8b458]
+- Updated dependencies [ea8b458]
+- Updated dependencies [ea8b458]
+- Updated dependencies [ea8b458]
+- Updated dependencies [7a9e129]
+- Updated dependencies [7a9e129]
+- Updated dependencies [214862c]
+- Updated dependencies [214862c]
+- Updated dependencies [214862c]
+- Updated dependencies [f70b6b9]
+- Updated dependencies [b36bb42]
+- Updated dependencies [df7c5ea]
+- Updated dependencies [46d64c9]
+- Updated dependencies [68b689d]
+- Updated dependencies [3adc5a1]
+- Updated dependencies [64efce8]
+- Updated dependencies [51689f8]
+- Updated dependencies [a6b3ba2]
+- Updated dependencies [bb32932]
+- Updated dependencies [19f055c]
+- Updated dependencies [96c1755]
+- Updated dependencies [b19239f]
+- Updated dependencies [dacd357]
+- Updated dependencies [0cba44c]
+- Updated dependencies [f92552b]
+- Updated dependencies [046306c]
+- Updated dependencies [f9d40ec]
+- Updated dependencies [f9d40ec]
+- Updated dependencies [f9d40ec]
+- Updated dependencies [f9d40ec]
+- Updated dependencies [95ac750]
+- Updated dependencies [95ac750]
+- Updated dependencies [95ac750]
+- Updated dependencies [95ac750]
+- Updated dependencies [95ac750]
+- Updated dependencies [95ac750]
+- Updated dependencies [95ac750]
+- Updated dependencies [95ac750]
+- Updated dependencies [035fc7b]
+- Updated dependencies [035fc7b]
+- Updated dependencies [035fc7b]
+- Updated dependencies [3717332]
+- Updated dependencies [3717332]
+- Updated dependencies [3717332]
+- Updated dependencies [3023a65]
+- Updated dependencies [3023a65]
+- Updated dependencies [3023a65]
+- Updated dependencies [3023a65]
+- Updated dependencies [3023a65]
+- Updated dependencies [3023a65]
+- Updated dependencies [3023a65]
+- Updated dependencies [3023a65]
+- Updated dependencies [3023a65]
+- Updated dependencies [52d739c]
+- Updated dependencies [37070eb]
+- Updated dependencies [5888d4b]
+- Updated dependencies [ecc7fc3]
+- Updated dependencies [274f162]
+- Updated dependencies [21aa38f]
+- Updated dependencies [ecc7fc3]
+- Updated dependencies [b655a01]
+- Updated dependencies [b7d80d7]
+- Updated dependencies [24b02f3]
+- Updated dependencies [cbbd4e9]
+- Updated dependencies [24fbcff]
+- Updated dependencies [3197928]
+- Updated dependencies [86b2e37]
+- Updated dependencies [86b2e37]
+- Updated dependencies [86b2e37]
+- Updated dependencies [86b2e37]
+- Updated dependencies [86b2e37]
+- Updated dependencies [b655a01]
+  - @thrashplay/wishem-hub@0.1.0
+  - @thrashplay/wishem-core@0.1.0
+  - @thrashplay/wishem-scripts@0.1.0

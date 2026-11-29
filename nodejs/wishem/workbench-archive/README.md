@@ -1,13 +1,13 @@
-# @thrashplay/wishem-workbench-archive
+# @thrashplay/wishem
 
-The workbench archive of Wishem. This package holds the archive writer and the `wishem` launcher of an installed workbench. It is private.
+The workbench archive of Wishem. This package holds the archive writer, the `wishem` launcher of an installed workbench, and the script `release-assets` that writes the files of a release. It is private.
 
 ## The archive writer
 
 The writer makes one file, `wishem-workbench-<version>.tgz`. The file is an npm package with the name `@thrashplay/wishem`, `"private": true`, the bin `wishem`, and the engine Node.js 24.
 
 ```bash
-pnpm build --filter "@thrashplay/wishem-workbench-archive..."
+pnpm build --filter "@thrashplay/wishem..."
 node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version 0.1.0 --out <folder>
 ```
 
@@ -77,16 +77,32 @@ A new project has the empty folders `product/model/definitions/`, `product/views
 ## Tests
 
 - `pnpm test`: the unit tests of the version check, of the refusals of the writer, of `newProject`, of `projectPaths`, and of the options of `wishem workbench`.
-- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the tool server (the line with its address, the files `guide/script-api.md` and `prompt/system.md` of `agent`, and the answer 401 to a call with no token), the sample product with its script `Count` in `product/scripts/`, the stop on `SIGTERM`, and the folder that is not a project. `build.guide.test.ts` builds the sample product of a new project, with the script `Count`, with `wishem build --product-scripts product/scripts`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view and an empty `product/scripts/`. When `docker info` fails, the test skips with a reason, and it fails when the environment variable `CI` is set. `launcher-bin.guide.test.ts` runs the bin as an old Node.js. `cleanup-on-signal.guide.test.ts` checks that a signal removes the temporary folders and kills the processes of the helpers. The tests need the network.
+- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the tool server (the line with its address, the files `guide/script-api.md` and `prompt/system.md` of `agent`, and the answer 401 to a call with no token), the sample product with its script `Count` in `product/scripts/`, the stop on `SIGTERM`, and the folder that is not a project. `release-assets.guide.test.ts` runs the script `release-assets`, extracts the sample product build, serves it, and installs the archive from a local server at the path of the release URL. `build.guide.test.ts` builds the sample product of a new project, with the script `Count`, with `wishem build --product-scripts product/scripts`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view and an empty `product/scripts/`. When `docker info` fails, the test skips with a reason, and it fails when the environment variable `CI` is set. `launcher-bin.guide.test.ts` runs the bin as an old Node.js. `cleanup-on-signal.guide.test.ts` checks that a signal removes the temporary folders and kills the processes of the helpers. The tests need the network.
+
+## The release files
+
+The script `release-assets` writes the two files of a release into `.release-assets/` of this package: `wishem-workbench-<version>.tgz` and `sample-product.tar.gz`. It takes no argument. It empties `.release-assets/` first, writes the archive with `writeWorkbenchArchive`, and then runs `wishem build` for the sample product (the page and no Godot pack, so it needs no Docker).
+
+```bash
+pnpm build --filter "@thrashplay/wishem..."
+pnpm --filter @thrashplay/wishem release-assets
+```
+
+The archive writer starts at the packages in `LAUNCHER_PACKAGES` (`src/archive/packages.ts`). `dependencies` of this package holds each Wishem package except `docs-check`, so a new version of a Wishem package gives this package a new version. The archive holds only the closure of `LAUNCHER_PACKAGES`. The test `src/wishem-dependencies.test.ts` of `docs-check` checks `dependencies`.
 
 ## Release steps
 
-The lead agent runs these steps after a merge.
+The release `@thrashplay/wishem@<version>` is a changesets release. The CI run of `main` makes it when the Version Packages pull request merges. The job `release-assets` of `publish.yaml` runs the script `release-assets` and uploads `wishem-workbench-<version>.tgz`, `sample-product.tar.gz`, and `SHA256SUMS` to it.
 
-1. Check out `main`. Run `pnpm install` and `pnpm build --filter "@thrashplay/wishem-workbench-archive..."`.
-2. Write the archive: `node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version 0.1.0 --out /tmp/w`.
-3. Install `/tmp/w/wishem-workbench-0.1.0.tgz` outside the repository, and do the steps of the test guide of the change.
-4. Make the prerelease: `gh release create wishem-workbench-v0.1.0 --prerelease --title "Wishem workbench 0.1.0" --notes-file <notes> /tmp/w/wishem-workbench-0.1.0.tgz`. The notes give the install command and a link to `nodejs/wishem/docs/designer-guide.md` on `main`.
-5. Install from the URL of the release into a new prefix, and run `wishem`. This proves the download from GitHub.
+When the job fails, run it again from the page of the CI run (`Re-run failed jobs`). The script empties `.release-assets/` first, and the upload replaces the files, so a second run gives the same files.
 
-The tag has the form `wishem-workbench-v<version>`. No file in `.github/workflows/` changes.
+When a second run also fails, the lead agent runs the steps of the job by hand from the commit of the tag:
+
+```bash
+git checkout '@thrashplay/wishem@<version>'
+pnpm install
+pnpm release-assets --filter @thrashplay/wishem
+node tooling/scripts/bin/upload-release-assets.js '@thrashplay/wishem@<version>' nodejs/wishem/workbench-archive
+```
+
+No file in `.github/workflows/` changes for a release by hand.
