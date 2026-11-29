@@ -28,11 +28,13 @@ const definitions = () => [
 ]
 
 const workbench = (title = 'Wishem'): Model => ({
+  assets: [],
   definitions: definitions(),
   entities: [{ id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: title } }] }],
 })
 
 const twoEntities = (): Model => ({
+  assets: [],
   definitions: definitions(),
   entities: [
     { id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: 'Wishem' } }] },
@@ -70,6 +72,7 @@ const frozenDeep = (value: unknown): boolean =>
 
 /** One entity with two components of the types AppBar and Footer. */
 const twoComponents = (): Model => ({
+  assets: [],
   definitions: [
     {
       id: CT,
@@ -95,6 +98,7 @@ const twoComponents = (): Model => ({
 
 /** One entity with two components of one type. */
 const sameType = (): Model => ({
+  assets: [],
   definitions: [{ id: CT, label: 'Color', fields: [{ id: FLD, label: 'color', type: 'string' }] }],
   entities: [
     {
@@ -153,8 +157,8 @@ describe('createStore', () => {
   })
 
   it('starts from an empty model when no model is given', () => {
-    expect(createStore().initial).toEqual({ definitions: [], entities: [] })
-    expect(createStore({ id: 'product' }).initial).toEqual({ definitions: [], entities: [] })
+    expect(createStore().initial).toEqual({ definitions: [], entities: [], assets: [] })
+    expect(createStore({ id: 'product' }).initial).toEqual({ definitions: [], entities: [], assets: [] })
   })
 
   it('throws a ModelError with the problem when the first model is not correct', () => {
@@ -561,6 +565,7 @@ const ENT3 = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
 /** A model with a field of each type, a `list` entity that holds a reference, and a `task` entity. */
 const typedModel = (list: Record<string, unknown> = { [FLD4]: ENT2 }): Model =>
   ({
+    assets: [],
     definitions: [
       {
         id: CT,
@@ -600,6 +605,7 @@ describe('remove-entity with references', () => {
 
 /** A model with a `deck` entity that holds a `reference-list` field, and two card entities. */
 const listModel = (cards?: string[]): Model => ({
+  assets: [],
   definitions: [{ id: CT, label: 'Deck', fields: [{ id: FLD5, label: 'cards', type: 'reference-list' }] }],
   entities: [
     {
@@ -1397,5 +1403,85 @@ describe('a list of references of the caller', () => {
     expect(cardsOf(removed)).toEqual([])
     expect(cardsOf(removed)).not.toBe(before)
     expect(before).toEqual([ENT2])
+  })
+})
+
+describe('a store that holds assets', () => {
+  const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const CA = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CT3 = 'ct_88888888-9999-4aaa-8bbb-cccccccccccc'
+  const LINK = 'fld_55555555-6666-4777-8888-999999999999'
+  const ENT4 = 'e_cccccccc-dddd-4eee-8fff-000000000000'
+
+  /** An entity with an AppBar, an entity with a deck, and one asset. */
+  const assetModel = (): Model => ({
+    definitions: [
+      { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] },
+      { id: CT2, label: 'Deck', fields: [{ id: FLD5, label: 'cards', type: 'reference-list' }] },
+    ],
+    entities: [
+      { id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: 'Wishem' } }] },
+      { id: ENT2, enabled: true, components: [{ id: C2, type: CT2, enabled: true, fields: { [FLD5]: [ENT] } }] },
+    ],
+    assets: [
+      { id: ASSET, enabled: true, components: [{ id: CA, type: CT, enabled: true, fields: { [FLD]: 'ring' } }] },
+    ],
+  })
+
+  const inputs: [string, (model: Model) => unknown][] = [
+    [
+      'replace-model',
+      (model) => ({ model: { ...model, entities: [{ ...model.entities[0], enabled: false }, model.entities[1]] } }),
+    ],
+    ['add-entity', () => ({ entity: { id: ENT4, components: [] } })],
+    ['remove-entity', () => ({ entity: ENT2 })],
+    ['set-field', () => ({ component: C1, field: FLD, value: 'Other' })],
+    ['clear-field', () => ({ component: C1, field: FLD })],
+    ['add-reference', () => ({ component: C2, field: FLD5, reference: ENT2 })],
+    ['remove-reference', () => ({ component: C2, field: FLD5, reference: ENT })],
+    ['set-entity-enabled', () => ({ entity: ENT, enabled: false })],
+    ['set-component-enabled', () => ({ component: C1, enabled: false })],
+  ]
+
+  describe.each(inputs)('%s', (type, payload) => {
+    it('keeps the assets of the part', () => {
+      const store = createStore({ model: assetModel() })
+      const next = send(store, store.initial, `store/${type}`, payload(store.initial))
+      expect(next).not.toBe(store.initial)
+      expect(next.assets).toEqual(store.initial.assets)
+      if (type !== 'replace-model') {
+        expect(next.assets).toBe(store.initial.assets)
+        expect(next.assets[0]).toBe(store.initial.assets[0])
+      }
+    })
+  })
+
+  it('refuses remove-entity for an entity that a component of an asset refers to', () => {
+    const model: Model = {
+      definitions: [
+        { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] },
+        { id: CT3, label: 'Map', fields: [{ id: LINK, label: 'room', type: 'reference' }] },
+      ],
+      entities: [{ id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: {} }] }],
+      assets: [
+        { id: ASSET, enabled: true, components: [{ id: CA, type: CT3, enabled: true, fields: { [LINK]: ENT } }] },
+      ],
+    }
+    const store = createStore({ model })
+    const error = refusal(() => send(store, store.initial, 'store/remove-entity', { entity: ENT }))
+    expect(error.problems).toHaveLength(1)
+    expect(error.problems[0]?.message).toBe(
+      `Asset ${ASSET} has the field "room" of "Map", which refers to the entity "${ENT}", and no entity has that ID`,
+    )
+    expect(error.problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', LINK])
+  })
+
+  it('holds the assets of a first model, and gives assets: [] for a first model with none', () => {
+    expect(createStore({ model: assetModel() }).initial.assets).toHaveLength(1)
+    expect(createStore({ model: { definitions: [], entities: [] } }).initial.assets).toEqual([])
+  })
+
+  it('freezes the assets of the first model', () => {
+    expect(frozenDeep(createStore({ model: assetModel() }).initial.assets)).toBe(true)
   })
 })

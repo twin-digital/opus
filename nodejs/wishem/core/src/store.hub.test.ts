@@ -11,6 +11,7 @@ const C1 = 'c_7a1e4b2d-9c3f-4e58-b6a0-1d2c3e4f5a6b'
 const C2 = 'c_8b2f5c3e-0d4a-4f69-8c71-2e3d4f5a6b7c'
 
 const model: Model = {
+  assets: [],
   definitions: [{ id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] }],
   entities: [
     { id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: { [FLD]: 'Wishem' } }] },
@@ -30,6 +31,7 @@ describe('a store in a hub', () => {
     const part = hub.read().store as Model
     expect(part.definitions[0]?.label).toBe('AppBar')
     expect(part.entities[0]?.id).toBe(ENT)
+    expect(part.assets).toEqual([])
   })
 
   it('puts a store with a different ID under that ID and applies only its input types', async () => {
@@ -215,6 +217,7 @@ describe('clear-field in a hub', () => {
 
 describe('add-reference in a hub', () => {
   const listModel: Model = {
+    assets: [],
     definitions: [{ id: CT, label: 'Deck', fields: [{ id: FLD, label: 'cards', type: 'reference-list' }] }],
     entities: [
       { id: ENT, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: {} }] },
@@ -318,6 +321,7 @@ describe('the example of the README', () => {
 
 describe('the flag inputs in a hub', () => {
   const twoModel: Model = {
+    assets: [],
     ...model,
     entities: [
       {

@@ -169,10 +169,12 @@ const addEntity = (part: Model, payload: unknown): Model => {
   }
   const checked = check({
     definitions: part.definitions,
+    assets: part.assets,
     entities: [...part.entities.slice(0, at), entity, ...part.entities.slice(at)],
   })
   return deepFreeze({
     definitions: part.definitions,
+    assets: part.assets,
     entities: [...part.entities.slice(0, at), ...checked.entities.slice(at, at + 1), ...part.entities.slice(at)],
   })
 }
@@ -182,7 +184,11 @@ const removeEntity = (part: Model, payload: unknown): Model => {
   if (!part.entities.some((entity) => entity.id === id)) {
     return refuse(`No entity has the ID "${id}"`, ['payload', 'entity'])
   }
-  const next = { definitions: part.definitions, entities: part.entities.filter((entity) => entity.id !== id) }
+  const next = {
+    definitions: part.definitions,
+    assets: part.assets,
+    entities: part.entities.filter((entity) => entity.id !== id),
+  }
   check(next)
   return deepFreeze(next)
 }
@@ -237,6 +243,7 @@ const withFields = (part: Model, { index, entity, component }: Target, fields: R
     entity.components.map((existing) => (existing.id === component.id ? replacement : existing))
   const checked = check({
     definitions: part.definitions,
+    assets: part.assets,
     entities: part.entities.map((existing, position) =>
       position === index ? { ...entity, components: swap({ ...component, fields }) } : existing,
     ),
@@ -245,6 +252,7 @@ const withFields = (part: Model, { index, entity, component }: Target, fields: R
   const next: Entity = { ...entity, components: swap(checkedComponent ?? component) }
   return deepFreeze({
     definitions: part.definitions,
+    assets: part.assets,
     entities: part.entities.map((existing, position) => (position === index ? next : existing)),
   })
 }
@@ -328,6 +336,7 @@ const setEntityEnabled = (part: Model, payload: unknown): Model => {
   }
   return deepFreeze({
     definitions: part.definitions,
+    assets: part.assets,
     entities: part.entities.map((existing, position) => (position === index ? { ...entity, enabled } : existing)),
   })
 }
@@ -351,6 +360,7 @@ const setComponentEnabled = (part: Model, payload: unknown): Model => {
   }
   return deepFreeze({
     definitions: part.definitions,
+    assets: part.assets,
     entities: part.entities.map((existing, position) => (position === index ? next : existing)),
   })
 }
