@@ -52,6 +52,42 @@ Each read tool has the argument `target`: `workbench` or `product`. The option `
 
 A name matches `^[A-Za-z][A-Za-z0-9]*$`. A tool reads no file out of its folder, also through a symbolic link. The target `workbench` has no scripts folder, so `readScript` gives `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
 
+## The change tools
+
+Each change tool has the argument `target`: `workbench` or `product`. The tool checks the target first. The target `product` with no product gives the error `The workbench has no product.` and sends no input.
+
+Each call sends at most one input to the hub, through the port of the wish session. The source of the input is the wish ID. The tool makes each new ID (`ct_`, `fld_`, `e_`, `c_`). The caller never gives a new ID.
+
+| Tool                  | Arguments                                                          | Result                                             |
+| --------------------- | ------------------------------------------------------------------ | -------------------------------------------------- |
+| `addComponentType`    | `label`, `fields?`, `index?`                                       | `componentType`, `fields` (the IDs in their order) |
+| `removeComponentType` | `componentType`                                                    | `warnings?`                                        |
+| `addField`            | `componentType`, `label`, `type`, `accept?`, `requires?`, `index?` | `field`                                            |
+| `removeField`         | `componentType`, `field`                                           | `warnings?`                                        |
+| `addEntity`           | `components?`, `enabled?`, `index?`                                | `entity`, `components` (the IDs in their order)    |
+| `removeEntity`        | `entity`                                                           |                                                    |
+| `addComponent`        | `entity`, `type`, `fields?`, `enabled?`, `index?`                  | `component`                                        |
+| `removeComponent`     | `component`                                                        |                                                    |
+| `setField`            | `component`, `field`, `value`                                      |                                                    |
+| `clearField`          | `component`, `field`                                               |                                                    |
+| `setEnabled`          | `id` (`e_` or `c_`), `enabled`                                     |                                                    |
+
+A field is `{ label, type, accept?, requires? }`. `type` is one of the seven field types. `accept` is for `bytes` only, and `requires` is for `asset` only. A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values.
+
+`setEnabled` sends `set-entity-enabled` for an ID that starts with `e_`, and `set-component-enabled` for an ID that starts with `c_`. Another ID gives an error that names the argument `id`.
+
+Each result that the hub accepts is `{ "ok": true, "seq": <n>, ...the new IDs }`. After `removeComponentType` and `removeField`, `warnings` has one line for each script or view sidecar of the target that names the removed component type (`The script Color names the removed component type.`) or maps a prop to the removed field (`The view Count maps the prop count to the removed field.`). A removal changes no sidecar.
+
+A refused change is an error result. Its text is `The store refused the change.` and one line for each problem: `- <message> (at <path>)`. `structuredContent` is `{ "ok": false, "reason": "invalid", "problems": [...] }`. The store refuses a change that makes the model not correct, for example `removeComponentType` of a type that a component has, or `addField` of a `bytes` field with no `accept`. A refused change is not in the record.
+
+Other error results:
+
+- `The workbench is stopping, so the change was not made.` when the hub stops.
+- `The wish session is closed.` when the session closes before the input is sent.
+- The MCP error for arguments that the schema refuses. It names the argument. No input is sent.
+
+Each removal has `destructiveHint: true`.
+
 ## Example
 
 The test `src/readme-example.test.ts` runs this example.

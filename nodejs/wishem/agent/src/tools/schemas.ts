@@ -1,3 +1,5 @@
+import { FIELD_TYPES } from '@thrashplay/wishem-core'
+import type { FieldType } from '@thrashplay/wishem-core'
 import { z } from 'zod'
 
 export const guideSchema = z.object({
@@ -30,3 +32,125 @@ export const readViewSchema = z.object({
 })
 
 export type ReadViewArgs = z.infer<typeof readViewSchema>
+
+const idSchema = (what: string) => z.string().describe(`The ID of ${what}.`)
+
+const valueSchema = z
+  .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+  .describe('A field value: text, a number, true or false, or a list of entity IDs.')
+
+const fieldValuesSchema = z
+  .record(z.string(), valueSchema)
+  .describe('The values of the fields. The keys are field IDs.')
+
+const indexSchema = z.number().int().min(0).optional().describe('The position. Leave it out to use the end.')
+
+const newFieldShape = {
+  label: z.string().describe('The label of the field.'),
+  type: z.enum(FIELD_TYPES as [FieldType, ...FieldType[]]).describe('The type of the field.'),
+  accept: z
+    .array(z.string())
+    .optional()
+    .describe('Only for the type "bytes": the media types that the field accepts, for example ["image/*"].'),
+  requires: z
+    .string()
+    .optional()
+    .describe('Only for the type "asset": the ID of a component type that the asset must have.'),
+}
+
+const newFieldSchema = z.object(newFieldShape)
+
+export type NewFieldArgs = z.infer<typeof newFieldSchema>
+
+export const addComponentTypeSchema = z.object({
+  target: targetSchema,
+  label: z.string().describe('The label of the component type.'),
+  fields: z.array(newFieldSchema).optional().describe('The fields of the component type, in their order.'),
+  index: indexSchema,
+})
+
+export type AddComponentTypeArgs = z.infer<typeof addComponentTypeSchema>
+
+export const removeComponentTypeSchema = z.object({
+  target: targetSchema,
+  componentType: idSchema('the component type'),
+})
+
+export type RemoveComponentTypeArgs = z.infer<typeof removeComponentTypeSchema>
+
+export const addFieldSchema = z.object({
+  target: targetSchema,
+  componentType: idSchema('the component type'),
+  index: indexSchema,
+  ...newFieldShape,
+})
+
+export type AddFieldArgs = z.infer<typeof addFieldSchema>
+
+export const removeFieldSchema = z.object({
+  target: targetSchema,
+  componentType: idSchema('the component type'),
+  field: idSchema('the field'),
+})
+
+export type RemoveFieldArgs = z.infer<typeof removeFieldSchema>
+
+const newComponentShape = {
+  type: idSchema('the component type'),
+  fields: fieldValuesSchema.optional(),
+  enabled: z.boolean().optional().describe('Default: true.'),
+}
+
+export const addEntitySchema = z.object({
+  target: targetSchema,
+  components: z.array(z.object(newComponentShape)).optional().describe('The components, in their order.'),
+  enabled: z.boolean().optional().describe('Default: true.'),
+  index: indexSchema,
+})
+
+export type AddEntityArgs = z.infer<typeof addEntitySchema>
+
+export const removeEntitySchema = z.object({ target: targetSchema, entity: idSchema('the entity') })
+
+export type RemoveEntityArgs = z.infer<typeof removeEntitySchema>
+
+export const addComponentSchema = z.object({
+  target: targetSchema,
+  entity: idSchema('the entity'),
+  index: indexSchema,
+  ...newComponentShape,
+})
+
+export type AddComponentArgs = z.infer<typeof addComponentSchema>
+
+export const removeComponentSchema = z.object({ target: targetSchema, component: idSchema('the component') })
+
+export type RemoveComponentArgs = z.infer<typeof removeComponentSchema>
+
+export const setFieldSchema = z.object({
+  target: targetSchema,
+  component: idSchema('the component'),
+  field: idSchema('the field'),
+  value: valueSchema,
+})
+
+export type SetFieldArgs = z.infer<typeof setFieldSchema>
+
+export const clearFieldSchema = z.object({
+  target: targetSchema,
+  component: idSchema('the component'),
+  field: idSchema('the field'),
+})
+
+export type ClearFieldArgs = z.infer<typeof clearFieldSchema>
+
+export const setEnabledSchema = z.object({
+  target: targetSchema,
+  id: z
+    .string()
+    .regex(/^[ec]_/, 'The ID must start with "e_" (an entity) or "c_" (a component).')
+    .describe('The ID of an entity ("e_") or of a component ("c_").'),
+  enabled: z.boolean(),
+})
+
+export type SetEnabledArgs = z.infer<typeof setEnabledSchema>

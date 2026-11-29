@@ -1,6 +1,7 @@
 import { createConnection, createServer } from 'node:net'
 import type { Socket } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TOOL_NAMES } from './mcp.js'
 import { connect, portOf, startFixture } from './test-support.js'
 import type { Fixture } from './test-support.js'
 import { newWishId } from './wish-id.js'
@@ -43,12 +44,33 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names guide, query, readScript, and readView, each read-only', async () => {
+  it('names the fifteen tools, with readOnlyHint for the read tools and destructiveHint for each removal', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
-      expect(tools.map((tool) => tool.name)).toEqual(['guide', 'query', 'readScript', 'readView'])
-      expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
+      const names = [
+        'guide',
+        'query',
+        'readScript',
+        'readView',
+        'addComponentType',
+        'removeComponentType',
+        'addField',
+        'removeField',
+        'addEntity',
+        'removeEntity',
+        'addComponent',
+        'removeComponent',
+        'setField',
+        'clearField',
+        'setEnabled',
+      ]
+      expect(tools.map((tool) => tool.name)).toEqual(names)
+      expect(TOOL_NAMES).toEqual(names)
+      for (const tool of tools) {
+        expect(tool.annotations?.readOnlyHint === true).toBe(names.indexOf(tool.name) < 4)
+        expect(tool.annotations?.destructiveHint === true).toBe(tool.name.startsWith('remove'))
+      }
     } finally {
       await connection.close()
     }
