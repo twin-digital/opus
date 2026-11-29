@@ -158,6 +158,15 @@ describe('the workbench scripts of the start script', () => {
     renameSync(`${stateFile()}.tmp`, stateFile())
   }
 
+  /** A hand edit: writes `state.json` with a new title of the first component. */
+  const handEdit = (title: string) => {
+    const edited = JSON.parse(readFileSync(stateFile(), 'utf8')) as {
+      entities: { components: { fields: Record<string, unknown> }[] }[]
+    }
+    edited.entities[0].components[0].fields[TITLE] = title
+    writeState(JSON.stringify(edited))
+  }
+
   beforeEach(() => {
     lines.length = 0
     vite.createServer.mockReset()
@@ -249,15 +258,7 @@ describe('the workbench scripts of the start script', () => {
         )
 
         // A hand edit: the first `store/replace-model` of the record, from the source `files`.
-        const edited = JSON.parse(readFileSync(stateFile(), 'utf8')) as {
-          entities: { components: { fields: Record<string, unknown> }[] }[]
-        }
-        const fields = edited.entities[0]?.components[0]?.fields
-        if (fields === undefined) {
-          expect.fail('the state has no component')
-        }
-        fields[TITLE] = 'Hand edit'
-        writeState(JSON.stringify(edited))
+        handEdit('Hand edit')
         await vi.waitFor(
           () => {
             expect(fieldsOf(reader.read().store)).toMatchObject({ [TITLE]: 'Hand edit', [RENAMES]: 2 })
@@ -356,15 +357,7 @@ describe('the workbench scripts of the start script', () => {
       expect(hub.record()).toEqual([])
       try {
         expect(await refuses(hubPort)).toBe(true)
-        const edited = JSON.parse(readFileSync(stateFile(), 'utf8')) as {
-          entities: { components: { fields: Record<string, unknown> }[] }[]
-        }
-        const fields = edited.entities[0]?.components[0]?.fields
-        if (fields === undefined) {
-          expect.fail('the state has no component')
-        }
-        fields[TITLE] = 'Hand edit'
-        writeState(JSON.stringify(edited))
+        handEdit('Hand edit')
       } finally {
         hold.release()
       }

@@ -25,6 +25,8 @@ The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket
 | `--hub-port`        | `4747`                                             | The port of the hub. `0`: the system selects.   |
 | `--views`           | `src/views/` of the package                        | The folder of the sidecars and generated files. |
 | `--no-view-types`   | off                                                | Do not keep the generated files current.        |
+| `--scripts`         | `scripts/` of the base workbench (see below)       | The folder of the scripts of the workbench.     |
+| `--no-scripts`      | off                                                | Run no script of the workbench.                 |
 
 For example: `pnpm --filter @thrashplay/wishem-workbench-app start --model ./my-model --port 0`. A relative `--model` or `--product` path starts from the folder where you run the command, not from the package folder.
 
@@ -36,10 +38,11 @@ pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sam
 
 ### Start from a program
 
-The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both take a `WorkbenchOptions` object. The options match the options of the command line, and also have two options that the command line does not have.
+The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both take a `WorkbenchOptions` object. The options match the options of the command line (`scripts` and `noScripts` for `--scripts` and `--no-scripts`), and also have more options that the command line does not have.
 
 - `runWorkbench` starts the workbench and keeps it until `SIGINT` or `SIGTERM`. It puts the signal handlers in place before the start. It ends the process: exit code 0 after a stop, and exit code 1 after a start that failed. The `start` script calls it after it reads the arguments.
 - `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, and `close()`. It does not end the process.
+- `callTimeoutMs`, `startTimeoutMs`, and `holdScriptsStart` are limits and a hold point for tests of the workbench scripts. The defaults are 5000, 20000, and no hold.
 - `cacheDir` is the cache folder of the page server. It goes to the option `cacheDir` of Vite. The default is the default of Vite, `node_modules/.vite` of the package. Set it when the folder of the package is read-only.
 - `serveFolders` is a list of more folders that the page server can serve through `/@fs/`. The default is none. The page server also serves the workspace root and `productViews`. A request for a file of a different folder gets the status 403.
 
@@ -48,6 +51,33 @@ import { runWorkbench } from '@thrashplay/wishem-workbench-app/scripts/start.js'
 
 await runWorkbench({ port: 0, hubPort: 0, cacheDir: '/project/.wishem/vite', serveFolders: ['/project'] })
 ```
+
+### Workbench scripts
+
+The construct of the workbench runs the scripts of a folder. With no `--model` and no `--scripts`, the folder is `scripts/` of `@thrashplay/wishem-workbench` (the script `AppBar` counts the renames of the title). With `--model` and no `--scripts`, or with `--no-scripts`, the workbench has no script and no part `update`. The script refuses `--scripts` and `--no-scripts` together. A relative `--scripts` path starts from the folder where you run the command.
+
+With scripts, the construct holds the update subsystem in place of the store. The joined state has the parts `update` and `store`, and no part `time`. The first input of the record is `update/start` from the source `scripts`. A handler writes the part `store`, and the storage subsystem writes `state.json` as for each other change. A rewind applies the inputs again, so it also undoes the writes of the handlers.
+
+The code of a script runs in a child process, the workbench script process. The workbench process never imports it. The start script starts the child process before the construct, and waits until it has loaded the folder. The workbench process makes one call to the child process for each input of the update subsystem. A call ends in 5 seconds. A child process that does not answer in that time, or that ends, gets `SIGKILL`. The part `update` then holds a fault with the script `workbench scripts`, and no later input calls a handler. Restart the workbench to run the scripts again. The start waits 20 seconds for the child process. When the load fails or does not end, the script prints `wishem: the workbench scripts are not correct: <message>`, serves no page, leaves no process, and ends with exit code 1.
+
+The child process runs with the permission model: it reads only the code of the workbench packages and the scripts folder, writes no file, starts no child process and no worker thread, and gets none of the variables of the workbench process. It has no network on Node.js 25 or later. Node.js 24 has no flag for the network, so a script can open a connection there. The permission model is not a boundary against code that attacks. The reply of the child process is trusted: a handler can send a message that looks like the answer of the call, so it can write a different component or name a different script. The IPC channel to the workbench process is open to the code. See "The trust model of the script process" in `construct-manager/README.md`.
+
+The script prints these lines:
+
+| Line                                                                                            | When                                         |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `wishem: scripts <absolute path>`                                                               | After the model line                         |
+| `wishem: workbench scripts run in the process <pid>`                                            | After the child process loads the folder     |
+| `wishem: scripts: <line>`                                                                       | A line that a script writes with `console.*` |
+| `wishem: the script <name> failed at the event <event>: <message>`                              | A new fault of a handler                     |
+| `wishem: the script <name> set <label> of <component ID> (input <seq>, <type>)`                 | A write of a handler, not after a rewind     |
+| `wishem: the scripts are loaded again (version <n>): <names>`                                   | A change to the folder that loads            |
+| `wishem: the scripts cannot be loaded again: <message>`                                         | A change to the folder that fails            |
+| `wishem: the workbench scripts stopped: <message>. Restart the workbench to run scripts again.` | The child process failed                     |
+
+The standard output and the standard error of the child process go to the terminal as raw text. The stop closes the script host after the construct: a `close` message to the child process, then `SIGKILL` after 5 seconds. When the workbench process ends with `SIGKILL`, the child process ends, and a reaper kills it also when a handler blocks it.
+
+Only tests set these environment variables of the `start` script: `WISHEM_TEST_HOLD_SCRIPT_HOST=1` holds the start of the child process until `SIGINT` or `SIGTERM` arrives (the script prints `wishem: the script host start is held`), and `WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS` sets the limit of the start.
 
 ### Product constructs
 
@@ -309,10 +339,11 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has nine projects:
+`playwright.config.ts` has ten projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench at `127.0.0.1:4180`.
+- `workbench-scripts` runs `tests/workbench-scripts.spec.ts`. The browser opens the page of the workbench with the scripts of the base workbench at `127.0.0.1:4189` (`scripts/e2e-server.ts --scripts`, with the folders `.e2e-scripts-model/` and `.e2e-scripts/`).
 - `product` runs `tests/product.spec.ts`. The browser opens the page of the workbench with the sample product at `127.0.0.1:4184`.
 - `list` runs `tests/product-list.spec.ts`. The browser opens the page of the workbench with the fixture product `tests/fixtures/list-product/` (a deck of cards) at `127.0.0.1:4188` (`scripts/e2e-server.ts --list`, with the folders `.e2e-list-model/` and `.e2e-list-product/`). Each test restores the `state.json` of the fixture first.
 - `run` runs `tests/run.guide.spec.ts`. The browser opens the page of the workbench with the sample product, its scripts, and its views at `127.0.0.1:4186` (`scripts/e2e-server.ts --run`, with the folders `.e2e-run-model/`, `.e2e-run-product/`, `.e2e-run-scripts/`, and `.e2e-run-views/`; `.e2e-run-scripts/` holds the scripts of the sample product, `.e2e-run-views/` holds the view files of the sample product with no test file, and ESLint ignores each `.e2e-*` folder). The tests run, pause, step, and step back `play`.
