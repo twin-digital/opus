@@ -64,6 +64,7 @@ describe('the tool guide through the transport', () => {
         topics: [{ name: 'model-contract', title: 'Model contract', summary: 'The model has entities.' }],
       })
       const topic = await connection.client.callTool({ name: 'guide', arguments: { topic: 'model-contract' } })
+      expect(topic.content).toEqual([{ type: 'text', text: '# Model contract\n\nThe model has entities.\n' }])
       expect(topic.structuredContent).toEqual({
         topic: 'model-contract',
         text: '# Model contract\n\nThe model has entities.\n',

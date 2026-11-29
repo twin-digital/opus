@@ -28,7 +28,10 @@ export const TOOL_NAMES: readonly string[] = TOOLS.map((tool) => tool.name)
 
 const toCallToolResult = (result: ToolResult): CallToolResult => {
   if (result.ok) {
-    return { content: [{ type: 'text', text: JSON.stringify(result.value) }], structuredContent: { ...result.value } }
+    return {
+      content: [{ type: 'text', text: result.text ?? JSON.stringify(result.value) }],
+      structuredContent: { ...result.value },
+    }
   }
   return {
     content: [{ type: 'text', text: result.text }],

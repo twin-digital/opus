@@ -32,7 +32,7 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 
 ### Requirement: Only a client with the token of an open wish session can connect
 
-The tool server SHALL answer `401` with the header `WWW-Authenticate: Bearer` to a request with no `Authorization` header, or with a bearer token that is not the token of an open wish session. It SHALL answer `403` to a request with an `Origin` header, and to a request whose `Host` header has a host name that is not `127.0.0.1` or `localhost`. A refused request SHALL send no input.
+The tool server SHALL answer `401` with the header `WWW-Authenticate: Bearer` to a request with no valid token. The scheme `Bearer` SHALL be case-insensitive. It SHALL answer `403` to a request with an `Origin` header, and to a request whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>`, with the port of the tool server. A refused request SHALL send no input.
 
 #### Scenario: No token
 
@@ -53,6 +53,11 @@ The tool server SHALL answer `401` with the header `WWW-Authenticate: Bearer` to
 
 - **WHEN** a request has the token of an open wish session and the header `Origin: http://example.com`
 - **THEN** the tool server answers `403`, and the record of the hub holds no new input
+
+#### Scenario: A Host with a different port or user info
+
+- **WHEN** a request has the token of an open wish session and the header `Host: 127.0.0.1:<other port>`, or `Host: evil.com@127.0.0.1:<port>`
+- **THEN** the tool server answers `403`
 
 #### Scenario: DNS rebinding
 

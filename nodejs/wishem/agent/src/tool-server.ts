@@ -65,7 +65,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
   const handle = toNodeHandler(handler, { onerror: () => undefined })
 
   const server = createServer((req, res) => {
-    if (checkAccess(sessions, req, res) === undefined) {
+    if (checkAccess(sessions, (server.address() as AddressInfo).port, req, res) === undefined) {
       return
     }
     if (new URL(req.url ?? '/', 'http://127.0.0.1').pathname !== '/mcp') {

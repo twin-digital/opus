@@ -31,7 +31,7 @@ The tool `guide` with no `topic` SHALL give each topic in the order of the names
 
 ### Requirement: guide with a topic gives the text of that topic
 
-The tool `guide` with `topic` SHALL give the full text of the file of that topic. For a topic that does not exist, or a name that is not a topic name, it SHALL give an error result that names each topic.
+The tool `guide` with `topic` SHALL give the full text of the file of that topic as the text content of the result, with no JSON encoding. The `structuredContent` SHALL be `{ topic, text }`. For a topic that does not exist, or a name that is not a topic name, it SHALL give an error result that names each topic.
 
 #### Scenario: One topic
 

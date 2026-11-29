@@ -10,13 +10,13 @@ The server accepts a client of the MCP revision 2026-07-28 and a client of a 202
 
 A tool is a function in `src/tools/`. It takes a plain object and gives a plain object. `src/mcp.ts` registers each tool on an `McpServer` with its Zod schema. The list of the tool names is `TOOL_NAMES`.
 
-Each result has one text content with the JSON of the result, and the same value as `structuredContent`. An error result has `isError: true`.
+Each result has one text content with the JSON of the result, and the same value as `structuredContent`. The exception is `guide` with a topic: its text content is the Markdown of the topic. An error result has `isError: true`.
 
 ## Who can connect
 
 The server applies three checks to each request, in this order:
 
-1. The host name of the `Host` header must be `127.0.0.1` or `localhost`. The check ignores the port. Else the answer is `403`.
+1. The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>`, where `<port>` is the port of the tool server. Else the answer is `403`.
 2. The request must have no `Origin` header. Else the answer is `403`.
 3. The `Authorization` header must be `Bearer <token>`, and the token must be the token of an open wish session. Else the answer is `401` with the header `WWW-Authenticate: Bearer`.
 

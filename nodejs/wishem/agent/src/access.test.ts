@@ -119,6 +119,13 @@ describe('the Origin check', () => {
   })
 })
 
+describe('the scheme of Authorization', () => {
+  it.each(['bearer', 'BEARER'])('accepts the scheme %s with a correct token', async (scheme) => {
+    const reply = await send(authorized({ Authorization: `${scheme} ${session.token}` }))
+    expect(reply.status).toBe(200)
+  })
+})
+
 describe('the Host check', () => {
   it('answers 403 for Host: example.com:<port> with a correct token, and sends no input', async () => {
     const before = recordLength()
@@ -127,13 +134,28 @@ describe('the Host check', () => {
     expect(recordLength()).toBe(before)
   })
 
-  it('accepts Host: localhost:<other port> with a correct token, because it compares the host name only', async () => {
-    const reply = await send(authorized({ Host: 'localhost:1' }))
-    expect(reply.status).toBe(200)
+  it.each([
+    'evil.com@127.0.0.1:PORT',
+    '127.0.0.1:1',
+    'localhost:1',
+    '127.0.0.1',
+    'localhost',
+    '127.0.0.1:PORT.evil.com',
+  ])('answers 403 for Host: %s with a correct token, and sends no input', async (host) => {
+    const before = recordLength()
+    const reply = await send(authorized({ Host: host.replace('PORT', String(portOf(fixture.server.url))) }), CALL)
+    expect(reply.status).toBe(403)
+    expect(recordLength()).toBe(before)
   })
 
-  it('accepts Host: 127.0.0.1 with no port', async () => {
-    expect((await send(authorized({ Host: '127.0.0.1' }))).status).toBe(200)
+  it('answers 403 for Host: evil.com@127.0.0.1:<port> with no token', async () => {
+    const reply = await send({ Host: `evil.com@127.0.0.1:${portOf(fixture.server.url)}` }, CALL)
+    expect(reply.status).toBe(403)
+  })
+
+  it.each(['127.0.0.1', 'localhost'])('accepts Host: %s:<port> with a correct token', async (name) => {
+    const reply = await send(authorized({ Host: `${name}:${portOf(fixture.server.url)}` }))
+    expect(reply.status).toBe(200)
   })
 })
 

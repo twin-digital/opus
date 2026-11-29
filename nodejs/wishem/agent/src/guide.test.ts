@@ -109,7 +109,11 @@ describe('the tool guide', () => {
 
   it('gives the text of the topic', async () => {
     const result = await guide(context(), { topic: 'sidecars' })
-    expect(result).toEqual({ ok: true, value: { topic: 'sidecars', text: '# Sidecars\n\nA sidecar maps props.\n' } })
+    expect(result).toEqual({
+      ok: true,
+      value: { topic: 'sidecars', text: '# Sidecars\n\nA sidecar maps props.\n' },
+      text: '# Sidecars\n\nA sidecar maps props.\n',
+    })
   })
 
   it('gives an error result for a topic that does not exist', async () => {

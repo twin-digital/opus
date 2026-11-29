@@ -7,7 +7,8 @@ export const guide: Tool<GuideArgs> = async (context, args) => {
     return { ok: true, value: { topics: await listGuideTopics(context.guideFolder) } }
   }
   try {
-    return { ok: true, value: { topic: args.topic, text: await readGuideTopic(args.topic, context.guideFolder) } }
+    const text = await readGuideTopic(args.topic, context.guideFolder)
+    return { ok: true, value: { topic: args.topic, text }, text }
   } catch (error) {
     if (error instanceof GuideTopicError) {
       return { ok: false, text: error.message }

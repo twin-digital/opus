@@ -10,7 +10,7 @@ export interface TargetFolders {
 }
 
 export type ToolResult =
-  | { readonly ok: true; readonly value: Readonly<Record<string, unknown>> }
+  | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly text?: string }
   | { readonly ok: false; readonly text: string; readonly value?: Readonly<Record<string, unknown>> }
 
 export interface ToolContext {

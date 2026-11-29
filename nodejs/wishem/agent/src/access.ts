@@ -1,22 +1,22 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { hostHeaderValidation } from '@modelcontextprotocol/node'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { OpenSession, SessionRegistry } from './sessions.js'
 
-const validateHost = hostHeaderValidation(['127.0.0.1', 'localhost'])
-
-const bearerToken = (header: string | undefined): string | undefined => /^Bearer (\S+)$/.exec(header ?? '')?.[1]
+const bearerToken = (header: string | undefined): string | undefined => /^Bearer (\S+)$/i.exec(header ?? '')?.[1]
 
 /**
- * Checks, in this order: the host name of `Host`, no `Origin`, and the token of an open wish session. Answers `403` or
+ * Checks, in this order: the host name and the port of `Host`, no `Origin`, and the token of an open wish session. Answers `403` or
  * `401` and returns `undefined` when a check fails. Else returns the session, and sets `req.auth`.
  */
 export const checkAccess = (
   sessions: SessionRegistry,
+  port: number,
   req: IncomingMessage & { auth?: AuthInfo },
   res: ServerResponse,
 ): OpenSession | undefined => {
-  if (!validateHost(req, res)) {
+  const host = req.headers.host
+  if (host !== `127.0.0.1:${String(port)}` && host !== `localhost:${String(port)}`) {
+    res.writeHead(403).end()
     return undefined
   }
   if (req.headers.origin !== undefined) {

@@ -110,7 +110,7 @@ The tool server listens on `127.0.0.1` only, on a port that the system selects (
 
 The tool server applies these checks before the MCP handler, in this order:
 
-1. The host name of the `Host` header must be `127.0.0.1` or `localhost` (`hostHeaderValidation(["127.0.0.1", "localhost"])` of `@modelcontextprotocol/node`, which does not compare the port). Else `403`. This stops DNS rebinding.
+1. The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>`, where `<port>` is the port of the tool server. The check is an exact match. Else `403`. This stops DNS rebinding.
 2. A request with an `Origin` header gets `403`. The agent is a command, not a web page, so no client of the tool server sends `Origin`. The specification allows a server to treat an `Origin` as not valid.
 3. The `Authorization` header must be `Bearer <token>`, and the token must be the token of an open wish session. Else `401` with `WWW-Authenticate: Bearer`. The check compares the SHA-256 digests with `timingSafeEqual`.
 
@@ -187,7 +187,7 @@ The result gives each field with its ID, its label, and its type, and with `acce
 
 ### D10. The form of a result
 
-Each result has one text content with the JSON of the result, and the same value as `structuredContent`.
+Each result has one text content with the JSON of the result, and the same value as `structuredContent`. One exception: for `guide` with a topic, the text content is the Markdown of the topic, and `structuredContent` is `{ "topic": ..., "text": ... }`.
 
 - A change that the hub accepts: `{ "ok": true, "seq": <n>, …the new IDs, "warnings"?: [...] }`.
 - A refused change: `isError: true` and the text `The store refused the change.` followed by one line for each problem: `- <message> (at <path joined with ".">)`. `structuredContent` is `{ "ok": false, "reason": "invalid", "problems": [...] }`.
