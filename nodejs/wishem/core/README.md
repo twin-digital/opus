@@ -81,6 +81,22 @@ Options:
 
 - `id`: the ID of the store. The default is `store`. Each input type starts with the ID and a slash.
 - `model`: the first model. The default is a model with no definitions, no entities, and no assets.
+- `byteIndex`: the ID of a byte index (see "The byte index"). The default is none. A store with no `byteIndex` does not check a hash.
+
+With `byteIndex`, the store checks the new model after each input with `bytesProblems`. It refuses the input, and the part does not change, in these cases:
+
+- A `bytes` value of an entity or of an asset names a hash that the byte index does not hold.
+- A `bytes` value names bytes whose media type the `accept` list of its field does not accept.
+
+The check covers each input type, also `replace-model` and a write of the update subsystem. When the joined state has no part with the ID `byteIndex`, the store refuses each input.
+
+The code that makes the hub puts the byte index earlier than the store. The store then reads the new part of the byte index of the same input, through `context.read()`. The hub does not check this order. A rewind returns the store and the byte index to the same target.
+
+```ts
+const hub = createHub({
+  subsystems: [createByteIndex({ id: 'bytes' }), createStore({ byteIndex: 'bytes', model })],
+})
+```
 
 The store applies eighteen inputs.
 

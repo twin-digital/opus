@@ -4,7 +4,8 @@ import type { ByteEntry, Model } from '@thrashplay/wishem-core'
 import { createHub, type ModelSubsystem } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
-import { createUpdate } from './update.js'
+import { UPDATE_ID, createUpdate } from './update.js'
+import type { UpdatePart } from './part.js'
 
 const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
@@ -102,5 +103,27 @@ describe('createUpdate: the byte index', () => {
     const { input, width } = setup([reader('start'), imageScript()], H1, { byteIndex: false })
     await input.submit({ type: 'update/start' })
     expect(width()).toBeUndefined()
+  })
+})
+
+describe('createUpdate: a store with a byte index', () => {
+  it('faults the handler and writes nothing when it writes a hash with no entry', async () => {
+    const store = createStore({ model: model(H1), byteIndex: 'bytes' })
+    const writer = imageScript({ start: () => ({ picture: H2 }) })
+    const hub = createHub({
+      subsystems: [
+        createTime(),
+        createByteIndex({ id: 'bytes', entries: { [H1]: RING } }),
+        ...createUpdate({ store, scripts: [writer], byteIndex: 'bytes' }),
+      ],
+    })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    const before = hub.read().store as Model
+    expect(await input.submit({ type: 'update/start' })).toMatchObject({ ok: true })
+    expect((hub.read()[UPDATE_ID] as UpdatePart).fault?.message).toBe(
+      `Entity ${E1} has the value "${H2}" for the field "picture" of "Image", and the byte index "bytes" has no bytes with that hash`,
+    )
+    expect(hub.read().store).toBe(before)
   })
 })
