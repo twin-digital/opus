@@ -134,8 +134,11 @@ const readPanel = (page) =>
       return { panel: false }
     }
     const entities = [...nav.querySelectorAll('li button')].map((button) => {
-      const name = button.querySelector('[data-entity-name]')?.textContent ?? ''
-      const shortId = button.querySelector('[data-entity-id]')?.textContent ?? ''
+      const name = button.querySelector('[data-entity-name]')?.textContent
+      const shortId = button.querySelector('[data-entity-id]')?.textContent
+      if (name == null || shortId == null) {
+        throw new Error('an item of the entity list has no data-entity-name or no data-entity-id')
+      }
       return { name, shortId, selected: button.getAttribute('aria-current') === 'true' }
     })
     const rows = []
