@@ -170,6 +170,29 @@ The input `remove-component` SHALL remove a component of an asset when the ID is
 - **WHEN** an `asset` field of an entity requires the component type `Image` and names the asset `ring`, and the store gets `remove-component` with the ID of the only `Image` component of `ring`
 - **THEN** the store refuses the input with a problem that names the entity, the field, and the label `Image`, and the part is the same object as before
 
+### Requirement: An input removes a field also from the components of the assets
+
+The input `remove-field` SHALL remove the value of the field from each component of that type of an asset, in the same step as the removal from the definition and from the components of the entities. Each entity and each asset with no component of that type SHALL be the same object as before.
+
+#### Scenario: The bytes field of Image
+
+- **WHEN** the `Image` component of an asset holds the hash `H1`, and the store gets `remove-field` for `Image` with the field `bytes`
+- **THEN** the definition of `Image` has no field `bytes`, the `Image` component of the asset has no value, and each entity is the same object as before
+
+#### Scenario: A rewind restores the hash
+
+- **WHEN** a hub with a store applies `remove-field` for the field `bytes` of `Image`, and then `hub/rewind` to the sequence number before that input
+- **THEN** the definition of `Image` has the field `bytes` again, and the `Image` component of the asset holds `H1` again
+
+### Requirement: An input removes no component type that a component of an asset has
+
+The store SHALL refuse `remove-component-type` when a component of an asset has that type. Each problem for a component of an asset SHALL have the form of the problem for a component of an entity.
+
+#### Scenario: A component type that an asset has
+
+- **WHEN** the store gets `remove-component-type` with the ID of `Image`, and only the asset `a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f` has an `Image` component, `c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a`
+- **THEN** the store refuses the input with the problem `The component type "Image" cannot be removed, because the component "c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a" has that type` at the path `payload`, `componentType`, and the part is the same object as before
+
 ### Requirement: The inputs of the assets are in the record
 
 Each input of `add-asset`, `remove-asset`, and `set-asset-enabled`, and each component input for a component of an asset, SHALL be in the record with its source. A replay of the record SHALL give the same part. A rewind SHALL restore the assets of the target.

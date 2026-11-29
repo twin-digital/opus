@@ -47,7 +47,7 @@ The rules for a write of the entities SHALL also apply to the assets: when the a
 
 #### Scenario: A change of a definition and an asset
 
-- **WHEN** an input changes a label of a component type, and then an input adds an asset
+- **WHEN** the `definitions` folder is read-only, an input changes a label of a component type, and then an input adds an asset
 - **THEN** the storage subsystem does not write `state.json`
 
 ## MODIFIED Requirements
