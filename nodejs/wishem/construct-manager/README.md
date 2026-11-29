@@ -152,6 +152,8 @@ When a product construct process ends and no stop was requested, the manager rep
 
 The construct manager gives each product construct the changes of the model `product` as inputs. It reports `running`, `stopped`, or `failed` for each construct with `constructs/report`. A `failed` construct stays `failed` until a client sends `constructs/stop` and then `constructs/start`.
 
+When the workbench hub has the part `product-bytes`, the manager gives each product construct its entries as `bytes` at the start. Before it sends the inputs of a change of the product, after the `hub/rewind` of a step back, and after an input that changes only `product-bytes`, it sends `bytes/add` for each entry that the part `bytes` of the construct does not hold. The source is `construct-manager`. In a step back, the `bytes/add` inputs come before the replayed store inputs, in the same turn. A rewind of the workbench removes no entry from a product construct.
+
 A `constructs/stop` and a `constructs/start` always give a new product construct: a new link address and a time that starts from 0. This is also true when the hub applies both inputs in one pass.
 
 The construct manager writes these log lines:
