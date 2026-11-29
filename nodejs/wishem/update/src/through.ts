@@ -16,12 +16,16 @@ import type { StoreWrite } from './part.js'
 export class ReferenceWriteError extends Error {
   override name = 'ReferenceWriteError' as const
   readonly prop: string
-  readonly reason: string
+  /** The kind of the reason. */
+  readonly reason: 'no-value' | 'no-target' | 'requirement'
+  /** The text of the reason. */
+  readonly detail: string
 
-  constructor(prop: string, reason: string) {
-    super(`The reference "${prop}" is not valid: ${reason}.`)
+  constructor(prop: string, reason: ReferenceWriteError['reason'], detail: string) {
+    super(`The reference "${prop}" is not valid: ${detail}.`)
     this.prop = prop
     this.reason = reason
+    this.detail = detail
   }
 }
 
@@ -87,12 +91,13 @@ export const throughWrites = (
     }
     const value = component.fields[field.id]
     if (typeof value !== 'string') {
-      throw new ReferenceWriteError(prop, 'the field has no value')
+      throw new ReferenceWriteError(prop, 'no-value', 'the field has no value')
     }
     const check = checkComponentReference(scope, field, value)
     if (!check.ok) {
       throw new ReferenceWriteError(
         prop,
+        check.reason,
         check.reason === 'no-target' ?
           `no component has the ID ${value}`
         : `the component ${check.target.component.id} of the type "${check.target.definition.label}" has no field ${describeRequirementItem(check.unmet)}`,
@@ -100,16 +105,17 @@ export const throughWrites = (
     }
     for (const [name, next] of Object.entries(names)) {
       const fieldId = check.props[name]
-      const key = `${check.target.component.id}\n${fieldId}`
+      const key = `${check.target.store}\n${check.target.component.id}\n${fieldId}`
       const current = pending.has(key) ? pending.get(key) : check.target.component.fields[fieldId]
       if (next === undefined ? current === undefined : isEqual(current, next)) {
         continue
       }
       const payload = { component: check.target.component.id, field: fieldId }
+      const own = check.target.store === scope[0]?.store ? {} : { store: check.target.store }
       writes.push(
         next === undefined ?
-          { type: 'clear-field', payload, script: script.name }
-        : { type: 'set-field', payload: { ...payload, value: next as FieldValue }, script: script.name },
+          { type: 'clear-field', payload, script: script.name, ...own }
+        : { type: 'set-field', payload: { ...payload, value: next as FieldValue }, script: script.name, ...own },
       )
       pending.set(key, next as FieldValue | undefined)
     }

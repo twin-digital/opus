@@ -55,9 +55,34 @@ export default {
 } satisfies Handlers
 ```
 
-The own props apply first, in the order of the keys, and then `through`, in the order of its keys. Each write has `script` and no key `store`, because the target is in the own store. A write through a reference sends no `changed` to its target.
+The own props apply first, in the order of the keys, and then `through`, in the order of its keys. Each write has `script`. A write to the own store has no key `store`. A write to a target in a different store has `store`, the ID of that store (see "The targets"). A write through a reference sends no `changed` to its target.
 
 A write through a reference that is not valid throws `ReferenceWriteError` (`The reference "target" is not valid: <reason>.`). It is a fault of the handler, and `fault.reference` holds the prop. A key that is not a `component` prop, a name that the requirement does not hold, and a value that is not an object fail the handler with a `TypeError`. These faults have no `reference`.
+
+## The targets
+
+`targets` of `UpdateOptions` lists the other store subsystems whose models a `component` field of the store can name. For each input, the scope of a reference is the model of the store, and then the model of each target in its order, read from the joined state. A target comes after the update subsystem in the order of the hub. With no `targets`, a reference into a different store is not valid. A product construct gives no `targets`.
+
+`runHandlers` keeps one model for each store of the scope. It applies each write to the model of its store with the `apply` of that store, so the rules of the store check each value, and a later handler reads the write.
+
+## The store of a write
+
+A write through a reference into a target holds `store`: the ID of the store of the target. A write with no `store` goes to the store of the update subsystem. `createWritesStore(store, options)` applies only the writes whose `store` is its own. The option `owner` is the ID of the store of the update subsystem (default `store.id`). The option `inputs` adds input types. The wrapped store of a target has both options:
+
+```ts
+const update = createUpdateSubsystem({ store, library, targets: [product] })
+const subsystems = [
+  update,
+  createWritesStore(store),
+  createWritesStore(product, { owner: 'store', inputs: update.inputs }),
+]
+```
+
+The wrapped store of the target declares the input types of the update subsystem, because an input of the store (for example `store/set-field`) can make a write into the target.
+
+## The mode refuse
+
+`invalidReference` of `UpdateOptions` is `'fault'` (default) or `'refuse'`. With `'refuse'`, a write through a reference that is not valid refuses the input with `InputRefusedError`. This applies to each input except `update/start`, also to `update/reload`, `update/send`, and `update/resume`. The problem has the path `["through", <component ID>, <prop>]` and the text `The script <name> cannot write through the reference "<prop>" of the component <ID>: <reason>.` The hub records nothing, and no part changes. For `update/start`, the error is a fault with `reference`, as in the default mode. A different error is a fault in both modes.
 
 ## The part update
 
@@ -143,11 +168,11 @@ The update subsystem refuses `update/send` with the reason `invalid` and no reco
 
 ## The two subsystems one by one
 
-`createUpdateSubsystem(options)` gives the update subsystem alone. `createWritesStore(store)` gives the wrapped store alone. It applies each input type of the update subsystem, then the `writes` of the part `update`, and it needs no script. `createUpdate(options)` gives `[createUpdateSubsystem(options), createWritesStore(options.store)]`. A process that runs the update subsystem in a different place than the store uses the two functions one by one.
+`createUpdateSubsystem(options)` gives the update subsystem alone. `createWritesStore(store, options)` gives the wrapped store alone. It applies each input type of the update subsystem, then the `writes` of the part `update` for its own store, and it needs no script. `createUpdate(options)` gives `[createUpdateSubsystem(options), createWritesStore(options.store)]`. A process that runs the update subsystem in a different place than the store uses the two functions one by one.
 
 ## The script of a write
 
-`scriptWrites(part)` gives one item for each item of `writes` of the part `update`, in order: `{ script, component, field, value }`. `value` is `undefined` for a `clear-field` write. It gives an empty list when the part has no write.
+`scriptWrites(part, store)` gives one item for each item of `writes` of the part `update`, in order: `{ script, component, field, value, store }`. `value` is `undefined` for a `clear-field` write. `store` is the `store` of the write, or the argument `store` (default `store`) for a write with no `store`. It gives an empty list when the part has no write.
 
 ## The refusal of an input
 

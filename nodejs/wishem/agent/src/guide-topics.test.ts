@@ -97,6 +97,23 @@ describe('script-api', () => {
   })
 })
 
+describe('script-api: a write through a reference', () => {
+  it('gives ref, through, the reserved name, the order, and the errors', () => {
+    const body = text('script-api')
+    expect(body).toContain("ref('target')")
+    expect(body).toContain('through')
+    expect(body).toMatch(/reserved name/)
+    expect(body).toMatch(/sends no `changed`/)
+    expect(body).toMatch(/product construct[^.]*fault/)
+    expect(body).toMatch(/workbench[^.]*refuses the input/)
+  })
+
+  it('has a ts example of a handler that reads ref and returns through', () => {
+    const blocks = blocksOf(text('script-api')).filter((block) => block.language === 'ts')
+    expect(blocks.some((block) => block.text.includes("ref('target')") && block.text.includes('through:'))).toBe(true)
+  })
+})
+
 describe('model-contract', () => {
   it('names each field type, accept, requires, and the assets', () => {
     const body = text('model-contract')

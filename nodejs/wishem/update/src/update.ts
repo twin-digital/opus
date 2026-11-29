@@ -41,6 +41,7 @@ import type { MissedEvents, ScriptFault, StoreWrite, UpdatePart } from './part.j
 
 export { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_SEND, UPDATE_START } from './names.js'
 export { createWritesStore } from './write-store.js'
+export type { WritesStoreOptions } from './write-store.js'
 export { ReferenceWriteError } from './through.js'
 
 export interface UpdateOptions {
@@ -51,6 +52,10 @@ export interface UpdateOptions {
   library?: ScriptLibrary
   /** The ID of a byte index that is earlier in the order of the hub. Default: none. Gives `context.bytes` its entries. */
   byteIndex?: string
+  /** The other stores whose models a `component` field of the store can name, in the order of the scope. Default: none. */
+  targets?: readonly ModelSubsystem<Model>[]
+  /** What an error of a write through a reference does: a fault (default), or a refusal of the input. */
+  invalidReference?: 'fault' | 'refuse'
 }
 
 /** The payload of `update/reload`. */
@@ -135,7 +140,8 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
   const types = updateInputTypes(store.inputs)
   const storeTypes = new Set(store.inputs)
 
-  const writeInput = (input: RecordedInput, write: StoreWrite): RecordedInput => makeWriteInput(store, input, write)
+  const targets = options.targets ?? []
+  const stores = new Map<string, ModelSubsystem<Model>>([[store.id, store], ...targets.map((t) => [t.id, t] as const)])
 
   /** Runs the handlers of the events of one input. Gives the model and the writes, or the first fault. */
   const runHandlers = (
@@ -151,6 +157,17 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     const writes: StoreWrite[] = []
     const byteEntries =
       options.byteIndex === undefined ? undefined : (context.read()[options.byteIndex] as ByteIndexPart)
+    const others = new Map<string, Model>()
+    for (const target of targets) {
+      const part = context.read()[target.id] as Model | undefined
+      if (part !== undefined) {
+        others.set(target.id, part)
+      }
+    }
+    const scopeOf = (): ReferenceScope => [
+      { store: store.id, model },
+      ...[...others].map(([id, other]) => ({ store: id, model: other })),
+    ]
     let lookups: Lookups | undefined
     for (const event of events) {
       const script = scripts.get(event.componentType)
@@ -159,7 +176,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         continue
       }
       lookups ??= createLookups(model, propMapOf, byteEntries)
-      const scope: ReferenceScope = [{ store: store.id, model }]
+      const scope = scopeOf()
       const current = componentOf(model, event.component)
       if (current === undefined) {
         continue
@@ -189,7 +206,18 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           throw new TypeError('The handler gives no object.')
         }
         const apply = (write: StoreWrite) => {
-          model = store.apply(model, writeInput(input, write), context)
+          const id = write.store ?? store.id
+          const owner = stores.get(id) as ModelSubsystem<Model>
+          const written = owner.apply(
+            id === store.id ? model : (others.get(id) as Model),
+            makeWriteInput(owner, input, write),
+            context,
+          )
+          if (id === store.id) {
+            model = written
+          } else {
+            others.set(id, written)
+          }
           writes.push(write)
           lookups = undefined
         }
@@ -216,11 +244,23 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         }
         if ('through' in result) {
           const after = componentOf(model, event.component) ?? current
-          for (const write of throughWrites([{ store: store.id, model }], script, definition, after, result.through)) {
+          for (const write of throughWrites(scopeOf(), script, definition, after, result.through)) {
             apply(write)
           }
         }
       } catch (error) {
+        if (
+          error instanceof ReferenceWriteError &&
+          options.invalidReference === 'refuse' &&
+          input.type !== UPDATE_START
+        ) {
+          throw new InputRefusedError([
+            {
+              message: `The script ${script.name} cannot write through the reference "${error.prop}" of the component ${event.component}: ${error.detail}.`,
+              path: ['through', event.component, error.prop],
+            },
+          ])
+        }
         return {
           model: start,
           writes: [],

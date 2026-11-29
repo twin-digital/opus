@@ -21,6 +21,8 @@ export type StoreWrite = (
 ) & {
   /** The name of the script of the handler that made the write. */
   readonly script: string
+  /** The ID of the store of a write through a reference into a different store. No value: the store of the update subsystem. */
+  readonly store?: string
 }
 
 /** The state of a held fault. */

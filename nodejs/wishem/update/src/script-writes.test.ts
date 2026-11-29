@@ -22,7 +22,7 @@ describe('scriptWrites', () => {
     const result = scriptWrites(
       part([{ type: 'set-field', payload: { component: C1, field: RENAMES, value: 1 }, script: 'AppBar' }]),
     )
-    expect(result).toEqual([{ script: 'AppBar', component: C1, field: RENAMES, value: 1 }])
+    expect(result).toEqual([{ script: 'AppBar', component: C1, field: RENAMES, value: 1, store: 'store' }])
   })
 
   it('gives the value undefined for a clear-field write', () => {
@@ -42,6 +42,26 @@ describe('scriptWrites', () => {
       ]),
     )
     expect(result.map((item) => item.script)).toEqual(['A', 'B'])
+  })
+
+  it('gives the store of a write into the product', () => {
+    const result = scriptWrites(
+      part([
+        {
+          type: 'set-field',
+          payload: { component: C1, field: RENAMES, value: 1 },
+          script: 'Generator',
+          store: 'product',
+        },
+      ]),
+    )
+    expect(result).toEqual([{ script: 'Generator', component: C1, field: RENAMES, value: 1, store: 'product' }])
+  })
+
+  it('gives the argument store for a write with no store, and store by default', () => {
+    const writes = part([{ type: 'set-field', payload: { component: C1, field: RENAMES, value: 1 }, script: 'A' }])
+    expect(scriptWrites(writes)[0]?.store).toBe('store')
+    expect(scriptWrites(writes, 'workbench')[0]?.store).toBe('workbench')
   })
 
   it('gives an empty list for a part with no write', () => {
