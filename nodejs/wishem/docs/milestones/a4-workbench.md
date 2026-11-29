@@ -374,7 +374,6 @@ Result:
 
 The writer did each step and found no step that fails to give its result. The writer created no issue of the type `Bug`.
 
-
 ## What the milestone did not build
 
 - The panel cannot add or remove an entity, change a definition, or add a component. A person edits the files for these changes (sections 2 and 8).

@@ -1,4 +1,5 @@
 # SDD ledger — plan: openspec/changes/843-scripts-product-construct/tasks.md
+
 Spec: openspec/changes/843-scripts-product-construct/ (design.md, specs/).
 Plan history: see openspec/changes/843-scripts-product-construct/ledger.md (planner c58aa75b; plan review; revisions 4cdc209a, 6427d405; text fix 2f69b37d; plan ledger 598fbe26). Draft PR #884.
 Reconcile with main after #841 (opus): merge a449f5da, plan 5ef717ed. Tasks 3, 5, 6, 7, 9, 10, 11, 13 changed.
