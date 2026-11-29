@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { cleanup, start, waitFor, within } from './support.ts'
 
-// Measured: 0.2 s.
+// Measured: 0.2 s for a signal, 1.1 s for a kill of the runner (the reaper checks each second).
 const CHILD_MS = 15_000
 
 after(cleanup)
