@@ -390,12 +390,13 @@ export const FieldRow = ({
       </div>
     )
   } else if (field.type === 'component') {
+    // The state of the reference describes the stored value, not a draft that waits to be saved.
     const known =
-      typeof draft === 'string' ? draft
+      saving && typeof draft === 'string' ? draft
       : typeof value === 'string' ? value
       : ''
     const listed = groups.some(({ options: items }) => items.some((option) => option.id === known))
-    const invalid = reference?.problem !== undefined
+    const invalid = reference?.problem !== undefined && known === value
     const selected = known !== '' && (listed || reference !== undefined) ? known : ''
     control = (
       <select
@@ -515,7 +516,7 @@ export const FieldRow = ({
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
-        {reference?.problem !== undefined && (
+        {reference?.problem !== undefined && (!saving || typeof draft !== 'string') && (
           <p id={`${id}-problem`} className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'>
             {reference.problem}
           </p>

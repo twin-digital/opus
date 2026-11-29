@@ -32,13 +32,13 @@ const cardOptions: ReferenceOption[] = [
 ]
 const cards = ['e_2a3b4c5d', 'e_3b4c5d6e']
 const SPRITE_ID = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
-const CAPTION_ID = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+const COLOR_COMPONENT_ID = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
 const MISSING_ID = 'c_00000000-0000-4000-8000-000000000000'
 const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
-const CAPTION_TEXT = 'Caption · c_1a2b3c4d in Counter, Color · e_99969ed3'
+const COLOR_COMPONENT_TEXT = 'Color · c_1a2b3c4d in Counter, Color · e_99969ed3'
 const componentField: FieldDefinition = { id: 'f_target', label: 'target', type: 'component' }
 const componentGroups: ComponentOptionGroup[] = [
-  { label: 'Workbench', options: [{ id: CAPTION_ID, text: CAPTION_TEXT }] },
+  { label: 'Workbench', options: [{ id: COLOR_COMPONENT_ID, text: COLOR_COMPONENT_TEXT }] },
   { label: 'Product', options: [{ id: SPRITE_ID, text: SPRITE_TEXT }] },
 ]
 const validReference = { text: SPRITE_TEXT }
@@ -259,12 +259,12 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Field row, component, requirement not met'>
       <FieldRow
         field={componentField}
-        value={CAPTION_ID}
+        value={COLOR_COMPONENT_ID}
         groups={[componentGroups[1]]}
         reference={{
-          text: CAPTION_TEXT,
+          text: COLOR_COMPONENT_TEXT,
           problem:
-            'The reference is not valid: Caption · c_1a2b3c4d has no field "image" of the type "bytes" that accepts "image/*". Select a different component.',
+            'The reference is not valid: Color · c_1a2b3c4d has no field "image" of the type "bytes" that accepts "image/*". Select a different component.',
         }}
         onChange={keep}
         onClear={keep}
@@ -273,9 +273,9 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Field row, component, saving'>
       <FieldRow
         field={componentField}
-        value={CAPTION_ID}
+        value={COLOR_COMPONENT_ID}
         groups={componentGroups}
-        reference={{ text: CAPTION_TEXT }}
+        reference={{ text: COLOR_COMPONENT_TEXT }}
         onChange={keep}
         onClear={keep}
         initial={{ state: 'saving', draft: SPRITE_ID }}
@@ -284,9 +284,9 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Field row, component, not saved'>
       <FieldRow
         field={componentField}
-        value={CAPTION_ID}
+        value={COLOR_COMPONENT_ID}
         groups={componentGroups}
-        reference={{ text: CAPTION_TEXT }}
+        reference={{ text: COLOR_COMPONENT_TEXT }}
         onChange={keep}
         onClear={keep}
         initial={{ state: 'not-saved', reason: 'The workbench does not run. Start it, and try again.' }}

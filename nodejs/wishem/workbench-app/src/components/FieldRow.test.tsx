@@ -1081,6 +1081,42 @@ describe('FieldRow', () => {
       expect(reasonLine()?.compareDocumentPosition(alert() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
 
+    it('shows the chosen valid option as valid while a repair waits', () => {
+      const pending = defer()
+      draw({
+        field: component,
+        value: OTHER,
+        groups,
+        reference: { text: OTHER_TEXT, problem: REASON },
+        onChange: () => pending.promise,
+      })
+      choose(SPRITE)
+      expect(selectedText()).toBe(SPRITE_TEXT)
+      const options = Array.from(container.querySelectorAll('option'))
+      expect(options.map((option) => option.textContent)).toEqual([OTHER_TEXT, SPRITE_TEXT])
+      expect(select()?.selectedOptions[0]?.disabled).toBe(false)
+      expect(select()?.getAttribute('aria-invalid')).toBeNull()
+      expect(select()?.getAttribute('aria-describedby')).toBeNull()
+      expect(container.textContent).not.toContain(REASON)
+    })
+
+    it('shows the state of the stored value again after a rejected repair', async () => {
+      draw({
+        field: component,
+        value: OTHER,
+        groups,
+        reference: { text: OTHER_TEXT, problem: REASON },
+        onChange: () => Promise.resolve(rejected('The workbench does not run.')),
+      })
+      choose(SPRITE)
+      await flush()
+      expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
+      expect(selectedText()).toBe(`${OTHER_TEXT} (not valid)`)
+      expect(select()?.selectedOptions[0]?.disabled).toBe(true)
+      expect(select()?.getAttribute('aria-invalid')).toBe('true')
+      expect(reasonLine()?.textContent).toBe(REASON)
+    })
+
     it('commits one value for a selection, also from the error state', async () => {
       const onChange = vi.fn(accept)
       draw({ field: component, value: OTHER, groups, reference: { text: OTHER_TEXT, problem: REASON }, onChange })
