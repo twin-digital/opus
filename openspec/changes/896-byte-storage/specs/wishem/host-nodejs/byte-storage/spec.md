@@ -70,22 +70,31 @@ The storage subsystem SHALL keep the file `asset-files.json` at the root of its 
 
 ### Requirement: At the start, state.json is the truth
 
-At the start, the storage subsystem SHALL read the file of each entry of the map. When the hash of the file equals the value in `state.json`, the file SHALL be the file of the value. When the file does not exist, the start SHALL give a problem that names the path, the asset, the component, and the field. The start SHALL write to the hidden store the bytes of each such file that it does not have.
+At the start, the storage subsystem SHALL read the file of each entry of the map. When the hash of the file equals the value in `state.json`, the file SHALL be the file of the value. The start SHALL write to the hidden store the bytes of each such file that it does not have.
 
 #### Scenario: A clone with the map and no hidden store
 
 - **WHEN** a person copies a project folder with `asset-files.json` and with no `.wishem/` folder, its `state.json` names `H1`, and `assets/ring.png` holds bytes with the hash `H1`, and the construct starts for the copy
 - **THEN** the construct starts with no problem and no line about a changed file, the part `product` equals the model of `state.json`, `assets/ring.png` is the file of the value, and `.wishem/blobs/H1` holds those bytes
 
-#### Scenario: A missing asset file
-
-- **WHEN** the map ties `assets/ring.png` to a value, and the file does not exist
-- **THEN** the command does not start, and the terminal shows a problem line that names `assets/ring.png`, the asset, the component, and the field
-
 #### Scenario: Two values with the same hash
 
 - **WHEN** `state.json` names `H1` in two assets, and `assets/` holds one file with the bytes of `H1`
 - **THEN** the construct starts, and no second file is written for `H1`
+
+### Requirement: A missing asset file is written again from the hidden store
+
+When the file of a map entry does not exist at the start, and `.wishem/blobs/` holds correct bytes of the hash of the value, the start SHALL print one line that names the file, and the storage subsystem SHALL write the file again at the path of the entry. When no file holds the bytes of the hash, the start SHALL give a problem that names the path, the asset, the component, the field, and the hash.
+
+#### Scenario: A missing asset file with bytes in the hidden store
+
+- **WHEN** the map ties `assets/ring.png` to a value with the hash `H1`, the file does not exist, and `.wishem/blobs/H1` holds the bytes of `H1`
+- **THEN** the construct starts, the terminal shows the line `wishem: <path>/assets/ring.png does not exist, so it is written again from the hidden store`, and `assets/ring.png` holds the bytes of `H1` after the first write job
+
+#### Scenario: A missing asset file with no bytes
+
+- **WHEN** the map ties `assets/ring.png` to a value with the hash `H1`, the file does not exist, and neither `.wishem/blobs/` nor a file of `assets/` holds the bytes of `H1`
+- **THEN** the command does not start, and the terminal shows a problem line that names `assets/ring.png`, the asset, the component, the field, and `H1`
 
 ### Requirement: A file that changed while no construct ran is a new version
 
@@ -240,7 +249,7 @@ When a different hash has the name, the storage subsystem SHALL add `-2`, `-3`, 
 
 ### Requirement: A change of a value writes its asset file
 
-When the hub applies an input after which a `bytes` value of an asset differs from the bytes that were last read from or written to its asset file, and the store has the definitions of the disk, the storage subsystem SHALL write the asset file from the hidden store, in one step. A rewind SHALL be such an input. In one session, a rewind that restores a removed value SHALL give its file the same name again.
+When the hub applies an input after which a `bytes` value of an asset differs from the bytes that were last read from or written to its asset file, the storage subsystem SHALL write the asset file from the hidden store, in one step, in the write job of that input. A rewind SHALL be such an input. In one session, a rewind that restores a removed value SHALL give its file the same name again.
 
 #### Scenario: An undo of a new version
 
@@ -252,19 +261,28 @@ When the hub applies an input after which a `bytes` value of an asset differs fr
 - **WHEN** an input removes the asset of `assets/iron-ring.png`, and then an input subsystem sends `hub/rewind` with the sequence number before that input
 - **THEN** `assets/iron-ring.png` holds the bytes of the asset again
 
-#### Scenario: Definitions that differ
+### Requirement: A failed write of a definition file holds the asset files
 
-- **WHEN** an input changes a label of a component type in the store, and then an input sets a new hash on an asset
-- **THEN** no asset file changes
+When a write of a definition file of a job fails, so that the job does not write `state.json` (`wishem/host-nodejs/model-folder`), the job SHALL write and remove no asset file.
+
+#### Scenario: A failed write of a definition file
+
+- **WHEN** the `definitions` folder is read-only, an input changes a label of a component type in the store, and then an input sets a new hash on an asset
+- **THEN** no asset file changes, and `state.json` does not change
 
 ### Requirement: The write order of the asset files
 
-The storage subsystem SHALL write the asset files, then `asset-files.json`, then `state.json`, and SHALL remove each asset file whose hash no value holds last.
+In a write job, the storage subsystem SHALL write the asset files after the added definitions and the changed definitions that remove no field, then `asset-files.json`, and then `state.json`. It SHALL remove each asset file whose hash no value holds last, after the changed definitions that remove a field and the removals of definition files. Between two writes of a job, a read or a scan SHALL send no input. This order extends the order of `wishem/host-nodejs/model-folder`.
 
 #### Scenario: A removed asset
 
 - **WHEN** an input removes an asset that no field names, and no other value holds its hash
 - **THEN** its asset file does not exist after the write, and `.wishem/blobs/` still holds its bytes
+
+#### Scenario: A change of a definition and an asset file
+
+- **WHEN** the storage subsystem has a byte index, an input subsystem sends `bytes/add` for `H2`, and then `store/replace-model` that adds the component type `Flicker` with an entity and changes the hash of an asset from `H1` to `H2`
+- **THEN** the file of `Flicker` is written first, then the asset file, then `asset-files.json` when it changes, and then `state.json`, and each folder between two writes gives a correct model
 
 ### Requirement: The storage subsystem watches the asset files
 
