@@ -113,7 +113,7 @@ The installed `wishem` command has no generator for the map. Write the map by ha
 
 ## What a script can reach
 
-A script runs in a Node.js process with the permission model. A script reads the files of its own folder and the code of Wishem. In the checkout of Wishem, it also reads the packages that the links of pnpm reach, for example `sample-product` with its `model/state.json`. It keeps an open channel to the workbench, and it can send a message on it. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the run bar shows it. The network is not limited. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
+A script runs in a Node.js process with the permission model. A script reads the files of its own folder and the code of Wishem. In the checkout of Wishem, it also reads the packages that the links of pnpm reach, for example `sample-product` with its `model/state.json`. It keeps an open channel to the workbench, and it can send a message on it. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the run bar shows it. A script that Wishem loads again after you change a file has the same reach: the same process, the same flags, the same environment, and no flag that the reload adds. The network is not limited. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
 
 ## Build your product
 

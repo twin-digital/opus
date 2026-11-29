@@ -196,6 +196,7 @@ The list is not the full reach:
 
 - In the checkout, Node.js follows the links of pnpm in a granted `node_modules` folder. A script reads other package folders through them: `sample-product` with `model/state.json`, `eslint`, `vitest`, and the other packages that `construct-manager` links.
 - In the installed workbench, a script reads the whole enclosing `node_modules` folder.
+- A reloaded script has the same reach as a script of the start. The reload runs in the same process, with the same flags and the same environment, and it adds no flag. The network is the same as for a script of the start (question #885). `script-permissions.reload.test.ts` and `script-permissions.reload-flags.test.ts` test this with real processes.
 - The IPC channel to the parent process stays open for the script. A script can send a message on it, also a message that looks like a message of the protocol.
 - The network is not limited on Node.js 24.
 

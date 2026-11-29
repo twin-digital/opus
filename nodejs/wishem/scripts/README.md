@@ -91,6 +91,7 @@ A process that loads the scripts of a product runs with the Node.js permission m
 - The list of read paths is not the full reach. Node.js follows symbolic links.
   - In the checkout, the links of pnpm in a granted `node_modules` folder reach other package folders. A script reads `sample-product` with `model/state.json`, `eslint`, `vitest`, and the other linked packages.
   - In the installed workbench, a script reads the whole enclosing `node_modules` folder. It holds only the code of the workbench.
+- A reloaded script has the same reach as a script of the start. The reload runs in the same process, with the same flags and the same environment, and it adds no flag. A handler of `reload` and the top level of a changed code file cannot read outside the read paths, cannot write a file, cannot start a process or a worker thread, and sees no secret of the parent environment. The network is the same as for a script of the start (question #885).
 - The IPC channel to the parent process stays open. A script can send a message on it, also a message that looks like a message of the protocol.
 - The permission model is not a boundary against code that is written to attack. A script can use an open file descriptor or follow a symbolic link out of a read path.
 
