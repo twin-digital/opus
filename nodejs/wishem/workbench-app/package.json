@@ -53,7 +53,6 @@
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",
     "@twin-digital/tsconfig": "workspace:*",
-    "@twin-digital/vite-config": "workspace:*",
     "@twin-digital/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "^19.2.6",
@@ -68,7 +67,6 @@
     "prettier-package-json": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
-    "vite": "catalog:",
     "vitest": "catalog:"
   },
   "engines": {
