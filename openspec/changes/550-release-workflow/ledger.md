@@ -21,3 +21,6 @@ Task 2: review (sonnet) Spec ok, Approved, 0 C / 0 I / 2 M (to the final review)
 Task 3: dispatched (implementer: sonnet), base 32457c76
 Task 3: implementer DONE_WITH_CONCERNS, commits c1823a81, 165eef1b (finish-check ok; guide test 3/3 in 5.5 s). Concerns: extra docs-check changeset; subtests to avoid ECONNREFUSED (cause unknown); realpathSync for the permission model; diagram card 92 px, long lane; 97 crossings = main; no lint/typecheck. Review dispatched (sonnet).
 Task 3: review (sonnet) Spec ok, Approved, 0 C / 0 I / 4 M (to the final review: lane 6 px from its neighbour; arrowhead spacing; npm cache on a cold runner; no comment on the parent test form). ECONNREFUSED cause found: the root after() of node:test runs after the first awaited test. Task 3: complete (commits c1823a81, 165eef1b).
+Task 4: dispatched (implementer: sonnet), base 364b3b89
+Task 4: implementer DONE, commit 00604ef6 (finish-check ok). Concerns: a6-distribution.md sections 5 and 9 keep the old tags; install URL 404 until the first CI release; filter checked with a dry run; Tasks count 23 -> 26. Review dispatched (sonnet).
+Task 4: review (sonnet) Spec ok, Approved, 0 C / 0 I / 3 M (a6-distribution.md keeps the old tags as the record of A6). Task 4: complete (commit 00604ef6). All tasks complete. Final review (opus) next.
