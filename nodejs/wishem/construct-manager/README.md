@@ -225,13 +225,15 @@ A new process loads the current product scripts. A running process loads them ag
 
 ## The script host
 
-`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, and `onDown`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
 
 The parts:
 
-- The script process (`dist/script-host/process.js`) is a child process of the process that calls `startScriptHost`. It loads the folder, runs the update subsystem of `update` with the parts `store` and `time` of the request, watches the folder (`watchProductScripts`), and answers one request for each call.
+- The script process (`dist/script-host/process.js`) is a child process of the process that calls `startScriptHost`. It loads the folder, runs the update subsystem of `update` with the parts of the request, watches the folder (`watchProductScripts`), and answers one request for each call.
 - The script bridge (`dist/script-host/worker.js`) is a worker thread that forks the script process, starts a reaper for it, and relays each request and its answer over the IPC channel.
-- The update proxy is the model subsystem `update` that the hub runs. For each input it sends one synchronous call through the bridge: the thread blocks with `Atomics.wait` until the answer arrives or `callTimeoutMs` (default 5000) ends. The link, the page server, and the construct manager of the process wait for the call. The request holds the part `update`, the recorded input, and the parts `store` and `time` of the joined state, and no other part.
+- The update proxy is the model subsystem `update` that the hub runs. For each input it sends one synchronous call through the bridge: the thread blocks with `Atomics.wait` until the answer arrives or `callTimeoutMs` (default 5000) ends. The link, the page server, and the construct manager of the process wait for the call. The request holds the part `update`, the recorded input, and the parts `store`, `bytes`, `product`, `product-bytes`, and `time` of the joined state when they exist, and no other part. The part `bytes` needs the option `byteIndex`. The parts `product` and `product-bytes` need the option `targets`.
+
+The option `targets` lists the IDs of the other stores that a script can name (`['product']` when a workbench has a product). The script process makes a store for each ID with the byte index `<ID>-bytes`, and runs the update subsystem in the mode `refuse` (`invalidReference: 'refuse'`).
 
 The lines that the scripts write and the lines of the watch go to `onLine` (default: `console.log`).
 
@@ -254,6 +256,19 @@ Use it as the option `onStart` of `startConstruct`, with `wrapStore: (store) => 
 - A rewind sends `update/reload` for the last load, because the port of the workbench has no library.
 - Each line has the prefix `wishem: `. The lines are the fault of a script (one line for each fault), the write of a handler (`the script <name> set <label> of <component ID> (input <seq>, <type>)`, and `cleared` in place of `set` for a cleared field; no line after `hub/rewind`), the lines of the watch, and the failure of the host (`the workbench scripts stopped: <message>. Restart the workbench to run scripts again.`).
 - When the host goes down, the port closes, so no input and no fault line follows the failure.
+
+### The writes into the product
+
+A handler of a workbench script can write through a reference into the product (`{ through: { target: { image: hash } } }`). The write has `store: 'product'`. It changes the part `product` in the input of its event, and the wrapped store of the product (`createWritesStore(product, { owner: 'store', inputs: host.update.inputs })`) applies it. A write of a hash that `product-bytes` does not hold is a fault of the handler. The call carries the whole model of the product, so a script reads the product model only through `ref`. The lookups of the context read the model of the store.
+
+A write through a reference that is not valid refuses the input with `InputRefusedError`. The problem has the path `["through", <component ID of the script>, <prop>]`. The proxy calls each `onRefused` listener with the input and the problems before it throws. An error in `update/start` is a fault with `reference` and not a refusal.
+
+The terminal lines:
+
+- `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)` for a write into the product (`cleared` for a cleared field). `<label>` is the label of the field in the part `product`.
+- `wishem: <problem> The input <type> is refused.` for each problem whose path starts with `through`, also for `update/reload` and `store/replace-model`.
+
+A forged answer of a script process can also write into the product. The permission model does not stop it.
 
 ### The limits
 

@@ -1,9 +1,15 @@
 import { rm } from 'node:fs/promises'
 import { connect } from 'node:net'
-import { storeInputs } from '@thrashplay/wishem-core'
-import { hubInputs } from '@thrashplay/wishem-hub'
-import type { Port } from '@thrashplay/wishem-hub'
+import { createStore, storeInputs } from '@thrashplay/wishem-core'
+import type { Model } from '@thrashplay/wishem-core'
+import { InputRefusedError, createHub, hubInputs } from '@thrashplay/wishem-hub'
+import type { InputProblem, ModelSubsystem, Port, RecordedInput } from '@thrashplay/wishem-hub'
+import type { LoadedScript, ScriptSet } from '@thrashplay/wishem-scripts'
+import { createScriptLibrary, createUpdateSubsystem, createWritesStore } from '@thrashplay/wishem-update'
+import type { UpdatePart } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
+import { attachScriptHost } from './attach.js'
+import type { ScriptHost } from './host.js'
 import { C1, TITLE, freePort, makeModel, makeScripts, startWorkbench } from './attach-test-support.js'
 import type { Workbench, WorkbenchOptions } from './attach-test-support.js'
 import { untilNone } from './host-test-support.js'
@@ -180,4 +186,181 @@ export default {
     },
     TEST_LIMIT_MS,
   )
+})
+
+const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+const GENERATOR = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+const TARGET = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
+const PROMPT = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+const IMAGE = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+const C_GENERATOR = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
+const C_SPRITE = 'c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b'
+
+const workbenchModel: Model = {
+  assets: [],
+  definitions: [
+    {
+      id: GENERATOR,
+      label: 'Generator',
+      fields: [
+        {
+          id: TARGET,
+          label: 'target',
+          type: 'component',
+          requires: [{ name: 'image', type: 'bytes', accept: 'image/*' }],
+        },
+        { id: PROMPT, label: 'prompt', type: 'string' },
+      ],
+    },
+  ],
+  entities: [
+    {
+      id: 'e_11111111-1111-4111-8111-111111111111',
+      enabled: true,
+      components: [{ id: C_GENERATOR, type: GENERATOR, enabled: true, fields: { [TARGET]: C_SPRITE } }],
+    },
+  ],
+}
+
+const productModel: Model = {
+  assets: [],
+  definitions: [
+    { id: SPRITE, label: 'Sprite', fields: [{ id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }] },
+  ],
+  entities: [
+    {
+      id: 'e_7f8a9b0c-1d2e-4f3a-9b4c-5d6e7f8a9b0c',
+      enabled: true,
+      components: [{ id: C_SPRITE, type: SPRITE, enabled: true, fields: {} }],
+    },
+  ],
+}
+
+const generator: LoadedScript = {
+  name: 'Generator',
+  componentType: GENERATOR,
+  props: { target: TARGET, prompt: PROMPT },
+  handlers: {
+    changed: ({ prompt }) => ({ through: { target: { image: prompt === 'a' ? H1 : undefined } } }),
+  },
+}
+
+const scriptSet: ScriptSet = { scripts: [generator], digests: { Generator: 'v1:Generator' }, digest: 'v1' }
+
+type Refusal = (input: RecordedInput, problems: readonly InputProblem[]) => void
+
+describe('attachScriptHost with the product', () => {
+  /** A hub of the workbench with the store `product`, and a host that only has the listeners. */
+  const open = async () => {
+    const store = createStore({ model: workbenchModel })
+    const product = createStore({ id: 'product', model: productModel })
+    const refusals = new Set<Refusal>()
+    const real = createUpdateSubsystem({
+      store,
+      library: createScriptLibrary(scriptSet),
+      targets: [product],
+      invalidReference: 'refuse',
+    })
+    const update: ModelSubsystem<UpdatePart> = {
+      ...real,
+      apply: (part, input, context) => {
+        try {
+          return real.apply(part, input, context)
+        } catch (error) {
+          if (error instanceof InputRefusedError) {
+            for (const listener of refusals) {
+              listener(input, error.problems)
+            }
+          }
+          throw error
+        }
+      },
+    }
+    const hub = createHub({
+      subsystems: [
+        update,
+        createWritesStore(store),
+        createWritesStore(product, { owner: 'store', inputs: update.inputs }),
+      ],
+      checkpointInterval: 1000,
+    })
+    const client = hub.attach({ id: 'client', kind: 'input' })
+    hub.start()
+    const host = {
+      onScan: () => () => undefined,
+      onWatchLine: () => () => undefined,
+      onDown: () => () => undefined,
+      onRefused: (listener: Refusal) => {
+        refusals.add(listener)
+        return () => refusals.delete(listener)
+      },
+    } as unknown as ScriptHost
+    const lines: string[] = []
+    const attached = await attachScriptHost(hub, host, { onLine: (line) => lines.push(line) })
+    return {
+      hub,
+      client,
+      lines,
+      attached,
+      refuse: (input: RecordedInput, problems: InputProblem[]) => {
+        for (const listener of refusals) {
+          listener(input, problems)
+        }
+      },
+    }
+  }
+
+  const setPrompt = (value: string) => storeInputs().setField({ component: C_GENERATOR, field: PROMPT, value })
+
+  it('prints the label of the field of the target from the part product', async () => {
+    const { hub, client, lines, attached } = await open()
+    await client.submit(setPrompt('a'))
+    const seq = hub.seq
+    await client.submit(setPrompt('b'))
+    const clearSeq = hub.seq
+    attached.close()
+    expect(lines.filter((line) => line.includes('in the product'))).toEqual([
+      `wishem: the script Generator set image of ${C_SPRITE} in the product (input ${String(seq)}, store/set-field)`,
+      `wishem: the script Generator cleared image of ${C_SPRITE} in the product (input ${String(clearSeq)}, store/set-field)`,
+    ])
+  })
+
+  it('prints the refusal line of a write through a reference that is not valid', async () => {
+    const { client, lines, attached } = await open()
+    await client.submit({
+      type: 'product/remove-component',
+      payload: { component: C_SPRITE },
+    })
+    const result = await client.submit(setPrompt('c'))
+    attached.close()
+    expect(result).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(lines.filter((line) => line.includes('is refused'))).toEqual([
+      `wishem: The script Generator cannot write through the reference "target" of the component ${C_GENERATOR}: no component has the ID ${C_SPRITE}. The input store/set-field is refused.`,
+    ])
+  })
+
+  it('prints a refusal line with the type of update/reload and of store/replace-model, and none for another problem', async () => {
+    const { lines, attached, refuse } = await open()
+    const problem = { message: 'The script Generator cannot write.', path: ['through', C_GENERATOR, 'target'] }
+    refuse({ seq: 0, source: 'scripts', type: 'update/reload', payload: null }, [problem])
+    refuse({ seq: 0, source: 'files', type: 'store/replace-model', payload: null }, [problem])
+    refuse({ seq: 0, source: 'page', type: 'store/set-field', payload: null }, [
+      { message: 'The value is not a string.', path: ['payload', 'value'] },
+    ])
+    attached.close()
+    expect(lines.filter((line) => line.includes('is refused'))).toEqual([
+      'wishem: The script Generator cannot write. The input update/reload is refused.',
+      'wishem: The script Generator cannot write. The input store/replace-model is refused.',
+    ])
+  })
+
+  it('prints no refusal line after the attachment closes', async () => {
+    const { lines, attached, refuse } = await open()
+    attached.close()
+    refuse({ seq: 0, source: 'scripts', type: 'update/reload', payload: null }, [
+      { message: 'No.', path: ['through', C_GENERATOR, 'target'] },
+    ])
+    expect(lines.filter((line) => line.includes('is refused'))).toEqual([])
+  })
 })

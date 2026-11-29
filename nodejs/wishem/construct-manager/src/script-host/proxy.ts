@@ -1,5 +1,5 @@
 import { InputRefusedError } from '@thrashplay/wishem-hub'
-import type { ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
+import type { InputProblem, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import { UPDATE_ID, UPDATE_RESUME, UPDATE_SEND } from '@thrashplay/wishem-update'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import type { ByteIndexPart } from '@thrashplay/wishem-core'
@@ -18,12 +18,16 @@ export interface UpdateProxyOptions {
   inputs: readonly string[]
   /** The ID of the byte index. With it, the request holds its part. */
   byteIndex?: string
+  /** The IDs of the other stores. With them, the request holds the part of each store and its byte index `<ID>-bytes`. */
+  targets?: readonly string[]
   /** One synchronous call to the script process. */
   call: (request: ApplyRequest, limitMs: number) => CallResult<HostReply>
   /** The limit of one call. */
   callTimeoutMs: number
   /** Called one time, with the message of the failure, when the script process does not answer or ends. */
   onDown?: (message: string) => void
+  /** Called for each answer `refused`, before the proxy throws `InputRefusedError`. */
+  onRefused?: (input: RecordedInput, problems: readonly InputProblem[]) => void
 }
 
 export interface UpdateProxy {
@@ -80,6 +84,11 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
     ...(options.byteIndex !== undefined && options.byteIndex in joined ?
       { bytes: joined[options.byteIndex] as ByteIndexPart }
     : {}),
+    ...Object.fromEntries(
+      (options.targets ?? []).flatMap((id) =>
+        [id, `${id}-bytes`].filter((part) => part in joined).map((part) => [part, joined[part]] as const),
+      ),
+    ),
   })
 
   const goDown = (message: string): string => {
@@ -125,6 +134,7 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
         case 'same':
           return keep(input, part)
         case 'refused':
+          options.onRefused?.(input, reply.problems)
           throw new InputRefusedError(reply.problems)
         case 'error':
           return keep(input, faulted(part, input, goDown(reply.message)))
