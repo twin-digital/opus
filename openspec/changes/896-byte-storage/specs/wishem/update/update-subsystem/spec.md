@@ -12,4 +12,4 @@ The code that makes the update subsystem MAY give the ID of a byte index that is
 #### Scenario: A handler writes a hash with no entry
 
 - **WHEN** the store of the update subsystem has the byte index `bytes`, and a handler writes a hash that `bytes` does not hold to a `bytes` field
-- **THEN** the input of the event is refused, and the problem names the hash and the byte index `bytes`
+- **THEN** the input of the event is accepted, the write of the handler is not applied, and the update subsystem holds a fault of the handler whose message names the hash and the byte index `bytes`
