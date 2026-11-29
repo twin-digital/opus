@@ -115,7 +115,7 @@ const sameType = (): Model => ({
 const validateModelOk = (model: Model): boolean => validateModel(model).ok
 
 describe('createStore', () => {
-  it('is a model subsystem with the ID store and twelve input types', () => {
+  it('is a model subsystem with the ID store and eighteen input types', () => {
     const store = createStore()
     expect(store.id).toBe('store')
     expect(store.inputs).toEqual([
@@ -131,6 +131,12 @@ describe('createStore', () => {
       'store/add-asset',
       'store/remove-asset',
       'store/set-asset-enabled',
+      'store/add-component-type',
+      'store/remove-component-type',
+      'store/add-field',
+      'store/remove-field',
+      'store/add-component',
+      'store/remove-component',
     ])
   })
 
@@ -1763,7 +1769,7 @@ describe('the inputs of the assets', () => {
 
   describe('createStore', () => {
     it('lists the three input types of the assets after the nine others', () => {
-      expect(createStore().inputs.slice(9)).toEqual([
+      expect(createStore().inputs.slice(9, 12)).toEqual([
         'store/add-asset',
         'store/remove-asset',
         'store/set-asset-enabled',
@@ -1903,6 +1909,463 @@ describe('the inputs of the assets', () => {
       expect(next.assets[1]).toBe(store.initial.assets[1])
       expect(next.entities[0]).toBe(store.initial.entities[0])
       expect(next.entities[1]).toBe(store.initial.entities[1])
+    })
+  })
+})
+
+describe('the inputs of the component types, fields, and components', () => {
+  const COLOR = 'ct_10000000-0000-4000-8000-000000000001'
+  const COUNTER = 'ct_10000000-0000-4000-8000-000000000002'
+  const FLICKER = 'ct_10000000-0000-4000-8000-000000000003'
+  const IMAGE = 'ct_10000000-0000-4000-8000-000000000004'
+  const PICTURE = 'ct_10000000-0000-4000-8000-000000000005'
+  const F_COLOR = 'fld_10000000-0000-4000-8000-000000000001'
+  const F_COUNT = 'fld_10000000-0000-4000-8000-000000000002'
+  const F_RATE = 'fld_10000000-0000-4000-8000-000000000003'
+  const F_ON = 'fld_10000000-0000-4000-8000-000000000004'
+  const F_ALPHA = 'fld_10000000-0000-4000-8000-000000000005'
+  const F_BYTES = 'fld_10000000-0000-4000-8000-000000000006'
+  const F_USE = 'fld_10000000-0000-4000-8000-000000000007'
+  const F_PICTURE = 'fld_10000000-0000-4000-8000-000000000008'
+  const E1 = 'e_10000000-0000-4000-8000-000000000001'
+  const E2 = 'e_10000000-0000-4000-8000-000000000002'
+  const A1 = 'a_10000000-0000-4000-8000-000000000001'
+  const K_COLOR = 'c_10000000-0000-4000-8000-000000000001'
+  const K_COUNT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+  const K_OTHER = 'c_10000000-0000-4000-8000-000000000003'
+  const K_NEW = 'c_10000000-0000-4000-8000-000000000004'
+  const K_IMAGE = 'c_10000000-0000-4000-8000-000000000005'
+  const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
+  const colorType = () => ({
+    id: COLOR,
+    label: 'Color',
+    fields: [{ id: F_COLOR, label: 'color', type: 'string' as const }],
+  })
+  const counterType = () => ({
+    id: COUNTER,
+    label: 'Counter',
+    fields: [{ id: F_COUNT, label: 'count', type: 'number' as const }],
+  })
+  const imageType = () => ({
+    id: IMAGE,
+    label: 'Image',
+    fields: [{ id: F_BYTES, label: 'bytes', type: 'bytes' as const, accept: ['image/*'] }],
+  })
+  const pictureType = () => ({
+    id: PICTURE,
+    label: 'Picture',
+    fields: [{ id: F_USE, label: 'image', type: 'asset' as const, requires: IMAGE }],
+  })
+  const imageAsset = () => ({
+    id: A1,
+    enabled: true,
+    components: [{ id: K_IMAGE, type: IMAGE, enabled: true, fields: { [F_BYTES]: HASH } }],
+  })
+
+  /** The sample entity has a Color and a Counter. A second entity has a Counter. */
+  const sample = (): Model => ({
+    definitions: [colorType(), counterType()],
+    entities: [
+      {
+        id: E1,
+        enabled: true,
+        components: [
+          { id: K_COLOR, type: COLOR, enabled: true, fields: { [F_COLOR]: '#1d4ed8' } },
+          { id: K_COUNT, type: COUNTER, enabled: true, fields: { [F_COUNT]: 3 } },
+        ],
+      },
+      {
+        id: E2,
+        enabled: true,
+        components: [{ id: K_OTHER, type: COUNTER, enabled: true, fields: { [F_COUNT]: 7 } }],
+      },
+    ],
+    assets: [],
+  })
+
+  const start = (model: Model) => {
+    const store = createStore({ model })
+    return { store, part: store.initial }
+  }
+
+  const problemsOf = (run: () => unknown) => refusal(run).problems
+
+  describe('add-component-type', () => {
+    const flicker = () => ({
+      id: FLICKER,
+      label: 'Flicker',
+      fields: [
+        { id: F_RATE, label: 'rate', type: 'number' as const },
+        { id: F_ON, label: 'on', type: 'boolean' as const },
+      ],
+    })
+
+    it('adds a component type with two fields at the end and keeps the entities and the assets', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/add-component-type', { componentType: flicker() })
+      expect(next.definitions.map((definition) => definition.label)).toEqual(['Color', 'Counter', 'Flicker'])
+      expect(next.definitions[2]?.fields.map((field) => field.label)).toEqual(['rate', 'on'])
+      expect(next.entities).toBe(part.entities)
+      expect(next.assets).toBe(part.assets)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('adds a component type at index 0', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/add-component-type', { componentType: flicker(), index: 0 })
+      expect(next.definitions.map((definition) => definition.label)).toEqual(['Flicker', 'Color', 'Counter'])
+    })
+
+    it('refuses an ID that a component type has', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() =>
+        send(store, part, 'store/add-component-type', { componentType: { ...flicker(), id: COLOR } }),
+      )
+      expect(problems.length).toBeGreaterThan(0)
+      expect(problems[0]?.message).toContain(COLOR)
+    })
+
+    it('refuses a position that is not correct', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/add-component-type', { componentType: flicker(), index: 3 })),
+      ).toEqual([{ message: 'The index is not an integer from 0 to 2', path: ['payload', 'index'] }])
+    })
+
+    it('refuses a payload with no componentType object', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => send(store, part, 'store/add-component-type', {}))).toEqual([
+        { message: 'The payload has no "componentType" object', path: ['payload', 'componentType'] },
+      ])
+    })
+
+    it('refuses a bytes field with no accept', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() =>
+        send(store, part, 'store/add-component-type', {
+          componentType: { id: FLICKER, label: 'Flicker', fields: [{ id: F_BYTES, label: 'data', type: 'bytes' }] },
+        }),
+      )
+      expect(problems[0]?.message).toContain('accept')
+    })
+  })
+
+  describe('remove-component-type', () => {
+    const withFlicker = (): Model => ({
+      ...sample(),
+      definitions: [...sample().definitions, { id: FLICKER, label: 'Flicker', fields: [] }],
+    })
+
+    it('removes a component type that no component has and keeps the entities and the assets', () => {
+      const { store, part } = start(withFlicker())
+      const next = send(store, part, 'store/remove-component-type', { componentType: FLICKER })
+      expect(next.definitions.map((definition) => definition.id)).toEqual([COLOR, COUNTER])
+      expect(next.entities).toBe(part.entities)
+      expect(next.assets).toBe(part.assets)
+    })
+
+    it('refuses a component type that a component has, with one problem for each component', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: COLOR }))).toEqual([
+        {
+          message: `The component type "Color" cannot be removed, because the component "${K_COLOR}" has that type`,
+          path: ['payload', 'componentType'],
+        },
+      ])
+      expect(problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: COUNTER }))).toEqual([
+        {
+          message: `The component type "Counter" cannot be removed, because the component "${K_COUNT}" has that type`,
+          path: ['payload', 'componentType'],
+        },
+        {
+          message: `The component type "Counter" cannot be removed, because the component "${K_OTHER}" has that type`,
+          path: ['payload', 'componentType'],
+        },
+      ])
+    })
+
+    it('refuses an ID that no component type has', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: FLICKER }))).toEqual([
+        { message: `No component type has the ID "${FLICKER}"`, path: ['payload', 'componentType'] },
+      ])
+    })
+
+    it('refuses a component type that a field requires', () => {
+      const model: Model = { definitions: [imageType(), pictureType()], entities: [], assets: [] }
+      const { store, part } = start(model)
+      const problems = problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: IMAGE }))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.message).toContain('"image"')
+      expect(problems[0]?.message).toContain(IMAGE)
+      expect(store.initial).toBe(part)
+    })
+
+    it('refuses a component type that only an asset has', () => {
+      const { store, part } = start({ definitions: [imageType()], entities: [], assets: [imageAsset()] })
+      const problems = problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: IMAGE }))
+      expect(problems.length).toBeGreaterThan(0)
+      expect(problems[0]?.message).toContain(A1)
+      expect(store.initial).toBe(part)
+    })
+  })
+
+  describe('add-field', () => {
+    const alpha = () => ({ id: F_ALPHA, label: 'alpha', type: 'number' as const })
+
+    it('adds a field at the end and sets no value', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/add-field', { componentType: COLOR, field: alpha() })
+      expect(next.definitions[0]?.fields.map((field) => field.id)).toEqual([F_COLOR, F_ALPHA])
+      expect(next.definitions[1]).toBe(part.definitions[1])
+      expect(next.entities).toBe(part.entities)
+      expect(next.entities[0]?.components[0]?.fields).toEqual({ [F_COLOR]: '#1d4ed8' })
+      expect(next.assets).toBe(part.assets)
+    })
+
+    it('adds a field at index 0', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/add-field', { componentType: COLOR, field: alpha(), index: 0 })
+      expect(next.definitions[0]?.fields.map((field) => field.id)).toEqual([F_ALPHA, F_COLOR])
+    })
+
+    it('refuses a position that is not correct', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/add-field', { componentType: COLOR, field: alpha(), index: 2 })),
+      ).toEqual([{ message: 'The index is not an integer from 0 to 1', path: ['payload', 'index'] }])
+    })
+
+    it('refuses a field ID that the type has', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() =>
+        send(store, part, 'store/add-field', { componentType: COLOR, field: { ...alpha(), id: F_COLOR } }),
+      )
+      expect(problems[0]?.message).toContain(F_COLOR)
+    })
+
+    it('refuses a component type that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/add-field', { componentType: FLICKER, field: alpha() })),
+      ).toEqual([{ message: `No component type has the ID "${FLICKER}"`, path: ['payload', 'componentType'] }])
+    })
+
+    it('adds a bytes field with accept', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/add-field', {
+        componentType: COLOR,
+        field: { id: F_PICTURE, label: 'picture', type: 'bytes', accept: ['image/*'] },
+      })
+      expect(next.definitions[0]?.fields[1]).toEqual({
+        id: F_PICTURE,
+        label: 'picture',
+        type: 'bytes',
+        accept: ['image/*'],
+      })
+    })
+
+    it('refuses a bytes field with no accept', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() =>
+        send(store, part, 'store/add-field', {
+          componentType: COLOR,
+          field: { id: F_PICTURE, label: 'picture', type: 'bytes' },
+        }),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.message).toContain('`accept`')
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 1, 'accept'])
+    })
+  })
+
+  describe('remove-field', () => {
+    it('removes the field and its values and keeps the other components', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/remove-field', { componentType: COLOR, field: F_COLOR })
+      expect(next.definitions[0]?.fields).toEqual([])
+      expect(next.definitions[1]).toBe(part.definitions[1])
+      expect(next.entities[0]?.components[0]?.fields).toEqual({})
+      expect(next.entities[0]?.components[1]).toBe(part.entities[0]?.components[1])
+      expect(next.entities[1]).toBe(part.entities[1])
+      expect(next.assets).toBe(part.assets)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('removes the values from each component of the type', () => {
+      const { store, part } = start(sameType())
+      const next = send(store, part, 'store/remove-field', { componentType: CT, field: FLD })
+      expect(next.entities[0]?.components.map((component) => component.fields)).toEqual([{}, {}])
+    })
+
+    it('removes a field that has no value', () => {
+      const { store, part } = start(sample())
+      const added = send(store, part, 'store/add-field', {
+        componentType: COLOR,
+        field: { id: F_ALPHA, label: 'alpha', type: 'number' },
+      })
+      const next = send(store, added, 'store/remove-field', { componentType: COLOR, field: F_ALPHA })
+      expect(next.definitions[0]?.fields.map((field) => field.id)).toEqual([F_COLOR])
+      expect(next.entities).toBe(added.entities)
+    })
+
+    it('refuses a field that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/remove-field', { componentType: COLOR, field: F_ALPHA })),
+      ).toEqual([
+        { message: `The component type "Color" has no field with the ID "${F_ALPHA}"`, path: ['payload', 'field'] },
+      ])
+    })
+
+    it('refuses a component type that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/remove-field', { componentType: FLICKER, field: F_ALPHA })),
+      ).toEqual([{ message: `No component type has the ID "${FLICKER}"`, path: ['payload', 'componentType'] }])
+    })
+
+    it('refuses a field with a value in an asset', () => {
+      const { store, part } = start({ definitions: [imageType()], entities: [], assets: [imageAsset()] })
+      const problems = problemsOf(() =>
+        send(store, part, 'store/remove-field', { componentType: IMAGE, field: F_BYTES }),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.message).toContain(A1)
+      expect(problems[0]?.message).toContain(F_BYTES)
+      expect(store.initial).toBe(part)
+    })
+  })
+
+  describe('add-component', () => {
+    const newColor = () => ({ id: K_NEW, type: COLOR, fields: { [F_COLOR]: '#b91c1c' } })
+
+    it('adds a second component of one type at the end with enabled true', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/add-component', { entity: E1, component: newColor() })
+      expect(next.entities[0]?.components.map((component) => component.id)).toEqual([K_COLOR, K_COUNT, K_NEW])
+      expect(next.entities[0]?.components[2]).toEqual({ ...newColor(), enabled: true })
+      expect(next.entities[1]).toBe(part.entities[1])
+      expect(next.assets).toBe(part.assets)
+      expect(next.definitions).toBe(part.definitions)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('keeps enabled false', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/add-component', {
+        entity: E1,
+        component: { ...newColor(), enabled: false },
+      })
+      expect(next.entities[0]?.components[2]?.enabled).toBe(false)
+    })
+
+    it('adds a component at index 0', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/add-component', { entity: E1, component: newColor(), index: 0 })
+      expect(next.entities[0]?.components.map((component) => component.id)).toEqual([K_NEW, K_COLOR, K_COUNT])
+    })
+
+    it('refuses an index that is not correct', () => {
+      const { store, part } = start(sample())
+      const refused = [{ message: 'The index is not an integer from 0 to 2', path: ['payload', 'index'] }]
+      expect(
+        problemsOf(() => send(store, part, 'store/add-component', { entity: E1, component: newColor(), index: 3 })),
+      ).toEqual(refused)
+      expect(
+        problemsOf(() => send(store, part, 'store/add-component', { entity: E1, component: newColor(), index: -1 })),
+      ).toEqual(refused)
+    })
+
+    it('refuses a component ID that a component has', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/add-component', { entity: E1, component: { ...newColor(), id: K_COUNT } }),
+        ),
+      ).toEqual([{ message: `A component has the ID "${K_COUNT}"`, path: ['payload', 'component', 'id'] }])
+    })
+
+    it('refuses a component ID that a component of an asset has', () => {
+      const model: Model = {
+        definitions: [imageType(), colorType()],
+        entities: [{ id: E1, enabled: true, components: [] }],
+        assets: [imageAsset()],
+      }
+      const { store, part } = start(model)
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/add-component', { entity: E1, component: { ...newColor(), id: K_IMAGE } }),
+        ),
+      ).toEqual([{ message: `A component has the ID "${K_IMAGE}"`, path: ['payload', 'component', 'id'] }])
+    })
+
+    it('refuses an entity that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/add-component', { entity: MISSING, component: newColor() })),
+      ).toEqual([{ message: `No entity has the ID "${MISSING}"`, path: ['payload', 'entity'] }])
+    })
+
+    it('refuses a component type that is not defined', () => {
+      const { store, part } = start(sample())
+      const problems = problemsOf(() =>
+        send(store, part, 'store/add-component', { entity: E1, component: { ...newColor(), type: FLICKER } }),
+      )
+      expect(problems[0]?.message).toContain(FLICKER)
+    })
+
+    it('refuses a payload with no component object', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => send(store, part, 'store/add-component', { entity: E1 }))).toEqual([
+        { message: 'The payload has no "component" object', path: ['payload', 'component'] },
+      ])
+    })
+  })
+
+  describe('remove-component', () => {
+    it('removes the component and keeps the order of the others', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/remove-component', { component: K_COUNT })
+      expect(next.entities[0]?.components.map((component) => component.id)).toEqual([K_COLOR])
+      expect(next.entities[0]?.components[0]).toBe(part.entities[0]?.components[0])
+      expect(next.entities[1]).toBe(part.entities[1])
+      expect(next.assets).toBe(part.assets)
+      expect(next.definitions).toBe(part.definitions)
+    })
+
+    it('refuses a component that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => send(store, part, 'store/remove-component', { component: MISSING_C }))).toEqual([
+        { message: `No entity has a component with the ID "${MISSING_C}"`, path: ['payload', 'component'] },
+      ])
+    })
+
+    it('refuses a component of an asset', () => {
+      const { store, part } = start({ definitions: [imageType()], entities: [], assets: [imageAsset()] })
+      expect(problemsOf(() => send(store, part, 'store/remove-component', { component: K_IMAGE }))).toEqual([
+        { message: `No entity has a component with the ID "${K_IMAGE}"`, path: ['payload', 'component'] },
+      ])
+    })
+  })
+
+  describe('storeInputs', () => {
+    it('makes the six inputs', () => {
+      const inputs = storeInputs('product')
+      expect(inputs.removeComponentType({ componentType: COLOR })).toEqual({
+        type: 'product/remove-component-type',
+        payload: { componentType: COLOR },
+      })
+      expect(inputs.removeField({ componentType: COLOR, field: F_COLOR }).type).toBe('product/remove-field')
+      expect(inputs.removeComponent({ component: K_COLOR }).type).toBe('product/remove-component')
+      expect(inputs.addComponentType({ componentType: colorType() }).type).toBe('product/add-component-type')
+      expect(inputs.addField({ componentType: COLOR, field: { id: F_ALPHA, label: 'a', type: 'number' } }).type).toBe(
+        'product/add-field',
+      )
+      expect(inputs.addComponent({ entity: E1, component: { id: K_NEW, type: COLOR, fields: {} } }).type).toBe(
+        'product/add-component',
+      )
     })
   })
 })
