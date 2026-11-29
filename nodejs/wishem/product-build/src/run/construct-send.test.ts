@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Two builds in beforeAll (measured: about 0.3 s each). The limits add up to 30 + 2 * 20 = 70 seconds.
+// Two builds in beforeAll (about 0.3 s each); the limits add up to 70 s.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { COUNT_FIELD, makeRunBuild } from './run-build.js'
 import type { RunBuild } from './run-build.js'
@@ -57,6 +57,12 @@ describe('update/send in the construct process of a real build', () => {
   it('runs the handler of a custom name and writes the part store', { timeout: RUN_MS }, async () => {
     const link = await run(plain)
     expect(countOf(link.ports.viewer.read().store)).toBe(0)
+    const applied: unknown[] = []
+    link.ports.viewer.subscribe((event) => {
+      if (event.type === 'applied') {
+        applied.push(event.input)
+      }
+    })
 
     const result = await link.ports.input.submit({
       type: 'update/send',
@@ -69,6 +75,9 @@ describe('update/send in the construct process of a real build', () => {
       () => JSON.stringify(link.ports.viewer.read().store),
       WAIT_MS,
     )
+    expect(applied.filter((input) => (input as { type: string }).type === 'update/send')).toMatchObject([
+      { source: 'input', payload: { component: COUNTER, name: 'generate' } },
+    ])
   })
 
   it('refuses update/send while a fault of the start is held', { timeout: RUN_MS }, async () => {
