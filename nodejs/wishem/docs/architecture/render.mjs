@@ -1676,12 +1676,12 @@ const ENTITY_LEFT = 48
 const ENTITY_RIGHT = 542
 const ROW_1 = 72
 const ROW_2 = 252
-const ROW_3 = 452
+const ROW_3 = 472
 
-// Card heights: one key, two keys, and three keys.
+// Card heights: one key, two keys, and four keys.
 const H_SHORT = 64
 const H_MID = 84
-const H_TALL = 104
+const H_TALL = 124
 
 const ent = (x, y, h, name, keys) => ({ kind: 'entity', x, y, w: ENTITY_W, h, name, keys })
 const pk = (name) => ({ tag: 'PK', name })
@@ -1693,10 +1693,12 @@ const eField = ent(ENTITY_RIGHT, ROW_1, H_MID, 'FieldDefinition', [pkfk('Compone
 const eComponent = ent(ENTITY_LEFT, ROW_2, H_TALL, 'Component', [
   pk('id'),
   fk('Entity.id'),
+  fk('Asset.id'),
   fk('ComponentTypeDefinition.id'),
 ])
 const eValue = ent(ENTITY_RIGHT, ROW_2, H_MID, 'FieldValue', [pkfk('Component.id'), pkfk('FieldDefinition.id')])
 const eEntity = ent(ENTITY_LEFT, ROW_3, H_SHORT, 'Entity', [pk('id')])
+const eAsset = ent(ENTITY_RIGHT, ROW_3, H_SHORT, 'Asset', [pk('id')])
 
 // A relationship from point `from` to point `to`, with a mark at each end: `one`, `many`, or `zero-or-one`.
 const link = (from, fromMark, to, toMark, label) => ({ kind: 'relationship', from, to, fromMark, toMark, label })
@@ -1705,31 +1707,35 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has five entities. A component type has zero or more fields. An entity has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference-list has zero or more entities, and an entity has zero or more field values that refer to it.',
+    'The model folder has six entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset.',
   width: WIDTH_PX,
-  height: 632,
+  height: 652,
   items: [
     eType,
     eField,
     eComponent,
     eValue,
     eEntity,
+    eAsset,
     link(right(eType), 'one', left(eField), 'many'),
     link(bottom(eType), 'one', top(eComponent), 'many'),
-    link(top(eEntity), 'one', bottom(eComponent), 'many'),
+    link(top(eEntity, 140), 'zero-or-one', bottom(eComponent, 140), 'many'),
+    link(right(eComponent, 350), 'many', left(eAsset, 502), 'zero-or-one'),
     link(right(eComponent, ROW_2 + 42), 'one', left(eValue, ROW_2 + 42), 'many'),
     link(bottom(eField), 'one', top(eValue), 'many'),
-    link(bottom(eValue, 698), 'many', right(eEntity), 'many', { line: 'Refers to', at: [518, 410] }),
+    link(bottom(eValue, 590), 'many', right(eEntity, 504), 'many', { line: 'Refers to', at: [527, 378] }),
+    link(bottom(eValue, 760), 'many', top(eAsset, 760), 'zero-or-one', { line: 'Uses', at: [760, 404] }),
     {
       kind: 'legend',
       x: 24,
-      y: 564,
+      y: 584,
       w: 832,
       entries: [
         ['entity', 'Entity'],
         ['pk', 'Primary key'],
         ['fk', 'Foreign key'],
         ['one', 'One'],
+        ['zero-or-one', 'Zero or one'],
         ['many', 'Zero or more'],
       ],
     },

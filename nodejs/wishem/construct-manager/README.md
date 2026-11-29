@@ -48,16 +48,17 @@ await client.submit(constructInputs.stop('play'))
 `productChanges(before, after, storeId?)` returns the inputs that change a store from the model `before` to the model `after`. The default `storeId` is `store`.
 
 - Equal models give no input.
-- When the definitions are equal, the entities that both models hold are in the same order, and each of them has the same component IDs and component types in the same order, the result has no `replace-model`. It has four phases:
-  1. One `<storeId>/add-entity` for each added entity, in the order of `after`. The payload has an `index`, unless the entity goes last. The first entity of `after` gets the `index` 0. Each other entity gets the position after the entity before it in `after`.
-  2. For each entity that both models hold, one `<storeId>/set-field` for each changed value. Then one `<storeId>/clear-field` for each removed value. Then one `set-field` for each value that phase 1 left out.
-  3. One `<storeId>/set-entity-enabled` for each changed flag `enabled` of an entity, and one `<storeId>/set-component-enabled` for each changed flag of a component. Each input holds the new value of the flag, so a flag that goes back to `true` gives `enabled: true`.
-  4. One `<storeId>/clear-field` for each `reference` or `reference-list` value of a removed entity that names a different removed entity. Then one `<storeId>/remove-entity` for each removed entity.
-- A `reference` value or a `reference-list` value that names an entity that a later `add-entity` adds waits for a `set-field` of phase 2. A changed list goes as one `set-field` with the full list. A list of an entity that both models hold, and that names a removed entity, changes in phase 2 before the removal.
+- When the definitions are equal, the entities that both models hold are in the same order, the assets that both models hold are in the same order, each of them has the same component IDs and component types in the same order, and no added entity or asset holds the component ID of a removed entity or asset, the result has no `replace-model`. It has these phases:
+  1. One `<storeId>/add-asset` for each added asset, then one `<storeId>/add-entity` for each added entity, in the order of `after`. The payload has an `index`, unless the owner goes last. The first owner of its list in `after` gets the `index` 0. Each other owner gets the position after the owner before it in `after`.
+  2. For each entity that both models hold, then for each asset that both models hold, one `<storeId>/set-field` for each changed value. Then one `<storeId>/clear-field` for each removed value. Then one `set-field` for each value that phase 1 left out.
+  3. One `<storeId>/set-entity-enabled` or `<storeId>/set-asset-enabled` for each changed flag `enabled` of an entity or an asset, and one `<storeId>/set-component-enabled` for each changed flag of a component. Each input holds the new value of the flag, so a flag that goes back to `true` gives `enabled: true`.
+  4. One `<storeId>/clear-field` for each value of a removed entity that names a different removed entity, and for each value of a removed asset that names a different removed entity or asset. Then one `<storeId>/remove-entity` for each removed entity, then one `<storeId>/remove-asset` for each removed asset.
+- The assets come first in an addition and last in a removal, because an entity uses an asset, and an asset names an entity less often.
+- A `reference` value, a `reference-list` value, or an `asset` value that names an entity or an asset that a later input adds waits for a `set-field` of phase 2. A cycle between a new asset and a new entity goes through this `set-field`. A changed list goes as one `set-field` with the full list. A value of an entity or an asset that both models hold, and that names a removed entity or asset, changes in phase 2 before the removal.
 - A running product construct keeps the live values of each other entity after these inputs. An added entity has its authored values.
 - Each field input holds the ID of its component.
-- An added entity keeps its flags in `add-entity`.
-- Each other change gives one `<storeId>/replace-model` with `after`: a changed definition, a new order of the entities that both models hold, a new order of the components of an entity, an added or removed component, a component with a new ID, and an added entity that holds the component ID of a removed entity.
+- An added entity or asset keeps its flags in `add-entity` or `add-asset`.
+- Each other change gives one `<storeId>/replace-model` with `after`: a changed definition, a new order of the entities or of the assets that both models hold, a new order of the components of an entity or an asset, an added or removed component, a component with a new ID, and an added entity or asset that holds the component ID of a removed entity or asset.
 
 ```ts
 import { productChanges } from '@thrashplay/wishem-construct-manager'

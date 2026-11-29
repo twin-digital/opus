@@ -162,6 +162,7 @@ await test('the Godot application writes the view warnings', async () => {
     construct = await startSampleConstruct({
       paused: true,
       edit: (model) => ({
+        assets: model.assets,
         definitions: model.definitions.filter((definition) => definition.id !== COLOR_TYPE),
         entities: model.entities.map((entity) => ({
           ...entity,
@@ -191,6 +192,7 @@ await test('the Godot application writes the view warnings', async () => {
       port: hubPort,
       paused: true,
       edit: (model) => ({
+        assets: model.assets,
         definitions: model.definitions.map((definition) =>
           definition.id === COLOR_TYPE ?
             { ...definition, fields: definition.fields.filter((field) => field.id !== COLOR_FIELD) }

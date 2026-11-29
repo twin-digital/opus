@@ -11,6 +11,7 @@ const COUNT = 'fld_11111111-1111-4111-8111-111111111111'
 
 it('runs the example of the README', async () => {
   const model: Model = {
+    assets: [],
     definitions: [{ id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' }] }],
     entities: [
       {

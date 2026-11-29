@@ -156,6 +156,7 @@ const comp = (entity: string, type: string, fields: Component['fields'] = {}): C
 })
 
 const listModel = (refs: Record<string, string>): Model => ({
+  assets: [],
   definitions: [{ id: LIST, label: 'List', fields: [{ id: FIELD_FIRST, label: 'first', type: 'reference' }] }],
   entities: Object.entries(refs).map(([id, ref]) => ({
     id,
@@ -226,6 +227,7 @@ describe('holdWarnings', () => {
     const OTHER = 'ct_2b3c4d5e-6f70-4a81-9b92-a3b4c5d6e7f8'
     const FIELD_NEXT = 'fld_3d4e5f60-7182-4a93-8ba4-b5c6d7e8f901'
     const model: Model = {
+      assets: [],
       definitions: [
         { id: LIST, label: 'List', fields: [{ id: FIELD_FIRST, label: 'first', type: 'reference' }] },
         { id: OTHER, label: 'Other', fields: [{ id: FIELD_NEXT, label: 'next', type: 'reference' }] },

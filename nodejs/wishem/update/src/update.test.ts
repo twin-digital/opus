@@ -26,6 +26,7 @@ const fieldsOf = (entity: Model['entities'][number] | undefined, type: string) =
   entity?.components.find((candidate) => candidate.type === type)?.fields
 
 const model = (count = 0): Model => ({
+  assets: [],
   definitions: [
     {
       id: COUNTER,
@@ -108,6 +109,9 @@ describe('createUpdate: the store', () => {
       'product/remove-reference',
       'product/set-entity-enabled',
       'product/set-component-enabled',
+      'product/add-asset',
+      'product/remove-asset',
+      'product/set-asset-enabled',
       'time/advance',
       'time/set-running',
       'update/start',
@@ -727,5 +731,40 @@ describe('createUpdate: scripts', () => {
       expect(result.ok).toBe(true)
       expect(update().fault?.message).toContain('number')
     })
+  })
+})
+
+describe('createUpdate: an asset', () => {
+  const A1 = 'a_11111111-1111-4111-8111-111111111111'
+  const CA = 'c_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
+  const withAsset = (entities: Model['entities']): Model => ({
+    ...model(),
+    entities,
+    assets: [entityOf(A1, [component(CA, COUNTER, { [COUNT]: 5, [TICKS]: 0, [NOW]: 0, [MS]: 0 })])],
+  })
+
+  const run = async (start: Model) => {
+    const store = createStore({ model: start })
+    const hub = createHub({ subsystems: [createTime(), createUpdate({ store, behaviors: [addOne] })] })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    const before = hub.read().store as Model
+    const result = await input.submit(timeInputs.advance(50))
+    return { before, after: hub.read().store as Model, result }
+  }
+
+  it('runs the behavior for the entity and not for the asset', async () => {
+    const { after } = await run(withAsset([model().entities[0]]))
+    expect(fieldsOf(after.entities[0], COUNTER)?.[COUNT]).toBe(1)
+    expect(fieldsOf(after.assets[0], COUNTER)?.[COUNT]).toBe(5)
+  })
+
+  it('keeps the part when only an asset has the component type', async () => {
+    const { before, after, result } = await run(withAsset([]))
+    expect(result).toMatchObject({ ok: true })
+    expect(after.assets).toBe(before.assets)
+    expect(after.entities).toBe(before.entities)
+    expect(fieldsOf(after.assets[0], COUNTER)?.[COUNT]).toBe(5)
   })
 })

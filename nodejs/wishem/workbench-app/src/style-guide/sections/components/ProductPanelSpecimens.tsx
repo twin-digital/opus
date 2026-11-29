@@ -50,6 +50,7 @@ const switchType = {
 } satisfies Model['definitions'][number]
 
 const model: Model = {
+  assets: [],
   definitions: [colorType, counterType, switchType],
   entities: [
     {

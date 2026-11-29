@@ -18,6 +18,7 @@ const E1 = 'e_aaaaaaaa-0000-4000-8000-000000000021'
 const WARNING = expect.stringContaining('not reachable')
 
 const modelOf = (title: string): Model => ({
+  assets: [],
   definitions: [{ id: CT, label: 'A', fields: [{ id: FLD, label: 'title', type: 'string' }] }],
   entities: [{ id: E1, enabled: true, components: [comp(E1, CT, { [FLD]: title })] }],
 })

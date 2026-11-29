@@ -32,6 +32,8 @@ wishem: product: 2 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link
 ```
 
+When a model has one asset or more, its count line ends with the number of the assets, for example `wishem: product: 4 component types, 1 entity, 1 asset`. A model with no asset gives the line with no asset count.
+
 ## The command `build`
 
 ```

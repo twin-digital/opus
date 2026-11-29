@@ -111,6 +111,20 @@ describe('wishem command', () => {
     await rm(productFolder, { recursive: true, force: true })
   })
 
+  it('names two assets in the count line of the model', async () => {
+    const asset = (id: string) => ({ id, enabled: true, components: [comp(id, CT, { [FLD]: 'x' })] })
+    await writeFile(
+      path.join(folder, 'state.json'),
+      JSON.stringify({
+        entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: 'Wishem' })] }],
+        assets: [asset('a_5b3f9c2d-7e41-4a86-9d0c-1f2e3a4b5c6d'), asset('a_6c4a0d3e-8f52-4b97-8e1d-2a3f4b5c6d7e')],
+      }),
+    )
+    const process_ = start(['start', folder, '--port', '0'])
+    await until(() => process_.stdout().includes('link at'))
+    expect(process_.stdout()).toContain('wishem: 1 component type, 1 entity, 2 assets\n')
+  })
+
   it('prints the address of a correct model and keeps running', async () => {
     const process_ = start(['start', folder, '--port', '0'])
     await until(() => process_.stdout().includes('link at'))
@@ -324,6 +338,23 @@ describe('wishem command', () => {
       ])
       expect(lines[4]).toMatch(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/)
       expect(lines).toHaveLength(5)
+    })
+
+    it('names the assets of the product in the count line', async () => {
+      const asset = 'a_5b3f9c2d-7e41-4a86-9d0c-1f2e3a4b5c6d'
+      await writeFile(
+        path.join(productFolder, 'state.json'),
+        JSON.stringify({
+          entities: [
+            { id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, PRODUCT_CT, { [PRODUCT_FLD]: '0' })] },
+          ],
+          assets: [{ id: asset, enabled: true, components: [comp(asset, PRODUCT_CT2, { [PRODUCT_FLD2]: 'x' })] }],
+        }),
+      )
+      const process_ = start(['start', folder, '--product', productFolder, '--port', '0'])
+      await until(() => process_.stdout().includes('link at'))
+      expect(process_.stdout()).toContain('wishem: product: 2 component types, 1 entity, 1 asset\n')
+      expect(process_.stdout()).toContain('wishem: 1 component type, 1 entity\n')
     })
 
     it('mounts the product as the part product on the link', async () => {
