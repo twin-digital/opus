@@ -47,7 +47,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /** The TypeScript type of the value of a prop. */
 const propType = (type: FieldType): string =>
-  type === 'reference' || type === 'bytes' || type === 'asset' ? 'string | undefined'
+  type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string | undefined'
   : type === 'reference-list' ? 'readonly string[] | undefined'
   : `${type} | undefined`
 

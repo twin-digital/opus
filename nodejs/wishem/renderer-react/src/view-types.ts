@@ -54,7 +54,7 @@ const GENERATED_SUFFIX = '.view.gen.ts'
 
 /** The TypeScript type of the value of a field. */
 const valueType = (type: FieldType): string =>
-  type === 'reference' || type === 'bytes' || type === 'asset' ? 'string'
+  type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string'
   : type === 'reference-list' ? 'readonly string[]'
   : type
 

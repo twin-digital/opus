@@ -125,7 +125,7 @@ With no part `store`, the renderer writes no warning. The renderer writes the wa
 
 A view gets one prop for each name of the prop map of its sidecar. `Views.props(map, definition, component)` gives the props: the value of the field that the name maps to. A field that the map does not name gives no prop. A field with no value gives no prop. Two names can map to one field. A label never changes a name. A `reference` field gives the ID, and a `reference-list` field gives an `Array` of IDs in the order of the value. The renderer holds no entity, and draws each entity that a field names at the top level.
 
-A `bytes` field gives the string of the value (the content hash). An `asset` field gives the string of the value (the ID of the asset). The renderer makes no node for a component of an asset, also when the component type has a view.
+A `bytes` field gives the string of the value (the content hash). An `asset` field gives the string of the value (the ID of the asset). The renderer makes no node for a component of an asset, also when the component type has a view. A `component` field gives the string of the value (the ID of the component).
 
 A name of the map whose field the definition does not have gives a warning. The renderer writes it with `push_warning`, and the view does not get that prop: `wishem: the sidecar <sidecar>: the prop "<name>" names the field <field ID>, which the component type <component type ID> does not have. The prop has no value.` `Views.map_problems(map, definition)` gives these problems.
 

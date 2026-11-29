@@ -141,6 +141,28 @@ describe('renderViewTypes', () => {
     })
   })
 
+  describe('a component field', () => {
+    const TARGET = 'fld_9a0b1c2d-3e4f-4a5b-8c6d-7e8f90a1b2c3'
+    const targetOf = (): ComponentTypeDefinition => ({
+      id: APP_BAR,
+      label: 'Target',
+      fields: [{ id: TARGET, label: 'Target', type: 'component' }],
+    })
+
+    it('gives a string or no value in Props and a string in Values', () => {
+      const text = renderViewTypes('Target.view.json', APP_BAR, COMMAND, targetOf())
+      const [values, props] = text.split('export interface Props')
+      expect(values).toContain('readonly target: string\n')
+      expect(props).toContain('readonly target: string | undefined\n')
+    })
+
+    it('gives no type that is a field type name, and no import of react', () => {
+      const text = renderViewTypes('Target.view.json', APP_BAR, COMMAND, targetOf())
+      expect(text).not.toMatch(/: component\b/)
+      expect(text).not.toContain("from 'react'")
+    })
+  })
+
   describe('a reference field', () => {
     const NEXT = 'fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102'
     const list = (): ComponentTypeDefinition => ({

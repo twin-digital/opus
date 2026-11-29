@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { stubViewTools, type ViewTools } from './view-tools.js'
 
-/** The form of a generated file for a component type with a string, a boolean, a number, a bytes, and an asset field. */
+/** The form of a generated file for a component type with a string, a boolean, a number, a bytes, an asset, and a component field. */
 interface Values {
   readonly title: string
   readonly done: boolean
@@ -10,6 +10,7 @@ interface Values {
   readonly steps: readonly string[]
   readonly bytes: string
   readonly image: string
+  readonly target: string
 }
 
 interface Props extends Readonly<Partial<Values>> {
@@ -29,6 +30,14 @@ export const typeChecks = (props: Props) => {
 
   void props.wishem.setField('bytes', 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
   void props.wishem.setField('image', 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f')
+
+  void props.wishem.setField('target', 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a')
+
+  // @ts-expect-error The field `target` takes the ID of a component as text.
+  void props.wishem.setField('target', 7)
+
+  // @ts-expect-error A component prop is not a number.
+  takesNumber(props.target)
 
   // @ts-expect-error The field `image` takes the ID of an asset as text.
   void props.wishem.setField('image', 7)
