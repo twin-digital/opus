@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { enabledComponents } from './enabled.js'
-import type { Component, Entity } from './model.js'
+import type { Asset, Component, Entity } from './model.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const CT2 = 'ct_7d1e2f30-4a5b-4c6d-8e7f-90a1b2c3d4e5'
@@ -53,5 +53,26 @@ describe('enabledComponents', () => {
     const e = entity([component('1', CT, false), component('2')])
     enabledComponents(e)
     expect(e.components).toHaveLength(2)
+  })
+})
+
+describe('enabledComponents for an asset', () => {
+  it('gives no component for a disabled asset whose components are enabled', () => {
+    const asset: Asset = {
+      id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+      enabled: false,
+      components: [component('1'), component('2')],
+    }
+    expect(enabledComponents(asset)).toEqual([])
+  })
+
+  it('gives the enabled components of an enabled asset', () => {
+    const a = component('1')
+    const asset: Asset = {
+      id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+      enabled: true,
+      components: [a, component('2', CT, false)],
+    }
+    expect(enabledComponents(asset)).toEqual([a])
   })
 })

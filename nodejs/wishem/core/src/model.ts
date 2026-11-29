@@ -1,4 +1,4 @@
-/** An ID has a prefix for its kind (`ct_`, `fld_`, `e_`, or `c_`) and a UUID in lowercase. */
+/** An ID has a prefix for its kind (`ct_`, `fld_`, `e_`, `a_`, or `c_`) and a UUID in lowercase. */
 export type Id = string
 
 export type FieldType = 'string' | 'number' | 'boolean' | 'reference' | 'reference-list'
@@ -30,16 +30,24 @@ export interface Component {
   fields: Record<Id, FieldValue>
 }
 
-export interface Entity {
+/** The form of an entity and of an asset. */
+export interface ComponentOwner {
   id: Id
   enabled: boolean
   /** In their order. */
   components: Component[]
 }
 
+/** A live thing. */
+export type Entity = ComponentOwner
+
+/** A thing that is not live. */
+export type Asset = ComponentOwner
+
 export interface Model {
   definitions: ComponentTypeDefinition[]
   entities: Entity[]
+  assets: Asset[]
 }
 
 /** A snapshot has the same shape as a model. */

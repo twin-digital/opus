@@ -66,7 +66,7 @@ describe('validateModel', () => {
 
     it('accepts an empty model', () => {
       const result = validateModel({ definitions: [], entities: [] })
-      expect(result.ok && result.model).toEqual({ definitions: [], entities: [] })
+      expect(result.ok && result.model).toEqual({ definitions: [], entities: [], assets: [] })
       expect(result.ok && result.warnings).toEqual([])
     })
 
@@ -894,6 +894,160 @@ describe('validateModel: the order, the IDs, and the flag enabled of components'
       const a = validateModel(model([type], [entity([one])]))
       const b = validateModel(model([type], [entity([two])]))
       expect(a.ok && b.ok && isEqual(a.model, b.model)).toBe(true)
+    })
+  })
+})
+
+describe('validateModel: assets', () => {
+  const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const ASSET2 = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const CA = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CB = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const CE = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+  const REF = 'fld_55555555-6666-4777-8888-999999999999'
+
+  const asset = (components: unknown = [component({ [FLD]: 'ring' }, CT, { id: CA })], id = ASSET, extra = {}) => ({
+    id,
+    components,
+    ...extra,
+  })
+
+  const withAssets = (assets: unknown, entities: unknown[] = []) => ({
+    definitions: [appBar()],
+    entities,
+    assets,
+  })
+
+  describe('an asset has an ID and an ordered list of components', () => {
+    it('accepts one asset with one component and fills the flags', () => {
+      const result = validateModel(withAssets([asset()]))
+      expect(result.ok).toBe(true)
+      if (result.ok) {
+        expect(result.model.assets).toEqual([
+          { id: ASSET, enabled: true, components: [{ id: CA, type: CT, enabled: true, fields: { [FLD]: 'ring' } }] },
+        ])
+      }
+    })
+
+    it('gives assets: [] when the data has no assets key', () => {
+      const result = validateModel(model())
+      expect(result.ok && result.model.assets).toEqual([])
+      const empty = validateModel({ definitions: [], entities: [] })
+      expect(empty.ok && empty.model).toEqual({ definitions: [], entities: [], assets: [] })
+    })
+
+    it('accepts a model with an asset and no entity', () => {
+      expect(validateModel(withAssets([asset()])).ok).toBe(true)
+    })
+
+    it('names `assets` when it is an object', () => {
+      const problems = errors(withAssets({}))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets'])
+      expect(problems[0]?.message).toContain('assets')
+    })
+
+    it('names the asset, the component, and the type for a type that is not defined', () => {
+      const bad = component({}, CT2, { id: CA })
+      const problems = errors(withAssets([asset([bad])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'type'])
+      expect(problems[0]?.message).toBe(`Component ${CA} of Asset ${ASSET} has the type "${CT2}", which is not defined`)
+    })
+
+    it('gives false for isEqual when the two assets are in the other order', () => {
+      const one = asset([component({ [FLD]: 'a' }, CT, { id: CA })], ASSET)
+      const two = asset([component({ [FLD]: 'b' }, CT, { id: CB })], ASSET2)
+      const a = validateModel(withAssets([one, two]))
+      const b = validateModel(withAssets([two, one]))
+      expect(a.ok && b.ok && isEqual(a.model, b.model)).toBe(false)
+    })
+
+    it('names the second asset and the ID for two assets with one ID', () => {
+      const one = asset([component({ [FLD]: 'a' }, CT, { id: CA })], ASSET)
+      const two = asset([component({ [FLD]: 'b' }, CT, { id: CB })], ASSET)
+      const problems = errors(withAssets([one, two]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 1, 'id'])
+      expect(problems[0]?.message).toBe(`Asset ${ASSET} has an ID that another asset has`)
+    })
+
+    it('does not share an array with the input', () => {
+      const input = withAssets([asset()])
+      const result = validateModel(input)
+      expect(result.ok && result.model.assets).not.toBe(input.assets)
+    })
+  })
+
+  describe('IDs', () => {
+    it('names the asset and the prefix a_ for an asset with the ID of an entity', () => {
+      const problems = errors(withAssets([asset([], ENT)]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'id'])
+      expect(problems[0]?.message).toBe(
+        `Asset ${ENT} has the ID "${ENT}" with the prefix "e_", but the prefix "a_" is necessary`,
+      )
+    })
+
+    it('names the prefix e_ for an entity with the ID of an asset', () => {
+      const problems = errors({ definitions: [appBar()], entities: [entity([], ASSET)] })
+      expect(problems[0]?.message).toContain('the prefix "e_" is necessary')
+    })
+
+    it('names the asset and the ID for a component of an entity and a component of an asset with one ID', () => {
+      const problems = errors(
+        withAssets(
+          [asset([component({ [FLD]: 'a' }, CT, { id: CE })])],
+          [entity([component({ [FLD]: 'b' }, CT, { id: CE })])],
+        ),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'id'])
+      expect(problems[0]?.message).toBe(
+        `Component ${CE} of Asset ${ASSET} has the ID "${CE}", which another component of the model has`,
+      )
+    })
+  })
+
+  describe('the flag enabled', () => {
+    it('keeps enabled: false for a disabled asset and gives true to its components', () => {
+      const result = validateModel(withAssets([asset(undefined, ASSET, { enabled: false })]))
+      expect(result.ok && result.model.assets[0]?.enabled).toBe(false)
+      expect(result.ok && result.model.assets[0]?.components[0]?.enabled).toBe(true)
+    })
+
+    it('names the asset and `enabled` for a flag that is not a boolean', () => {
+      const problems = errors(withAssets([asset(undefined, ASSET, { enabled: 'no' })]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'enabled'])
+      expect(problems[0]?.message).toContain(`Asset ${ASSET}`)
+    })
+  })
+
+  describe('references from an asset', () => {
+    const refType = {
+      id: CT2,
+      label: 'Link',
+      fields: [{ id: REF, label: 'target', type: 'reference' }],
+    }
+    const link = (target: string) => component({ [REF]: target }, CT2, { id: CA })
+
+    it('accepts a reference field of an asset that names an entity', () => {
+      const result = validateModel({
+        definitions: [appBar(), refType],
+        entities: [entity()],
+        assets: [asset([link(ENT)])],
+      })
+      expect(result.ok).toBe(true)
+    })
+
+    it('names the asset for a reference to an entity that does not exist', () => {
+      const problems = errors({ definitions: [appBar(), refType], entities: [entity()], assets: [asset([link(ENT2)])] })
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', REF])
+      expect(problems[0]?.message).toBe(
+        `Asset ${ASSET} has the field "target" of "Link", which refers to the entity "${ENT2}", and no entity has that ID`,
+      )
     })
   })
 })

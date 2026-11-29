@@ -1,6 +1,8 @@
 import { FIELD_TYPES } from './model.js'
 import type {
+  Asset,
   Component,
+  ComponentOwner,
   ComponentTypeDefinition,
   Entity,
   FieldDefinition,
@@ -54,7 +56,7 @@ export const validateModel = (data: unknown): ValidationResult => {
       return true
     }
     const otherPrefix = /^([a-z]+)_/.exec(value)?.[1]
-    if (otherPrefix !== undefined && otherPrefix !== prefix && ['ct', 'fld', 'e', 'c'].includes(otherPrefix)) {
+    if (otherPrefix !== undefined && otherPrefix !== prefix && ['ct', 'fld', 'e', 'a', 'c'].includes(otherPrefix)) {
       error(
         path,
         `${thing} has the ID "${value}" with the prefix "${otherPrefix}_", but the prefix "${prefix}_" is necessary`,
@@ -98,7 +100,11 @@ export const validateModel = (data: unknown): ValidationResult => {
   if (!Array.isArray(rawEntities)) {
     error(['entities'], 'The model has no `entities` list')
   }
-  if (!Array.isArray(rawDefinitions) || !Array.isArray(rawEntities)) {
+  const rawAssets: unknown = data.assets === undefined ? [] : data.assets
+  if (!Array.isArray(rawAssets)) {
+    error(['assets'], 'The model has `assets` that is not a list')
+  }
+  if (!Array.isArray(rawDefinitions) || !Array.isArray(rawEntities) || !Array.isArray(rawAssets)) {
     return { ok: false, problems }
   }
 
@@ -171,118 +177,132 @@ export const validateModel = (data: unknown): ValidationResult => {
     }
   })
 
-  const entities: Entity[] = []
   const references: { id: string; path: Path; thing: string }[] = []
   const entityIds = new Set<Id>()
+  const assetIds = new Set<Id>()
   const componentIds = new Set<Id>()
 
-  rawEntities.forEach((raw: unknown, index) => {
-    const path: Path = ['entities', index]
-    if (!isRecord(raw)) {
-      error(path, `Entity ${index} is not an object`)
-      return
-    }
-    const thing = typeof raw.id === 'string' ? `Entity ${raw.id}` : `Entity ${index}`
-    const idOk = checkId(raw.id, 'e', thing, [...path, 'id'])
-    if (idOk) {
-      if (entityIds.has(raw.id as Id)) {
-        error([...path, 'id'], `${thing} has an ID that another entity has`)
-      }
-      entityIds.add(raw.id as Id)
-    }
-    const enabled = checkEnabled(raw.enabled, thing, [...path, 'enabled'])
-    if (!Array.isArray(raw.components)) {
-      error(
-        [...path, 'components'],
-        raw.components === undefined ?
-          `${thing} has no \`components\` list`
-        : `${thing} has no \`components\` list: \`components\` is not a list`,
-      )
-      return
-    }
-
-    const components: Component[] = []
-    raw.components.forEach((rawComponent: unknown, componentIndex) => {
-      const componentPath: Path = [...path, 'components', componentIndex]
-      if (!isRecord(rawComponent)) {
-        error(componentPath, `${thing} has component ${componentIndex} that is not an object`)
+  /** Reads the list of entities or the list of assets: both have the form of a component owner. */
+  const readOwners = (
+    rawOwners: unknown[],
+    key: 'entities' | 'assets',
+    kind: 'Entity' | 'Asset',
+    prefix: 'e' | 'a',
+    ownerIds: Set<Id>,
+  ): ComponentOwner[] => {
+    const owners: ComponentOwner[] = []
+    rawOwners.forEach((raw: unknown, index) => {
+      const path: Path = [key, index]
+      if (!isRecord(raw)) {
+        error(path, `${kind} ${index} is not an object`)
         return
       }
-      const componentThing = `Component ${typeof rawComponent.id === 'string' ? rawComponent.id : componentIndex} of ${thing}`
-      const componentIdOk = checkId(rawComponent.id, 'c', componentThing, [...componentPath, 'id'])
-      if (componentIdOk) {
-        if (componentIds.has(rawComponent.id as Id)) {
-          error(
-            [...componentPath, 'id'],
-            `${componentThing} has the ID "${rawComponent.id as string}", which another component of the model has`,
-          )
+      const thing = typeof raw.id === 'string' ? `${kind} ${raw.id}` : `${kind} ${index}`
+      const idOk = checkId(raw.id, prefix, thing, [...path, 'id'])
+      if (idOk) {
+        if (ownerIds.has(raw.id as Id)) {
+          error([...path, 'id'], `${thing} has an ID that another ${kind.toLowerCase()} has`)
         }
-        componentIds.add(rawComponent.id as Id)
+        ownerIds.add(raw.id as Id)
       }
-      const componentEnabled = checkEnabled(rawComponent.enabled, componentThing, [...componentPath, 'enabled'])
-      const typeId = rawComponent.type
-      const type = typeof typeId === 'string' ? typesById.get(typeId) : undefined
-      if (type === undefined) {
+      const enabled = checkEnabled(raw.enabled, thing, [...path, 'enabled'])
+      if (!Array.isArray(raw.components)) {
         error(
-          [...componentPath, 'type'],
-          `${componentThing} has the type ${describeValue(typeId)}, which is not defined`,
+          [...path, 'components'],
+          raw.components === undefined ?
+            `${thing} has no \`components\` list`
+          : `${thing} has no \`components\` list: \`components\` is not a list`,
         )
         return
       }
-      if (!isRecord(rawComponent.fields)) {
-        error([...componentPath, 'fields'], `${componentThing} has no \`fields\` record`)
-        return
-      }
-      const fields: Record<Id, FieldValue> = {}
-      for (const [fieldId, value] of Object.entries(rawComponent.fields)) {
-        const fieldPath: Path = [...componentPath, 'fields', fieldId]
-        const field = type.fields.find((f) => f.id === fieldId)
-        if (field === undefined) {
-          error(
-            fieldPath,
-            `${thing} has a component of the type "${type.label}" with the key ${fieldId}, which is not a field of the type`,
-          )
-        } else if (!agrees(field.type, value)) {
-          error(
-            fieldPath,
-            `${thing} has the value ${describeValue(value)} for the field "${field.label}" of "${type.label}", but the type of the field is "${field.type}"`,
-          )
-        } else if (field.type === 'reference-list') {
-          const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
-          const seen = new Set<string>()
-          const before = problems.length
-          ;(value as unknown[]).forEach((item, itemIndex) => {
-            const itemPath = [...fieldPath, itemIndex]
-            const itemThing = `${valueThing} has an item at the index ${itemIndex} that`
-            if (!checkId(item, 'e', itemThing, itemPath)) {
-              return
-            }
-            if (seen.has(item)) {
-              error(itemPath, `${itemThing} repeats the ID "${item}" of an earlier item`)
-            } else {
-              seen.add(item)
-              references.push({ id: item, path: itemPath, thing: itemThing })
-            }
-          })
-          if (problems.length === before) {
-            fields[fieldId] = [...(value as Id[])]
+
+      const components: Component[] = []
+      raw.components.forEach((rawComponent: unknown, componentIndex) => {
+        const componentPath: Path = [...path, 'components', componentIndex]
+        if (!isRecord(rawComponent)) {
+          error(componentPath, `${thing} has component ${componentIndex} that is not an object`)
+          return
+        }
+        const componentThing = `Component ${typeof rawComponent.id === 'string' ? rawComponent.id : componentIndex} of ${thing}`
+        const componentIdOk = checkId(rawComponent.id, 'c', componentThing, [...componentPath, 'id'])
+        if (componentIdOk) {
+          if (componentIds.has(rawComponent.id as Id)) {
+            error(
+              [...componentPath, 'id'],
+              `${componentThing} has the ID "${rawComponent.id as string}", which another component of the model has`,
+            )
           }
-        } else {
-          const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
-          if (field.type !== 'reference' || checkId(value, 'e', valueThing, fieldPath)) {
-            fields[fieldId] = value as FieldValue
-            if (field.type === 'reference') {
-              references.push({ id: value as string, path: fieldPath, thing: valueThing })
+          componentIds.add(rawComponent.id as Id)
+        }
+        const componentEnabled = checkEnabled(rawComponent.enabled, componentThing, [...componentPath, 'enabled'])
+        const typeId = rawComponent.type
+        const type = typeof typeId === 'string' ? typesById.get(typeId) : undefined
+        if (type === undefined) {
+          error(
+            [...componentPath, 'type'],
+            `${componentThing} has the type ${describeValue(typeId)}, which is not defined`,
+          )
+          return
+        }
+        if (!isRecord(rawComponent.fields)) {
+          error([...componentPath, 'fields'], `${componentThing} has no \`fields\` record`)
+          return
+        }
+        const fields: Record<Id, FieldValue> = {}
+        for (const [fieldId, value] of Object.entries(rawComponent.fields)) {
+          const fieldPath: Path = [...componentPath, 'fields', fieldId]
+          const field = type.fields.find((f) => f.id === fieldId)
+          if (field === undefined) {
+            error(
+              fieldPath,
+              `${thing} has a component of the type "${type.label}" with the key ${fieldId}, which is not a field of the type`,
+            )
+          } else if (!agrees(field.type, value)) {
+            error(
+              fieldPath,
+              `${thing} has the value ${describeValue(value)} for the field "${field.label}" of "${type.label}", but the type of the field is "${field.type}"`,
+            )
+          } else if (field.type === 'reference-list') {
+            const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
+            const seen = new Set<string>()
+            const before = problems.length
+            ;(value as unknown[]).forEach((item, itemIndex) => {
+              const itemPath = [...fieldPath, itemIndex]
+              const itemThing = `${valueThing} has an item at the index ${itemIndex} that`
+              if (!checkId(item, 'e', itemThing, itemPath)) {
+                return
+              }
+              if (seen.has(item)) {
+                error(itemPath, `${itemThing} repeats the ID "${item}" of an earlier item`)
+              } else {
+                seen.add(item)
+                references.push({ id: item, path: itemPath, thing: itemThing })
+              }
+            })
+            if (problems.length === before) {
+              fields[fieldId] = [...(value as Id[])]
+            }
+          } else {
+            const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
+            if (field.type !== 'reference' || checkId(value, 'e', valueThing, fieldPath)) {
+              fields[fieldId] = value as FieldValue
+              if (field.type === 'reference') {
+                references.push({ id: value as string, path: fieldPath, thing: valueThing })
+              }
             }
           }
         }
+        components.push({ id: rawComponent.id as Id, type: type.id, enabled: componentEnabled, fields })
+      })
+      if (idOk) {
+        owners.push({ id: raw.id as Id, enabled, components })
       }
-      components.push({ id: rawComponent.id as Id, type: type.id, enabled: componentEnabled, fields })
     })
-    if (idOk) {
-      entities.push({ id: raw.id as Id, enabled, components })
-    }
-  })
+    return owners
+  }
+
+  const entities: Entity[] = readOwners(rawEntities, 'entities', 'Entity', 'e', entityIds)
+  const assets: Asset[] = readOwners(rawAssets, 'assets', 'Asset', 'a', assetIds)
 
   for (const { id, path, thing } of references) {
     if (!entityIds.has(id)) {
@@ -305,6 +325,6 @@ export const validateModel = (data: unknown): ValidationResult => {
     }
   }
 
-  const model: Model = { definitions, entities }
+  const model: Model = { definitions, entities, assets }
   return { ok: true, model, warnings }
 }

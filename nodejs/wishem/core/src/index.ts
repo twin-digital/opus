@@ -1,5 +1,7 @@
 export type {
+  Asset,
   Component,
+  ComponentOwner,
   ComponentTypeDefinition,
   Entity,
   FieldDefinition,
