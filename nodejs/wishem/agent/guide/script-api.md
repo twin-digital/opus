@@ -60,13 +60,14 @@ The props and the context are frozen. A handler never changes them.
 
 A script handles these events. A component gets at most one event for each input.
 
-| Event          | The handler runs when                                                                                            | `event`                                           |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `time/advance` | A tick of the clock passes. The handler runs for each started live component.                                    | `{ type, ms, ticks, now }`                        |
-| `start`        | The component and its entity are enabled, and the component did not get `start` before.                          | `{ type }`                                        |
-| `enable`       | A started component was not live and is live.                                                                    | `{ type }`                                        |
-| `disable`      | A started component was live and is not live, and it is still in the model.                                      | `{ type }`                                        |
-| `changed`      | An input other than a tick changed a mapped prop of a started live component. The write of a handler is not one. | `{ type, props }`: the names of the changed props |
+| Event          | The handler runs when                                                                                              | `event`                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `time/advance` | A tick of the clock passes. The handler runs for each started live component.                                      | `{ type, ms, ticks, now }`                        |
+| `start`        | The component and its entity are enabled, and the component did not get `start` before.                            | `{ type }`                                        |
+| `enable`       | A started component was not live and is live.                                                                      | `{ type }`                                        |
+| `disable`      | A started component was live and is not live, and it is still in the model.                                        | `{ type }`                                        |
+| `changed`      | An input other than a tick changed a mapped prop of a started live component. The write of a handler is not one.   | `{ type, props }`: the names of the changed props |
+| `reload`       | The code of the script of a started live component was loaded again, while the construct runs. No `start` follows. | `{ type }`                                        |
 
 A component is live when the component and its entity are enabled. A handler runs only for a component that has a script. No handler runs before the input `update/start`. The product construct sends `update/start` when it starts, so each live component gets `start` then.
 
