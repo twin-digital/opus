@@ -27,6 +27,8 @@ export type HostRequest =
       input: RecordedInput
       state: HostState
     }
+  /** Starts the script process: the folder to load and the options of the watch. */
+  | { type: 'start'; folder: string; quietMs?: number; warnEvery?: number }
   /** The result of the submit of the scan `scan`. */
   | { type: 'scanned'; scan: number; result: ReloadResult | SubmitResult }
   | { type: 'close' }
