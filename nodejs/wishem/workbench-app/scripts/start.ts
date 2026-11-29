@@ -213,7 +213,10 @@ interface KeeperOptions {
   log: (line: string) => void
 }
 
-/** Runs the generator at the start, after a change to the definitions, and after a change to a sidecar. */
+/**
+ * Runs the generator at the start, after a change to the definitions, and after a change to a sidecar.
+ * The definitions come from the store: the storage subsystem writes each change of them to the files.
+ */
 const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
   const state: { running?: Promise<void>; again: boolean } = { again: false }
   const port = hub.attach({ id: 'view-types', kind: 'output' })

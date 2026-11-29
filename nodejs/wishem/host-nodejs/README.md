@@ -44,12 +44,20 @@ model/
   state.json
 ```
 
-- Each `.json` file in `definitions` holds one component type. The `id` in the file is the ID of the component type. The file name has no meaning. Other files in `definitions` are ignored. The construct never writes a definition file.
+- Each `.json` file in `definitions` holds one component type. The `id` in the file is the ID of the component type. The file name has no meaning. Other files in `definitions` are ignored. The order of the definitions in a model folder is the order of the file names.
 - `state.json` holds an object with the key `entities`, the list of the entities. It can also hold the key `assets`, the list of the assets. A `state.json` with no key `assets` gives a model with no asset.
 
 The construct watches the model folder. After a change of a file, it reads the folder again and gives the new model to the store. A client of the link sees the change.
 
-When a client changes an entity or an asset through the store, the construct writes `state.json`. The write is atomic: the construct writes a temporary file in the model folder and renames it to `state.json`. The file is a JSON object with the key `entities`, and then the key `assets` when the store has one asset or more. A model with no asset gives a file with no key `assets`. The construct ignores the change of the watch that its own write causes.
+When a change of the store makes the folder different, the storage subsystem writes the files. It writes `state.json` for a change of an entity or an asset, and it writes the definition files for a change of a definition. A rewind writes the definitions and the entities of the store in the same way. Each write is atomic: the storage subsystem writes a temporary file in the same folder and renames it to the name of the file. `state.json` is a JSON object with the key `entities`, and then the key `assets` when the store has one asset or more. A model with no asset gives a file with no key `assets`. A definition file is a JSON object with the keys `id`, `label`, and `fields`. A definition keeps its file. A new definition gets `definitions/<ID>.json`, and the storage subsystem makes the `definitions` folder when it does not exist. The storage subsystem removes the file of a removed definition. The construct ignores the change of the watch that its own write causes. It compares two lists of definitions by ID, with no order, so a read that gives the definitions in a different order sends no input.
+
+The storage subsystem writes the files of one change in this order, so that the folder gives a correct model after each write:
+
+1. Each added definition, and each changed definition that removes no field.
+2. `state.json`, when the entities or the assets differ.
+3. Each changed definition that removes a field, and the removal of each removed definition file.
+
+A stop between two writes leaves a folder that starts. A read of the watch between two writes sends no input. While a write of a definition file fails, the storage subsystem does not write `state.json`. It prints one line that names `definitions` and `state.json`, and it writes again at the next change.
 
 ## More model subsystems
 
@@ -70,8 +78,8 @@ const construct = await startConstruct({ folder, subsystems: [counter] })
 The product folder has the same form as the model folder. The construct mounts it as a second store with the ID `product`. The joined state has the parts `store` and `product`. The input types of the product start with `product/`, for example `product/set-field`.
 
 - The product model refers to nothing of the model of the workbench. The store `product` validates the product model alone.
-- The product has a storage subsystem of its own, with the input subsystem `product-files` and the output subsystem `product-files-writer`. Each rule of the model folder applies to each folder alone: the watch, the last correct model, the write of `state.json`, and the hold of the write while the definitions of the store differ from the files.
-- A hand edit of one folder changes only the store of that folder. A change of one store writes only the `state.json` of its own folder.
+- The product has a storage subsystem of its own, with the input subsystem `product-files` and the output subsystem `product-files-writer`. Each rule of the model folder applies to each folder alone: the watch, the last correct model, the write of the files, and the hold of the write of `state.json` while a write of a definition file fails.
+- A hand edit of one folder changes only the store of that folder. A change of one store writes only the files of its own folder.
 - The product folder and the model folder must be different folders. A product folder inside the model folder is permitted.
 - Each problem and each warning of a file of the product folder names the absolute path of the file. Each other line about the product starts with `wishem: product: `, for example `wishem: product: the last correct model stays`.
 
@@ -82,7 +90,7 @@ The `wishem` command of [`@thrashplay/wishem-command`](../command/README.md) pri
 - At the start, the command prints each problem with the file that has the problem. If the model is not correct, it does not start the server and it stops with exit code 1.
 - During a run, if the model is not correct, the command prints each problem and `the last correct model stays`. The store keeps the last correct model. When the files are correct again, the command prints that the model is correct.
 - The command prints each warning.
-- If a write of `state.json` fails, the command prints the reason and keeps running.
+- If a write of `state.json` or of a definition file fails, or a removal of a definition file fails, the command prints the file and the reason and keeps running.
 - If the product folder is the model folder, the command prints that the two folders are the same folder and stops with exit code 1.
 - If the port is in use, the command prints the reason and stops with exit code 1.
 

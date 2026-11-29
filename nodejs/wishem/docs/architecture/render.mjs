@@ -1703,7 +1703,7 @@ const wStorage = wpComponent(
   4,
   'Storage subsystems',
   '[Component: host-nodejs]',
-  'Read, watch, and write the model folders.',
+  'Read and watch the model folders, and write their files.',
 )
 const wStart = wpComponent(
   LEFT,
@@ -1766,7 +1766,7 @@ const componentsWorkbenchProcess = {
   name: 'components-workbench-process',
   title: 'Component diagram: the workbench process',
   description:
-    'The workbench process has seven components. The start script checks the product scripts with the launcher, starts the workbench construct and the Vite development server, and attaches the construct manager with the launcher. The page gets page code from the Vite development server and connects to the hub and to each product construct through it. The Vite development server passes the link to the workbench construct, and the link of each product construct to its product construct process, outside the boundary. The storage subsystems read, watch, and write the model folder and the product model folder, and send the model to the workbench construct. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link. The generator of the view types reads the definitions from the workbench construct.',
+    'The workbench process has seven components. The start script checks the product scripts with the launcher, starts the workbench construct and the Vite development server, and attaches the construct manager with the launcher. The page gets page code from the Vite development server and connects to the hub and to each product construct through it. The Vite development server passes the link to the workbench construct, and the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files and state.json of each one, and send the model to the workbench construct. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link. The generator of the view types reads the definitions from the workbench construct.',
   width: WIDTH_PX,
   height: WP_LEGEND_Y + LEGEND_H + 24,
   items: [
