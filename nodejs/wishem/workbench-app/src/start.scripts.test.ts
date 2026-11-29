@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
-import { storeInputs } from '@thrashplay/wishem-core'
+import { byteIndexInputs, storeInputs } from '@thrashplay/wishem-core'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import { hubInputs, openLink, webSocketChannel, type Hub } from '@thrashplay/wishem-hub'
 import { scriptWrites, type UpdatePart } from '@thrashplay/wishem-update'
@@ -294,6 +294,31 @@ describe('the workbench scripts of the start script', () => {
           'files:store/replace-model',
         ])
         expect(hub.record().filter((entry) => entry.type === 'store/replace-model')).toHaveLength(1)
+      } finally {
+        link.close()
+      }
+    })
+
+    it('gives a handler the entry of a hash of the byte index bytes', { timeout: 10_000 }, async () => {
+      const HASH = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+      scripts = writeScripts(`export default {
+  changed: (_props, { bytes }) => ({ renames: bytes('${HASH}')?.width ?? -1 }),
+}
+`)
+      const started = await run()
+      const { link, input, reader } = await openTestLink(started.linkUrl)
+      try {
+        const added = await input.submit(
+          byteIndexInputs('bytes').add({ hash: HASH, mediaType: 'image/png', size: 75, width: 7, height: 2 }),
+        )
+        expect(added.ok).toBe(true)
+
+        const renamed = await input.submit(
+          storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE, value: 'A' }),
+        )
+
+        expect(renamed.ok).toBe(true)
+        expect(fieldsOf(reader.read().store)[RENAMES]).toBe(7)
       } finally {
         link.close()
       }

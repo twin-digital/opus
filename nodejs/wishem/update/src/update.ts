@@ -1,5 +1,5 @@
 import { TIME_ID } from '@thrashplay/wishem-clock'
-import { isEqual, storeInputs, type ByteIndexPart, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
+import { isEqual, type ByteIndexPart, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
 import { InputRefusedError, type ApplyContext, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
   createLookups,
