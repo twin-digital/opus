@@ -1,7 +1,7 @@
 // Steps 10 and 11 of the test guide of the change 544-distribute-workbench: a product build from the installed workbench.
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -16,19 +16,7 @@ const START_MS = 20_000
 const POLL_MS = 15_000
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
-const COUNTER_TYPE = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
-
-const BEHAVIORS = `const COUNTER_TYPE = '${COUNTER_TYPE}'
-const COUNT_FIELD = '${COUNT_FIELD}'
-export const behaviors = [
-  {
-    id: 'my-game/count',
-    componentType: COUNTER_TYPE,
-    update: (fields) => ({ ...fields, [COUNT_FIELD]: fields[COUNT_FIELD] + 1 }),
-  },
-]
-`
 
 interface Port {
   read(): Record<string, unknown>
@@ -59,10 +47,13 @@ const addSample = async (project: string) => {
       )
     }
   }
-  await writeFile(join(product, 'behaviors.mjs'), BEHAVIORS)
+  await mkdir(join(product, 'scripts'), { recursive: true })
+  for (const suffix of ['ts', 'script.json', 'script.gen.ts']) {
+    await cp(join(SAMPLE, 'scripts', `Count.${suffix}`), join(product, 'scripts', `Count.${suffix}`))
+  }
 }
 
-const BUILD_ARGS = ['build', '--product', 'product/model', '--product-code', './product/behaviors.mjs']
+const BUILD_ARGS = ['build', '--product', 'product/model', '--product-scripts', 'product/scripts']
 
 await test('a product build from the installed workbench', { timeout: 120_000 }, async (t) => {
   const { root, wishem, work } = await installWorkbench(WRITE_MS, INSTALL_MS)

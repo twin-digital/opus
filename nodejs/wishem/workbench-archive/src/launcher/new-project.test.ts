@@ -51,7 +51,8 @@ describe('newProject', () => {
     const target = join(await temp(), 'my-game')
     const paths = await newProject(target)
     expect(paths.root).toBe(target)
-    expect(paths.productCode).toBe(join(target, 'product', 'behaviors.mjs'))
+    expect(paths.productScripts).toBe(join(target, 'product', 'scripts'))
+    expect(paths.productCode).toBeUndefined()
     const own = (await tree(target)).filter(
       (path) => !path.startsWith('workbench/model/') || path === 'workbench/model/',
     )
@@ -60,10 +61,10 @@ describe('newProject', () => {
         '.gitignore',
         'README.txt',
         'product/',
-        'product/behaviors.mjs',
         'product/model/',
         'product/model/definitions/',
         'product/model/state.json',
+        'product/scripts/',
         'product/views/',
         'product/views/react/',
         'workbench/',
@@ -71,10 +72,11 @@ describe('newProject', () => {
       ].sort(),
     )
     expect(await readFile(join(target, 'product', 'model', 'state.json'), 'utf8')).toBe('{ "entities": [] }\n')
-    expect(await readFile(join(target, 'product', 'behaviors.mjs'), 'utf8')).toBe('export const behaviors = []\n')
+    expect(existsSync(join(target, 'product', 'behaviors.mjs'))).toBe(false)
     expect(await readFile(join(target, '.gitignore'), 'utf8')).toBe('.wishem/\nbuild/\n')
     expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([])
     expect(await readdir(join(target, 'product', 'views', 'react'))).toEqual([])
+    expect(await readdir(join(target, 'product', 'scripts'))).toEqual([])
   })
 
   it('writes a README.txt with the commands and the paths of the project', async () => {
@@ -90,7 +92,7 @@ describe('newProject', () => {
         '',
         'Build the product:',
         `  cd ${target}`,
-        '  wishem build --product product/model --product-code ./product/behaviors.mjs --product-views product/views/react --name my-game --out build/my-game',
+        '  wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name my-game --out build/my-game',
         '',
       ].join('\n'),
     )
@@ -123,7 +125,7 @@ describe('newProject', () => {
     const target = await temp()
     const paths = await newProject(target)
     expect(paths.root).toBe(target)
-    expect(existsSync(join(target, 'product', 'behaviors.mjs'))).toBe(true)
+    expect(existsSync(join(target, 'product', 'scripts'))).toBe(true)
   })
 
   it('leaves no folder after a write that fails in the middle', async () => {
@@ -152,7 +154,7 @@ describe('newProject', () => {
   it('makes the parent folders of a new project', async () => {
     const base = await temp()
     const paths = await newProject(join(base, 'a', 'b', 'my-game'))
-    expect(existsSync(join(paths.root, 'product', 'behaviors.mjs'))).toBe(true)
+    expect(existsSync(join(paths.root, 'product', 'scripts'))).toBe(true)
   })
 
   it('refuses a file with a ProjectError and changes nothing', async () => {

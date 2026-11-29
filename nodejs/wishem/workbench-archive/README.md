@@ -61,11 +61,14 @@ wishem: start the workbench with: cd my-game && wishem workbench
 $ cd my-game && wishem workbench
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: product /home/ana/games/my-game/product/model
+wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: product: 0 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
+
+A new project has the empty folders `product/model/definitions/`, `product/views/react/`, and `product/scripts/`. Its `README.txt` gives the command `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
 
 `newProject` writes into `<folder>.new-<hex>` and renames it to `<folder>`. A folder that is not empty gives `wishem: <path> exists and is not empty`, and a path that is a file (or below a file) gives `wishem: <path> is not a folder, or a part of its path is a file`. Both end with exit code 1. An empty folder is replaced. After a fault, `newProject` removes the staging folder and the parent folders that it made.
 
@@ -74,7 +77,7 @@ wishem: workbench at http://127.0.0.1:5173/
 ## Tests
 
 - `pnpm test`: the unit tests of the version check, of the refusals of the writer, of `newProject`, of `projectPaths`, and of the options of `wishem workbench`.
-- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the sample product, the stop on `SIGTERM`, and the folder that is not a project. `build.guide.test.ts` builds the sample product of a new project with `wishem build`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view. When `docker info` fails, the test skips with a reason, and it fails when the environment variable `CI` is set. `launcher-bin.guide.test.ts` runs the bin as an old Node.js. `cleanup-on-signal.guide.test.ts` checks that a signal removes the temporary folders and kills the processes of the helpers. The tests need the network.
+- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the sample product with its script `Count` in `product/scripts/`, the stop on `SIGTERM`, and the folder that is not a project. `build.guide.test.ts` builds the sample product of a new project, with the script `Count`, with `wishem build --product-scripts product/scripts`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view and an empty `product/scripts/`. When `docker info` fails, the test skips with a reason, and it fails when the environment variable `CI` is set. `launcher-bin.guide.test.ts` runs the bin as an old Node.js. `cleanup-on-signal.guide.test.ts` checks that a signal removes the temporary folders and kills the processes of the helpers. The tests need the network.
 
 ## Release steps
 
