@@ -1,0 +1,17 @@
+# @thrashplay/wishem-browser-server
+
+The browser server and the page server that the Wishem packages with a browser test share. The package is private. It runs in Node.js.
+
+`pixi-page`, `three-renderers`, and `workbench-app` use it in their scripts. Each package keeps a short `scripts/browser-server.ts` that calls `runBrowserServer`.
+
+## Exports
+
+Each export is a subpath. Example: `@thrashplay/wishem-browser-server/browser-server`.
+
+- `browser-server`: `runBrowserServer({ packageDir, prepare?, afterStart? })`. It starts the pinned Playwright browser image in Docker, and it runs the command of `process.argv` with `WISHEM_BROWSER_WS_ENDPOINT` set. It removes the container on each exit path. `prepare` runs before the container starts. `afterStart` runs after the browser server listens.
+- `link-page`: `startLinkPage(settings, options)` serves a page with a Vite development server (no HMR) and passes the WebSocket at `/link` to a construct. `runLinkPage(settings)` is the command with `--port` and `--hub-port`. `StartError` marks a start that failed after the reason was logged. With `WISHEM_TEST_HOLD_START=1`, the start waits for SIGINT or SIGTERM (only the tests set it).
+- `proxy-errors`: `quietLinkErrors(linkUrl, log)` makes the `configure` hook of the Vite proxy of the link. It prints one short line for a refused link and nothing for a reset by the page.
+
+## Environment
+
+- `WISHEM_BROWSER_HOST`: the host that publishes the port of the browser server. The default comes from `DOCKER_HOST` or the Docker context.
