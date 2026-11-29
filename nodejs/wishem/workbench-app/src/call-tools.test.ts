@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   CallsFileError,
+  callThroughClient,
   formatLine,
   parseCalls,
   runCalls,
@@ -13,6 +14,18 @@ import {
   type Send,
   type ToolCall,
 } from '../scripts/call-tools.js'
+import type { Workbench } from '../scripts/start.js'
+
+/** Rejects when the promise does not settle within the limit. */
+const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`timeout: ${what()}`))
+    }, ms)
+    promise.then(resolve, reject).finally(() => {
+      clearTimeout(timer)
+    })
+  })
 
 const script = join(import.meta.dirname, '..', 'scripts', 'call-tools.ts')
 
@@ -35,6 +48,32 @@ const run = async (calls: ToolCall[], results: CallResult[]) => {
 
 const ok = (structured: unknown): CallResult => ({ isError: false, text: '', structured })
 const call = (tool: string, args: Record<string, unknown> = {}): ToolCall => ({ tool, arguments: args })
+
+describe('callThroughClient', () => {
+  const workbench = {} as Workbench
+
+  it('gives exit code 1 and a line, and sends no call, when the client cannot connect', async () => {
+    const lines: string[] = []
+    const connect = () => Promise.reject(new Error('connect ECONNREFUSED'))
+    const code = await callThroughClient(workbench, [call('guide')], (line) => lines.push(line), connect)
+    expect(code).toBe(1)
+    expect(lines).toEqual(['wishem: error: cannot connect to the tool server: connect ECONNREFUSED'])
+  })
+
+  it('gives exit code 0 and the end line after the last call', async () => {
+    const lines: string[] = []
+    const { send, sent } = fakeSend([ok({ a: 1 })])
+    const code = await callThroughClient(
+      workbench,
+      [call('guide')],
+      (line) => lines.push(line),
+      () => Promise.resolve(send),
+    )
+    expect(code).toBe(0)
+    expect(sent).toHaveLength(1)
+    expect(lines.at(-1)).toBe('wishem: the calls are done')
+  })
+})
 
 describe('parseCalls', () => {
   it('names the file when the text is not JSON', () => {
@@ -165,14 +204,7 @@ describe('call-tools.ts as a process', () => {
       child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
       child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
       const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
-      const code = await Promise.race([
-        exit,
-        new Promise<string>((resolve) => {
-          setTimeout(() => {
-            resolve(`timeout: ${text}`)
-          }, 10000)
-        }),
-      ])
+      const code = await within(exit, 10000, () => `the exit:\n${text}`)
 
       expect(code).toBe(1)
       expect(text).toContain(file)

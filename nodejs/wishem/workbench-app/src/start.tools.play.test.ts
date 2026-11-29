@@ -17,6 +17,8 @@ const appBarSidecar = join(import.meta.dirname, 'views', 'AppBar.view.json')
 const PAGE_LIMIT_MS = 15000
 const PLAY_LIMIT_MS = 20000
 const PART_LIMIT_MS = 10000
+const START_LIMIT_MS = 8000
+const STEP_LIMIT_MS = 5000
 
 /** Resolves when `check` holds. The caller names the event that makes it true; the wait ends on that event. */
 const waitFor = <T>(subscribe: (done: (value: T) => void) => () => void, limit: number, what: string) =>
@@ -30,6 +32,17 @@ const waitFor = <T>(subscribe: (done: (value: T) => void) => () => void, limit: 
       clearTimeout(timer)
       release()
       resolve(value)
+    })
+  })
+
+/** A start, a connect, a submit, or a call: it has its own limit below the timeout of the test. */
+const step = <T>(promise: Promise<T>, what: string, ms = STEP_LIMIT_MS) =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`timeout: ${what}`))
+    }, ms)
+    promise.then(resolve, reject).finally(() => {
+      clearTimeout(timer)
     })
   })
 
@@ -82,37 +95,47 @@ describe('a change through the tool server reaches a running product construct',
     rmSync(folder, { recursive: true, force: true })
   })
 
-  it('shows the new value and the new entity in the model of the construct play', { timeout: 60000 }, async () => {
-    workbench = await startWorkbench({
-      model: join(folder, 'model'),
-      views: join(folder, 'views'),
-      product: join(folder, 'product'),
-      productViews: join(folder, 'product-views'),
-      productScripts: join(folder, 'product-scripts'),
-      viewTypes: false,
-      port: 0,
-      hubPort: 0,
-      log: (text) => {
-        lines.push(text)
-        lineListeners.forEach((listener) => {
-          listener()
-        })
-      },
-    })
+  it('shows the new value and the new entity in the model of the construct play', { timeout: 120000 }, async () => {
+    workbench = await step(
+      startWorkbench({
+        model: join(folder, 'model'),
+        views: join(folder, 'views'),
+        product: join(folder, 'product'),
+        productViews: join(folder, 'product-views'),
+        productScripts: join(folder, 'product-scripts'),
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: (text) => {
+          lines.push(text)
+          lineListeners.forEach((listener) => {
+            listener()
+          })
+        },
+      }),
+      'the start of the workbench',
+      START_LIMIT_MS,
+    )
     await line('wishem: workbench at', PAGE_LIMIT_MS)
 
     const socket = new WebSocket(workbench.linkUrl)
-    const channel = await webSocketChannel(socket)
-    const workbenchLink = await openLink(channel, [{ id: 'tester', kind: 'input' }])
+    const channel = await step(webSocketChannel(socket), 'the channel of the workbench link')
+    const workbenchLink = await step(
+      openLink(channel, [{ id: 'tester', kind: 'input' }]),
+      'the open of the workbench link',
+    )
     cleanups.push(() => {
       workbenchLink.close()
     })
-    await workbenchLink.ports.tester.submit(constructInputs.start('play'))
+    await step(workbenchLink.ports.tester.submit(constructInputs.start('play')), 'the start of the play construct')
     const playLine = await line('construct play runs, link at', PLAY_LIMIT_MS)
     const address = /link at (ws:\/\/\S+)/.exec(playLine)?.[1] ?? ''
 
     const playSocket = new WebSocket(address)
-    const play = await openLink(await webSocketChannel(playSocket), [{ id: 'reader', kind: 'output' }])
+    const play = await step(
+      webSocketChannel(playSocket).then((playChannel) => openLink(playChannel, [{ id: 'reader', kind: 'output' }])),
+      'the link of the play construct',
+    )
     cleanups.push(() => {
       play.close()
     })
@@ -120,22 +143,31 @@ describe('a change through the tool server reaches a running product construct',
 
     const session = workbench.tools.openSession(newWishId())
     const client = new Client({ name: 'test', version: '1.0.0' })
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL(session.url), {
-        requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
-      }),
+    await step(
+      client.connect(
+        new StreamableHTTPClientTransport(new URL(session.url), {
+          requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
+        }),
+      ),
+      'the connect of the client',
     )
     cleanups.push(() => client.close())
     cleanups.push(() => session.close())
 
-    const set = await client.callTool({
-      name: 'setField',
-      arguments: { target: 'product', component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 1000 },
-    })
-    const add = await client.callTool({
-      name: 'addEntity',
-      arguments: { target: 'product', components: [{ type: COUNTER_TYPE, fields: { [COUNT_FIELD]: 7 } }] },
-    })
+    const set = await step(
+      client.callTool({
+        name: 'setField',
+        arguments: { target: 'product', component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 1000 },
+      }),
+      'the call of setField',
+    )
+    const add = await step(
+      client.callTool({
+        name: 'addEntity',
+        arguments: { target: 'product', components: [{ type: COUNTER_TYPE, fields: { [COUNT_FIELD]: 7 } }] },
+      }),
+      'the call of addEntity',
+    )
     expect(set.isError).not.toBe(true)
     expect(add.isError).not.toBe(true)
     const entity = (add.structuredContent as { entity: string }).entity

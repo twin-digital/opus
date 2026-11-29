@@ -437,7 +437,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   } catch (error) {
     await manager?.close().catch(() => undefined)
     await construct.close()
-    log(`wishem: the tool server cannot start on 127.0.0.1:${String(toolPort)}: ${errorMessage(error)}`)
+    log(
+      `wishem: the tool server cannot start${toolPort === 0 ? '' : ` on 127.0.0.1:${String(toolPort)}`}: ${errorMessage(error)}`,
+    )
     throw new StartError('the tool server cannot start')
   }
 

@@ -166,6 +166,28 @@ const sendThroughClient = async (workbench: Workbench): Promise<Send> => {
   }
 }
 
+/**
+ * Sends the calls through a client of the tool server. Returns the exit code: 1 when the client cannot connect,
+ * and 0 after the last call.
+ */
+export const callThroughClient = async (
+  workbench: Workbench,
+  calls: readonly ToolCall[],
+  log: (line: string) => void,
+  connect: (workbench: Workbench) => Promise<Send> = sendThroughClient,
+): Promise<number> => {
+  let send: Send
+  try {
+    send = await connect(workbench)
+  } catch (error) {
+    log(`wishem: error: cannot connect to the tool server: ${error instanceof Error ? error.message : String(error)}`)
+    return 1
+  }
+  await runCalls(calls, send, log)
+  log('wishem: the calls are done')
+  return 0
+}
+
 const main = async () => {
   let calls: ToolCall[]
   let options
@@ -188,11 +210,13 @@ const main = async () => {
     process.exit(1)
   }
   await runWorkbench(options, async (workbench) => {
-    const send = await sendThroughClient(workbench)
-    await runCalls(calls, send, (line) => {
+    const code = await callThroughClient(workbench, calls, (line) => {
       console.log(line)
     })
-    console.log('wishem: the calls are done')
+    if (code !== 0) {
+      await workbench.close().catch(() => undefined)
+      process.exit(code)
+    }
   })
 }
 
