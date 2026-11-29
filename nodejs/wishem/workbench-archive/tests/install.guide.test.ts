@@ -94,6 +94,18 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
   assert.equal(again.code, 1)
   assert.deepEqual(again.lines, [`wishem: ${archive} exists`])
 
+  // No version is given: the version of the package.
+  const { version } = JSON.parse(await readFile(join(PACKAGE, 'package.json'), 'utf8')) as { version: string }
+  const defaultOut = await tempFolder()
+  const unversioned = await run(
+    'the writer without a version',
+    process.execPath,
+    [join(PACKAGE, 'scripts', 'write-archive.ts'), '--out', defaultOut],
+    WRITE_MS,
+  )
+  assert.equal(unversioned.code, 0, unversioned.lines.join('\n'))
+  assert.deepEqual(unversioned.lines, [`wishem: archive at ${join(defaultOut, `wishem-workbench-${version}.tgz`)}`])
+
   // Step 3: the install outside the repository. The Wishem packages stay, npm gets the others.
   const install = await run('the install', 'npm', ['install', '--global', '--prefix', prefix, archive], INSTALL_MS, out)
   assert.equal(install.code, 0, install.lines.join('\n'))
@@ -101,6 +113,7 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
     assert.ok(existsSync(join(root, 'node_modules', '@thrashplay', name, 'package.json')), `${name} is not installed`)
   }
   assert.ok(existsSync(join(root, 'node_modules', 'react', 'package.json')), 'npm did not install react')
+  assert.doesNotMatch(await readFile(join(root, 'package.json'), 'utf8'), /pixi\.js/)
   const notice = await readFile(join(root, 'NOTICE.txt'), 'utf8')
   assert.match(notice, /All rights reserved\./)
   assert.match(notice, /Wishem/)

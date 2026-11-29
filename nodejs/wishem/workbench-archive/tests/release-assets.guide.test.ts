@@ -1,7 +1,7 @@
 // Steps 4, 6, 7, and 8 of the test guide of the change 550-release-workflow: the release-assets script and its two files.
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { readdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -26,6 +26,7 @@ const PATH = `/twin-digital/opus/releases/download/%40thrashplay%2Fwishem%40${ve
 
 let server: Server | undefined
 
+// The parent test holds the two tests, so that its t.after runs after both.
 await test('the release-assets script and its files', { timeout: 135_000 }, async (t) => {
   t.after(async () => {
     await cleanup()
@@ -40,13 +41,20 @@ await test('the release-assets script and its files', { timeout: 135_000 }, asyn
     'the release-assets script writes the archive and the sample product build',
     { timeout: 85_000 },
     async () => {
-      const ran = await run('the script', process.execPath, ['scripts/release-assets.ts'], SCRIPT_MS, PACKAGE)
+      // Files of an earlier run.
+      await mkdir(join(ASSETS, 'folder'), { recursive: true })
+      await writeFile(join(ASSETS, 'stale.tgz'), 'old')
+      const tmp = await tempFolder()
+      const ran = await run('the script', process.execPath, ['scripts/release-assets.ts'], SCRIPT_MS, PACKAGE, {
+        TMPDIR: tmp,
+      })
       assert.equal(ran.code, 0, ran.lines.join('\n'))
       assert.equal(
         ran.lines.at(-1),
         `wishem: release assets at ${ASSETS}: ${ARCHIVE}, sample-product.tar.gz`,
         ran.lines.join('\n'),
       )
+      assert.deepEqual(await readdir(tmp), [])
       const entries = (await readdir(ASSETS, { withFileTypes: true })).map((entry) => [entry.name, entry.isFile()])
       assert.deepEqual(
         entries.sort(),
