@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { Problem, Snapshot } from '@thrashplay/wishem-core'
 import { describeCounts, formatProblem } from './format.js'
 
-const snapshot = (definitions: number, entities: number) =>
+const snapshot = (definitions: number, entities: number, assets = 0) =>
   ({
     definitions: Array.from({ length: definitions }),
     entities: Array.from({ length: entities }),
+    assets: Array.from({ length: assets }),
   }) as unknown as Snapshot
 
 describe('describeCounts', () => {
@@ -17,6 +18,14 @@ describe('describeCounts', () => {
     [2, 1, '2 component types, 1 entity'],
   ])('describes %i component types and %i entities', (definitions, entities, text) => {
     expect(describeCounts(snapshot(definitions, entities))).toBe(text)
+  })
+
+  it.each([
+    [4, 1, 1, '4 component types, 1 entity, 1 asset'],
+    [1, 1, 2, '1 component type, 1 entity, 2 assets'],
+    [0, 0, 1, '0 component types, 0 entities, 1 asset'],
+  ])('names the assets for %i component types, %i entities, and %i assets', (definitions, entities, assets, text) => {
+    expect(describeCounts(snapshot(definitions, entities, assets))).toBe(text)
   })
 })
 
