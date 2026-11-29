@@ -21,6 +21,27 @@ describe('the root entry', () => {
     expect(Object.keys(sources)).toContain('./index.ts')
   })
 
+  it('imports no script, directly or through a module of src', () => {
+    const seen = new Set<string>()
+    const walk = (name: string) => {
+      if (seen.has(name)) {
+        return
+      }
+      seen.add(name)
+      const text = sources[name] ?? ''
+      const specifiers = [...text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1] ?? '')
+      for (const specifier of specifiers) {
+        expect(specifier, name).not.toMatch(/(^|\/)scripts(\/|$)/)
+        expect(specifier, name).not.toMatch(/\.script(\.gen)?(\.js|\.json)?$/)
+        if (specifier.startsWith('.')) {
+          walk(`./${specifier.replace(/^\.\//, '').replace(/\.js$/, '.ts')}`)
+        }
+      }
+    }
+    walk('./index.ts')
+    expect([...seen].sort()).toEqual(['./colors.ts', './ids.ts', './index.ts'])
+  })
+
   it('imports no view and no module of React', () => {
     for (const [name, text] of Object.entries(sources)) {
       if (name.endsWith('.test.ts')) {

@@ -894,11 +894,12 @@ The changesets, one for each distinct change:
 
 ## Issues of the same files
 
-The open issues of the type `Bug` with the label `app:wishem` (checked on 2026-11-28 after the merge of `f9d40ec8`): #871 only. #869 is closed: #879 fixed `module-check.ts` on `main`, and D19 uses the fixed check for each bundle.
+The open issues of the type `Bug` with the label `app:wishem` (checked on 2026-11-29): #904 and #905. #871 and #869 are closed: #879 fixed `module-check.ts` on `main`, and D19 uses the fixed check for each bundle.
 
-| Issue | What this change does                                                                                                                                                                                                                                                                        |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #871  | Not done. The scripts `a3-react-views/view-inputs.mjs` and `render-from-port.mjs` do not use product code or behaviors, and this change does not change them. The milestone scripts that this change changes (`a4-workbench/library-features.mjs`) get prop maps where they write a sidecar. |
+| Issue | What this change does                                                                                                                 |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| #904  | Not done. The print step of the a4 page driver (`page-driver.mjs`) is not a file of this change. `a4-workbench.md` records the fault. |
+| #905  | Not done. `cleanup-on-signal.guide.test.ts` and `tests/support.ts` of `workbench-archive` are not files of this change.               |
 
 The open pull request #881 (the stage folder of a stopped Godot export, and the Minors of #834) changes files of Tasks 9, 13, and 14: `product-build/src/run/main.ts` (the version check moves to `nodeVersionProblem` of the new `src/run/node-version.ts`; the new test support `src/run/reap.ts` gives `reapWhenParentDies`, which the tests of real processes of Tasks 13 and 14 can use), `src/run/main.test.ts`, `src/run/static-files.ts`, `src/build/notices.ts`, `src/build/build-product.test.ts`, `tests/support.ts`, `tests/build.guide.test.ts`, and `command/src/cli.ts` and `src/cli.build.test.ts`. When #881 merges before one of these tasks, the lead agent merges `main` into the branch before that task, and the task keeps the code of #881 (for example, `run.mjs` keeps the version check of `node-version.ts`).
 

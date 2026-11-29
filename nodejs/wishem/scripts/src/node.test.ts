@@ -34,6 +34,7 @@ describe('the loader of the scripts of a folder', () => {
   }
 
   beforeEach(() => {
+    // Vitest loads a folder with this name prefix with Node.js (`10-external-scripts.ts`).
     folder = mkdtempSync(join(tmpdir(), 'wishem-scripts-load-'))
   })
 

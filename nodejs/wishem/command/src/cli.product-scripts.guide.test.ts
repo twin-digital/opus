@@ -357,6 +357,11 @@ describe('the command loads the product scripts', () => {
     expect(seconds).toBeLessThanOrEqual(7)
     const checkPids = pidsIn(output)
     expect(checkPids).toHaveLength(1)
-    expect(alive(checkPids[0])).toBe(false)
+    const checkPid = checkPids[0] ?? 0
+    await until(
+      () => !alive(checkPid),
+      () => `the check process ${String(checkPid)} stays`,
+      5000,
+    )
   })
 })

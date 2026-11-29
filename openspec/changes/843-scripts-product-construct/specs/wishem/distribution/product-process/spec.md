@@ -168,9 +168,14 @@ When the construct process does not end in 5 seconds after `run.mjs` sends it a 
 
 ### Requirement: The construct process ends when run.mjs ends
 
-When the IPC channel to `run.mjs` closes, the construct process SHALL stop the clock and the hub, close each link, release the port, and end, so that no process of the build holds the port after `run.mjs` ends.
+When the IPC channel to `run.mjs` closes, the construct process SHALL stop the clock and the hub, close each link, release the port, and end, so that no process of the build holds the port after `run.mjs` ends. A reaper process that `run.mjs` starts ends a construct process that a handler blocks.
 
 #### Scenario: run.mjs is killed
 
 - **WHEN** a different process sends `SIGKILL` to `run.mjs` only, while the product process runs
+- **THEN** the construct process ends, and the port is free
+
+#### Scenario: A handler that blocks
+
+- **WHEN** a handler of a script of the build runs `for (;;) {}`, and a different process sends `SIGKILL` to `run.mjs`
 - **THEN** the construct process ends, and the port is free

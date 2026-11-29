@@ -22,8 +22,10 @@ const VIEWS = join(SAMPLE, 'views', 'react')
 const SCRIPTS = join(SAMPLE, 'scripts')
 const WORKBENCH_MODULE = join(SAMPLE, '..', 'workbench-app', 'src', 'outcome-text.ts')
 const README_SOURCE = join(import.meta.dirname, 'readme.txt')
-const BUILD_MS = 120_000
-const RUN_MS = 30_000
+// Measured: a build takes under 1 s, a test of a run under 1 s, and the file ends in about 8 s.
+// Limits: beforeAll 10 s, 8 tests of 10 s, 5 tests of 8 s or 16 s, and 23 tests with the default of 5 s.
+const BUILD_MS = 10_000
+const RUN_MS = 8_000
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 
 const exists = (path: string) =>

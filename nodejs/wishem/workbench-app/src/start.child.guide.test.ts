@@ -337,7 +337,17 @@ describe('the test guide: each product construct runs in a process of its own', 
     expect(endless.output()).not.toContain('wishem: workbench at')
 
     const missing = start(['--product', product, '--product-scripts', './missing'], { INIT_CWD: folder })
-    expect(await missing.exit).toBe(1)
+    let missingLimit: NodeJS.Timeout | undefined
+    const missingEnded = await Promise.race([
+      missing.exit,
+      new Promise<'limit'>((resolve) => {
+        missingLimit = setTimeout(() => {
+          resolve('limit')
+        }, 15000)
+      }),
+    ])
+    clearTimeout(missingLimit)
+    expect(missingEnded).toBe(1)
     expect(missing.output()).toContain(`wishem: the product scripts folder ${join(folder, 'missing')} does not exist`)
     expect(loadedIds()).toHaveLength(1)
     expect(alive(loadedIds()[0] ?? 0)).toBe(false)

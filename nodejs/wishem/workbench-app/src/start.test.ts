@@ -1038,6 +1038,7 @@ describe('the start script of the workbench', () => {
       const run = start(['--product', product, '--product-code', './code.mjs', '--port', '0', '--hub-port', '0'])
 
       expect(await run.exit).toBe(1)
+      expect(run.output()).toContain("wishem: Unknown option '--product-code'")
       expect(run.output()).not.toContain('wishem: workbench at')
     })
 

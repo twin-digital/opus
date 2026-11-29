@@ -21,7 +21,10 @@ const readSidecar = async (folder: string, file: string): Promise<unknown> => {
   }
 }
 
-/** Reads the sidecars and imports the code files of the folder, in the order of the names. */
+/**
+ * Reads the sidecars and imports the code files of the folder, in the order of the names.
+ * Node.js caches each imported module, so a second call in one process gives the first version of a changed code file.
+ */
 export const readScriptSources = async (folder: string): Promise<ScriptSource[]> => {
   let names: string[]
   try {

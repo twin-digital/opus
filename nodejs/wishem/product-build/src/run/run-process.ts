@@ -15,7 +15,7 @@ export const BLOCK_STOP = join(import.meta.dirname, 'block-stop.ts')
 export const END_AT_LISTENING = join(import.meta.dirname, 'end-at-listening.ts')
 
 /** The limit of each wait for an event of a process. */
-export const WAIT_MS = 15_000
+export const WAIT_MS = 4_000
 
 export interface RunningProduct {
   child: ChildProcess

@@ -21,15 +21,21 @@ const alive = (pid: number): boolean => {
 }
 
 /** Rejects when the check does not end in 21 seconds. */
-const within = <T>(promise: Promise<T>): Promise<T> =>
-  Promise.race([
-    promise,
-    new Promise<never>((_resolve, reject) => {
-      setTimeout(() => {
-        reject(new Error('The check did not end in 21 seconds.'))
-      }, 21000)
-    }),
-  ])
+const within = async <T>(promise: Promise<T>): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('The check did not end in 21 seconds.'))
+        }, 21000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 describe('checkProductScripts', () => {
   const folders: string[] = []

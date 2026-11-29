@@ -118,7 +118,18 @@ await test('a product build from the installed workbench', { timeout: 120_000 },
     try {
       const port = Object.values(link.ports)[0]
       const countOf = () => Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(port.read()))?.[1])
-      const first = await waitFor('a count', () => (Number.isNaN(countOf()) ? undefined : countOf()), POLL_MS)
+      const modelCount = Number(
+        new RegExp(`"${COUNT_FIELD}":\\s*(\\d+)`).exec(
+          await readFile(join(SAMPLE, 'model', 'state.json'), 'utf8'),
+        )?.[1],
+      )
+      assert.ok(!Number.isNaN(modelCount))
+      // The script Count runs with the permission model: the count differs from the count of the model.
+      const first = await waitFor(
+        'a count that the script changed',
+        () => (Number.isNaN(countOf()) || countOf() === modelCount ? undefined : countOf()),
+        POLL_MS,
+      )
       await waitFor('a higher count', () => (countOf() > first ? true : undefined), POLL_MS)
     } finally {
       link.close()

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
+import { TIME_ID, type TimePart } from '@thrashplay/wishem-clock'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import type { Model } from '@thrashplay/wishem-core'
 import { COLOR_FIELD, COLOR_TYPE } from '@thrashplay/wishem-sample-product'
@@ -86,6 +87,8 @@ const openStage = async () => {
     return {
       stage,
       update: () => read().update as UpdatePart | undefined,
+      /** The tick count of the part `time` of `play`. */
+      ticks: () => (read()[TIME_ID] as TimePart | undefined)?.ticks,
       /** The color field of the store of `play`. The stage draws no picture of a disabled component. */
       color: () =>
         (read().store as Model).entities[0].components.find((component) => component.type === COLOR_TYPE)?.fields[
@@ -190,6 +193,8 @@ test('steps 3 to 7: the fault of a script shows in the controls, the list, and t
     await expect(status).toHaveText('Paused', WAIT)
     const live = await openStage()
     try {
+      const paused = await tick()
+      await poll('the stage link at the tick of the page', () => live.ticks() === paused)
       const x = live.color()
       expect(x).toMatch(/^#[0-9a-f]{6}$/)
       await expect.poll(() => pictureColor(page), WAIT).toBe(x)
@@ -200,6 +205,7 @@ test('steps 3 to 7: the fault of a script shows in the controls, the list, and t
         const before = await tick()
         await control('Step').click()
         await expect.poll(tick, WAIT).toBe(before + 1)
+        await poll('the stage link at the new tick', () => live.ticks() === before + 1)
         expect(live.color()).toBe(x)
       }
       await box.click()
@@ -208,6 +214,7 @@ test('steps 3 to 7: the fault of a script shows in the controls, the list, and t
       const before = await tick()
       await control('Step').click()
       await expect.poll(tick, WAIT).toBe(before + 1)
+      await poll('the stage link at the new tick', () => live.ticks() === before + 1)
       await expect.poll(() => pictureColor(page), WAIT).not.toBe(x)
       expect(live.color()).not.toBe(x)
     } finally {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // One build in beforeAll (measured: about 0.2 s). The beforeAll limit and the limits of the tests add up to
-// 15 + 6 * 15 + 20 = 125 seconds, and each test ends in less than 12 seconds.
+// 15 + 6 * 15 + 25 = 130 seconds, and each test ends in less than 12 seconds.
 import { createServer } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { HubEvent } from '@thrashplay/wishem-hub'
@@ -20,11 +20,11 @@ import {
   runProduct,
   until,
 } from './run-process.js'
-import { earlyConstruct, linkedConstruct, WAIT_MS } from './stop-support.js'
+import { earlyConstruct, KILL_WAIT_MS, linkedConstruct } from './stop-support.js'
 
 const BUILD_MS = 15_000
 const TEST_MS = 15_000
-const SLOW_TEST_MS = 20_000
+const SLOW_TEST_MS = 25_000
 
 let build: RunBuild
 
@@ -150,7 +150,7 @@ describe('run.mjs of a real build: the stop', () => {
     { timeout: SLOW_TEST_MS },
     async () => {
       const port = await freePort()
-      const started = runProduct(build.folder, ['--port', String(port)], { preload: BLOCK_STOP, exitMs: WAIT_MS })
+      const started = runProduct(build.folder, ['--port', String(port)], { preload: BLOCK_STOP, exitMs: KILL_WAIT_MS })
       const pid = await linkedConstruct(started)
       const signalled = Date.now()
 

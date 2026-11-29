@@ -139,7 +139,7 @@ The context SHALL give `entity(id)`, `component(id)`, `components(entity, compon
 #### Scenario: The entities with a component type
 
 - **WHEN** two of three entities have a `Counter` component, and a handler calls `entitiesWith(<Counter>)`
-- **THEN** the result is the two entities in the model order, each with its ID, its flag `enabled`, and the IDs of its components
+- **THEN** the result is the two entities in the model order, each with its ID, its flag `enabled`, and its components (each with its ID, its entity, its component type, its flag `enabled`, and its props)
 
 #### Scenario: An ID that does not exist
 

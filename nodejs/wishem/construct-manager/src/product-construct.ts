@@ -144,6 +144,7 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
   let held: Promise<void> | undefined
 
   try {
+    // Same continuation as the listen of `serveHub`: no client sends an input before `update/start`.
     hub.start()
     if (options.holdScriptsStart === undefined) {
       startScripts()

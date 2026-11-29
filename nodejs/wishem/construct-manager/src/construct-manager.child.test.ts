@@ -433,6 +433,7 @@ describe('attachConstructManager with product construct processes', () => {
       expect(entry('play')?.status).toBe('running')
       await eventually(() => Number(countOf(stateOf('play'))) > 2)
       expect((stateOf('play').update as { begun: boolean }).begun).toBe(true)
+      expect(timeOf(stateOf('play')).running).toBe(true)
     })
 
     it(
@@ -471,6 +472,20 @@ describe('attachConstructManager with product construct processes', () => {
         expect(manager.running.size).toBe(0)
       },
     )
+
+    it('reports failed and leaves no process for two scripts of one component type', { timeout: 20000 }, async () => {
+      const scripts = await writeScripts(stepCode(1))
+      await writeFile(
+        join(scripts, 'Other.script.json'),
+        JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } }),
+      )
+      await writeFile(join(scripts, 'Other.ts'), stepCode(2))
+      setup({ productScripts: scripts })
+      await start()
+      expect(entry('play')?.status).toBe('failed')
+      expect(entry('play')?.message).toContain('Other.script.json')
+      expect(manager.running.size).toBe(0)
+    })
 
     it(
       'reports failed for a handler that calls process.exit(3), and runs again after a stop and a start',

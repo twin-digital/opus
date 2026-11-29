@@ -4,7 +4,9 @@ import type { RunningProduct } from './run-process.js'
 
 export const COUNTER = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 export const TRIGGER = 99
-export const WAIT_MS = 15_000
+export const WAIT_MS = 4_000
+/** The limit of the wait for the exit of `run.mjs` when the construct process must be killed (5 seconds). */
+export const KILL_WAIT_MS = 15_000
 
 /** A script of `Count` that runs `body` when the count changes to the trigger value. */
 export const onTrigger = (body: string) =>

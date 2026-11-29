@@ -173,7 +173,7 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
     )
   })()
 
-  const faultLine = fault && `${faultText(fault)}. Correct the script, then press Stop and Run.`
+  const faultLine = fault && `${faultText(fault).replace(/\.$/, '')}. Correct the script, then press Stop and Run.`
   const alert = faultLine ?? line ?? (state.status === 'Failed' ? state.message : undefined)
 
   return (

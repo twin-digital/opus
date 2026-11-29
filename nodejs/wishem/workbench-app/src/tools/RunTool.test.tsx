@@ -456,6 +456,21 @@ describe('RunTool', () => {
       ])
     })
 
+    it('adds no second period to a message that ends with a period', async () => {
+      draw()
+      await running('paused')
+      const message =
+        'ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.'
+      draw(
+        input,
+        withViews,
+        connected(fakeStagePort({ time: time(3, false), update: updatePart(colorFault({ message })) })),
+      )
+      expect(lines()).toEqual([
+        `The script Color failed at the event time/advance: ${message} Correct the script, then press Stop and Run.`,
+      ])
+    })
+
     it('sends time/set-running true for Resume while the fault is held', async () => {
       await faulted()
       await press('Resume')
