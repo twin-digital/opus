@@ -60,8 +60,6 @@ Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The p
 }
 ```
 
-The file `state.json` of a model folder holds `entities` and, when the model has an asset, `assets`.
-
 Two component types with the same label cause a warning. The model stays correct. The path of the warning is `definitions`, the index of the later of the two component types, and `label`.
 
 ## Validation
