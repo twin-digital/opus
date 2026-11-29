@@ -195,6 +195,11 @@ A product construct SHALL apply `update/start` after its hub starts and before t
 - **WHEN** `scriptProcessOptions` makes the read paths in a checkout of the repository
 - **THEN** each read path is the real path of a package folder or of the folder of the product scripts, and no read path is the model folder, the home folder, or the root of the repository
 
+#### Scenario: The installed workbench grants its node_modules folder
+
+- **WHEN** `scriptProcessOptions` makes the read paths and the `package.json` of `@thrashplay/wishem-construct-manager` is in a `node_modules` folder and has no `dependencies` field
+- **THEN** the read paths hold the real path of that `node_modules` folder, and no read path is a folder above it
+
 ### Requirement: The network flag and the Windows variable of a process that loads product scripts
 
 On Node.js 25 or later, `scriptProcessOptions` SHALL add `--allow-net` for a product construct process, because the process serves its link, and SHALL NOT add it for a check. On Windows, the environment SHALL hold `SystemRoot` of the process that starts it, and no other variable.

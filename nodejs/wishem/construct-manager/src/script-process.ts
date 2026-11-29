@@ -1,6 +1,6 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { findPackageJSON } from 'node:module'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /** The fork options of a process that loads the scripts of a folder. */
@@ -20,6 +20,8 @@ export interface ScriptProcessContext {
   platform?: NodeJS.Platform
   /** The environment of the parent. Default: `process.env`. */
   env?: NodeJS.ProcessEnv
+  /** The package.json of construct-manager. Default: the one of this package. */
+  packageJson?: string
 }
 
 /** Finds the package.json of `name` as seen from the package.json at `from`, or `undefined`. */
@@ -31,9 +33,19 @@ const findDependency = (name: string, from: string): string | undefined => {
   }
 }
 
-const dependencyNames = (packageJson: string): string[] => {
+const readDependencies = (packageJson: string): string[] | undefined => {
   const parsed = JSON.parse(readFileSync(packageJson, 'utf8')) as { dependencies?: Record<string, string> }
-  return Object.keys(parsed.dependencies ?? {})
+  return parsed.dependencies === undefined ? undefined : Object.keys(parsed.dependencies)
+}
+
+/** The nearest `node_modules` folder that holds `folder`, or `undefined`. */
+const enclosingNodeModules = (folder: string): string | undefined => {
+  for (let current = dirname(folder); current !== dirname(current); current = dirname(current)) {
+    if (basename(current) === 'node_modules') {
+      return current
+    }
+  }
+  return undefined
 }
 
 /** The real path of `path`, or its absolute path when it does not exist. */
@@ -45,9 +57,12 @@ const realPathOf = (path: string): string => {
   }
 }
 
-/** The real folders of this package and of each package of the closure of its `dependencies`. */
-const packageFolders = (): string[] => {
-  const own = findPackageJSON('..', import.meta.url)
+/**
+ * The real folders of this package and of each package of the closure of its `dependencies`.
+ * A package in a `node_modules` folder with no `dependencies` field (the installed workbench) adds that folder.
+ */
+const packageFolders = (packageJson: string | undefined): string[] => {
+  const own = packageJson ?? findPackageJSON('..', import.meta.url)
   if (own === undefined) {
     throw new Error('The package.json of @thrashplay/wishem-construct-manager was not found.')
   }
@@ -59,7 +74,15 @@ const packageFolders = (): string[] => {
       continue
     }
     folders.add(folder)
-    for (const name of dependencyNames(current)) {
+    const names = readDependencies(current)
+    if (names === undefined) {
+      const nodeModules = enclosingNodeModules(folder)
+      if (nodeModules !== undefined) {
+        folders.add(nodeModules)
+      }
+      continue
+    }
+    for (const name of names) {
       const found = findDependency(name, current)
       if (found !== undefined) {
         queue.push(realpathSync(found))
@@ -78,7 +101,7 @@ export const scriptProcessOptions = (
   context: ScriptProcessContext,
 ): ScriptProcessOptions => {
   const major = Number((context.nodeVersion ?? process.versions.node).split('.')[0])
-  const paths = new Set(packageFolders())
+  const paths = new Set(packageFolders(context.packageJson))
   if (folder !== undefined) {
     paths.add(realPathOf(folder))
   }

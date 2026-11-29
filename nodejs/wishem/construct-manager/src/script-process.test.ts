@@ -1,8 +1,8 @@
-import { realpath } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { scriptProcessOptions } from './script-process.js'
 
 const PACKAGE_FOLDER = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
@@ -106,5 +106,37 @@ describe('scriptProcessOptions read paths', () => {
     for (const path of forbidden) {
       expect(paths).not.toContain(path)
     }
+  })
+})
+
+describe('scriptProcessOptions installed layout', () => {
+  const roots: string[] = []
+
+  afterEach(async () => {
+    await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+  })
+
+  it('holds the real node_modules folder of a package with no dependencies field, and no folder above it', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-installed-')))
+    roots.push(root)
+    const nodeModules = join(root, 'install', 'node_modules')
+    const packageFolder = join(nodeModules, '@thrashplay', 'wishem-construct-manager')
+    await mkdir(packageFolder, { recursive: true })
+    await writeFile(
+      join(packageFolder, 'package.json'),
+      JSON.stringify({ name: '@thrashplay/wishem-construct-manager', version: '1.0.0' }),
+    )
+    const paths = readPaths(
+      scriptProcessOptions(SAMPLE_SCRIPTS, { link: true, packageJson: join(packageFolder, 'package.json') }).execArgv,
+    )
+    expect(paths).toContain(nodeModules)
+    expect(paths).not.toContain(join(root, 'install'))
+    expect(paths).not.toContain(root)
+    expect(paths.filter((path) => path.startsWith(root)).sort()).toEqual([packageFolder, nodeModules].sort())
+  })
+
+  it('holds no node_modules folder for a package of the checkout', () => {
+    const paths = readPaths(scriptProcessOptions(SAMPLE_SCRIPTS, { link: true }).execArgv)
+    expect(paths).not.toContain(join(PACKAGE_FOLDER, 'node_modules'))
   })
 })
