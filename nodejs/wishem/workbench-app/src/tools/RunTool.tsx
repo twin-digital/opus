@@ -2,7 +2,7 @@ import type { TimePart } from '@thrashplay/wishem-clock'
 import { constructInputs, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import type { Input } from '@thrashplay/wishem-hub'
 import { Renderer, sendInput, type InputPort, type PortReader } from '@thrashplay/wishem-renderer-react'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { RunBar } from '../components/RunBar.js'
 import type { RunControl } from '../components/run-bar-types.js'
 import { StageFrame } from '../components/StageFrame.js'
@@ -11,6 +11,7 @@ import type { ProductViews } from './product-views.js'
 import { runState } from './run-state.js'
 import { faultLine, NO_PORT, reloadErrorLine, stagePortOf, useUpdatePart } from './script-fault.js'
 import type { StageState } from './use-stage-link.js'
+import { createStageInput, reasonOf, waitForSend } from './stage-input.js'
 import { usePart } from './use-part.js'
 
 export interface RunToolProps {
@@ -24,7 +25,6 @@ export interface RunToolProps {
 }
 
 const CONSTRUCT = 'play'
-const WAIT_MS = 5000
 const DEFAULT_STEP_MS = 50
 
 const LABELS: Record<RunControl, string> = {
@@ -36,44 +36,6 @@ const LABELS: Record<RunControl, string> = {
   back: 'Step back',
 }
 
-const lastSendOf = (port: PortReader) =>
-  (port.read().constructs as ConstructList | undefined)?.constructs[CONSTRUCT]?.lastSend
-
-/** Waits until `lastSend` has this sequence number or a larger one, for at most 5 seconds. */
-const waitForSend = (port: PortReader, seq: number): Promise<ReturnType<typeof lastSendOf>> =>
-  new Promise((resolve) => {
-    const done = (): boolean => {
-      const last = lastSendOf(port)
-      if (last && last.seq >= seq) {
-        finish(last)
-        return true
-      }
-      return false
-    }
-    const timer = setTimeout(() => {
-      finish(undefined)
-    }, WAIT_MS)
-    const unsubscribe = port.subscribe(() => {
-      done()
-    })
-    function finish(value: ReturnType<typeof lastSendOf>) {
-      clearTimeout(timer)
-      unsubscribe()
-      resolve(value)
-    }
-    done()
-  })
-
-const reasonOf = (result: NonNullable<ReturnType<typeof lastSendOf>>['result']): string => {
-  if (result.ok) {
-    return ''
-  }
-  if (result.reason === 'error') {
-    return result.message
-  }
-  return result.problems[0]?.message ?? result.reason
-}
-
 /** The run controls and the stage of the product construct `play`. */
 export const RunTool = ({ port, input, productViews, stage }: RunToolProps): ReactNode => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
@@ -82,6 +44,7 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
   const update = useUpdatePart(stage)
   const fault = update?.fault ?? undefined
   const time = usePart(stagePort ?? NO_PORT, 'time') as TimePart | undefined
+  const stageInput = useMemo(() => createStageInput({ input, port }), [input, port])
   const [busy, setBusy] = useState<RunControl>()
   const [line, setLine] = useState<string>()
 
@@ -169,7 +132,7 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
     }
     return (
       <StageFrame note={stage.state === 'down' ? 'The product is not reachable. The page tries again.' : undefined}>
-        <Renderer port={stagePort} views={productViews.views} />
+        <Renderer port={stagePort} input={stageInput} views={productViews.views} />
       </StageFrame>
     )
   })()

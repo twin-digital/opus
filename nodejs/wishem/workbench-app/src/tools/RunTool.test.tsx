@@ -8,7 +8,7 @@ import {
   type ReportPayload,
 } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Input, type Port, type SubmitResult } from '@thrashplay/wishem-hub'
-import type { InputPort, ViewTable } from '@thrashplay/wishem-renderer-react'
+import type { InputPort, ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
 import { act, type ComponentType } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -390,6 +390,76 @@ describe('RunTool', () => {
     expect(lastInputs().every(({ type }) => type.startsWith('constructs/'))).toBe(true)
     const hello = JSON.parse(FakeWebSocket.instances.at(-1)?.sent[0] ?? '{}') as { subsystems: { kind: string }[] }
     expect(hello.subsystems.map(({ kind }) => kind)).toEqual(['output'])
+  })
+
+  describe('the stage input', () => {
+    const captured: { tools?: ViewTools<{ color: string }> } = {}
+    const Capture = (_props: ViewProps) => null
+    const capturing: ViewTable = new Map([
+      [
+        TYPE,
+        {
+          sidecar: 'Color.view.json',
+          componentType: TYPE,
+          props: { color: FIELD },
+          view: ((props: ViewProps) => {
+            captured.tools = props.wishem as ViewTools<{ color: string }>
+            return Capture(props)
+          }) as never,
+        },
+      ],
+    ])
+
+    const stageWith = async () => {
+      draw()
+      await running('paused')
+      const stagePort = fakeStagePort({ store: model, time: time(3, false) })
+      draw(input, { views: capturing }, connected(stagePort))
+      return stagePort
+    }
+
+    it('sends wishem.send as constructs/send for play, and gives the result of the construct', async () => {
+      await stageWith()
+      const outcome = captured.tools?.send('reset')
+      await settle()
+      const sent = lastInputs().at(-1)
+      expect(sent).toMatchObject({
+        type: 'constructs/send',
+        payload: { construct: 'play', input: { type: 'update/send', payload: { name: 'reset' } } },
+      })
+      await report({
+        status: 'running',
+        link: LINK,
+        time: 'paused',
+        lastSend: { seq: sent?.seq ?? 0, result: { ok: true, seq: 12 } },
+      })
+      await expect(outcome).resolves.toEqual({ ok: true, seq: 12 })
+    })
+
+    it('gives the rejection of the construct with its problem', async () => {
+      await stageWith()
+      const outcome = captured.tools?.send('reset')
+      await settle()
+      const seq = lastInputs().at(-1)?.seq ?? 0
+      const problems = [{ message: 'A fault of the script Color holds the construct.' }]
+      await report({
+        status: 'running',
+        link: LINK,
+        time: 'paused',
+        lastSend: { seq, result: { ok: false, reason: 'invalid', problems } },
+      })
+      await expect(outcome).resolves.toEqual({ ok: false, reason: 'invalid', problems })
+    })
+
+    it('rejects a field input from the stage with not-permitted and records nothing', async () => {
+      await stageWith()
+      const before = lastInputs().length
+      await expect(captured.tools?.setField('color', '#fff')).resolves.toMatchObject({
+        ok: false,
+        reason: 'not-permitted',
+      })
+      expect(lastInputs()).toHaveLength(before)
+    })
   })
 
   it('does not call the input port when a control is disabled', async () => {
