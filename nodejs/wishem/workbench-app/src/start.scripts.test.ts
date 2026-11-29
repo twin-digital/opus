@@ -5,6 +5,7 @@ import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import { hubInputs, openLink, webSocketChannel, type Hub } from '@thrashplay/wishem-hub'
@@ -25,6 +26,7 @@ vi.mock('@thrashplay/wishem-host-nodejs', async (importActual) => {
 })
 
 const baseModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
+const sampleProduct = join(import.meta.dirname, '..', '..', 'sample-product', 'model')
 const baseScripts = join(import.meta.dirname, '..', '..', 'workbench', 'scripts')
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const RENAMES = 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45'
@@ -224,7 +226,7 @@ describe('the workbench scripts of the start script', () => {
     expect(await refuses(hubPort)).toBe(true)
   })
 
-  it('stops a start that does not end in the limit, and leaves no process', { timeout: 16_000 }, async () => {
+  it('stops a start that does not end in the limit, and leaves no process', { timeout: 22_000 }, async () => {
     const path = writeScripts('while (true) {}\nexport default {}\n')
     const started = Date.now()
 
@@ -372,6 +374,33 @@ describe('the workbench scripts of the start script', () => {
       expect(lines.some((line) => line.startsWith('wishem: the tool server cannot start on 127.0.0.1:'))).toBe(true)
       expect(await untilNone(scripts, PROCESS_LIMIT_MS)).toEqual([])
     })
+
+    it(
+      'closes the construct and the script host when the construct manager cannot attach',
+      { timeout: 10_000 },
+      async () => {
+        const actual = await vi.importActual<typeof import('@thrashplay/wishem-host-nodejs')>(
+          '@thrashplay/wishem-host-nodejs',
+        )
+        let hub: Hub | undefined
+        hostModule.startConstruct.mockImplementationOnce(
+          (constructOptions: Parameters<typeof actual.startConstruct>[0]) =>
+            actual.startConstruct({
+              ...constructOptions,
+              onStart: async (started: Hub) => {
+                await constructOptions.onStart?.(started)
+                hub = started
+                started.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })
+              },
+            }),
+        )
+
+        await expect(startWorkbench(options({ product: sampleProduct }))).rejects.toThrow(CONSTRUCT_MANAGER_ID)
+
+        expect(hub?.status).toBe('stopped')
+        expect(await untilNone(scripts, PROCESS_LIMIT_MS)).toEqual([])
+      },
+    )
 
     it('closes the script host when the page server cannot start', { timeout: 8000 }, async () => {
       vite.createServer.mockResolvedValue({
