@@ -129,6 +129,22 @@ describe('startConstruct', () => {
     await rm(folder, { recursive: true, force: true })
   })
 
+  describe('The model folder holds an asset', () => {
+    const A = 'a_5b3f9c2d-7e41-4a86-9d0c-1f2e3a4b5c6d'
+    const withAsset = { ...state('Wishem'), assets: [{ id: A, enabled: true, components: [comp(A, CT, { [FLD]: 'x' })] }] }
+
+    it('starts with the asset in the store, and names it in the line of a corrected model', async () => {
+      await writeFile(path.join(folder, 'state.json'), JSON.stringify(withAsset))
+      const started = await start()
+      expect((started.hub.read().store as Model).assets).toHaveLength(1)
+
+      await writeFile(path.join(folder, 'state.json'), 'not json')
+      await eventually(() => lines.includes('wishem: the last correct model stays'))
+      await writeFile(path.join(folder, 'state.json'), JSON.stringify(withAsset))
+      await eventually(() => lines.includes('wishem: the model is correct: 1 component type, 1 entity, 1 asset'))
+    })
+  })
+
   describe('The server is local', () => {
     it('opens a link for a program on the same computer', async () => {
       const started = await start()

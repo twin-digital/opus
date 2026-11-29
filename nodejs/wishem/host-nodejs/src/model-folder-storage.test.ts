@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createStore, isEqual, storeInputs, validateModel } from '@thrashplay/wishem-core'
@@ -433,6 +433,154 @@ describe('the storage subsystem for files', () => {
       await eventually(() => lines.filter(isHeld).length === 2)
       await pause(200)
       expect(lines.filter(isEqualAgain)).toHaveLength(1)
+    })
+  })
+
+  describe('A change of the assets is written to state.json', () => {
+    const CTB = 'ct_5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d'
+    const FB = 'fld_6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e'
+    const CTU = 'ct_7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f'
+    const FU = 'fld_8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a'
+    const A1 = 'a_9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'
+    const H1 = `sha256-${'1'.repeat(64)}`
+    const H2 = `sha256-${'2'.repeat(64)}`
+    const H3 = `sha256-${'3'.repeat(64)}`
+    const bytesDefinition = { id: CTB, label: 'Image', fields: [{ id: FB, label: 'data', type: 'bytes', accept: ['image/*'] }] }
+    const useDefinition = { id: CTU, label: 'Use', fields: [{ id: FU, label: 'asset', type: 'asset' }] }
+    const newAsset = (hash: string) => ({ id: A1, components: [comp(A1, CTB, { [FB]: hash })] })
+    const addAsset = (hash = H1) => client.submit(inputs.addAsset(newAsset(hash)))
+    const fileKeys = async () => Object.keys(JSON.parse(await stateText()) as object)
+    const fileHash = async () => {
+      const file = JSON.parse(await stateText()) as { assets?: Model['assets'] }
+      return file.assets?.[0]?.components[0]?.fields[FB]
+    }
+    const hash = () => store().assets[0]?.components[0]?.fields[FB]
+    const hasAssets = async () => (await fileKeys()).includes('assets')
+    let recorded = 0
+    const recordedTypes = () =>
+      hub
+        .record()
+        .slice(recorded)
+        .map(({ type }) => type)
+
+    beforeEach(async () => {
+      await writeFile(path.join(folder, 'definitions', `${CTB}.json`), JSON.stringify(bytesDefinition))
+      await writeFile(path.join(folder, 'definitions', `${CTU}.json`), JSON.stringify(useDefinition))
+      await eventually(() => store().definitions.length === 3)
+      recorded = hub.record().length
+    })
+
+    it('writes the key entities and then the key assets for an added asset', async () => {
+      expect((await addAsset()).ok).toBe(true)
+      await eventually(hasAssets)
+      expect(await fileKeys()).toEqual(['entities', 'assets'])
+      const reread = validateModel((await actualRead(folder)).data)
+      expect(reread.ok && reread.model).toEqual(store())
+    })
+
+    it('writes only the key entities after the last asset is removed', async () => {
+      await addAsset()
+      await eventually(hasAssets)
+      expect((await client.submit(inputs.removeAsset(A1))).ok).toBe(true)
+      await eventually(async () => !(await hasAssets()))
+      expect(await fileKeys()).toEqual(['entities'])
+    })
+
+    it('writes the hash before the change after a rewind', async () => {
+      await addAsset(H1)
+      await eventually(async () => (await fileHash()) === H1)
+      const before = hub.seq
+      await client.submit(inputs.setField({ component: cid(A1, CTB), field: FB, value: H2 }))
+      await eventually(async () => (await fileHash()) === H2)
+
+      expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
+
+      await eventually(async () => (await fileHash()) === H1)
+      expect(hash()).toBe(H1)
+    })
+
+    it('writes no key assets for a model with no asset', async () => {
+      await setTitle('Hello')
+      await eventually(async () => (await fileTitle()) === 'Hello')
+      expect(await fileKeys()).toEqual(['entities'])
+    })
+
+    it('writes nothing for an asset input while the definitions differ', async () => {
+      const model = { definitions: [definition('Renamed'), bytesDefinition, useDefinition], entities: store().entities }
+      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+      await eventually(() => lines.filter(isHeld).length === 1)
+      const text = await stateText()
+
+      expect((await addAsset()).ok).toBe(true)
+      await pause(300)
+
+      expect(writes()).toBe(0)
+      expect(await stateText()).toBe(text)
+    })
+
+    it.skipIf(process.getuid?.() === 0)(
+      'writes nothing for a definition change and then an asset while definitions is read-only',
+      async () => {
+        const definitions = path.join(folder, 'definitions')
+        await chmod(definitions, 0o555)
+        try {
+          const model = { definitions: [definition('Renamed'), bytesDefinition, useDefinition], entities: store().entities }
+          expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+          expect((await addAsset()).ok).toBe(true)
+          await pause(300)
+          expect(writes()).toBe(0)
+          expect(await fileKeys()).toEqual(['entities'])
+        } finally {
+          await chmod(definitions, 0o755)
+        }
+      },
+    )
+
+    it('writes one time for an asset input, and sends no input for the write', async () => {
+      await addAsset()
+      await eventually(hasAssets)
+      await pause(400)
+      expect(writes()).toBe(1)
+      expect(recordedTypes()).toEqual(['store/add-asset'])
+    })
+
+    it('keeps the asset for a hand edit of a label in a definition file', async () => {
+      await addAsset()
+      await eventually(hasAssets)
+      await writeFile(path.join(folder, 'definitions', `${CT}.json`), JSON.stringify(definition('Bar')))
+      await eventually(() => store().definitions.find((item) => item.id === CT)?.label === 'Bar')
+      await pause(200)
+      expect(store().assets).toHaveLength(1)
+      expect(hash()).toBe(H1)
+    })
+
+    it('sends one replace-model input for a hand edit of a hash', async () => {
+      await addAsset()
+      await eventually(hasAssets)
+      await pause(200)
+      await writeFile(path.join(folder, 'state.json'), (await stateText()).replace(H1, H3))
+      await eventually(() => hash() === H3)
+      await pause(200)
+      expect(recordedTypes()).toEqual(['store/add-asset', 'store/replace-model'])
+    })
+
+    it('shows a problem and keeps the store for a hand edit that removes an asset in use', async () => {
+      await addAsset()
+      const user = { id: E2, components: [comp(E2, CTU, { [FU]: A1 })] }
+      expect((await client.submit(inputs.addEntity(user))).ok).toBe(true)
+      await eventually(async () => (await stateText()).includes(E2))
+      await pause(200)
+      const before = store()
+      const count = hub.record().length
+      const file = JSON.parse(await stateText()) as { assets?: unknown }
+      delete file.assets
+      await writeFile(path.join(folder, 'state.json'), JSON.stringify(file))
+
+      await eventually(() => lines.some((line) => line.includes('state.json') && line.includes(A1)))
+      await pause(200)
+
+      expect(store()).toBe(before)
+      expect(hub.record()).toHaveLength(count)
     })
   })
 
