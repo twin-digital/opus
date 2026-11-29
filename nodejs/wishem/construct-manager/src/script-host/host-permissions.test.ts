@@ -123,11 +123,15 @@ export default {
     expect(process.env.WISHEM_TEST_SECRET).toBe(SECRET_ENV)
   }, 10_000)
 
-  it.skipIf(major < 25)('denies a TCP connection on Node.js 25 or later', async () => {
-    expectDenied('connect')
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(connections).toBe(0)
-  }, 10_000)
+  it.skipIf(major < 25)(
+    'denies a TCP connection on Node.js 25 or later',
+    async () => {
+      expectDenied('connect')
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(connections).toBe(0)
+    },
+    10_000,
+  )
 
   it.each(['24.16.0', '26.1.0'])('gives no --allow-net for Node.js %s', (nodeVersion) => {
     const { execArgv } = scriptProcessOptions(scriptsFolder, { link: false, nodeVersion })
