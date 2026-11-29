@@ -95,7 +95,6 @@ export const attachScripts = (hub: Hub): ScriptsPort => {
       event.input.type === 'time/set-running' &&
       isRecord(event.input.payload) &&
       event.input.payload.running === true &&
-      fault === null &&
       !part.begun &&
       !starting
     ) {

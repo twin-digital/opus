@@ -352,6 +352,7 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
         }
         return {
           ...part,
+          started: part.started.filter((id) => !retyped.has(id)),
           fault: { ...handled.fault, seq: input.seq },
           missed: { live: liveIds, changed: missedChanged },
           writes: [],

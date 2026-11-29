@@ -96,7 +96,7 @@ export const eventsOf = (input: EventRuleInput): EventRuleResult => {
         continue
       }
       started.push(component.id)
-      const wasLive = input.live.has(component.id) && !retyped.has(component.id)
+      const wasLive = input.live.has(component.id)
       if (isLive && !wasLive) {
         events.push({ event: 'enable', ...target })
       } else if (!isLive && wasLive) {

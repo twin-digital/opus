@@ -302,12 +302,17 @@ At a fault, `missed` SHALL hold `live`, the IDs of the started components that w
 
 ### Requirement: A held fault stops the handlers until the time runs again
 
-While the part `update` holds a fault, the update subsystem SHALL run no handler, the wrapped store SHALL apply each input of the store, and the update subsystem SHALL refuse `time/advance`. For each input of the store while the fault is held, the update subsystem SHALL add to `changed` of `missed` the names of the mapped props that the input changed for each component of `live`. `time/set-running` with `running` `true` SHALL set `fault` and `missed` to `null`.
+While the part `update` holds a fault, the update subsystem SHALL run no handler, the wrapped store SHALL apply each input of the store, and the update subsystem SHALL refuse each input that is not an input of the store and is not `time/set-running`. Each input of the store SHALL add the names of its changed mapped props to `changed` of `missed`. `time/set-running` with `running` `true` SHALL set `fault` and `missed` to `null`.
 
 #### Scenario: A tick while a fault is held
 
 - **WHEN** the part `update` holds a fault of `Color`, and an input subsystem sends one tick
 - **THEN** the result is `invalid`, a problem says `A fault of the script Color holds the construct.`, and the part `time` does not change
+
+#### Scenario: update/start while a fault is held
+
+- **WHEN** the part `update` holds a fault, and an input subsystem sends `update/start`
+- **THEN** the result is `invalid`, a problem says `A fault of the script <name> holds the construct.`, and `onFault` of a scripts port gets a fault with the event `update/start`
 
 #### Scenario: A change of the panel while a fault is held
 
@@ -347,6 +352,11 @@ In the input that clears a fault, the update subsystem SHALL send the events of 
 
 - **WHEN** an input `store/add-entity` adds an entity with an enabled `Counter` component while a fault is held, and then the fault clears
 - **THEN** the handler of `start` runs for that component in the input of the clear
+
+#### Scenario: A component that gets a different type while a fault is held
+
+- **WHEN** an input `store/replace-model` gives a live component a different type with a script while a fault is held, and then the fault clears
+- **THEN** the component is not in `missed.live`, the handler of `start` of the new type runs in the input of the clear, and no handler of the old type runs
 
 ### Requirement: The scripts port starts the scripts and pauses at a fault
 

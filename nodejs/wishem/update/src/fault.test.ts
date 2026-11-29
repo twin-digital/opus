@@ -221,14 +221,16 @@ describe('the fault of a handler', () => {
   })
 
   it('gives a fault of null after a rewind to a state before the fault', async () => {
-    const { hub, tick, input, update } = await begin({ 'time/advance': throwAt(C1, () => new Error('x')) })
+    const { tick, input, update } = await begin({ 'time/advance': throwAt(C1, () => new Error('x')) })
     await tick()
     const faulted = update()
     expect(faulted.fault).not.toBeNull()
     await input.submit(hubInputs.rewind(1))
     expect(update().fault).toBeNull()
+    expect(update().missed).toBeNull()
+    expect(update().begun).toBe(true)
+    expect(update().started).toEqual([C1, C2])
     expect(update().fault).not.toEqual(faulted.fault)
-    expect(hub.read()[UPDATE_ID]).toBe(update())
   })
 })
 
@@ -450,5 +452,110 @@ describe('the held events at the clear', () => {
     expect(update().fault).toBeNull()
     expect(update().begun).toBe(false)
     expect(update().started).toEqual([])
+  })
+})
+
+describe('a component that gets a different type', () => {
+  const OTHER = 'ct_22222222-2222-4222-8222-222222222222'
+
+  const retypedModel = (): Model => {
+    const start = model()
+    return {
+      definitions: [...start.definitions, { ...start.definitions[0], id: OTHER, label: 'Other' }],
+      entities: [{ id: E1, enabled: true, components: [{ ...thing(C1), type: OTHER }, thing(C2)] }],
+    }
+  }
+
+  const harness = async () => {
+    const seen: string[] = []
+    const flags = { colorBroken: false, otherBroken: false }
+    const log =
+      (name: string): Handlers['start'] =>
+      (_props, { self }) => {
+        seen.push(`${name}:${self.component}`)
+        return undefined
+      }
+    const color: Handlers = {
+      start: log('Color.start'),
+      enable: log('Color.enable'),
+      disable: log('Color.disable'),
+      changed: log('Color.changed'),
+      'time/advance': (_props, { self }) => {
+        if (flags.colorBroken && self.component === C2) {
+          throw new Error('held')
+        }
+        return undefined
+      },
+    }
+    const other: Handlers = {
+      start: (props, context) => {
+        if (flags.otherBroken) {
+          throw new Error('bad')
+        }
+        return log('Other.start')(props, context)
+      },
+    }
+    const hub = createHub({
+      subsystems: [
+        createTime(),
+        ...createUpdate({
+          store: createStore({ model: model() }),
+          scripts: [
+            script(color),
+            { name: 'Other', componentType: OTHER, props: { count: COUNT, color: COLOR }, handlers: other },
+          ],
+        }),
+      ],
+    })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    await input.submit({ type: UPDATE_START })
+    seen.length = 0
+    return {
+      flags,
+      seen,
+      tick: () => input.submit(timeInputs.advance(50)),
+      resume: () => input.submit(timeInputs.setRunning(true)),
+      update: () => hub.read()[UPDATE_ID] as UpdatePart,
+      retype: () => input.submit(storeInputs().replaceModel(retypedModel())),
+    }
+  }
+
+  it('gives start to the new type, nothing to the old type, and keeps the component started', async () => {
+    const { retype, seen, update } = await harness()
+    const result = await retype()
+    expect(result.ok).toBe(true)
+    expect(seen).toEqual([`Other.start:${C1}`])
+    expect(update().started).toEqual([C1, C2])
+  })
+
+  it('leaves the retyped component out of missed at a fault of the same input, and gives it start at the clear', async () => {
+    const { flags, retype, resume, seen, update } = await harness()
+    flags.otherBroken = true
+    await retype()
+    expect(update().fault).toMatchObject({ script: 'Other', event: 'start', component: C1 })
+    expect(update().missed).toEqual({ live: [C2], changed: {} })
+    flags.otherBroken = false
+    await resume()
+    expect(update().fault).toBeNull()
+    expect(seen).toEqual([`Other.start:${C1}`])
+    expect(update().started).toEqual([C1, C2])
+  })
+
+  it('leaves the retyped component out of missed while a fault is held, and gives it start at the clear', async () => {
+    const { flags, tick, retype, resume, seen, update } = await harness()
+    flags.colorBroken = true
+    await tick()
+    expect(update().fault).toMatchObject({ script: 'Color', component: C2 })
+    expect(update().missed).toEqual({ live: [C1, C2], changed: {} })
+    await retype()
+    expect(seen).toEqual([])
+    expect(update().missed).toEqual({ live: [C2], changed: {} })
+    expect(update().started).toEqual([C2])
+    flags.colorBroken = false
+    await resume()
+    expect(update().fault).toBeNull()
+    expect(seen).toEqual([`Other.start:${C1}`])
+    expect(update().started).toEqual([C1, C2])
   })
 })

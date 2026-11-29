@@ -1,4 +1,4 @@
-import { createStore, type Model } from '@thrashplay/wishem-core'
+import { createStore, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { TIME_ID, createTime, startClock, timeInputs, type ClockTimer, type TimePart } from '@thrashplay/wishem-clock'
 import { createHub, hubInputs, type Hub } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
@@ -172,6 +172,49 @@ describe('attachScripts', () => {
     expect(types(hub).filter((entry) => entry === `scripts:${UPDATE_START}`)).toHaveLength(2)
     expect(update(hub)).toMatchObject({ begun: true, fault: null, started: [C1] })
     expect(calls).toEqual([C1, C1])
+  })
+
+  it('sends one pause for two events that apply before the pause', async () => {
+    const { handlers } = failingAt(1)
+    const { hub, controls } = build(handlers)
+    let queued = false
+    controls.subscribe((event) => {
+      if (event.type === 'applied' && event.input.type === 'time/advance' && !queued) {
+        queued = true
+        void controls.submit(storeInputs().setField({ component: C1, field: COUNT, value: 1 }))
+        void controls.submit(storeInputs().setField({ component: C1, field: COUNT, value: 2 }))
+      }
+    })
+    attachScripts(hub)
+    await controls.submit(timeInputs.setRunning(true))
+    await controls.submit(timeInputs.advance(50))
+    await flush()
+    expect(types(hub).filter((entry) => entry === 'scripts:time/set-running')).toHaveLength(1)
+  })
+
+  it('sends one update/start for two Resume inputs in a row', async () => {
+    const state = { broken: true }
+    const { hub, controls } = build({
+      start: () => {
+        if (state.broken) {
+          throw new Error('boom')
+        }
+        return undefined
+      },
+    })
+    let queued = false
+    controls.subscribe((event) => {
+      if (event.type === 'applied' && event.input.type === 'time/set-running' && !state.broken && !queued) {
+        queued = true
+        void controls.submit(timeInputs.setRunning(true))
+      }
+    })
+    attachScripts(hub)
+    await flush()
+    state.broken = false
+    await controls.submit(timeInputs.setRunning(true))
+    await flush()
+    expect(types(hub).filter((entry) => entry === `scripts:${UPDATE_START}`)).toHaveLength(2)
   })
 
   it('calls onFault one time for each new fault', async () => {
