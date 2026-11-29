@@ -81,6 +81,7 @@ const alive = (pid: number) => {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 const readJson = <T>(file: string) => JSON.parse(readFileSync(file, 'utf8')) as T
 const writeJson = (file: string, value: unknown) => {
   writeFileSync(file, JSON.stringify(value, null, 2))
@@ -277,7 +278,7 @@ describe('the test guide: the command with the assets of a product', () => {
     expect(assetIds(productModel())).toEqual([ASSET_1, ASSET_2])
 
     // Step 7: play runs, and has a live count of 25.
-    expect(await send(constructInputs.start('play', { running: false } as never))).toMatchObject({ ok: true })
+    expect(await send(constructInputs.start('play', { running: false }))).toMatchObject({ ok: true })
     const entryOf = (): ConstructEntry | undefined => (command.port.read().constructs as ConstructList).constructs.play
     await until(
       () => entryOf()?.status === 'running' && entryOf()?.link !== undefined,
@@ -341,7 +342,9 @@ describe('the test guide: the command with the assets of a product', () => {
     expect(hashOf(productModel(), ASSET_1)).toContain(H2)
     const linesBefore = outputLines.length
 
-    first && (first.fields[IMAGE_BYTES] = H2)
+    if (first) {
+      first.fields[IMAGE_BYTES] = H2
+    }
     writeJson(stateFile, upper)
     const recovered = 'wishem: product: the model is correct: 4 component types, 1 entity, 2 assets'
     await until(
