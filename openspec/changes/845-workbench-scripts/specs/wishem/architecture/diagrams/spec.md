@@ -91,8 +91,13 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: The archive writer writes the workbench archive
 
-- **WHEN** a person runs the archive writer of `@thrashplay/wishem-workbench-archive`, and the designer installs the archive
+- **WHEN** a person runs the archive writer of `@thrashplay/wishem`, and the designer installs the archive
 - **THEN** the container diagram shows the archive writer as a Node.js container, the workbench archive as a store of files, a relationship from the archive writer to the workbench archive with the label "Writes [file system]", and a relationship from the designer to the workbench archive with the label "Installs [npm]"
+
+#### Scenario: The release-assets script builds the sample product
+
+- **WHEN** the `release-assets` script of `@thrashplay/wishem` writes the workbench archive and runs `wishem build` for the sample product build
+- **THEN** the container diagram shows a relationship from the archive writer to the Wishem command process with the label "Starts [child process]", and the row of the archive writer in the table names `scripts/write-archive.ts`, `scripts/release-assets.ts`, and the job `release-assets` of the CI run of `main`
 
 #### Scenario: The designer starts the workbench of a project
 
