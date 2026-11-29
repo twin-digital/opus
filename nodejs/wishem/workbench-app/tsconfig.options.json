@@ -7,7 +7,9 @@
     "allowImportingTsExtensions": true,
     // Nothing imports a browser application, so there are no declarations to emit.
     "declaration": false,
-    "declarationMap": false
+    "declarationMap": false,
+    // The package `eventsource` (of the MCP client) has TypeScript source that the `source` condition selects.
+    "paths": { "eventsource": ["./src/test/eventsource-types.d.ts"] }
   },
   "exclude": ["dist", "dist-style-guide", "node_modules", "playwright-report", "test-results"]
 }

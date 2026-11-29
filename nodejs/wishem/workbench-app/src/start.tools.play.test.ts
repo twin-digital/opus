@@ -21,7 +21,7 @@ const PART_LIMIT_MS = 10000
 /** Resolves when `check` holds. The caller names the event that makes it true; the wait ends on that event. */
 const waitFor = <T>(subscribe: (done: (value: T) => void) => () => void, limit: number, what: string) =>
   new Promise<T>((resolve, reject) => {
-    let release = () => undefined as void
+    let release: () => void = () => undefined
     const timer = setTimeout(() => {
       release()
       reject(new Error(`timeout: ${what}`))
@@ -142,18 +142,20 @@ describe('a change through the tool server reaches a running product construct',
 
     const store = () => reader.read().store as Model
     const ready = () => {
-      const counter = store().entities.flatMap((e) => e.components).find((c) => c.id === COUNTER_COMPONENT)
-      return store().entities.some((e) => e.id === entity) && ((counter?.fields[COUNT_FIELD] as number) ?? 0) >= 1000
+      const counter = store()
+        .entities.flatMap((e) => e.components)
+        .find((c) => c.id === COUNTER_COMPONENT)
+      return store().entities.some((e) => e.id === entity) && (counter?.fields[COUNT_FIELD] as number) >= 1000
     }
-    await waitFor<void>(
+    await waitFor<undefined>(
       (done) => {
         if (ready()) {
-          done()
+          done(undefined)
           return () => undefined
         }
         return reader.subscribe(() => {
           if (ready()) {
-            done()
+            done(undefined)
           }
         })
       },

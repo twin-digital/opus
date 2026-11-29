@@ -167,7 +167,11 @@ describe('call-tools.ts as a process', () => {
       const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
       const code = await Promise.race([
         exit,
-        new Promise<string>((resolve) => setTimeout(() => resolve(`timeout: ${text}`), 10000)),
+        new Promise<string>((resolve) => {
+          setTimeout(() => {
+            resolve(`timeout: ${text}`)
+          }, 10000)
+        }),
       ])
 
       expect(code).toBe(1)

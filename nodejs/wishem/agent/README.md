@@ -124,6 +124,15 @@ Other error results:
 
 Each removal has `destructiveHint: true`.
 
+## Use in the workbench
+
+The `start` script of `@thrashplay/wishem-workbench-app` starts the tool server in the workbench process (`startToolServer({ hub, folders, port })`). It gives the hub of the workbench construct, and the folders of the views and of the product scripts:
+
+- `workbench`: the folder `--views`.
+- `product` (only with `--product`): the folders `--product-views` and `--product-scripts`.
+
+The script prints `wishem: tool server at <address>` before the address of the page, and exposes the server as `Workbench.tools`. The dev script `scripts/call-tools.ts` opens a wish session through `Workbench.tools` and sends the tool calls of a JSON file through the real transport. See the README of `workbench-app`.
+
 ## Example
 
 The test `src/readme-example.test.ts` runs this example.

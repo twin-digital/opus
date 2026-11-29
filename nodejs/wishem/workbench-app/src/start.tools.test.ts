@@ -89,8 +89,8 @@ describe('the tool server of the start script', () => {
         }
       }
     }
-    child.stdout?.on('data', onData)
-    child.stderr?.on('data', onData)
+    child.stdout.on('data', onData)
+    child.stderr.on('data', onData)
     const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
     const line = (test: string | RegExp) =>
       within(
@@ -242,23 +242,29 @@ describe('the tool server of the start script', () => {
       }),
     ).rejects.toBeInstanceOf(StartError)
 
-    expect(lines.some((line) => line.startsWith('wishem: the tool server') && line.includes(String(toolPort)))).toBe(true)
+    expect(lines.some((line) => line.startsWith('wishem: the tool server') && line.includes(String(toolPort)))).toBe(
+      true,
+    )
     expect(lines.some((line) => line.startsWith('wishem: workbench at'))).toBe(false)
     expect(await refuses(hubPort)).toBe(true)
     expect(await refuses(pagePort)).toBe(true)
   })
 
-  it('ends with exit code 0 after an interrupt and refuses the port of the tool server', { timeout: 20000 }, async () => {
-    const started = start([])
-    await started.line('wishem: workbench at')
-    const port = Number(TOOL_LINE.exec(started.output())?.[2])
-    expect(await refuses(port)).toBe(false)
+  it(
+    'ends with exit code 0 after an interrupt and refuses the port of the tool server',
+    { timeout: 20000 },
+    async () => {
+      const started = start([])
+      await started.line('wishem: workbench at')
+      const port = Number(TOOL_LINE.exec(started.output())?.[2])
+      expect(await refuses(port)).toBe(false)
 
-    started.child.kill('SIGINT')
+      started.child.kill('SIGINT')
 
-    expect(await within(started.exit, EXIT_LIMIT_MS, () => started.output())).toBe(0)
-    expect(await refuses(port)).toBe(true)
-  })
+      expect(await within(started.exit, EXIT_LIMIT_MS, () => started.output())).toBe(0)
+      expect(await refuses(port)).toBe(true)
+    },
+  )
 
   it('ends with a non-zero exit code when the tool server cannot listen', { timeout: 20000 }, async () => {
     const started = startFromCode(await blockedPort())

@@ -42,8 +42,10 @@ export const parseCalls = (text: string, file: string): ToolCall[] => {
       throw new CallsFileError(`the calls file ${file} is not correct: item ${String(index + 1)} has no "tool"`)
     }
     const args = entry.arguments ?? {}
-    if (typeof args !== 'object' || args === null || Array.isArray(args)) {
-      throw new CallsFileError(`the calls file ${file} is not correct: item ${String(index + 1)} has no object "arguments"`)
+    if (typeof args !== 'object' || Array.isArray(args)) {
+      throw new CallsFileError(
+        `the calls file ${file} is not correct: item ${String(index + 1)} has no object "arguments"`,
+      )
     }
     return { tool: entry.tool, arguments: args as Record<string, unknown> }
   })
@@ -73,15 +75,10 @@ const resolveReference = (reference: string, current: number, results: Results):
     throw fail('has no result')
   }
   let value: unknown = results.get(m)
-  for (const name of (match[2] ?? '').split('.')) {
+  for (const name of match[2].split('.')) {
     if (Array.isArray(value) && /^\d+$/.test(name) && Number(name) < value.length) {
       value = value[Number(name)]
-    } else if (
-      typeof value === 'object' &&
-      value !== null &&
-      !Array.isArray(value) &&
-      Object.hasOwn(value, name)
-    ) {
+    } else if (typeof value === 'object' && value !== null && !Array.isArray(value) && Object.hasOwn(value, name)) {
       value = (value as Record<string, unknown>)[name]
     } else {
       throw fail(`has no field "${name}"`)
@@ -108,7 +105,10 @@ const resolveValue = (value: unknown, current: number, results: Results): unknow
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => {
         const resolved = resolveString(key, current, results)
-        return [typeof resolved === 'string' ? resolved : JSON.stringify(resolved), resolveValue(item, current, results)]
+        return [
+          typeof resolved === 'string' ? resolved : JSON.stringify(resolved),
+          resolveValue(item, current, results),
+        ]
       }),
     )
   }
