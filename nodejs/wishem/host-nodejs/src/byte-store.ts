@@ -3,9 +3,31 @@ import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises
 import path from 'node:path'
 
 import { isBytesHash } from '@thrashplay/wishem-core'
-import type { Problem } from '@thrashplay/wishem-core'
+import type { ByteEntry, Problem } from '@thrashplay/wishem-core'
+import type { InputProblem, RejectionReason } from '@thrashplay/wishem-hub'
 
 import { contentHash } from './describe-bytes.js'
+
+export interface PutBytesOptions {
+  /** The media type that the writer knows. A media type of the bytes of an image wins. */
+  mediaType?: string
+  /** The name of the asset file of a hash that gets a file first, for example `iron-ring`. */
+  name?: string
+}
+
+export type PutBytesResult =
+  { ok: true; hash: string; entry: ByteEntry } | { ok: false; reason: RejectionReason; problems: InputProblem[] }
+
+/** The bytes API of a store: the hidden store and the byte index of one model folder. */
+export interface StoredBytes {
+  /**
+   * Writes the bytes to the hidden store, and sends the `add` input of the byte index when it has no entry for the hash.
+   * Equal bytes give the same hash and at most one `add`.
+   */
+  put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
+  /** The bytes of a hash, or `undefined` when the hidden store does not have them. */
+  read(hash: string): Promise<Uint8Array | undefined>
+}
 
 export interface ByteStoreOptions {
   /** The model folder. */

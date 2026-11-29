@@ -9,6 +9,7 @@ import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
 import { ASSETS_FOLDER, assetValues, createFileTable } from './asset-files.js'
 import type { AssetPlan, AssetValue } from './asset-files.js'
 import { createByteStore } from './byte-store.js'
+import type { PutBytesOptions, PutBytesResult, StoredBytes } from './byte-store.js'
 import { contentHash, describeBytes } from './describe-bytes.js'
 import { describeCounts, formatProblem } from './format.js'
 import type { ModelBytes } from './model-bytes.js'
@@ -73,6 +74,8 @@ export interface ModelFolderStorage {
    * Prints a line when the model folder does not hold the last changes of the store.
    */
   close(): Promise<void>
+  /** Present when the options give `byteIndex`. */
+  readonly bytes?: StoredBytes
 }
 
 type Definitions = Model['definitions']
@@ -829,7 +832,37 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
+  let putting: Promise<unknown> = Promise.resolve()
+  const putBytes = async (data: Uint8Array, putOptions: PutBytesOptions = {}): Promise<PutBytesResult> => {
+    if (hidden === undefined || table === undefined || byteIndex === undefined || bytesInputs === undefined) {
+      throw new Error('the storage subsystem has no byte index')
+    }
+    const hash = await hidden.write(data)
+    if (putOptions.name !== undefined) {
+      table.setName(hash, putOptions.name)
+    }
+    const index = hub.read()[byteIndex] as ByteIndexPart
+    if (Object.hasOwn(index, hash)) {
+      return { ok: true, hash, entry: index[hash] }
+    }
+    const entry = describeBytes(data, { mediaType: putOptions.mediaType })
+    const outcome = await files.submit(bytesInputs.add({ hash, ...entry }))
+    return outcome.ok ? { ok: true, hash, entry } : { ok: false, reason: outcome.reason, problems: outcome.problems }
+  }
+  const stored: StoredBytes | undefined =
+    hidden === undefined ? undefined : (
+      {
+        put: (data, putOptions) => {
+          const result = putting.then(() => putBytes(data, putOptions))
+          putting = result.catch(() => undefined)
+          return result
+        },
+        read: (hash) => hidden.read(hash),
+      }
+    )
+
   return {
+    ...(stored === undefined ? {} : { bytes: stored }),
     watch: () => {
       // Watches by name, so a replaced `state.json` stays watched.
       folderWatcher = observe(folder, (name) => {

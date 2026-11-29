@@ -506,12 +506,12 @@ describe('startConstruct with more model subsystems', () => {
 
   it('puts the parts store and extra in this order', async () => {
     const started = await start({ subsystems: [extra] })
-    expect(Object.keys(started.hub.read())).toEqual(['store', 'extra'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra'])
   })
 
   it('puts the parts store, product, and extra in this order', async () => {
     const started = await start({ subsystems: [extra], product: productFolder })
-    expect(Object.keys(started.hub.read())).toEqual(['store', 'product', 'extra'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'product-bytes', 'product', 'extra'])
   })
 
   it('applies an input of a type that the subsystem declares', async () => {
@@ -536,7 +536,7 @@ describe('startConstruct with more model subsystems', () => {
   it('puts the parts of two subsystems in the order of the list', async () => {
     const second: ModelSubsystem<{ n: number }> = { ...extra, id: 'second', inputs: ['second/add'] }
     const started = await start({ subsystems: [extra, second] })
-    expect(Object.keys(started.hub.read())).toEqual(['store', 'extra', 'second'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra', 'second'])
   })
 
   it('applies the inputs of each subsystem of the list', async () => {
@@ -551,7 +551,7 @@ describe('startConstruct with more model subsystems', () => {
 
   it('gives the same joined state as before with no option', async () => {
     const started = await start()
-    expect(Object.keys(started.hub.read())).toEqual(['store'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store'])
   })
 })
 
