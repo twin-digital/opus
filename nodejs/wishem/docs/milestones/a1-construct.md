@@ -63,6 +63,8 @@ To put the copy back to the first state, run the two commands again.
 
 ## 1. The `wishem` command
 
+The text of this section describes the milestone as it was built. It names `--product-code`. The product scripts replace the native behaviors since #843, and `wishem start` takes `--product-scripts <folder>`.
+
 The `wishem` command reads a model folder, runs one construct, and serves the link on a port.
 
 ### 1.1 Start the construct

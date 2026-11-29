@@ -41,7 +41,7 @@ pnpm install
 pnpm build --filter "@thrashplay/wishem-*"
 ```
 
-Result: the build ends with `Tasks:    19 successful, 19 total`. It took 15 seconds for the writer. A build with an empty cache can take longer.
+Result: the build ends with `Tasks:    23 successful, 23 total`. It took 15 seconds for the writer. A build with an empty cache can take longer.
 
 ### The copies
 
@@ -207,7 +207,7 @@ The command `pnpm exec` starts the command in the folder `nodejs/wishem/workbenc
 
    ```sh
    RAW=nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs
-   node $RAW --once --send '{"type":"constructs/start","payload":{"construct":"play"}}' | grep '"result"'
+   node $RAW --once --send '{"type":"constructs/start","payload":{"construct":"play"}}' | grep '"t":"result"'
    ```
 
    Result: `received: {"t":"result","request":1,"result":{"ok":true,"seq":1}}`. Terminal 1 prints `wishem: construct play runs in the process <pid>` and `wishem: construct play runs, link at ws://127.0.0.1:<port>/link`.
@@ -224,7 +224,7 @@ The command `pnpm exec` starts the command in the folder `nodejs/wishem/workbenc
 3. Pause. Terminal 2:
 
    ```sh
-   node $RAW --once --send "{\"type\":\"constructs/send\",\"payload\":{\"construct\":\"play\",\"input\":{\"type\":\"time/set-running\",\"payload\":{\"running\":false}}}}" | grep '"result"'
+   node $RAW --once --send "{\"type\":\"constructs/send\",\"payload\":{\"construct\":\"play\",\"input\":{\"type\":\"time/set-running\",\"payload\":{\"running\":false}}}}" | grep '"t":"result"'
    ```
 
    Result: `"ok":true`. Read the product construct twice (step 2), one second apart. Both lines show `"running":false` and the same ticks (19 in the writer run).
@@ -232,10 +232,10 @@ The command `pnpm exec` starts the command in the folder `nodejs/wishem/workbenc
 4. A stop and a start in one pass:
 
    ```sh
-   node $RAW --once --send '{"type":"constructs/stop","payload":{"construct":"play"}}' --send '{"type":"constructs/start","payload":{"construct":"play","running":false}}' | grep '"result"'
+   node $RAW --once --send '{"type":"constructs/stop","payload":{"construct":"play"}}' --send '{"type":"constructs/start","payload":{"construct":"play","running":false}}' | grep '"t":"result"'
    ```
 
-   Result: two lines with `"ok":true` (`seq` 3 and 4 in the writer run). Terminal 1 prints `wishem: construct play stopped`, then a new process ID and a new link address. The new product construct has `"time":{"now":0,"ticks":0,"running":false,"stepMs":50}`.
+   Result: two lines with `"ok":true` (`seq` 5 and 6 in the writer run, after the start at `seq` 1 and the pause at `seq` 3). Terminal 1 prints `wishem: construct play stopped`, then a new process ID and a new link address. The new product construct has `"time":{"now":0,"ticks":0,"running":false,"stepMs":50}`.
 
 5. Stop the command with Ctrl+C in terminal 1. Result: the last line is `wishem: construct play stopped`. The port 4747 is free, and no child process stays.
 
@@ -245,8 +245,8 @@ The command `pnpm exec` starts the command in the folder `nodejs/wishem/workbenc
 
    | Command                                                                                                                 | Result                                                                                                                                 |
    | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-   | `wishem start /tmp/a4-model --product-scripts /.../nodejs/wishem/sample-product/scripts` (no `--product`)               | `wishem: --product-scripts needs --product`, the usage line, exit code 2                                                               |
-   | `wishem start`                                                                                                          | The usage line, exit code 2                                                                                                            |
+   | `wishem start /tmp/a4-model --product-scripts /.../nodejs/wishem/sample-product/scripts` (no `--product`)               | `wishem: --product-scripts needs --product`, the two usage lines, exit code 2                                                          |
+   | `wishem start`                                                                                                          | The two usage lines, exit code 2                                                                                                       |
    | `... --product /tmp/a4-product --product-scripts ./nope`                                                                | `wishem: the product scripts folder /.../nodejs/wishem/workbench/nope does not exist`, exit 1                                          |
    | a folder `/tmp/a4-bad` with `Bad.ts` (the text `export default {`) and `Bad.script.json`, and `--product-scripts` of it | `wishem: the product scripts are not correct: Bad.ts: the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: ...`, exit code 1 |
 
@@ -373,6 +373,8 @@ Result:
 ## Observed faults
 
 The writer did each step and found no step that fails to give its result. The writer created no issue of the type `Bug`.
+
+- The change #843 ran section 1 and section 5 again on its branch, with real processes (the page driver for section 1, `raw-link.mjs` for section 5). One step does not give its result: the step `print` of `page-driver.mjs` prints `entities: Counter, Color Counter, Color` in place of `entities: Counter, Color e_99969ed3`. The entity list got nested `span` elements with the change #866, and the driver reads the first two `span` elements. The lines `entities:` of this guide show the result that the driver gave before that change.
 
 ## What the milestone did not build
 

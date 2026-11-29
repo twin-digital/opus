@@ -41,7 +41,7 @@ pnpm install
 pnpm build --filter "@thrashplay/wishem-*"
 ```
 
-Result: the build ends with `Tasks:    21 successful, 21 total`. A build with a full cache takes less than 1 second. A build with an empty cache takes longer.
+Result: the build ends with `Tasks:    23 successful, 23 total`. A build with a full cache takes less than 1 second. A build with an empty cache takes longer.
 
 ### The work folder
 
@@ -189,13 +189,14 @@ Docker is necessary.
    ...
    wishem-godot: connecting to ws://127.0.0.1:36461/link
    wishem-godot: connected (link 1)
-   wishem-godot: picture 1 seq 1 color #b91c1c
-   wishem-godot: picture 2 seq 2 color #15803d
+   wishem-godot: picture 1 seq 1 color #1d4ed8
+   wishem-godot: picture 2 seq 2 color #b91c1c
    wishem-godot: picture 3 seq 3 color #a16207
-   wishem-godot: picture 4 seq 4 color #1d4ed8
+   wishem-godot: picture 4 seq 4 color #a16207
+   wishem-godot: picture 5 seq 5 color #1d4ed8
    ```
 
-   The Godot lines include a V-Sync warning and `libdbus-1.so.3: cannot open shared object file`. These lines are normal in the container. The first `seq` can be 0 or 1. In one run of three, the third and the fourth picture had the same color (`#a16207`) and the color `#15803d` was missing, in the first 2 seconds. Later runs had the right order.
+   The Godot lines include a V-Sync warning and `libdbus-1.so.3: cannot open shared object file`. These lines are normal in the container. The first picture has `seq 1` (the input `update/start`) and the color of `state.json` (`#1d4ed8`). In one run of two, the third and the fourth picture had the same color (`#a16207`) and the color `#15803d` was missing, in the first 2 seconds. Later pictures had the right order. In the other run, a `picture` line skipped one `seq` (`picture 10 seq 11`).
 
 3. Press Ctrl+C after the line `connected (link 1)`. Result: exit code 0, and `docker ps -a` shows no container of the run. Ctrl+C before that line does nothing: wait for the line.
 
@@ -210,7 +211,7 @@ Build first (see "Install and build"). The archive writer builds in a temporary 
    node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version 0.1.0 --out "$WORK/archive"
    ```
 
-   Result: `wishem: archive at /.../archive/wishem-workbench-0.1.0.tgz`, exit code 0. The file has about 226 kB. `git status` of the checkout shows no change.
+   Result: `wishem: archive at /.../archive/wishem-workbench-0.1.0.tgz`, exit code 0. The file has about 269 kB. `git status` of the checkout shows no change.
 
 2. Run step 1 again. Result: `wishem: /.../archive/wishem-workbench-0.1.0.tgz exists` and exit code 1.
 
@@ -231,6 +232,8 @@ This section installs the prerelease `wishem-workbench-v0.1.0` from GitHub, as a
    ```
 
    Result: `added 56 packages in 6s` (the time differs).
+
+   The release `wishem-workbench-v0.1.0` comes from before the product scripts: its usage text (step 2) has `--product-code`, and `wishem new` makes `product/behaviors.mjs`. The results of sections 5 to 8 are those of an archive written on this branch (section 4 step 1) and installed with the same command, with the path of the `.tgz` file in place of the URL.
 
 2. Run `wishem` with no argument. Result: four usage lines and exit code 2. A subcommand that does not exist (`wishem bogus`) gives the same lines and exit code 2:
 
@@ -381,7 +384,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
    npm uninstall --global --prefix "$WORK/npm" @thrashplay/wishem
    ```
 
-   Result: `removed 69 packages`. `command -v wishem` prints nothing.
+   Result: `removed 70 packages`. `command -v wishem` prints nothing.
 
 The installed workbench does not run the Godot application. Use the script of section 3 for it.
 
@@ -457,6 +460,7 @@ Make sure that no process of the guide runs (`pgrep -f run.mjs`) and that `docke
 
 The writer did each step and found no step that fails to give its result. The writer created no issue of the type `Bug`.
 
+- The change #843 (product scripts) ran the sections 1 to 8 and 10 again on its branch, with real processes, and corrected the results. A script read the live values of the product through the link (the color and the count) in place of a web browser, so the text of the page in section 2 step 2 and in section 7 is not checked in a browser. Section 9 uses a release from before #843 and was not run again.
 - `main` at the time of the guide does not have #842 (a sidecar needs a prop map). The views of the sample product in section 7 step 5 and section 8 have no prop map. The steps passed.
 - The Godot run of section 3 step 2 showed a repeated color in the first 2 seconds, in one of three runs. The writer did not create an issue, because the guide does not give a time limit for the order of the first pictures, and the later runs show the right order. If you see it often, report it.
 - The writer did not run the install command of the designer guide with no `--prefix`. A global install without a prefix changes the global folder of the computer of the writer.

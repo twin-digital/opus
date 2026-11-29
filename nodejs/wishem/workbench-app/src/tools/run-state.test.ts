@@ -66,11 +66,19 @@ describe('runState', () => {
 
   it('has the status Failed with the message and only Run', () => {
     const state = runState({
-      entry: entry({ status: 'failed', message: 'Two behaviors have the ID a.', link: undefined, time: undefined }),
+      entry: entry({
+        status: 'failed',
+        message:
+          'The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+        link: undefined,
+        time: undefined,
+      }),
       canSend: true,
     })
     expect(state.status).toBe('Failed')
-    expect(state.message).toBe('Two behaviors have the ID a.')
+    expect(state.message).toBe(
+      'The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+    )
     expect(state.enabled).toEqual(enabled('run'))
   })
 

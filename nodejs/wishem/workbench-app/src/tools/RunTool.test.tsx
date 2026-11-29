@@ -214,9 +214,14 @@ describe('RunTool', () => {
     await act(async () => {
       await input.submit(constructInputs.start('play'))
     })
-    await report({ status: 'failed', message: 'Two behaviors have the ID a.' })
+    await report({
+      status: 'failed',
+      message: 'The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+    })
     const before = lastInputs().length
-    expect(alertText()).toBe('Two behaviors have the ID a.')
+    expect(alertText()).toBe(
+      'The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+    )
     await press('Run')
     expect(
       lastInputs()
