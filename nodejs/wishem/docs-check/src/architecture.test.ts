@@ -144,6 +144,11 @@ describe('the container diagram', () => {
     expect(svg).toContain('detached')
   })
 
+  it('shows that the archive writer starts the Wishem command process', () => {
+    expect(svg).toContain('starts the Wishem command process as a child process')
+    expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(5)
+  })
+
   it('shows the Godot export container and the command process that exports', () => {
     expect(svg).toContain('Godot export')
     expect(svg).toContain('Exports the')
