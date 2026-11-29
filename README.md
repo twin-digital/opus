@@ -54,6 +54,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/launchpad-sim](./nodejs/music/launchpad-sim): Browser-based Launchpad Mini Mk3 simulator: runs the music programs against Web MIDI and soundfont playback instead of hardware.
 - [@thrashplay/music](./nodejs/music/music): MIDI music games for the Novation Launchpad Mini Mk3: device drivers, a small program engine, and musical exercises.
 - [@twin-digital/design-process](./nodejs/plan/design-process): Validator, projection, backlog, and fold tools for the twin-digital incremental design process.
+- [@thrashplay/wishem-agent](./nodejs/wishem/agent): The tool server of the Wishem agent: an MCP endpoint on the loopback address through which the agent reads and changes the project, and the guide that the agent reads.
 - [@thrashplay/wishem-browser-server](./nodejs/wishem/browser-server): The browser server and the page server that the Wishem packages with a browser test share.
 - [@thrashplay/wishem-clock](./nodejs/wishem/clock): The time subsystem and the clock of a Wishem construct. Runs with no Node.js API.
 - [@thrashplay/wishem-command](./nodejs/wishem/command): The wishem command of Wishem. Runs a construct for a model folder, and runs the product constructs of a mounted product.
@@ -67,9 +68,10 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-renderer-godot](./nodejs/wishem/renderer-godot): The Godot renderer of Wishem: a Godot project that draws a construct through the link, and the runner that runs it in Docker.
 - [@thrashplay/wishem-renderer-pixi](./nodejs/wishem/renderer-pixi): The PixiJS renderer of Wishem. Draws PixiJS views from the joined state that a port gives. Runs with no Node.js API.
 - [@thrashplay/wishem-renderer-react](./nodejs/wishem/renderer-react): The React renderer of Wishem. Draws React views from a port of the hub, and writes the prop types of the views.
-- [@thrashplay/wishem-sample-product](./nodejs/wishem/sample-product): The sample product of Wishem: a model with a color and a count, and the behavior that makes the clock advance the count. Runs with no Node.js API.
+- [@thrashplay/wishem-sample-product](./nodejs/wishem/sample-product): The sample product of Wishem: a model with a color and a count, and the scripts that make the clock advance the count and change the color. Runs with no Node.js API.
+- [@thrashplay/wishem-scripts](./nodejs/wishem/scripts): The contract of a Wishem script: the types, the check, the lookups, and random. The root entry runs with no Node.js API.
 - [@thrashplay/wishem-three-renderers](./nodejs/wishem/three-renderers): The sample construct of Wishem and its command, which the React, PixiJS, and Godot renderers draw.
-- [@thrashplay/wishem-update](./nodejs/wishem/update): The update subsystem of a Wishem construct: runs the native behaviors of a product in each tick. Runs with no Node.js API.
+- [@thrashplay/wishem-update](./nodejs/wishem/update): The update subsystem of a Wishem construct: runs the handlers of the scripts. Runs with no Node.js API.
 - [@thrashplay/wishem-workbench](./nodejs/wishem/workbench): The base workbench of Wishem. Holds the first model and a command to start it.
 - [@thrashplay/wishem-workbench-app](./nodejs/wishem/workbench-app): The Wishem workbench application: design tokens, components, and the style guide.
 - [@thrashplay/wishem-workbench-archive](./nodejs/wishem/workbench-archive): The workbench archive of Wishem: the archive writer and the wishem launcher of an installed workbench.

@@ -1,6 +1,6 @@
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { checkProductCode } from '@thrashplay/wishem-construct-manager/node'
+import { checkProductScripts } from '@thrashplay/wishem-construct-manager/node'
 import { validateModel } from '@thrashplay/wishem-core'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
@@ -23,10 +23,8 @@ const README_FILE = resolve(import.meta.dirname, '..', '..', 'src', 'build', 're
 export interface BuildProductOptions {
   /** The model folder of the product. */
   product: string
-  /** A `file:` URL of the product code, resolved by the caller. */
-  productCodeUrl?: string | undefined
-  /** The text of the product code in messages. Default: `productCodeUrl`. */
-  productCodeName?: string | undefined
+  /** The absolute path of the folder of the product scripts. */
+  productScripts?: string | undefined
   productViews?: string | undefined
   godotViews?: string | undefined
   name: string
@@ -44,7 +42,7 @@ export interface ProductBuild {
   folder: string
   archive: string
   /** The module IDs of each bundle, for the check of the workbench and its tests. */
-  modules: { page: readonly string[]; run: readonly string[] }
+  modules: { page: readonly string[]; run: readonly string[]; construct: readonly string[] }
 }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -83,16 +81,16 @@ const checkModel = async (folder: string, log: (line: string) => void): Promise<
   return describeCounts(checked.model)
 }
 
-const checkCode = async (url: string, name: string): Promise<void> => {
-  const check = await checkProductCode(url)
+const checkScripts = async (folder: string): Promise<void> => {
+  const check = await checkProductScripts(folder)
   if (check.ok) {
     return
   }
   throw new BuildError(
-    'product-code',
-    check.reason === 'behaviors' ?
-      `wishem: the product code has no correct list behaviors: ${check.message}`
-    : `wishem: the product code ${name} cannot be loaded: ${check.message}`,
+    'product-scripts',
+    check.reason === 'scripts' ?
+      `wishem: the product scripts are not correct: ${check.message}`
+    : `wishem: the product scripts ${folder} cannot be loaded: ${check.message}`,
   )
 }
 
@@ -141,8 +139,8 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
 
   await checkOutput(folder, archive)
   const counts = await checkModel(options.product, log)
-  if (options.productCodeUrl !== undefined) {
-    await checkCode(options.productCodeUrl, options.productCodeName ?? options.productCodeUrl)
+  if (options.productScripts !== undefined) {
+    await checkScripts(options.productScripts)
   }
   if (options.productViews !== undefined) {
     await checkViews(options.productViews, true)
@@ -184,9 +182,12 @@ const writeBuild = async (
   if (options.productViews !== undefined) {
     pageModules = moduleIds(await build(pageConfig(options.productViews, join(folder, 'page'))))
   }
-  const runModules = moduleIds(await build(runConfig({ productCodeUrl: options.productCodeUrl, outDir: folder })))
+  const runModules = moduleIds(await build(runConfig({ entry: 'run', outDir: folder })))
+  const constructModules = moduleIds(
+    await build(runConfig({ entry: 'construct', productScripts: options.productScripts, outDir: folder })),
+  )
 
-  const offender = findWorkbenchModule([...pageModules, ...runModules])
+  const offender = findWorkbenchModule([...pageModules, ...runModules, ...constructModules])
   if (offender !== undefined) {
     throw new BuildError('workbench-module', workbenchModuleLine(offender))
   }
@@ -217,8 +218,8 @@ const writeBuild = async (
     })}\n`,
   )
   await writeFile(join(folder, 'README.txt'), await readFile(README_FILE, 'utf8'))
-  await writeNotices(folder, [...pageModules, ...runModules])
+  await writeNotices(folder, [...pageModules, ...runModules, ...constructModules])
   await writeArchive(folder, archive)
 
-  return { folder, archive, modules: { page: pageModules, run: runModules } }
+  return { folder, archive, modules: { page: pageModules, run: runModules, construct: constructModules } }
 }

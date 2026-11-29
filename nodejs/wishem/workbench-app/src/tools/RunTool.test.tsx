@@ -4,6 +4,7 @@ import {
   CONSTRUCT_MANAGER_ID,
   constructInputs,
   createConstructList,
+  type ConstructList,
   type ReportPayload,
 } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Input, type Port, type SubmitResult } from '@thrashplay/wishem-hub'
@@ -14,6 +15,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductViews } from './product-views.js'
 import { RunTool } from './RunTool.js'
 import { comp } from '../test/components.js'
+import { colorFault, connected, fakeStagePort, updatePart } from '../test/stage.js'
+import { usePart } from './use-part.js'
+import { useStageLink, type StageState } from './use-stage-link.js'
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = []
@@ -77,6 +81,21 @@ const time = (ticks: number, running: boolean, stepMs?: number) => ({
   ...(stepMs === undefined ? {} : { stepMs }),
 })
 
+interface HarnessProps {
+  port: Port
+  input: InputPort | undefined
+  productViews: ProductViews | undefined
+  /** With a value, the harness gives this stage to the tool and not the stage link. */
+  stage: StageState | undefined
+}
+
+/** Opens the stage link as the page does, and gives it to the tool. */
+const Harness = ({ port, input, productViews, stage }: HarnessProps) => {
+  const constructs = usePart(port, 'constructs') as ConstructList | undefined
+  const link = useStageLink('play', constructs?.constructs.play)
+  return <RunTool port={port} input={input} productViews={productViews} stage={stage ?? link} />
+}
+
 describe('RunTool', () => {
   let container: HTMLDivElement
   let root: Root
@@ -110,9 +129,15 @@ describe('RunTool', () => {
     vi.restoreAllMocks()
   })
 
-  const draw = (inputPort: InputPort | null = input, productViews: ProductViews | null = withViews) => {
+  const draw = (
+    inputPort: InputPort | null = input,
+    productViews: ProductViews | null = withViews,
+    stage?: StageState,
+  ) => {
     act(() => {
-      root.render(<RunTool port={output} input={inputPort ?? undefined} productViews={productViews ?? undefined} />)
+      root.render(
+        <Harness port={output} input={inputPort ?? undefined} productViews={productViews ?? undefined} stage={stage} />,
+      )
     })
   }
   const settle = async () => {
@@ -190,9 +215,14 @@ describe('RunTool', () => {
     await act(async () => {
       await input.submit(constructInputs.start('play'))
     })
-    await report({ status: 'failed', message: 'Two behaviors have the ID a.' })
+    await report({
+      status: 'failed',
+      message: 'The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+    })
     const before = lastInputs().length
-    expect(alertText()).toBe('Two behaviors have the ID a.')
+    expect(alertText()).toBe(
+      'The script Count failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+    )
     await press('Run')
     expect(
       lastInputs()
@@ -368,5 +398,196 @@ describe('RunTool', () => {
     await press('Pause')
     await press('Step')
     expect(submit).not.toHaveBeenCalled()
+  })
+
+  describe('the fault of a script', () => {
+    const LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
+    const lines = () => Array.from(container.querySelectorAll('[role="alert"]')).map((line) => line.textContent)
+
+    /** Runs `play` paused at the tick 3, with a stage that a test makes. */
+    const faulted = async (held = true) => {
+      draw()
+      await running('paused')
+      const stagePort = fakeStagePort({ time: time(3, false), update: updatePart(held ? colorFault() : null) })
+      draw(input, withViews, connected(stagePort))
+      return stagePort
+    }
+
+    it('shows the status Paused and the line of the fault', async () => {
+      await faulted()
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Paused')
+      expect(lines()).toEqual([LINE])
+    })
+
+    it('disables Step, and keeps Resume, Stop, and Step back enabled', async () => {
+      await faulted()
+      expect(button('Step').getAttribute('aria-disabled')).toBe('true')
+      for (const name of ['Resume', 'Stop', 'Step back']) {
+        expect(button(name).getAttribute('aria-disabled')).toBeNull()
+      }
+    })
+
+    it('shows only the line of the fault when Step is pressed while the fault is held', async () => {
+      await faulted()
+      const before = lastInputs().length
+      await press('Step')
+      expect(lastInputs()).toHaveLength(before)
+      expect(lines()).toEqual([LINE])
+    })
+
+    it('shows no line with no fault, and Step is enabled', async () => {
+      await faulted(false)
+      expect(lines()).toEqual([])
+      expect(button('Step').getAttribute('aria-disabled')).toBeNull()
+    })
+
+    it('removes the line when the fault goes, and shows it again when a fault comes', async () => {
+      const stagePort = await faulted()
+      act(() => {
+        stagePort.set({ time: time(3, false), update: updatePart(null) })
+      })
+      expect(lines()).toEqual([])
+      expect(button('Step').getAttribute('aria-disabled')).toBeNull()
+      act(() => {
+        stagePort.set({ time: time(4, false), update: updatePart(colorFault({ script: 'Count', message: 'bang' })) })
+      })
+      expect(lines()).toEqual([
+        'The script Count failed at the event time/advance: bang. Correct the script, then press Resume.',
+      ])
+    })
+
+    it('adds no second period to a message that ends with a period', async () => {
+      draw()
+      await running('paused')
+      const message =
+        'ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.'
+      draw(
+        input,
+        withViews,
+        connected(fakeStagePort({ time: time(3, false), update: updatePart(colorFault({ message })) })),
+      )
+      expect(lines()).toEqual([
+        `The script Color failed at the event time/advance: ${message} Correct the script, then press Resume.`,
+      ])
+    })
+
+    it('sends time/set-running true for Resume while the fault is held', async () => {
+      await faulted()
+      await press('Resume')
+      expect(lastInputs().at(-1)).toMatchObject({
+        payload: { construct: 'play', input: { type: 'time/set-running', payload: { running: true } } },
+      })
+    })
+
+    it('shows no line when the stage link is off', async () => {
+      draw()
+      await running('paused')
+      expect(lines()).toEqual([])
+    })
+
+    it('shows the line while the link is down, from the last part', async () => {
+      draw()
+      await running('paused')
+      const stagePort = fakeStagePort({ time: time(3, false), update: updatePart(colorFault()) })
+      draw(input, withViews, { state: 'down', port: stagePort })
+      expect(lines()).toEqual([LINE])
+    })
+  })
+
+  describe('the reload of the scripts', () => {
+    const FAULT = 'The script Color failed at the event time/advance: boom.'
+    const FAULT_LINE = `${FAULT} Correct the script, then press Resume.`
+    const NEW_CODE = `${FAULT} The construct has the new code. Press Resume to continue.`
+    const FAILED = 'The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: x.'
+    const FAILED_LINE = `${FAILED.replace(/\.$/, '')}. The construct runs the earlier code.`
+    const lines = () => Array.from(container.querySelectorAll('[role="alert"]')).map((line) => line.textContent)
+    const failedReload = { message: `Count.ts: the code file cannot be loaded: SyntaxError: x`, seq: 9 }
+    const bar = () => container.querySelector('[role="toolbar"]')?.parentElement as HTMLElement
+
+    const stageOf = async (update: unknown, mode: 'running' | 'paused' = 'paused') => {
+      draw()
+      await running(mode)
+      const port = fakeStagePort({ time: time(3, mode === 'running'), ...(update ? { update } : {}) })
+      draw(input, withViews, connected(port))
+      return port
+    }
+    it('shows the line of a fault with Resume', async () => {
+      await stageOf(updatePart(colorFault()))
+      expect(lines()).toEqual([FAULT_LINE])
+    })
+
+    it('shows the line of Resume when a reload of a handler of reload made the fault, and no reload corrected it', async () => {
+      const missed = { live: [], changed: {}, reloaded: ['Color'], corrected: [] }
+      await stageOf(updatePart(colorFault(), { missed, version: 2 }))
+      expect(lines()).toEqual([FAULT_LINE])
+    })
+
+    it('shows the line of the new code when the reload held the script of the fault', async () => {
+      const fault = colorFault()
+      const missed = { live: [], changed: {}, reloaded: ['Color'], corrected: ['Color'] }
+      await stageOf(updatePart(fault, { missed, version: 2 }))
+      expect(lines()).toEqual([NEW_CODE])
+      expect(button('Resume').getAttribute('aria-disabled')).toBeNull()
+    })
+
+    it('shows the line of Resume when the reload held a different script', async () => {
+      const missed = { live: [], changed: {}, reloaded: ['Count'], corrected: ['Count'] }
+      await stageOf(updatePart(colorFault(), { missed, version: 2 }))
+      expect(lines()).toEqual([FAULT_LINE])
+    })
+
+    it('adds no second period to a failed reload that ends with a period', async () => {
+      await stageOf(updatePart(null, { reloadError: { message: 'It broke.', seq: 1 } }))
+      expect(lines()).toEqual(['The scripts cannot be loaded again: It broke. The construct runs the earlier code.'])
+    })
+
+    it('shows the line of a failed reload, and leaves the controls as they are', async () => {
+      await stageOf(updatePart(null, { reloadError: failedReload }), 'running')
+      expect(lines()).toEqual([FAILED_LINE])
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Running')
+      expect(button('Pause').getAttribute('aria-disabled')).toBeNull()
+    })
+
+    it('removes the line of a failed reload after a reload, and shows it again for a new failure', async () => {
+      const port = await stageOf(updatePart(null, { reloadError: failedReload }), 'running')
+      act(() => {
+        port.set({ time: time(3, true), update: updatePart(null, { version: 2 }) })
+      })
+      expect(lines()).toEqual([])
+      act(() => {
+        port.set({ time: time(3, true), update: updatePart(null, { version: 2, reloadError: failedReload }) })
+      })
+      expect(lines()).toEqual([FAILED_LINE])
+    })
+
+    it('shows the line of the fault first, and the failed reload under it, in one alert', async () => {
+      await stageOf(updatePart(colorFault(), { reloadError: failedReload }))
+      expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1)
+      const paragraphs = Array.from(container.querySelectorAll('[role="alert"] > *')).map((line) => line.textContent)
+      expect(paragraphs).toEqual([FAULT_LINE, FAILED_LINE])
+    })
+
+    it('keeps Step disabled, and shows the fault first, when a failed reload comes with a held fault', async () => {
+      await stageOf(updatePart(colorFault(), { reloadError: failedReload }))
+      expect(button('Step').getAttribute('aria-disabled')).toBe('true')
+      expect(button('Resume').getAttribute('aria-disabled')).toBeNull()
+      expect(container.querySelector('[role="alert"] > :first-child')?.textContent).toBe(FAULT_LINE)
+      expect(container.querySelector('[role="alert"] > :last-child')?.textContent).toBe(FAILED_LINE)
+    })
+
+    it('sets data-scripts-version to the version of the part update', async () => {
+      const port = await stageOf(updatePart(null, { version: 1 }), 'running')
+      expect(container.querySelector('[data-scripts-version]')?.getAttribute('data-scripts-version')).toBe('1')
+      act(() => {
+        port.set({ time: time(3, true), update: updatePart(null, { version: 2 }) })
+      })
+      expect(container.querySelector('[data-scripts-version]')?.getAttribute('data-scripts-version')).toBe('2')
+    })
+
+    it('sets no data-scripts-version with no part update', async () => {
+      await stageOf(undefined, 'running')
+      expect(container.querySelector('[data-scripts-version]')).toBeNull()
+      expect(bar()).not.toBeNull()
+    })
   })
 })

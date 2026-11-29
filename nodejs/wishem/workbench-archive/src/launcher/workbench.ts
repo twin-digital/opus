@@ -7,7 +7,7 @@ import { USAGE } from './usage.js'
 export interface ProjectWorkbenchOptions {
   model: string
   product: string
-  productCode?: string
+  productScripts?: string
   productViews: string
   port: number
   hubPort: number
@@ -58,7 +58,7 @@ export const workbenchOptions = (
 ): ProjectWorkbenchOptions => ({
   model: project.workbenchModel,
   product: project.productModel,
-  ...(project.productCode === undefined ? {} : { productCode: project.productCode }),
+  ...(project.productScripts === undefined ? {} : { productScripts: project.productScripts }),
   productViews: project.productViews,
   port: ports.port,
   hubPort: ports.hubPort,

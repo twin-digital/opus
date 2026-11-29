@@ -1,7 +1,7 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { timeInputs } from '@thrashplay/wishem-clock'
 import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import type { FieldValue, Model } from '@thrashplay/wishem-core'
@@ -12,7 +12,7 @@ import type { ChildProcessLauncherOptions, LaunchedConstruct } from './node.js'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 
-const SAMPLE_CODE = new URL('../../sample-product/dist/index.js', import.meta.url).href
+const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 
 let model: Model
 
@@ -29,8 +29,8 @@ const alive = (pid: number): boolean => {
   }
 }
 
-const behaviorCode = (body: string): string =>
-  `export const behaviors = [{ id: 'fault', componentType: ${JSON.stringify(COUNTER_TYPE)}, update: (fields) => { ${body} } }]\n`
+/** The text of a script file whose handler of `time/advance` runs `body`. */
+const handlerCode = (body: string): string => `export default { 'time/advance': () => { ${body} } }\n`
 
 const countOf = (state: Readonly<Record<string, unknown>>): FieldValue | undefined =>
   (state.store as Model).entities
@@ -42,10 +42,16 @@ describe('the faults of a product construct process', () => {
   const pids: number[] = []
   let folder = ''
 
-  const writeCode = async (name: string, text: string) => {
-    const file = join(folder, name)
-    await writeFile(file, text)
-    return pathToFileURL(file).href
+  /** Writes the script `Counter` of the type Counter into a folder of its own. `code` is the text of `Counter.ts`. */
+  const writeScripts = async (name: string, code: string) => {
+    const scripts = join(folder, name)
+    await mkdir(scripts, { recursive: true })
+    await writeFile(
+      join(scripts, 'Counter.script.json'),
+      JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } }),
+    )
+    await writeFile(join(scripts, 'Counter.ts'), code)
+    return scripts
   }
 
   const launch = async (options: ChildProcessLauncherOptions, running = true) => {
@@ -83,17 +89,17 @@ describe('the faults of a product construct process', () => {
     folder = await mkdtemp(join(tmpdir(), 'wishem-product-construct-faults-'))
   }
 
-  it('resolves ended with the exit code of a behavior that calls process.exit(3)', async () => {
+  it('resolves ended with the exit code of a handler that calls process.exit(3)', async () => {
     await setup()
-    const productCode = await writeCode('exit.mjs', behaviorCode('process.exit(3)'))
-    const construct = await launch({ productCode, stepMs: 10 })
+    const productScripts = await writeScripts('exit', handlerCode('process.exit(3)'))
+    const construct = await launch({ productScripts, stepMs: 10 })
     expect(await construct.ended).toBe('The process of the construct ended with the exit code 3.')
     expect(alive(construct.pid)).toBe(false)
   })
 
   it('gives stepMs to the hub and to the clock', async () => {
     await setup()
-    const construct = await launch({ productCode: SAMPLE_CODE, stepMs: 400 })
+    const construct = await launch({ productScripts: SAMPLE_SCRIPTS, stepMs: 400 })
     await vi.waitFor(() => {
       expect(countOf(construct.reader.read())).toBeGreaterThan(0)
     })
@@ -109,13 +115,13 @@ describe('the faults of a product construct process', () => {
   })
 
   it(
-    'kills a child whose behavior does not end, and resolves ended in less than 4 seconds',
+    'kills a child whose handler does not end, and resolves ended in less than 4 seconds',
     { timeout: 10000 },
     async () => {
       await setup()
-      const productCode = await writeCode('loop.mjs', behaviorCode('for (;;) {}'))
+      const productScripts = await writeScripts('loop', handlerCode('for (;;) {}'))
       const begin = Date.now()
-      const construct = await launch({ productCode, stepMs: 10, pingMs: 200, answerMs: 1000 })
+      const construct = await launch({ productScripts, stepMs: 10, pingMs: 200, answerMs: 1000 })
       expect(await construct.ended).toBe('The construct did not answer in 1 second.')
       // The ping kill takes about 1.2 s. The answer limit of a submit or of the default is 5 s.
       expect(Date.now() - begin).toBeLessThan(4000)
@@ -124,12 +130,12 @@ describe('the faults of a product construct process', () => {
   )
 
   it(
-    'rejects a submit of a paused construct whose behavior does not end, and the process ends',
+    'rejects a submit of a paused construct whose handler does not end, and the process ends',
     { timeout: 10000 },
     async () => {
       await setup()
-      const productCode = await writeCode('loop-paused.mjs', behaviorCode('for (;;) {}'))
-      const construct = await launch({ productCode, pingMs: 60000, answerMs: 1000 }, false)
+      const productScripts = await writeScripts('loop-paused', handlerCode('for (;;) {}'))
+      const construct = await launch({ productScripts, pingMs: 60000, answerMs: 1000 }, false)
       await expect(construct.input.submit(timeInputs.advance(50))).rejects.toThrow(
         'The construct did not answer in 1 second.',
       )
@@ -140,26 +146,20 @@ describe('the faults of a product construct process', () => {
 
   it('rejects the launch of a module that does not end at its top level, and the process ends', async () => {
     await setup()
-    const productCode = await writeCode('top-loop.mjs', 'for (;;) {}\nexport const behaviors = []\n')
-    await expectLaunchError({ productCode, startMs: 1000 }, 'The construct did not start in 1 second.')
+    const productScripts = await writeScripts('top-loop', `for (;;) {}\n${handlerCode('return undefined')}`)
+    await expectLaunchError({ productScripts, startMs: 1000 }, 'The construct did not start in 1 second.')
   })
 
   it('rejects the launch of a file that is not correct JavaScript, and the process ends', async () => {
     await setup()
-    const productCode = await writeCode('broken.mjs', 'export const behaviors = [\n')
-    await expectLaunchError({ productCode }, /\S/)
+    const productScripts = await writeScripts('broken', 'export default {\n')
+    await expectLaunchError({ productScripts }, /Counter\.ts/)
   })
 
-  it('rejects the launch of a module whose behaviors are the text count, and the process ends', async () => {
+  it('ends after close() in less than 1.5 seconds for a handler that does not end, with stopMs 500', async () => {
     await setup()
-    const productCode = await writeCode('text.mjs', "export const behaviors = 'count'\n")
-    await expectLaunchError({ productCode }, 'The behaviors are not a list.')
-  })
-
-  it('ends after close() in less than 1.5 seconds for a behavior that does not end, with stopMs 500', async () => {
-    await setup()
-    const productCode = await writeCode('loop-stop.mjs', behaviorCode('for (;;) {}'))
-    const construct = await launch({ productCode, stepMs: 10, pingMs: 60000, stopMs: 500 })
+    const productScripts = await writeScripts('loop-stop', handlerCode('for (;;) {}'))
+    const construct = await launch({ productScripts, stepMs: 10, pingMs: 60000, stopMs: 500 })
     await new Promise((resolve) => setTimeout(resolve, 200))
     const begin = Date.now()
     await construct.close()
@@ -179,21 +179,33 @@ describe('the faults of a product construct process', () => {
     expect(resolved).toBe(false)
   })
 
-  it('gives the new behavior in the next launch and keeps the old behavior in the running construct', async () => {
+  it('gives the new handler to the running construct after its reload, and to the next launch at its start', async () => {
     await setup()
-    const code = (value: number) =>
-      behaviorCode(`return { ...fields, ${JSON.stringify(COUNT_FIELD)}: ${String(value)} }`)
-    const productCode = await writeCode('changing.mjs', code(1))
-    const first = await launch({ productCode, stepMs: 5 })
-    await vi.waitFor(() => {
-      expect(countOf(first.reader.read())).toBe(1)
-    })
-    await writeFile(join(folder, 'changing.mjs'), code(2))
-    const second = await launch({ productCode, stepMs: 5 })
-    await vi.waitFor(() => {
-      expect(countOf(second.reader.read())).toBe(2)
-    })
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(countOf(first.reader.read())).toBe(1)
-  })
+    const code = (value: number) => `export default { 'time/advance': () => ({ count: ${String(value)} }) }\n`
+    const productScripts = await writeScripts('changing', code(1))
+    const first = await launch({ productScripts, stepMs: 5 })
+    await vi.waitFor(
+      () => {
+        expect(countOf(first.reader.read())).toBe(1)
+      },
+      { timeout: 10000 },
+    )
+    // One step: a temporary file outside the folder, and a rename.
+    await writeFile(join(folder, 'Counter.ts.tmp'), code(2))
+    await rename(join(folder, 'Counter.ts.tmp'), join(productScripts, 'Counter.ts'))
+    await vi.waitFor(
+      () => {
+        expect((first.reader.read().update as { version: number }).version).toBe(2)
+        expect(countOf(first.reader.read())).toBe(2)
+      },
+      { timeout: 10000 },
+    )
+    const second = await launch({ productScripts, stepMs: 5 })
+    await vi.waitFor(
+      () => {
+        expect(countOf(second.reader.read())).toBe(2)
+      },
+      { timeout: 10000 },
+    )
+  }, 40000)
 })

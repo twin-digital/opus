@@ -3,7 +3,7 @@ import type { Sprite } from 'pixi.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectLink, createChannelPair, openLink, serveLink } from '@thrashplay/wishem-hub'
 import type { Hub, RemoteLink } from '@thrashplay/wishem-hub'
-import { COLORS } from '@thrashplay/wishem-sample-product'
+import { COLORS, COLOR_FIELD, COUNT_FIELD } from '@thrashplay/wishem-sample-product'
 import type { ProductConstruct } from '@thrashplay/wishem-construct-manager/node'
 import { startSampleConstruct } from '../tests/sample-construct.js'
 import { startPage } from './page.js'
@@ -293,6 +293,22 @@ describe('startPage', () => {
   describe('with the real construct', () => {
     beforeEach(() => {
       vi.useRealTimers()
+    })
+
+    it('runs the scripts of the sample product: begun, and one tick gives the second color and count 1', async () => {
+      const hub = await makeHub()
+      const { ports } = await openPorts(hub)
+      const fieldOf = (field: string) =>
+        (
+          hub.read().store as { entities: { components: { fields: Record<string, unknown> }[] }[] }
+        ).entities[0]?.components
+          .map((component) => component.fields[field])
+          .find((value) => value !== undefined)
+      expect((hub.read().update as { begun: boolean }).begun).toBe(true)
+      expect(fieldOf(COUNT_FIELD)).toBe(0)
+      await ports[1].submit({ type: 'time/advance', payload: { ms: 500 } })
+      expect(fieldOf(COUNT_FIELD)).toBe(1)
+      expect(fieldOf(COLOR_FIELD)).toBe(COLORS[1])
     })
 
     it('connects again after the construct stops and starts on the same port', async () => {

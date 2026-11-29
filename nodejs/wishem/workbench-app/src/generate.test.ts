@@ -266,3 +266,132 @@ describe('the generate script', () => {
     })
   })
 })
+
+describe('the generate script with --scripts', () => {
+  const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+  const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+  let folder = ''
+  let scripts = ''
+
+  const generate = (...args: string[]) => {
+    const run = spawnSync('node', [script, '--model', sampleModel, '--scripts', scripts, ...args], SPAWN_OPTIONS)
+    expect(run.error).toBeUndefined()
+    return { code: run.status, lines: run.stdout.split('\n').filter((line) => line !== ''), stderr: run.stderr }
+  }
+  const sidecar = (name: string, componentType: string, props?: Record<string, string>) => {
+    writeFileSync(
+      join(scripts, `${name}.script.json`),
+      `${JSON.stringify(props === undefined ? { componentType } : { componentType, props })}\n`,
+    )
+  }
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'wishem-generate-scripts-'))
+    scripts = join(folder, 'scripts')
+    mkdirSync(scripts)
+  })
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true })
+  })
+
+  it('writes the file of each script, and prints one line for it', () => {
+    sidecar('Color', COLOR, { color: COLOR_FIELD })
+    sidecar('Count', COUNT)
+    const run = generate()
+    expect(run.code).toBe(0)
+    expect(run.lines).toEqual([
+      `wishem: model ${sampleModel}`,
+      'wishem: wrote Color.script.gen.ts: added color',
+      'wishem: wrote Count.script.gen.ts: added count',
+      'wishem: changed Count.script.json: added count',
+    ])
+    expect(JSON.parse(readFileSync(join(scripts, 'Count.script.json'), 'utf8'))).toEqual({
+      componentType: COUNT,
+      props: { count: COUNT_FIELD },
+    })
+    expect(readFileSync(join(scripts, 'Color.script.gen.ts'), 'utf8')).toContain(
+      '// To write this file again: pnpm --filter @thrashplay/wishem-workbench-app generate\n',
+    )
+  })
+
+  it('writes no view type when there is no --views', () => {
+    const viewsFolder = join(import.meta.dirname, 'views')
+    const before = readdirSync(viewsFolder)
+    sidecar('Count', COUNT, { count: COUNT_FIELD })
+    const run = generate()
+    expect(run.code).toBe(0)
+    expect(run.lines.join('\n')).not.toContain('view')
+    expect(readdirSync(viewsFolder)).toEqual(before)
+  })
+
+  it('prints that the generated files of 2 scripts are current', () => {
+    sidecar('Color', COLOR, { color: COLOR_FIELD })
+    sidecar('Count', COUNT, { count: COUNT_FIELD })
+    generate()
+    const run = generate()
+    expect(run.code).toBe(0)
+    expect(run.lines).toEqual([`wishem: model ${sampleModel}`, 'wishem: the generated files of 2 scripts are current'])
+  })
+
+  it('prints that the generated file of 1 script is current', () => {
+    sidecar('Count', COUNT, { count: COUNT_FIELD })
+    generate()
+    expect(generate('--check').lines).toEqual([
+      `wishem: model ${sampleModel}`,
+      'wishem: the generated files of 1 script is current',
+    ])
+  })
+
+  it('names a script type that is not current with --check, and changes no file', () => {
+    sidecar('Count', COUNT, { count: COUNT_FIELD })
+    const run = generate('--check')
+    expect(run.code).toBe(1)
+    expect(run.lines).toEqual([
+      `wishem: model ${sampleModel}`,
+      'wishem: Count.script.gen.ts is not current: added count',
+      'wishem: run the generate script, then correct each script that the type check names',
+    ])
+    expect(readdirSync(scripts)).toEqual(['Count.script.json'])
+  })
+
+  it('prints an error and exits with code 1 for a sidecar that is not correct', () => {
+    writeFileSync(join(scripts, 'Count.script.json'), '{ nope')
+    const run = generate()
+    expect(run.code).toBe(1)
+    expect(run.lines).toEqual([
+      `wishem: model ${sampleModel}`,
+      'wishem: error: Count.script.json: the text is not valid JSON',
+    ])
+  })
+
+  it('prints an error and exits with code 1 for a folder that does not exist', () => {
+    const missing = join(folder, 'typo')
+    const run = spawnSync('node', [script, '--model', sampleModel, '--scripts', missing], SPAWN_OPTIONS)
+    expect(run.status).toBe(1)
+    expect(run.stdout).toContain(`wishem: error: ${missing}: the folder of the scripts cannot be read`)
+    expect(run.stdout).not.toContain('are current')
+  })
+
+  it('writes the views and the scripts with --views and --scripts', () => {
+    const views = join(folder, 'views')
+    mkdirSync(views)
+    writeFileSync(
+      join(views, 'Count.view.json'),
+      JSON.stringify({ kind: 'react', componentType: COUNT, props: { count: COUNT_FIELD } }),
+    )
+    sidecar('Count', COUNT, { count: COUNT_FIELD })
+    const run = generate('--views', views)
+    expect(run.code).toBe(0)
+    expect(run.lines).toEqual([
+      `wishem: model ${sampleModel}`,
+      'wishem: wrote Count.view.gen.ts: added count',
+      'wishem: wrote Count.script.gen.ts: added count',
+    ])
+    expect(generate('--views', views).lines).toEqual([
+      `wishem: model ${sampleModel}`,
+      'wishem: the generated files of 1 view are current',
+      'wishem: the generated files of 1 script is current',
+    ])
+  })
+})

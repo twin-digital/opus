@@ -75,6 +75,11 @@ const listItems: EntityListItem[] = [
   { id: SWITCH_ENTITY, name: 'Switch', shortId: 'e_5f0c1d2e', enabled: true },
 ]
 const disabledItems: EntityListItem[] = [{ ...listItems[0], enabled: false }, listItems[1]]
+const scriptFaultItems: EntityListItem[] = [{ ...listItems[0], scriptError: true }, listItems[1]]
+const colorFault = {
+  component: COLOR_COMPONENT,
+  text: 'The script Color failed at the event time/advance: boom',
+}
 const SECOND_COLOR_COMPONENT = 'c_5e0c2f6a-1d4b-4c8e-9a7f-3b2d1e0f9a8c'
 const sampleComponents: InspectedComponent[] = [
   { id: COUNTER_COMPONENT, definition: counterType, enabled: true, values: { [COUNT_FIELD]: 0 } },
@@ -110,6 +115,11 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Entity list, disabled entity'>
       <div className='w-[288px]'>
         <EntityList items={disabledItems} onSelect={select} />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, script fault'>
+      <div className='w-[288px]'>
+        <EntityList items={scriptFaultItems} onSelect={select} />
       </div>
     </Specimen>
     <Specimen label='Field row, string'>
@@ -240,6 +250,17 @@ export const ProductPanelSpecimens = () => (
         onClear={keep}
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
+      />
+    </Specimen>
+    <Specimen label='Inspector, script fault'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+        fault={colorFault}
       />
     </Specimen>
     <Specimen label='Inspector, flag saving'>

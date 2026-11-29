@@ -1,0 +1,69 @@
+/// <reference types="node" />
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { errorText } from './error-text.js'
+import { SIDECAR_SUFFIX } from './suffixes.js'
+import { ScriptError, type ScriptSource } from './types.js'
+import { registerVersionHook } from './version-hook.js'
+
+const readSidecar = async (folder: string, file: string): Promise<unknown> => {
+  let text: string
+  try {
+    text = await readFile(join(folder, file), 'utf8')
+  } catch (error) {
+    throw new ScriptError(`${file}: the file cannot be read: ${errorText(error)}`)
+  }
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    throw new ScriptError(`${file}: the text is not valid JSON`)
+  }
+}
+
+let loadCounter = 0
+
+/** Takes the next number of the load counter of the process. */
+export const nextLoadToken = (): number => ++loadCounter
+
+export interface ReadScriptSourcesOptions {
+  /** The query `load` of the import URLs. Default: the next number of the load counter of the process. */
+  token?: number
+}
+
+/**
+ * Reads the sidecars and imports the code files of the folder, in the order of the names.
+ * Each code file and each helper file of the folder gets the query `load=<token>`, so a call gives the files as they
+ * are at the time of the call.
+ */
+export const readScriptSources = async (
+  folder: string,
+  options: ReadScriptSourcesOptions = {},
+): Promise<ScriptSource[]> => {
+  const token = options.token ?? nextLoadToken()
+  registerVersionHook()
+  let names: string[]
+  try {
+    names = await readdir(folder)
+  } catch (error) {
+    throw new ScriptError(`${folder}: the folder of the scripts cannot be read: ${errorText(error)}`)
+  }
+  const sidecars = names.filter((name) => name.endsWith(SIDECAR_SUFFIX)).sort()
+  const sources: ScriptSource[] = []
+  for (const file of sidecars) {
+    const name = file.slice(0, -SIDECAR_SUFFIX.length)
+    const codeFile = `${name}.ts`
+    if (!names.includes(codeFile)) {
+      throw new ScriptError(`${file}: the script has no code file ${codeFile}`)
+    }
+    const sidecar = await readSidecar(folder, file)
+    let code: unknown
+    try {
+      code = await import(/* @vite-ignore */ `${pathToFileURL(join(folder, codeFile)).href}?load=${token}`)
+    } catch (error) {
+      throw new ScriptError(`${codeFile}: the code file cannot be loaded: ${errorText(error)}`)
+    }
+    sources.push({ name, sidecar, code })
+  }
+  return sources
+}

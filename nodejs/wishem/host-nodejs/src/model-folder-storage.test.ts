@@ -14,7 +14,7 @@ import { cid, comp } from './test/components.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...actual, rename: vi.fn(actual.rename), writeFile: vi.fn(actual.writeFile) }
+  return { ...actual, rename: vi.fn(actual.rename), rm: vi.fn(actual.rm), writeFile: vi.fn(actual.writeFile) }
 })
 
 vi.mock('@thrashplay/wishem-core', async (importOriginal) => {
@@ -29,7 +29,8 @@ vi.mock('./read-model-folder.js', async (importOriginal) => {
 
 const actualRead = (await vi.importActual<typeof import('./read-model-folder.js')>('./read-model-folder.js'))
   .readModelFolder
-const actualWriteFile = (await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')).writeFile
+const actualFs = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+const actualWriteFile = actualFs.writeFile
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
@@ -51,6 +52,7 @@ const definition = (label: string) => ({ id: CT, label, fields: [{ id: FLD, labe
 const CT2 = 'ct_7a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
 const FLD2 = 'fld_1d2e3f40-5a6b-4c7d-8e9f-a0b1c2d3e4f5'
 const E2 = 'e_d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6'
+const rootCannotLock = process.getuid?.() === 0
 const isHeld = (line: string) => line.includes('state.json is not written')
 const isEqualAgain = (line: string) => line.includes('are equal to the files in definitions again')
 
@@ -80,9 +82,56 @@ describe('the storage subsystem for files', () => {
   const writes = () => vi.mocked(rename).mock.calls.length
   const storeInputsRecorded = () => hub.record().filter((input) => input.source === FILES_ID)
   const setTitle = (value: string) => client.submit(inputs.setField({ component: cid(E, CT), field: FLD, value }))
+  const definitionsFolder = () => path.join(folder, 'definitions')
+  const definitionFile = (id = CT) => path.join(definitionsFolder(), `${id}.json`)
+  const definitionNames = async () => (await readdir(definitionsFolder())).sort()
+  const readDefinition = async (id = CT) => JSON.parse(await readFile(definitionFile(id), 'utf8')) as unknown
+  const locked: string[] = []
+  /** Makes a folder that cannot be written. The test skips when the user is root. */
+  const lock = async (target: string) => {
+    await chmod(target, 0o555)
+    locked.push(target)
+  }
+  /** Gives a file to the watch in one step: a temporary file in the same folder, and a rename. */
+  const place = async (file: string, content: unknown) => {
+    const temporary = `${file}.${String(Math.random()).slice(2)}.part`
+    await actualWriteFile(temporary, typeof content === 'string' ? content : JSON.stringify(content))
+    await actualFs.rename(temporary, file)
+  }
+  /** The files that the storage subsystem wrote or removed, in order, relative to the model folder. */
+  const order: string[] = []
+  /** A read of the model folder after each write or removal: the folder and the problems. */
+  const folders: { step: string; ok: boolean; model?: Model }[] = []
+  const filesInputs = () => hub.record().filter((input) => input.source === FILES_ID)
+  let inputsBefore = 0
+  const recordOrder = () => {
+    inputsBefore = filesInputs().length
+    const note = async (step: string) => {
+      order.push(step)
+      const result = validateModel((await actualRead(folder)).data)
+      folders.push({ step, ok: result.ok, ...(result.ok ? { model: result.model } : {}) })
+    }
+    vi.mocked(rename).mockImplementation(async (from, to) => {
+      await actualFs.rename(from, to)
+      await note(path.relative(folder, String(to)))
+    })
+    vi.mocked(rm).mockImplementation(async (target, options) => {
+      await actualFs.rm(target, options)
+      if (String(target).includes(`${path.sep}definitions${path.sep}`) && !String(target).endsWith('.tmp')) {
+        await note(`rm ${path.relative(folder, String(target))}`)
+      }
+    })
+  }
+  const isProblemLine = (line: string) => line.includes('problem') || line.includes('the last correct model stays')
 
   beforeEach(async () => {
     lines = []
+    order.length = 0
+    folders.length = 0
+    vi.mocked(rename).mockReset()
+    vi.mocked(rename).mockImplementation(actualFs.rename)
+    vi.mocked(rm).mockReset()
+    vi.mocked(rm).mockImplementation(actualFs.rm)
     vi.mocked(rename).mockClear()
     vi.mocked(isEqual).mockClear()
     vi.mocked(readModelFolder).mockReset()
@@ -110,6 +159,9 @@ describe('the storage subsystem for files', () => {
       hub.stop()
     }
     vi.mocked(readModelFolder).mockImplementation(actualRead)
+    await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
+    vi.mocked(rename).mockImplementation(actualFs.rename)
+    vi.mocked(rm).mockImplementation(actualFs.rm)
     await rm(folder, { recursive: true, force: true })
   })
 
@@ -316,14 +368,15 @@ describe('the storage subsystem for files', () => {
       expect(await fileTitle()).toBe('Two')
     })
 
-    it('does not write for a change of a definition only', async () => {
-      const model = { definitions: [definition('Renamed')], entities: store().entities }
+    it('writes the file of the definition and not state.json for a change of a definition only', async () => {
+      const model = { definitions: [definition('Renamed')], entities: store().entities, assets: [] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
-      await pause(300)
-      expect(store().definitions[0]?.label).toBe('Renamed')
-      expect(writes()).toBe(0)
+      await eventually(async () => ((await readDefinition()) as { label: string }).label === 'Renamed')
+      await pause(250)
+      expect(writes()).toBe(1)
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
-      expect(lines.filter(isHeld)).toHaveLength(1)
+      expect(lines.filter(isHeld)).toHaveLength(0)
+      expect(filesInputs()).toHaveLength(0)
     })
 
     it('writes the title before Hello after a rewind to the point before Hello', async () => {
@@ -359,61 +412,320 @@ describe('the storage subsystem for files', () => {
   })
 
   describe('The model folder that the process writes always starts', () => {
-    const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' }] }
+    const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' as const }] }
+    const entity2 = () => ({ id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] })
     const unchanged = async () => {
       await pause(300)
       expect(writes()).toBe(0)
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
     }
+    const startsAgain = async () => {
+      const result = validateModel((await actualRead(folder)).data)
+      expect(result.ok).toBe(true)
+    }
+    const entityCount = async () => (await stateFile()).entities.length
 
-    it('does not write a new component type with an entity that uses it', async () => {
-      const entity = { id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] }
-      const model = { definitions: [definition('AppBar'), second], entities: [...store().entities, entity] }
+    it('writes a new component type with an entity that uses it', async () => {
+      const model = { definitions: [definition('AppBar'), second], entities: [...store().entities, entity2()] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
-      await unchanged()
+      await eventually(async () => (await entityCount()) === 2)
+      expect(await definitionNames()).toEqual([`${CT}.json`, `${CT2}.json`])
+      expect(lines.filter(isHeld)).toHaveLength(0)
+      await startsAgain()
     })
 
-    it('does not write a new component type, then an added entity', async () => {
+    it('writes a new component type before an entity that uses it', async () => {
       const model = { definitions: [definition('AppBar'), second], entities: store().entities }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
-      const entity = { id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] }
-      expect((await client.submit(inputs.addEntity(entity))).ok).toBe(true)
-      await unchanged()
+      await eventually(async () => (await definitionNames()).length === 2)
+      expect((await client.submit(inputs.addEntity(entity2()))).ok).toBe(true)
+      await eventually(async () => (await entityCount()) === 2)
+      expect(await readDefinition(CT2)).toEqual(second)
+      await startsAgain()
     })
 
-    it('does not write a new field, then a value for it', async () => {
+    it('writes a new field before a value for it', async () => {
       const extra = { id: FLD2, label: 'text', type: 'string' }
       const changed = { ...definition('AppBar'), fields: [...definition('AppBar').fields, extra] }
       const model = { definitions: [changed], entities: store().entities }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+      await eventually(async () => ((await readDefinition()) as { fields: unknown[] }).fields.length === 2)
       const result = await client.submit(inputs.setField({ component: cid(E, CT), field: FLD2, value: 'x' }))
       expect(result.ok).toBe(true)
-      await unchanged()
+      await eventually(async () => JSON.stringify(await stateFile()).includes('"x"'))
+      await startsAgain()
     })
 
-    it('does not write for a change of the order of the definitions', async () => {
-      await writeFile(path.join(folder, 'definitions', `${CT2}.json`), JSON.stringify(second))
+    it('does not hold for a change of the order of the definitions', async () => {
+      await place(definitionFile(CT2), second)
       await eventually(() => store().definitions.length === 2)
-      const before = await stateText()
+      const before = hub.record().length
       const model = { definitions: [second, definition('AppBar')], entities: store().entities } as Model
       expect((await client.submit(inputs.replaceModel(model))).ok).toBe(true)
       expect((await setTitle('Waiting')).ok).toBe(true)
-      await eventually(() => lines.filter(isHeld).length === 1)
-      await pause(300)
-      expect(writes()).toBe(0)
-      expect(await stateText()).toBe(before)
+      await eventually(async () => (await fileTitle()) === 'Waiting')
+      await pause(250)
+      expect(lines.filter(isHeld)).toHaveLength(0)
+      expect(writes()).toBe(1)
+      expect(
+        hub
+          .record()
+          .slice(before)
+          .map(({ type }) => type),
+      ).toEqual(['store/replace-model', 'store/set-field'])
     })
 
-    it('does not write a removed component type', async () => {
+    it('removes the file of a removed component type, and writes the entities without its components', async () => {
+      const model = { definitions: [definition('AppBar'), second], entities: [...store().entities, entity2()] }
+      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+      await eventually(async () => (await entityCount()) === 2)
       const entities = [{ id: E, enabled: true, components: [] }]
       expect((await client.submit(inputs.replaceModel({ assets: [], definitions: [], entities }))).ok).toBe(true)
-      await unchanged()
-      expect(await readdir(path.join(folder, 'definitions'))).toEqual([`${CT}.json`])
+      await eventually(async () => (await definitionNames()).length === 0)
+      expect((await stateFile()).entities).toEqual(entities)
+      await pause(150)
+      expect(lines.filter(isHeld)).toHaveLength(0)
+    })
+
+    describe('with a definitions folder that cannot be written', () => {
+      const lockDefinitions = () => lock(definitionsFolder())
+
+      it.skipIf(rootCannotLock)('does not write a new component type with an entity that uses it', async () => {
+        await lockDefinitions()
+        const model = { definitions: [definition('AppBar'), second], entities: [...store().entities, entity2()] }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await eventually(() => lines.some(isHeld))
+        await unchanged()
+      })
+
+      it.skipIf(rootCannotLock)('does not write an entity for a component type that cannot be written', async () => {
+        await lockDefinitions()
+        expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
+        expect((await client.submit(inputs.addEntity(entity2()))).ok).toBe(true)
+        await eventually(() => lines.some(isHeld))
+        await unchanged()
+        await startsAgain()
+      })
+
+      it.skipIf(rootCannotLock)('does not write a new field, then a value for it', async () => {
+        await lockDefinitions()
+        const extra = { id: FLD2, label: 'text', type: 'string' }
+        const changed = { ...definition('AppBar'), fields: [...definition('AppBar').fields, extra] }
+        const model = { definitions: [changed], entities: store().entities }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        const result = await client.submit(inputs.setField({ component: cid(E, CT), field: FLD2, value: 'x' }))
+        expect(result.ok).toBe(true)
+        await eventually(() => lines.some(isHeld))
+        await unchanged()
+      })
+
+      it.skipIf(rootCannotLock)(
+        'writes the definitions and the title when the folder can be written again',
+        async () => {
+          await lockDefinitions()
+          expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
+          await eventually(() => lines.some(isHeld))
+          await chmod(definitionsFolder(), 0o755)
+          expect((await setTitle('Back')).ok).toBe(true)
+          await eventually(async () => (await fileTitle()) === 'Back')
+          expect(await definitionNames()).toEqual([`${CT}.json`, `${CT2}.json`])
+          expect(lines.filter(isEqualAgain)).toHaveLength(1)
+        },
+      )
+    })
+  })
+
+  describe('A change of the definitions is written to the definitions folder', () => {
+    const second = { id: CT2, label: 'Flicker', fields: [{ id: FLD2, label: 'text', type: 'string' as const }] }
+    const NEW_ID = 'ct_0c6a3d41-5b2e-4f7a-9d18-3e4b5a6c7d80'
+    const labelOf = async (id = CT) => ((await readDefinition(id)) as { label: string }).label
+    const sorted = (model: Model) => [...model.definitions].sort((a, b) => a.id.localeCompare(b.id))
+    const flickerEntity = () => ({ id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] })
+
+    it('writes a new component type and an entity that uses it, and a new start gives the same model', async () => {
+      expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
+      expect((await client.submit(inputs.addEntity(flickerEntity()))).ok).toBe(true)
+      await eventually(async () => (await stateFile()).entities.length === 2)
+      expect(await readDefinition(CT2)).toEqual(second)
+      const reread = validateModel((await actualRead(folder)).data)
+      expect(reread.ok).toBe(true)
+      if (reread.ok) {
+        expect(sorted(reread.model)).toEqual(sorted(store()))
+        expect(reread.model.entities).toEqual(store().entities)
+      }
+    })
+
+    it('writes only the file of the component type for a new field', async () => {
+      await actualFs.rename(definitionFile(), path.join(definitionsFolder(), 'color.json'))
+      await place(path.join(definitionsFolder(), 'other.json'), second)
+      await eventually(() => store().definitions.length === 2)
+      const other = await readFile(path.join(definitionsFolder(), 'other.json'), 'utf8')
+      const alpha = { id: FLD2, label: 'alpha', type: 'string' as const }
+      expect((await client.submit(inputs.addField({ componentType: CT, field: alpha }))).ok).toBe(true)
+      await eventually(async () => {
+        const color = JSON.parse(await readFile(path.join(definitionsFolder(), 'color.json'), 'utf8')) as {
+          fields: unknown[]
+        }
+        return color.fields.length === 2
+      })
+      expect(await definitionNames()).toEqual(['color.json', 'other.json'])
+      expect(await readFile(path.join(definitionsFolder(), 'other.json'), 'utf8')).toBe(other)
+    })
+
+    it('removes the file of a removed component type that has no component', async () => {
+      await place(definitionFile(CT2), second)
+      await eventually(() => store().definitions.length === 2)
+      expect((await client.submit(inputs.removeComponentType({ componentType: CT2 }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 1)
+      expect(await definitionNames()).toEqual([`${CT}.json`])
+    })
+
+    it('removes the file of an added component type after a rewind', async () => {
+      const before = hub.seq
+      expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 2)
+      await pause(250)
+      expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 1)
+      expect(await definitionNames()).toEqual([`${CT}.json`])
+      expect(store().definitions).toHaveLength(1)
+    })
+
+    it('restores a definition file after a rewind', async () => {
+      const before = hub.seq
+      const model = { definitions: [definition('Tint')], entities: store().entities, assets: [] }
+      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+      await eventually(async () => (await labelOf()) === 'Tint')
+      await pause(250)
+      expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
+      await eventually(async () => (await labelOf()) === 'AppBar')
+      expect(store().definitions[0]?.label).toBe('AppBar')
+      expect(lines.filter(isHeld)).toHaveLength(0)
+    })
+
+    it('keeps a file name that is not the ID of the definition', async () => {
+      await actualFs.rename(definitionFile(), path.join(definitionsFolder(), 'app-bar.json'))
+      await pause(250)
+      const model = { definitions: [definition('Tint')], entities: store().entities, assets: [] }
+      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+      await eventually(async () => (await labelOf('app-bar')) === 'Tint')
+      expect(await definitionNames()).toEqual(['app-bar.json'])
+    })
+
+    it('writes a new definition to a file <ID>.json with the keys id, label, and fields', async () => {
+      const added = { id: NEW_ID, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' as const }] }
+      expect((await client.submit(inputs.addComponentType({ componentType: added }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 2)
+      const text = await readFile(definitionFile(NEW_ID), 'utf8')
+      expect(text).toBe(`${JSON.stringify({ id: NEW_ID, label: 'Card', fields: added.fields }, null, 2)}\n`)
+      expect(Object.keys(JSON.parse(text) as object)).toEqual(['id', 'label', 'fields'])
+    })
+
+    it('sends no input for a read that gives the definitions in a different order', async () => {
+      const added = { id: NEW_ID, label: 'Card', fields: [] }
+      expect((await client.submit(inputs.addComponentType({ componentType: added }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 2)
+      await pause(300)
+      expect((await actualRead(folder)).definitionFiles).toEqual([
+        `definitions/${NEW_ID}.json`,
+        `definitions/${CT}.json`,
+      ])
+      expect(store().definitions.map(({ id }) => id)).toEqual([CT, NEW_ID])
+      expect(hub.record().map(({ type }) => type)).toEqual(['store/add-component-type'])
+      expect(writes()).toBe(1)
+    })
+  })
+
+  describe('The storage subsystem writes in an order that keeps the model folder correct', () => {
+    const CTF = 'ct_0c6a3d41-5b2e-4f7a-9d18-3e4b5a6c7d80'
+    const FLF = 'fld_4e5f6a7b-8c9d-4e0f-8a1b-2c3d4e5f6a7b'
+    const CTB = 'ct_5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d'
+    const FB = 'fld_6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e'
+    const A1 = 'a_9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'
+    const H1 = `sha256-${'1'.repeat(64)}`
+    const flicker = { id: CTF, label: 'Flicker', fields: [{ id: FLF, label: 'rate', type: 'string' as const }] }
+    const flickerEntity = { id: E2, enabled: true, components: [comp(E2, CTF, { [FLF]: 'fast' })] }
+    const ctFile = `definitions/${CT}.json`
+    const flickerFile = `definitions/${CTF}.json`
+
+    const finish = async (steps: number) => {
+      await eventually(() => order.length === steps)
+      await pause(300)
+      expect(order).toHaveLength(steps)
+    }
+    const expectCorrectAndQuiet = () => {
+      expect(folders.map(({ ok }) => ok)).toEqual(order.map(() => true))
+      expect(filesInputs()).toHaveLength(inputsBefore)
+      expect(lines.filter(isProblemLine)).toEqual([])
+    }
+
+    it('writes state.json before the definition of a removed field that has a value', async () => {
+      recordOrder()
+      const result = await client.submit(inputs.removeField({ componentType: CT, field: FLD }))
+      expect(result.ok).toBe(true)
+      await finish(2)
+      expect(order).toEqual(['state.json', ctFile])
+      expect(folders[0]?.model?.definitions[0]?.fields).toHaveLength(1)
+      expect(folders[0]?.model?.entities[0]?.components[0]?.fields).toEqual({})
+      expectCorrectAndQuiet()
+    })
+
+    it('writes state.json before it removes the file of a component type that is removed with its components', async () => {
+      expect((await client.submit(inputs.addComponentType({ componentType: flicker }))).ok).toBe(true)
+      expect((await client.submit(inputs.addEntity(flickerEntity))).ok).toBe(true)
+      await eventually(async () => (await stateFile()).entities.length === 2)
+      await pause(250)
+      const known = hub.record().length
+      recordOrder()
+      const model = { definitions: [definition('AppBar')], entities: [store().entities[0]], assets: [] }
+      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+      await finish(2)
+      expect(order).toEqual(['state.json', `rm ${flickerFile}`])
+      expect(folders[0]?.model?.definitions).toHaveLength(2)
+      expectCorrectAndQuiet()
+      expect(hub.record()).toHaveLength(known + 1)
+    })
+
+    it('writes the added definition, then state.json, then the definition that removes a field', async () => {
+      recordOrder()
+      const model = {
+        definitions: [{ ...definition('AppBar'), fields: [] }, flicker],
+        entities: [{ id: E, enabled: true, components: [comp(E, CT)] }, flickerEntity],
+        assets: [],
+      }
+      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+      await finish(3)
+      expect(order).toEqual([flickerFile, 'state.json', ctFile])
+      expectCorrectAndQuiet()
+    })
+
+    it('writes the assets in the same step as the entities', async () => {
+      await place(definitionFile(CTB), {
+        id: CTB,
+        label: 'Image',
+        fields: [{ id: FB, label: 'data', type: 'bytes', accept: ['image/*'] }],
+      })
+      await eventually(() => store().definitions.length === 2)
+      await pause(250)
+      recordOrder()
+      const asset = { id: A1, enabled: true, components: [comp(A1, CTB, { [FB]: H1 })] }
+      const model = {
+        definitions: [{ ...definition('AppBar'), fields: [] }, store().definitions[1]],
+        entities: [{ id: E, enabled: true, components: [comp(E, CT)] }],
+        assets: [asset],
+      }
+      expect((await client.submit(inputs.replaceModel(model))).ok).toBe(true)
+      await finish(2)
+      expect(order).toEqual(['state.json', ctFile])
+      expect(folders[0]?.model?.assets).toHaveLength(1)
+      expect(Object.keys((await stateFile()) as object)).toEqual(['entities', 'assets'])
+      expectCorrectAndQuiet()
     })
   })
 
   describe('The process reports definitions that the model folder does not hold', () => {
-    it('prints the line one time for two inputs while the definitions differ', async () => {
+    it.skipIf(rootCannotLock)('prints the line one time for two inputs while the definitions differ', async () => {
+      await lock(definitionsFolder())
       const model = { definitions: [definition('Renamed')], entities: store().entities }
       await client.submit(inputs.replaceModel(model as Model))
       await setTitle('Title')
@@ -422,7 +734,8 @@ describe('the storage subsystem for files', () => {
       expect(lines.filter(isEqualAgain)).toHaveLength(0)
     })
 
-    it('prints the line again for a second difference', async () => {
+    it.skipIf(rootCannotLock)('prints the line again for a second difference', async () => {
+      await lock(definitionsFolder())
       const disk = { definitions: [definition('AppBar')], entities: store().entities } as Model
       const renamed = { definitions: [definition('Renamed')], entities: store().entities } as Model
       await client.submit(inputs.replaceModel(renamed))
@@ -433,6 +746,16 @@ describe('the storage subsystem for files', () => {
       await eventually(() => lines.filter(isHeld).length === 2)
       await pause(200)
       expect(lines.filter(isEqualAgain)).toHaveLength(1)
+    })
+  })
+
+  describe('The process prints no line for a definition that is written', () => {
+    it('prints no line that names definitions and state.json for a change of a label', async () => {
+      const model = { definitions: [definition('Renamed')], entities: store().entities, assets: [] }
+      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+      await eventually(() => writes() === 1)
+      await pause(250)
+      expect(lines.filter(isHeld)).toHaveLength(0)
     })
   })
 
@@ -526,7 +849,8 @@ describe('the storage subsystem for files', () => {
       expect(await fileKeys()).toEqual(['entities'])
     })
 
-    it('writes nothing for an asset input while the definitions differ', async () => {
+    it.skipIf(rootCannotLock)('writes nothing for an asset input while the definitions differ', async () => {
+      await lock(definitionsFolder())
       const model = { definitions: [definition('Renamed'), bytesDefinition, useDefinition], entities: store().entities }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await eventually(() => lines.filter(isHeld).length === 1)
@@ -621,38 +945,44 @@ describe('the storage subsystem for files', () => {
   })
 
   describe('A rewind past a change of the definitions', () => {
-    it('writes state.json when the rewind makes the definitions equal to the files', async () => {
+    it.skipIf(rootCannotLock)(
+      'writes state.json when the rewind makes the definitions equal to the files',
+      async () => {
+        await lock(definitionsFolder())
+        const before = hub.seq
+        const model = { definitions: [definition('Renamed')], entities: store().entities }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await eventually(() => lines.filter(isHeld).length === 1)
+        expect(writes()).toBe(0)
+
+        expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
+
+        await eventually(() => lines.filter(isEqualAgain).length === 1)
+        expect((await stateFile()).entities).toEqual(store().entities)
+        expect(store().definitions[0]?.label).toBe('AppBar')
+      },
+    )
+
+    it('writes the definition of the store to the file when the rewind makes the definitions differ from the files', async () => {
       const before = hub.seq
-      const model = { definitions: [definition('Renamed')], entities: store().entities }
-      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
-      await eventually(() => lines.filter(isHeld).length === 1)
-      expect(writes()).toBe(0)
-
-      expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
-
-      await eventually(() => lines.filter(isEqualAgain).length === 1)
-      expect((await stateFile()).entities).toEqual(store().entities)
-      expect(store().definitions[0]?.label).toBe('AppBar')
-    })
-
-    it('holds the write when the rewind makes the definitions differ from the files', async () => {
-      const before = hub.seq
-      await writeFile(path.join(folder, 'definitions', `${CT}.json`), JSON.stringify(definition('Bar')))
+      await place(definitionFile(), definition('Bar'))
       await eventually(() => store().definitions[0]?.label === 'Bar')
+      await pause(250)
       expect(lines.filter(isHeld)).toHaveLength(0)
 
       expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
 
-      await eventually(() => lines.filter(isHeld).length === 1)
-      await pause(200)
+      await eventually(async () => ((await readDefinition()) as { label: string }).label === 'AppBar')
+      await pause(250)
       expect(store().definitions[0]?.label).toBe('AppBar')
-      expect(writes()).toBe(0)
+      expect(lines.filter((line) => line.includes('definitions'))).toEqual([])
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
     })
   })
 
   describe('A person adds the definition file', () => {
-    it('writes the entities that wait, with no new input', async () => {
+    it.skipIf(rootCannotLock)('writes the entities that wait, with no new input', async () => {
+      await lock(definitionsFolder())
       const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' }] }
       const entity = { id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] }
       const model = { definitions: [definition('AppBar'), second], entities: [...store().entities, entity] }
@@ -660,7 +990,8 @@ describe('the storage subsystem for files', () => {
       await eventually(() => lines.filter(isHeld).length === 1)
       const recorded = hub.record().length
 
-      await writeFile(path.join(folder, 'definitions', `${CT2}.json`), JSON.stringify(second))
+      await chmod(definitionsFolder(), 0o755)
+      await place(definitionFile(CT2), second)
       await eventually(() => lines.filter(isEqualAgain).length === 1)
       await eventually(async () => (await stateFile()).entities.length === 2)
 
@@ -686,14 +1017,16 @@ describe('the storage subsystem for files', () => {
       return release
     }
 
-    it('writes the entities that the read makes ready', async () => {
+    it.skipIf(rootCannotLock)('writes the entities that the read makes ready', async () => {
+      await lock(definitionsFolder())
       const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' }] }
       const entity = { id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] }
       const model = { definitions: [definition('AppBar'), second], entities: [...store().entities, entity] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await eventually(() => lines.filter(isHeld).length === 1)
       const release = gateReads()
-      await writeFile(path.join(folder, 'definitions', `${CT2}.json`), JSON.stringify(second))
+      await chmod(definitionsFolder(), 0o755)
+      await place(definitionFile(CT2), second)
       await eventually(() => vi.mocked(readModelFolder).mock.calls.length === 1)
       const closing = storage.close()
       release()
@@ -715,7 +1048,8 @@ describe('the storage subsystem for files', () => {
   })
 
   describe('An input puts back the definitions of the disk', () => {
-    it('writes the entities that wait', async () => {
+    it.skipIf(rootCannotLock)('writes the entities that wait', async () => {
+      await lock(definitionsFolder())
       const disk = { definitions: [definition('AppBar')], entities: store().entities } as Model
       await client.submit(inputs.replaceModel({ ...disk, definitions: [definition('Renamed')] } as Model))
       await eventually(() => lines.filter(isHeld).length === 1)
@@ -733,14 +1067,15 @@ describe('the storage subsystem for files', () => {
   describe('A read that the store refuses', () => {
     const isLost = (line: string) => line.includes('does not hold the last changes of the store')
 
-    it('does not let the write of an entity without a definition file', async () => {
+    it.skipIf(rootCannotLock)('does not let the write of an entity without a definition file', async () => {
       const ct3 = 'ct_9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
       const fld3 = 'fld_2c3d4e5f-6a7b-4c8d-9e0f-a1b2c3d4e5f6'
       const e3 = 'e_3d4e5f60-7a8b-4c9d-8e1f-b2c3d4e5f607'
       const third = { id: ct3, label: 'Third', fields: [{ id: fld3, label: 'x', type: 'string' }] }
       const thirdFile = path.join(folder, 'definitions', `${ct3}.json`)
-      await writeFile(thirdFile, JSON.stringify(third))
+      await place(thirdFile, third)
       await eventually(() => store().definitions.length === 2)
+      await lock(definitionsFolder())
       const afterStep2 = await stateText()
       const entity = { id: e3, enabled: true, components: [comp(e3, ct3, { [fld3]: 'x' })] }
       const withSecond = [definition('AppBar'), third, { id: CT2, label: 'Card', fields: [] }]
@@ -748,7 +1083,9 @@ describe('the storage subsystem for files', () => {
       expect((await client.submit(inputs.replaceModel(held))).ok).toBe(true)
       await eventually(() => lines.filter(isHeld).length === 1)
 
+      await chmod(definitionsFolder(), 0o755)
       await rm(thirdFile)
+      await chmod(definitionsFolder(), 0o555)
       await eventually(() => lines.includes('wishem: the last correct model stays'))
       await pause(150)
 
@@ -771,7 +1108,8 @@ describe('the storage subsystem for files', () => {
     const relabel = () =>
       client.submit(inputs.replaceModel({ definitions: [definition('Renamed')], entities: store().entities } as Model))
 
-    it('prints the line one time, also for a second close', async () => {
+    it.skipIf(rootCannotLock)('prints the line one time, also for a second close', async () => {
+      await lock(definitionsFolder())
       const before = await readFile(path.join(folder, 'definitions', `${CT}.json`), 'utf8')
       expect((await relabel()).ok).toBe(true)
       await storage.close()
@@ -790,16 +1128,18 @@ describe('the storage subsystem for files', () => {
     })
   })
 
-  describe('The storage subsystem writes no definition file', () => {
-    it('leaves the definitions folder as it is', async () => {
-      const before = await readFile(path.join(folder, 'definitions', `${CT}.json`), 'utf8')
+  describe('A definitions folder that cannot be written', () => {
+    it.skipIf(rootCannotLock)('keeps the definitions folder as it is', async () => {
+      await lock(definitionsFolder())
+      const before = await readFile(definitionFile(), 'utf8')
       const model = { definitions: [definition('Other label')], entities: store().entities }
       await client.submit(inputs.replaceModel(model as Model))
       await setTitle('Not written')
+      await eventually(() => lines.some((line) => line.includes('cannot write')))
       await pause(300)
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
-      expect(await readdir(path.join(folder, 'definitions'))).toEqual([`${CT}.json`])
-      expect(await readFile(path.join(folder, 'definitions', `${CT}.json`), 'utf8')).toBe(before)
+      expect(await definitionNames()).toEqual([`${CT}.json`])
+      expect(await readFile(definitionFile(), 'utf8')).toBe(before)
     })
   })
 
@@ -811,6 +1151,15 @@ describe('the storage subsystem for files', () => {
       expect(writes()).toBe(1)
       const types = hub.record().map(({ type }) => type)
       expect(types).toEqual(['store/set-field'])
+    })
+
+    it('sees the write of a definition file and does not write again or send a replace-model input', async () => {
+      const extra = { id: FLD2, label: 'text', type: 'string' as const }
+      expect((await client.submit(inputs.addField({ componentType: CT, field: extra }))).ok).toBe(true)
+      await eventually(async () => ((await readDefinition()) as { fields: unknown[] }).fields.length === 2)
+      await pause(400)
+      expect(writes()).toBe(1)
+      expect(hub.record().map(({ type }) => type)).toEqual(['store/add-field'])
     })
 
     it('sends no input for a file that is saved with no change', async () => {
@@ -870,6 +1219,14 @@ describe('the storage subsystem for files', () => {
       vi.mocked(writeFile).mockImplementation(actualWriteFile)
       await setTitle('Written')
       await eventually(async () => (await fileTitle()) === 'Written')
+    })
+
+    it.skipIf(rootCannotLock)('prints a line that names the definition file, and keeps the state', async () => {
+      await lock(definitionsFolder())
+      const extra = { id: FLD2, label: 'alpha', type: 'string' as const }
+      expect((await client.submit(inputs.addField({ componentType: CT, field: extra }))).ok).toBe(true)
+      await eventually(() => lines.some((line) => line.includes(`cannot write definitions/${CT}.json`)))
+      expect(store().definitions[0]?.fields.map(({ id }) => id)).toEqual([FLD, FLD2])
     })
 
     it('writes state.json when an equal model arrives after a failed write', async () => {
@@ -960,6 +1317,13 @@ describe('two storage subsystems on one hub', () => {
     )
   const isProblem = (line: string) => line.startsWith('wishem: problem in ')
   const isLost = (line: string) => line.includes('does not hold the last changes')
+  const locked: string[] = []
+  /** Makes the `definitions` folder of a model folder that cannot be written. */
+  const lockDefinitions = async (target: string) => {
+    const definitions = path.join(target, 'definitions')
+    await chmod(definitions, 0o555)
+    locked.push(definitions)
+  }
 
   const model = async (target: string) => {
     const result = validateModel((await actualRead(target)).data)
@@ -995,7 +1359,8 @@ describe('two storage subsystems on one hub', () => {
   beforeEach(async () => {
     lines = []
     productLines = []
-    vi.mocked(rename).mockClear()
+    vi.mocked(rename).mockReset()
+    vi.mocked(rename).mockImplementation(actualFs.rename)
     vi.mocked(readModelFolder).mockReset()
     vi.mocked(readModelFolder).mockImplementation(actualRead)
     folder = await mkdtemp(path.join(tmpdir(), 'wishem-storage-a-'))
@@ -1018,6 +1383,7 @@ describe('two storage subsystems on one hub', () => {
     }
     vi.mocked(readModelFolder).mockImplementation(actualRead)
     vi.mocked(writeFile).mockImplementation(actualWriteFile)
+    await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
     await rm(folder, { recursive: true, force: true })
     await rm(productFolder, { recursive: true, force: true })
   })
@@ -1058,8 +1424,9 @@ describe('two storage subsystems on one hub', () => {
       expect(await readJson(productFolder)).toEqual(productState('7'))
     })
 
-    it('holds the write of the product and not the write of the model folder', async () => {
+    it.skipIf(rootCannotLock)('holds the write of the product and not the write of the model folder', async () => {
       await attach()
+      await lockDefinitions(productFolder)
       expect((await relabelProduct()).ok).toBe(true)
       await eventually(() => productLines.some(isHeld))
       await setTitle('Second')
@@ -1071,8 +1438,9 @@ describe('two storage subsystems on one hub', () => {
       expect(lines.filter(isHeld)).toHaveLength(0)
     })
 
-    it('holds the write of the model folder and not the write of the product', async () => {
+    it.skipIf(rootCannotLock)('holds the write of the model folder and not the write of the product', async () => {
       await attach()
+      await lockDefinitions(folder)
       await client.submit(
         workbenchInputs.replaceModel({
           definitions: [definition('Renamed')],
@@ -1117,14 +1485,18 @@ describe('two storage subsystems on one hub', () => {
       expect(count()).toBe('0')
     })
 
-    it('prints the line of a stop with a hold only for the storage subsystem that is held', async () => {
-      await attach()
-      await relabelProduct()
-      await storage.close()
-      await productStorage.close()
-      expect(lines.filter(isLost)).toHaveLength(0)
-      expect(productLines.filter(isLost)).toHaveLength(1)
-    })
+    it.skipIf(rootCannotLock)(
+      'prints the line of a stop with a hold only for the storage subsystem that is held',
+      async () => {
+        await attach()
+        await lockDefinitions(productFolder)
+        await relabelProduct()
+        await storage.close()
+        await productStorage.close()
+        expect(lines.filter(isLost)).toHaveLength(0)
+        expect(productLines.filter(isLost)).toHaveLength(1)
+      },
+    )
   })
 
   describe('The storage subsystems of the product have their own IDs', () => {

@@ -1,0 +1,65 @@
+// Test support: a real product build for `run.mjs`, made with `buildProduct` and the scripts of a test.
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildProduct } from '../build/build-product.js'
+
+const SAMPLE = join(import.meta.dirname, '..', '..', '..', 'sample-product')
+const GODOT_VIEWS = join(import.meta.dirname, '..', '..', '..', 'renderer-godot', 'godot', 'views')
+
+export const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+export const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+
+export interface RunBuildOptions {
+  /** The code of the script `Count` and of the script `Color` of the build. The sidecars are the ones of the sample product. */
+  scripts?: { Count?: string; Color?: string }
+  /** The build gets a fake Godot pack, so `--godot` works. */
+  godot?: boolean
+  stepMs?: number
+}
+
+export interface RunBuild {
+  /** The build folder. `node run.mjs` runs in it. */
+  folder: string
+  /** Removes the files of the build. */
+  dispose(): Promise<void>
+}
+
+/** Builds the sample model with the scripts of a test and no page. No Docker starts. */
+export const makeRunBuild = async (options: RunBuildOptions = {}): Promise<RunBuild> => {
+  const root = await mkdtemp(join(tmpdir(), 'wishem-run-build-'))
+  try {
+    const scripts = join(root, 'scripts')
+    await mkdir(scripts)
+    for (const name of ['Count', 'Color'] as const) {
+      for (const file of [`${name}.script.json`, `${name}.script.gen.ts`]) {
+        await cp(join(SAMPLE, 'scripts', file), join(scripts, file))
+      }
+      const code = options.scripts?.[name] ?? (await readFile(join(SAMPLE, 'scripts', `${name}.ts`), 'utf8'))
+      await writeFile(join(scripts, `${name}.ts`), code)
+    }
+    const folder = join(root, 'product')
+    await buildProduct({
+      product: join(SAMPLE, 'model'),
+      productScripts: scripts,
+      ...(options.godot === true ?
+        {
+          godotViews: GODOT_VIEWS,
+          exportPack: async ({ outFile }) => {
+            await writeFile(outFile, 'fake pack')
+          },
+        }
+      : {}),
+      name: 'fixture',
+      stepMs: options.stepMs ?? 50,
+      out: folder,
+    })
+    return {
+      folder,
+      dispose: () => rm(root, { recursive: true, force: true }),
+    }
+  } catch (error) {
+    await rm(root, { recursive: true, force: true })
+    throw error
+  }
+}

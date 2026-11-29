@@ -37,9 +37,9 @@ The top folder of the archive is `wishem-workbench-<version>`. npm removes the f
 | `NOTICE.txt`              | `All rights reserved.`, the name Wishem, and the sentence about the licences of the other packages                  |
 | `THIRD-PARTY-NOTICES.txt` | A note that the archive holds no third-party package and that npm installs them with their licences                 |
 | `GUIDE.md`                | A copy of `nodejs/wishem/docs/designer-guide.md`                                                                    |
-| `node_modules/<package>/` | Each workspace package that the launcher uses at run time                                                           |
+| `node_modules/<package>/` | Each workspace package that the launcher uses at run time, with `agent` and its guide and system prompt             |
 
-Each package in `node_modules/` holds `package.json` (name, version, type, exports, bin, and engines only), `dist/` (when the package has an entry point), `src/` with no test file, and the files of a table in `src/archive/copy-rules.ts` (`model/` of `workbench`, `godot/` and `docker/` of `renderer-godot`, and `index.html`, `vite.config.ts`, and `vite.config.d/` of `workbench-app`). The folder has no `tsconfig*.json` file.
+Each package in `node_modules/` holds `package.json` (name, version, type, exports, bin, and engines only), `dist/` (when the package has an entry point), `src/` with no test file, and the files of a table in `src/archive/copy-rules.ts` (`guide/` and `prompt/` of `agent`, `model/` of `workbench`, `godot/` and `docker/` of `renderer-godot`, and `index.html`, `vite.config.ts`, and `vite.config.d/` of `workbench-app`). The folder has no `tsconfig*.json` file.
 
 The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/start-script.ts`). Node.js does not run a TypeScript file in a `node_modules` folder.
 
@@ -61,21 +61,23 @@ wishem: start the workbench with: cd my-game && wishem workbench
 $ cd my-game && wishem workbench
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: product /home/ana/games/my-game/product/model
-wishem: product code /home/ana/games/my-game/product/behaviors.mjs
+wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: product: 0 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
+A new project has the empty folders `product/model/definitions/`, `product/views/react/`, and `product/scripts/`. Its `README.txt` gives the command `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
+
 `newProject` writes into `<folder>.new-<hex>` and renames it to `<folder>`. A folder that is not empty gives `wishem: <path> exists and is not empty`, and a path that is a file (or below a file) gives `wishem: <path> is not a folder, or a part of its path is a file`. Both end with exit code 1. An empty folder is replaced. After a fault, `newProject` removes the staging folder and the parent folders that it made.
 
-`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productCode` `<project>/product/behaviors.mjs` (when the file exists), `productViews` `<project>/product/views/react`, `viewTypes: false`, `cacheDir` `<project>/.wishem/vite`, and `serveFolders` the folder of the installed workbench and the project. An unknown option or a bad port gives the error line, the four usage lines, and exit code 2. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
+`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productScripts` `<project>/product/scripts` (when the folder exists), `productViews` `<project>/product/views/react`, `viewTypes: false`, `cacheDir` `<project>/.wishem/vite`, and `serveFolders` the folder of the installed workbench and the project. An unknown option or a bad port gives the error line, the four usage lines, and exit code 2. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
 
 ## Tests
 
 - `pnpm test`: the unit tests of the version check, of the refusals of the writer, of `newProject`, of `projectPaths`, and of the options of `wishem workbench`.
-- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the sample product, the stop on `SIGTERM`, and the folder that is not a project. `build.guide.test.ts` builds the sample product of a new project with `wishem build`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view. When `docker info` fails, the test skips with a reason, and it fails when the environment variable `CI` is set. `launcher-bin.guide.test.ts` runs the bin as an old Node.js. `cleanup-on-signal.guide.test.ts` checks that a signal removes the temporary folders and kills the processes of the helpers. The tests need the network.
+- `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the tool server (the line with its address, the files `guide/script-api.md` and `prompt/system.md` of `agent`, and the answer 401 to a call with no token), the sample product with its script `Count` in `product/scripts/`, the stop on `SIGTERM`, and the folder that is not a project. `build.guide.test.ts` builds the sample product of a new project, with the script `Count`, with `wishem build --product-scripts product/scripts`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view and an empty `product/scripts/`. When `docker info` fails, the test skips with a reason, and it fails when the environment variable `CI` is set. `launcher-bin.guide.test.ts` runs the bin as an old Node.js. `cleanup-on-signal.guide.test.ts` checks that a signal removes the temporary folders and kills the processes of the helpers. The tests need the network.
 
 ## Release steps
 

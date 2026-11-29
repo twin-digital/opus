@@ -16,7 +16,7 @@ const script = join(import.meta.dirname, '..', 'scripts', 'start.ts')
 const workbenchModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
 const sampleModel = join(import.meta.dirname, '..', '..', 'sample-product', 'model')
 const sampleViews = join(import.meta.dirname, '..', '..', 'sample-product', 'views', 'react')
-const SAMPLE_CODE = '@thrashplay/wishem-sample-product'
+const SAMPLE_SCRIPTS = join(import.meta.dirname, '..', '..', 'sample-product', 'scripts')
 
 interface Client {
   port: Port
@@ -130,8 +130,8 @@ describe('the test guide: run, pause, step, and step back through the page serve
         '--no-view-types',
         '--product',
         product,
-        '--product-code',
-        SAMPLE_CODE,
+        '--product-scripts',
+        SAMPLE_SCRIPTS,
         '--product-views',
         sampleViews,
         '--port',
@@ -169,12 +169,13 @@ describe('the test guide: run, pause, step, and step back through the page serve
     expect(lines.slice(0, 5)).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      `wishem: product code ${SAMPLE_CODE}`,
+      `wishem: product scripts ${SAMPLE_SCRIPTS}`,
       `wishem: product views ${sampleViews}`,
       'wishem: product: 2 component types, 1 entity',
     ])
     expect(lines[5]).toMatch(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/)
-    expect(lines[6]).toBe(`wishem: workbench at ${page}`)
+    expect(lines[6]).toMatch(/^wishem: tool server at http:\/\/127\.0\.0\.1:\d+\/mcp$/)
+    expect(lines[7]).toBe(`wishem: workbench at ${page}`)
     const workbench = await connect('link')
     expect(Object.keys(workbench.port.read()).sort()).toEqual(['constructs', 'product', 'store'])
     expect(await upgradeStatus(new URL('constructs/play/link', page))).toBe(404)
@@ -188,7 +189,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
       () => text,
     )
     const play = await connect('constructs/play/link')
-    expect(Object.keys(play.port.read()).sort()).toEqual(['store', 'time'])
+    expect(Object.keys(play.port.read()).sort()).toEqual(['store', 'time', 'update'])
     await until(
       () => timeOf(play).ticks > 10 && countOf(play) > 10,
       () => JSON.stringify(timeOf(play)),

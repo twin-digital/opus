@@ -32,6 +32,7 @@ await test('the Godot build runs in the Godot image and draws the sample product
       'NOTICE.txt',
       'README.txt',
       'THIRD-PARTY-NOTICES.txt',
+      'construct.mjs',
       'godot',
       'model',
       'product.json',
@@ -53,7 +54,7 @@ await test('the Godot build runs in the Godot image and draws the sample product
     )
     await waitFor(
       'the first picture',
-      () => lines.find((line) => line === `wishem-godot: picture 1 seq 0 color ${BLUE}`),
+      () => lines.find((line) => line === `wishem-godot: picture 1 seq 1 color ${BLUE}`),
       WAIT_MS,
     )
     assert.notEqual(containersOf(label), '', 'the container of the run exists')

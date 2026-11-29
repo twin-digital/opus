@@ -1,0 +1,145 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { GUIDE_FOLDER } from './guide.js'
+import { blocksOf } from '../tests/markdown-blocks.js'
+import type { Block } from '../tests/markdown-blocks.js'
+
+const PACKAGE_FOLDER = fileURLToPath(new URL('..', import.meta.url))
+
+interface MarkdownFile {
+  readonly name: string
+  readonly text: string
+}
+
+const compilerOptions = (): ts.CompilerOptions => {
+  const read = ts.readConfigFile(join(PACKAGE_FOLDER, 'tsconfig.json'), ts.sys.readFile)
+  const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, PACKAGE_FOLDER)
+  return {
+    ...parsed.options,
+    jsx: ts.JsxEmit.ReactJSX,
+    lib: ['lib.esnext.d.ts', 'lib.dom.d.ts'],
+    moduleDetection: ts.ModuleDetectionKind.Force,
+    noEmit: true,
+    skipLibCheck: true,
+  }
+}
+
+/** Checks each `ts`, `tsx`, and `json` block. Returns one line for each failure. */
+const checkMarkdown = (files: readonly MarkdownFile[]): string[] => {
+  const failures: string[] = []
+  const sources = new Map<string, { file: string; block: Block }>()
+  for (const file of files) {
+    for (const block of blocksOf(file.text)) {
+      if (block.language === 'json') {
+        try {
+          JSON.parse(block.text)
+        } catch (error) {
+          failures.push(`${file.name}:${block.line}: the JSON block is not valid: ${(error as Error).message}`)
+        }
+      } else if (block.language === 'ts' || block.language === 'tsx') {
+        const topic = file.name.replace(/\.md$/, '')
+        sources.set(join(PACKAGE_FOLDER, 'guide', `${topic}.${block.line}.${block.language}`), {
+          file: file.name,
+          block,
+        })
+      }
+    }
+  }
+  if (sources.size === 0) {
+    return failures
+  }
+
+  const options = compilerOptions()
+  const host = ts.createCompilerHost(options)
+  const getSourceFile = host.getSourceFile.bind(host)
+  const fileExists = host.fileExists.bind(host)
+  const readFileOf = host.readFile.bind(host)
+  host.fileExists = (name) => sources.has(name) || fileExists(name)
+  host.readFile = (name) => sources.get(name)?.block.text ?? readFileOf(name)
+  host.getSourceFile = (name, languageVersion, ...rest) => {
+    const source = sources.get(name)
+    return source ?
+        ts.createSourceFile(name, source.block.text, languageVersion, true)
+      : getSourceFile(name, languageVersion, ...rest)
+  }
+
+  const program = ts.createProgram([...sources.keys()], options, host)
+  for (const [name, { file, block }] of sources) {
+    const sourceFile = program.getSourceFile(name)
+    const diagnostics =
+      sourceFile ? [...program.getSyntacticDiagnostics(sourceFile), ...program.getSemanticDiagnostics(sourceFile)] : []
+    for (const diagnostic of diagnostics) {
+      const inBlock =
+        diagnostic.start === undefined ? 0 : (sourceFile?.getLineAndCharacterOfPosition(diagnostic.start).line ?? 0)
+      const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
+      failures.push(`${file}:${block.line + inBlock + 1}: error TS${diagnostic.code}: ${message}`)
+    }
+  }
+  return failures
+}
+
+const readMarkdown = async (folder: string): Promise<MarkdownFile[]> => {
+  const names = (await readdir(folder)).filter((name) => name.endsWith('.md')).sort()
+  return Promise.all(names.map(async (name) => ({ name, text: await readFile(join(folder, name), 'utf8') })))
+}
+
+describe('the check of the code examples', () => {
+  it('fails for a block with a type error and names the file, the line, and the error', async () => {
+    const fixture = fileURLToPath(new URL('../tests/bad-example.md', import.meta.url))
+    const text = await readFile(fixture, 'utf8')
+    const line = text.split('\n').findIndex((content) => content.includes('label: 42')) + 1
+    const failures = checkMarkdown([{ name: 'bad-example.md', text }])
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toContain(`bad-example.md:${line}: error TS2322`)
+    expect(failures[0]).toContain("Type 'number' is not assignable to type 'string'")
+  }, 60_000)
+
+  it('fails for a json block that is not valid JSON', () => {
+    const failures = checkMarkdown([{ name: 'broken.md', text: '# Broken\n\n```json\n{ "a": }\n```\n' }])
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatch(/^broken\.md:3: the JSON block is not valid/)
+  })
+
+  it('takes no block of a different language', () => {
+    const text = '# Other\n\n```text\nconst x: string = 1\n```\n\n```bash\nnot ts\n```\n'
+    expect(checkMarkdown([{ name: 'other.md', text }])).toEqual([])
+  })
+
+  it('takes a tsx block', () => {
+    const text = [
+      '# View',
+      '',
+      '```tsx',
+      'export const View = ({ title }: { title: string }) => <p>{title}</p>',
+      'export const bad = <View title={1} />',
+      '```',
+    ].join('\n')
+    const failures = checkMarkdown([{ name: 'view.md', text }])
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatch(/^view\.md:5: error TS2322/)
+  }, 60_000)
+})
+
+describe('the guide', () => {
+  let files: MarkdownFile[]
+  let failures: string[]
+
+  beforeAll(async () => {
+    files = await readMarkdown(GUIDE_FOLDER)
+    failures = checkMarkdown(files)
+  }, 120_000)
+
+  it('has topics with code examples', () => {
+    const blocks = files.flatMap((file) => blocksOf(file.text))
+    expect(blocks.some((block) => block.language === 'ts')).toBe(true)
+    expect(blocks.some((block) => block.language === 'tsx')).toBe(true)
+    expect(blocks.some((block) => block.language === 'json')).toBe(true)
+  })
+
+  it('passes the check in each topic', () => {
+    expect(failures).toEqual([])
+  })
+})

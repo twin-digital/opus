@@ -429,4 +429,68 @@ describe('EntityInspector', () => {
     expect(container.querySelector('fieldset')).toBeNull()
     expect(container.querySelector('h2')).toBeNull()
   })
+
+  describe('a script fault', () => {
+    const fault = { component: COLOR_COMPONENT, text: 'The script Color failed at the event time/advance: boom' }
+    const groups = () => Array.from(container.querySelectorAll('fieldset'))
+
+    it('shows the callout Script error in the group of the component of the fault only', () => {
+      draw({ fault })
+      const [colorGroup, counterGroup] = groups()
+      const callout = colorGroup.querySelector('[data-slot="title"]')?.parentElement
+      expect(callout?.textContent).toBe('Script errorThe script Color failed at the event time/advance: boom')
+      expect(callout?.className).toContain('border-s-danger')
+      expect(counterGroup.querySelector('[data-slot="title"]')).toBeNull()
+      expect(container.querySelectorAll('[data-slot="title"]')).toHaveLength(1)
+    })
+
+    it('puts the callout after the check box Enabled and before the rows', () => {
+      draw({ fault })
+      const group = groups()[0]
+      const box = group.querySelector('input[type="checkbox"]') as Element
+      const callout = group.querySelector('[data-slot="title"]')?.parentElement as Element
+      const row = group.querySelector('input[type="text"]') as Element
+      expect(box.compareDocumentPosition(callout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(callout.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('shows no callout with no fault, or with a fault of a component that the entity does not have', () => {
+      draw()
+      expect(container.querySelector('[data-slot="title"]')).toBeNull()
+      draw({ fault: { component: 'c_other', text: 'x' } })
+      expect(container.querySelector('[data-slot="title"]')).toBeNull()
+    })
+  })
+
+  describe('a script fault', () => {
+    const fault = { component: COLOR_COMPONENT, text: 'The script Color failed at the event time/advance: boom' }
+    const groups = () => Array.from(container.querySelectorAll('fieldset'))
+
+    it('shows the callout Script error in the group of the component of the fault only', () => {
+      draw({ fault })
+      const [colorGroup, counterGroup] = groups()
+      const callout = colorGroup.querySelector('[data-slot="title"]')?.parentElement
+      expect(callout?.textContent).toBe('Script errorThe script Color failed at the event time/advance: boom')
+      expect(callout?.className).toContain('border-s-danger')
+      expect(counterGroup.querySelector('[data-slot="title"]')).toBeNull()
+      expect(container.querySelectorAll('[data-slot="title"]')).toHaveLength(1)
+    })
+
+    it('puts the callout after the check box Enabled and before the rows', () => {
+      draw({ fault })
+      const group = groups()[0]
+      const box = group.querySelector('input[type="checkbox"]') as Element
+      const callout = group.querySelector('[data-slot="title"]')?.parentElement as Element
+      const row = group.querySelector('input[type="text"]') as Element
+      expect(box.compareDocumentPosition(callout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(callout.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('shows no callout with no fault, or with a fault of a component that the entity does not have', () => {
+      draw()
+      expect(container.querySelector('[data-slot="title"]')).toBeNull()
+      draw({ fault: { component: 'c_other', text: 'x' } })
+      expect(container.querySelector('[data-slot="title"]')).toBeNull()
+    })
+  })
 })

@@ -1,17 +1,17 @@
-// Starts the construct of the workbench and the page server in one Node.js process.
-// Usage: node start.ts [--model <folder>] [--product <folder>] [--product-code <module>] [--port <number>] [--hub-port <number>]
+// Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
+// Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types]
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { dirname, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { startToolServer, type ToolServer } from '@thrashplay/wishem-agent'
 import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
-  checkProductCode,
+  checkProductScripts,
   childProcessLauncher,
   type ConstructManager,
 } from '@thrashplay/wishem-construct-manager/node'
@@ -29,14 +29,16 @@ export interface WorkbenchOptions {
   model?: string
   /** The folder of a product model to mount as the store `product`. Default: no product. */
   product?: string
-  /** The module with the export `behaviors`: a package name, or a path that starts with `.` or `/`. Needs `product`. */
-  productCode?: string
+  /** The folder of the scripts of the product. Needs `product`. Default: no script. */
+  productScripts?: string
   /** The folder of the React views and sidecars of the product. Needs `product`. Default: no views. */
   productViews?: string
   /** Default 5173. Use 0 to let the system select a port. */
   port?: number
   /** Default 4747. Use 0 to let the system select a port. */
   hubPort?: number
+  /** The port of the tool server. Default 0: the system selects a port. Only a test sets it. */
+  toolPort?: number
   /** The folder whose generated files follow the model. Default: `src/views` of the package. */
   views?: string
   /** Default `true`. */
@@ -54,6 +56,8 @@ export interface Workbench {
   pageUrl: string
   /** For example `ws://127.0.0.1:4747/link`. */
   linkUrl: string
+  /** The tool server of the agent. */
+  tools: ToolServer
   close(): Promise<void>
 }
 
@@ -70,32 +74,22 @@ const TEST_VIEW_SUFFIX = '.test.tsx'
 const PRODUCT_VIEWS_PATH = '/@wishem/product-views.json'
 const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
 
-const isPathValue = (value: string) => value.startsWith('.') || value.startsWith('/')
-
-/** The file URL of the product code. A package name that does not resolve gives a `StartError` after its log line. */
-const productCodeUrl = (value: string, log: (line: string) => void): string => {
-  try {
-    return isPathValue(value) ?
-        pathToFileURL(resolve(process.env.INIT_CWD ?? process.cwd(), value)).href
-      : import.meta.resolve(value)
-  } catch (error) {
-    log(`wishem: the product code ${value} cannot be loaded: ${error instanceof Error ? error.message : String(error)}`)
-    throw new StartError('the product code cannot be loaded')
-  }
-}
-
-/** Checks the product code in a child process. Logs the reason and throws a `StartError` when it cannot be used. */
-const checkCode = async (value: string, url: string, log: (line: string) => void) => {
-  const check = await checkProductCode(url)
+/** Checks the product scripts in a child process. Logs the reason and throws a `StartError` when they cannot be used. */
+const checkScripts = async (folder: string, log: (line: string) => void) => {
+  const check = await checkProductScripts(folder, {
+    onLine: (line) => {
+      log(`wishem: check: ${line}`)
+    },
+  })
   if (check.ok) {
     return
   }
-  if (check.reason === 'behaviors') {
-    log(`wishem: the product code has no correct list behaviors: ${check.message}`)
-    throw new StartError('the product code has no correct list behaviors')
+  if (check.reason === 'scripts') {
+    log(`wishem: the product scripts are not correct: ${check.message}`)
+    throw new StartError('the product scripts are not correct')
   }
-  log(`wishem: the product code ${value} cannot be loaded: ${check.message}`)
-  throw new StartError('the product code cannot be loaded')
+  log(`wishem: the product scripts ${folder} cannot be loaded: ${check.message}`)
+  throw new StartError('the product scripts cannot be loaded')
 }
 
 interface ProductViewPair {
@@ -213,6 +207,8 @@ const passProductLinks = (server: ViteDevServer, manager: ConstructManager | und
   }
 }
 
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
 const isPortInUse = (error: unknown) =>
   error instanceof Error &&
   ((error as { code?: string }).code === 'EADDRINUSE' || error.message.includes('already in use'))
@@ -224,7 +220,10 @@ interface KeeperOptions {
   log: (line: string) => void
 }
 
-/** Runs the generator at the start, after a change to the definitions, and after a change to a sidecar. */
+/**
+ * Runs the generator at the start, after a change to the definitions, and after a change to a sidecar.
+ * The definitions come from the store: the storage subsystem writes each change of them to the files.
+ */
 const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
   const state: { running?: Promise<void>; again: boolean } = { again: false }
   const port = hub.attach({ id: 'view-types', kind: 'output' })
@@ -329,10 +328,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   const {
     model = modelFolder,
     product,
-    productCode,
+    productScripts,
     productViews,
     port = DEFAULT_PAGE_PORT,
     hubPort = DEFAULT_HUB_PORT,
+    toolPort = 0,
     views = resolve(packageRoot, 'src', 'views'),
     viewTypes = true,
     cacheDir,
@@ -344,9 +344,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       console.log(line)
     })
 
-  if (productCode !== undefined && product === undefined) {
-    log('wishem: --product-code needs --product')
-    throw new StartError('--product-code needs --product')
+  if (productScripts !== undefined && product === undefined) {
+    log('wishem: --product-scripts needs --product')
+    throw new StartError('--product-scripts needs --product')
   }
 
   if (productViews !== undefined && product === undefined) {
@@ -358,11 +358,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   if (product !== undefined) {
     log(`wishem: product ${product}`)
   }
-  let codeUrl: string | undefined
-  if (productCode !== undefined) {
-    log(`wishem: product code ${productCode}`)
-    codeUrl = productCodeUrl(productCode, log)
-    await checkCode(productCode, codeUrl, log)
+  if (productScripts !== undefined) {
+    if (!existsSync(productScripts) || !statSync(productScripts).isDirectory()) {
+      log(`wishem: the product scripts folder ${productScripts} does not exist`)
+      throw new StartError('the product scripts folder does not exist')
+    }
+    log(`wishem: product scripts ${productScripts}`)
+    await checkScripts(productScripts, log)
   }
   if (productViews !== undefined) {
     if (!existsSync(productViews) || !statSync(productViews).isDirectory()) {
@@ -406,13 +408,39 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       product === undefined ? undefined : (
         attachConstructManager({
           hub: construct.hub,
-          launch: childProcessLauncher({ productCode: codeUrl }),
+          launch: childProcessLauncher({ productScripts }),
           log,
         })
       )
   } catch (error) {
     await construct.close()
     throw error
+  }
+
+  let tools: ToolServer
+  try {
+    tools = await startToolServer({
+      hub: construct.hub,
+      port: toolPort,
+      folders: {
+        workbench: { views },
+        ...(product === undefined ?
+          {}
+        : {
+            product: {
+              ...(productViews === undefined ? {} : { views: productViews }),
+              ...(productScripts === undefined ? {} : { scripts: productScripts }),
+            },
+          }),
+      },
+    })
+  } catch (error) {
+    await manager?.close().catch(() => undefined)
+    await construct.close()
+    log(
+      `wishem: the tool server cannot start${toolPort === 0 ? '' : ` on 127.0.0.1:${String(toolPort)}`}: ${errorMessage(error)}`,
+    )
+    throw new StartError('the tool server cannot start')
   }
 
   const allowedFolders =
@@ -447,6 +475,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   } catch (error) {
     // Each part closes. The start error below is the one to report.
     await server?.close().catch(() => undefined)
+    await tools.close().catch(() => undefined)
     await manager?.close().catch(() => undefined)
     await construct.close()
     if (isPortInUse(error)) {
@@ -458,6 +487,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
 
   const pageUrl = `http://${PAGE_ADDRESS}:${String((server.httpServer?.address() as AddressInfo).port)}/`
   log(`wishem: link at ${construct.linkUrl}`)
+  log(`wishem: tool server at ${tools.url}`)
   log(`wishem: workbench at ${pageUrl}`)
 
   const keeper = viewTypes ? keepViewTypesCurrent({ hub: construct.hub, server, views, log }) : undefined
@@ -465,12 +495,17 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   return {
     pageUrl,
     linkUrl: construct.linkUrl,
+    tools,
     close: async () => {
       try {
         try {
           await keeper?.stop()
         } finally {
-          await manager?.close()
+          try {
+            await tools.close()
+          } finally {
+            await manager?.close()
+          }
         }
       } finally {
         try {
@@ -505,8 +540,12 @@ const exitAfter = (error: unknown): never => {
 /**
  * Starts the workbench and keeps it until SIGINT or SIGTERM. The signal handlers are in place before the start.
  * Ends the process: exit code 0 after a stop, 1 after a start that failed.
+ * `afterStart` runs once the workbench runs; an error of it is printed and the workbench keeps running.
  */
-export const runWorkbench = async (options: WorkbenchOptions): Promise<void> => {
+export const runWorkbench = async (
+  options: WorkbenchOptions,
+  afterStart?: (workbench: Workbench) => Promise<void>,
+): Promise<void> => {
   try {
     // The handler is in place before the start prints the addresses.
     const stopState: { requested: boolean; run?: () => void } = { requested: false }
@@ -539,51 +578,67 @@ export const runWorkbench = async (options: WorkbenchOptions): Promise<void> => 
     stopState.run = stopWorkbench
     if (stopState.requested) {
       stopWorkbench()
+    } else if (afterStart !== undefined) {
+      afterStart(workbench).catch((error: unknown) => {
+        console.error(`wishem: error: ${errorMessage(error)}`)
+      })
     }
   } catch (error) {
     exitAfter(error)
   }
 }
 
+/** The command-line options of the workbench, for `parseArgs`. */
+export const OPTION_SPEC = {
+  model: { type: 'string' },
+  product: { type: 'string' },
+  'product-scripts': { type: 'string' },
+  'product-views': { type: 'string' },
+  port: { type: 'string' },
+  'hub-port': { type: 'string' },
+  views: { type: 'string' },
+  'no-view-types': { type: 'boolean' },
+} as const
+
+type OptionValues = Partial<Record<keyof typeof OPTION_SPEC, string | boolean>>
+
+/** Turns parsed command-line values into options. Throws an `Error` for a value that is not correct. */
+export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
+  const text = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views') => {
+    const value = values[name]
+    return typeof value === 'string' ? value : undefined
+  }
+  for (const name of ['product', 'product-views', 'product-scripts'] as const) {
+    if (text(name) === '') {
+      throw new Error(`--${name} must be a folder`)
+    }
+  }
+  const base = process.env.INIT_CWD ?? process.cwd()
+  const path = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views') => {
+    const value = text(name)
+    // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
+    return value === undefined ? undefined : resolve(base, value)
+  }
+  const portText = (name: 'port' | 'hub-port') => {
+    const value = values[name]
+    return typeof value === 'string' ? value : undefined
+  }
+  return {
+    model: path('model'),
+    product: path('product'),
+    productScripts: path('product-scripts'),
+    productViews: path('product-views'),
+    port: parsePort('--port', portText('port'), DEFAULT_PAGE_PORT),
+    hubPort: parsePort('--hub-port', portText('hub-port'), DEFAULT_HUB_PORT),
+    views: path('views'),
+    viewTypes: values['no-view-types'] !== true,
+  }
+}
+
 const main = async () => {
   let options: WorkbenchOptions
   try {
-    const { values } = parseArgs({
-      options: {
-        model: { type: 'string' },
-        product: { type: 'string' },
-        'product-code': { type: 'string' },
-        'product-views': { type: 'string' },
-        port: { type: 'string' },
-        'hub-port': { type: 'string' },
-        views: { type: 'string' },
-        'no-view-types': { type: 'boolean' },
-      },
-    })
-    if (values.product === '') {
-      throw new Error('--product must be a folder')
-    }
-    if (values['product-views'] === '') {
-      throw new Error('--product-views must be a folder')
-    }
-    if (values['product-code'] === '') {
-      throw new Error('--product-code must be a module')
-    }
-    options = {
-      // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
-      model: values.model === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.model),
-      product:
-        values.product === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.product),
-      productCode: values['product-code'],
-      productViews:
-        values['product-views'] === undefined ?
-          undefined
-        : resolve(process.env.INIT_CWD ?? process.cwd(), values['product-views']),
-      port: parsePort('--port', values.port, DEFAULT_PAGE_PORT),
-      hubPort: parsePort('--hub-port', values['hub-port'], DEFAULT_HUB_PORT),
-      views: values.views === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.views),
-      viewTypes: values['no-view-types'] !== true,
-    }
+    options = optionsFromValues(parseArgs({ options: OPTION_SPEC }).values)
   } catch (error) {
     return exitAfter(error)
   }

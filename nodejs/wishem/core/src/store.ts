@@ -2,7 +2,16 @@ import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { InputProblem, Input, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import { ModelError } from './errors.js'
 import { deepFreeze, isEqual } from './equality.js'
-import type { Component, ComponentOwner, FieldValue, Id, Model, Problem } from './model.js'
+import type {
+  Component,
+  ComponentOwner,
+  ComponentTypeDefinition,
+  FieldDefinition,
+  FieldValue,
+  Id,
+  Model,
+  Problem,
+} from './model.js'
 import { validateModel } from './validate-model.js'
 
 export interface StoreOptions {
@@ -16,11 +25,14 @@ export interface ReplaceModelPayload {
   model: Model
 }
 
+/** The form of a component in an input: `enabled` is optional, and the default is `true`. */
+export type NewComponent = Omit<Component, 'enabled'> & { enabled?: boolean }
+
 /** The form of an entity or an asset in an input: `enabled` is optional, and the default is `true`. */
 export interface NewComponentOwner {
   id: Id
   enabled?: boolean
-  components: (Omit<Component, 'enabled'> & { enabled?: boolean })[]
+  components: NewComponent[]
 }
 
 export type NewEntity = NewComponentOwner
@@ -87,6 +99,45 @@ export interface SetComponentEnabledPayload {
   enabled: boolean
 }
 
+export interface AddComponentTypePayload {
+  componentType: ComponentTypeDefinition
+  /** The position of the definition, an integer from 0 to the number of definitions. Default: the end. */
+  index?: number
+}
+
+export interface RemoveComponentTypePayload {
+  /** The ID of the component type. */
+  componentType: Id
+}
+
+export interface AddFieldPayload {
+  /** The ID of the component type. */
+  componentType: Id
+  field: FieldDefinition
+  /** The position of the field, an integer from 0 to the number of fields of the type. Default: the end. */
+  index?: number
+}
+
+export interface RemoveFieldPayload {
+  /** The ID of the component type. */
+  componentType: Id
+  /** The ID of the field. */
+  field: Id
+}
+
+export interface AddComponentPayload {
+  /** The ID of the entity. */
+  entity: Id
+  component: NewComponent
+  /** The position of the component, an integer from 0 to the number of components of the entity. Default: the end. */
+  index?: number
+}
+
+export interface RemoveComponentPayload {
+  /** The ID of a component of an entity. */
+  component: Id
+}
+
 export interface StoreInputs {
   replaceModel(model: Model): Input
   addEntity(entity: NewEntity, index?: number): Input
@@ -100,6 +151,12 @@ export interface StoreInputs {
   addAsset(asset: NewAsset, index?: number): Input
   removeAsset(asset: Id): Input
   setAssetEnabled(payload: SetAssetEnabledPayload): Input
+  addComponentType(payload: AddComponentTypePayload): Input
+  removeComponentType(payload: RemoveComponentTypePayload): Input
+  addField(payload: AddFieldPayload): Input
+  removeField(payload: RemoveFieldPayload): Input
+  addComponent(payload: AddComponentPayload): Input
+  removeComponent(payload: RemoveComponentPayload): Input
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -447,6 +504,175 @@ const setComponentEnabled = (part: Model, payload: unknown): Model => {
   return deepFreeze(withOwner(part, list, index, next))
 }
 
+/** Gives the index of the component type with the ID in `key` of the payload, or refuses the input. */
+const requireType = (part: Model, payload: Record<string, unknown>, key: string): number => {
+  const id = requireString(payload, key)
+  const index = part.definitions.findIndex((definition) => definition.id === id)
+  if (index < 0) {
+    return refuse(`No component type has the ID "${id}"`, ['payload', key])
+  }
+  return index
+}
+
+/** Gives the position of the payload, or refuses the input when it is not an integer from 0 to `count`. */
+const requirePosition = (payload: Record<string, unknown>, count: number): number => {
+  const requested = payload.index === undefined ? count : payload.index
+  if (!isPosition(requested, count)) {
+    return refuse(`The index is not an integer from 0 to ${count}`, ['payload', 'index'])
+  }
+  return requested
+}
+
+const withDefinitions = (part: Model, definitions: unknown[]): Model =>
+  check({ definitions, entities: part.entities, assets: part.assets })
+
+const addComponentType = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const { componentType } = fields
+  if (!isRecord(componentType)) {
+    return refuse('The payload has no "componentType" object', ['payload', 'componentType'])
+  }
+  const at = requirePosition(fields, part.definitions.length)
+  const checked = withDefinitions(part, [
+    ...part.definitions.slice(0, at),
+    componentType,
+    ...part.definitions.slice(at),
+  ])
+  return deepFreeze({
+    definitions: [
+      ...part.definitions.slice(0, at),
+      ...checked.definitions.slice(at, at + 1),
+      ...part.definitions.slice(at),
+    ],
+    entities: part.entities,
+    assets: part.assets,
+  })
+}
+
+const removeComponentType = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const at = requireType(part, fields, 'componentType')
+  const type = part.definitions[at]
+  const problems = part.entities.flatMap((entity) =>
+    entity.components
+      .filter((component) => component.type === type.id)
+      .map((component) => ({
+        message: `The component type "${type.label}" cannot be removed, because the component "${component.id}" has that type`,
+        path: ['payload', 'componentType'],
+      })),
+  )
+  if (problems.length > 0) {
+    throw new InputRefusedError(problems)
+  }
+  const definitions = part.definitions.filter((_definition, index) => index !== at)
+  withDefinitions(part, definitions)
+  return deepFreeze({ definitions, entities: part.entities, assets: part.assets })
+}
+
+const addField = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const typeIndex = requireType(part, fields, 'componentType')
+  const type = part.definitions[typeIndex]
+  const { field } = fields
+  if (!isRecord(field)) {
+    return refuse('The payload has no "field" object', ['payload', 'field'])
+  }
+  const at = requirePosition(fields, type.fields.length)
+  const changed = (list: unknown[]) =>
+    part.definitions.map((definition, index) => (index === typeIndex ? { ...definition, fields: list } : definition))
+  const checked = withDefinitions(part, changed([...type.fields.slice(0, at), field, ...type.fields.slice(at)]))
+  const checkedField = checked.definitions[typeIndex]?.fields[at]
+  return deepFreeze({
+    definitions: changed([...type.fields.slice(0, at), checkedField, ...type.fields.slice(at)]) as Model['definitions'],
+    entities: part.entities,
+    assets: part.assets,
+  })
+}
+
+const removeField = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const typeIndex = requireType(part, fields, 'componentType')
+  const type = part.definitions[typeIndex]
+  const id = requireString(fields, 'field')
+  if (!type.fields.some((field) => field.id === id)) {
+    return refuse(`The component type "${type.label}" has no field with the ID "${id}"`, ['payload', 'field'])
+  }
+  const definitions = part.definitions.map((definition, index) =>
+    index === typeIndex ? { ...definition, fields: definition.fields.filter((field) => field.id !== id) } : definition,
+  )
+  const holdsValue = (component: Component) => component.type === type.id && Object.hasOwn(component.fields, id)
+  const cleaned = part.entities.map((entity) =>
+    entity.components.some(holdsValue) ?
+      {
+        ...entity,
+        components: entity.components.map((component) => {
+          if (!holdsValue(component)) {
+            return component
+          }
+          const { [id]: _removed, ...rest } = component.fields
+          return { ...component, fields: rest }
+        }),
+      }
+    : entity,
+  )
+  const entities = cleaned.every((entity, index) => entity === part.entities[index]) ? part.entities : cleaned
+  check({ definitions, entities, assets: part.assets })
+  return deepFreeze({ definitions, entities, assets: part.assets })
+}
+
+/** Gives the part with the entity at `index` replaced by `entity`. */
+const withEntity = (part: Model, index: number, entity: unknown): Model => ({
+  definitions: part.definitions,
+  entities: part.entities.map((existing, position) => (position === index ? (entity as ComponentOwner) : existing)),
+  assets: part.assets,
+})
+
+const addComponent = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const entityId = requireString(fields, 'entity')
+  const entityIndex = part.entities.findIndex((entity) => entity.id === entityId)
+  const entity = part.entities[entityIndex]
+  if (entityIndex < 0) {
+    return refuse(`No entity has the ID "${entityId}"`, ['payload', 'entity'])
+  }
+  const { component } = fields
+  if (!isRecord(component)) {
+    return refuse('The payload has no "component" object', ['payload', 'component'])
+  }
+  const at = requirePosition(fields, entity.components.length)
+  if (takenComponentIds(part).has(component.id as string)) {
+    return refuse(`A component has the ID "${String(component.id)}"`, ['payload', 'component', 'id'])
+  }
+  const checked = check(
+    withEntity(part, entityIndex, {
+      ...entity,
+      components: [...entity.components.slice(0, at), component, ...entity.components.slice(at)],
+    }),
+  )
+  const checkedComponent = checked.entities[entityIndex]?.components[at]
+  return deepFreeze(
+    withEntity(part, entityIndex, {
+      ...entity,
+      components: [...entity.components.slice(0, at), checkedComponent, ...entity.components.slice(at)],
+    }),
+  )
+}
+
+const removeComponent = (part: Model, payload: unknown): Model => {
+  const id = requireString(requirePayload(payload), 'component')
+  const entityIndex = part.entities.findIndex((entity) => entity.components.some((component) => component.id === id))
+  const entity = part.entities[entityIndex]
+  if (entityIndex < 0) {
+    return refuse(`No entity has a component with the ID "${id}"`, ['payload', 'component'])
+  }
+  const next = withEntity(part, entityIndex, {
+    ...entity,
+    components: entity.components.filter((component) => component.id !== id),
+  })
+  check(next)
+  return deepFreeze(next)
+}
+
 const OPERATIONS = [
   'replace-model',
   'add-entity',
@@ -460,6 +686,12 @@ const OPERATIONS = [
   'add-asset',
   'remove-asset',
   'set-asset-enabled',
+  'add-component-type',
+  'remove-component-type',
+  'add-field',
+  'remove-field',
+  'add-component',
+  'remove-component',
 ] as const
 
 const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unknown) => Model> = {
@@ -475,6 +707,12 @@ const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unkno
   'add-asset': addAsset,
   'remove-asset': removeAsset,
   'set-asset-enabled': setAssetEnabled,
+  'add-component-type': addComponentType,
+  'remove-component-type': removeComponentType,
+  'add-field': addField,
+  'remove-field': removeField,
+  'add-component': addComponent,
+  'remove-component': removeComponent,
 }
 
 /** Throws a `ModelError` when the first model is not correct. */
@@ -520,4 +758,10 @@ export const storeInputs = (id = 'store'): StoreInputs => ({
   }),
   removeAsset: (asset) => ({ type: `${id}/remove-asset`, payload: { asset } }),
   setAssetEnabled: (payload) => ({ type: `${id}/set-asset-enabled`, payload }),
+  addComponentType: (payload) => ({ type: `${id}/add-component-type`, payload }),
+  removeComponentType: (payload) => ({ type: `${id}/remove-component-type`, payload }),
+  addField: (payload) => ({ type: `${id}/add-field`, payload }),
+  removeField: (payload) => ({ type: `${id}/remove-field`, payload }),
+  addComponent: (payload) => ({ type: `${id}/add-component`, payload }),
+  removeComponent: (payload) => ({ type: `${id}/remove-component`, payload }),
 })

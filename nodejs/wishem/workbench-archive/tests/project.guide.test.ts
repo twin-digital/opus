@@ -1,7 +1,7 @@
 // Steps 4 to 9, 13, and 14 of the test guide of the change 544-distribute-workbench, with the installed workbench.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -20,20 +20,8 @@ const POLL_MS = 15_000
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
 const WORKBENCH_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE_FIELD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
-const COUNTER_TYPE = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const SAMPLE_ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
-
-const BEHAVIORS = `const COUNTER_TYPE = '${COUNTER_TYPE}'
-const COUNT_FIELD = '${COUNT_FIELD}'
-export const behaviors = [
-  {
-    id: 'my-game/count',
-    componentType: COUNTER_TYPE,
-    update: (fields) => ({ ...fields, [COUNT_FIELD]: fields[COUNT_FIELD] + 1 }),
-  },
-]
-`
 
 interface Port {
   read(): Record<string, unknown>
@@ -204,7 +192,7 @@ await test('the project of the installed workbench', async (t) => {
         'product/model/definitions',
         'product/model/state.json',
         'product/views/react',
-        'product/behaviors.mjs',
+        'product/scripts',
       ]) {
         assert.ok(existsSync(join(project, path)), `${path} is not in the project`)
       }
@@ -235,7 +223,7 @@ await test('the project of the installed workbench', async (t) => {
       const expected = [
         `wishem: model ${join(project, 'workbench', 'model')}`,
         `wishem: product ${join(project, 'product', 'model')}`,
-        `wishem: product code ${join(project, 'product', 'behaviors.mjs')}`,
+        `wishem: product scripts ${join(project, 'product', 'scripts')}`,
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
         'wishem: product: 0 component types, 0 entities',
       ]
@@ -244,6 +232,15 @@ await test('the project of the installed workbench', async (t) => {
         first.lines.find((line) => line.startsWith('wishem: link at ')) ?? '',
         /^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/,
       )
+
+      // The tool server of the installed workbench: the guide and the prompt are installed, and the endpoint wants a token.
+      const agentFolder = join(root, 'node_modules', '@thrashplay', 'wishem-agent')
+      assert.ok(existsSync(join(agentFolder, 'guide', 'script-api.md')))
+      assert.ok(existsSync(join(agentFolder, 'prompt', 'system.md')))
+      const toolLine = first.lines.find((line) => line.startsWith('wishem: tool server at ')) ?? ''
+      assert.match(toolLine, /^wishem: tool server at http:\/\/127\.0\.0\.1:\d+\/mcp$/)
+      const noToken = await fetch(toolLine.slice('wishem: tool server at '.length), { method: 'POST' })
+      assert.equal(noToken.status, 401)
 
       // Step 5: a link client through the address of the page.
       const link = await connect(`${ws}link`)
@@ -309,7 +306,7 @@ await test('the project of the installed workbench', async (t) => {
       assert.match(store, /"My game"/)
       assert.doesNotMatch(store, /"Wishem"/)
 
-      // Step 8: the sample product and the product code, while the workbench runs.
+      // Step 8: the sample product and the product script, while the workbench runs.
       const product = join(project, 'product')
       for (const file of await readdir(join(SAMPLE, 'model', 'definitions'))) {
         await cp(join(SAMPLE, 'model', 'definitions', file), join(product, 'model', 'definitions', file))
@@ -324,7 +321,10 @@ await test('the project of the installed workbench', async (t) => {
           )
         }
       }
-      await writeFile(join(product, 'behaviors.mjs'), BEHAVIORS)
+      await mkdir(join(product, 'scripts'), { recursive: true })
+      for (const suffix of ['ts', 'script.json', 'script.gen.ts']) {
+        await cp(join(SAMPLE, 'scripts', `Count.${suffix}`), join(product, 'scripts', `Count.${suffix}`))
+      }
 
       const productPart = () => JSON.stringify(port(link2).read().product)
       await waitFor(
@@ -358,8 +358,43 @@ await test('the project of the installed workbench', async (t) => {
       await waitFor('the line of play', lineWith(second, 'wishem: construct play runs, link at '), START_MS)
       const play = port(await connect(`${again.ws}constructs/play/link`))
       const countOf = () => Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(play.read().store))?.[1])
-      const firstCount = await waitFor('a count', () => (Number.isNaN(countOf()) ? undefined : countOf()), POLL_MS)
+      const modelCount = Number(
+        new RegExp(`"${COUNT_FIELD}":\\s*(\\d+)`).exec(
+          await readFile(join(SAMPLE, 'model', 'state.json'), 'utf8'),
+        )?.[1],
+      )
+      assert.ok(!Number.isNaN(modelCount))
+      // The script Count runs with the permission model: the count differs from the count of the model.
+      const firstCount = await waitFor(
+        'a count that the script changed',
+        () => (Number.isNaN(countOf()) || countOf() === modelCount ? undefined : countOf()),
+        POLL_MS,
+      )
       await waitFor('a higher count', () => (countOf() > firstCount ? true : undefined), POLL_MS)
+
+      // A change of the script Count: the reload runs under the permission model, and the count grows by 10.
+      const updateVersion = () => (play.read().update as { version: number }).version
+      const version = updateVersion()
+      const countScript = join(product, 'scripts', 'Count.ts')
+      const original = await readFile(countScript, 'utf8')
+      const changed = original.replace('count + 1 }', 'count + 10 }')
+      assert.notEqual(changed, original)
+      await writeFile(join(project, 'Count.ts.tmp'), changed)
+      await rename(join(project, 'Count.ts.tmp'), countScript)
+      const reloaded = await waitFor(
+        'the reload of Count',
+        () => {
+          const state = play.read()
+          return (state.update as { version: number }).version === version + 1 ? state : undefined
+        },
+        POLL_MS,
+      )
+      assert.equal(updateVersion() >= version + 1, true)
+      assert.equal((reloaded.update as { fault: unknown }).fault, null)
+      const countAfter = Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(reloaded.store))?.[1])
+      assert.notEqual(countAfter, modelCount)
+      await waitFor('a count that grew by 10', () => (countOf() >= countAfter + 10 ? true : undefined), POLL_MS)
+      assert.equal((countOf() - countAfter) % 10, 0)
 
       // Step 9: the stop, and no new file in the install folder.
       await stop(second)

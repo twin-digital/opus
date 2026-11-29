@@ -82,30 +82,38 @@ Options:
 - `id`: the ID of the store. The default is `store`. Each input type starts with the ID and a slash.
 - `model`: the first model. The default is a model with no definitions, no entities, and no assets.
 
-The store applies twelve inputs.
+The store applies eighteen inputs.
 
-| Input type                    | Payload                            | Effect                                                                                                                 |
-| ----------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `store/replace-model`         | `{ model }`                        | Replaces the model.                                                                                                    |
-| `store/add-entity`            | `{ entity, index? }`               | Adds the entity at `index`, or at the end with no `index`. The IDs of the entity and its components must be new.       |
-| `store/remove-entity`         | `{ entity }`, the ID of the entity | Removes the entity.                                                                                                    |
-| `store/set-field`             | `{ component, field, value }`      | Sets the value in the component with that ID. Adds no component.                                                       |
-| `store/clear-field`           | `{ component, field }`             | Removes the value. Keeps the component. Keeps the same part when the field has no value to remove.                     |
-| `store/add-reference`         | `{ component, field, reference }`  | Adds the ID `reference` at the end of a `reference-list` list. Sets a list of that one ID when the field has no value. |
-| `store/remove-reference`      | `{ component, field, reference }`  | Removes the ID `reference` from the list. Keeps the order of the other items. Leaves `[]` after the last item.         |
-| `store/set-entity-enabled`    | `{ entity, enabled }`              | Sets the flag `enabled` of the entity. The flags of its components do not change.                                      |
-| `store/set-component-enabled` | `{ component, enabled }`           | Sets the flag `enabled` of the component. Each other component is the same object as before.                           |
-| `store/add-asset`             | `{ asset, index? }`                | Adds the asset at `index`, or at the end with no `index`. The IDs of the asset and its components must be new.         |
-| `store/remove-asset`          | `{ asset }`                        | Removes the asset. The input is refused when an `asset` field of an entity or of a different asset names the asset.    |
-| `store/set-asset-enabled`     | `{ asset, enabled }`               | Sets the flag `enabled` of the asset. The flags of its components do not change.                                       |
+| Input type                    | Payload                                 | Effect                                                                                                                          |
+| ----------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `store/replace-model`         | `{ model }`                             | Replaces the model.                                                                                                             |
+| `store/add-entity`            | `{ entity, index? }`                    | Adds the entity at `index`, or at the end with no `index`. The IDs of the entity and its components must be new.                |
+| `store/remove-entity`         | `{ entity }`, the ID of the entity      | Removes the entity.                                                                                                             |
+| `store/set-field`             | `{ component, field, value }`           | Sets the value in the component with that ID. Adds no component.                                                                |
+| `store/clear-field`           | `{ component, field }`                  | Removes the value. Keeps the component. Keeps the same part when the field has no value to remove.                              |
+| `store/add-reference`         | `{ component, field, reference }`       | Adds the ID `reference` at the end of a `reference-list` list. Sets a list of that one ID when the field has no value.          |
+| `store/remove-reference`      | `{ component, field, reference }`       | Removes the ID `reference` from the list. Keeps the order of the other items. Leaves `[]` after the last item.                  |
+| `store/set-entity-enabled`    | `{ entity, enabled }`                   | Sets the flag `enabled` of the entity. The flags of its components do not change.                                               |
+| `store/set-component-enabled` | `{ component, enabled }`                | Sets the flag `enabled` of the component. Each other component is the same object as before.                                    |
+| `store/add-asset`             | `{ asset, index? }`                     | Adds the asset at `index`, or at the end with no `index`. The IDs of the asset and its components must be new.                  |
+| `store/remove-asset`          | `{ asset }`                             | Removes the asset. The input is refused when an `asset` field of an entity or of a different asset names the asset.             |
+| `store/set-asset-enabled`     | `{ asset, enabled }`                    | Sets the flag `enabled` of the asset. The flags of its components do not change.                                                |
+| `store/add-component-type`    | `{ componentType, index? }`             | Adds the definition at `index`, or at the end with no `index`.                                                                  |
+| `store/remove-component-type` | `{ componentType }`, the ID of the type | Removes the definition. The input is refused, with one problem for each component, while a component of an entity has the type. |
+| `store/add-field`             | `{ componentType, field, index? }`      | Adds the field to the type at `index`, or at the end with no `index`. No value of a component changes.                          |
+| `store/remove-field`          | `{ componentType, field }`              | Removes the field from the type, and its value from each component of an entity that has the type.                              |
+| `store/add-component`         | `{ entity, component, index? }`         | Adds the component to the entity at `index`, or at the end with no `index`. The ID of the component must be new.                |
+| `store/remove-component`      | `{ component }`                         | Removes the component from its entity. The other components keep their order.                                                   |
 
 A field input and `set-component-enabled` address a component by its ID. The store finds the component in the entities, and then in the assets. A payload with the keys `entity` and `componentType` and no key `component` is refused with a problem at `payload`, `component`. In `add-entity`, an entity or a component with no `enabled` is added with `enabled: true`.
 
 The key `reference` is the ID of an entity. `add-reference` refuses an ID that no entity has. An input that changes nothing keeps the same part object. This applies to an `add-reference` of an ID that the list holds, to a `remove-reference` of an ID that the list does not hold, and to a flag input with the value that the flag has. Both inputs refuse a field that does not have the type `reference-list`.
 
-`storeInputs(id)` gives the functions that make these inputs: `replaceModel`, `addEntity(entity, index?)`, `removeEntity`, `setField`, `clearField`, `addReference`, `removeReference`, `setEntityEnabled`, `setComponentEnabled`, `addAsset(asset, index?)`, `removeAsset`, and `setAssetEnabled`.
+`storeInputs(id)` gives the functions that make these inputs: `replaceModel`, `addEntity(entity, index?)`, `removeEntity`, `setField`, `clearField`, `addReference`, `removeReference`, `setEntityEnabled`, `setComponentEnabled`, `addAsset(asset, index?)`, `removeAsset`, `setAssetEnabled`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addComponent`, and `removeComponent`. The last six functions (`addComponentType` to `removeComponent`) take one payload object.
 
-The store applies an input only when the model after the input is correct. Otherwise, the store refuses the input with problems. Each problem has a `message` and a `path`. The part and the record of the hub do not change. An input that changes nothing keeps the same part object. Each part is frozen. An entity or an asset that an input does not change is the same object in the new part. In `add-asset`, an asset or a component with no `enabled` is added with `enabled: true`.
+The store applies an input only when the model after the input is correct. Otherwise, the store refuses the input with problems. Each problem has a `message` and a `path`. The part and the record of the hub do not change. An input that changes nothing keeps the same part object. Each part is frozen. An entity or an asset that an input does not change is the same object in the new part. In `add-asset`, an asset or a component with no `enabled` is added with `enabled: true`. The same applies to the component of `add-component`.
+
+The inputs `add-component`, `remove-component`, `remove-field`, and `remove-component-type` act only on the components of the entities. A component of an asset that has the ID gives the problem `No entity has a component with the ID "<ID>"`. When an asset makes the model after the input not correct, the store refuses the input with the problems of `validateModel`, which name the asset.
 
 ```ts
 const hub = createHub({ subsystems: [createStore({ model })] })
@@ -136,6 +144,7 @@ const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-40
 - `isBytesHash(value)`: tells whether a value is a content hash.
 - `isMediaTypePattern(value)`: tells whether a value is `<type>/<subtype>`, `<type>/*`, or `*/*` in lowercase.
 - `acceptsMediaType(accept, mediaType)`: tells whether one item of the list `accept` matches a media type.
+- `fieldName(label)`, `propNames(definition, reserved?)`, `newPropMap(definition, reserved?)`, `mappedProps(props, definition, reserved?)`, `isPropName(name)`, and the type `PropMap`: the label rule of the prop names of a sidecar. The names of a prop map come from the labels of the fields: `fieldName` joins the words of a label in camel case. `reserved` is a list of names that no field can use (default: none). A renderer and the scripts use this rule.
 - `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
 
 ## Migration of a model folder of the earlier form

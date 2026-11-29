@@ -212,8 +212,8 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: The wishem command builds a product
 
-- **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build
-- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process as a Node.js container with a relationship to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the product process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the product process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
+- **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build, which starts the construct process `construct.mjs`
+- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process (`run.mjs`) and the construct process (`construct.mjs`) as Node.js containers, a relationship from the product process to the construct process with the label "Starts and stops [child process, IPC]", a relationship from the construct process to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the construct process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the construct process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
 
 #### Scenario: The archive writer writes the workbench archive
 
@@ -224,6 +224,11 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 - **WHEN** the designer runs `wishem workbench` or `wishem new` of an installed workbench
 - **THEN** the row of the workbench process in the table names `workbench-archive` (`wishem workbench`), and the row of the Wishem command process names `workbench-archive` (`wishem new`) and says that `wishem new` writes the model folder and the product model folder of a new project
+
+#### Scenario: A product construct process watches the product scripts
+
+- **WHEN** each product construct process loads the scripts of the product scripts folder at its start and again when a file of a script changes, the check process loads the folder before a start, `wishem build` reads the folder to bundle the scripts, and the designer edits the scripts
+- **THEN** the container diagram shows the product scripts folder as a store of `.ts` and JSON files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the check process to it with the label "Reads [file system]", and a relationship from the Wishem command process to it with the label "Reads [file system]", and no relationship from the workbench process to it
 
 ### Requirement: The package dependency view
 
@@ -346,7 +351,7 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 
 #### Scenario: The parts of the workbench process
 
-- **WHEN** the `start` script of `@thrashplay/wishem-workbench-app` starts the workbench process with `--product` and `--product-code`
+- **WHEN** the `start` script of `@thrashplay/wishem-workbench-app` starts the workbench process with `--product` and `--product-scripts`
 - **THEN** the component diagram shows the start script, the workbench construct, the storage subsystems, the construct manager, the launcher of the product construct processes, the Vite development server, and the generator of the view types inside the process boundary, and the product construct process outside it
 
 #### Scenario: The construct manager runs the product constructs
@@ -356,13 +361,13 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 
 #### Scenario: A product construct runs the behaviors
 
-- **WHEN** each product construct process loads the product code and runs its native behaviors in its update subsystem
-- **THEN** the component diagram shows no update subsystem and no product code inside the process boundary, and the table of the components says that the product construct process loads the product code
+- **WHEN** each product construct process loads the product scripts and runs their handlers in its update subsystem
+- **THEN** the component diagram shows no update subsystem and no script inside the process boundary, and the table of the components says that the product construct process loads the product scripts
 
 #### Scenario: The start script checks the product code
 
-- **WHEN** the start script checks the product code in a child process before the workbench construct starts
-- **THEN** the component diagram shows a relationship from the start script to the launcher with the label "Checks the product code"
+- **WHEN** the start script checks the product scripts in a child process before the workbench construct starts
+- **THEN** the component diagram shows a relationship from the start script to the launcher with the label "Checks the product scripts"
 
 #### Scenario: The page connects through the Vite development server
 
@@ -387,3 +392,22 @@ The component diagram of the page SHALL show the run controls and the stage as c
 
 - **WHEN** the page opens a link at `/constructs/<id>/link`, and the workbench process passes it to the product construct
 - **THEN** the container diagram shows the relationship from the page to the workbench process for the links of the product constructs, and the row of the sample product names its React views
+
+### Requirement: The diagrams show the tool server
+
+The component diagram of the workbench process SHALL show the tool server as a component inside the process boundary, its relationships to the workbench construct, to the folders of the views and the scripts, and to the guide and the system prompt, and an MCP client outside the boundary. The container diagram SHALL say that the workbench process serves the tool server on `127.0.0.1`, and that it reads the product scripts folder. The package dependency view SHALL show the package `agent`.
+
+#### Scenario: The component diagram
+
+- **WHEN** the start script starts the tool server, and a client of a wish session reads and changes the model through it
+- **THEN** the component diagram shows the tool server inside the process boundary, a relationship from the MCP client to the tool server with the label "Calls the tools [MCP, Streamable HTTP on 127.0.0.1, bearer token]", a relationship from the tool server to the workbench construct for the reads and the inputs, and a relationship from the tool server to the views, the scripts, and the guide that it reads
+
+#### Scenario: The container diagram
+
+- **WHEN** a person reads the element of the workbench process in the container diagram and its text
+- **THEN** the text says that the process serves the tool server of the agent on `127.0.0.1`, the table of the containers names the package `agent`, and the diagram shows a relationship from the workbench process to the product scripts folder with the label "Reads [file system]"
+
+#### Scenario: The package dependency view
+
+- **WHEN** a person runs `render.mjs` after the package `agent` is added
+- **THEN** the view shows `agent` in the layer "Hosts, renderers, and products", with arrows to `core`, `hub`, and `scripts`, and an arrow from `workbench-app` to `agent`

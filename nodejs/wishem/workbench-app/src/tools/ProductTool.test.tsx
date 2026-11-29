@@ -16,6 +16,8 @@ import {
   ProductTool,
 } from './ProductTool.js'
 import { cid, comp } from '../test/components.js'
+import { colorFault, connected, fakeStagePort, STAGE_OFF, updatePart } from '../test/stage.js'
+import type { StageState } from './use-stage-link.js'
 
 const SECOND_ENTITY = 'e_5f0c1d2e-aaaa-4bbb-8ccc-0123456789ab'
 
@@ -69,9 +71,13 @@ describe('ProductTool', () => {
     return { hub, output, input }
   }
 
-  const draw = (output: Pick<Port, 'read' | 'subscribe'>, input: InputPort | undefined) => {
+  const draw = (
+    output: Pick<Port, 'read' | 'subscribe'>,
+    input: InputPort | undefined,
+    stage: StageState = STAGE_OFF,
+  ) => {
     act(() => {
-      root.render(<ProductTool port={output} input={input} />)
+      root.render(<ProductTool port={output} input={input} stage={stage} />)
     })
   }
   const items = () => Array.from(container.querySelectorAll<HTMLButtonElement>('nav button'))
@@ -565,5 +571,60 @@ describe('ProductTool', () => {
     select(0)
     expect(accessed.length).toBeGreaterThan(0)
     expect(new Set(accessed)).toEqual(new Set(['product']))
+  })
+
+  describe('a script fault of the stage link', () => {
+    const COLOR_COMPONENT = cid(SAMPLE_ENTITY, COLOR_TYPE)
+    const fault = colorFault({ entity: SAMPLE_ENTITY, component: COLOR_COMPONENT })
+    const callouts = () => Array.from(container.querySelectorAll('[data-slot="title"]'))
+
+    it('shows the badge on the item and the callout in the group of the component of the fault only', () => {
+      const { output } = setup()
+      const stage = fakeStagePort({ update: updatePart(fault) })
+      draw(output, undefined, connected(stage))
+      expect(items()[0].textContent).toContain('Script error')
+      expect(items()[1].textContent).not.toContain('Script error')
+      select(0)
+      expect(callouts()).toHaveLength(1)
+      expect(callouts()[0].parentElement?.textContent).toBe(
+        'Script errorThe script Color failed at the event time/advance: boom',
+      )
+      expect(callouts()[0].closest('fieldset')?.querySelector('legend')?.textContent).toContain('Color')
+    })
+
+    it('shows the fault again from the last part while the link is down', () => {
+      const { output } = setup()
+      const stage = fakeStagePort({ update: updatePart(fault) })
+      draw(output, undefined, { state: 'down', port: stage })
+      expect(items()[0].textContent).toContain('Script error')
+    })
+
+    it('removes the badge and the callout when the fault goes', () => {
+      const { output } = setup()
+      const stage = fakeStagePort({ update: updatePart(fault) })
+      draw(output, undefined, connected(stage))
+      select(0)
+      act(() => {
+        stage.set({ update: updatePart(null) })
+      })
+      expect(callouts()).toHaveLength(0)
+      expect(container.textContent).not.toContain('Script error')
+    })
+
+    it('shows nothing with no stage link', () => {
+      const { output } = setup()
+      draw(output, undefined, STAGE_OFF)
+      select(0)
+      expect(container.textContent).not.toContain('Script error')
+      draw(output, undefined, { state: 'connecting' })
+      expect(container.textContent).not.toContain('Script error')
+    })
+
+    it('shows nothing when the stage port has no part update', () => {
+      const { output } = setup()
+      draw(output, undefined, connected(fakeStagePort({})))
+      select(0)
+      expect(container.textContent).not.toContain('Script error')
+    })
   })
 })

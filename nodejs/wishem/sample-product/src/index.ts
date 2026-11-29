@@ -7,5 +7,4 @@ export {
   COUNTER_TYPE,
   SAMPLE_ENTITY,
 } from './ids.js'
-export { COLORS, colorBehavior } from './color-behavior.js'
-export { behaviors, countBehavior } from './count-behavior.js'
+export { COLORS } from './colors.js'

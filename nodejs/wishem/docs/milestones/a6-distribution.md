@@ -41,7 +41,7 @@ pnpm install
 pnpm build --filter "@thrashplay/wishem-*"
 ```
 
-Result: the build ends with `Tasks:    21 successful, 21 total`. A build with a full cache takes less than 1 second. A build with an empty cache takes longer.
+Result: the build ends with `Tasks:    23 successful, 23 total`. A build with a full cache takes less than 1 second. A build with an empty cache takes longer.
 
 ### The work folder
 
@@ -59,7 +59,7 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
    ```sh
    pnpm --filter @thrashplay/wishem-workbench exec wishem build \
      --product "$PWD/nodejs/wishem/sample-product/model" \
-     --product-code @thrashplay/wishem-sample-product \
+     --product-scripts "$PWD/nodejs/wishem/sample-product/scripts" \
      --product-views "$PWD/nodejs/wishem/sample-product/views/react" \
      --name sample-product --step-ms 500 --out "$WORK/out/sample-product"
    ```
@@ -68,14 +68,14 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
 
    ```text
    wishem: product /.../nodejs/wishem/sample-product/model
-   wishem: product code @thrashplay/wishem-sample-product
+   wishem: product scripts /.../nodejs/wishem/sample-product/scripts
    wishem: views /.../nodejs/wishem/sample-product/views/react
    wishem: 2 component types, 1 entity
    wishem: build at /.../out/sample-product
    wishem: archive at /.../out/sample-product.tar.gz
    ```
 
-   `ls "$WORK/out/sample-product"` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `model`, `page`, `product.json`, and `run.mjs`.
+   `ls "$WORK/out/sample-product"` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `construct.mjs`, `model`, `page`, `product.json`, and `run.mjs`.
 
 2. Build again with the same `--out`. Result: the three lines about the inputs, then this line, and exit code 1. The files of step 1 do not change:
 
@@ -155,7 +155,7 @@ Docker is necessary.
    ```sh
    pnpm --filter @thrashplay/wishem-workbench exec wishem build \
      --product "$PWD/nodejs/wishem/sample-product/model" \
-     --product-code @thrashplay/wishem-sample-product \
+     --product-scripts "$PWD/nodejs/wishem/sample-product/scripts" \
      --godot-views "$PWD/nodejs/wishem/renderer-godot/godot/views" \
      --name sample-godot --step-ms 500 --out "$WORK/out/sample-godot"
    ```
@@ -189,13 +189,14 @@ Docker is necessary.
    ...
    wishem-godot: connecting to ws://127.0.0.1:36461/link
    wishem-godot: connected (link 1)
-   wishem-godot: picture 1 seq 1 color #b91c1c
-   wishem-godot: picture 2 seq 2 color #15803d
+   wishem-godot: picture 1 seq 1 color #1d4ed8
+   wishem-godot: picture 2 seq 2 color #b91c1c
    wishem-godot: picture 3 seq 3 color #a16207
-   wishem-godot: picture 4 seq 4 color #1d4ed8
+   wishem-godot: picture 4 seq 4 color #a16207
+   wishem-godot: picture 5 seq 5 color #1d4ed8
    ```
 
-   The Godot lines include a V-Sync warning and `libdbus-1.so.3: cannot open shared object file`. These lines are normal in the container. The first `seq` can be 0 or 1. In one run of three, the third and the fourth picture had the same color (`#a16207`) and the color `#15803d` was missing, in the first 2 seconds. Later runs had the right order.
+   The Godot lines include a V-Sync warning and `libdbus-1.so.3: cannot open shared object file`. These lines are normal in the container. The first picture has `seq 1` (the input `update/start`) and the color of `state.json` (`#1d4ed8`). In one run of two, the third and the fourth picture had the same color (`#a16207`) and the color `#15803d` was missing, in the first 2 seconds. Later pictures had the right order. In the other run, a `picture` line skipped one `seq` (`picture 10 seq 11`).
 
 3. Press Ctrl+C after the line `connected (link 1)`. Result: exit code 0, and `docker ps -a` shows no container of the run. Ctrl+C before that line does nothing: wait for the line.
 
@@ -210,7 +211,7 @@ Build first (see "Install and build"). The archive writer builds in a temporary 
    node nodejs/wishem/workbench-archive/scripts/write-archive.ts --version 0.1.0 --out "$WORK/archive"
    ```
 
-   Result: `wishem: archive at /.../archive/wishem-workbench-0.1.0.tgz`, exit code 0. The file has about 226 kB. `git status` of the checkout shows no change.
+   Result: `wishem: archive at /.../archive/wishem-workbench-0.1.0.tgz`, exit code 0. The file has about 269 kB. `git status` of the checkout shows no change.
 
 2. Run step 1 again. Result: `wishem: /.../archive/wishem-workbench-0.1.0.tgz exists` and exit code 1.
 
@@ -232,13 +233,15 @@ This section installs the prerelease `wishem-workbench-v0.1.0` from GitHub, as a
 
    Result: `added 56 packages in 6s` (the time differs).
 
+   The release `wishem-workbench-v0.1.0` comes from before the product scripts: its usage text (step 2) has `--product-code`, and `wishem new` makes `product/behaviors.mjs`. The results of sections 5 to 8 are those of an archive written on this branch (section 4 step 1) and installed with the same command, with the path of the `.tgz` file in place of the URL.
+
 2. Run `wishem` with no argument. Result: four usage lines and exit code 2. A subcommand that does not exist (`wishem bogus`) gives the same lines and exit code 2:
 
    ```text
    usage: wishem new <folder>
           wishem workbench [<folder>] [--port <number>] [--hub-port <number>]
-          wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]
-          wishem build --product <folder> --out <folder> [--product-code <module>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]
+          wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]
+          wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]
    ```
 
 3. Look at the install: `ls "$WORK/npm/lib/node_modules/@thrashplay/wishem"`. Result: `GUIDE.md`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, `bin`, `dist`, `node_modules`, `package.json`. `package.json` has `"private": true` and `"engines": { "node": "24.x" }`. `GUIDE.md` is the same as `nodejs/wishem/docs/designer-guide.md`.
@@ -261,7 +264,7 @@ wishem new my-game
    wishem: start the workbench with: cd my-game && wishem workbench
    ```
 
-   The folder has `README.txt`, `.gitignore` (the lines `.wishem/` and `build/`), `workbench/model/` (`definitions` and `state.json`), `product/model/definitions/` (empty), `product/model/state.json` (`{ "entities": [] }`), `product/views/react/` (empty), and `product/behaviors.mjs` (`export const behaviors = []`). `README.txt` has the commands with the paths of this project.
+   The folder has `README.txt`, `.gitignore` (the lines `.wishem/` and `build/`), `workbench/model/` (`definitions` and `state.json`), `product/model/definitions/` (empty), `product/model/state.json` (`{ "entities": [] }`), `product/views/react/` (empty), and `product/scripts/` (empty). `README.txt` has the commands with the paths of this project.
 
 2. Run `wishem new my-game` again. Result: `wishem: /.../games/my-game exists and is not empty`, exit code 1, and no file changes.
 
@@ -281,7 +284,7 @@ wishem new my-game
    ```text
    wishem: model /.../games/my-game/workbench/model
    wishem: product /.../games/my-game/product/model
-   wishem: product code /.../games/my-game/product/behaviors.mjs
+   wishem: product scripts /.../games/my-game/product/scripts
    wishem: product views /.../games/my-game/product/views/react
    wishem: product: 0 component types, 0 entities
    wishem: link at ws://127.0.0.1:4747/link
@@ -311,7 +314,7 @@ wishem new my-game
 
    Result: after 3 seconds, with no reload and no restart, the panel ENTITIES lists one item `1 Counter, Color` with the short ID `E_99969ED3`. The terminal 1 line `product: 0 component types, 0 entities` does not change (the workbench wrote it at the start).
 
-6. Press Run on the page. Result: the run area says `PRODUCT RUNNING`, the controls change to Stop, Pause, Step, and Step back, and the area shows `TICK <n>` with the time (about `TICK 28 1.40 S`). The stage shows a color box `Color #1d4ed8` and the text `Count 0`. The count and the color do not change, because `behaviors.mjs` has no behavior. Press Pause. Result: `PRODUCT PAUSED`, the tick and the time stop.
+6. Press Run on the page. Result: the run area says `PRODUCT RUNNING`, the controls change to Stop, Pause, Step, and Step back, and the area shows `TICK <n>` with the time (about `TICK 28 1.40 S`). The stage shows a color box `Color #1d4ed8` and the text `Count 0`. The count and the color do not change, because `product/scripts` has no script. Press Pause. Result: `PRODUCT PAUSED`, the tick and the time stop.
 
 7. Press Ctrl+C in terminal 1. Result: exit code 0.
 
@@ -324,7 +327,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
 1. In a new project, build with no view. In `$WORK/games`, run `wishem new empty-game`, and then in the folder `empty-game`:
 
    ```sh
-   wishem build --product product/model --product-code ./product/behaviors.mjs \
+   wishem build --product product/model --product-scripts ./product/scripts \
      --product-views product/views/react --name my-game --out build/my-game
    ```
 
@@ -334,14 +337,14 @@ Run in the project `my-game` of section 7, which now has the sample product.
 
    ```text
    wishem: product /.../games/my-game/product/model
-   wishem: product code ./product/behaviors.mjs
+   wishem: product scripts /.../games/my-game/product/scripts
    wishem: views /.../games/my-game/product/views/react
    wishem: 2 component types, 1 entity
    wishem: build at /.../games/my-game/build/my-game
    wishem: archive at /.../games/my-game/build/my-game.tar.gz
    ```
 
-   `ls build/my-game` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `model`, `page`, `product.json`, and `run.mjs`.
+   `ls build/my-game` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `construct.mjs`, `model`, `page`, `product.json`, and `run.mjs`.
 
 3. Run the command again. Result: the three lines about the inputs, `wishem: /.../build/my-game.tar.gz exists`, and exit code 1.
 
@@ -362,14 +365,14 @@ Run in the project `my-game` of section 7, which now has the sample product.
    wishem: link at ws://127.0.0.1:4770/link
    ```
 
-   Open the page. Result: `Color #1d4ed8` and `Count 0`. The count stays 0 (no behavior). Press Ctrl+C: exit code 0. `THIRD-PARTY-NOTICES.txt` has `react`, `react-dom`, `scheduler`, and `ws`.
+   Open the page. Result: `Color #1d4ed8` and `Count 0`. The count stays 0 (no script). Press Ctrl+C: exit code 0. `THIRD-PARTY-NOTICES.txt` has `react`, `react-dom`, `scheduler`, and `ws`.
 
 5. Build with Godot (Docker is necessary). In `my-game`:
 
    ```sh
    mkdir -p product/views/godot
    cp -r "<root of the repository>/nodejs/wishem/renderer-godot/godot/views/." product/views/godot/
-   wishem build --product product/model --product-code ./product/behaviors.mjs \
+   wishem build --product product/model --product-scripts ./product/scripts \
      --godot-views product/views/godot --name my-game-godot --out build/my-game-godot
    ```
 
@@ -381,7 +384,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
    npm uninstall --global --prefix "$WORK/npm" @thrashplay/wishem
    ```
 
-   Result: `removed 69 packages`. `command -v wishem` prints nothing.
+   Result: `removed 70 packages`. `command -v wishem` prints nothing.
 
 The installed workbench does not run the Godot application. Use the script of section 3 for it.
 
@@ -397,7 +400,7 @@ This section uses the prerelease `wishem-sample-product-v0.1.0`, as an end user 
    tar -xzf sample-product.tar.gz
    ```
 
-   Result: the archive has 137319 bytes. `ls sample-product` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `godot`, `model`, `page`, `product.json`, and `run.mjs`. `product.json` is `{"name":"sample-product","stepMs":500,"page":true,"godot":true}`.
+   Result: the archive has 137319 bytes. `ls sample-product` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `construct.mjs`, `godot`, `model`, `page`, `product.json`, and `run.mjs`. `product.json` is `{"name":"sample-product","stepMs":500,"page":true,"godot":true}`.
 
 2. Run it, in terminal 1:
 
@@ -451,12 +454,13 @@ Delete `check.mjs` after the run. The function `writeWorkbenchArchive` of `workb
 rm -rf "$HOME"/wishem-a6-*
 ```
 
-Make sure that no process of the guide runs (`pgrep -f run.mjs`) and that `docker ps -a` shows no container of the guide.
+Make sure that no process of the guide runs (`pgrep -f "run.mjs|construct.mjs"`) and that `docker ps -a` shows no container of the guide.
 
 ## Observed faults
 
 The writer did each step and found no step that fails to give its result. The writer created no issue of the type `Bug`.
 
+- The change #843 (product scripts) ran the sections 1 to 8 and 10 again on its branch, with real processes, and corrected the results. A script read the live values of the product through the link (the color and the count) in place of a web browser, so the text of the page in section 2 step 2 and in section 7 is not checked in a browser. Section 9 uses a release from before #843 and was not run again.
 - `main` at the time of the guide does not have #842 (a sidecar needs a prop map). The views of the sample product in section 7 step 5 and section 8 have no prop map. The steps passed.
 - The Godot run of section 3 step 2 showed a repeated color in the first 2 seconds, in one of three runs. The writer did not create an issue, because the guide does not give a time limit for the order of the first pictures, and the later runs show the right order. If you see it often, report it.
 - The writer did not run the install command of the designer guide with no `--prefix`. A global install without a prefix changes the global folder of the computer of the writer.

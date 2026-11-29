@@ -6,11 +6,17 @@ import type { ClockTimer } from '@thrashplay/wishem-clock'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink } from '@thrashplay/wishem-hub'
 import type { Hub, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
-import type { NativeBehavior } from '@thrashplay/wishem-update'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import { createScriptLibrary } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
+import { startReaper } from './reaper.js'
+import { scriptProcessOptions } from './script-process.js'
+import { watchProductScripts } from './watch-product-scripts.js'
+import type { ScriptsScan } from './watch-product-scripts.js'
 
 export interface ProductConstructStart {
   /** The ID in the construct list. */
@@ -46,8 +52,8 @@ export interface LaunchHooks {
 export type ProductConstructLauncher = (start: ProductConstructStart, hooks?: LaunchHooks) => Promise<LaunchedConstruct>
 
 export interface ChildProcessLauncherOptions {
-  /** The file URL of the product code. Default: no behaviors. */
-  productCode?: string
+  /** The absolute path of the folder of the product scripts. Default: no script. */
+  productScripts?: string
   /** Default 50. */
   stepMs?: number
   /** Default 2000. */
@@ -60,16 +66,23 @@ export interface ChildProcessLauncherOptions {
   answerMs?: number
 }
 
-export type ProductCodeCheck =
-  { ok: true; count: number } | { ok: false; reason: 'load' | 'behaviors'; message: string }
+export type ProductScriptsCheck =
+  { ok: true; count: number } | { ok: false; reason: 'load' | 'scripts'; message: string }
 
-export interface CheckProductCodeOptions {
+export interface CheckProductScriptsOptions {
+  /** Gets each line of the standard output and the standard error of the child process. */
+  onLine?: (line: string) => void
   /** The limit of the check in milliseconds. Default 5000. */
   answerMs?: number
 }
 
 export interface InProcessLauncherOptions {
-  behaviors?: readonly NativeBehavior[]
+  /** Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch. */
+  scripts?: readonly LoadedScript[]
+  /** For tests: loads and watches this folder in the test process. Not with `scripts`. */
+  productScripts?: string
+  /** For tests: the `onScan` of the watch. */
+  onScriptsScan?: (scan: ScriptsScan) => void
   stepMs?: number
   timer?: ClockTimer
   now?: () => number
@@ -128,11 +141,14 @@ const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Pro
 export const childProcessLauncher =
   (options: ChildProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {
+    const { execArgv, env } = scriptProcessOptions(options.productScripts, { link: true })
     const child = fork(PROCESS_FILE, [], {
-      execArgv: [],
+      execArgv,
+      env,
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       serialization: 'json',
     })
+    startReaper(child.pid)
     let closeCalled = false
     let finished = false
     let endReason: string | undefined
@@ -208,7 +224,7 @@ export const childProcessLauncher =
         model: start.model,
         running: start.running,
         ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
-        ...(options.productCode === undefined ? {} : { productCode: options.productCode }),
+        ...(options.productScripts === undefined ? {} : { productScripts: options.productScripts }),
       })
       await ready
       link = await Promise.race([
@@ -324,16 +340,33 @@ export const inProcessLauncher =
   (options: InProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {
     hooks.onProcess?.(process.pid)
+    const { productScripts } = options
+    const set = productScripts === undefined ? undefined : await loadScriptSet(productScripts)
     const construct = await startProductConstruct({
       id: start.id,
       model: start.model,
       running: start.running,
-      ...(options.behaviors === undefined ? {} : { behaviors: options.behaviors }),
+      ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
+      ...(productScripts === undefined || set === undefined ?
+        {}
+      : {
+          library: createScriptLibrary(set),
+          startWatch: (port) =>
+            watchProductScripts(productScripts, port, set, {
+              onLine: (line) => {
+                hooks.onLine?.(line)
+              },
+              ...(options.onScriptsScan === undefined ? {} : { onScan: options.onScriptsScan }),
+            }),
+        }),
       ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
       ...(options.timer === undefined ? {} : { timer: options.timer }),
       ...(options.now === undefined ? {} : { now: options.now }),
       onError: (error) => {
         hooks.onLine?.(messageOf(error))
+      },
+      onFaultLine: (line) => {
+        hooks.onLine?.(line)
       },
     })
     let input: Port
@@ -366,23 +399,36 @@ export const inProcessLauncher =
     return launched
   }
 
-/** Checks the product code in a short child process. Never rejects. */
-export const checkProductCode = async (
-  productCode: string,
-  options: CheckProductCodeOptions = {},
-): Promise<ProductCodeCheck> => {
+/**
+ * Loads the product scripts of `folder` in a short child process, and gives each output line of the child to `onLine`.
+ * Never rejects. The reason `scripts` is an error of the loader. The reason `load` is a check that did not end, or a child that failed.
+ */
+export const checkProductScripts = async (
+  folder: string,
+  options: CheckProductScriptsOptions = {},
+): Promise<ProductScriptsCheck> => {
   const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
+  const { execArgv, env } = scriptProcessOptions(folder, { link: false })
   const child = fork(PROCESS_FILE, [], {
-    execArgv: [],
-    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    execArgv,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     serialization: 'json',
   })
+  startReaper(child.pid)
   const closed = new Promise<string>((resolve) => {
     child.once('close', (code, signal) => {
       resolve(exitText(code, signal))
     })
   })
-  const result = new Promise<ProductCodeCheck>((resolve) => {
+  for (const stream of [child.stdout, child.stderr]) {
+    if (stream) {
+      createInterface({ input: stream }).on('line', (line) => {
+        options.onLine?.(line)
+      })
+    }
+  }
+  const result = new Promise<ProductScriptsCheck>((resolve) => {
     child.on('error', (error) => {
       resolve({ ok: false, reason: 'load', message: messageOf(error) })
     })
@@ -391,11 +437,7 @@ export const checkProductCode = async (
       if (item.t === 'checked') {
         resolve({ ok: true, count: Number(item.count) })
       } else if (item.t === 'refused') {
-        resolve({
-          ok: false,
-          reason: item.reason === 'behaviors' ? 'behaviors' : 'load',
-          message: String(item.message),
-        })
+        resolve({ ok: false, reason: 'scripts', message: String(item.message) })
       }
     })
     void closed.then((text) => {
@@ -403,13 +445,13 @@ export const checkProductCode = async (
     })
   })
   let timer: NodeJS.Timeout | undefined
-  const timeout = new Promise<ProductCodeCheck>((resolve) => {
+  const timeout = new Promise<ProductScriptsCheck>((resolve) => {
     timer = setTimeout(() => {
       resolve({ ok: false, reason: 'load', message: `The check did not end in ${secondsText(answerMs)}.` })
     }, answerMs)
   })
   try {
-    child.send({ t: 'check', productCode }, () => undefined)
+    child.send({ t: 'check-scripts', folder }, () => undefined)
     return await Promise.race([result, timeout])
   } finally {
     clearTimeout(timer)

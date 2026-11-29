@@ -1,0 +1,205 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Model } from '@thrashplay/wishem-core'
+import { afterEach, describe, expect, it } from 'vitest'
+import { sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
+import type { Fixture } from '../test-support.js'
+import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
+import type { ToolResult } from './types.js'
+
+const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+const COLOR_COMPONENT = 'c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94'
+const UNUSED = 'ct_0a1b2c3d-1111-4222-8333-444455556666'
+
+const ID_RULE = (prefix: string) =>
+  new RegExp(`^${prefix}_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
+let fixture: Fixture | undefined
+let folder: string | undefined
+
+afterEach(async () => {
+  await fixture?.stop()
+  fixture = undefined
+  if (folder !== undefined) {
+    await rm(folder, { recursive: true, force: true })
+    folder = undefined
+  }
+})
+
+const start = async (withUnused = false) => {
+  const product = await sampleProductModel()
+  const model: Model =
+    withUnused ?
+      { ...product, definitions: [...product.definitions, { id: UNUSED, label: 'Unused', fields: [] }] }
+    : product
+  fixture = await startFixture({ product: model })
+  return fixture
+}
+
+const values = (result: ToolResult): Record<string, unknown> => {
+  if (!result.ok) {
+    throw new Error(result.text)
+  }
+  return result.value
+}
+
+const definitionsOf = (fixtureValue: Fixture) => (fixtureValue.hub.read().product as Model).definitions
+
+describe('addComponentType', () => {
+  it('gives IDs with their prefixes, and the fields keep their order', async () => {
+    const f = await start()
+    const result = values(
+      await addComponentType(toolContext(f.hub), {
+        target: 'product',
+        label: 'Flicker',
+        fields: [
+          { label: 'rate', type: 'number' },
+          { label: 'on', type: 'boolean' },
+        ],
+      }),
+    )
+    expect(result.ok).toBe(true)
+    expect(result.componentType).toMatch(ID_RULE('ct'))
+    const fields = result.fields as string[]
+    expect(fields).toHaveLength(2)
+    fields.forEach((id) => {
+      expect(id).toMatch(ID_RULE('fld'))
+    })
+    const added = definitionsOf(f).at(-1)
+    expect(added).toEqual({
+      id: result.componentType,
+      label: 'Flicker',
+      fields: [
+        { id: fields[0], label: 'rate', type: 'number' },
+        { id: fields[1], label: 'on', type: 'boolean' },
+      ],
+    })
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/add-component-type'])
+  })
+
+  it('adds a type with no fields', async () => {
+    const f = await start()
+    const result = values(await addComponentType(toolContext(f.hub), { target: 'product', label: 'Empty' }))
+    expect(result.fields).toEqual([])
+  })
+
+  it('adds at the index', async () => {
+    const f = await start()
+    const result = values(await addComponentType(toolContext(f.hub), { target: 'product', label: 'First', index: 0 }))
+    expect(definitionsOf(f)[0]?.id).toBe(result.componentType)
+  })
+})
+
+describe('addField', () => {
+  it('adds a bytes field with accept, and an asset field with requires', async () => {
+    const f = await start()
+    const context = toolContext(f.hub)
+    const picture = values(
+      await addField(context, {
+        target: 'product',
+        componentType: COLOR,
+        label: 'picture',
+        type: 'bytes',
+        accept: ['image/*'],
+      }),
+    )
+    const sheet = values(
+      await addField(context, {
+        target: 'product',
+        componentType: COLOR,
+        label: 'sheet',
+        type: 'asset',
+        requires: COUNTER,
+      }),
+    )
+    expect(picture.field).toMatch(ID_RULE('fld'))
+    expect(sheet.field).toMatch(ID_RULE('fld'))
+    const color = definitionsOf(f).find((definition) => definition.id === COLOR)
+    expect(color?.fields.slice(1)).toEqual([
+      { id: picture.field, label: 'picture', type: 'bytes', accept: ['image/*'] },
+      { id: sheet.field, label: 'sheet', type: 'asset', requires: COUNTER },
+    ])
+  })
+
+  it('refuses a bytes field with no accept with the problem of the store', async () => {
+    const f = await start()
+    const result = await addField(toolContext(f.hub), {
+      target: 'product',
+      componentType: COLOR,
+      label: 'picture',
+      type: 'bytes',
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toMatch(/^The store refused the change\.\n- /)
+      expect(result.text).toContain('accept')
+    }
+    expect(f.hub.record()).toEqual([])
+  })
+})
+
+describe('removeComponentType', () => {
+  it('gives the problem of the store that names the component of the type', async () => {
+    const f = await start()
+    const result = await removeComponentType(toolContext(f.hub), { target: 'product', componentType: COLOR })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain(COLOR_COMPONENT)
+    }
+    expect(f.hub.record()).toEqual([])
+  })
+
+  it('removes a type that no component has, with no warning', async () => {
+    const f = await start(true)
+    const result = values(await removeComponentType(toolContext(f.hub), { target: 'product', componentType: UNUSED }))
+    expect(result).toEqual({ ok: true, seq: 1 })
+    expect(definitionsOf(f).map((definition) => definition.id)).not.toContain(UNUSED)
+  })
+
+  it('gives the warning of a script sidecar that names the removed type', async () => {
+    const f = await start(true)
+    folder = await mkdtemp(join(tmpdir(), 'wishem-scripts-'))
+    await writeFile(join(folder, 'Flick.script.json'), JSON.stringify({ componentType: UNUSED, props: {} }))
+    const context = { ...toolContext(f.hub), folders: { product: { scripts: folder } } }
+    const result = values(await removeComponentType(context, { target: 'product', componentType: UNUSED }))
+    expect(result).toEqual({
+      ok: true,
+      seq: 1,
+      warnings: ['The script Flick names the removed component type.'],
+    })
+  })
+})
+
+describe('removeField', () => {
+  it('gives the warning of each sidecar that maps a prop to the removed field', async () => {
+    const f = await start()
+    const context = {
+      ...toolContext(f.hub),
+      folders: {
+        product: {
+          views: wishemPath('sample-product/views/react'),
+          scripts: wishemPath('sample-product/scripts'),
+        },
+      },
+    }
+    const result = values(await removeField(context, { target: 'product', componentType: COUNTER, field: COUNT_FIELD }))
+    expect(result.ok).toBe(true)
+    expect(result.warnings).toEqual([
+      'The script Count maps the prop count to the removed field.',
+      'The view Count maps the prop count to the removed field.',
+    ])
+    const counter = definitionsOf(f).find((definition) => definition.id === COUNTER)
+    expect(counter?.fields).toEqual([])
+  })
+
+  it('gives no warnings key when no sidecar names the field', async () => {
+    const f = await start()
+    const result = values(
+      await removeField(toolContext(f.hub), { target: 'product', componentType: COUNTER, field: COUNT_FIELD }),
+    )
+    expect(result).toEqual({ ok: true, seq: 1 })
+  })
+})

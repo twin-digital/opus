@@ -1,0 +1,210 @@
+import type { Model } from '@thrashplay/wishem-core'
+import { afterEach, describe, expect, it } from 'vitest'
+import { sampleProductModel, startFixture, toolContext } from '../test-support.js'
+import type { Fixture } from '../test-support.js'
+import { addComponent, addEntity, clearField, removeComponent, removeEntity, setEnabled, setField } from './entities.js'
+import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
+import type { ToolContext, ToolResult } from './types.js'
+
+const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+const ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
+const COUNT_COMPONENT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+const COLOR_COMPONENT = 'c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94'
+
+const ID_RULE = (prefix: string) =>
+  new RegExp(`^${prefix}_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
+let fixture: Fixture | undefined
+
+afterEach(async () => {
+  await fixture?.stop()
+  fixture = undefined
+})
+
+const start = async () => {
+  fixture = await startFixture({ product: await sampleProductModel() })
+  return fixture
+}
+
+const values = (result: ToolResult): Record<string, unknown> => {
+  if (!result.ok) {
+    throw new Error(result.text)
+  }
+  return result.value
+}
+
+const productOf = (f: Fixture) => f.hub.read().product as Model
+
+describe('addEntity', () => {
+  it('sends one add-entity input with two components, and gives the IDs in their order', async () => {
+    const f = await start()
+    const result = values(
+      await addEntity(toolContext(f.hub), {
+        target: 'product',
+        components: [
+          { type: COUNTER, fields: { [COUNT_FIELD]: 5 } },
+          { type: COLOR, fields: { [COLOR_FIELD]: '#000000' }, enabled: false },
+        ],
+      }),
+    )
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/add-entity'])
+    expect(result.entity).toMatch(ID_RULE('e'))
+    const ids = result.components as string[]
+    expect(ids).toHaveLength(2)
+    ids.forEach((id) => {
+      expect(id).toMatch(ID_RULE('c'))
+    })
+    const added = productOf(f).entities.at(-1)
+    expect(added?.id).toBe(result.entity)
+    expect(added?.components.map((component) => component.id)).toEqual(ids)
+    expect(added?.components.map((component) => component.enabled)).toEqual([true, false])
+  })
+
+  it('adds an entity with no components', async () => {
+    const f = await start()
+    const result = values(await addEntity(toolContext(f.hub), { target: 'product' }))
+    expect(result.components).toEqual([])
+  })
+})
+
+describe('addComponent', () => {
+  it('adds the component at the end of the components of the entity', async () => {
+    const f = await start()
+    const result = values(
+      await addComponent(toolContext(f.hub), {
+        target: 'product',
+        entity: ENTITY,
+        type: COUNTER,
+        fields: { [COUNT_FIELD]: 9 },
+      }),
+    )
+    expect(result.component).toMatch(ID_RULE('c'))
+    const components = productOf(f).entities[0]?.components ?? []
+    expect(components.at(-1)?.id).toBe(result.component)
+    expect(components).toHaveLength(3)
+  })
+
+  it('gives the problem of the store for an entity that does not exist', async () => {
+    const f = await start()
+    const result = await addComponent(toolContext(f.hub), {
+      target: 'product',
+      entity: 'e_00000000-0000-4000-8000-000000000000',
+      type: COUNTER,
+    })
+    expect(result.ok).toBe(false)
+    expect(f.hub.record()).toEqual([])
+  })
+})
+
+describe('removeComponent, removeEntity, clearField', () => {
+  it('removeComponent removes the component', async () => {
+    const f = await start()
+    values(await removeComponent(toolContext(f.hub), { target: 'product', component: COLOR_COMPONENT }))
+    expect(productOf(f).entities[0]?.components.map((component) => component.id)).toEqual([COUNT_COMPONENT])
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/remove-component'])
+  })
+
+  it('removeEntity removes the entity', async () => {
+    const f = await start()
+    values(await removeEntity(toolContext(f.hub), { target: 'product', entity: ENTITY }))
+    expect(productOf(f).entities).toEqual([])
+  })
+
+  it('clearField removes the value', async () => {
+    const f = await start()
+    values(await clearField(toolContext(f.hub), { target: 'product', component: COLOR_COMPONENT, field: COLOR_FIELD }))
+    expect(productOf(f).entities[0]?.components[1]?.fields).toEqual({})
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/clear-field'])
+  })
+})
+
+describe('setEnabled', () => {
+  it('sends set-entity-enabled for an e_ ID', async () => {
+    const f = await start()
+    values(await setEnabled(toolContext(f.hub), { target: 'product', id: ENTITY, enabled: false }))
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/set-entity-enabled'])
+    expect(productOf(f).entities[0]?.enabled).toBe(false)
+  })
+
+  it('sends set-component-enabled for a c_ ID', async () => {
+    const f = await start()
+    values(await setEnabled(toolContext(f.hub), { target: 'product', id: COLOR_COMPONENT, enabled: false }))
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/set-component-enabled'])
+    expect(productOf(f).entities[0]?.components[1]?.enabled).toBe(false)
+  })
+
+  it.each([COUNTER, 'a_00000000-0000-4000-8000-000000000000'])('refuses %s and names the argument id', async (id) => {
+    const f = await start()
+    const result = await setEnabled(toolContext(f.hub), { target: 'product', id, enabled: true })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain('"id"')
+    }
+    expect(f.hub.record()).toEqual([])
+  })
+})
+
+describe('the target of the change tools', () => {
+  it('sends one store/set-field input for the target workbench', async () => {
+    const barType = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
+    const titleField = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
+    const component = 'c_11111111-1111-4111-8111-111111111111'
+    fixture = await startFixture({
+      model: {
+        assets: [],
+        definitions: [{ id: barType, label: 'AppBar', fields: [{ id: titleField, label: 'title', type: 'string' }] }],
+        entities: [
+          {
+            id: 'e_22222222-2222-4222-8222-222222222222',
+            enabled: true,
+            components: [{ id: component, type: barType, enabled: true, fields: { [titleField]: 'Wishem' } }],
+          },
+        ],
+      },
+    })
+    const result = await setField(toolContext(fixture.hub), {
+      target: 'workbench',
+      component,
+      field: titleField,
+      value: 'Hello',
+    })
+    expect(result.ok).toBe(true)
+    expect(fixture.hub.record().map((input) => input.type)).toEqual(['store/set-field'])
+  })
+
+  const NO_PRODUCT = { ok: false, text: 'The workbench has no product.' }
+
+  it.each([
+    ['addEntity', (c: ToolContext) => addEntity(c, { target: 'product' })],
+    ['removeEntity', (c: ToolContext) => removeEntity(c, { target: 'product', entity: ENTITY })],
+    ['addComponent', (c: ToolContext) => addComponent(c, { target: 'product', entity: ENTITY, type: COUNTER })],
+    ['removeComponent', (c: ToolContext) => removeComponent(c, { target: 'product', component: COUNT_COMPONENT })],
+    [
+      'setField',
+      (c: ToolContext) => setField(c, { target: 'product', component: COUNT_COMPONENT, field: COUNT_FIELD, value: 1 }),
+    ],
+    [
+      'clearField',
+      (c: ToolContext) => clearField(c, { target: 'product', component: COUNT_COMPONENT, field: COUNT_FIELD }),
+    ],
+    ['setEnabled', (c: ToolContext) => setEnabled(c, { target: 'product', id: ENTITY, enabled: true })],
+    ['setEnabled with a bad ID', (c: ToolContext) => setEnabled(c, { target: 'product', id: 'x_1', enabled: true })],
+    ['addComponentType', (c: ToolContext) => addComponentType(c, { target: 'product', label: 'Flicker' })],
+    ['removeComponentType', (c: ToolContext) => removeComponentType(c, { target: 'product', componentType: COUNTER })],
+    [
+      'addField',
+      (c: ToolContext) => addField(c, { target: 'product', componentType: COUNTER, label: 'x', type: 'number' }),
+    ],
+    [
+      'removeField',
+      (c: ToolContext) => removeField(c, { target: 'product', componentType: COUNTER, field: COUNT_FIELD }),
+    ],
+  ])('gives The workbench has no product. for %s when no product is mounted', async (_name, call) => {
+    fixture = await startFixture()
+    expect(await call(toolContext(fixture.hub))).toEqual(NO_PRODUCT)
+    expect(fixture.hub.record()).toEqual([])
+  })
+})

@@ -29,6 +29,13 @@ const killGroup = (pid: number, signal: NodeJS.Signals) => {
   }
 }
 
+/** Kills the process group `group` when this process ends, also after a SIGKILL. */
+const reapWhenParentDies = (group: number) => {
+  const script =
+    'while kill -0 "$1" 2>/dev/null && kill -0 -- "-$2" 2>/dev/null; do sleep 1; done; kill -KILL -- "-$2" 2>/dev/null'
+  spawn('bash', ['-c', script, 'bash', String(process.pid), String(group)], { detached: true, stdio: 'ignore' }).unref()
+}
+
 const SIGNAL_CODES = { SIGINT: 130, SIGTERM: 143 } as const
 
 // A signal that ends the test run (the timeout of a script) still kills the groups and removes the folders.
@@ -63,6 +70,7 @@ export const start = (
   const pid = child.pid
   if (pid !== undefined) {
     groups.add(pid)
+    reapWhenParentDies(pid)
   }
   const lines: string[] = []
   const collect = (stream: NodeJS.ReadableStream) => {

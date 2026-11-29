@@ -15,16 +15,16 @@ The script starts one construct and the page server in one Node.js process. It p
 
 The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket at `/link` of the page address to the server of the construct, with the `Origin` header of the page. The Vite proxy passes no other path. The path `/constructs/<id>/link` has its own passage (see "Product constructs"). The page uses the client of the hub (`connectHub`) to open its link at `/link` on the origin of the page. The link has two subsystems: the output subsystem `page-<hex>` and the input subsystem `page-<hex>-input`. The client makes `<hex>` one time, and uses it for each link of the page load. It makes a new `<hex>` only after the hub refuses a link with `id-in-use`. The source of each input of the page is the ID of the input subsystem, so it is the same for the whole load. After each `welcome`, the client gives the two remote ports of the new link to `onPorts({ output, input })`. The page draws from `output`, and the views send inputs through `input`.
 
-| Option            | Default                                            | Meaning                                         |
-| ----------------- | -------------------------------------------------- | ----------------------------------------------- |
-| `--model`         | the model folder of `@thrashplay/wishem-workbench` | The model folder.                               |
-| `--product`       | none                                               | The folder of a product model to mount.         |
-| `--product-code`  | none                                               | The module with the rules of the product.       |
-| `--product-views` | none                                               | The folder of the React views of the product.   |
-| `--port`          | `5173`                                             | The port of the page. `0`: the system selects.  |
-| `--hub-port`      | `4747`                                             | The port of the hub. `0`: the system selects.   |
-| `--views`         | `src/views/` of the package                        | The folder of the sidecars and generated files. |
-| `--no-view-types` | off                                                | Do not keep the generated files current.        |
+| Option              | Default                                            | Meaning                                         |
+| ------------------- | -------------------------------------------------- | ----------------------------------------------- |
+| `--model`           | the model folder of `@thrashplay/wishem-workbench` | The model folder.                               |
+| `--product`         | none                                               | The folder of a product model to mount.         |
+| `--product-scripts` | none                                               | The folder of the scripts of the product.       |
+| `--product-views`   | none                                               | The folder of the React views of the product.   |
+| `--port`            | `5173`                                             | The port of the page. `0`: the system selects.  |
+| `--hub-port`        | `4747`                                             | The port of the hub. `0`: the system selects.   |
+| `--views`           | `src/views/` of the package                        | The folder of the sidecars and generated files. |
+| `--no-view-types`   | off                                                | Do not keep the generated files current.        |
 
 For example: `pnpm --filter @thrashplay/wishem-workbench-app start --model ./my-model --port 0`. A relative `--model` or `--product` path starts from the folder where you run the command, not from the package folder.
 
@@ -53,12 +53,12 @@ await runWorkbench({ port: 0, hubPort: 0, cacheDir: '/project/.wishem/vite', ser
 
 With `--product`, the script adds the construct list (the model subsystem `constructs`) to the construct of the workbench and attaches the construct manager. The `welcome` message of the link then has the parts `store`, `product`, and `constructs`. A client of the link starts a product construct with the input `constructs/start`. Each product construct runs in a product construct process, a child process of the script, with its own link on a port that the system selects. The script prints `wishem: construct <id> runs in the process <pid>` and then `wishem: construct <id> runs, link at <address>`. The script prints each line that the child writes to its output as `wishem: construct <id>: <line>`. A product construct process that ends or does not answer gives the status `failed` and the line `wishem: construct <id> failed: <message>`. When the script ends, each product construct process ends. The construct manager gives the product construct each later change of the product model. When the script stops, it stops the product constructs first.
 
-The option `--product-code <module>` names the product code. The module exports `behaviors`, the list of the native behaviors of the product. Each product construct process loads the module and runs the behaviors in each tick. A new start of a product construct loads the current file. Before the workbench starts, the script checks the module in a child process: the script process never loads it. The script stops with exit code 1 and a message when the module cannot be loaded, when `behaviors` is not a correct list, or when the check does not end in 5 seconds. The value is a package name, or a path that starts with `.` or `/`. A relative path starts from the folder where you run the command. The script prints `wishem: product code <value>` after the product line. The option needs `--product`. With no option, a product construct has no behaviors.
+The option `--product-scripts <folder>` names the folder of the scripts of the product. Each product construct process loads the scripts and runs them in its update subsystem. A new start of a product construct loads the current files. Before the workbench starts, the script checks the folder in a child process: the script process never loads a script. The script prints each line that the child process writes as `wishem: check: <line>`. The script stops with exit code 1 and a message when the folder does not exist, when the scripts are not correct, when a script cannot be loaded, or when the check does not end in 5 seconds. A relative path starts from the folder where you run the command. The script prints `wishem: product scripts <absolute path>` after the product line. The option needs `--product`. With no option, a product construct has no script.
 
-To start the workbench with the sample product and its behaviors, from the root of the repository:
+To start the workbench with the sample product and its scripts, from the root of the repository:
 
 ```
-pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-code @thrashplay/wishem-sample-product
+pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-scripts nodejs/wishem/sample-product/scripts
 ```
 
 Then start a product construct and read its address. In a second terminal, from the root of the repository:
@@ -74,13 +74,13 @@ The last command prints the state of the product construct. The count of the sam
 
 The page address also carries the link of each product construct that runs. The WebSocket at `/constructs/<id>/link` of the page address reaches the link of the product construct `<id>`. The page server writes the request with the path `/link` to the port of the construct and pipes the two connections. For an ID with no running product construct, the page server answers with the status 404. The connection ends when the product construct stops. The path `/link` still reaches the workbench.
 
-The option `--product-views <folder>` names a folder of React views of the product. Each view is a pair of a file `<name>.view.json` and a file `<name>.tsx`. A file `*.test.tsx` is not a view. A relative path starts from the folder where you run the command. The script prints `wishem: product views <absolute path>` after the line of the product code, or after the line of the product. The option needs `--product`, and the folder must exist. Otherwise the script prints the reason and stops with exit code 1. The page server answers `GET /@wishem/product-views.json` with the pairs of the folder, as `{ "views": [{ "sidecar": "/@fs/...", "view": "/@fs/..." }] }`. With no option, the answer is `{ "views": [] }`. When a person adds or removes a sidecar or a view file, the page loads again. To start the workbench with the views of the sample product, from the root of the repository:
+The option `--product-views <folder>` names a folder of React views of the product. Each view is a pair of a file `<name>.view.json` and a file `<name>.tsx`. A file `*.test.tsx` is not a view. A relative path starts from the folder where you run the command. The script prints `wishem: product views <absolute path>` after the line of the product scripts, or after the line of the product. The option needs `--product`, and the folder must exist. Otherwise the script prints the reason and stops with exit code 1. The page server answers `GET /@wishem/product-views.json` with the pairs of the folder, as `{ "views": [{ "sidecar": "/@fs/...", "view": "/@fs/..." }] }`. With no option, the answer is `{ "views": [] }`. When a person adds or removes a sidecar or a view file, the page loads again. To start the workbench with the views of the sample product, from the root of the repository:
 
 ```
-pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-code @thrashplay/wishem-sample-product --product-views nodejs/wishem/sample-product/views/react
+pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-scripts nodejs/wishem/sample-product/scripts --product-views nodejs/wishem/sample-product/views/react
 ```
 
-While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. A change to `state.json` does not run the generator. A sidecar with no prop map gets its map from the current labels. The script prints one line for each file that it wrote, changed, or removed. The line of a new or changed prop map names the new props. A new label changes only the comment of a generated file, so its line names no prop. It prints each error of the generator and continues to serve the page. With `--no-view-types`, the script writes no generated file.
+While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. It reads the definitions of the store, because the storage subsystem writes each change of the definitions to the definition files. A change to `state.json` does not run the generator. A sidecar with no prop map gets its map from the current labels. The script prints one line for each file that it wrote, changed, or removed. The line of a new or changed prop map names the new props. A new label changes only the comment of a generated file, so its line names no prop. It prints each error of the generator and continues to serve the page. With `--no-view-types`, the script writes no generated file.
 
 ### Run controls and stage
 
@@ -99,7 +99,57 @@ The run controls control the product construct `play`. The toolbar `Product cont
 
 Each input goes through the input port of the page. A button is disabled while a control waits for its outcome, and when the page has no input port. A control that the workbench refuses shows the line `Not done.` with the reason. A pass that the product construct refuses shows a line with the name of the control. A control waits at most 5 seconds for the result of its pass. The next accepted control removes the line. The toolbar also shows the status, the tick, and the time in seconds.
 
-The stage opens a link at `/constructs/play/link` while `play` runs. The link has one output subsystem `page-<hex>-stage`. The stage draws the part `store` of that link with the React views of the product, and it gives the views no input port. The stage shows a zero state when it has no picture: `play` does not run, the link connects, the page has no views of the product, or the views are not correct. When the link is down, the stage keeps the last picture and shows a note. The page loads the views of the product with `GET /@wishem/product-views.json` (see `--product-views`).
+While the part `update` of the stage link holds a fault of a script, the toolbar shows a line with the role `alert`: `The script <name> failed at the event <event>: <message>. Correct the script, then press Resume.` When a reload changed that script while the fault is held (`missed.corrected` of the part has its name), the second sentence is `The construct has the new code. Press Resume to continue.` The line shows before each other line, and it goes when the fault goes. The scripts port of the construct pauses the time at a fault, so the status is `Paused`. `Step` is disabled, because the update subsystem refuses each tick while it holds the fault. `Resume` stays enabled. It clears the fault and runs the current code. While the stage link is down and the page tries to connect again, the line, the badge, and the callout stay as the last part showed them.
+
+While `reloadError` of the part `update` holds a message, the toolbar shows a second line: `The scripts cannot be loaded again: <message>. The construct runs the earlier code.` The other controls stay as they are. The line goes when a reload succeeds or the stage link goes. When the part also holds a fault, the line of the fault is first. Both lines are in one element with the role `alert` (`RunBar` takes `alert` as a string or a list of lines).
+
+The run bar has the attribute `data-scripts-version` with `version` of the part `update`. The attribute does not show, and it is not there when the stage link has no part `update`. A browser test waits for the next value to know that a reload is done. `RunTool` makes the lines with `faultLine` and `reloadErrorLine` of `src/tools/script-fault.ts`.
+
+The page opens the stage link one time, in `Content` of `src/Page.tsx`, and gives it as `stage` (`StageState`) to `RunTool` and to `ProductTool`. The stage opens a link at `/constructs/play/link` while `play` runs. The link has one output subsystem `page-<hex>-stage`. The stage draws the part `store` of that link with the React views of the product, and it gives the views no input port. The stage shows a zero state when it has no picture: `play` does not run, the link connects, the page has no views of the product, or the views are not correct. When the link is down, the stage keeps the last picture and shows a note. The page loads the views of the product with `GET /@wishem/product-views.json` (see `--product-views`).
+
+### The tool server
+
+The `start` script starts the tool server of the agent (`startToolServer` of `@thrashplay/wishem-agent`) in the same process, after the construct starts. The server listens on `127.0.0.1` on a port that the system selects. The script prints the address before the address of the page:
+
+```
+wishem: link at ws://127.0.0.1:44793/link
+wishem: tool server at http://127.0.0.1:45151/mcp
+wishem: workbench at http://127.0.0.1:42379/
+```
+
+The tool server reads the folder `--views` for the target `workbench`. With `--product`, it reads `--product-views` and `--product-scripts` for the target `product`. The script prints no token: only the code that opens a wish session gets a token. `startWorkbench` gives that code `Workbench.tools`, a `ToolServer`. The option `toolPort` of `WorkbenchOptions` selects the port, for a test only. The stop of the script stops the tool server before the construct manager. When the tool server cannot listen, the script prints `wishem: the tool server cannot start on 127.0.0.1:<port>: <reason>`, stops each part that it started, and ends with exit code 1.
+
+### Send tool calls from a file
+
+The dev script `scripts/call-tools.ts` runs the workbench, opens one wish session, and sends the tool calls of a file through the real transport and the token. It needs no agent. It is not a part of the workbench archive.
+
+```
+pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
+  --product /tmp/try/model --product-views /tmp/try/views/react --product-scripts /tmp/try/scripts \
+  --calls tests/fixtures/guide-calls.json
+```
+
+The script takes the options of the `start` script and `--calls <file>`. The file is a JSON list of objects with `tool` and `arguments` (`arguments` is optional). When the file is not a correct list, the script prints a line that names the file, starts no workbench, and ends with exit code 1.
+
+The script prints one line for each call, then `wishem: the calls are done`, and keeps the workbench until `SIGINT` or `SIGTERM`. A line is `wishem: call <n> <tool>: ok <JSON of the result>` or `wishem: call <n> <tool>: error: <text on one line>`. A call that the store refuses gives an error line, and the next call is sent. A run of `tests/fixtures/guide-calls.json` prints these lines (the long results are cut here):
+
+```
+wishem: call 1 guide: ok {"topics":[{"name":"model-contract", ...
+wishem: call 5 addComponentType: ok {"ok":true,"seq":1,"componentType":"ct_3ec07d93-...","fields":["fld_598a0989-..."]}
+wishem: call 6 addEntity: ok {"ok":true,"seq":2,"entity":"e_21fbcf60-...","components":["c_5323bce2-..."]}
+wishem: call 8 setField: error: The store refused the change. - Entity e_99969ed3-... has the value "ten" for the field "count" of "Counter", but the type of the field is "number" (at entities.0.components.0.fields.fld_ef085a2e-...)
+wishem: call 10 readScript: error: The name "../secret" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.
+wishem: the calls are done
+```
+
+A string in the `arguments` can refer to the result of an earlier call. The form is `$<n>.<path>`: `<n>` is the number of the call (the first call is 1), and `<path>` is a list of names that are separated by dots. Each name selects a key of the `structuredContent` of that result, or an index when the value is a list. `"$5.componentType"` is the ID of the component type that call 5 made. `"$5.fields.0"` is the ID of its first field.
+
+- A reference works as a string value and as the key of an object.
+- The whole string is the reference. A string that has `$` in a different form is not a reference.
+- A string that starts with `$$` is the same string with one `$` removed.
+- A reference to a call that did not run, to a call that gave an error result, or to a name that the result does not have gives the line `wishem: call <n> <tool>: error: The reference "<reference>" does not resolve: call <m> has no result.` or `... has no field "<name>".` The script sends no call for that line and continues with the next call.
+
+The test `src/call-tools.guide.test.ts` runs this script as a child process with the calls file `tests/fixtures/guide-calls.json`.
 
 ### Change the picture by hand
 
@@ -154,11 +204,12 @@ The script stops with exit code 1 when the model is not correct, when a sidecar 
 
 Commit each generated file. A test of the package fails when a generated file is not current.
 
-| Option    | Default                                            | Meaning                                                                                           |
-| --------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `--check` | off                                                | Change no file. Stop with exit code 1 for a file not current, and for a sidecar with no prop map. |
-| `--model` | the model folder of `@thrashplay/wishem-workbench` | The model folder.                                                                                 |
-| `--views` | `src/views/` of the package                        | The folder of the sidecars. The script writes the files here.                                     |
+| Option      | Default                                            | Meaning                                                                                                               |
+| ----------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `--check`   | off                                                | Change no file. Stop with exit code 1 for a file not current, and for a sidecar with no prop map.                     |
+| `--model`   | the model folder of `@thrashplay/wishem-workbench` | The model folder.                                                                                                     |
+| `--views`   | `src/views/` of the package                        | The folder of the sidecars. The script writes the files here.                                                         |
+| `--scripts` | none                                               | The folder of the scripts. The script writes `<Name>.script.gen.ts` here, and no view type unless `--views` is given. |
 
 For example, to check that the files are current:
 
@@ -166,7 +217,15 @@ For example, to check that the files are current:
 pnpm --filter @thrashplay/wishem-workbench-app generate --check
 ```
 
-A relative `--model` or `--views` path starts from the folder where you run the command.
+A relative `--model`, `--views`, or `--scripts` path starts from the folder where you run the command.
+
+### Write the types of the scripts
+
+```
+pnpm --filter @thrashplay/wishem-workbench-app generate --model <model folder> --scripts <scripts folder>
+```
+
+With `--scripts`, the script runs the generator of `@thrashplay/wishem-scripts/script-types` on the folder. It writes `<Name>.script.gen.ts` for each `<Name>.script.json`, and the prop map of a sidecar that has none. It removes a generated file that has no sidecar. It prints the lines in the form of the lines for the views, and `wishem: the generated files of <n> scripts are current` when no file changes. With `--scripts` and no `--views`, the script writes no view type. With both options, the script handles the views first and the scripts second. A sidecar of a component type that the model does not define gives a warning and no file. With `--check`, the script changes no file and stops with exit code 1 for a file that is not current.
 
 ## Change the title in the page
 
@@ -195,8 +254,9 @@ The file `src/outcome-text.ts` makes the text of the reason:
 
 With the part `product` in the joined state of the link, the page shows the product panel below the pictures of the views. Without that part, the page shows the zero state. `ProductTool` in `src/tools/` reads the part with `usePart` and gives it to `ProductPanel` of the catalog. The tool is not a view. The `Renderer` still reads only the part `store`.
 
-- The list shows each entity with its name and the first 10 characters of its ID. The name has the label of the type of each component, in the order of the components, also for two components of one type. An entity that is not enabled shows the badge `Disabled` after its name. Select an entity to see its inspector. The selection is state of the page. A reload clears it.
+- The list shows each entity with its name and the first 10 characters of its ID. The name has the label of the type of each component, in the order of the components, also for two components of one type. An entity that is not enabled shows the badge `Disabled` after its name. The entity of a script fault shows the badge `Script error` after its name. Select an entity to see its inspector. The selection is state of the page. A reload clears it.
 - The inspector shows one group for each component of the entity, in the order of the components. The legend of a group has the label of the type and the short ID of the component. Each group has one row for each field. A text field changes a `string`, a `number`, a `bytes` value, or an `asset` value. The page sends the text as a string, and the store checks it. A check box changes a `boolean`. A select changes a `reference`. A list control changes a `reference-list`.
+- The fault of a script: while the part `update` of the stage link of `play` holds a fault, the group of the component of the fault shows the callout `Script error` with the text `The script <name> failed at the event <event>: <message>`. The callout is after the check box `Enabled` of the group and before its rows. No other group shows it. With no stage link, the panel shows no badge and no callout. The tool reads the fault with `useScriptFault` (`src/tools/script-fault.ts`) and gives `fault` to `ProductPanel`.
 - The inspector has the check box `Enabled` of the entity below its ID (accessible name `Entity enabled`), and the check box `Enabled` of each component below its legend (accessible name `<label> <short ID> enabled`). A change sends one `product/set-entity-enabled` input (`entity`, `enabled`) or one `product/set-component-enabled` input (`component`, `enabled`). While the change waits, the box is disabled and has `aria-busy="true"`. After a rejection, the box shows the flag of the part `product`, and the alert `The change is not saved. <reason>` shows below it. The focus stays on the box. A disabled component keeps its rows active. A rewind of the hub restores the flag.
 - The list control of a `reference-list` field shows one item for each ID, in order, with the name and the short ID of the entity and the button `Remove` (accessible name `Remove <name> · <short ID>`). Below the items are a select of the entities that the list does not hold (accessible name `Add to <label>`) and the button `Add`. The select includes the entity of the row. An empty list shows `empty list`. A field with no value shows `no value`, and `Add` sets the list. When the list holds each entity, the select and `Add` are disabled.
 - `Add` sends one `product/add-reference` input, and `Remove` sends one `product/remove-reference` input. The payload has the keys `component`, `field`, and `reference`. The other rows send `product/set-field`. Each change of a list is one step in the record, and a rewind undoes it.
@@ -210,7 +270,7 @@ With the part `product` in the joined state of the link, the page shows the prod
 - A hand edit of the `state.json` of the product folder shows in the panel with no reload. A rewind of the hub restores the value in the panel and in the file.
 - When a hand edit removes the selected entity, the panel clears the selection. If the focus was in the inspector, the focus moves to the list.
 
-The browser tests of the panel are in the Playwright project `product` (`tests/product.spec.ts`). `scripts/e2e-server.ts --product` starts a second workbench on port 4184. It mounts a copy of the sample product from `.e2e-product/` and uses the model folder copy `.e2e-product-model/`. Both folders are git-ignored. It loads no product code.
+The browser tests of the panel are in the Playwright project `product` (`tests/product.spec.ts`). `scripts/e2e-server.ts --product` starts a second workbench on port 4184. It mounts a copy of the sample product from `.e2e-product/` and uses the model folder copy `.e2e-product-model/`. Both folders are git-ignored. It loads no product scripts.
 
 ## Start the style guide
 
@@ -249,13 +309,16 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has six projects:
+`playwright.config.ts` has nine projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench at `127.0.0.1:4180`.
 - `product` runs `tests/product.spec.ts`. The browser opens the page of the workbench with the sample product at `127.0.0.1:4184`.
 - `list` runs `tests/product-list.spec.ts`. The browser opens the page of the workbench with the fixture product `tests/fixtures/list-product/` (a deck of cards) at `127.0.0.1:4188` (`scripts/e2e-server.ts --list`, with the folders `.e2e-list-model/` and `.e2e-list-product/`). Each test restores the `state.json` of the fixture first.
-- `run` runs `tests/run.guide.spec.ts`. The browser opens the page of the workbench with the sample product, its code, and its views at `127.0.0.1:4186` (`scripts/e2e-server.ts --run`, with the folders `.e2e-run-model/`, `.e2e-run-product/`, and `.e2e-run-views/`; the last holds the view files of the sample product with no test file, and ESLint ignores each `.e2e-*` folder). The tests run, pause, step, and step back `play`.
+- `run` runs `tests/run.guide.spec.ts`. The browser opens the page of the workbench with the sample product, its scripts, and its views at `127.0.0.1:4186` (`scripts/e2e-server.ts --run`, with the folders `.e2e-run-model/`, `.e2e-run-product/`, `.e2e-run-scripts/`, and `.e2e-run-views/`; `.e2e-run-scripts/` holds the scripts of the sample product, `.e2e-run-views/` holds the view files of the sample product with no test file, and ESLint ignores each `.e2e-*` folder). The tests run, pause, step, and step back `play`.
+- `scripts` runs `tests/scripts.guide.spec.ts` on the same server `--run` (`127.0.0.1:4186`). The test runs `play`, writes a `Color.ts` that throws from the third tick into `.e2e-run-scripts/`, and checks the line of the fault, the badge, and the callout. Then it presses `Resume` (the fault comes again), restores the script, and presses `Stop` and `Run`. At last it disables the `Color` component, steps two times, enables it again, and checks that the script got no tick in between. The test writes each script in one step (a temporary file in `.e2e-run-write/`, then a rename), and waits for each reload with `data-scripts-version` before it presses `Stop` and `Run`. The test restores the original `Color.ts` in a `finally` block and after each test.
+- `reload` runs `tests/reload.guide.spec.ts` on the same server `--run`. It has the steps 2 and 3 of the test guide of the change `844-script-reload`: a changed `Count.ts` runs in the running construct with the count kept, and a `Step back` and a `Step` run the code of the version at the tick.
+- `reload-faults` runs `tests/reload-faults.guide.spec.ts` on the same server `--run`. It has the steps 4 and 5: a file with an error gives the line of a failed reload while the construct runs the earlier code, and a corrected `Color.ts` gives the line `The construct has the new code`, and `Resume` runs it. The two files have two projects so that each file ends in less than 150 seconds.
 - `order` runs `tests/order-enabled.guide.spec.ts` on the same server `--run` (`127.0.0.1:4186`). The tests write a `state.json` with a second `Color` component, and check the order of the pictures of the stage (`data-wishem-component`), a disabled component, a disabled entity, a hand edit of the flag of the entity, a stop and a start of `play`, and a rewind of the workbench before the change of a flag. Each test restores the original `state.json` and stops `play`.
 
 The `webServer` option of the config runs `scripts/e2e-server.ts` (and `scripts/e2e-server.ts --product`) on the computer of the test runner. The script copies the model folder of the base workbench to `.e2e-model/` (git-ignored). It overwrites files and deletes nothing. Then it calls `startWorkbench`, the function of the `start` script, with that folder, hub port 0, page port 4180, and the generator off. The tests then change no file in `src/views/`.
@@ -336,9 +399,9 @@ The browser tests compare the computed style of a forced specimen with the compu
 - `Badge` (`variant`, `children`): a pill on one line. `variant` is `neutral` (default), `maker`, `spirit`, `accent`, `success`, `warning`, `danger`, or `info`.
 - `Divider` (`variant`): `plain` (default) fills the width. `accent` is 56 by 2 pixels.
 - `FieldRow` (`field`, `value`, `options`, `onChange`, `onListChange`, `onClear`, `initial`): one field of a component, with a control for its type (text, number, check box, reference select, or reference list). It sends the value with `onChange`, or a change of a list with `onListChange`, and shows the phase: saved, saving, or not saved with a reason. `initial` sets the first phase, for the style guide and the tests.
-- `EntityList` (`items`, `selected`, `onSelect`): the list of entities. Each item shows a name, the badge `Disabled` when `enabled` is `false`, and a short ID. The selected item has a bar at the start edge.
-- `EntityInspector` (`entity`, `options`, `onChange`, `onClear`, `onSetEntityEnabled`, `onSetComponentEnabled`, `initialFlag`): `onSetEntityEnabled` gets the new flag, and `onSetComponentEnabled` gets the ID of the component and the new flag. With no function, the check boxes are disabled. `initialFlag` sets the first state of the check box of the entity, for the style guide. `onChange` gets the ID of the component, the field, and a `FieldChange` (`set-field`, `add-reference`, or `remove-reference`). It shows the full ID and the components of one entity, each with a `FieldRow` for each field. With no `entity`, it shows "Select an entity to change it."
-- `ProductPanel` (`model`, `selected`, `onSelect`, `onChange`, `onClear`): the list and the inspector of the entities of a model. It makes the names and the options from the model, and it sends a `ProductChange` with `onChange`: the operation `set-field` with a `SetFieldPayload`, or `add-reference` or `remove-reference` with a `ReferencePayload`, or `set-entity-enabled` or `set-component-enabled` with the payload of the flag. `onClear` sends a `ClearFieldPayload`. `ProductTool` sends `product/<operation>`.
+- `EntityList` (`items`, `selected`, `onSelect`): the list of entities. Each item shows a name, the badge `Disabled` when `enabled` is `false`, the badge `Script error` (variant `danger`) when `scriptError` is `true`, and a short ID. The selected item has a bar at the start edge.
+- `EntityInspector` (`entity`, `options`, `onChange`, `onClear`, `onSetEntityEnabled`, `onSetComponentEnabled`, `initialFlag`, `fault`): `fault` has the `component` of a script fault and the `text` of its callout. The group of that component shows the callout `Script error` between the check box `Enabled` and the rows. `onSetEntityEnabled` gets the new flag, and `onSetComponentEnabled` gets the ID of the component and the new flag. With no function, the check boxes are disabled. `initialFlag` sets the first state of the check box of the entity, for the style guide. `onChange` gets the ID of the component, the field, and a `FieldChange` (`set-field`, `add-reference`, or `remove-reference`). It shows the full ID and the components of one entity, each with a `FieldRow` for each field. With no `entity`, it shows "Select an entity to change it."
+- `ProductPanel` (`model`, `selected`, `onSelect`, `onChange`, `onClear`, `fault`): `fault` has the `entity` and the `component` of a script fault, and the `text` of the callout. The list and the inspector of the entities of a model. It makes the names and the options from the model, and it sends a `ProductChange` with `onChange`: the operation `set-field` with a `SetFieldPayload`, or `add-reference` or `remove-reference` with a `ReferencePayload`, or `set-entity-enabled` or `set-component-enabled` with the payload of the flag. `onClear` sends a `ClearFieldPayload`. `ProductTool` sends `product/<operation>`.
 
 ### Rules for the props of a component
 

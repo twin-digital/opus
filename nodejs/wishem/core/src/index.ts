@@ -22,14 +22,21 @@ export { acceptsMediaType, isBytesHash, isMediaTypePattern } from './media-types
 export { createStore, storeInputs } from './store.js'
 export type {
   AddAssetPayload,
+  AddComponentPayload,
+  AddComponentTypePayload,
   AddEntityPayload,
+  AddFieldPayload,
   ClearFieldPayload,
   ReferencePayload,
   NewAsset,
+  NewComponent,
   NewComponentOwner,
   NewEntity,
   RemoveAssetPayload,
+  RemoveComponentPayload,
+  RemoveComponentTypePayload,
   RemoveEntityPayload,
+  RemoveFieldPayload,
   ReplaceModelPayload,
   SetAssetEnabledPayload,
   SetComponentEnabledPayload,
@@ -38,3 +45,5 @@ export type {
   StoreInputs,
   StoreOptions,
 } from './store.js'
+export { fieldName, isPropName, mappedProps, newPropMap, propNames } from './prop-names.js'
+export type { MapProblem, NameProblem, PropMap, PropNames } from './prop-names.js'

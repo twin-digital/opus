@@ -63,6 +63,8 @@ To put the copy back to the first state, run the two commands again.
 
 ## 1. The `wishem` command
 
+The text of this section describes the milestone as it was built. It names `--product-code`. The product scripts replace the native behaviors since #843, and `wishem start` takes `--product-scripts <folder>`.
+
 The `wishem` command reads a model folder, runs one construct, and serves the link on a port.
 
 ### 1.1 Start the construct
@@ -549,6 +551,8 @@ Stop terminal 1 with Ctrl+C. Section 6 explains what the store change does to th
 
 ## 6. The write of `state.json` and the hold of that write
 
+> **Note:** This section describes the milestone as it was built. Since #874, the construct writes the definition files, and a label change is written to its definition file.
+
 When a client changes an entity, the construct writes `state.json`. The construct does not write `state.json` while the definitions of the store differ from the files in `definitions`. The construct never writes a definition file.
 
 Put the copy back, and start the construct in terminal 1 (step 1.1).
@@ -610,6 +614,8 @@ The third terminal prints one more `applied` line, with the title `Hello`. Stop 
 
 ### 6.2 A definition change through the link holds the write
 
+> **Note:** This section describes the milestone as it was built. Since #874, the construct writes the definition files, and a label change is written to its definition file.
+
 Do the three commands, one after the other:
 
 ```sh
@@ -638,6 +644,8 @@ Result: `"label": "AppBar"` (the first match).
 
 ### 6.3 Release the hold
 
+> **Note:** This section describes the milestone as it was built. Since #874, the construct writes the definition files, and a label change is written to its definition file.
+
 ```sh
 node nodejs/wishem/docs/milestones/a1-construct/link-client.mjs --once --label AppBar
 cat /tmp/a1-model/state.json
@@ -652,6 +660,8 @@ wishem: the definitions of the store are equal to the files in definitions again
 Result of the `cat` command: the file has `"Second"`. The construct wrote the held change.
 
 ### 6.4 Stop with a hold
+
+> **Note:** This section describes the milestone as it was built. Since #874, the construct writes the definition files, and a label change is written to its definition file.
 
 After 6.3, run the `--label Header` command of 6.2 again. Terminal 1 prints the line of the hold again. Then press Ctrl+C in terminal 1.
 

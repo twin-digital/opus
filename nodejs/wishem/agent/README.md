@@ -1,0 +1,166 @@
+# @thrashplay/wishem-agent
+
+The tool server of the Wishem agent, and the guide that the agent reads. The package is private. It runs in Node.js.
+
+## The tool server
+
+`startToolServer` starts an MCP server with the transport Streamable HTTP. The server serves the path `/mcp` and listens on `127.0.0.1` only. A port of the system is used by default. The option `port` selects a port.
+
+The server accepts a client of the MCP revision 2026-07-28 and a client of a 2025 revision. Each request is one POST. The server keeps no MCP session.
+
+A tool is a function in `src/tools/`. It takes a plain object and gives a plain object. `src/mcp.ts` registers each tool on an `McpServer` with its Zod schema. The list of the tool names is `TOOL_NAMES`.
+
+Each result has one text content with the JSON of the result, and the same value as `structuredContent`. The exception is `guide` with a topic: its text content is the Markdown of the topic. An error result has `isError: true`.
+
+## Who can connect
+
+The server applies three checks to each request, in this order:
+
+1. The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>`, where `<port>` is the port of the tool server. Else the answer is `403`.
+2. The request must have no `Origin` header. Else the answer is `403`.
+3. The `Authorization` header must be `Bearer <token>`, and the token must be the token of an open wish session. Else the answer is `401` with the header `WWW-Authenticate: Bearer`.
+
+A refused request reaches no tool. The server compares the SHA-256 digests of the tokens with `timingSafeEqual`.
+
+The token protects the tool server only. It does not protect the link of the workbench.
+
+## The wish session
+
+`openSession(wish)` opens a wish session. A wish ID has the form `wish-<UUID in lowercase>`. `newWishId` makes one, and `isWishId` checks one. `openSession` throws `WishSessionError` for a wish ID that is not correct, and for a wish ID that an open session has.
+
+A session has its own token of 256 random bits, in base64url text of 43 characters. Only the caller of `openSession` gets the token. The server prints no token, logs no token, and writes no token to a file.
+
+The session attaches one input port with the wish ID as its ID to the hub. Each change of the session goes through that port. Thus the source of each change in the record of the hub is the wish ID.
+
+`WishSession.close()` removes the token and closes the port. The server refuses the token of a closed session with `401`. `ToolServer.close()` closes each session, ends the open connections, stops to listen, and releases the port.
+
+## The guide folder
+
+The folder `guide/` holds one Markdown file for each topic. The name of a topic is the name of its file with no `.md`. It matches `^[a-z0-9]+(-[a-z0-9]+)*$`. A file with a different name is not a topic.
+
+The title of a topic is its first line that starts with `# `. The summary is the first paragraph after the title.
+
+The tool `guide` reads the folder at each call. With no `topic`, it gives the name, the title, and the summary of each topic in the order of the names. With a `topic`, it gives the text of that topic. A new file adds a topic with no restart. The option `guideFolder` selects a different folder.
+
+## The first topics
+
+The guide has six topics:
+
+| Topic                   | Content                                                       |
+| ----------------------- | ------------------------------------------------------------- |
+| `model-contract`        | The model, the assets, the IDs, and the field types.          |
+| `renderers`             | The React, PixiJS, and Godot renderers and their views.       |
+| `script-api`            | A script, its handlers, its context, the events, and a fault. |
+| `sidecars`              | The sidecars and the prop map.                                |
+| `view-api`              | A React view and its prop `wishem`.                           |
+| `workbench-and-product` | The two targets, and the tags "game" and "workbench".         |
+
+To add a topic, add a file `guide/<name>.md`. Start it with a line `# <Title>`, then an empty line and a summary paragraph. No code changes.
+
+## The code examples
+
+Each fenced block of a topic with the language `ts`, `tsx`, or `json` is checked. The test `src/guide-examples.test.ts` does these steps:
+
+- It gives each `ts` and `tsx` block to the TypeScript compiler API as one module, with the options of `tsconfig.json` of the package and `jsx: react-jsx`. The examples import `@thrashplay/wishem-scripts`, `@thrashplay/wishem-core`, and `@thrashplay/wishem-renderer-react`.
+- It parses each `json` block with `JSON.parse`.
+- It reports each failure as `<file>:<line>: error TS<code>: <message>`. The line is the line of the topic.
+
+Follow these rules when you write an example:
+
+- Make the block one whole module with an `import` or an `export`.
+- Declare the type of the props in the block.
+- Give each model literal the list `assets`.
+- For an example that the check cannot take (PixiJS, Godot, or a fragment), use the block language `text`.
+
+The test `tests/bad-example.md` is a topic with a type error. The test uses it to check that the check can fail.
+
+## The system prompt
+
+The file `prompt/system.md` is the system prompt of the agent. `SYSTEM_PROMPT_FILE` is its absolute path. `readSystemPrompt()` reads the file at each call, so an edit gives the new text. The test `src/system-prompt.test.ts` checks that the prompt names each tool of `TOOL_NAMES` in backticks, and no tool that the server does not have.
+
+## The read tools
+
+Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` gives the views folder and the scripts folder of each target. The target `product` with no product gives the error `The workbench has no product.`
+
+- `query` gives `componentTypes` and `entities` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The argument `componentType` limits the result to one component type. The result has no asset. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. A sidecar that does not parse is not in the result, and `warnings` names its file.
+- `readScript` gives `name`, `code` (`<name>.ts`), and `sidecar` (`<name>.script.json`) of a script.
+- `readView` gives `name`, `code` (`<name>.tsx`), and `sidecar` (`<name>.view.json`) of a view.
+
+A name matches `^[A-Za-z][A-Za-z0-9]*$`. A tool reads no file out of its folder, also through a symbolic link. The target `workbench` has no scripts folder, so `readScript` gives `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
+
+## The change tools
+
+Each change tool has the argument `target`: `workbench` or `product`. The tool checks the target first. The target `product` with no product gives the error `The workbench has no product.` and sends no input.
+
+Each call sends at most one input to the hub, through the port of the wish session. The source of the input is the wish ID. The tool makes each new ID (`ct_`, `fld_`, `e_`, `c_`). The caller never gives a new ID.
+
+| Tool                  | Arguments                                                          | Result                                             |
+| --------------------- | ------------------------------------------------------------------ | -------------------------------------------------- |
+| `addComponentType`    | `label`, `fields?`, `index?`                                       | `componentType`, `fields` (the IDs in their order) |
+| `removeComponentType` | `componentType`                                                    | `warnings?`                                        |
+| `addField`            | `componentType`, `label`, `type`, `accept?`, `requires?`, `index?` | `field`                                            |
+| `removeField`         | `componentType`, `field`                                           | `warnings?`                                        |
+| `addEntity`           | `components?`, `enabled?`, `index?`                                | `entity`, `components` (the IDs in their order)    |
+| `removeEntity`        | `entity`                                                           |                                                    |
+| `addComponent`        | `entity`, `type`, `fields?`, `enabled?`, `index?`                  | `component`                                        |
+| `removeComponent`     | `component`                                                        |                                                    |
+| `setField`            | `component`, `field`, `value`                                      |                                                    |
+| `clearField`          | `component`, `field`                                               |                                                    |
+| `setEnabled`          | `id` (`e_` or `c_`), `enabled`                                     |                                                    |
+
+A field is `{ label, type, accept?, requires? }`. `type` is one of the seven field types. `accept` is for `bytes` only, and `requires` is for `asset` only. A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values.
+
+`setEnabled` sends `set-entity-enabled` for an ID that starts with `e_`, and `set-component-enabled` for an ID that starts with `c_`. Another ID gives an error that names the argument `id`.
+
+Each result that the hub accepts is `{ "ok": true, "seq": <n>, ...the new IDs }`. After `removeComponentType` and `removeField`, `warnings` has one line for each script or view sidecar of the target that names the removed component type (`The script Color names the removed component type.`) or maps a prop to the removed field (`The view Count maps the prop count to the removed field.`). A removal changes no sidecar.
+
+A refused change is an error result. Its text is `The store refused the change.` and one line for each problem: `- <message> (at <path>)`. `structuredContent` is `{ "ok": false, "reason": "invalid", "problems": [...] }`. The store refuses a change that makes the model not correct, for example `removeComponentType` of a type that a component has, or `addField` of a `bytes` field with no `accept`. A refused change is not in the record.
+
+Other error results:
+
+- `The workbench is stopping, so the change was not made.` when the hub stops.
+- `The wish session is closed.` when the session closes before the input is sent.
+- The MCP error for arguments that the schema refuses. It names the argument. No input is sent.
+
+Each removal has `destructiveHint: true`.
+
+## Use in the workbench
+
+The `start` script of `@thrashplay/wishem-workbench-app` starts the tool server in the workbench process (`startToolServer({ hub, folders, port })`). It gives the hub of the workbench construct, and the folders of the views and of the product scripts:
+
+- `workbench`: the folder `--views`.
+- `product` (only with `--product`): the folders `--product-views` and `--product-scripts`.
+
+The script prints `wishem: tool server at <address>` before the address of the page, and exposes the server as `Workbench.tools`. The dev script `scripts/call-tools.ts` opens a wish session through `Workbench.tools` and sends the tool calls of a JSON file through the real transport. See the README of `workbench-app`.
+
+## Example
+
+The test `src/readme-example.test.ts` runs this example.
+
+```ts
+import { createStore } from '@thrashplay/wishem-core'
+import { createHub } from '@thrashplay/wishem-hub'
+import { newWishId, startToolServer } from '@thrashplay/wishem-agent'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+
+const hub = createHub({ subsystems: [createStore()] })
+hub.start()
+
+const server = await startToolServer({ hub, folders: {} })
+const session = server.openSession(newWishId())
+
+const client = new Client({ name: 'example', version: '1.0.0' })
+await client.connect(
+  new StreamableHTTPClientTransport(new URL(session.url), {
+    requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
+  }),
+)
+
+const topics = await client.callTool({ name: 'guide', arguments: {} })
+console.log(topics.structuredContent)
+
+await client.close()
+await session.close()
+await server.close()
+hub.stop()
+```
