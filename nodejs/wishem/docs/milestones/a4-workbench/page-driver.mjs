@@ -134,7 +134,8 @@ const readPanel = (page) =>
       return { panel: false }
     }
     const entities = [...nav.querySelectorAll('li button')].map((button) => {
-      const [name, shortId] = [...button.querySelectorAll('span')].map((span) => span.textContent ?? '')
+      const name = button.querySelector('[data-entity-name]')?.textContent ?? ''
+      const shortId = button.querySelector('[data-entity-id]')?.textContent ?? ''
       return { name, shortId, selected: button.getAttribute('aria-current') === 'true' }
     })
     const rows = []

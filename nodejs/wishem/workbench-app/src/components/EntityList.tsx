@@ -18,7 +18,7 @@ export interface EntityListProps {
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
 
-/** A list of buttons, one for each entity. The selected item has `aria-current`. */
+/** A list of buttons, one for each entity. The selected item has `aria-current`. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID. */
 export const EntityList = ({ items, selected, onSelect }: EntityListProps) => (
   <nav aria-label='Entities' tabIndex={-1} className='min-w-0 focus:outline-none'>
     {items.length === 0 ?
@@ -44,12 +44,17 @@ export const EntityList = ({ items, selected, onSelect }: EntityListProps) => (
                   className={`grid w-full gap-0.5 border-s-2 px-4 py-2 text-start hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${current ? 'border-accent' : 'border-transparent'}`}
                 >
                   <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-                    <span className={`text-ui break-words ${current ? 'text-accent-text' : 'text-fg'}`}>
+                    <span
+                      data-entity-name
+                      className={`text-ui break-words ${current ? 'text-accent-text' : 'text-fg'}`}
+                    >
                       {item.name}
                     </span>
                     {!item.enabled && <Badge>Disabled</Badge>}
                   </span>
-                  <span className={label}>{item.shortId}</span>
+                  <span data-entity-id className={label}>
+                    {item.shortId}
+                  </span>
                 </button>
               </li>
             )
