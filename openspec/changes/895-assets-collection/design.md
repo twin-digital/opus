@@ -107,13 +107,11 @@ A `bytes` field must have `accept` and cannot have `requires`. An `asset` field 
 
 `core/src/model.ts` has `ComponentOwner` (`{ id, enabled, components }`), and the names `Entity` and `Asset` for it. The glossary has no term for it (**Agreed**). The validation reads the two lists with one function for an owner. The paths of a problem of an asset start with `assets` and its index, and the text names `Asset <ID>`. The store finds a component by its ID in the entities and then in the assets, so `set-field`, `clear-field`, `add-reference`, `remove-reference`, and `set-component-enabled` need no new payload. Each new part keeps each owner that the input did not change as the same object, also the list of the other collection.
 
-### D8. Three new inputs, and add-component with an asset
+### D8. Three new inputs
 
 - `add-asset` (`{ asset, index? }`), `remove-asset` (`{ asset }`), and `set-asset-enabled` (`{ asset, enabled }`) have the rules and the problem texts of `add-entity`, `remove-entity`, and `set-entity-enabled`. Rejected: one input `add-owner` with a kind. The record and the terminal are clearer with one input type for each thing, and the entity inputs stay as they are.
 - The store refuses `remove-asset` when a field names the asset (the **Proposed** item of #894, settled). The rule comes from the validation, as for `remove-entity`: the model after the removal has a value that names no asset, and the problem names the entity or the asset of the use, the field, and the ID.
-- `add-component` and `remove-component` come from #874 (its delta of `wishem/core/store`). This change lets `add-component` hold `asset` in place of `entity`, and `remove-component` finds the component in the two lists.
-- `remove-field` and `remove-component-type` also come from #874. `remove-field` also removes the value of the field from each component of that type of an asset, in the same step. Else the validation refuses each `remove-field` of a field that an asset holds, for example the `bytes` field of `Image`. `remove-component-type` gives one problem for each component of that type of an asset too, in the form of the problem for a component of an entity.
-- These four parts need the full change #874 on `main`. Task 9 has them. See "The task that needs #874".
+- `add-component`, `remove-component`, `remove-field`, and `remove-component-type` come from #874. They do not handle an asset in this change. The issue #906 (blocked by #874) holds that work. See "The task that needs #874".
 
 ### D9. An asset is not live: no code change in the consumers of entities
 
@@ -243,10 +241,6 @@ export interface StoreInputs {
   removeAsset(asset: Id): Input
   setAssetEnabled(payload: SetAssetEnabledPayload): Input
 }
-
-// Task 9, with #874 on main: AddComponentPayload gets the form of an entity or of an asset.
-export type AddComponentPayload =
-  { entity: Id; component: NewComponent; index?: number } | { asset: Id; component: NewComponent; index?: number }
 ```
 
 The input types: `<store>/add-asset`, `<store>/remove-asset`, `<store>/set-asset-enabled`.
@@ -537,40 +531,31 @@ The changesets, one for each distinct change:
 14. `renderer-react`, `workbench-app` patch: the models that the package makes hold `assets`.
 15. `command`, `product-build` patch: the commands read and write the assets of a model folder.
 
-Task 9 adds these changesets. When Task 9 moves to the follow-up issue, they move with it (see "The task that needs #874"):
-
-16. `core` minor: `add-component` takes an asset in place of an entity, and `remove-component` removes a component of an asset.
-17. `core` minor: `remove-field` also removes the values of the field from the components of the assets.
-18. `core` minor: `remove-component-type` also refuses the removal of a component type that a component of an asset has.
+The changesets 16, 17, and 18 moved to #906 with Task 9. The numbers 1 to 15 stay as they are.
 
 ## Changes of the same files
 
 Four planned changes are not on `main`. Each one changes files or requirements of this change. The change that merges second merges `main` first and reconciles its plan with "What to reconcile". Each one makes models in new tests, which need `assets: []` after this change (D1).
 
-| Change | Shared files                                                                                                                                                                                                                                           | Shared requirements                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #843   | `core/src/index.ts`, `core/README.md`; `update/src/update.ts` and its tests; `scripts/src/script-types.ts` and `scripts/src/lookups.ts` (new in #843); `docs/glossary.md`, `docs/concepts.md`; the fixtures of `construct-manager` and `workbench-app` | `wishem/update/update-subsystem`: #843 Task 11 removes the native behaviors, so the ADDED requirement "A native behavior does not run for a component of an asset" becomes "No handler gets an event for a component of an asset". `wishem/core/model`: the scenario "A behavior for the type of a component of an asset" of "An asset is not live" uses a native behavior, and becomes "A handler for the type of a component of an asset"                                                                                                                                                                                                                                            |
-| #844   | `update/src/update.ts`, `update/src/events.ts`; the fixtures of `construct-manager`                                                                                                                                                                    | `wishem/update/update-subsystem` (other requirements)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| #845   | `host-nodejs/src/model-folder-storage.ts` (the option `onIdle`); `renderer-react/src/Renderer.test.tsx`; `update/src/update.ts`                                                                                                                        | `wishem/host-nodejs/model-folder` (ADDED "The storage subsystem can tell a test that it is idle"); `wishem/renderer-html/renderer` (other ADDED requirements); `wishem/update/update-subsystem`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| #874   | `core/src/store.ts`, `store.test.ts`, `store.hub.test.ts`, `index.ts`, `README.md`; `host-nodejs/src/model-folder-storage.ts` and its tests; `agent` (new): the tools `query`, `addField`, `addComponent`, and the guide topic `model-contract`        | `wishem/core/store`: "An input adds a component to an entity", "An input removes a component", "An input removes a field from a component type", and "An input removes a component type" of #874, which "An input adds a component to an asset", "An input removes a component of an asset", "An input removes a field also from the components of the assets", and "An input removes no component type that a component of an asset has" extend (Task 9); `wishem/host-nodejs/model-folder`: #874 modifies "A change of the entities is written to state.json" and `sameDefinitions`, and the ADDED "A change of the assets is written to state.json" of this change uses those rules |
+| Change | Shared files                                                                                                                                                                                                                                           | Shared requirements                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #843   | `core/src/index.ts`, `core/README.md`; `update/src/update.ts` and its tests; `scripts/src/script-types.ts` and `scripts/src/lookups.ts` (new in #843); `docs/glossary.md`, `docs/concepts.md`; the fixtures of `construct-manager` and `workbench-app` | `wishem/update/update-subsystem`: #843 Task 11 removes the native behaviors, so the ADDED requirement "A native behavior does not run for a component of an asset" becomes "No handler gets an event for a component of an asset". `wishem/core/model`: the scenario "A behavior for the type of a component of an asset" of "An asset is not live" uses a native behavior, and becomes "A handler for the type of a component of an asset"                                                 |
+| #844   | `update/src/update.ts`, `update/src/events.ts`; the fixtures of `construct-manager`                                                                                                                                                                    | `wishem/update/update-subsystem` (other requirements)                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| #845   | `host-nodejs/src/model-folder-storage.ts` (the option `onIdle`); `renderer-react/src/Renderer.test.tsx`; `update/src/update.ts`                                                                                                                        | `wishem/host-nodejs/model-folder` (ADDED "The storage subsystem can tell a test that it is idle"); `wishem/renderer-html/renderer` (other ADDED requirements); `wishem/update/update-subsystem`                                                                                                                                                                                                                                                                                             |
+| #874   | `core/src/store.ts`, `store.test.ts`, `store.hub.test.ts`, `index.ts`, `README.md`; `host-nodejs/src/model-folder-storage.ts` and its tests; `agent` (new): the tools `query`, `addField`, `addComponent`, and the guide topic `model-contract`        | `wishem/core/store`: this change does not touch "An input adds a component to an entity", "An input removes a component", "An input removes a field from a component type", and "An input removes a component type" of #874 (the work for an asset is in #906); `wishem/host-nodejs/model-folder`: #874 modifies "A change of the entities is written to state.json" and `sameDefinitions`, and the ADDED "A change of the assets is written to state.json" of this change uses those rules |
 
 ## The task that needs #874
 
-Task 9 is the last task. It needs the full change #874 on `main`, not only its Task 1: #874 merges as one pull request, and its Tasks 4 to 6 need #843. Thus "#874 on `main`" means that #843 and then #874 are on `main`. Tasks 1 to 8 do not need #874.
+Task 9 moved to the issue #906 (milestone `[WSH] Assets`, blocked by #874). Task 9 needs the full change #874 on `main`, not only its Task 1: #874 merges as one pull request, and its Tasks 4 to 6 need #843. #874 is not on `main`. Thus this change merges with Tasks 1 to 8, and the delta specs of this change hold only what this change builds.
 
-Task 9 builds these four requirements of the delta `wishem/core/store`:
+#906 holds these four requirements, which this change does not hold:
 
 - "An input adds a component to an asset"
 - "An input removes a component of an asset"
 - "An input removes a field also from the components of the assets"
 - "An input removes no component type that a component of an asset has"
 
-It also adds the changesets 16, 17, and 18 of "Package Impact", the payload `AddComponentPayload` with `asset` of "Interfaces", and the text of `add-component` with `asset` in the README of `core`.
-
-The rule when the apply reaches Task 9:
-
-- When #874 is on `main`, the lead agent merges `main` into the branch, and Task 9 runs in this change.
-- When #874 is not on `main`, the lead agent does not wait. The lead agent makes a follow-up issue in the milestone `[WSH] Assets`, blocked by #874, with the type `Feature`, the label `app:wishem`, and the text of Task 9. The lead agent moves the four requirements above from the delta `wishem/core/store` of this change to the follow-up issue, and removes the changesets 16 to 18, the payload `AddComponentPayload` with `asset`, and the text of Task 9 from the README of `core` from the plan. Then the delta specs of this change hold only what this change builds. This change then merges with Tasks 1 to 8.
+#906 also holds the changesets 16, 17, and 18 (`core` minor, one for each of `add-component` and `remove-component`, `remove-field`, and `remove-component-type`), the payload `AddComponentPayload` with `asset`, and the text of these inputs for an asset in the README of `core`.
 
 ## What to reconcile
 
@@ -622,7 +607,7 @@ When this change merges first, #845 needs these edits:
 
 When #874 merges first, this change needs these edits:
 
-- Task 9 runs in this change (see "The task that needs #874").
+- Task 9 stays in #906 (see "The task that needs #874"). #906 starts when #874 is on `main`.
 - `host-nodejs/src/model-folder-storage.ts`: the storage subsystem of #874 writes the definition files. The write of `state.json` holds the entities and then the assets (D10). The comparison of #874 for the definitions and the comparison of this change for the entities and the assets (Task 5) join in one rule. The hold of the scenario "A change of a definition and an asset" uses a read-only `definitions` folder, so it is true with #874.
 - `agent/src/tools/schemas.ts`: the schema of a field of `addField` gets the types `bytes` and `asset`, the key `accept` (a list of strings) for `bytes`, and the key `requires` (a component type ID) for `asset`. Add a failing test of `addField` with a `bytes` field and `accept: ["image/*"]` first, and add an `agent` minor changeset.
 - `agent/guide/model-contract.md`: the topic gives seven field types, `accept`, `requires`, and the collection `assets`. Its code examples pass the check of the examples of #874. Add the `agent` changeset of the topic.
@@ -634,21 +619,21 @@ When this change merges first, #874 needs these edits:
 - Each model literal in a new test of #874 gets `assets: []`.
 - `model-folder-storage.ts`: #874 writes `state.json` with the entities and then the assets (D10), and `sameDefinitions` compares only `definitions`.
 - The schema of `addField` and the topic `model-contract` of the first list, in the tasks of #874 that write them.
-- The four requirements of Task 9 are in the follow-up issue (see "The task that needs #874"). #874 does not build them.
+- The four requirements of Task 9 are in #906 (see "The task that needs #874"). #874 does not build them.
 
 ## Issues of the same files
 
 No open issue of the type `Bug` has the label `app:wishem` (checked on 2026-11-29). These open issues touch the same files or behavior:
 
-| Issue | What this change does                                                                                                                                       |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #713  | Not done. The panel controls that add and remove a component stay in #713. `add-component` with an asset (Task 9 or its follow-up issue) is ready for them. |
-| #557  | Not done. The paths of the problems of an asset follow the form of the paths of an entity (D7); the rule of #557 stays open.                                |
-| #886  | Not done. Its items are in the files of Task 1 and Task 3 (`validate-model.ts`, `store.ts`); an implementer does not fix them.                              |
-| #608  | Not done. An `asset` field gives the ID of the asset (D13), in the way that #608 proposes for a reference.                                                  |
-| #711  | Not done. The provenance of a change of an asset follows the provenance of an entity when #711 is done.                                                     |
-| #840  | Not done. A control of the order of the assets belongs to #900 or later.                                                                                    |
-| #902  | Not done. The removal of old bytes depends on #896.                                                                                                         |
+| Issue | What this change does                                                                                                              |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| #713  | Not done. The panel controls that add and remove a component stay in #713. `add-component` with an asset (#906) is ready for them. |
+| #557  | Not done. The paths of the problems of an asset follow the form of the paths of an entity (D7); the rule of #557 stays open.       |
+| #886  | Not done. Its items are in the files of Task 1 and Task 3 (`validate-model.ts`, `store.ts`); an implementer does not fix them.     |
+| #608  | Not done. An `asset` field gives the ID of the asset (D13), in the way that #608 proposes for a reference.                         |
+| #711  | Not done. The provenance of a change of an asset follows the provenance of an entity when #711 is done.                            |
+| #840  | Not done. A control of the order of the assets belongs to #900 or later.                                                           |
+| #902  | Not done. The removal of old bytes depends on #896.                                                                                |
 
 ## The test guide
 
@@ -699,7 +684,7 @@ The automated tests of the guide:
 - [A store input of `main` loses the assets: it makes each new part with two keys] → Task 1 keeps `assets` in each new part, with a test for each input of `main` on a model with an asset.
 - [The validation does not check the media type of a hash] → The model has no byte index. #896 checks it with `acceptsMediaType` before the input (D4).
 - [A disabled `Image` component keeps a use correct and draws nothing] → This is the purpose of D2. The assets section of #900 can show it.
-- [`add-component`, `remove-component`, `remove-field`, and `remove-component-type` with an asset wait for #874, and #874 waits for #843] → Task 9 is the last task, and Tasks 1 to 8 do not need #874. When #874 is not on `main` at Task 9, Task 9 moves to a follow-up issue, and this change merges without it ("The task that needs #874").
+- [`add-component`, `remove-component`, `remove-field`, and `remove-component-type` with an asset wait for #874, and #874 waits for #843] → Task 9 moved to #906, which #874 blocks. This change merges with Tasks 1 to 8 ("The task that needs #874").
 
 ## Migration Plan
 
@@ -731,4 +716,4 @@ None for the owner. No decision of this change changes an **Agreed** item. Quest
 - The finisher adds a comment to #898 and #899: `assetComponent` is the rule of a use (D2); a view gets the ID of the asset now (D13).
 - The finisher adds a comment to #900: the product panel edits an `asset` field as text until the select (D14).
 - The finisher adds a comment to #901 and #874: the tools of #874 need the two field types, `accept`, `requires`, and the assets (see "What to reconcile").
-- When Task 9 moves, the follow-up issue of "The task that needs #874" holds it.
+- #906 holds Task 9 (see "The task that needs #874").
