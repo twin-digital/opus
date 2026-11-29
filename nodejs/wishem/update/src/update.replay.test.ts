@@ -16,6 +16,7 @@ const COLORS = ['#1d4ed8', '#b91c1c', '#15803d', '#a16207']
 const componentId = (n: number) => `c_${n.toString(16).padStart(8, '0')}-1111-4111-8111-111111111111`
 
 const model = (component: string): Model => ({
+  assets: [],
   definitions: [
     {
       id: TYPE,

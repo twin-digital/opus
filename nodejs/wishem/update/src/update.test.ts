@@ -746,15 +746,16 @@ describe('createUpdate: an asset', () => {
 
   const run = async (start: Model) => {
     const store = createStore({ model: start })
-    const hub = createHub({ subsystems: [createTime(), createUpdate({ store, behaviors: [addOne] })] })
+    const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store, scripts: [addOneScript] })] })
     const input = hub.attach({ id: 'input', kind: 'input' })
     hub.start()
+    await input.submit({ type: 'update/start' })
     const before = hub.read().store as Model
     const result = await input.submit(timeInputs.advance(50))
     return { before, after: hub.read().store as Model, result }
   }
 
-  it('runs the behavior for the entity and not for the asset', async () => {
+  it('runs the handler for the entity and not for the asset', async () => {
     const { after } = await run(withAsset([model().entities[0]]))
     expect(fieldsOf(after.entities[0], COUNTER)?.[COUNT]).toBe(1)
     expect(fieldsOf(after.assets[0], COUNTER)?.[COUNT]).toBe(5)

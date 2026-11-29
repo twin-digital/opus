@@ -147,6 +147,7 @@ const [loaded] = checkScripts([
 ])
 
 const model = {
+  assets: [],
   definitions: [{ id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' as const }] }],
   entities: [
     {

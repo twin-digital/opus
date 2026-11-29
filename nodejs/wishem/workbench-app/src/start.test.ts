@@ -1066,10 +1066,9 @@ describe('the start script of the workbench', () => {
       'checks the product scripts in a process that is not the script, and that process ended',
       { timeout: 30000 },
       async () => {
-        const idFile = join(folder, 'pids.txt')
         const path = scriptsFolder('pid-scripts', {
           'Thing.script.json': SIDECAR,
-          'Thing.ts': `import { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(idFile)}, process.pid + '\\n')\nconsole.log('pid ' + process.pid)\nexport default {}\n`,
+          'Thing.ts': `console.log('pid ' + process.pid)\nexport default {}\n`,
         })
         const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-scripts', path])
         await until(
@@ -1077,14 +1076,12 @@ describe('the start script of the workbench', () => {
           () => run.output(),
         )
 
-        const ids = readFileSync(idFile, 'utf8').trim().split('\n').map(Number)
-        expect(ids).toHaveLength(1)
-        expect(ids[0]).not.toBe(run.child.pid)
-        expect(() => process.kill(ids[0] ?? 0, 0)).toThrow()
         const lines = run.output().split('\n')
-        expect(lines.filter((line) => line.startsWith('wishem: check: '))).toEqual([
-          `wishem: check: pid ${String(ids[0])}`,
-        ])
+        const checks = lines.filter((line) => line.startsWith('wishem: check: pid '))
+        expect(checks).toHaveLength(1)
+        const id = Number(checks[0]?.slice('wishem: check: pid '.length))
+        expect(id).not.toBe(run.child.pid)
+        expect(() => process.kill(id, 0)).toThrow()
         expect(lines.findIndex((line) => line.startsWith('wishem: check: '))).toBeLessThan(
           lines.findIndex((line) => line.startsWith('wishem: workbench at')),
         )

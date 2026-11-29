@@ -15,6 +15,7 @@ it('runs the example of the README', () => {
   ])
 
   const model = {
+    assets: [],
     definitions: [{ id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' as const }] }],
     entities: [
       {

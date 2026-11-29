@@ -29,6 +29,7 @@ const thing = (id: string, flags: { enabled?: boolean } = {}) => ({
 })
 
 const model = (flags: { c2?: boolean } = {}): Model => ({
+  assets: [],
   definitions: [
     {
       id: THING,
@@ -461,6 +462,7 @@ describe('a component that gets a different type', () => {
   const retypedModel = (): Model => {
     const start = model()
     return {
+      assets: [],
       definitions: [...start.definitions, { ...start.definitions[0], id: OTHER, label: 'Other' }],
       entities: [{ id: E1, enabled: true, components: [{ ...thing(C1), type: OTHER }, thing(C2)] }],
     }

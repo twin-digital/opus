@@ -101,6 +101,24 @@ describe('generateScriptTypes', () => {
     ])
   })
 
+  it('gives a bytes field and an asset field as a string', async () => {
+    const IMAGE_FIELD = 'fld_6f7a8b9c-0d1e-4f2a-8b3c-5d6e7f8091a2'
+    const SHEET_FIELD = 'fld_7a8b9c0d-1e2f-4a3b-8c4d-6e7f8091a2b3'
+    sidecar('Task', COUNTER, { image: IMAGE_FIELD, sheet: SHEET_FIELD })
+    await run([
+      {
+        id: COUNTER,
+        label: 'Task',
+        fields: [
+          { id: IMAGE_FIELD, label: 'image', type: 'bytes' },
+          { id: SHEET_FIELD, label: 'sheet', type: 'asset' },
+        ],
+      },
+    ])
+    const members = [...text('Task.script.gen.ts').matchAll(/^ {2}readonly (.*)$/gm)].map((match) => match[1])
+    expect(members).toEqual(['image: string | undefined', 'sheet: string | undefined'])
+  })
+
   it('writes the command of the caller in the header', async () => {
     sidecar('Color', COLOR, { color: COLOR_FIELD })
     await generateScriptTypes({ definitions: [color()], scripts: folder, command: 'run it' })

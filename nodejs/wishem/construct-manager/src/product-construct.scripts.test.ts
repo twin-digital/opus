@@ -93,7 +93,7 @@ describe('a product construct with scripts', () => {
   it('holds the parts time, update, and store, in this order', async () => {
     const { construct } = await start({ scripts: [script({})] })
     expect(Object.keys(construct.hub.read())).toEqual(['time', 'update', 'store'])
-    expect(construct.hub.read().store).toEqual(model)
+    expect(construct.hub.read().store).toEqual({ ...model, assets: [] })
   })
 
   it('records store/set-field before update/start for an input that the test sends during the hold', async () => {

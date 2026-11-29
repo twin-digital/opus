@@ -21,6 +21,7 @@ interface Layout {
 }
 
 const model = (layout: Layout[]): Model => ({
+  assets: [],
   definitions: [],
   entities: layout.map(({ entity, components }) => ({
     id: entity,
@@ -108,6 +109,25 @@ describe('eventsOf', () => {
   it('gives time/advance to each started live component, in the model order', () => {
     const result = eventsOf(input({ model: plain, started: [A, B, C], live: new Set([A, B, C]), tick: true }))
     expect(names(result)).toEqual([`time/advance:${A}`, `time/advance:${B}`, `time/advance:${C}`])
+  })
+
+  it('gives no event for a component of an asset', () => {
+    const withAsset: Model = {
+      ...plain,
+      assets: [
+        {
+          id: 'a_11111111-1111-4111-8111-111111111111',
+          enabled: true,
+          components: plain.entities[0]?.components ?? [],
+        },
+      ],
+    }
+    const first = eventsOf(input({ model: withAsset }))
+    const tick = eventsOf(input({ model: withAsset, started: [A, B, C], live: new Set([A, B, C]), tick: true }))
+
+    expect(names(first)).toEqual([`start:${A}`, `start:${B}`, `start:${C}`])
+    expect(names(tick)).toEqual([`time/advance:${A}`, `time/advance:${B}`, `time/advance:${C}`])
+    expect(liveComponents(withAsset)).toEqual(new Set([A, B, C]))
   })
 
   it('gives changed with the names of the changed props', () => {

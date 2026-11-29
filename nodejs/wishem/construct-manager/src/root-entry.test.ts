@@ -58,5 +58,6 @@ it('exports these names from the node entry', () => {
     'inProcessLauncher',
     'scriptProcessOptions',
     'startProductConstruct',
+    'startReaper',
   ])
 })

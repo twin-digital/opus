@@ -13,6 +13,7 @@ const E3 = 'e_00000000-0000-4000-8000-000000000003'
 const C_COUNT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 
 const model: Model = {
+  assets: [],
   definitions: [
     { id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' }] },
     { id: COLOR, label: 'Color', fields: [{ id: SHADE, label: 'shade', type: 'string' }] },
@@ -119,6 +120,7 @@ describe('createLookups', () => {
   it('freezes a copy of a reference list', () => {
     const list = ['e_x', 'e_y']
     const refs: Model = {
+      assets: [],
       definitions: [{ id: COLOR, label: 'Color', fields: [{ id: SHADE, label: 'shade', type: 'reference-list' }] }],
       entities: [
         { id: E1, enabled: true, components: [{ id: 'c_r', type: COLOR, enabled: true, fields: { [SHADE]: list } }] },

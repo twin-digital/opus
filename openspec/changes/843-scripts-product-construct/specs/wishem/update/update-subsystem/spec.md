@@ -69,6 +69,11 @@ The state after the handlers SHALL depend only on the first state and the inputs
 
 ## REMOVED Requirements
 
+### Requirement: A native behavior does not run for a component of an asset
+
+**Reason**: A script replaces the native behavior. See "No handler gets an event for a component of an asset".
+**Migration**: See "No handler gets an event for a component of an asset".
+
 ### Requirement: A native behavior acts on one component type
 
 **Reason**: A script replaces the native behavior. A handler gets the props of one component and a context, and returns the props that it changes.
@@ -381,3 +386,17 @@ In the input that clears a fault, the update subsystem SHALL send the events of 
 
 - **WHEN** a fault came at the third tick of a running construct, and `hub/rewind` returns to the sequence number of that tick, at which the part `update` holds the fault and the part `time` has `running` `true`
 - **THEN** the port sends `time/set-running` with `running` `false`, and the listeners of `onFault` get no call
+
+### Requirement: No handler gets an event for a component of an asset
+
+The update subsystem SHALL give an event only for the components of the entities. It SHALL NOT give an event to a handler for a component of an asset, also when the asset and the component have `enabled: true`.
+
+#### Scenario: An asset with a component of the type of a script
+
+- **WHEN** the handler of `time/advance` of the script `Counter` adds 1 to `count`, the sample entity has a `Counter` component with the count `0`, an asset has a `Counter` component with the count `5`, and the hub applies one tick
+- **THEN** the count of the entity is `1`, and the count of the asset stays `5`
+
+#### Scenario: Only an asset
+
+- **WHEN** the handler of `time/advance` of the script `Counter` adds 1 to `count`, no entity has a `Counter` component, an asset has one, and the hub applies one tick
+- **THEN** the part of the store is the same object as before

@@ -13,6 +13,7 @@ const E1 = 'e_11111111-1111-4111-8111-111111111111'
 const C1 = 'c_11111111-1111-4111-8111-111111111111'
 
 const model: Model = {
+  assets: [],
   definitions: [{ id: THING, label: 'Thing', fields: [{ id: COUNT, label: 'count', type: 'number' }] }],
   entities: [
     {
