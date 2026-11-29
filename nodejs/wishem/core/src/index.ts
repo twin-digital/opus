@@ -5,6 +5,7 @@ export type {
   ComponentTypeDefinition,
   Entity,
   FieldDefinition,
+  FieldRequirement,
   FieldType,
   FieldValue,
   Id,
@@ -16,6 +17,7 @@ export type {
 export { FIELD_TYPES } from './model.js'
 export { ModelError } from './errors.js'
 export { validateModel } from './validate-model.js'
+export { isFieldRequirementList } from './references.js'
 export { isEqual } from './equality.js'
 export { assetComponent, enabledComponents } from './enabled.js'
 export { acceptsMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'

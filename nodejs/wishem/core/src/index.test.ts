@@ -21,8 +21,21 @@ describe('the package exports', () => {
     expect(api.acceptsMediaType).toBeTypeOf('function')
   })
 
-  it('gives FIELD_TYPES with the seven field types', () => {
-    expect(api.FIELD_TYPES).toEqual(['string', 'number', 'boolean', 'reference', 'reference-list', 'bytes', 'asset'])
+  it('gives FIELD_TYPES with the eight field types', () => {
+    expect(api.FIELD_TYPES).toEqual([
+      'string',
+      'number',
+      'boolean',
+      'reference',
+      'reference-list',
+      'bytes',
+      'asset',
+      'component',
+    ])
+  })
+
+  it('gives isFieldRequirementList', () => {
+    expect(api.isFieldRequirementList).toBeTypeOf('function')
   })
 
   it('does not give createCore', () => {
