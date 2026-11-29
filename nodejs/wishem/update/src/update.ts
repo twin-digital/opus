@@ -14,15 +14,23 @@ import {
 } from '@thrashplay/wishem-scripts'
 import { changedProps, eventsOf, liveComponents, retypedComponents, type ComponentEvent } from './events.js'
 import { createScriptLibrary, type ScriptLibrary } from './library.js'
+import {
+  SET_RUNNING,
+  TICK,
+  UPDATE_ID,
+  UPDATE_RELOAD,
+  UPDATE_RELOAD_FAILED,
+  UPDATE_RESUME,
+  UPDATE_SEND,
+  UPDATE_START,
+  updateInputTypes,
+} from './names.js'
+import { sendEvent } from './send.js'
+import { createWritesStore, writeInput as makeWriteInput } from './write-store.js'
 import type { MissedEvents, ScriptFault, StoreWrite, UpdatePart } from './part.js'
 
-export const UPDATE_ID = 'update'
-export const UPDATE_START = 'update/start'
-export const UPDATE_RELOAD = 'update/reload'
-export const UPDATE_RELOAD_FAILED = 'update/reload-failed'
-
-const TICK = 'time/advance'
-const SET_RUNNING = 'time/set-running'
+export { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_SEND, UPDATE_START } from './names.js'
+export { createWritesStore } from './write-store.js'
 
 export interface UpdateOptions {
   store: ModelSubsystem<Model>
@@ -88,10 +96,10 @@ const eventOf = (event: ComponentEvent, tick: Tick | undefined): ScriptEvent => 
 }
 
 /**
- * The update subsystem (ID `update`) and the wrapped store (the ID and the first part of `store`), in this order.
- * Put them after `time`.
+ * The update subsystem alone (ID `update`). `createUpdate(options)` is
+ * `[createUpdateSubsystem(options), createWritesStore(options.store)]`.
  */
-export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<UpdatePart>, ModelSubsystem<Model>] => {
+export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<UpdatePart> => {
   const { store } = options
   if (options.library !== undefined && options.scripts !== undefined) {
     throw new TypeError('createUpdate takes the option scripts or the option library, not both.')
@@ -107,14 +115,10 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     }
     return view
   }
-  const inputs = storeInputs(store.id)
-  const types = [...store.inputs, TICK, SET_RUNNING, UPDATE_START, UPDATE_RELOAD, UPDATE_RELOAD_FAILED]
+  const types = updateInputTypes(store.inputs)
   const storeTypes = new Set(store.inputs)
 
-  const writeInput = (input: RecordedInput, write: StoreWrite): RecordedInput => {
-    const made = write.type === 'set-field' ? inputs.setField(write.payload) : inputs.clearField(write.payload)
-    return { ...input, type: made.type, payload: made.payload }
-  }
+  const writeInput = (input: RecordedInput, write: StoreWrite): RecordedInput => makeWriteInput(store, input, write)
 
   /** Runs the handlers of the events of one input. Gives the model and the writes, or the first fault. */
   const runHandlers = (
@@ -274,6 +278,23 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     return { ...part, started, fault: null, missed: null, writes: handled.writes }
   }
 
+  /** `update/send`: runs the handler of a custom name for one component. */
+  const send = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
+    const model = context.read()[store.id] as Model
+    const event = sendEvent(input.payload, model, part.begun, view.scripts)
+    const handled = runHandlers([event], model, input, context, undefined, view)
+    if (handled.fault) {
+      const live = liveComponents(model)
+      return {
+        ...part,
+        fault: { ...handled.fault, seq: input.seq },
+        missed: { live: part.started.filter((id) => live.has(id)), changed: {}, reloaded: [], corrected: [] },
+        writes: [],
+      }
+    }
+    return part.writes.length === 0 && handled.writes.length === 0 ? part : { ...part, writes: handled.writes }
+  }
+
   /** Checks the payload of `update/reload`. Gives the new set and the names of the changed scripts. */
   const resolveReload = (part: UpdatePart, current: ScriptSet, input: RecordedInput) => {
     const payload = input.payload
@@ -373,8 +394,9 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
       const view = viewOf(part.version, current)
       const { propMapOf } = view
       const held = part.fault
-      if (input.type === SET_RUNNING) {
-        if (held !== null && isRecord(input.payload) && input.payload.running === true) {
+      if (input.type === SET_RUNNING || input.type === UPDATE_RESUME) {
+        const resumes = input.type === UPDATE_RESUME || (isRecord(input.payload) && input.payload.running === true)
+        if (held !== null && resumes) {
           return clear(part, input, context, view)
         }
         return part.writes.length === 0 ? part : { ...part, writes: [] }
@@ -393,6 +415,9 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
       }
       if (input.type === UPDATE_RELOAD_FAILED) {
         return reloadFailed(part, input)
+      }
+      if (input.type === UPDATE_SEND) {
+        return send(part, input, context, view)
       }
       const tick = input.type === TICK ? readTick(input, context) : undefined
       const before = context.read()[store.id] as Model
@@ -441,20 +466,14 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     },
   }
 
-  const wrapped: ModelSubsystem<Model> = {
-    id: store.id,
-    inputs: types,
-    initial: store.initial,
-    apply: (part, input, context) => {
-      let next = storeTypes.has(input.type) ? store.apply(part, input, context) : part
-      const state = context.read()[UPDATE_ID]
-      const writes = isRecord(state) ? (state.writes as readonly StoreWrite[] | undefined) : undefined
-      for (const write of writes ?? []) {
-        next = store.apply(next, writeInput(input, write), context)
-      }
-      return next
-    },
-  }
-
-  return [update, wrapped]
+  return update
 }
+
+/**
+ * The update subsystem (ID `update`) and the wrapped store (the ID and the first part of `store`), in this order.
+ * Put them after `time`.
+ */
+export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<UpdatePart>, ModelSubsystem<Model>] => [
+  createUpdateSubsystem(options),
+  createWritesStore(options.store),
+]

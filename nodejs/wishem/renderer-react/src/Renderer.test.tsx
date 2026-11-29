@@ -779,6 +779,61 @@ describe('Renderer', () => {
       expect(seen.length).toBeGreaterThan(0)
       expect(typeof seen[0]?.setField).toBe('function')
       expect(typeof seen[0]?.submit).toBe('function')
+      expect(typeof seen[0]?.send).toBe('function')
+    })
+
+    it('sends update/send for the component of the view, one time, and sends nothing when it draws', async () => {
+      const submit = vi.fn(() => Promise.resolve({ ok: true as const, seq: 1 }))
+      const sendView = ({ wishem }: ViewProps) => (
+        <button
+          onClick={() => {
+            void wishem.send('reset-title')
+          }}
+        />
+      )
+      act(() => {
+        root.render(
+          <Renderer
+            port={startWorld(baseModel()).output}
+            views={tableOf({ ...sourceA, view: sendView })}
+            input={{ submit }}
+          />,
+        )
+      })
+      expect(submit).not.toHaveBeenCalled()
+
+      await act(async () => {
+        container.querySelector('button')?.click()
+        await Promise.resolve()
+      })
+
+      expect(submit).toHaveBeenCalledTimes(1)
+      expect(submit).toHaveBeenCalledWith({
+        type: 'update/send',
+        payload: { component: cid(E1, CT_A), name: 'reset-title' },
+      })
+    })
+
+    it('gives not-permitted for send with no input port, and a view that sends an event name gets invalid', async () => {
+      const outcomes: unknown[] = []
+      const sendView = ({ wishem }: ViewProps) => (
+        <button
+          onClick={() => {
+            void wishem.send('reset-title').then((outcome) => outcomes.push(outcome))
+            void wishem.send('start').then((outcome) => outcomes.push(outcome))
+          }}
+        />
+      )
+      act(() => {
+        root.render(<Renderer port={startWorld(baseModel()).output} views={tableOf({ ...sourceA, view: sendView })} />)
+      })
+      await act(async () => {
+        container.querySelector('button')?.click()
+        await Promise.resolve()
+      })
+      expect(outcomes).toHaveLength(2)
+      expect(outcomes).toContainEqual(expect.objectContaining({ ok: false, reason: 'invalid' }))
+      expect(outcomes).toContainEqual({ ok: false, reason: 'not-permitted', problems: [] })
     })
 
     it('gives the same wishem after a change of a value', async () => {

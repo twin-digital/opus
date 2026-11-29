@@ -43,26 +43,32 @@ export interface Lookups {
   bytes(hash: string): ByteEntry | undefined
 }
 
-export interface ScriptContext<E extends ScriptEvent = ScriptEvent> extends Lookups {
+/** The event of the handler of a custom name. */
+export interface CustomEvent<Name extends string = string> {
+  readonly type: Name
+}
+
+export interface ScriptContext<E extends ScriptEvent | CustomEvent = ScriptEvent> extends Lookups {
   readonly event: E
   readonly self: ScriptSelf
   /** From 0 to less than 1. The same values in a replay. */
   random(): number
 }
 
-export type Handler<P, E extends ScriptEvent = ScriptEvent> = (
+export type Handler<P, E extends ScriptEvent | CustomEvent = ScriptEvent> = (
   props: Readonly<P>,
   context: ScriptContext<E>,
 ) => Partial<P> | undefined | void // eslint-disable-line @typescript-eslint/no-invalid-void-type -- a handler can return nothing
 
-export interface Script<P = Record<string, PropValue>> {
+/** The handlers of a script. `Custom` lists the custom names. */
+export type Script<P = Record<string, PropValue>, Custom extends string = never> = {
   readonly 'time/advance'?: Handler<P, Extract<ScriptEvent, { type: 'time/advance' }>>
   readonly start?: Handler<P, { readonly type: 'start' }>
   readonly enable?: Handler<P, { readonly type: 'enable' }>
   readonly disable?: Handler<P, { readonly type: 'disable' }>
   readonly changed?: Handler<P, Extract<ScriptEvent, { type: 'changed' }>>
   readonly reload?: Handler<P, { readonly type: 'reload' }>
-}
+} & { readonly [Name in Custom]?: Handler<P, CustomEvent<Name>> }
 
 export interface ScriptSidecar {
   readonly componentType: Id

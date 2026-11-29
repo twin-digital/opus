@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { modelFolder } from '@thrashplay/wishem-workbench'
+import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { afterEach, describe, expect, it } from 'vitest'
 import { newProject, newProjectWith, writeLayout } from './new-project.js'
 import { ProjectError } from './project-paths.js'
@@ -68,6 +68,10 @@ describe('newProject', () => {
         'product/views/react/',
         'workbench/',
         'workbench/model/',
+        'workbench/scripts/',
+        'workbench/scripts/AppBar.script.gen.ts',
+        'workbench/scripts/AppBar.script.json',
+        'workbench/scripts/AppBar.ts',
       ].sort(),
     )
     expect(await readFile(join(target, 'product', 'model', 'state.json'), 'utf8')).toBe('{ "entities": [] }\n')
@@ -104,6 +108,17 @@ describe('newProject', () => {
     expect(await readFile(join(copy, 'state.json'), 'utf8')).toBe(
       await readFile(join(modelFolder, 'state.json'), 'utf8'),
     )
+  })
+
+  it('copies the three files of the scripts folder of the workbench', async () => {
+    const target = join(await temp(), 'my-game')
+    const paths = await newProject(target)
+    const copy = join(target, 'workbench', 'scripts')
+    expect(paths.workbenchScripts).toBe(copy)
+    expect((await readdir(copy)).sort()).toEqual(['AppBar.script.gen.ts', 'AppBar.script.json', 'AppBar.ts'])
+    for (const name of await readdir(scriptsFolder)) {
+      expect(await readFile(join(copy, name), 'utf8')).toBe(await readFile(join(scriptsFolder, name), 'utf8'))
+    }
   })
 
   it('refuses a folder that is not empty and changes nothing', async () => {

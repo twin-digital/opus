@@ -35,7 +35,7 @@ If you did not build the packages yet:
 
 ```sh
 pnpm install
-pnpm build --filter "@thrashplay/wishem-*"
+pnpm build --filter "@thrashplay/wishem*"
 ```
 
 The build ends with `Tasks:    16 successful, 16 total`.

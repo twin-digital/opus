@@ -262,6 +262,10 @@ The ID `hub` and the input types `hub/<name>` belong to the hub. No model subsys
 
 A write from the workbench or from the agent is an input. Thus the record is also the record of changes with their sources, which provenance and undo need. (**Proposed**)
 
+A write of a handler is not an input. The record holds the input that caused the event, with its own source (for example `page-input`, `files`, or `scripts`). The part `update` after that input holds each write with the name of its script, so a reader of an applied event gets the script as the source of the change. (**Proposed**)
+
+An undo is a rewind. A rewind restores the part `store` and the part `update` of the target, so the writes of a handler go with their input. The designer cannot undo a write of a script alone. A step back before an event removes the event and its writes. (**Proposed**)
+
 ## Joined state and hub events
 
 The **joined state** is the state of a construct that the hub gives to a reader. It has one part for each model subsystem, under the key of that model subsystem. (**Proposed**)
@@ -448,7 +452,11 @@ These items are **Proposed**:
 - A client steps a product construct back with the input `constructs/rewind`. The construct manager keeps a history of the ticks of each product construct. It rewinds the product construct to the state before an earlier tick. The product construct keeps its `running` value and the changes of the authored state that were made after that tick. A rewind or a replay of the workbench does not step the product construct back again.
 - The workbench page has the **run controls** and the **stage** for the product construct `play`. The run controls send each input through the input port of the page to the workbench construct, so the record of the workbench holds each action of the designer. The stage reads the product construct through its own link, at the path `/constructs/<id>/link` of the page address, and it has no input port.
 - The agent connects to the workbench construct through a link.
-- The workbench construct has no clock. It has the record, so it has undo and rewind.
+- The workbench construct has no clock and no part `time`. It has the record, so it has undo and rewind.
+- The workbench construct has the update subsystem when it has scripts. The workbench scripts run in the **workbench script process**, a Node.js child process of the workbench process. The workbench process holds a proxy for the update subsystem. The proxy runs no rule: it makes one call to the child process for each input and applies the answer. The child process runs with the permission model and has no link. (**Proposed**)
+- A view sends a custom event with `wishem.send(name)`. The input `update/send` carries it, and the script of the component of the view handles it. (**Proposed**)
+- A fault of a workbench script holds the scripts. The workbench still accepts each input of the store, so the designer can correct the model. The input `update/resume` clears the fault. The proxy does not start the workbench script process again after a failure of that process. The designer restarts the workbench. (**Proposed**)
+- A change of the scripts folder loads the scripts again in the workbench script process. The reload is the input `update/reload`. It keeps the state. (**Proposed**)
 
 ## Renderers
 
@@ -522,8 +530,8 @@ A built-in subsystem needs no adapter. A library can replace a built-in subsyste
 - For the MVP, the hub of each construct is in a Node.js process, and each renderer reads it through a link. The product process holds the hub, and the page and the Godot application reach it through the link. (**Agreed**, owner, 2026-11-27)
 - The build holds no module of the workbench. The builder checks the module list of each bundle at each build.
 - Each archive holds the notice "All rights reserved." and the licence text of each third-party package that a bundle holds. Wishem has no licence. (**Agreed**, owner, 2026-11-27)
-- A release of a product build is a GitHub prerelease that the lead agent makes by hand. The CI release workflow is a plan only ([#550](https://github.com/twin-digital/opus/issues/550)). (**Agreed**, owner, 2026-11-27)
-- The workbench is distributed as a workbench archive: one `.tgz` file of an npm package (`@thrashplay/wishem`, private) that holds the Wishem packages. A GitHub prerelease holds it, and the lead agent makes the prerelease by hand. (**Proposed**, decision of the lead agent in #544)
+- A release of Wishem is the changesets release `@thrashplay/wishem@<version>` that the CI run of `main` makes when the Version Packages pull request merges. It holds the sample product build and the workbench archive. (**Agreed**, owner, 2026-11-29, [#851](https://github.com/twin-digital/opus/issues/851))
+- The workbench is distributed as a workbench archive: one `.tgz` file of an npm package (`@thrashplay/wishem`, private) that holds the Wishem packages. The release `@thrashplay/wishem@<version>` holds it (see the item above). (**Proposed**, decision of the lead agent in #544)
 - The designer installs the workbench with `npm install --global <archive>`. npm gets the third-party packages from the npm registry. The designer needs Node.js 24 and npm, and no checkout and no pnpm. (**Proposed**, decision of the lead agent in #544)
 - The designer makes a project folder with `wishem new <folder>` and starts the workbench with `wishem workbench`. The folder holds the model of the workbench and the product. The workbench writes its cache in `.wishem/` of the project and no file in the install folder. (**Proposed**, decision of the lead agent in #544)
 - The hub stays in a Node.js process: the workbench process holds the workbench hub, and each product construct runs in a product construct process. The page reaches the hubs through links. (**Proposed**, decision of the lead agent in #544)

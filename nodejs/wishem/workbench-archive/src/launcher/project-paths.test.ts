@@ -27,9 +27,11 @@ describe('projectPaths', () => {
   it('gives the paths of a project', async () => {
     const root = await project()
     await mkdir(join(root, 'product', 'scripts'))
+    await mkdir(join(root, 'workbench', 'scripts'))
     expect(projectPaths(root)).toEqual({
       root,
       workbenchModel: join(root, 'workbench', 'model'),
+      workbenchScripts: join(root, 'workbench', 'scripts'),
       productModel: join(root, 'product', 'model'),
       productViews: join(root, 'product', 'views', 'react'),
       productScripts: join(root, 'product', 'scripts'),
@@ -51,6 +53,23 @@ describe('projectPaths', () => {
     const root = await project()
     await writeFile(join(root, 'product', 'scripts'), '')
     expect(projectPaths(root)).not.toHaveProperty('productScripts')
+  })
+
+  it('gives workbenchScripts when workbench/scripts exists', async () => {
+    const root = await project()
+    await mkdir(join(root, 'workbench', 'scripts'))
+    expect(projectPaths(root).workbenchScripts).toBe(join(root, 'workbench', 'scripts'))
+  })
+
+  it('gives no workbenchScripts for a project of an earlier version with no workbench/scripts', async () => {
+    const root = await project()
+    expect(projectPaths(root)).not.toHaveProperty('workbenchScripts')
+  })
+
+  it('gives no workbenchScripts when workbench/scripts is a file', async () => {
+    const root = await project()
+    await writeFile(join(root, 'workbench', 'scripts'), '')
+    expect(projectPaths(root)).not.toHaveProperty('workbenchScripts')
   })
 
   it.each(['workbench/model', 'product/model'])('refuses a folder with no %s', async (missing) => {

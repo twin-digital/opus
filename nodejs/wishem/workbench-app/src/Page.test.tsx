@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Page, type PageProps } from './Page.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
-import { colorFault, updatePart } from './test/stage.js'
+import { colorFault, fakeStagePort, updatePart } from './test/stage.js'
 
 const modelFolder = resolve(import.meta.dirname, '../../workbench/model')
 const readJson = (path: string): unknown => JSON.parse(readFileSync(resolve(modelFolder, path), 'utf8'))
@@ -68,7 +68,7 @@ describe('Page', () => {
     draw({ port: basePort(), input: undefined, views })
     const header = container.querySelector('header')
     const main = container.querySelector('main')
-    expect(header?.textContent).toBe('Wishem.')
+    expect(header?.textContent).toBe('Wishem.Reset title')
     expect(container.querySelectorAll('header')).toHaveLength(1)
     expect(main?.querySelector('header')).toBeNull()
     expect(main?.contains(header)).toBe(false)
@@ -107,6 +107,49 @@ describe('Page', () => {
     expect(hub.record()).toHaveLength(0)
   })
 
+  describe('with the part update', () => {
+    const workbenchFault = {
+      script: 'AppBar',
+      event: 'changed',
+      entity: 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2',
+      component: 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05',
+      message: 'boom',
+      seq: 3,
+    }
+    const model = { definitions: [definition], entities: state.entities }
+
+    it('shows the callout between the views and the main element', () => {
+      draw({ port: fakeStagePort({ store: model, update: updatePart(workbenchFault) }), input: undefined, views })
+      const alert = container.querySelector('[role="alert"]')
+      expect(alert?.textContent).toContain(
+        'The script AppBar failed at the event changed: boom. Correct the script, then press Resume.',
+      )
+      expect(alert?.textContent).toContain('AppBar C_5D1F8A3E')
+      const main = container.querySelector('main') as Node
+      expect(alert?.compareDocumentPosition(main)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(container.querySelector('header')?.compareDocumentPosition(alert as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    })
+
+    it('sends update/resume through the input port', async () => {
+      const submit = vi.fn(() => Promise.resolve({ ok: true, seq: 4 } as never))
+      draw({ port: fakeStagePort({ store: model, update: updatePart(workbenchFault) }), input: { submit }, views })
+      await act(async () => {
+        Array.from(container.querySelectorAll('button'))
+          .find((b) => b.textContent === 'Resume')
+          ?.click()
+        await Promise.resolve()
+      })
+      expect(submit).toHaveBeenCalledExactlyOnceWith({ type: 'update/resume' })
+    })
+
+    it('shows no callout with no fault', () => {
+      draw({ port: fakeStagePort({ store: model, update: updatePart(null) }), input: undefined, views })
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+  })
+
   describe('with the part product', () => {
     const productModel = {
       definitions: [
@@ -133,7 +176,7 @@ describe('Page', () => {
       const main = container.querySelector('main')
       expect(main?.querySelector('nav[aria-label="Entities"]')).not.toBeNull()
       expect(container.textContent).not.toContain('Nothing to show yet.')
-      expect(container.querySelector('header')?.textContent).toBe('Wishem.')
+      expect(container.querySelector('header')?.textContent).toBe('Wishem.Reset title')
     })
 
     it('shows the zero state and no panel with no part product', () => {

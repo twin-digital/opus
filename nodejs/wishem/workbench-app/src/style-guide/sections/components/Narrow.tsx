@@ -1,5 +1,6 @@
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import { AppBar } from '../../../components/AppBar.js'
 import { Button } from '../../../components/Button.js'
 import { Callout } from '../../../components/Callout.js'
 import { EntityInspector } from '../../../components/EntityInspector.js'
@@ -8,6 +9,7 @@ import { Panel } from '../../../components/Panel.js'
 import { RunBar } from '../../../components/RunBar.js'
 import { Select, type SelectOption } from '../../../components/Select.js'
 import { TextInput } from '../../../components/TextInput.js'
+import { ScriptFaultCallout } from '../../../tools/ScriptFault.js'
 import { Specimen } from '../../Specimen.js'
 
 const noop = () => undefined
@@ -19,6 +21,8 @@ const colorType: ComponentTypeDefinition = {
   fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }],
 }
 const keep = () => Promise.resolve({ saved: true } as const)
+const reset = () => Promise.resolve({ reset: true } as const)
+const WORKBENCH_FAULT = 'The script AppBar failed at the event changed: boom. Correct the script, then press Resume.'
 const FAULT = 'The script Color failed at the event time/advance: boom'
 
 /**
@@ -102,6 +106,40 @@ export const Narrow = () => (
           }}
           alert={`${FAULT}. The construct has the new code. Press Resume to continue.`}
         />
+      </div>
+    </Specimen>
+    <Specimen label='App bar, reset title, narrow'>
+      <div className='w-[390px]' data-testid='app-bar-reset-narrow'>
+        <AppBar title='A title that is much longer than the bar can show' onResetTitle={reset} />
+      </div>
+    </Specimen>
+    <Specimen label='App bar, reset title saving, narrow'>
+      <div className='w-[390px]' data-testid='app-bar-reset-saving-narrow'>
+        <AppBar title='Wishem' onResetTitle={reset} initialReset={{ state: 'saving' }} />
+      </div>
+    </Specimen>
+    <Specimen label='App bar, reset title not reset, narrow'>
+      <div className='w-[390px]' data-testid='app-bar-reset-not-reset-narrow'>
+        <AppBar
+          title='Wishem'
+          onResetTitle={reset}
+          initialReset={{ state: 'not-reset', reason: 'A fault of the script AppBar holds the construct.' }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Workbench script fault, narrow'>
+      <div className='w-[390px]' data-testid='workbench-fault-narrow'>
+        <ScriptFaultCallout text={WORKBENCH_FAULT} component='AppBar C_5D1F8A3E' onResume={noop} />
+      </div>
+    </Specimen>
+    <Specimen label='Workbench script fault, resuming, narrow'>
+      <div className='w-[390px]' data-testid='workbench-fault-resuming-narrow'>
+        <ScriptFaultCallout text={WORKBENCH_FAULT} component='AppBar C_5D1F8A3E' busy onResume={noop} />
+      </div>
+    </Specimen>
+    <Specimen label='Workbench script fault, script process stopped, narrow'>
+      <div className='w-[390px]' data-testid='workbench-fault-stopped-narrow'>
+        <ScriptFaultCallout text='The workbench scripts stopped: The workbench script process ended with the exit code 1.' />
       </div>
     </Specimen>
     <Specimen label='Callout, narrow'>

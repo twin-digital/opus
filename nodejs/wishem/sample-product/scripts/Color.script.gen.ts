@@ -10,4 +10,4 @@ export interface Props {
 }
 
 /** The handlers of a script of the component type "Color" (ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512). */
-export type Handlers = Script<Props>
+export type Handlers<Custom extends string = never> = Script<Props, Custom>

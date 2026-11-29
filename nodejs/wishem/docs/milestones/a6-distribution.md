@@ -38,10 +38,10 @@ The milestone A6 delivered a product build that an end user runs, and a workbenc
 
 ```sh
 pnpm install
-pnpm build --filter "@thrashplay/wishem-*"
+pnpm build --filter "@thrashplay/wishem*"
 ```
 
-Result: the build ends with `Tasks:    23 successful, 23 total`. A build with a full cache takes less than 1 second. A build with an empty cache takes longer.
+Result: the build ends with `Tasks:    26 successful, 26 total`. A build with a full cache takes less than 1 second. A build with an empty cache takes longer.
 
 ### The work folder
 
@@ -217,7 +217,14 @@ Build first (see "Install and build"). The archive writer builds in a temporary 
 
 3. Run the script with `--version x`. Result: `wishem: --version must be a version such as 0.1.0, not "x"` and exit code 2.
 
-4. Run the script without `--version`. Result: the archive `wishem-workbench-0.0.0.tgz`. The default is the version of the package `workbench-archive`.
+4. Run the script without `--version`, with a new `--out` folder:
+
+   ```sh
+   mkdir "$WORK/archive-default"
+   node nodejs/wishem/workbench-archive/scripts/write-archive.ts --out "$WORK/archive-default"
+   ```
+
+   Result: the archive `wishem-workbench-<version>.tgz`, with `<version>` from `package.json` of `@thrashplay/wishem`, so the name is the name of the archive of step 1. The default is the version of the package `@thrashplay/wishem`.
 
 ## 5. Install the workbench from the release URL
 
@@ -467,7 +474,7 @@ The writer did each step and found no step that fails to give its result. The wr
 
 ## What the milestone did not build
 
-- A CI workflow that makes a release. The change `550-release-workflow` is a plan only. The lead agent makes each release by hand with `gh release create`. No file in `.github/workflows/` makes a release.
+- A CI workflow that makes a release. The change `550-release-workflow` makes the release in CI now. Before that change, the lead agent made each release by hand with `gh release create`, and no file in `.github/workflows/` made a release.
 - A publish to npm. Each Wishem package is private. Each archive has the notice "All rights reserved", and Wishem has no licence.
 - A single executable that holds Node.js, an installer, or a signed application. An end user needs Node.js 24.
 - A native Godot executable. The Godot application needs a Godot program of version 4.7.2 on the computer of the end user (`--godot <path>`).

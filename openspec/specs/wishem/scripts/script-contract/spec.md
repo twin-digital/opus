@@ -57,7 +57,7 @@ Two scripts of one folder SHALL NOT have one component type. The load SHALL fail
 
 ### Requirement: The default export of a script holds its handlers
 
-The default export of the code file SHALL be an object. Each key SHALL be the name of an event, and each value SHALL be a function, the handler of that event. The handlers of `time/advance`, `start`, `enable`, `disable`, `changed`, and `reload` SHALL run. A handler of a different name SHALL be kept and SHALL get no call in a product construct.
+The default export of the code file SHALL be an object. Each key SHALL be the name of an event, and each value SHALL be a function, the handler of that event. The handlers of `time/advance`, `start`, `enable`, `disable`, `changed`, and `reload` SHALL run for the events of the same name. A handler of a custom name SHALL run for the input `update/send` with that name. A custom name SHALL have the form of "A custom name has a fixed form".
 
 #### Scenario: A script with one handler
 
@@ -77,12 +77,17 @@ The default export of the code file SHALL be an object. Each key SHALL be the na
 #### Scenario: A custom name
 
 - **WHEN** the default export of `Count.ts` is `{ generate: handler }`
-- **THEN** the check accepts the script, and no event of a product construct calls `generate`
+- **THEN** the check accepts the script, and an input `update/send` with the name `generate` for a component of its type runs the handler with the event `{ type: 'generate' }`
 
 #### Scenario: A handler of reload
 
 - **WHEN** the default export of `Count.ts` is `{ reload: handler }`
 - **THEN** the check accepts the script, the script listens for `reload`, and the handler gets the event `{ type: 'reload' }`
+
+#### Scenario: A custom name that is not correct
+
+- **WHEN** the default export of `Count.ts` is `{ Reset_Title: handler }`
+- **THEN** the check fails with the error `Count.ts: the handler name "Reset_Title" is not correct. A custom name has lowercase letters, digits, and hyphens.`
 
 ### Requirement: A handler gets the props of its component and a read-only context
 
@@ -220,7 +225,7 @@ The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API. The tes
 
 ### Requirement: The generator writes a type of the props of each script
 
-`generateScriptTypes` of the entry `script-types` SHALL write `<Name>.script.gen.ts` for each script sidecar of a folder whose component type has a definition. The file SHALL export the interface `Props`, with one member for each name of the prop map whose field the definition has, in the order of the map, and the type `Handlers` (`Script<Props>`). The header SHALL name the command that the caller gives.
+`generateScriptTypes` of the entry `script-types` SHALL write `<Name>.script.gen.ts` for each script sidecar of a folder whose component type has a definition. The file SHALL export the interface `Props` (one member for each name of the prop map whose field the definition has, in the order of the map) and the generic type `Handlers<Custom extends string = never>` (`Script<Props, Custom>`). The header SHALL name the command of the caller.
 
 #### Scenario: The type of the color
 
@@ -241,6 +246,16 @@ The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API. The tes
 
 - **WHEN** the caller gives `check: true`, and `Color.script.gen.ts` is not current
 - **THEN** the generator changes no file, and the result gives `Color.script.gen.ts` with the status `not-current`
+
+#### Scenario: A custom handler in a typed script
+
+- **WHEN** a script has the default export `{ 'reset-title': () => ({ title: 'Wishem' }) } satisfies Handlers<'reset-title'>`
+- **THEN** the type check accepts the file, and the handler gets the props of the component type and the event `{ type: 'reset-title' }`
+
+#### Scenario: A custom name that the type does not list
+
+- **WHEN** a script has the default export `{ 'reset-title': handler } satisfies Handlers`
+- **THEN** the type check fails for the key `reset-title`
 
 ### Requirement: The generator writes the prop map of a new script sidecar
 
@@ -427,3 +442,22 @@ A script that a product construct process loads again while it runs SHALL run in
 
 - **WHEN** a product construct process loads its scripts again
 - **THEN** `process.execArgv` of the process is the same as at its start, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false`
+
+### Requirement: A custom name has a fixed form
+
+A custom name SHALL start with a lowercase letter, and SHALL have lowercase letters and digits with single hyphens between them (for example `generate` and `reset-title`). A custom name SHALL NOT be the name of an event: `time/advance`, `start`, `enable`, `disable`, `changed`, or `reload`. `isCustomEventName(name)` of `@thrashplay/wishem-scripts` SHALL give `true` for a name of this form that is not an event, and `false` for each other text.
+
+#### Scenario: Correct names
+
+- **WHEN** `isCustomEventName` gets `generate`, `reset-title`, and `step-2`
+- **THEN** it gives `true` for each one
+
+#### Scenario: Names that are not correct
+
+- **WHEN** `isCustomEventName` gets `Reset`, `reset_title`, `-reset`, `reset-`, `2fast`, an empty text, and `time/advance`
+- **THEN** it gives `false` for each one
+
+#### Scenario: An event name
+
+- **WHEN** `isCustomEventName` gets `start` or `reload`
+- **THEN** it gives `false`

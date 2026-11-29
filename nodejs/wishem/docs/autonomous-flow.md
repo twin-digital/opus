@@ -117,16 +117,17 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
 
 The owner decided these rules on 2026-11-29. Reason: the work used the weekly limit of the account on 2026-11-28 at about 17:00 UTC, about 8 hours before the reset, and the owner needs tokens for other work.
 
-- The budget does not change the limit of subagents in "Limits on agents".
+- At most 2 subagents work at one time. The owner decided this on 2026-11-29 at 03:50 UTC ([Process notes](https://github.com/twin-digital/opus/issues/521#issuecomment-7250213359)). It overrides the target and the steps of "Limits on agents" until the owner changes it. Reason: with 4 to 5 subagents, the work used about 6 % of the weekly limit in one hour. The lead agent compares the spend rate with an even pace at each report of the owner.
 - Plan a change only when each change that it depends on is fully planned (its plan is reviewed and its fix round is done), or merged. For a dependency on one interface only, the lead agent decides whether the plan can start. Reason: plans of #844, #845, and #874 were made on the design of #843 while that design still changed, and #843 itself was brought in line with `main` two times.
 - A planner and a reviser of a plan use sonnet. The review of a plan and the final review of a change use opus. If the opus review of a plan finds many problems (for example a Critical finding, or more than three Important findings, in two plans in a row), go back to opus planners at once, and tell the owner. Reason: on 2026-11-28, opus plan reviews found Critical problems in two opus plans (#843, #844); a sonnet plan can have more.
 - A plan gets one review and one fix round. After that, a small text fix of the plan is permitted (sonnet), and the task reviews of the apply find the rest. The retrospective reports each gap of a plan that a task review or a final review found, and the cost of the implementers. If the plans get worse or the implementers cost more, the lead agent proposes a change of this rule.
 - Work of R1 Tech Debt is paused, except issues of the type `Bug`. This rule overrides "What runs with no label" and "Work at the same time". Do not start work of R1 Tech Debt to fill free slots. Break-tests still fill free slots.
 - `flow-scripts/token-log.mjs` gives the tokens of each session and each subagent, from the transcripts of Claude Code: `--by agent|model|day|hour|change|session`, `--since`, `--until`, `--json`. The lead agent reports them when the owner asks.
 - The weekly limit resets on Sunday at 01:00 UTC. The target is to use the full limit by Saturday 23:00 to 01:00 UTC, and not before.
-- The owner reports the utilization of the limit from time to time. Record each report with `node nodejs/wishem/docs/flow-scripts/usage-report.mjs add <percent> [--issue <number>] [--note <text>]`. `usage-report.mjs status` gives the part of the week that has passed, the pace of the last report against an even use of the week, and the tokens of the week by model, and it ends with exit code 3 when no report exists or the last report is more than 8 hours old. The pace is given only when the last report is from the current week. The status scans all transcripts one time and takes about 15 seconds. `--at <ISO time>` sets the time of a report. The log is `~/.local/state/wishem/utilization.csv`; the environment variable `WISHEM_UTILIZATION_FILE` sets a different path.
+- The owner reports the utilization of the limit from time to time. Record each report with `node nodejs/wishem/docs/flow-scripts/usage-report.mjs add <percent> [--issue <number>] [--note <text>]`. `usage-report.mjs status` gives the weighted units (an estimate of the cost: `MODEL_WEIGHTS` and `TOKEN_WEIGHTS` of `token-log.mjs`, a fit to the reports of the owner) for each report and the units per point between two reports, the part of the week that has passed, the pace of the last report against an even use of the week, and the tokens of the week by model, and it ends with exit code 3 when no report exists or the last report is more than 8 hours old. The pace is given only when the last report is from the current week. The status scans all transcripts one time and takes about 15 seconds. `--at <ISO time>` sets the time of a report. The log is `~/.local/state/wishem/utilization.csv`; the environment variable `WISHEM_UTILIZATION_FILE` sets a different path.
 - Run `usage-report.mjs status` at least every 4 hours of work. When it ends with exit code 3 and no Question issue for a report is open, create a Question issue in the milestone `[WSH] Discovery`, assigned to the owner, that asks for the utilization of the weekly limit. Record the answer with `--issue`, and close the issue.
 - Each retrospective gives the tokens of the milestone (by change and by model, from `token-log.mjs`; the cost of the lead agent is in the row of the worktree of the change, and each Agent description names its change as `#<number>` or `<number>-<name>`; `--session <id>` limits the scan to one session) and the weekly pace (from `usage-report.mjs status`), and it treats the token spend as one of its facts.
+- The auto-compact window (`autoCompactWindow`) has its default value. The owner decided on 2026-11-29 not to set it in `~/.claude/settings.json`, because that file applies to each session of the owner. `flow-scripts/compact-stats.mjs` gives the compacts of the lead agent session (the time, the trigger, the context before and after) and the cost at other windows (`--windows <n>,<n>,...`), from the transcript. Its model replays the growth of the context and adds the cost of each compact: the read of the full context, the summary, and the new context (the first call after a compact and the resume reads, `--resume`). Run it with each `usage-report.mjs status`, and give its table in each retrospective. When a window gives a saving of more than 5 %, tell the owner. Only the owner sets the window. On 2026-11-29 the first call after a compact had approximately 77000 tokens and the resume reads added approximately 25000, so a window below approximately 150000 costs more than it saves.
 
 ## Where a change is permitted
 
@@ -143,7 +144,10 @@ The owner decided these rules on 2026-11-29. Reason: the work used the weekly li
 Three more limits apply:
 
 - Each new package is private. Do not publish to npm. A release to npm needs a discovery question that the owner answers with "yes". Prefer a different method, such as files on a GitHub release.
-- A release of Wishem is a prerelease on GitHub that the lead agent makes by hand with `gh release create`. The lead agent can create the tag and the prerelease in `twin-digital/opus`, on the condition that each npm package of Wishem is private. Each archive has the notice "All rights reserved". Wishem has no licence.
+- A release of Wishem is a release on GitHub, in `twin-digital/opus`, on the condition that each npm package of Wishem is private. Each archive has the notice "All rights reserved". Wishem has no licence. The owner decided on 2026-11-29 ([#851](https://github.com/twin-digital/opus/issues/851)) that the changesets publish makes the release `@thrashplay/wishem@<version>`, and that the `release-assets` script of `@thrashplay/wishem` gives its files (the change `550-release-workflow`). The lead agent makes the files of a release by hand only when the job `release-assets` fails (the release steps of `workbench-archive/README.md`).
+- The lead agent can merge the Version Packages pull request of changesets (the branch `changeset-release/main`, now #454). This is a temporary rule of the owner from 2026-11-29. It ends when the owner removes it. The merge makes the changesets publish of each package that the pull request bumps, also of packages outside `nodejs/wishem/`. Before the merge, check that each package that the pull request bumps is private, and list each package outside `nodejs/wishem/` in the report of the milestone. If a package is not private, do not merge, and ask in a discovery issue.
+  - Merge it when a milestone is complete (step 7 of "When a milestone is complete").
+  - Merge it one time when the change `550-release-workflow` is merged, to test the release from CI and to give the first build. Then do the steps of its test guide that check the release `@thrashplay/wishem@<version>` and its files, and record the result on #550.
 - Run Godot in a Docker container. A local installation of a tool needs a discovery question.
 - Do not close or rewrite an issue that this work did not create, with one exception: close an issue as replaced, with a link, when a merged specification covers it.
 
@@ -311,7 +315,8 @@ The brief of each subagent says: report each thing that is not in the scope of t
    - Each change to blueprint text that had the label **Agreed**.
    - The result of the retrospective. See "Retrospective".
    - If the milestone published a build that a person can install, and where it is.
-7. Continue with the next released milestone (see "When a milestone is ready"). Do not wait for the review.
+7. Merge the Version Packages pull request with `merge-when-green.mjs`, and check the release `@thrashplay/wishem@<version>` and its files (see "Where a change is permitted"). Put the link of the release in the review issue.
+8. Continue with the next released milestone (see "When a milestone is ready"). Do not wait for the review.
 
 ### Ports and containers of tests
 
@@ -319,25 +324,27 @@ The brief of each subagent says: report each thing that is not in the scope of t
 - Do not use a port on the "bad ports" list of the WHATWG Fetch standard. The `WebSocket` of Node.js refuses such a port. Example: 4190.
 - A change that adds or moves a port updates the table below in the same change. Find the ports in use with `git grep -n -E '\b4[0-9]{3}\b' -- nodejs/wishem`.
 
-| Port | Package                                          | Use                                              |
-| ---- | ------------------------------------------------ | ------------------------------------------------ |
-| 4173 | `workbench-app`                                  | static server of the browser tests               |
-| 4180 | `workbench-app`                                  | end-to-end server without a product              |
-| 4181 | `pixi-page`                                      | page server of the Playwright tests              |
-| 4183 | `pixi-page`                                      | construct of the Playwright tests (`--hub-port`) |
-| 4184 | `workbench-app`                                  | end-to-end server with a product                 |
-| 4186 | `workbench-app`                                  | end-to-end server with a run                     |
-| 4188 | `workbench-app`                                  | end-to-end server with a list product (`--list`) |
-| 4747 | `host-nodejs`                                    | default port of a construct                      |
-| 4748 | `host-nodejs`                                    | example port of a hub in the documentation       |
-| 4749 | `renderer-godot`                                 | link of the unit tests of the Godot code         |
-| 4750 | `pixi-page`, `three-renderers`, `renderer-godot` | default port of the sample construct             |
-| 4751 | `pixi-page`                                      | `--hub-port` of a unit test                      |
-| 4760 | `renderer-godot`                                 | `hubPort` of a unit test                         |
-| 4770 | `product-build`                                  | default port of the product process              |
-| 5173 | `workbench-app`                                  | default port of the page                         |
-| 5174 | `pixi-page`                                      | default port of the page                         |
-| 5175 | `three-renderers`                                | default port of the page                         |
+| Port | Package                                          | Use                                                    |
+| ---- | ------------------------------------------------ | ------------------------------------------------------ |
+| 4173 | `workbench-app`                                  | static server of the browser tests                     |
+| 4180 | `workbench-app`                                  | end-to-end server without a product                    |
+| 4181 | `pixi-page`                                      | page server of the Playwright tests                    |
+| 4183 | `pixi-page`                                      | construct of the Playwright tests (`--hub-port`)       |
+| 4184 | `workbench-app`                                  | end-to-end server with a product                       |
+| 4186 | `workbench-app`                                  | end-to-end server with a run                           |
+| 4188 | `workbench-app`                                  | end-to-end server with a list product (`--list`)       |
+| 4189 | `workbench-app`                                  | end-to-end server with the scripts (`--scripts`)       |
+| 4191 | `workbench-app`                                  | end-to-end server with the stage send (`--stage-send`) |
+| 4747 | `host-nodejs`                                    | default port of a construct                            |
+| 4748 | `host-nodejs`                                    | example port of a hub in the documentation             |
+| 4749 | `renderer-godot`                                 | link of the unit tests of the Godot code               |
+| 4750 | `pixi-page`, `three-renderers`, `renderer-godot` | default port of the sample construct                   |
+| 4751 | `pixi-page`                                      | `--hub-port` of a unit test                            |
+| 4760 | `renderer-godot`                                 | `hubPort` of a unit test                               |
+| 4770 | `product-build`                                  | default port of the product process                    |
+| 5173 | `workbench-app`                                  | default port of the page                               |
+| 5174 | `pixi-page`                                      | default port of the page                               |
+| 5175 | `three-renderers`                                | default port of the page                               |
 
 - A test of two or more packages that run at the same time on one Docker daemon checks only the containers and the processes of its own run. Select them by a label or by a name that is unique to the run (see `godotLabel` in `renderer-godot`). A check of all containers with a label of the package finds the containers of a different package, or of a different run, and removes or reports them wrongly (#542, #767).
 
@@ -444,15 +451,16 @@ If the request fails, add a note to **Process notes** and continue. A notice tha
 
 The state of the work is not kept in a summary. A summary is not current after the next step. Each kind of state has one place, and a script reads the places.
 
-| State                                                                                                            | Its place                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| The tasks, their status, their milestones, and what blocks each one                                              | The project and the relations of the issues                                                        |
-| A question or a review that waits for the owner                                                                  | An issue of the type `Question` or `Review`, with the owner as assignee                            |
-| A decision of the owner about the process                                                                        | This file                                                                                          |
-| A decision of the owner about the product                                                                        | `rules.md`, or the specification that it changes                                                   |
-| The state of a change in work: the task, the base commits, the rulings of the lead agent, the findings that wait | The ledger of the change                                                                           |
-| An order between two changes that the relations of the issues do not show                                        | A "blocked by" relation between the two issues, which the lead agent removes when the order is met |
-| A fact about the process, for the next retrospective                                                             | [Process notes](https://github.com/twin-digital/opus/issues/521)                                   |
+| State                                                                                                                                                                                                                             | Its place                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| The tasks, their status, their milestones, and what blocks each one                                                                                                                                                               | The project and the relations of the issues                                                        |
+| A question or a review that waits for the owner                                                                                                                                                                                   | An issue of the type `Question` or `Review`, with the owner as assignee                            |
+| A decision of the owner about the process                                                                                                                                                                                         | This file                                                                                          |
+| A decision of the owner about the product                                                                                                                                                                                         | `rules.md`, or the specification that it changes                                                   |
+| The state of a change in work: the task, the base commits, the rulings of the lead agent, the findings that wait                                                                                                                  | The ledger of the change                                                                           |
+| An order between two changes that the relations of the issues do not show                                                                                                                                                         | A "blocked by" relation between the two issues, which the lead agent removes when the order is met |
+| A fact about the process, for the next retrospective                                                                                                                                                                              | [Process notes](https://github.com/twin-digital/opus/issues/521)                                   |
+| The work of the lead agent that is not in a ledger: each running subagent (its id, its change, and the step on its return), the queue for a free slot, the steps after a merge, and the owner rules that are not yet in this file | The lead sheet, `~/.local/state/wishem/lead.md`                                                    |
 
 Rules that keep these places complete:
 
@@ -467,3 +475,11 @@ To start or to continue a session:
 3. For each change in work, read its ledger in full.
 4. Read the comments that the owner added to an issue of the type `Question` or `Review` since the last session, and apply each answer.
 5. Continue with each task that is not blocked, to the limit of subagents.
+
+After a summary of the context, do steps 1 to 4 again. A summary keeps the state of the work, but it can lose the steps that this file gives for each event: the commit of `ledger.md` after each task, a note in **Process notes**, and the status on the board. Reason: on 2026-11-29, after a summary at about 12:15 UTC, the lead agent did no commit of a ledger for nine tasks, wrote no note for four events, and did not set the status of two issues, until the owner asked (#521).
+
+A summary must not be the only record of the work of the lead agent. Then a summary with a general hint, such as "continue as lead agent", is sufficient:
+
+- Write the lead sheet again at each dispatch, at each return of a subagent, at each merge, and at each new rule of the owner. Keep it short: it holds only what a ledger, the board, and this file do not hold. `state.mjs` prints it.
+- On the computer of the lead agent, a `SessionStart` hook of Claude Code (the matcher `compact|resume`, in `~/.claude/settings.json`) runs `~/.local/state/wishem/resume-hook.mjs`. In a session in `/workspace/opus`, it adds steps 1 to 4, the lead sheet, and the event checklist of the memory to the context after each summary. The main checkout is not current, so the hook copies this file and `state.mjs` from `origin/main` to `~/.local/state/wishem/main/`, and steps 1 and 2 use these copies.
+- After a summary, trust the lead sheet over the summary where they differ. Do not start a subagent that the lead sheet shows as running. Wait for its notification.

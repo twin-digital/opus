@@ -7,7 +7,7 @@ The Wishem workbench application. The package holds the workbench page, the view
 Build the Wishem packages before the first start. The `start` script loads `host-nodejs`, `workbench`, and the generator of `@thrashplay/wishem-renderer-react` from their built files.
 
 ```
-pnpm build --filter "@thrashplay/wishem-*"
+pnpm build --filter "@thrashplay/wishem*"
 pnpm --filter @thrashplay/wishem-workbench-app start
 ```
 
@@ -25,6 +25,8 @@ The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket
 | `--hub-port`        | `4747`                                             | The port of the hub. `0`: the system selects.   |
 | `--views`           | `src/views/` of the package                        | The folder of the sidecars and generated files. |
 | `--no-view-types`   | off                                                | Do not keep the generated files current.        |
+| `--scripts`         | `scripts/` of the base workbench (see below)       | The folder of the scripts of the workbench.     |
+| `--no-scripts`      | off                                                | Run no script of the workbench.                 |
 
 For example: `pnpm --filter @thrashplay/wishem-workbench-app start --model ./my-model --port 0`. A relative `--model` or `--product` path starts from the folder where you run the command, not from the package folder.
 
@@ -36,10 +38,11 @@ pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sam
 
 ### Start from a program
 
-The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both take a `WorkbenchOptions` object. The options match the options of the command line, and also have two options that the command line does not have.
+The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both take a `WorkbenchOptions` object. The options match the options of the command line (`scripts` and `noScripts` for `--scripts` and `--no-scripts`), and also have more options that the command line does not have.
 
 - `runWorkbench` starts the workbench and keeps it until `SIGINT` or `SIGTERM`. It puts the signal handlers in place before the start. It ends the process: exit code 0 after a stop, and exit code 1 after a start that failed. The `start` script calls it after it reads the arguments.
 - `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, and `close()`. It does not end the process.
+- `callTimeoutMs`, `startTimeoutMs`, and `holdScriptsStart` are limits and a hold point for tests of the workbench scripts. The defaults are 5000, 20000, and no hold.
 - `cacheDir` is the cache folder of the page server. It goes to the option `cacheDir` of Vite. The default is the default of Vite, `node_modules/.vite` of the package. Set it when the folder of the package is read-only.
 - `serveFolders` is a list of more folders that the page server can serve through `/@fs/`. The default is none. The page server also serves the workspace root and `productViews`. A request for a file of a different folder gets the status 403.
 
@@ -48,6 +51,41 @@ import { runWorkbench } from '@thrashplay/wishem-workbench-app/scripts/start.js'
 
 await runWorkbench({ port: 0, hubPort: 0, cacheDir: '/project/.wishem/vite', serveFolders: ['/project'] })
 ```
+
+### Workbench scripts
+
+The construct of the workbench runs the scripts of a folder. With no `--model` and no `--scripts`, the folder is `scripts/` of `@thrashplay/wishem-workbench` (the script `AppBar` counts the renames of the title). With `--model` and no `--scripts`, or with `--no-scripts`, the workbench has no script and no part `update`. The script refuses `--scripts` and `--no-scripts` together. A relative `--scripts` path starts from the folder where you run the command.
+
+With scripts, the construct holds the update subsystem in place of the store. The joined state has the parts `update` and `store`, and no part `time`. The first input of the record is `update/start` from the source `scripts`. A handler writes the part `store`, and the storage subsystem writes `state.json` as for each other change. A rewind applies the inputs again, so it also undoes the writes of the handlers.
+
+The code of a script runs in a child process, the workbench script process. The workbench process never imports it. The start script starts the child process before the construct, and waits until it has loaded the folder. The workbench process makes one call to the child process for each input of the update subsystem. A call ends in 5 seconds. A child process that does not answer in that time, or that ends, gets `SIGKILL`. The part `update` then holds a fault with the script `workbench scripts`, and no later input calls a handler. Restart the workbench to run the scripts again. The start waits 20 seconds for the child process. When the load fails or does not end, the script prints `wishem: the workbench scripts are not correct: <message>`, serves no page, leaves no process, and ends with exit code 1.
+
+The child process runs with the permission model: it reads only the code of the workbench packages and the scripts folder, writes no file, starts no child process and no worker thread, and gets none of the variables of the workbench process. It has no network on Node.js 25 or later. Node.js 24 has no flag for the network, so a script can open a connection there. The permission model is not a boundary against code that attacks. The reply of the child process is trusted: a handler can send a message that looks like the answer of the call, so it can write a different component or name a different script. The IPC channel to the workbench process is open to the code. See "The trust model of the script process" in `construct-manager/README.md`.
+
+#### The callout of a fault
+
+While the part `update` of the workbench link holds a fault, the page shows a callout (`ScriptFault` in `src/tools/ScriptFault.tsx`) between the pictures of the views and the main area. It uses the catalog `Callout` (variant `danger`, title `Script error`), has the role `alert`, and goes when the part holds no fault. It shows the line `faultLine(fault, update)` of `src/tools/script-fault.ts`, the name of the component (for example `AppBar C_5D1F8A3E`), and the button `Resume`. The button sends `update/resume` and shows its loading state until the outcome. When the hub refuses the input, the callout stays and a line under the button shows the first problem. For a fault of the script process (the script `workbench scripts`), the callout says `The workbench scripts stopped: <message>` and has no button.
+
+#### The button Reset title
+
+The app bar shows the button `Reset title` (`onResetTitle` of `AppBar`). The view `src/views/AppBar.tsx` always gives it, and a press calls `wishem.send('reset-title')`. The button shows its loading state until the outcome, and two presses before the outcome send one input. After a rejection, a line below the bar shows `The title is not reset.` and the reason (`outcomeText`). The line goes at the next press and when you open the field of the title. A workbench with no scripts has no subsystem that declares `update/send`, so a press gives `The title is not reset. The workbench refused the change.`
+
+The script prints these lines:
+
+| Line                                                                                            | When                                         |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `wishem: scripts <absolute path>`                                                               | After the model line                         |
+| `wishem: workbench scripts run in the process <pid>`                                            | After the child process loads the folder     |
+| `wishem: scripts: <line>`                                                                       | A line that a script writes with `console.*` |
+| `wishem: the script <name> failed at the event <event>: <message>`                              | A new fault of a handler                     |
+| `wishem: the script <name> set <label> of <component ID> (input <seq>, <type>)`                 | A write of a handler, not after a rewind     |
+| `wishem: the scripts are loaded again (version <n>): <names>`                                   | A change to the folder that loads            |
+| `wishem: the scripts cannot be loaded again: <message>`                                         | A change to the folder that fails            |
+| `wishem: the workbench scripts stopped: <message>. Restart the workbench to run scripts again.` | The child process failed                     |
+
+The standard output and the standard error of the child process go to the terminal as raw text. The stop closes the script host after the construct: a `close` message to the child process, then `SIGKILL` after 5 seconds. When the workbench process ends with `SIGKILL`, the child process ends, and a reaper kills it also when a handler blocks it.
+
+Only tests set these environment variables of the `start` script: `WISHEM_TEST_HOLD_SCRIPT_HOST=1` holds the start of the child process until `SIGINT` or `SIGTERM` arrives (the script prints `wishem: the script host start is held`), and `WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS` sets the limit of the start.
 
 ### Product constructs
 
@@ -105,7 +143,9 @@ While `reloadError` of the part `update` holds a message, the toolbar shows a se
 
 The run bar has the attribute `data-scripts-version` with `version` of the part `update`. The attribute does not show, and it is not there when the stage link has no part `update`. A browser test waits for the next value to know that a reload is done. `RunTool` makes the lines with `faultLine` and `reloadErrorLine` of `src/tools/script-fault.ts`.
 
-The page opens the stage link one time, in `Content` of `src/Page.tsx`, and gives it as `stage` (`StageState`) to `RunTool` and to `ProductTool`. The stage opens a link at `/constructs/play/link` while `play` runs. The link has one output subsystem `page-<hex>-stage`. The stage draws the part `store` of that link with the React views of the product, and it gives the views no input port. The stage shows a zero state when it has no picture: `play` does not run, the link connects, the page has no views of the product, or the views are not correct. When the link is down, the stage keeps the last picture and shows a note. The page loads the views of the product with `GET /@wishem/product-views.json` (see `--product-views`).
+The page opens the stage link one time, in `Content` of `src/Page.tsx`, and gives it as `stage` (`StageState`) to `RunTool` and to `ProductTool`. The stage opens a link at `/constructs/play/link` while `play` runs. The link has one output subsystem `page-<hex>-stage`. The stage draws the part `store` of that link with the React views of the product, and it gives the views the stage input port (see below). The stage shows a zero state when it has no picture: `play` does not run, the link connects, the page has no views of the product, or the views are not correct. When the link is down, the stage keeps the last picture and shows a note. The page loads the views of the product with `GET /@wishem/product-views.json` (see `--product-views`).
+
+The stage gives its `Renderer` an input port (`createStageInput` in `src/tools/stage-input.ts`). The port accepts only `update/send`. It sends the input to `play` as `constructs/send` through the input port of the page, waits for `lastSend` of `play` with `waitForSend`, and gives the result of the product construct (accepted, or the rejection with its problems). Each other input type gives `not-permitted`. The link of the stage keeps no input subsystem, so a button of a product view that calls `wishem.send('reset')` reaches the handler `reset` of its script, and the record of the workbench holds one `constructs/send` for each call. `lastSendOf`, `waitForSend`, and `reasonOf` are in `src/tools/stage-input.ts`, and the run controls use the same copy.
 
 ### The tool server
 
@@ -309,10 +349,12 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has nine projects:
+`playwright.config.ts` has eleven projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench at `127.0.0.1:4180`.
+- `workbench-scripts` runs `tests/workbench-scripts.spec.ts` and `tests/workbench-scripts.guide.spec.ts`. The guide test does the steps 3, 4, 5, 6, 7, and 9 of the test guide of the change `845-workbench-scripts` in one test: a rename, `Reset title`, a changed script, a script that throws (the callout and the line below the bar), a corrected script with `Resume`, and a rewind through a client of the link. It waits for the `applied` event of each input and writes each script in one step. It restores the original `AppBar.ts` in a `finally` block. The browser opens the page of the workbench with the scripts of the base workbench at `127.0.0.1:4189` (`scripts/e2e-server.ts --scripts`, with the folders `.e2e-scripts-model/` and `.e2e-scripts/`).
+- `stage-send` runs `tests/stage-send.guide.spec.ts` on the server `scripts/e2e-server.ts --stage-send` (`127.0.0.1:4191`, with the folders `.e2e-stage-model/`, `.e2e-stage-product/`, `.e2e-stage-scripts/`, and `.e2e-stage-views/`). The server copies the fixture files of `tests/fixtures/stage-send/` over `Count.ts` and `Count.tsx` (a handler `reset` and a view with a button). The test runs `play`, pauses it with a count of 5 or more, presses the button of the view on the stage, and waits for the count `0`.
 - `product` runs `tests/product.spec.ts`. The browser opens the page of the workbench with the sample product at `127.0.0.1:4184`.
 - `list` runs `tests/product-list.spec.ts`. The browser opens the page of the workbench with the fixture product `tests/fixtures/list-product/` (a deck of cards) at `127.0.0.1:4188` (`scripts/e2e-server.ts --list`, with the folders `.e2e-list-model/` and `.e2e-list-product/`). Each test restores the `state.json` of the fixture first.
 - `run` runs `tests/run.guide.spec.ts`. The browser opens the page of the workbench with the sample product, its scripts, and its views at `127.0.0.1:4186` (`scripts/e2e-server.ts --run`, with the folders `.e2e-run-model/`, `.e2e-run-product/`, `.e2e-run-scripts/`, and `.e2e-run-views/`; `.e2e-run-scripts/` holds the scripts of the sample product, `.e2e-run-views/` holds the view files of the sample product with no test file, and ESLint ignores each `.e2e-*` folder). The tests run, pause, step, and step back `play`.
@@ -381,11 +423,11 @@ The browser tests compare the computed style of a forced specimen with the compu
 
 `src/components/` holds the components. Each component takes all its content as props.
 
-- `AppBar` (`title`, `onRename`, `initial`): the night bar, 48 pixels high. It shows the title in lowercase in the display typeface, with a full stop in the `maker` color. A title that is too long ends with an ellipsis. With `onRename`, the title is a button. `initial` sets the first state of the edit, for the style guide and the tests.
+- `AppBar` (`title`, `onRename`, `onResetTitle`, `initialReset`, `initial`): the night bar, 48 pixels high. It shows the title in lowercase in the display typeface, with a full stop in the `maker` color. A title that is too long ends with an ellipsis. With `onRename`, the title is a button. `initial` sets the first state of the edit, for the style guide and the tests. With `onResetTitle`, the bar shows the `night` button `Reset title` at its end (see "The button Reset title"). `initialReset` sets the first state of that button (`saving` or `not-reset`), for the style guide.
 - `ZeroState` (`label`, `message`): a mono label and one line of text in the center of the space that it gets. Both texts use `fg-muted`.
 - `Field` (`label`, `error`, `children`): a label above one control, and an optional error message below it. The label names the control. The error message describes the control and puts it in the error state. A control reads its field with the hook `useFieldControl`.
 - `Select` (`options`, `value`, `onChange`, `placeholder`, `disabled`, `invalid`, `open`, `onOpenChange`, `id`): a select built on Base UI (`@base-ui/react`). It holds no value. `onChange` reports a selection, and the select shows a new value only when the caller gives it. A value that is not in `options` shows as text. The menu is below the trigger when it fits there, and above the trigger when it does not. When it fits on neither side, it uses the larger side and its list scrolls. The menu is 4 pixels from the trigger, as wide as the trigger, and does not lock the page. A click on the label of the `Field` of a select moves focus to the trigger and does not open the menu. The `open` prop holds the menu open, for the style guide.
-- `Button` (`variant`, `loading`, `disabled`, `focusableWhenDisabled`, `accessibleName`, and each native `button` prop): `variant` is `maker`, `neutral` (default), `quiet`, or `danger`. The `type` is `button` unless the caller sets it. A loading button shows a spinner, has `aria-busy`, ignores a click, and stays in the focus order. A disabled button is dimmed, has the native `disabled` attribute, calls no handler, and is out of the tab order. With `focusableWhenDisabled`, a disabled button has `aria-disabled` and not the native attribute, and keeps the focus and its place in the tab order. `accessibleName` gives a name that starts with the label.
+- `Button` (`variant`, `loading`, `disabled`, `focusableWhenDisabled`, `accessibleName`, and each native `button` prop): `variant` is `maker`, `neutral` (default), `quiet`, `night`, or `danger`. The `night` variant is the quiet look for a night surface such as the app bar: its label is `on-night`, and its hover and press fills are mixes of `on-night` and `night`. The `type` is `button` unless the caller sets it. A loading button shows a spinner, has `aria-busy`, ignores a click, and stays in the focus order. A disabled button is dimmed, has the native `disabled` attribute, calls no handler, and is out of the tab order. With `focusableWhenDisabled`, a disabled button has `aria-disabled` and not the native attribute, and keeps the focus and its place in the tab order. `accessibleName` gives a name that starts with the label.
 - `TextInput` (`invalid` and each native `input` prop): a single-line text control. It shows `value` and reports a change with `onChange`, or holds its own text from `defaultValue`. It takes its `id`, `aria-describedby`, and error state from its `Field`.
 - `TextArea` (`invalid` and each native `textarea` prop): the multi-line text control, with the same behavior as `TextInput`. A person can drag its height and not its width.
 - `Checkbox` (`checked`, `onChange`, `children`, and each native `input` prop except `type`): a native checkbox that the catalog draws, with the label in `children`. `onChange` gets the other boolean. The box shows `checked` until the caller gives a new value.

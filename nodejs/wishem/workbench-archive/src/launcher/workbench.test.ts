@@ -13,12 +13,14 @@ describe('workbenchOptions', () => {
       productModel: '/p/product/model',
       productViews: '/p/product/views/react',
       productScripts: '/p/product/scripts',
+      workbenchScripts: '/p/workbench/scripts',
     }
     expect(workbenchOptions(project, { port: 5000, hubPort: 6000 }, root)).toEqual({
       model: '/p/workbench/model',
       product: '/p/product/model',
       productScripts: '/p/product/scripts',
       productViews: '/p/product/views/react',
+      scripts: '/p/workbench/scripts',
       port: 5000,
       hubPort: 6000,
       viewTypes: false,
@@ -35,6 +37,16 @@ describe('workbenchOptions', () => {
     )
     expect(options).not.toHaveProperty('productScripts')
     expect(options.port).toBe(0)
+  })
+
+  it('leaves out scripts when the project has no workbench scripts', () => {
+    const options = workbenchOptions(
+      { root: '/p', workbenchModel: '/p/w', productModel: '/p/m', productViews: '/p/v' },
+      { port: 0, hubPort: 0 },
+      root,
+    )
+    expect(options).not.toHaveProperty('scripts')
+    expect(options).not.toHaveProperty('noScripts')
   })
 })
 

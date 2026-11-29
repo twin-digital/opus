@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { writeArchive, writeNotices } from '@thrashplay/wishem-product-build'
 import { copyPackage } from './copy-rules.js'
-import { checkBuilt, collectPackages, readManifest, resolveDependencies } from './packages.js'
+import { checkBuilt, collectPackages, LAUNCHER_PACKAGES, readManifest, resolveDependencies } from './packages.js'
 import type { ArchivePackage } from './packages.js'
 import { buildStartScript } from './start-script.js'
 import { WorkbenchArchiveError } from './workbench-archive-error.js'
@@ -54,6 +54,7 @@ export const writeWorkbenchArchive = (options: WorkbenchArchiveOptions): Promise
 export const writeWorkbenchArchiveFrom = async (
   root: string,
   options: WorkbenchArchiveOptions,
+  launcherPackages: readonly string[] = LAUNCHER_PACKAGES,
 ): Promise<WorkbenchArchive> => {
   const { version, log = () => undefined } = options
   const out = resolve(options.out)
@@ -66,7 +67,7 @@ export const writeWorkbenchArchiveFrom = async (
   }
 
   const launcher: ArchivePackage = { name: '@thrashplay/wishem', folder: root, manifest: await readManifest(root) }
-  const packages = await collectPackages(root)
+  const packages = await collectPackages(root, launcherPackages)
   checkBuilt([launcher, ...packages])
   const dependencies = await resolveDependencies([launcher, ...packages])
 

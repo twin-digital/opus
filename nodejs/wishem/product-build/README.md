@@ -60,7 +60,7 @@ The tests set two variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOA
 
 ## The product page
 
-The product page is a React application. The product process serves its files from `page/` of the build. The page opens one link at `/link` of its own address, with one output subsystem and one input subsystem. It draws the part `store` with the React renderer and the React views of the product. It gives the views the input port.
+The product page is a React application. The product process serves its files from `page/` of the build. The page opens one link at `/link` of its own address, with one output subsystem and one input subsystem. It draws the part `store` with the React renderer and the React views of the product. It gives the views the input port. A view can call `wishem.send(name)`. The page then submits `update/send` for the component of the view, and the handler of the custom name in the script runs. While the part `update` holds a fault, the hub refuses the input.
 
 | State      | Status text                      |
 | ---------- | -------------------------------- |
@@ -120,32 +120,14 @@ The construct process cannot run from source under the permission model. Each te
 | `main.stop.test.ts`             | 1      | The stop on a signal, the hold points, the kill of a construct process that does not stop              |
 | `main.end.test.ts`              | 3      | `SIGKILL` of `run.mjs`, the start limit, the port in use, the end of the construct process, Godot      |
 | `main.godot.test.ts`            | 1      | The arguments of Godot, a Godot that does not start, the stop of Godot, a Godot that ignores `SIGTERM` |
+| `construct-send.test.ts`        | 2      | `update/send` of a custom name through the link, and its refusal while a fault is held                 |
 | `construct-permissions.test.ts` | 4      | A read, a write, a child process, and an environment variable of a script; the flags                   |
 
 ## Release steps
 
-A release of a product build is a GitHub prerelease. The lead agent makes it by hand with `gh release create` after the merge. No file in `.github/workflows/` makes it. The steps:
+The sample product build is a file (`sample-product.tar.gz`) of the release `@thrashplay/wishem@<version>`. The script `release-assets` of `@thrashplay/wishem` writes it, and the CI job `release-assets` uploads it. The release steps are in [`workbench-archive/README.md`](../workbench-archive/README.md#release-steps).
 
-1. Check out `main`, and run `pnpm install` and `pnpm build`.
-2. Build the sample product with the page and the Godot pack. Docker must run.
-
-   ```
-   pnpm --filter @thrashplay/wishem-workbench exec wishem build \
-     --product "$PWD/nodejs/wishem/sample-product/model" \
-     --product-scripts "$PWD/nodejs/wishem/sample-product/scripts" \
-     --product-views "$PWD/nodejs/wishem/sample-product/views/react" \
-     --godot-views "$PWD/nodejs/wishem/renderer-godot/godot/views" \
-     --name sample-product --step-ms 500 --out /tmp/w/sample-product
-   ```
-
-3. Extract the archive in an empty folder outside the repository, and run `node run.mjs --port 0`. Make sure that the page opens.
-4. Make the prerelease with the archive as its file:
-
-   ```
-   gh release create wishem-sample-product-v0.1.0 --prerelease --title "Wishem sample product 0.1.0" /tmp/w/sample-product.tar.gz
-   ```
-
-Each archive has the notice "All rights reserved." Wishem has no licence. Each npm package of Wishem stays private, and nothing is published to npm. A CI workflow that makes the release is a plan only (#550).
+Each archive has the notice "All rights reserved." Wishem has no licence. Each npm package of Wishem stays private, and nothing is published to npm.
 
 ## Code
 

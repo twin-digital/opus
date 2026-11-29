@@ -1249,12 +1249,12 @@ describe('the start script of the workbench', () => {
         writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
 
         await waitFor(() => existsSync(join(views, 'Header.view.gen.ts')), run)
-        await waitFor(() => run.output().includes('wishem: wrote Header.view.gen.ts: added title'), run)
-        await waitFor(() => run.output().includes('wishem: changed Header.view.json: added title'), run)
+        await waitFor(() => run.output().includes('wishem: wrote Header.view.gen.ts: added title, renames'), run)
+        await waitFor(() => run.output().includes('wishem: changed Header.view.json: added title, renames'), run)
         expect(JSON.parse(readFileSync(join(views, 'Header.view.json'), 'utf8'))).toEqual({
           kind: 'react',
           componentType: APP_BAR,
-          props: { title: 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62' },
+          props: { title: TITLE, renames: 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45' },
         })
         // The write of the sidecar starts one more run. A second line would come in a short time.
         await new Promise((resolve) => setTimeout(resolve, 1000))
@@ -1263,7 +1263,7 @@ describe('the start script of the workbench', () => {
             .output()
             .split('\n')
             .filter((line) => line.includes('Header.view.json')),
-        ).toEqual(['wishem: changed Header.view.json: added title'])
+        ).toEqual(['wishem: changed Header.view.json: added title, renames'])
       },
     )
 
@@ -1821,6 +1821,137 @@ describe('the start script of the workbench', () => {
         }
       },
     )
+  })
+
+  describe('the option --scripts', () => {
+    const baseScripts = join(import.meta.dirname, '..', '..', 'workbench', 'scripts')
+    const RENAMES = 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45'
+    let scriptsCopy = ''
+
+    /** Starts the script with no `--model` and no `--views`. */
+    const startRaw = (args: string[]): Run => {
+      const child = spawn('node', [script, '--port', '0', '--hub-port', '0', '--no-view-types', ...args], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, INIT_CWD: folder },
+      })
+      children.push(child)
+      let text = ''
+      child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
+      child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
+      const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
+      return { child, output: () => text, exit }
+    }
+
+    const ready = async (run: Run) => {
+      await until(
+        () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
+        () => run.output(),
+      )
+      const link = /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/.exec(run.output())?.[1]
+      if (link === undefined) {
+        expect.fail(`the script stopped with no address:\n${run.output()}`)
+      }
+      return link
+    }
+
+    /** The names of the parts that a new client gets. */
+    const partsOf = async (address: string) => {
+      const { link, reader } = await openTestLink(address)
+      const parts = Object.keys(reader.read())
+      link.close()
+      return parts
+    }
+
+    const stop = async (run: Run) => {
+      run.child.kill('SIGINT')
+      expect(await run.exit).toBe(0)
+    }
+
+    beforeEach(() => {
+      scriptsCopy = join(folder, 'scripts')
+      cpSync(baseScripts, scriptsCopy, { recursive: true })
+    })
+
+    it('runs the scripts of the base workbench with no option', { timeout: 40000 }, async () => {
+      const run = startRaw([])
+      const address = await ready(run)
+
+      expect(run.output()).toMatch(
+        new RegExp(
+          `^wishem: model \\S+\\nwishem: scripts ${baseScripts.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\nwishem: workbench scripts run in the process \\d+\\nwishem: link at `,
+        ),
+      )
+      const parts = await partsOf(address)
+      expect(parts).toContain('update')
+      expect(parts).toContain('store')
+      expect(parts).not.toContain('time')
+      await stop(run)
+    })
+
+    it('runs no script with --model and no --scripts', { timeout: 40000 }, async () => {
+      const run = startRaw(['--model', model])
+      const address = await ready(run)
+
+      expect(run.output()).not.toContain('wishem: scripts')
+      expect(await partsOf(address)).not.toContain('update')
+      await stop(run)
+    })
+
+    it('runs the scripts of a copy', { timeout: 40000 }, async () => {
+      const run = startRaw(['--model', model, '--scripts', scriptsCopy])
+      const address = await ready(run)
+
+      expect(run.output()).toContain(`wishem: scripts ${scriptsCopy}\n`)
+      const { link, tester, reader } = await openTestLink(address)
+      try {
+        const result = await tester.submit(
+          storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE, value: 'Renamed' }),
+        )
+        expect(result.ok).toBe(true)
+        expect(JSON.stringify(reader.read().store)).toContain(`"${RENAMES}":1`)
+      } finally {
+        link.close()
+      }
+      await stop(run)
+    })
+
+    it('runs no script with --no-scripts', { timeout: 40000 }, async () => {
+      const run = startRaw(['--no-scripts'])
+      const address = await ready(run)
+
+      expect(run.output()).not.toContain('wishem: scripts')
+      expect(run.output()).not.toContain('workbench scripts run')
+      expect(await partsOf(address)).not.toContain('update')
+      await stop(run)
+    })
+
+    it('refuses --scripts and --no-scripts together', { timeout: 30000 }, async () => {
+      const run = startRaw(['--model', model, '--scripts', './s', '--no-scripts'])
+
+      expect(await run.exit).not.toBe(0)
+      expect(run.output()).toContain('wishem: --scripts and --no-scripts cannot be used together')
+      expect(run.output()).not.toContain('wishem: workbench at')
+    })
+
+    it('names a scripts folder that does not exist, and serves no page', { timeout: 30000 }, async () => {
+      const run = startRaw(['--model', model, '--scripts', './missing'])
+
+      expect(await run.exit).not.toBe(0)
+      expect(run.output()).toContain(`wishem: the scripts folder ${join(folder, 'missing')} does not exist`)
+      expect(run.output()).not.toContain('wishem: workbench at')
+    })
+
+    it('prints the line that a script writes after wishem: scripts:', { timeout: 40000 }, async () => {
+      writeFileSync(
+        join(scriptsCopy, 'AppBar.ts'),
+        "export default { start: () => { console.log('hello'); return undefined } }\n",
+      )
+      const run = startRaw(['--model', model, '--scripts', scriptsCopy])
+      await ready(run)
+
+      expect(run.output()).toContain('wishem: scripts: hello\n')
+      await stop(run)
+    })
   })
 
   it('has a start script that names an existing file', () => {

@@ -223,6 +223,59 @@ A new process loads the current product scripts. A running process loads them ag
 
 `inProcessLauncher(options)` runs the construct in this process with `startProductConstruct`, for tests with a fake clock. Its `LaunchedConstruct` also has `hub`.
 
+## The script host
+
+`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, and `onDown`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+
+The parts:
+
+- The script process (`dist/script-host/process.js`) is a child process of the process that calls `startScriptHost`. It loads the folder, runs the update subsystem of `update` with the parts `store` and `time` of the request, watches the folder (`watchProductScripts`), and answers one request for each call.
+- The script bridge (`dist/script-host/worker.js`) is a worker thread that forks the script process, starts a reaper for it, and relays each request and its answer over the IPC channel.
+- The update proxy is the model subsystem `update` that the hub runs. For each input it sends one synchronous call through the bridge: the thread blocks with `Atomics.wait` until the answer arrives or `callTimeoutMs` (default 5000) ends. The link, the page server, and the construct manager of the process wait for the call. The request holds the part `update`, the recorded input, and the parts `store` and `time` of the joined state, and no other part.
+
+The lines that the scripts write and the lines of the watch go to `onLine` (default: `console.log`).
+
+```ts
+import { startScriptHost } from '@thrashplay/wishem-construct-manager/node'
+
+const host = await startScriptHost({ folder: '/path/to/scripts', onLine: (line) => console.log(line) })
+host.onDown((message) => console.log(message))
+// host.update is a model subsystem with the ID `update`.
+await host.close()
+```
+
+### The scripts port
+
+`attachScriptHost(hub, host, { onLine, onScan, holdScriptsStart })` (entry `node`) connects the host to a running hub. It attaches `attachScripts(hub, { onFault })`, so the first input of the record is `update/start` from the source `scripts`. With no hold, the port submits `update/start` before `attachScriptHost` returns its promise. The promise resolves after `update/start` is applied. It gives an `AttachedScriptHost` with the `port` and `close()`.
+
+Use it as the option `onStart` of `startConstruct`, with `wrapStore: (store) => [host.update, createWritesStore(store)]`. The link then serves after `update/start`.
+
+- Each `scan` message of the script process becomes `port.reloaded(version, digest, changed)` or `port.reloadFailed(message)`. `attachScriptHost` answers it with `host.scanned`. `onScan` of the options gets the scan, with the promise `submitted` of its input, before the input is applied. A scan that arrives while the start is held is submitted after `update/start`.
+- A rewind sends `update/reload` for the last load, because the port of the workbench has no library.
+- Each line has the prefix `wishem: `. The lines are the fault of a script (one line for each fault), the write of a handler (`the script <name> set <label> of <component ID> (input <seq>, <type>)`, and `cleared` in place of `set` for a cleared field; no line after `hub/rewind`), the lines of the watch, and the failure of the host (`the workbench scripts stopped: <message>. Restart the workbench to run scripts again.`).
+- When the host goes down, the port closes, so no input and no fault line follows the failure.
+
+### The limits
+
+- A call that does not end in `callTimeoutMs` makes the host kill the script process with `SIGKILL`. A handler that never ends is a fault of the script.
+- A script process that ends, or that answers with an error, makes the host go `down` with a message such as `The workbench script process ended with the exit code 3.`
+- A `down` host never starts the process again. The proxy makes no more calls. Each new input that is not in the kept answers (see below) gets a part `update` with a fault that has the script `workbench scripts` and the message of the failure, and the input of the store still applies. A new `update/send` or `update/resume` is refused with `InputRefusedError`: `The workbench script process is not running. Restart the workbench.`
+- The proxy keeps the answer of each input that it applied, keyed by the `RecordedInput` object. After a failure, a replay of `hub/rewind` finds each recorded input in the kept answers and gives its answer with no call, so a rewind to each position of the record works. A replayed input that has no kept answer is refused.
+- `close()` sends `close` to the script process, then `SIGKILL` after 5 seconds, and ends the worker thread. Each call gives the same promise. A reaper kills a script process that stays when the process of the host ends.
+- The workbench runs the scripts again only after a restart of the workbench.
+
+### The trust model of the script process
+
+`startScriptHost` forks the script process with `scriptProcessOptions(folder, { link: false })`. The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path of "The trust model of a process that loads product scripts" (with the scripts folder). The environment is empty. A script cannot write a file, start a process, or start a worker thread, and it reads no variable of the host process. Each attempt gives `ERR_ACCESS_DENIED`. `--allow-net` is never set, so on Node.js 25 and later the script process has no network. On Node.js 24 the network is not limited. `host-permissions.test.ts` tests each of these with real processes.
+
+The same limits as for the product construct process apply:
+
+- In the checkout, a script reads other package folders through the links of pnpm in a granted `node_modules` folder.
+- The IPC channel to the host process is an open file descriptor. The permission model does not close it. A script can call `process.send`.
+- The host trusts the reply of the script process. The bridge relays only the first answer for the ID of a call, but a handler can forge that answer, a `scan` message, or a `line` message. A forged answer can write a field of a different component, or give a different script name. It gives no file, no network, and no secret.
+
+The permission model is not a boundary against code that is written to attack. A script is trusted code.
+
 ## The check of the product scripts
 
 `checkProductScripts(folder, { onLine, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message }`. `reason` is `scripts` (the message of an error of the loader) or `load` (the child failed, or the check did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.

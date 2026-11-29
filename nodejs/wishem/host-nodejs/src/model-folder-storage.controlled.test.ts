@@ -187,9 +187,9 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
   }
   const isProblemLine = (line: string) => line.includes('problem') || line.includes('the last correct model stays')
 
-  const start = (customHub?: Hub) => {
+  const start = (customHub?: Hub, extra: { onIdle?: () => void } = {}) => {
     hub = customHub ?? createHub({ subsystems: [createStore({ model: first })] })
-    storage = attachModelFolderStorage({ folder, hub, first, log: (line) => lines.push(line) })
+    storage = attachModelFolderStorage({ folder, hub, first, log: (line) => lines.push(line), ...extra })
     hub.start()
     storage.watch()
     client = hub.attach({ id: 'client', kind: 'input' })
@@ -234,6 +234,29 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     }
     await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
     await rm(folder, { recursive: true, force: true })
+  })
+
+  it('calls onIdle after a write and after the read that follows it, and not while a job runs', async () => {
+    const events: string[] = []
+    start(undefined, {
+      onIdle: () => events.push(`idle after ${String(reads())} reads, ${String(renames())} renames`),
+    })
+    await eventually(() => events.length === 1)
+    expect(events[0]).toBe('idle after 1 reads, 0 renames')
+    const release = holdNextWrite()
+    await setTitle('A')
+    await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
+    expect(events).toHaveLength(1)
+    release()
+    await eventually(() => events.length === 2)
+    expect(events[1]).toBe('idle after 1 reads, 1 renames')
+    const releaseRead = holdNextRead()
+    watcher.change()
+    await eventually(() => reads() === 2)
+    expect(events).toHaveLength(2)
+    releaseRead()
+    await eventually(() => events.length === 3)
+    expect(events[2]).toBe('idle after 2 reads, 1 renames')
   })
 
   it('keeps an input that arrives during a read, although the read ends with the old file', async () => {
