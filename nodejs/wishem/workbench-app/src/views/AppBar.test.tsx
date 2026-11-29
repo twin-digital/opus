@@ -62,7 +62,10 @@ describe('the AppBar view', () => {
     expect(sidecar).toEqual({
       kind: REACT_KIND,
       componentType: definition.id,
-      props: { title: 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62' },
+      props: {
+        title: 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62',
+        renames: 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45',
+      },
     })
   })
 
@@ -91,5 +94,48 @@ describe('the AppBar view', () => {
     expect(calls).toEqual([{ kind: 'setField', name: 'title', value: 'Wishem studio' }])
     expect(alert).toBeUndefined()
     expect(hasField).toBe(false)
+  })
+
+  const pressReset = async (outcome?: Parameters<typeof stubViewTools<Values>>[0]) => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const { tools, calls } = stubViewTools<Values>(outcome)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => {
+      root.render(createElement(view, { title: 'Wishem', renames: undefined, wishem: tools }))
+    })
+    await act(async () => {
+      Array.from(container.querySelectorAll('button'))
+        .find((b) => b.textContent === 'Reset title')
+        ?.click()
+      await Promise.resolve()
+    })
+    const result = { calls, alert: container.querySelector('[role="alert"]')?.textContent }
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    return result
+  }
+
+  it('sends the custom event reset-title with the button', async () => {
+    const { calls, alert } = await pressReset()
+    expect(calls).toEqual([{ kind: 'send', name: 'reset-title' }])
+    expect(alert).toBeUndefined()
+  })
+
+  it('shows the line of a rejection of reset-title', async () => {
+    const { alert } = await pressReset({
+      ok: false,
+      reason: 'invalid',
+      problems: [{ message: 'A fault of the script AppBar holds the construct.' }],
+    })
+    expect(alert).toBe('The title is not reset. A fault of the script AppBar holds the construct.')
+  })
+
+  it('tells that the workbench refused reset-title when no subsystem declares it (unknown-type)', async () => {
+    const { alert } = await pressReset({ ok: false, reason: 'unknown-type', problems: [] })
+    expect(alert).toBe('The title is not reset. The workbench refused the change.')
   })
 })

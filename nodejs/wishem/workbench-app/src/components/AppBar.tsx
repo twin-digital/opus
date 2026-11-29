@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Button } from './Button.js'
 
 export type RenameOutcome = { saved: true } | { saved: false; reason: string }
+
+export type ResetOutcome = { reset: true } | { reset: false; reason: string }
 
 const FAILED = 'The workbench failed to apply the change.'
 
@@ -11,6 +14,8 @@ export interface AppBarProps {
   title: string
   /** With no value, the title is a heading and not a control. */
   onRename?: (title: string) => Promise<RenameOutcome>
+  /** With no value, the bar has no button `Reset title`. */
+  onResetTitle?: () => Promise<ResetOutcome>
   /** The first state, for the style guide and the tests. */
   initial?: { state: 'edit' | 'saving' | 'not-saved'; draft: string; reason?: string }
 }
@@ -18,13 +23,16 @@ export interface AppBarProps {
 const titleClass = 'min-w-0 truncate font-display text-xl font-extrabold tracking-[-0.02em]'
 
 /** The bar at the top of the workbench. It shows the title, with a full stop in the maker color. */
-export const AppBar = ({ title, onRename, initial }: AppBarProps) => {
+export const AppBar = ({ title, onRename, onResetTitle, initial }: AppBarProps) => {
   const [phase, setPhase] = useState<Phase>(initial?.state ?? 'read')
   const [draft, setDraft] = useState(initial?.draft ?? '')
   const [reason, setReason] = useState(initial?.reason ?? '')
   // The phase as a ref, so that a handler sees a change before the next render.
   const phaseRef = useRef<Phase>(phase)
   const mounted = useRef(true)
+  const [resetting, setResetting] = useState(false)
+  const [resetLine, setResetLine] = useState<string>()
+  const resettingRef = useRef(false)
   const focusField = useRef(false)
   const focusButton = useRef(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -65,8 +73,55 @@ export const AppBar = ({ title, onRename, initial }: AppBarProps) => {
     focusField.current = true
     setDraft(title)
     setReason('')
+    setResetLine(undefined)
     go('edit')
   }
+
+  const resetTitle = () => {
+    if (!onResetTitle || resettingRef.current) {
+      return
+    }
+    resettingRef.current = true
+    setResetting(true)
+    setResetLine(undefined)
+    const finish = (line?: string) => {
+      resettingRef.current = false
+      if (mounted.current) {
+        setResetting(false)
+        setResetLine(line)
+      }
+    }
+    let sent: Promise<ResetOutcome>
+    try {
+      sent = onResetTitle()
+    } catch (error) {
+      console.error(error)
+      finish(`The title is not reset. ${FAILED}`)
+      return
+    }
+    void sent.then(
+      (outcome) => {
+        finish(outcome.reset ? undefined : `The title is not reset. ${outcome.reason}`)
+      },
+      (error: unknown) => {
+        console.error(error)
+        finish(`The title is not reset. ${FAILED}`)
+      },
+    )
+  }
+
+  const resetButton = onResetTitle && (
+    <span className='ml-auto shrink-0'>
+      <Button variant='quiet' loading={resetting} onClick={resetTitle}>
+        Reset title
+      </Button>
+    </span>
+  )
+  const resetAlert = resetLine !== undefined && (
+    <p role='alert' className='bg-ground px-4 py-2 text-ui text-danger-text'>
+      {resetLine}
+    </p>
+  )
 
   const commit = (refocus: boolean) => {
     if (!onRename || (phaseRef.current !== 'edit' && phaseRef.current !== 'not-saved')) {
@@ -124,30 +179,34 @@ export const AppBar = ({ title, onRename, initial }: AppBarProps) => {
 
   if (!onRename || phase === 'read') {
     return (
-      <header className='flex h-12 items-center border-b border-line bg-night px-4 text-on-night'>
-        <h1 className={`${titleClass} lowercase`}>
-          {onRename ?
-            <button
-              ref={buttonRef}
-              type='button'
-              title='Change the title'
-              onClick={open}
-              className='max-w-full cursor-text truncate rounded-sm align-bottom lowercase focus-visible:outline-2 focus-visible:outline-accent'
-            >
-              {title}
-              <span aria-hidden='true' className='text-maker'>
-                .
-              </span>
-            </button>
-          : <>
-              {title}
-              <span aria-hidden='true' className='text-maker'>
-                .
-              </span>
-            </>
-          }
-        </h1>
-      </header>
+      <>
+        <header className='flex h-12 items-center gap-3 border-b border-line bg-night px-4 text-on-night'>
+          <h1 className={`${titleClass} lowercase`}>
+            {onRename ?
+              <button
+                ref={buttonRef}
+                type='button'
+                title='Change the title'
+                onClick={open}
+                className='max-w-full cursor-text truncate rounded-sm align-bottom lowercase focus-visible:outline-2 focus-visible:outline-accent'
+              >
+                {title}
+                <span aria-hidden='true' className='text-maker'>
+                  .
+                </span>
+              </button>
+            : <>
+                {title}
+                <span aria-hidden='true' className='text-maker'>
+                  .
+                </span>
+              </>
+            }
+          </h1>
+          {resetButton}
+        </header>
+        {resetAlert}
+      </>
     )
   }
 
@@ -169,7 +228,9 @@ export const AppBar = ({ title, onRename, initial }: AppBarProps) => {
           className={`${titleClass} h-9 flex-1 rounded-sm border border-control-border bg-night px-2 text-on-night caret-maker focus-visible:outline-2 focus-visible:outline-accent`}
         />
         {phase === 'saving' && <span className='font-mono text-label font-medium text-on-night uppercase'>Saving</span>}
+        {resetButton}
       </header>
+      {resetAlert}
       {phase === 'not-saved' && (
         <p role='alert' className='bg-ground px-4 py-2 text-ui text-danger-text'>
           The title is not saved. {reason}
