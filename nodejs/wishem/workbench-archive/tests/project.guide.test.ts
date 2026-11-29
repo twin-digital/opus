@@ -349,7 +349,18 @@ await test('the project of the installed workbench', async (t) => {
       await waitFor('the line of play', lineWith(second, 'wishem: construct play runs, link at '), START_MS)
       const play = port(await connect(`${again.ws}constructs/play/link`))
       const countOf = () => Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(play.read().store))?.[1])
-      const firstCount = await waitFor('a count', () => (Number.isNaN(countOf()) ? undefined : countOf()), POLL_MS)
+      const modelCount = Number(
+        new RegExp(`"${COUNT_FIELD}":\\s*(\\d+)`).exec(
+          await readFile(join(SAMPLE, 'model', 'state.json'), 'utf8'),
+        )?.[1],
+      )
+      assert.ok(!Number.isNaN(modelCount))
+      // The script Count runs with the permission model: the count differs from the count of the model.
+      const firstCount = await waitFor(
+        'a count that the script changed',
+        () => (Number.isNaN(countOf()) || countOf() === modelCount ? undefined : countOf()),
+        POLL_MS,
+      )
       await waitFor('a higher count', () => (countOf() > firstCount ? true : undefined), POLL_MS)
 
       // Step 9: the stop, and no new file in the install folder.

@@ -40,6 +40,8 @@ const until = async (check: () => boolean, describeState: () => string, ms = 150
 }
 
 /** True when the process exists and is not a zombie. */
+const pidsIn = (text: string): number[] => [...text.matchAll(/: pid (\d+)/g)].map((match) => Number(match[1]))
+
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0)
@@ -88,12 +90,7 @@ describe('the command loads the product scripts', () => {
   const writeCount = (handlers: string) => {
     writeFileSync(
       path.join(scripts, 'Count.ts'),
-      [
-        "import { appendFileSync } from 'node:fs'",
-        "appendFileSync(new URL('./loaded.txt', import.meta.url), process.pid + '\\n')",
-        "console.log('pid ' + process.pid)",
-        `export default { ${handlers} }`,
-      ].join('\n'),
+      ["console.log('pid ' + process.pid)", `export default { ${handlers} }`].join('\n'),
     )
   }
 
@@ -103,11 +100,8 @@ describe('the command loads the product scripts', () => {
     )
   }
 
-  const loaded = () =>
-    readFileSync(path.join(scripts, 'loaded.txt'), 'utf8')
-      .split('\n')
-      .filter((line) => line !== '')
-      .map(Number)
+  // The scripts print their pid when they load. They have no file access.
+  const loaded = () => runs.flatMap((run) => pidsIn(run.output()))
 
   const start = (args: string[], cwd?: string): Run => {
     const child = spawn(process.execPath, [cli, 'start', model, ...args, '--port', '0'], {
@@ -219,17 +213,8 @@ describe('the command loads the product scripts', () => {
         for (const match of run.output().matchAll(/runs in the process (\d+)/g)) {
           pids.add(Number(match[1]))
         }
+        pidsIn(run.output()).forEach((pid) => pids.add(pid))
         await ended(run, 5000)
-      }
-      for (const file of [path.join(scripts, 'loaded.txt'), path.join(folder, 'loop-pid.txt')]) {
-        try {
-          readFileSync(file, 'utf8')
-            .split('\n')
-            .filter((line) => line !== '')
-            .forEach((line) => pids.add(Number(line)))
-        } catch {
-          // the file does not exist
-        }
       }
       for (const pid of pids) {
         await until(
@@ -359,10 +344,7 @@ describe('the command loads the product scripts', () => {
       path.join(loop, 'Count.script.json'),
       readFileSync(path.join(sampleScripts, 'Count.script.json'), 'utf8'),
     )
-    writeFileSync(
-      path.join(loop, 'Count.ts'),
-      "import { appendFileSync } from 'node:fs'\nappendFileSync(new URL('../loop-pid.txt', import.meta.url), process.pid + '\\n')\nfor (;;) {}\n",
-    )
+    writeFileSync(path.join(loop, 'Count.ts'), "console.log('pid ' + process.pid)\nfor (;;) {}\n")
     const began = Date.now()
     const { exit, output } = await failed(['--product', product, '--product-scripts', loop], 21000)
     const seconds = (Date.now() - began) / 1000
@@ -373,10 +355,7 @@ describe('the command loads the product scripts', () => {
     expect(output).not.toContain('link at')
     expect(seconds).toBeGreaterThanOrEqual(5)
     expect(seconds).toBeLessThanOrEqual(7)
-    const checkPids = readFileSync(path.join(folder, 'loop-pid.txt'), 'utf8')
-      .split('\n')
-      .filter((line) => line !== '')
-      .map(Number)
+    const checkPids = pidsIn(output)
     expect(checkPids).toHaveLength(1)
     expect(alive(checkPids[0])).toBe(false)
   })

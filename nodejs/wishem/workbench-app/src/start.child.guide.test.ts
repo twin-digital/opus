@@ -69,8 +69,6 @@ describe('the test guide: each product construct runs in a process of its own', 
     writeFileSync(
       join(scripts, 'Count.ts'),
       [
-        "import { appendFileSync } from 'node:fs'",
-        "appendFileSync(new URL('../loaded.txt', import.meta.url), process.pid + '\\n')",
         "console.log('guide: loaded in ' + process.pid)",
         `export default { 'time/advance': ({ count }) => { ${body} } }`,
         tail,
@@ -78,7 +76,9 @@ describe('the test guide: each product construct runs in a process of its own', 
     )
   }
   const addTo = (amount: number) => `return { count: count + ${String(amount)} }`
-  const loadedIds = () => readFileSync(join(folder, 'loaded.txt'), 'utf8').trim().split('\n').map(Number)
+  // The check child and each product construct child print their pid. The scripts have no file access.
+  const loadedIds = () =>
+    runs.flatMap((run) => [...run.output().matchAll(/guide: loaded in (\d+)/g)].map((match) => Number(match[1])))
 
   const start = (args: string[], env: Record<string, string> = {}): Run => {
     const child = spawn(
@@ -143,7 +143,7 @@ describe('the test guide: each product construct runs in a process of its own', 
     clients.splice(0).forEach((client) => {
       client.close()
     })
-    const pids = new Set<number>()
+    const pids = new Set<number>(loadedIds())
     for (const run of runs.splice(0)) {
       if (run.child.exitCode === null && run.child.signalCode === null) {
         run.child.kill('SIGKILL')
@@ -152,12 +152,6 @@ describe('the test guide: each product construct runs in a process of its own', 
       for (const match of run.output().matchAll(/runs in the process (\d+)/g)) {
         pids.add(Number(match[1]))
       }
-    }
-    // The check child and each product construct child write their pid to loaded.txt.
-    try {
-      loadedIds().forEach((pid) => pids.add(pid))
-    } catch {
-      // no process loaded the code
     }
     for (const pid of pids) {
       if (!Number.isInteger(pid) || pid <= 1) {
