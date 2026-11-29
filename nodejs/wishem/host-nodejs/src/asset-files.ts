@@ -1,0 +1,311 @@
+import type { ByteIndexPart, Id, Model, Problem } from '@thrashplay/wishem-core'
+
+/** The entry of the map `asset-files.json` for one `bytes` value of an asset. */
+export interface AssetFileEntry {
+  path: string
+  asset: string
+  component: string
+  field: string
+}
+
+/** An asset file that changed while no construct ran. */
+export interface AssetFileEdit {
+  path: string
+  /** The hash of the new bytes of the file. */
+  hash: string
+}
+
+/** The result of the read of the asset files for a first model. */
+export interface ModelBytes {
+  /** The entry of each hash of the model that has bytes. */
+  entries: ByteIndexPart
+  /** The hash of each path of `assets/` that is the file of a value. For an edit, the hash of `state.json`. */
+  files: ReadonlyMap<string, string>
+  /** The entries of `asset-files.json` that name a `bytes` value of the model. */
+  map: AssetFileEntry[]
+  /** The asset files that changed while no construct ran. */
+  edits: AssetFileEdit[]
+  /** The entries whose file does not exist and whose bytes are in the hidden store. */
+  restores: AssetFileEntry[]
+  /** The missing asset files whose bytes are nowhere, and the hashes with no bytes. */
+  problems: Problem[]
+  /** The files of the hidden store that do not agree with their name. */
+  warnings: Problem[]
+}
+
+/** A `bytes` value of a component of an asset. */
+export interface AssetValue {
+  /** Identifies the value: the asset, the component, and the field. */
+  key: string
+  hash: string
+  asset: Id
+  component: Id
+  field: Id
+  /** The label of the component type. */
+  typeLabel: string
+}
+
+export const ASSETS_FOLDER = 'assets'
+
+const EXTENSIONS: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'image/svg+xml': '.svg',
+  'audio/wav': '.wav',
+  'audio/ogg': '.ogg',
+  'audio/mpeg': '.mp3',
+}
+
+const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/
+const MAX_NAME = 64
+
+const extensionOf = (mediaType: string) => EXTENSIONS[mediaType] ?? '.bin'
+
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, MAX_NAME)
+    .replace(/-+$/, '')
+
+const valueKey = (asset: string, component: string, field: string) => `${asset}|${component}|${field}`
+
+const stemOf = (assetPath: string) => {
+  const name = assetPath.slice(ASSETS_FOLDER.length + 1)
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(0, dot) : name
+}
+
+export interface AssetFileNameOptions {
+  /** The name that `put` gave for the hash. */
+  name?: string
+  componentTypeLabel: string
+  assetId: string
+  mediaType: string
+  /** The paths that a different hash or an existing file holds, for example `assets/iron-ring.png`. */
+  taken: ReadonlySet<string>
+}
+
+/** The path of a new asset file, for example `assets/iron-ring.png`. */
+export const assetFileName = ({
+  name,
+  componentTypeLabel,
+  assetId,
+  mediaType,
+  taken,
+}: AssetFileNameOptions): string => {
+  let stem = name === undefined ? '' : slug(name)
+  if (stem === '') {
+    const digits = (assetId.includes('_') ? assetId.slice(assetId.indexOf('_') + 1) : assetId).slice(0, 8).toLowerCase()
+    stem = slug(`${slug(componentTypeLabel) || 'asset'}-${digits}`)
+  }
+  if (RESERVED.test(stem)) {
+    stem = `${stem}-asset`
+  }
+  return uniquePath(stem, extensionOf(mediaType), taken)
+}
+
+const uniquePath = (stem: string, extension: string, taken: ReadonlySet<string>) => {
+  let candidate = `${ASSETS_FOLDER}/${stem}${extension}`
+  for (let count = 2; taken.has(candidate); count += 1) {
+    candidate = `${ASSETS_FOLDER}/${stem}-${count}${extension}`
+  }
+  return candidate
+}
+
+/** The `bytes` values of the components of the assets of a model, in the order of the model. */
+export const assetValues = (model: Model): AssetValue[] => {
+  const values: AssetValue[] = []
+  for (const asset of model.assets) {
+    for (const component of asset.components) {
+      const type = model.definitions.find((definition) => definition.id === component.type)
+      for (const field of type?.fields ?? []) {
+        const hash = component.fields[field.id]
+        if (field.type === 'bytes' && typeof hash === 'string') {
+          values.push({
+            key: valueKey(asset.id, component.id, field.id),
+            hash,
+            asset: asset.id,
+            component: component.id,
+            field: field.id,
+            typeLabel: type?.label ?? '',
+          })
+        }
+      }
+    }
+  }
+  return values
+}
+
+/** The text of `asset-files.json`. */
+export const toAssetFileMap = (entries: readonly AssetFileEntry[]): string =>
+  `${JSON.stringify({ files: entries.map(({ path, asset, component, field }) => ({ path, asset, component, field })) }, null, 2)}\n`
+
+const isString = (value: unknown): value is string => typeof value === 'string'
+const SAFE_PATH = /^assets\/[^./\\][^/\\]*$/
+
+/**
+ * The entries of a map that name a `bytes` value of `values`. Gives `undefined` when the text is not a map.
+ */
+export const parseAssetFileMap = (text: string, values: readonly AssetValue[]): AssetFileEntry[] | undefined => {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  const list = typeof parsed === 'object' && parsed !== null ? (parsed as { files?: unknown }).files : undefined
+  if (!Array.isArray(list)) {
+    return undefined
+  }
+  const known = new Set(values.map((item) => item.key))
+  const entries: AssetFileEntry[] = []
+  for (const item of list as unknown[]) {
+    const { path, asset, component, field } = (typeof item === 'object' && item !== null ? item : {}) as Record<
+      string,
+      unknown
+    >
+    if (!isString(path) || !isString(asset) || !isString(component) || !isString(field) || !SAFE_PATH.test(path)) {
+      return undefined
+    }
+    if (known.has(valueKey(asset, component, field))) {
+      entries.push({ path, asset, component, field })
+    }
+  }
+  return entries
+}
+
+export interface AssetPlan {
+  /** The map entries in the order of the values. */
+  entries: AssetFileEntry[]
+  /** The text of the map. */
+  text: string
+  /** The asset files to write: the hash differs from the file table, or the file does not exist. */
+  writes: { path: string; hash: string }[]
+  /** The paths of the file table that no value uses. */
+  removes: string[]
+  /** The path of each hash of the values. */
+  paths: ReadonlyMap<string, string>
+}
+
+export interface PlanOptions {
+  values: readonly AssetValue[]
+  /** The paths of the files that exist in `assets/`, for example `assets/iron-ring.png`. */
+  existing: ReadonlySet<string>
+  mediaTypeOf: (hash: string) => string
+}
+
+export interface FileTable {
+  /** The hash of each path that was last read from or written to it. */
+  readonly files: Map<string, string>
+  /** Keeps the name that `put` gave for a hash. */
+  setName(hash: string, name: string): void
+  plan(options: PlanOptions): AssetPlan
+  /** Keeps the path of each value and of each hash for the next plan. */
+  commit(plan: AssetPlan): void
+}
+
+export interface FileTableStart {
+  files?: ReadonlyMap<string, string>
+  map?: readonly AssetFileEntry[]
+  restores?: readonly AssetFileEntry[]
+}
+
+/** The file table and the names of the asset files of one model folder (D6). */
+export const createFileTable = (start: FileTableStart = {}): FileTable => {
+  const files = new Map(start.files ?? [])
+  const names = new Map<string, string>()
+  const lastPaths = new Map<string, string>()
+  const valuePaths = new Map<string, string>()
+  for (const item of [...(start.map ?? []), ...(start.restores ?? [])]) {
+    valuePaths.set(valueKey(item.asset, item.component, item.field), item.path)
+  }
+
+  const plan = ({ values, existing, mediaTypeOf }: PlanOptions): AssetPlan => {
+    const held = new Set(values.map((item) => item.hash))
+    const assigned = new Map<string, string>()
+    const used = new Set<string>()
+    const taken = () => new Set([...files.keys(), ...existing, ...used])
+
+    for (const item of values) {
+      const { hash } = item
+      if (assigned.has(hash)) {
+        continue
+      }
+      const extension = extensionOf(mediaTypeOf(hash))
+      const claim = (path: string) => {
+        assigned.set(hash, path)
+        used.add(path)
+        return path
+      }
+      const filed = [...files].find(([path, known]) => known === hash && !used.has(path))
+      if (filed !== undefined) {
+        claim(filed[0])
+        continue
+      }
+      const last = lastPaths.get(hash)
+      if (last !== undefined && !used.has(last) && !files.has(last) && !existing.has(last)) {
+        claim(last)
+        continue
+      }
+      const previous = valuePaths.get(item.key)
+      const old = previous === undefined ? undefined : files.get(previous)
+      const free =
+        previous !== undefined &&
+        !used.has(previous) &&
+        (old === undefined ? !existing.has(previous) : old !== hash && !held.has(old))
+      if (free) {
+        const stem = stemOf(previous)
+        const same = `${ASSETS_FOLDER}/${stem}${extension}`
+        if (same === previous || !taken().has(same)) {
+          claim(same)
+        } else {
+          claim(uniquePath(stem, extension, taken()))
+        }
+        continue
+      }
+      const kept = previous === undefined ? undefined : stemOf(previous)
+      claim(
+        assetFileName({
+          name: names.get(hash) ?? kept,
+          componentTypeLabel: item.typeLabel,
+          assetId: item.asset,
+          mediaType: mediaTypeOf(hash),
+          taken: taken(),
+        }),
+      )
+    }
+
+    const entries = values.map(({ asset, component, field, hash }) => ({
+      path: assigned.get(hash) as string,
+      asset,
+      component,
+      field,
+    }))
+    const writes = [...assigned].flatMap(([hash, path]) =>
+      files.get(path) === hash && existing.has(path) ? [] : [{ path, hash }],
+    )
+    const removes = [...files.keys()].filter((path) => !used.has(path))
+    return { entries, text: toAssetFileMap(entries), writes, removes, paths: assigned }
+  }
+
+  return {
+    files,
+    setName: (hash, name) => {
+      names.set(hash, name)
+    },
+    plan,
+    commit: (result) => {
+      for (const [hash, path] of result.paths) {
+        lastPaths.set(hash, path)
+      }
+      valuePaths.clear()
+      for (const item of result.entries) {
+        valuePaths.set(valueKey(item.asset, item.component, item.field), item.path)
+      }
+    },
+  }
+}

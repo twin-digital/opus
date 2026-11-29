@@ -91,6 +91,42 @@ A read of a value that is not a content hash gives no value and reads no file. A
 
 `describeBytes(data, hint)` gives the entry of bytes for the byte index. The media type of a PNG, JPEG, GIF, WebP, or SVG image comes only from the bytes, with its `width` and `height` when both are positive integers. Other bytes get the normalized media type of the writer, else the media type of the extension (`.wav`, `.ogg`, `.mp3`), else `application/octet-stream`, and no size of a picture. `contentHash(data)` gives `sha256-` and 64 lowercase hexadecimal digits. Both functions are internal: the root entry does not export them.
 
+## The asset files
+
+A storage subsystem with the option `byteIndex` (the ID of the byte index of its store) and the option `firstBytes` (the result of the read of the asset files for the first model) keeps one asset file for each hash of a `bytes` value of an asset. The file is in `assets/` of the model folder. A storage subsystem with no `byteIndex` writes no asset file, no map, and no file of the hidden store. A model with no `bytes` value of an asset gets no `assets/`, no `asset-files.json`, and no `.wishem/`.
+
+```
+model/
+  definitions/
+  state.json
+  asset-files.json
+  assets/
+    image-5f0e1d2c.png
+  .wishem/
+    blobs/
+```
+
+- Values with the same hash share one file. A `bytes` value of an entity has no asset file.
+- The extension follows the media type of the byte index: `.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.wav`, `.ogg`, `.mp3`, and `.bin` for each other media type.
+- The name is lowercase letters, digits, and hyphens, with at most 64 characters. A name that `put` gave for the hash is the source of the name. With no such name, the name is the label of the component type and the first eight digits of the ID of the asset, for example `image-5f0e1d2c`. A reserved device name of Windows gets the suffix `-asset`. A path that a different hash or an existing file holds gets `-2`, `-3`, and so on, before the extension.
+- A new version keeps the name when no other value holds the old hash. A new media type changes the extension, and the storage subsystem removes the old file. A rewind that restores a removed value gives its file the same name again in the same session.
+- `assetFileName` gives the path of a new asset file. It is internal: the root entry does not export it.
+
+The file `asset-files.json` is the map of the asset files. It is next to `state.json`, and git holds it. It has one entry for each `bytes` value of an asset, in the order of the model, with the path, the asset, the component, and the field. It holds no hash. The storage subsystem ignores a map that is not valid, and an entry that names no `bytes` value of the model. It writes the map with a temporary file and a rename, and only when its content differs from the content that it last read or wrote.
+
+The storage subsystem writes the files of one change in this order. The folder gives a correct model after each write.
+
+1. Each added definition, and each changed definition that removes no field.
+2. Each asset file whose hash differs from the file, or whose file does not exist. The storage subsystem reads the bytes from the hidden store. It makes `assets/` when it does not exist.
+3. `asset-files.json`, when its content differs.
+4. `state.json`, when the entities or the assets differ.
+5. Each changed definition that removes a field, and the removal of each removed definition file.
+6. Each asset file whose hash no value holds, and each old file of a changed extension.
+
+A value whose bytes are not in the hidden store gets the line `wishem: the hidden store has no bytes for <hash>, so <path> is not written`. The job continues, and it removes no asset file. While a write of a definition file fails, the job writes and removes no asset file. A failed write of an asset file stops the job before `state.json`, and the next change writes again. A rewind is an input, so a rewind writes the bytes of the restored hash to the file.
+
+The option `onAssetWrite(write)` is for tests. The storage subsystem calls it at the end of each run of the write job, also when the job wrote nothing. `write` has `written` and `removed` (the asset file paths) and `held` (`true` when a failed write of a definition file stopped the job).
+
 ## Problems
 
 The `wishem` command of [`@thrashplay/wishem-command`](../command/README.md) prints the lines below.

@@ -4,8 +4,11 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { isEqual, storeInputs, validateModel } from '@thrashplay/wishem-core'
-import type { Asset, Entity, Model, Problem } from '@thrashplay/wishem-core'
+import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/wishem-core'
 import type { Hub, Port } from '@thrashplay/wishem-hub'
+import { ASSETS_FOLDER, assetValues, createFileTable } from './asset-files.js'
+import type { AssetPlan, ModelBytes } from './asset-files.js'
+import { createByteStore } from './byte-store.js'
 import { describeCounts, formatProblem } from './format.js'
 import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
 
@@ -14,8 +17,10 @@ export const FILES_WRITER_ID = 'files-writer'
 
 const DEFAULT_STORE_ID = 'store'
 const STATE_FILE = 'state.json'
+const ASSET_MAP_FILE = 'asset-files.json'
 const DEFINITIONS_FOLDER = 'definitions'
 const SETTLE_MS = 50
+const OCTET_STREAM = 'application/octet-stream'
 
 export interface ModelFolderStorageOptions {
   folder: string
@@ -30,6 +35,21 @@ export interface ModelFolderStorageOptions {
   subsystemIds?: { input: string; output: string }
   /** When `true`, the source of each problem is the absolute path of its file. Default `false`. */
   absoluteSources?: boolean
+  /** The ID of the byte index of the store. With it, the storage subsystem keeps the bytes of the assets. */
+  byteIndex?: string
+  /** The result of the read of the asset files for `first`. Necessary with `byteIndex`. */
+  firstBytes?: ModelBytes
+  /** For tests: called when each run of the write job ends. */
+  onAssetWrite?: (write: AssetWrite) => void
+}
+
+export interface AssetWrite {
+  /** The asset files that the job wrote, for example `assets/iron-ring.png`. */
+  written: string[]
+  /** The asset files that the job removed. */
+  removed: string[]
+  /** `true` when a failed write of a definition file stopped the job. */
+  held: boolean
 }
 
 export interface ModelFolderStorage {
@@ -119,7 +139,7 @@ const orderSteps = (start: Snapshot, steps: Step[], target: Snapshot): Step[] =>
 const toJson = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
 /** Writes a file in one step: a temporary file in the same folder, and a rename. */
-const writeAtomic = async (target: string, text: string) => {
+const writeAtomic = async (target: string, text: string | Uint8Array) => {
   const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${randomBytes(4).toString('hex')}.tmp`)
   try {
     await writeFile(temporary, text)
@@ -134,7 +154,10 @@ const describeError = (error: unknown) => (error instanceof Error ? error.messag
 
 /** Attaches an input subsystem and an output subsystem (default `files` and `files-writer`) to the hub. */
 export const attachModelFolderStorage = (options: ModelFolderStorageOptions): ModelFolderStorage => {
-  const { folder, hub, log, storeId = DEFAULT_STORE_ID, absoluteSources = false } = options
+  const { folder, hub, log, storeId = DEFAULT_STORE_ID, absoluteSources = false, byteIndex } = options
+  if (byteIndex !== undefined && options.firstBytes === undefined) {
+    throw new Error('the option firstBytes is necessary with the option byteIndex')
+  }
   const ids = options.subsystemIds ?? { input: FILES_ID, output: FILES_WRITER_ID }
   const inputs = storeInputs(storeId)
   const stateFile = path.join(folder, STATE_FILE)
@@ -157,6 +180,30 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   }
 
   const current = () => hub.read()[storeId] as Model
+
+  const assetsFolder = path.join(folder, ASSETS_FOLDER)
+  const mapFile = path.join(folder, ASSET_MAP_FILE)
+  const hidden =
+    byteIndex === undefined ? undefined : (
+      createByteStore({
+        folder,
+        onWarning: (problem) => {
+          logProblems([problem])
+        },
+      })
+    )
+  const table =
+    byteIndex === undefined ? undefined : (
+      createFileTable({
+        files: options.firstBytes?.files,
+        map: options.firstBytes?.map,
+        restores: options.firstBytes?.restores,
+      })
+    )
+  // The content of `asset-files.json` that the storage subsystem last read or wrote. `null`: not read yet.
+  let mapText: string | undefined | null = null
+  // The asset files that got the line for a hash with no bytes.
+  const noBytes = new Set<string>()
 
   /** The folder as the storage subsystem last read or wrote it. */
   let synced = options.first
@@ -310,12 +357,97 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
-  const write = async () => {
-    writeQueued = false
-    await windowReads
+  const mediaTypeOf = (hash: string) => {
+    const index = byteIndex === undefined ? undefined : (hub.read()[byteIndex] as ByteIndexPart | undefined)
+    return (index !== undefined && Object.hasOwn(index, hash) ? index[hash].mediaType : undefined) ?? OCTET_STREAM
+  }
+
+  /** The plan of the asset files for a store. */
+  const planAssets = async (store: Model): Promise<AssetPlan | undefined> => {
+    if (table === undefined) {
+      return undefined
+    }
+    const values = assetValues(store)
+    const names =
+      values.length > 0 || table.files.size > 0 ? await readdir(assetsFolder).catch(() => [] as string[]) : []
+    const existing = new Set(names.map((name) => `${ASSETS_FOLDER}/${name}`))
+    return table.plan({ values, existing, mediaTypeOf })
+  }
+
+  /** Whether the map file differs from the plan. */
+  const mapDiffers = async (plan: AssetPlan) => {
+    if (mapText === null) {
+      mapText = await readFile(mapFile, 'utf8').catch(() => undefined)
+    }
+    return plan.entries.length > 0 || mapText !== undefined ? plan.text !== mapText : false
+  }
+
+  /** Steps 2 to 4 of the write job (D7). Prints a line and gives `false` when a write fails. */
+  const writeAssets = async (plan: AssetPlan, written: string[], skipped: string[]): Promise<boolean> => {
+    if (table === undefined || hidden === undefined) {
+      return true
+    }
+    table.commit(plan)
+    let made = false
+    for (const { path: target, hash } of plan.writes) {
+      const data = await hidden.read(hash)
+      if (data === undefined) {
+        skipped.push(target)
+        if (!noBytes.has(`${hash}|${target}`)) {
+          noBytes.add(`${hash}|${target}`)
+          log(`wishem: the hidden store has no bytes for ${hash}, so ${displayName(target)} is not written`)
+        }
+        continue
+      }
+      try {
+        if (!made) {
+          await mkdir(assetsFolder, { recursive: true })
+          made = true
+        }
+        await writeAtomic(path.join(folder, target), data)
+        table.files.set(target, hash)
+        written.push(target)
+      } catch (error) {
+        log(`wishem: cannot write ${displayName(target)}: ${describeError(error)}`)
+        return false
+      }
+    }
+    if (await mapDiffers(plan)) {
+      try {
+        await writeAtomic(mapFile, plan.text)
+        mapText = plan.text
+      } catch (error) {
+        log(`wishem: cannot write ${displayName(ASSET_MAP_FILE)}: ${describeError(error)}`)
+        return false
+      }
+    }
+    return true
+  }
+
+  /** Step 7 of the write job (D7). */
+  const removeAssets = async (plan: AssetPlan, removed: string[]) => {
+    for (const target of plan.removes) {
+      try {
+        await rm(path.join(folder, target), { force: true })
+        table?.files.delete(target)
+        removed.push(target)
+      } catch (error) {
+        log(`wishem: cannot remove ${displayName(target)}: ${describeError(error)}`)
+      }
+    }
+  }
+
+  const runJob = async (): Promise<AssetWrite> => {
+    const written: string[] = []
+    const removed: string[] = []
+    const skipped: string[] = []
+    const outcome = (): AssetWrite => ({ written, removed, held })
     const store = current()
-    if (checked?.store === store && checked.disk === disk) {
-      return
+    const plan = await planAssets(store)
+    const assetWork =
+      plan !== undefined && (plan.writes.length > 0 || plan.removes.length > 0 || (await mapDiffers(plan)))
+    if (checked?.store === store && checked.disk === disk && !assetWork) {
+      return outcome()
     }
     const { definitions, entities, assets } = store
     const entitiesSame = entities === synced.entities || sameEntities(entities, synced.entities)
@@ -342,9 +474,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       log('wishem: the definitions of the store are equal to the files in definitions again')
       held = false
     }
-    if (early.length === 0 && late.length === 0 && stateStep.length === 0) {
+    if (early.length === 0 && late.length === 0 && stateStep.length === 0 && !assetWork) {
       checked = { store, disk }
-      return
+      return outcome()
     }
 
     const target: Snapshot = { definitions, entities, assets }
@@ -366,7 +498,14 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     activeJob = job
     jobVersion += 1
     try {
+      let assetsDone = plan === undefined
       for (const [index, step] of steps.entries()) {
+        if (index === earlySteps.length && !assetsDone) {
+          assetsDone = true
+          if (plan !== undefined && !(await writeAssets(plan, written, skipped))) {
+            return outcome()
+          }
+        }
         if (!(await perform(step, store))) {
           if (index < earlySteps.length) {
             if (!held) {
@@ -377,19 +516,36 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
             }
             checked = { store, disk }
           }
-          return
+          return outcome()
         }
         job.done += 1
         jobVersion += 1
+      }
+      if (!assetsDone && plan !== undefined && !(await writeAssets(plan, written, skipped))) {
+        return outcome()
+      }
+      // A file stays while the bytes of a value are not in the hidden store.
+      if (plan !== undefined && skipped.length === 0) {
+        await removeAssets(plan, removed)
       }
       if (held) {
         log('wishem: the definitions of the store are equal to the files in definitions again')
         held = false
       }
       checked = { store, disk }
+      return outcome()
     } finally {
       activeJob = undefined
       jobVersion += 1
+    }
+  }
+
+  const write = async () => {
+    writeQueued = false
+    await windowReads
+    const result = await runJob()
+    if (byteIndex !== undefined) {
+      options.onAssetWrite?.(result)
     }
   }
 
