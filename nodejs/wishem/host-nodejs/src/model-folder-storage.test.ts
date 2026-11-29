@@ -442,6 +442,7 @@ describe('the storage subsystem for files', () => {
     const CTU = 'ct_7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f'
     const FU = 'fld_8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a'
     const A1 = 'a_9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'
+    const A2 = 'a_0f1a2b3c-4d5e-4f6a-9b7c-8d9e0f1a2b3c'
     const H1 = `sha256-${'1'.repeat(64)}`
     const H2 = `sha256-${'2'.repeat(64)}`
     const H3 = `sha256-${'3'.repeat(64)}`
@@ -451,7 +452,7 @@ describe('the storage subsystem for files', () => {
       fields: [{ id: FB, label: 'data', type: 'bytes', accept: ['image/*'] }],
     }
     const useDefinition = { id: CTU, label: 'Use', fields: [{ id: FU, label: 'asset', type: 'asset' }] }
-    const newAsset = (hash: string) => ({ id: A1, components: [comp(A1, CTB, { [FB]: hash })] })
+    const newAsset = (hash: string, id = A1) => ({ id, components: [comp(id, CTB, { [FB]: hash })] })
     const addAsset = (hash = H1) => client.submit(inputs.addAsset(newAsset(hash)))
     const fileKeys = async () => Object.keys(JSON.parse(await stateText()) as object)
     const fileHash = async () => {
@@ -480,6 +481,22 @@ describe('the storage subsystem for files', () => {
       expect(await fileKeys()).toEqual(['entities', 'assets'])
       const reread = validateModel((await actualRead(folder)).data)
       expect(reread.ok && reread.model).toEqual(store())
+    })
+
+    it('keeps the order and the flag enabled of two assets through a write and a read', async () => {
+      await addAsset(H1)
+      expect((await client.submit(inputs.addAsset(newAsset(H2, A2)))).ok).toBe(true)
+      expect((await client.submit(inputs.setAssetEnabled({ asset: A1, enabled: false }))).ok).toBe(true)
+      await eventually(async () => {
+        const file = JSON.parse(await stateText()) as { assets?: Model['assets'] }
+        return file.assets?.length === 2 && !file.assets[0]?.enabled
+      })
+      const reread = validateModel((await actualRead(folder)).data)
+      expect(reread.ok && reread.model).toEqual(store())
+      expect(store().assets.map((item) => [item.id, item.enabled])).toEqual([
+        [A1, false],
+        [A2, true],
+      ])
     })
 
     it('writes only the key entities after the last asset is removed', async () => {
@@ -567,6 +584,18 @@ describe('the storage subsystem for files', () => {
       await pause(200)
       await writeFile(path.join(folder, 'state.json'), (await stateText()).replace(H1, H3))
       await eventually(() => hash() === H3)
+      await pause(200)
+      expect(recordedTypes()).toEqual(['store/add-asset', 'store/replace-model'])
+    })
+
+    it('sends one replace-model input for a hand edit that removes an asset that no entity uses', async () => {
+      await addAsset()
+      await eventually(hasAssets)
+      await pause(200)
+      const file = JSON.parse(await stateText()) as { assets?: unknown }
+      delete file.assets
+      await writeFile(path.join(folder, 'state.json'), JSON.stringify(file))
+      await eventually(() => store().assets.length === 0)
       await pause(200)
       expect(recordedTypes()).toEqual(['store/add-asset', 'store/replace-model'])
     })

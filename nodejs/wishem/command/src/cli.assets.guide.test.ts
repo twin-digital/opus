@@ -353,9 +353,7 @@ describe('the test guide: the command with the assets of a product', () => {
     )
     const outputLines = run.output().trimEnd().split('\n')
     const problemIndex = outputLines.findIndex((line) => line.startsWith('wishem: problem in '))
-    expect(outputLines[problemIndex]).toBe(
-      `wishem: problem in ${stateFile}: ${BYTES_PROBLEM}`,
-    )
+    expect(outputLines[problemIndex]).toBe(`wishem: problem in ${stateFile}: ${BYTES_PROBLEM}`)
     expect(outputLines[problemIndex + 1]).toBe('wishem: product: the last correct model stays')
     expect(hashOf(productModel(), ASSET_1)).toContain(H2)
     const linesBefore = outputLines.length

@@ -705,6 +705,12 @@ describe('productChanges', () => {
         [clear(A_MAP, CT_USE, F_ROOM), removeEntity(E_2), removeAsset(A_MAP)],
       ],
       [
+        'a removed entity and a removed asset that name each other',
+        modelOf([owner(E_1, { asset: A_MAP })], [owner(A_MAP, { room: E_1 })]),
+        modelOf([], []),
+        [clear(A_MAP, CT_USE, F_ROOM), removeEntity(E_1), removeAsset(A_MAP)],
+      ],
+      [
         'two new assets that name each other',
         modelOf([], []),
         modelOf([], [owner(A_RING, { asset: A_GEM }), owner(A_GEM, { asset: A_RING })]),

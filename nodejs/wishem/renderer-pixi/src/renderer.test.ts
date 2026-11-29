@@ -1341,6 +1341,7 @@ describe('startRenderer: assets', () => {
   const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
   const IMAGE_TYPE = 'ct_8c1e2a9f-1b47-4d0a-9e51-6c2f7a1b0d37'
   const IMAGE_FIELD = 'fld_3a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c60'
+  const DATA_FIELD = 'fld_4b1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c61'
   const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
   it('keeps no object for a component of an asset that has a view, and reports no error', () => {
@@ -1371,12 +1372,12 @@ describe('startRenderer: assets', () => {
           label: 'Image',
           fields: [
             { id: IMAGE_FIELD, label: 'Image', type: 'asset', requires: CLEAR_COLOR },
-            { id: COLOR_FIELD, label: 'Data', type: 'bytes', accept: ['image/*'] },
+            { id: DATA_FIELD, label: 'Data', type: 'bytes', accept: ['image/*'] },
           ],
         },
       ],
       entities: [
-        { id: E1, enabled: true, components: [comp(E1, IMAGE_TYPE, { [IMAGE_FIELD]: ASSET, [COLOR_FIELD]: HASH })] },
+        { id: E1, enabled: true, components: [comp(E1, IMAGE_TYPE, { [IMAGE_FIELD]: ASSET, [DATA_FIELD]: HASH })] },
       ],
     }
     const { screen } = makeHub(model)
@@ -1387,7 +1388,7 @@ describe('startRenderer: assets', () => {
         {
           sidecar: 'Image.view.json',
           componentType: IMAGE_TYPE,
-          props: { image: IMAGE_FIELD, data: COLOR_FIELD },
+          props: { image: IMAGE_FIELD, data: DATA_FIELD },
           view,
         },
       ],

@@ -275,7 +275,7 @@ The model has these rules, and the diagram does not show them. The field of a `F
 | ------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `ComponentTypeDefinition` | Declares a component type: its ID, its label, and its fields.                   | [`model.ts`](../../core/src/model.ts) (`ComponentTypeDefinition`)        |
 | `FieldDefinition`         | Declares one field of a component type: its ID, its label, and its type.        | [`model.ts`](../../core/src/model.ts) (`FieldDefinition`)                |
-| `Entity`                  | A live thing in the model. It holds its components in a list.                        | [`model.ts`](../../core/src/model.ts) (`Entity`)                         |
+| `Entity`                  | A live thing in the model. It holds its components in a list.                   | [`model.ts`](../../core/src/model.ts) (`Entity`)                         |
 | `Asset`                   | A thing in the model that is not live. It holds its components in a list.       | [`model.ts`](../../core/src/model.ts) (`Asset`)                          |
 | `Component`               | One component of one entity or asset, with its own ID and the type of its data. | [`model.ts`](../../core/src/model.ts) (`Component`)                      |
 | `FieldValue`              | The value of one field in one component.                                        | [`model.ts`](../../core/src/model.ts) (`FieldValue`, `Component.fields`) |

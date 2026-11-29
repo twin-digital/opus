@@ -96,7 +96,7 @@ The store applies twelve inputs.
 | `store/set-entity-enabled`    | `{ entity, enabled }`              | Sets the flag `enabled` of the entity. The flags of its components do not change.                                      |
 | `store/set-component-enabled` | `{ component, enabled }`           | Sets the flag `enabled` of the component. Each other component is the same object as before.                           |
 | `store/add-asset`             | `{ asset, index? }`                | Adds the asset at `index`, or at the end with no `index`. The IDs of the asset and its components must be new.         |
-| `store/remove-asset`          | `{ asset }`                        | Removes the asset. The input is refused when an `asset` field of an entity or of a different asset names the asset.                                         |
+| `store/remove-asset`          | `{ asset }`                        | Removes the asset. The input is refused when an `asset` field of an entity or of a different asset names the asset.    |
 | `store/set-asset-enabled`     | `{ asset, enabled }`               | Sets the flag `enabled` of the asset. The flags of its components do not change.                                       |
 
 A field input and `set-component-enabled` address a component by its ID. The store finds the component in the entities, and then in the assets. A payload with the keys `entity` and `componentType` and no key `component` is refused with a problem at `payload`, `component`. In `add-entity`, an entity or a component with no `enabled` is added with `enabled: true`.

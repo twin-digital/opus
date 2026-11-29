@@ -1059,7 +1059,7 @@ describe('attachConstructManager', () => {
           (recorded) =>
             recorded.type === type &&
             recorded.source === CONSTRUCT_MANAGER_ID &&
-            (recorded.payload as { component?: string }).component !== COUNTER_COMPONENT,
+            [undefined, ASSET_COMPONENT].includes((recorded.payload as { component?: string }).component),
         )
 
     const replaces = () =>
