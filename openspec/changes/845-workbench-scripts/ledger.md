@@ -71,3 +71,7 @@ Task 14: review (sonnet) Spec ok, Approved, 0 C / 0 I / 3 M (to the final review
 Task 15: dispatched (implementer: sonnet), base 128bf6fc
 Task 15: implementer DONE, commit ea8f70e1 (finish-check ok). Tests after code (Tasks 3 and 5 hold it), each broken on purpose; held-fault result text 'A fault of the script Count holds the construct.' not 'The scripts did not start.' Review dispatched (sonnet).
 Task 15: review (sonnet) Spec ok, Approved, 0 C / 0 I / 2 M (to the final review: construct-send.test.ts does not check the input source; header comment two sentences). Task 15: complete (commit ea8f70e1).
+Task 16: dispatched (implementer: sonnet), base b8f30262
+
+- Task 16: implementer DONE_WITH_CONCERNS, commit b8fdbf28 (documents; finish-check ok). Guide steps 1-10 run against a real workbench; design.md guide corrected (tool server line, 127.0.0.1). Review dispatched (sonnet).
+- Task 16: review (sonnet) Spec ok, Approved, 0 C / 0 I / 2 M (to the final review: designer guide sample start output lacks the tool server line; script process line order in the sample). Task 16: complete (commit b8fdbf28).
