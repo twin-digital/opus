@@ -52,7 +52,6 @@ describe('newProject', () => {
     const paths = await newProject(target)
     expect(paths.root).toBe(target)
     expect(paths.productScripts).toBe(join(target, 'product', 'scripts'))
-    expect(paths.productCode).toBeUndefined()
     const own = (await tree(target)).filter(
       (path) => !path.startsWith('workbench/model/') || path === 'workbench/model/',
     )
@@ -72,7 +71,6 @@ describe('newProject', () => {
       ].sort(),
     )
     expect(await readFile(join(target, 'product', 'model', 'state.json'), 'utf8')).toBe('{ "entities": [] }\n')
-    expect(existsSync(join(target, 'product', 'behaviors.mjs'))).toBe(false)
     expect(await readFile(join(target, '.gitignore'), 'utf8')).toBe('.wishem/\nbuild/\n')
     expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([])
     expect(await readdir(join(target, 'product', 'views', 'react'))).toEqual([])

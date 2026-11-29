@@ -26,7 +26,6 @@ const project = async (without?: string) => {
 describe('projectPaths', () => {
   it('gives the paths of a project', async () => {
     const root = await project()
-    await writeFile(join(root, 'product', 'behaviors.mjs'), 'export const behaviors = []\n')
     await mkdir(join(root, 'product', 'scripts'))
     expect(projectPaths(root)).toEqual({
       root,
@@ -34,7 +33,6 @@ describe('projectPaths', () => {
       productModel: join(root, 'product', 'model'),
       productViews: join(root, 'product', 'views', 'react'),
       productScripts: join(root, 'product', 'scripts'),
-      productCode: join(root, 'product', 'behaviors.mjs'),
     })
   })
 
@@ -44,9 +42,8 @@ describe('projectPaths', () => {
     expect(projectPaths(root).productScripts).toBe(join(root, 'product', 'scripts'))
   })
 
-  it('gives no productScripts for a project of an earlier version with product/behaviors.mjs and no product/scripts', async () => {
+  it('gives no productScripts for a project of an earlier version with no product/scripts', async () => {
     const root = await project()
-    await writeFile(join(root, 'product', 'behaviors.mjs'), 'export const behaviors = []\n')
     expect(projectPaths(root)).not.toHaveProperty('productScripts')
   })
 
@@ -54,11 +51,6 @@ describe('projectPaths', () => {
     const root = await project()
     await writeFile(join(root, 'product', 'scripts'), '')
     expect(projectPaths(root)).not.toHaveProperty('productScripts')
-  })
-
-  it('gives no productCode when behaviors.mjs does not exist', async () => {
-    const root = await project()
-    expect(projectPaths(root)).not.toHaveProperty('productCode')
   })
 
   it.each(['workbench/model', 'product/model'])('refuses a folder with no %s', async (missing) => {

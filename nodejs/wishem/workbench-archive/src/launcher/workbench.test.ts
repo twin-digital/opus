@@ -13,7 +13,6 @@ describe('workbenchOptions', () => {
       productModel: '/p/product/model',
       productViews: '/p/product/views/react',
       productScripts: '/p/product/scripts',
-      productCode: '/p/product/behaviors.mjs',
     }
     expect(workbenchOptions(project, { port: 5000, hubPort: 6000 }, root)).toEqual({
       model: '/p/workbench/model',
@@ -28,14 +27,13 @@ describe('workbenchOptions', () => {
     })
   })
 
-  it('leaves out productScripts when the project has none, and never gives productCode', () => {
+  it('leaves out productScripts when the project has none', () => {
     const options = workbenchOptions(
       { root: '/p', workbenchModel: '/p/w', productModel: '/p/m', productViews: '/p/v' },
       { port: 0, hubPort: 0 },
       root,
     )
     expect(options).not.toHaveProperty('productScripts')
-    expect(options).not.toHaveProperty('productCode')
     expect(options.port).toBe(0)
   })
 })

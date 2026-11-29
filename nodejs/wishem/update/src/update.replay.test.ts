@@ -70,7 +70,7 @@ const recordOf = (hub: ReturnType<typeof open>['hub']): HubRecord => ({
   inputs: hub.record(),
 })
 
-describe('the behaviors follow the record', () => {
+describe('the scripts follow the record', () => {
   it('gives the same parts in a replay', async () => {
     const id = componentId(1)
     const first = open(subsystems(id, counting))

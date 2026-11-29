@@ -1,10 +1,10 @@
 # @thrashplay/wishem-update
 
-The update subsystem of a Wishem construct. It runs the handlers of the scripts of a product and the native behaviors of a product. The package uses no Node.js API. The command `pnpm build --filter @thrashplay/wishem-update` fails when a source file uses a Node.js module or global.
+The update subsystem of a Wishem construct. It runs the handlers of the scripts of a product. The package uses no Node.js API. The command `pnpm build --filter @thrashplay/wishem-update` fails when a source file uses a Node.js module or global.
 
 ## The two subsystems
 
-`createUpdate({ store, scripts, behaviors })` gives two model subsystems:
+`createUpdate({ store, scripts })` gives two model subsystems:
 
 - The update subsystem has the ID `update`. It holds the state of the scripts (the part `update`) and runs the handlers.
 - The wrapped store has the ID and the first part of `store`. It applies each input type of the store as the store does, and then the writes of the handlers of that input.
@@ -12,8 +12,6 @@ The update subsystem of a Wishem construct. It runs the handlers of the scripts 
 Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`: `[time, ...createUpdate(...)]`. A construct has one update subsystem. The two subsystems declare the same input types: each input type of the store, `time/advance`, `time/set-running`, and `update/start`.
 
 `scripts` is the list of checked scripts (`LoadedScript` of `@thrashplay/wishem-scripts`). The default is an empty list. See that package for the files and the handlers of a script.
-
-`checkBehaviors(value)` returns the list, or throws a `TypeError` that names the position or the ID of the first problem. `createUpdate` calls it.
 
 ## The events
 
@@ -31,11 +29,11 @@ A component is live when the component and its entity are enabled. A component t
 
 ## The order
 
-The handlers run after the input of the store, for each entity in the order of the entities of the store, and for one entity for each component in its order. A handler gets the props after the writes of the handlers before it in the same input. After the handlers of a tick, the native behaviors run, in the order of the list.
+The handlers run after the input of the store, for each entity in the order of the entities of the store, and for one entity for each component in its order. A handler gets the props after the writes of the handlers before it in the same input.
 
 ## The writes
 
-A handler returns the props that it changes, or no value. A value is a `set-field` and `undefined` is a `clear-field`. The update subsystem applies each write to its copy of the model with the store, so the next handler sees it and the store checks each value. It puts the list of writes in `writes` of the part `update`. Each item has `script`, the name of the script (or the ID of a native behavior). The wrapped store applies the writes after the input of the store. For each other input, `writes` is an empty list, so the store never applies the writes of an earlier input again.
+A handler returns the props that it changes, or no value. A value is a `set-field` and `undefined` is a `clear-field`. The update subsystem applies each write to its copy of the model with the store, so the next handler sees it and the store checks each value. It puts the list of writes in `writes` of the part `update`. Each item has `script`, the name of the script. The wrapped store applies the writes after the input of the store. For each other input, `writes` is an empty list, so the store never applies the writes of an earlier input again.
 
 When no handler changes a field, the wrapped store returns the same part object, and the update subsystem returns the same part object when its state does not change.
 
@@ -63,8 +61,6 @@ A handler faults when it throws, returns a value that is not an object, returns 
 - `begun` and `started` keep their values from before the input. For a tick, the part `time` has one more tick.
 - `missed.live` holds the started components that were live before the input, in the model order. `missed.changed` holds, for each of them, the names of the mapped props that the input of the store changed. For a fault in the input of a clear, `missed` keeps its earlier value.
 
-A fault of a native behavior still refuses the input.
-
 ## The held fault
 
 While `fault` is not `null`:
@@ -89,25 +85,10 @@ While `fault` is not `null`:
 
 The update subsystem refuses the input in these cases:
 
-- A native behavior throws an error, or the store refuses a value that a behavior returns.
 - A fault is held and the input is `time/advance` or `update/start`.
 - The joined state has no part `time` with the numbers `ticks` and `now`, for a tick.
 
 The hub then refuses the input with the reason `invalid`, and no part changes. A fault of a handler is not a refusal: see "The fault of a handler".
-
-## A native behavior (`behaviors`)
-
-A native behavior has three members:
-
-- `id`: text that is not empty, and unique in one list. Use the form `<package>/<name>`.
-- `componentType`: the ID of one component type.
-- `update(fields, tick)`: a pure function. It gets the fields of one component and the tick. The behavior runs one time for each enabled component of its component type, also for two components of that type in one entity. Each change goes to the store as a `set-field` input with the ID of that component. It returns the new fields, or the same object.
-
-The behavior does not run for a component that has `enabled: false`, or for a component of an entity that has `enabled: false`. `enabledComponents` of `@thrashplay/wishem-core` selects the components.
-
-The tick holds `ms` (the length of the tick), and `ticks` and `now` of the part `time` after the tick.
-
-The update subsystem writes each field of the result whose value differs from the current value. A field that the result does not hold keeps its value. Each write goes through the store, so the store checks each value.
 
 ## Example
 

@@ -219,7 +219,7 @@ The limit: one connection at a time. For a short time between two connections, n
 - The container has the label `wishem-godot-pack=<8 hex digits>`. The function removes the container after a pass and after a failure.
 - When the export fails, the function rejects with the output of Godot.
 - To run a pack, use Godot 4.7.2: `godot --main-pack <file>.pck -- --link <url>`. The application shows the picture lines and writes no file.
-- `tests/pack.ui.test.ts` exports a pack, runs it in the image through the relay, and checks the line `picture 1 seq 0 color #1d4ed8`.
+- `tests/pack.ui.test.ts` exports a pack, runs it in the image through the relay, and checks the line `picture 1 seq 1 color #1d4ed8`.
 
 ## The screenshot test
 
@@ -227,7 +227,7 @@ The limit: one connection at a time. For a short time between two connections, n
 
 ### Run
 
-The test needs Docker, because the application runs in the image. It needs no running construct: the test starts its own sample construct with `startSampleConstruct` of `tests/sample-construct.ts`, with the time paused.
+The test needs Docker, because the application runs in the image. It needs no running construct: the test starts its own sample construct with `startSampleConstruct` of `tests/sample-construct.ts`, with the time paused. The sample construct runs the scripts of `sample-product/scripts`, so `update/start` is the first input and the first picture has `seq 1`.
 
 ```
 pnpm --filter @thrashplay/wishem-renderer-godot test:godot
@@ -245,11 +245,11 @@ pnpm --filter @thrashplay/wishem-renderer-godot test:ui
 ### Steps
 
 1. Start the sample construct.
-2. Start the application. Wait for `connected (link 1)` and a shot with `seq 0`. Each pixel is `#1d4ed8`.
-3. A link client of the test sends `time/advance` of 500. Wait for a shot with `seq 1`. Each pixel is `#b91c1c`, and the file differs from the first one.
+2. Start the application. Wait for `connected (link 1)` and a shot with `seq 1`. Each pixel is `#1d4ed8`.
+3. A link client of the test sends `time/advance` of 500. Wait for a shot with `seq 2`. Each pixel is `#b91c1c`, and the file differs from the first one.
 4. Wait 1500 milliseconds. No new shot comes.
 5. Close the construct. Wait for the line of the loss of the link.
-6. Start a construct on the same port. Wait for `connected (link 2)` and a new shot with `seq 0`. Each pixel is `#1d4ed8`.
+6. Start a construct on the same port. Wait for `connected (link 2)` and a new shot with `seq 1`. Each pixel is `#1d4ed8`.
 7. Close the runner. `docker ps -a` shows no container of the run.
 
 ### What the test proves

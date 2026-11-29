@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TIME_ID, timeInputs, type ClockTimer, type TimePart } from '@thrashplay/wishem-clock'
-import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY, behaviors } from '@thrashplay/wishem-sample-product'
+import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { createStore, type FieldValue, type Model } from '@thrashplay/wishem-core'
 import { readModelFolder, serveHub } from '@thrashplay/wishem-host-nodejs'
 import { createHub, hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
@@ -16,11 +18,14 @@ import { createProductHub, startProductClock, startProductConstruct } from './pr
 import type { ProductConstruct, ProductConstructOptions } from './product-construct.js'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
+const SCRIPTS_FOLDER = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 
 let model: Model
+let scripts: readonly LoadedScript[]
 
 beforeAll(async () => {
   model = (await readModelFolder(MODEL_FOLDER)).data as Model
+  scripts = await loadScripts(SCRIPTS_FOLDER)
 })
 
 /** A timer that the test calls, and a source of real time that the test sets. */
@@ -87,7 +92,7 @@ describe('startProductConstruct', () => {
     const construct = await startProductConstruct({
       id: 'play',
       model,
-      behaviors,
+      scripts,
       running: true,
       timer: clock.timer,
       now: clock.now,
@@ -142,7 +147,7 @@ describe('startProductConstruct', () => {
     expect(construct.id).toBe('play')
   })
 
-  it('gives the count 5 after five steps of 50 ms with the rules of the sample product', async () => {
+  it('gives the count 5 after five steps of 50 ms with the scripts of the sample product', async () => {
     const clock = await setup()
     const construct = await start(clock)
     for (let i = 0; i < 5; i++) {
@@ -152,9 +157,9 @@ describe('startProductConstruct', () => {
     expect(timeOf(construct.hub).ticks).toBe(5)
   })
 
-  it('keeps the count with no behaviors', async () => {
+  it('keeps the count with no scripts', async () => {
     const clock = await setup()
-    const construct = await start(clock, { behaviors: undefined })
+    const construct = await start(clock, { scripts: [] })
     for (let i = 0; i < 5; i++) {
       clock.fire(50)
     }
@@ -166,7 +171,8 @@ describe('startProductConstruct', () => {
     const clock = await setup()
     const construct = await start(clock)
     clock.fire(50)
-    expect(construct.hub.record().map((input) => input.source)).toEqual(['clock'])
+    expect(construct.hub.record().map((input) => input.type)).toEqual(['update/start', 'time/advance'])
+    expect(construct.hub.record()[1]?.source).toBe('clock')
   })
 
   it('gives the step of the clock to the timer, default 50 ms', async () => {
@@ -254,40 +260,6 @@ describe('startProductConstruct', () => {
     const result = await manager.submit(hubInputs.rewind(0))
     expect(result).toMatchObject({ ok: true })
     expect(timeOf(construct.hub).ticks).toBe(0)
-  })
-
-  it('rejects when two behaviors have one ID, and holds no timer', async () => {
-    const clock = await setup()
-    await expect(start(clock, { behaviors: [behaviors[0], behaviors[0]] })).rejects.toThrow(
-      'Two behaviors have the id "sample-product/count".',
-    )
-    expect(clock.active).toBe(0)
-  })
-
-  it('gives the part time that advances, and a count larger than 0, with the behaviors', async () => {
-    const clock = await setup()
-    const construct = await start(clock)
-    clock.fire(50)
-    expect(countOf(construct.hub)).toBeGreaterThan(0)
-    expect(timeOf(construct.hub).ticks).toBe(1)
-  })
-
-  it('refuses time/advance with invalid for a behavior that throws, and names it', async () => {
-    const clock = await setup()
-    const broken = {
-      id: 'test/broken',
-      componentType: COUNTER_TYPE,
-      update: (): never => {
-        throw new Error('it broke')
-      },
-    }
-    const construct = await start(clock, { behaviors: [broken] })
-    const port = await open(construct, { id: 'client', kind: 'input' })
-    const result = await port.submit(timeInputs.advance(50))
-    expect(result).toMatchObject({ ok: false, reason: 'invalid' })
-    expect(result).toMatchObject({
-      problems: [{ path: ['behaviors', 'test/broken', expect.any(String), expect.any(String)] }],
-    })
   })
 
   it('rejects when the clock fails to start, and releases the port', async () => {
@@ -399,7 +371,7 @@ describe('a start whose clock cannot start (#685)', () => {
   }
 
   it('closes the clock port', () => {
-    const hub = createProductHub({ model, behaviors, running: true })
+    const hub = createProductHub({ model, scripts, running: true })
     hub.start()
     expect(() => startProductClock(hub, { stepMs: 50, timer: failingTimer })).toThrow('The timer cannot start.')
     expect(() => hub.attach({ id: 'clock', kind: 'input' })).not.toThrow()
@@ -416,7 +388,7 @@ describe('a start whose clock cannot start (#685)', () => {
       })
     })
     await expect(
-      startProductConstruct({ id: 'play', model, behaviors, running: true, port, timer: failingTimer }),
+      startProductConstruct({ id: 'play', model, scripts, running: true, port, timer: failingTimer }),
     ).rejects.toThrow('The timer cannot start.')
     expect(await canListen(port)).toBe(true)
   })
@@ -425,7 +397,7 @@ describe('a start whose clock cannot start (#685)', () => {
 describe('startProductClock', () => {
   it('stops the clock and closes the clock port on stop', () => {
     const clock = makeClock()
-    const hub = createProductHub({ model, behaviors, running: true })
+    const hub = createProductHub({ model, scripts, running: true })
     hub.start()
     const started = startProductClock(hub, { stepMs: 50, timer: clock.timer, now: clock.now })
     expect(clock.active).toBe(1)

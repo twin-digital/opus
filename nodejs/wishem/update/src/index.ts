@@ -1,6 +1,5 @@
-export { checkBehaviors } from './check-behaviors.js'
 export { UPDATE_ID, UPDATE_START, createUpdate } from './update.js'
-export type { Fields, NativeBehavior, Tick, UpdateOptions } from './update.js'
+export type { UpdateOptions } from './update.js'
 export type { MissedEvents, ScriptFault, StoreWrite, UpdatePart } from './part.js'
 export { attachScripts } from './scripts-port.js'
 export type { ScriptsPort } from './scripts-port.js'

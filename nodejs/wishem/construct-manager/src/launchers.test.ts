@@ -23,7 +23,7 @@ vi.mock('node:child_process', () => ({
   },
 }))
 
-const { checkProductCode, checkProductScripts, childProcessLauncher } = await import('./launchers.js')
+const { checkProductScripts, childProcessLauncher } = await import('./launchers.js')
 
 type SendCallback = (error: Error | null) => void
 
@@ -214,10 +214,10 @@ describe('childProcessLauncher on the start', () => {
     await launched.close()
   })
 
-  it('sends stepMs and productCode in the start message when the options are set', async () => {
+  it('sends stepMs in the start message when the option is set', async () => {
     const { sent } = makeLiveChild()
-    const launched = await childProcessLauncher({ stepMs: 20, productCode: 'file:///product.js' })(start)
-    expect(sent[0]).toMatchObject({ t: 'start', stepMs: 20, productCode: 'file:///product.js' })
+    const launched = await childProcessLauncher({ stepMs: 20 })(start)
+    expect(sent[0]).toMatchObject({ t: 'start', stepMs: 20 })
     await launched.close()
   })
 
@@ -454,51 +454,6 @@ describe('childProcessLauncher on close', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(child.kill).toHaveBeenCalledWith('SIGKILL')
     await closing
-  })
-})
-
-describe('checkProductCode with a stub child', () => {
-  beforeEach(() => {
-    stubs.children.length = 0
-    stubs.forks.length = 0
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('forks with no output pipe', async () => {
-    makeChild((_message, _callback, self) => {
-      queueMicrotask(() => self.emit('message', { t: 'checked', count: 1 }))
-    })
-    expect(await checkProductCode('file:///product.js')).toEqual({ ok: true, count: 1 })
-    expect(stubs.forks[0][2]).toMatchObject({ stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
-  })
-
-  it('gives load with the message of an error event', async () => {
-    makeChild((_message, _callback, self) => {
-      queueMicrotask(() => self.emit('error', new Error('boom')))
-    })
-    expect(await checkProductCode('file:///product.js')).toEqual({ ok: false, reason: 'load', message: 'boom' })
-  })
-
-  it('gives load with the exit text when the child ends with no answer', async () => {
-    makeChild((_message, _callback, self) => {
-      queueMicrotask(() => self.emit('close', 1, null))
-    })
-    expect(await checkProductCode('file:///product.js')).toEqual({
-      ok: false,
-      reason: 'load',
-      message: 'The process of the construct ended with the exit code 1.',
-    })
-  })
-
-  it('keeps no timer after the answer', async () => {
-    vi.useFakeTimers()
-    makeChild((_message, _callback, self) => {
-      queueMicrotask(() => self.emit('message', { t: 'checked', count: 2 }))
-    })
-    expect(await checkProductCode('file:///product.js')).toEqual({ ok: true, count: 2 })
-    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

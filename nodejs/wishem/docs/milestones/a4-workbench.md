@@ -8,7 +8,7 @@ The milestone A4 delivered the sample product and a workbench that mounts a prod
 2. List the things of the product and change one.
 3. Run, pause, step, step back, and stop a product construct.
 4. A product construct in a child process.
-5. The `wishem` command with `--product` and `--product-code`.
+5. The `wishem` command with `--product` and `--product-scripts`.
 6. A list of references.
 7. Clear a field.
 8. Live values stay when an entity is added or removed.
@@ -69,16 +69,16 @@ The script prints `step <n> <step>: done` for each step and then the state of th
 Terminal 1:
 
 ```sh
-pnpm --filter @thrashplay/wishem-workbench-app start --product /tmp/a4-product --product-code @thrashplay/wishem-sample-product --product-views nodejs/wishem/sample-product/views/react
+pnpm --filter @thrashplay/wishem-workbench-app start --product /tmp/a4-product --product-scripts nodejs/wishem/sample-product/scripts --product-views nodejs/wishem/sample-product/views/react
 ```
 
 Result:
 
 ```text
-$ exec node scripts/start.ts --product /tmp/a4-product --product-code @thrashplay/wishem-sample-product --product-views nodejs/wishem/sample-product/views/react
+$ exec node scripts/start.ts --product /tmp/a4-product --product-scripts nodejs/wishem/sample-product/scripts --product-views nodejs/wishem/sample-product/views/react
 wishem: model /.../nodejs/wishem/workbench/model
 wishem: product /tmp/a4-product
-wishem: product code @thrashplay/wishem-sample-product
+wishem: product scripts /.../nodejs/wishem/sample-product/scripts
 wishem: product views /.../nodejs/wishem/sample-product/views/react
 wishem: product: 2 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link
@@ -182,12 +182,12 @@ Result: two processes. The process `node scripts/start.ts ...` is the parent. Th
 
 A stop and a start in one pass (the two inputs in one turn) also give a new process: see section 5, step 4.
 
-## 5. The `wishem` command with `--product` and `--product-code`
+## 5. The `wishem` command with `--product` and `--product-scripts`
 
 Stop the workbench first (Ctrl+C in terminal 1). Both programs use the port 4747. Terminal 1:
 
 ```sh
-pnpm --filter @thrashplay/wishem-workbench exec wishem start /tmp/a4-model --product /tmp/a4-product --product-code @thrashplay/wishem-sample-product
+pnpm --filter @thrashplay/wishem-workbench exec wishem start /tmp/a4-model --product /tmp/a4-product --product-scripts "$PWD/nodejs/wishem/sample-product/scripts"
 ```
 
 Result:
@@ -195,13 +195,13 @@ Result:
 ```text
 wishem: model /tmp/a4-model
 wishem: product /tmp/a4-product
-wishem: product code @thrashplay/wishem-sample-product
+wishem: product scripts /.../nodejs/wishem/sample-product/scripts
 wishem: 1 component type, 1 entity
 wishem: product: 2 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link
 ```
 
-The command `pnpm exec` starts the command in the folder `nodejs/wishem/workbench`. Give an absolute path for each folder and module, as these lines do.
+The command `pnpm exec` starts the command in the folder `nodejs/wishem/workbench`. Give an absolute path for each folder, as these lines do.
 
 1. Start a product construct. Terminal 2:
 
@@ -243,12 +243,12 @@ The command `pnpm exec` starts the command in the folder `nodejs/wishem/workbenc
 
 7. Faults of the options. Each command prints its reason and starts no server:
 
-   | Command                                                                                           | Result                                                                                                                                     |
-   | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-   | `wishem start /tmp/a4-model --product-code @thrashplay/wishem-sample-product` (no `--product`)    | `wishem: --product-code needs --product`, the usage line, exit code 2                                                                      |
-   | `wishem start`                                                                                    | The usage line, exit code 2                                                                                                                |
-   | `... --product /tmp/a4-product --product-code ./nope.mjs`                                         | `wishem: the product code ./nope.mjs cannot be loaded: Cannot find module '...nodejs/wishem/workbench/nope.mjs' imported from ...`, exit 1 |
-   | a module `/tmp/a4-bad.mjs` with the text `export const behaviors = 5`, and `--product-code` of it | `wishem: the product code has no correct list behaviors: The behaviors are not a list.`, exit code 1                                       |
+   | Command                                                                                                                 | Result                                                                                                                                 |
+   | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+   | `wishem start /tmp/a4-model --product-scripts /.../nodejs/wishem/sample-product/scripts` (no `--product`)               | `wishem: --product-scripts needs --product`, the usage line, exit code 2                                                               |
+   | `wishem start`                                                                                                          | The usage line, exit code 2                                                                                                            |
+   | `... --product /tmp/a4-product --product-scripts ./nope`                                                                | `wishem: the product scripts folder /.../nodejs/wishem/workbench/nope does not exist`, exit 1                                          |
+   | a folder `/tmp/a4-bad` with `Bad.ts` (the text `export default {`) and `Bad.script.json`, and `--product-scripts` of it | `wishem: the product scripts are not correct: Bad.ts: the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: ...`, exit code 1 |
 
    `pnpm exec` adds the lines `[ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL] Command failed with exit code <n>` and its own exit code 1.
 
@@ -262,7 +262,7 @@ cp -r nodejs/wishem/workbench-app/tests/fixtures/list-product /tmp/a4-list
 pnpm --filter @thrashplay/wishem-workbench-app start --product /tmp/a4-list
 ```
 
-Result: the usual lines of section 1 (without a product code line). Open the page. The list has `Deck e_1f2a3b4c` and three `Card` items (`e_2a3b4c5d`, `e_3b4c5d6e`, `e_4c5d6e7f`). The name of an item is the label of its component type.
+Result: the usual lines of section 1 (without a product scripts line). Open the page. The list has `Deck e_1f2a3b4c` and three `Card` items (`e_2a3b4c5d`, `e_3b4c5d6e`, `e_4c5d6e7f`). The name of an item is the label of its component type.
 
 Select `Deck e_1f2a3b4c`. Result: the group `Deck` has the field `Cards` with the type `REFERENCE-LIST`. The list control shows two items, `Card · e_2a3b4c5d` and `Card · e_3b4c5d6e`, each with the button Remove. Below them are a select (`Add to Cards`) with the options `Deck · e_1f2a3b4c` and `Card · e_4c5d6e7f`, the button Add, and the button Clear.
 
@@ -366,7 +366,7 @@ Result:
 3. productChanges: ["product/add-entity"]
 ```
 
-- Lines 1: the update subsystem runs the behaviors of the sample product. The count is a number (1, then 2), and the color goes to the next color at each tick.
+- Lines 1: the update subsystem runs the scripts of the sample product. The count is a number (1, then 2), and the color goes to the next color at each tick.
 - Lines 2: the store has a field type `reference-list`, the inputs `add-reference`, `remove-reference`, and `clear-field`, and it does not freeze the array that the caller gave.
 - Line 3: `productChanges` turns the change of a product model into store inputs. One added entity gives one `add-entity`.
 
@@ -380,6 +380,6 @@ The writer did each step and found no step that fails to give its result. The wr
 - The panel shows the authored values of the product. It does not show the live values of the running product construct. The stage shows them. The workbench does not write live values to `state.json`.
 - The run controls and the stage work only for the product construct `play`. The workbench has no screen for more than one product construct.
 - The views of the stage get no input port. The stage only draws.
-- A running product construct keeps the product code that it loaded. A stop and a start load the new code.
-- A relative `--product-code` path of the `wishem` command starts from the folder of the command process. `pnpm exec` sets that folder to `nodejs/wishem/workbench`.
+- A running product construct keeps the product scripts that it loaded. A stop and a start load the new scripts.
+- A relative `--product-scripts` path of the `wishem` command starts from the folder of the command process. `pnpm exec` sets that folder to `nodejs/wishem/workbench`.
 - The page driver has no step for the control of a list of references. Only the buttons of a person, or a custom script, use it.

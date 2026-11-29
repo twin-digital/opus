@@ -74,7 +74,7 @@ The option `launch` is a `ProductConstructLauncher`. It starts one product const
 ```ts
 import { childProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
 
-const launch = childProcessLauncher({ productCode: new URL('./product.js', import.meta.url).href })
+const launch = childProcessLauncher({ productScripts: '/path/to/product/scripts' })
 ```
 
 The example below uses `inProcessLauncher`, which runs each product construct in the process of the caller.
@@ -85,7 +85,7 @@ import { createStore } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub } from '@thrashplay/wishem-hub'
-import { behaviors } from '@thrashplay/wishem-sample-product'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { constructInputs, createConstructList } from '@thrashplay/wishem-construct-manager'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { attachConstructManager, inProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
@@ -98,13 +98,14 @@ const eventually = async (check: () => boolean) => {
 
 const folder = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 const model = (await readModelFolder(folder)).data as Model
+const scripts = await loadScripts(fileURLToPath(new URL('../../sample-product/scripts', import.meta.url)))
 const hub = createHub({
   subsystems: [createStore(), createStore({ id: 'product', model }), createConstructList()],
 })
 hub.start()
 const manager = attachConstructManager({
   hub,
-  launch: inProcessLauncher({ behaviors }),
+  launch: inProcessLauncher({ scripts }),
   log: (line) => console.log(line),
 })
 const client = hub.attach({ id: 'client', kind: 'input' })
@@ -124,7 +125,7 @@ The construct manager attaches the input port `construct-manager` and the output
 
 A product construct (`startProductConstruct`, or a product construct process) holds:
 
-- a hub with the parts `time`, `update`, and `store`. The update subsystem runs the `scripts` and the `behaviors`. The part `time` holds `stepMs`, the step length of the clock (default 50 milliseconds)
+- a hub with the parts `time`, `update`, and `store`. The update subsystem runs the `scripts`. The part `time` holds `stepMs`, the step length of the clock (default 50 milliseconds)
 - a link server on the port of the option `port` (`linkUrl`, for example `ws://127.0.0.1:41377/link`). The default is 0: the system selects a free port. A port in use rejects `startProductConstruct` with `EADDRINUSE`, and then no timer and no open port stay.
 - the option `handleRequest(request, response)`. The link server gives it each HTTP request that does not open a WebSocket. `url` is the HTTP address of the link server (for example `http://127.0.0.1:41377`). The construct manager gives no handler: `GET /` gets status 404. When the handler throws or rejects, the link server answers status 500, or ends the response if the handler sent the headers. The link keeps running.
 - a clock on the port `clock`
@@ -164,7 +165,7 @@ The construct manager writes these log lines:
 
 The order of the start:
 
-1. The launcher forks the process and sends `start`. The child loads the product code (`productCode`, a file URL) and the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScripts`), checks them, makes the hub, starts the hub, and sends `update/start` when it has product scripts.
+1. The launcher forks the process and sends `start`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScripts`), checks them, makes the hub, starts the hub, and sends `update/start` when it has product scripts.
 2. The child answers `ready`. The launcher opens a link on the IPC channel with the IDs `construct-manager` (input) and `construct-manager-reader` (output).
 3. The launcher sends `serve`. The child serves the WebSocket link on a port that the system selects, starts the clock, and answers `serving` with the address.
 
@@ -188,11 +189,7 @@ Each fault gives `ended` a message, and the manager reports `failed`. The launch
 | No result of a `submit` in `answerMs`                                                  | The `submit` of `input` rejects with the same message. The launcher kills the process.                |
 | The process does not end in `stopMs` after `close()`                                   | The launcher sends `SIGKILL`.                                                                         |
 
-A new process loads the current product code file and the current product scripts. A running construct keeps the code that it loaded. The process writes the fault line of a script to its standard error, so the construct manager prints `wishem: construct <id>: the script <name> failed at the event <event>: <message>`. A script that cannot be loaded rejects the launch with a message that names its file.
-
-## The check of the product code
-
-`checkProductCode(url, { answerMs })` imports the product code in a short child process and checks the behaviors. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message }`. `reason` is `load` (the import failed, or the check did not end in `answerMs`, default 5000) or `behaviors` (the message of `checkBehaviors`). The process ends in each case.
+A new process loads the current product scripts. A running construct keeps the scripts that it loaded. The process writes the fault line of a script to its standard error, so the construct manager prints `wishem: construct <id>: the script <name> failed at the event <event>: <message>`. A script that cannot be loaded rejects the launch with a message that names its file.
 
 `inProcessLauncher(options)` runs the construct in this process with `startProductConstruct`, for tests with a fake clock. Its `LaunchedConstruct` also has `hub`.
 

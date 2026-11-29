@@ -8,8 +8,6 @@ export interface ProjectPaths {
   productViews: string
   /** The folder `product/scripts`. Absent when it does not exist. */
   productScripts?: string
-  /** Absent when `product/behaviors.mjs` does not exist. */
-  productCode?: string
 }
 
 export type ProjectErrorReason = 'exists' | 'not-a-project'
@@ -37,7 +35,6 @@ export const projectPaths = (folder: string): ProjectPaths => {
       )
     }
   }
-  const productCode = join(root, 'product', 'behaviors.mjs')
   const productScripts = join(root, 'product', 'scripts')
   return {
     root,
@@ -45,6 +42,5 @@ export const projectPaths = (folder: string): ProjectPaths => {
     productModel: join(root, 'product', 'model'),
     productViews: join(root, 'product', 'views', 'react'),
     ...(isFolder(productScripts) ? { productScripts } : {}),
-    ...(existsSync(productCode) ? { productCode } : {}),
   }
 }

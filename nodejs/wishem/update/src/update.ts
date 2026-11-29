@@ -1,20 +1,6 @@
 import { TIME_ID } from '@thrashplay/wishem-clock'
-import {
-  enabledComponents,
-  isEqual,
-  storeInputs,
-  type FieldValue,
-  type Id,
-  type Model,
-  type PropMap,
-} from '@thrashplay/wishem-core'
-import {
-  InputRefusedError,
-  type ApplyContext,
-  type InputProblem,
-  type ModelSubsystem,
-  type RecordedInput,
-} from '@thrashplay/wishem-hub'
+import { isEqual, storeInputs, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
+import { InputRefusedError, type ApplyContext, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
   createLookups,
   createRandom,
@@ -24,7 +10,6 @@ import {
   type ScriptContext,
   type ScriptEvent,
 } from '@thrashplay/wishem-scripts'
-import { checkBehaviors } from './check-behaviors.js'
 import { changedProps, eventsOf, liveComponents, retypedComponents, type ComponentEvent } from './events.js'
 import type { MissedEvents, ScriptFault, StoreWrite, UpdatePart } from './part.js'
 
@@ -34,35 +19,17 @@ export const UPDATE_START = 'update/start'
 const TICK = 'time/advance'
 const SET_RUNNING = 'time/set-running'
 
-/** The fields of one component: field ID to value. */
-export type Fields = Readonly<Record<Id, FieldValue>>
-
-/** The facts of one tick that a behavior gets. */
-export interface Tick {
-  /** The length of the tick in milliseconds: the payload `ms` of `time/advance`. */
-  readonly ms: number
-  /** `ticks` of the part `time` after the tick. */
-  readonly ticks: number
-  /** `now` of the part `time` after the tick. */
-  readonly now: number
-}
-
-/** A behavior whose code a person wrote. */
-export interface NativeBehavior {
-  /** Not empty, and unique in one list. For example `sample-product/count`. */
-  readonly id: string
-  /** The ID of the component type. */
-  readonly componentType: Id
-  /** A pure function. Returns the new fields, or the same object. */
-  readonly update: (fields: Fields, tick: Tick) => Fields
-}
-
 export interface UpdateOptions {
   store: ModelSubsystem<Model>
   /** Default: none. */
   scripts?: readonly LoadedScript[]
-  /** Default: none. They run after the handlers of `time/advance`, in the order of the list. */
-  behaviors?: readonly NativeBehavior[]
+}
+
+/** The facts of one tick. */
+interface Tick {
+  readonly ms: number
+  readonly ticks: number
+  readonly now: number
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
@@ -80,15 +47,6 @@ const readTick = (input: RecordedInput, context: ApplyContext): Tick => {
   return { ms: typeof ms === 'number' ? ms : 0, ticks, now }
 }
 
-const refuse = (prefix: string, path: readonly (string | number)[], problems: readonly InputProblem[]): never => {
-  throw new InputRefusedError(
-    problems.map((problem) => ({
-      message: `${prefix}${problem.message}`,
-      path: [...path, ...(problem.path ?? [])],
-    })),
-  )
-}
-
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
 
@@ -104,11 +62,10 @@ const eventOf = (event: ComponentEvent, tick: Tick | undefined): ScriptEvent => 
 
 /**
  * The update subsystem (ID `update`) and the wrapped store (the ID and the first part of `store`), in this order.
- * Put them after `time`. Throws the error of `checkBehaviors`.
+ * Put them after `time`.
  */
 export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<UpdatePart>, ModelSubsystem<Model>] => {
   const { store } = options
-  const behaviors = checkBehaviors(options.behaviors ?? [])
   const scripts = new Map((options.scripts ?? []).map((script) => [script.componentType, script]))
   const propMapOf = (componentType: Id): PropMap | undefined => scripts.get(componentType)?.props
   const inputs = storeInputs(store.id)
@@ -118,58 +75,6 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
   const writeInput = (input: RecordedInput, write: StoreWrite): RecordedInput => {
     const made = write.type === 'set-field' ? inputs.setField(write.payload) : inputs.clearField(write.payload)
     return { ...input, type: made.type, payload: made.payload }
-  }
-
-  const runBehavior = (
-    behavior: NativeBehavior,
-    start: Model,
-    input: RecordedInput,
-    context: ApplyContext,
-    tick: Tick,
-    writes: StoreWrite[],
-  ): Model => {
-    let part = start
-    for (const { id: entity } of start.entities) {
-      const current = part.entities.find((candidate) => candidate.id === entity)
-      if (current === undefined) {
-        continue
-      }
-      for (const { id: componentId } of enabledComponents(current).filter(
-        (candidate) => candidate.type === behavior.componentType,
-      )) {
-        const component = part.entities
-          .find((candidate) => candidate.id === entity)
-          ?.components.find((candidate) => candidate.id === componentId)
-        if (component === undefined) {
-          continue
-        }
-        const { fields } = component
-        const prefix = `The behavior "${behavior.id}" for the entity "${entity}", component "${component.id}": `
-        const path = ['behaviors', behavior.id, entity, component.id]
-        try {
-          const result = behavior.update(fields, tick)
-          for (const [field, value] of Object.entries(result)) {
-            if (fields[field] === value) {
-              continue
-            }
-            const write: StoreWrite = {
-              type: 'set-field',
-              payload: { component: component.id, field, value },
-              script: behavior.id,
-            }
-            part = store.apply(part, writeInput(input, write), context)
-            writes.push(write)
-          }
-        } catch (error) {
-          if (error instanceof InputRefusedError) {
-            return refuse(prefix, path, error.problems)
-          }
-          const message = error instanceof Error ? error.message : String(error)
-          return refuse(prefix, path, [{ message }])
-        }
-      }
-    }
-    return part
   }
 
   /** Runs the handlers of the events of one input. Gives the model and the writes, or the first fault. */
@@ -358,13 +263,7 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
           writes: [],
         }
       }
-      let model = handled.model
-      const writes = handled.writes
-      if (tick) {
-        for (const behavior of behaviors) {
-          model = runBehavior(behavior, model, input, context, tick, writes)
-        }
-      }
+      const { writes } = handled
       const started = sameList(result.started, part.started) ? part.started : result.started
       if (begun === part.begun && started === part.started && writes.length === 0) {
         return part.writes.length === 0 ? part : { ...part, writes: [] }

@@ -59,7 +59,7 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
    ```sh
    pnpm --filter @thrashplay/wishem-workbench exec wishem build \
      --product "$PWD/nodejs/wishem/sample-product/model" \
-     --product-code @thrashplay/wishem-sample-product \
+     --product-scripts "$PWD/nodejs/wishem/sample-product/scripts" \
      --product-views "$PWD/nodejs/wishem/sample-product/views/react" \
      --name sample-product --step-ms 500 --out "$WORK/out/sample-product"
    ```
@@ -68,7 +68,7 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
 
    ```text
    wishem: product /.../nodejs/wishem/sample-product/model
-   wishem: product code @thrashplay/wishem-sample-product
+   wishem: product scripts /.../nodejs/wishem/sample-product/scripts
    wishem: views /.../nodejs/wishem/sample-product/views/react
    wishem: 2 component types, 1 entity
    wishem: build at /.../out/sample-product
@@ -155,7 +155,7 @@ Docker is necessary.
    ```sh
    pnpm --filter @thrashplay/wishem-workbench exec wishem build \
      --product "$PWD/nodejs/wishem/sample-product/model" \
-     --product-code @thrashplay/wishem-sample-product \
+     --product-scripts "$PWD/nodejs/wishem/sample-product/scripts" \
      --godot-views "$PWD/nodejs/wishem/renderer-godot/godot/views" \
      --name sample-godot --step-ms 500 --out "$WORK/out/sample-godot"
    ```
@@ -237,8 +237,8 @@ This section installs the prerelease `wishem-workbench-v0.1.0` from GitHub, as a
    ```text
    usage: wishem new <folder>
           wishem workbench [<folder>] [--port <number>] [--hub-port <number>]
-          wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]
-          wishem build --product <folder> --out <folder> [--product-code <module>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]
+          wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]
+          wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]
    ```
 
 3. Look at the install: `ls "$WORK/npm/lib/node_modules/@thrashplay/wishem"`. Result: `GUIDE.md`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, `bin`, `dist`, `node_modules`, `package.json`. `package.json` has `"private": true` and `"engines": { "node": "24.x" }`. `GUIDE.md` is the same as `nodejs/wishem/docs/designer-guide.md`.
@@ -261,7 +261,7 @@ wishem new my-game
    wishem: start the workbench with: cd my-game && wishem workbench
    ```
 
-   The folder has `README.txt`, `.gitignore` (the lines `.wishem/` and `build/`), `workbench/model/` (`definitions` and `state.json`), `product/model/definitions/` (empty), `product/model/state.json` (`{ "entities": [] }`), `product/views/react/` (empty), and `product/behaviors.mjs` (`export const behaviors = []`). `README.txt` has the commands with the paths of this project.
+   The folder has `README.txt`, `.gitignore` (the lines `.wishem/` and `build/`), `workbench/model/` (`definitions` and `state.json`), `product/model/definitions/` (empty), `product/model/state.json` (`{ "entities": [] }`), `product/views/react/` (empty), and `product/scripts/` (empty). `README.txt` has the commands with the paths of this project.
 
 2. Run `wishem new my-game` again. Result: `wishem: /.../games/my-game exists and is not empty`, exit code 1, and no file changes.
 
@@ -281,7 +281,7 @@ wishem new my-game
    ```text
    wishem: model /.../games/my-game/workbench/model
    wishem: product /.../games/my-game/product/model
-   wishem: product code /.../games/my-game/product/behaviors.mjs
+   wishem: product scripts /.../games/my-game/product/scripts
    wishem: product views /.../games/my-game/product/views/react
    wishem: product: 0 component types, 0 entities
    wishem: link at ws://127.0.0.1:4747/link
@@ -311,7 +311,7 @@ wishem new my-game
 
    Result: after 3 seconds, with no reload and no restart, the panel ENTITIES lists one item `1 Counter, Color` with the short ID `E_99969ED3`. The terminal 1 line `product: 0 component types, 0 entities` does not change (the workbench wrote it at the start).
 
-6. Press Run on the page. Result: the run area says `PRODUCT RUNNING`, the controls change to Stop, Pause, Step, and Step back, and the area shows `TICK <n>` with the time (about `TICK 28 1.40 S`). The stage shows a color box `Color #1d4ed8` and the text `Count 0`. The count and the color do not change, because `behaviors.mjs` has no behavior. Press Pause. Result: `PRODUCT PAUSED`, the tick and the time stop.
+6. Press Run on the page. Result: the run area says `PRODUCT RUNNING`, the controls change to Stop, Pause, Step, and Step back, and the area shows `TICK <n>` with the time (about `TICK 28 1.40 S`). The stage shows a color box `Color #1d4ed8` and the text `Count 0`. The count and the color do not change, because `product/scripts` has no script. Press Pause. Result: `PRODUCT PAUSED`, the tick and the time stop.
 
 7. Press Ctrl+C in terminal 1. Result: exit code 0.
 
@@ -324,7 +324,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
 1. In a new project, build with no view. In `$WORK/games`, run `wishem new empty-game`, and then in the folder `empty-game`:
 
    ```sh
-   wishem build --product product/model --product-code ./product/behaviors.mjs \
+   wishem build --product product/model --product-scripts ./product/scripts \
      --product-views product/views/react --name my-game --out build/my-game
    ```
 
@@ -334,7 +334,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
 
    ```text
    wishem: product /.../games/my-game/product/model
-   wishem: product code ./product/behaviors.mjs
+   wishem: product scripts /.../games/my-game/product/scripts
    wishem: views /.../games/my-game/product/views/react
    wishem: 2 component types, 1 entity
    wishem: build at /.../games/my-game/build/my-game
@@ -362,14 +362,14 @@ Run in the project `my-game` of section 7, which now has the sample product.
    wishem: link at ws://127.0.0.1:4770/link
    ```
 
-   Open the page. Result: `Color #1d4ed8` and `Count 0`. The count stays 0 (no behavior). Press Ctrl+C: exit code 0. `THIRD-PARTY-NOTICES.txt` has `react`, `react-dom`, `scheduler`, and `ws`.
+   Open the page. Result: `Color #1d4ed8` and `Count 0`. The count stays 0 (no script). Press Ctrl+C: exit code 0. `THIRD-PARTY-NOTICES.txt` has `react`, `react-dom`, `scheduler`, and `ws`.
 
 5. Build with Godot (Docker is necessary). In `my-game`:
 
    ```sh
    mkdir -p product/views/godot
    cp -r "<root of the repository>/nodejs/wishem/renderer-godot/godot/views/." product/views/godot/
-   wishem build --product product/model --product-code ./product/behaviors.mjs \
+   wishem build --product product/model --product-scripts ./product/scripts \
      --godot-views product/views/godot --name my-game-godot --out build/my-game-godot
    ```
 

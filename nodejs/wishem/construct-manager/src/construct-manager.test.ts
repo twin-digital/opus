@@ -6,7 +6,7 @@ import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub, hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Hub, HubEvent, Input, Port, RemoteLink } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
-import type { NativeBehavior } from '@thrashplay/wishem-update'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import {
   COLOR_COMPONENT,
   COLOR_FIELD,
@@ -15,7 +15,6 @@ import {
   COUNTER_COMPONENT,
   COUNTER_TYPE,
   SAMPLE_ENTITY,
-  behaviors,
 } from '@thrashplay/wishem-sample-product'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
@@ -110,7 +109,10 @@ const setCount = (store: string, value: number): Input => ({
   payload: { component: COUNTER_COMPONENT, field: COUNT_FIELD, value },
 })
 
-const duplicates = [behaviors[0], behaviors[0]]
+const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
+const sampleScripts = await loadScripts(SAMPLE_SCRIPTS)
+
+const START_FAILURE = 'The launcher of the test failed.'
 
 const SECOND = 'e_22222222-2222-4222-8222-222222222222'
 const THIRD = 'e_33333333-3333-4333-8333-333333333333'
@@ -185,17 +187,18 @@ const linkModel = (): Model => ({
   ],
 })
 
-/** A behavior of the component type Color that throws an error from the read of its type after `fault.armed` is set. */
+/** A script of the component type Color that throws an error from the read of its handlers after `fault.armed` is set. */
 const fault = { armed: false }
-const exploding: NativeBehavior = {
-  id: 'test/explode',
-  get componentType() {
+const exploding: LoadedScript = {
+  name: 'Explode',
+  componentType: COLOR_TYPE,
+  props: {},
+  get handlers() {
     if (fault.armed) {
       throw new Error('boom')
     }
-    return COLOR_TYPE
+    return {}
   },
-  update: (fields) => fields,
 }
 
 const REPORT_LIMIT = 500
@@ -218,7 +221,13 @@ const limitReports = (hub: Hub) => {
   return guard
 }
 
-type TestOptions = Partial<ConstructManagerOptions> & Pick<InProcessLauncherOptions, 'behaviors' | 'scripts' | 'stepMs'>
+interface StartFailures {
+  /** The number of the next starts that throw `START_FAILURE`. */
+  remaining: number
+}
+
+type TestOptions = Partial<ConstructManagerOptions> &
+  Pick<InProcessLauncherOptions, 'scripts' | 'stepMs'> & { failures?: StartFailures }
 
 describe('attachConstructManager', () => {
   let clock: ReturnType<typeof makeClock>
@@ -230,19 +239,26 @@ describe('attachConstructManager', () => {
   let links: RemoteLink[]
   let guard: { exceeded: boolean }
 
-  const attachManager = ({ behaviors: list = behaviors, scripts, stepMs, ...rest }: TestOptions) =>
-    attachConstructManager({
+  const attachManager = ({ scripts = sampleScripts, stepMs, failures, ...rest }: TestOptions) => {
+    const inner = inProcessLauncher({
+      scripts,
+      ...(stepMs === undefined ? {} : { stepMs }),
+      timer: clock.timer,
+      now: clock.now,
+    })
+    return attachConstructManager({
       hub,
       log: (line) => lines.push(line),
-      launch: inProcessLauncher({
-        behaviors: list,
-        ...(scripts === undefined ? {} : { scripts }),
-        ...(stepMs === undefined ? {} : { stepMs }),
-        timer: clock.timer,
-        now: clock.now,
-      }),
+      launch: (start, hooks) => {
+        if (failures !== undefined && failures.remaining > 0) {
+          failures.remaining -= 1
+          return Promise.reject(new Error(START_FAILURE))
+        }
+        return inner(start, hooks)
+      },
       ...rest,
     })
+  }
 
   const setup = (options: TestOptions = {}, productModel: Model = model) => {
     clock = makeClock()
@@ -391,9 +407,9 @@ describe('attachConstructManager', () => {
         await tester.submit(constructInputs.start('check'))
       },
       () => ({
-        behaviors: new Proxy([...behaviors], {
+        scripts: new Proxy([...sampleScripts], {
           get: (target, property, receiver) => {
-            if (property === 'forEach') {
+            if (property === 'map') {
               calls += 1
               closing ??= manager.close()
             }
@@ -464,13 +480,11 @@ describe('attachConstructManager', () => {
   })
 
   it('reports failed when the start fails, and the workbench continues', async () => {
-    setup({
-      behaviors: duplicates,
-    })
+    setup({ failures: { remaining: 1 } })
     await start()
     expect(entry('play')).toMatchObject({
       status: 'failed',
-      message: 'Two behaviors have the id "sample-product/count".',
+      message: START_FAILURE,
     })
     expect(entry('play')?.link).toBeUndefined()
     expect(manager.running.size).toBe(0)
@@ -482,11 +496,10 @@ describe('attachConstructManager', () => {
   })
 
   it('starts a failed construct again after a stop and a start', async () => {
-    const list = [...duplicates]
-    setup({ behaviors: list })
+    const failures = { remaining: 1 }
+    setup({ failures })
     await start()
     expect(entry('play')).toMatchObject({ want: 'running', status: 'failed' })
-    list.pop()
     expect((await tester.submit(constructInputs.stop('play'))).ok).toBe(true)
     expect((await tester.submit(constructInputs.start('play'))).ok).toBe(true)
     expect(entry('play')?.status).toBe('pending')
@@ -508,7 +521,7 @@ describe('attachConstructManager', () => {
     hub.start()
     guard = limitReports(hub)
     tester = hub.attach({ id: 'tester', kind: 'input' })
-    const inner = inProcessLauncher({ behaviors, timer: clock.timer, now: clock.now })
+    const inner = inProcessLauncher({ scripts: sampleScripts, timer: clock.timer, now: clock.now })
     let endNow: (message: string) => void = () => undefined
     let releaseClose: () => void = () => undefined
     let first = true
@@ -567,7 +580,7 @@ describe('attachConstructManager', () => {
     hub.start()
     guard = limitReports(hub)
     tester = hub.attach({ id: 'tester', kind: 'input' })
-    const inner = inProcessLauncher({ behaviors, timer: clock.timer, now: clock.now })
+    const inner = inProcessLauncher({ scripts: sampleScripts, timer: clock.timer, now: clock.now })
     const ends: ((message: string) => void)[] = []
     const calls = { launch: 0, close: 0 }
     const launch: ProductConstructLauncher = async (startArgs, hooks) => {
@@ -1030,7 +1043,7 @@ describe('attachConstructManager', () => {
     await eventually(() => colorOf(construct('play').hub) === '#15803d')
   })
 
-  it('runs the behaviors: the count of a construct grows with the ticks', async () => {
+  it('runs the scripts: the count of a construct grows with the ticks', async () => {
     setup()
     await start()
     for (let i = 0; i < 3; i++) {
@@ -1039,8 +1052,8 @@ describe('attachConstructManager', () => {
     expect(countOf(construct('play').hub)).toBe(3)
   })
 
-  it('keeps the count of the model with no behaviors, and the part time advances', async () => {
-    setup({ behaviors: [] })
+  it('keeps the count of the model with no scripts, and the part time advances', async () => {
+    setup({ scripts: [] })
     await start()
     clock.fire(50)
     clock.fire(50)
@@ -1055,7 +1068,7 @@ describe('attachConstructManager', () => {
       props: { count: COUNT_FIELD },
       handlers: { 'time/advance': ({ count }) => ({ count: Number(count) + 7 }) },
     }
-    setup({ behaviors: [], scripts: [counter] })
+    setup({ scripts: [counter] })
     await start()
     clock.fire(50)
     clock.fire(50)
@@ -1073,7 +1086,7 @@ describe('attachConstructManager', () => {
         },
       },
     }
-    setup({ behaviors: [], scripts: [broken] })
+    setup({ scripts: [broken] })
     await start()
     const result = await send({ type: 'time/advance', payload: { ms: 50 } })
     expect(entry('play')?.lastSend?.result).toMatchObject({ ok: true })
@@ -1082,24 +1095,6 @@ describe('attachConstructManager', () => {
     expect(lines.filter((line) => line.includes('failed at the event'))).toEqual([
       'wishem: construct play: the script Counter failed at the event time/advance: it broke',
     ])
-  })
-
-  it('gives a pass of time/advance with ok false and invalid for a behavior that throws, and names it', async () => {
-    const broken = {
-      id: 'test/broken',
-      componentType: COUNTER_TYPE,
-      update: () => {
-        throw new Error('it broke')
-      },
-    }
-    setup({ behaviors: [broken] })
-    await start()
-    const manager2 = construct('play').hub.attach({ id: 'probe', kind: 'input' })
-    const result = await manager2.submit({ type: 'time/advance', payload: { ms: 50 } })
-    expect(result).toMatchObject({ ok: false, reason: 'invalid' })
-    expect(result).toMatchObject({
-      problems: [{ path: ['behaviors', 'test/broken', expect.any(String), expect.any(String)] }],
-    })
   })
 
   it('passes a pause, and reports the time state and the result under the sequence number', async () => {
@@ -1151,7 +1146,7 @@ describe('attachConstructManager', () => {
   })
 
   it('reports the error of a pass that throws', async () => {
-    setup({ behaviors: [exploding] })
+    setup({ scripts: [...sampleScripts, exploding] })
     await start()
     fault.armed = true
     await send({ type: 'time/advance', payload: { ms: 50 } })
@@ -1190,7 +1185,7 @@ describe('attachConstructManager', () => {
     for (let i = 0; i < 4; i++) {
       clock.fire(50)
     }
-    await send({ type: 'hub/rewind', payload: { seq: 1 } })
+    await send({ type: 'hub/rewind', payload: { seq: 2 } })
     expect(timeOf(construct('play').hub).ticks).toBe(1)
     expect(countOf(construct('play').hub)).toBe(1)
   })
@@ -1336,7 +1331,10 @@ describe('attachConstructManager', () => {
     /** A launcher that holds the events of the reader until the next submit of the manager, as a link can. */
     const holdingLauncher = (gate: { holding: boolean }): ProductConstructLauncher => {
       return async (start, hooks) => {
-        const launched = await inProcessLauncher({ behaviors, timer: clock.timer, now: clock.now })(start, hooks)
+        const launched = await inProcessLauncher({ scripts: sampleScripts, timer: clock.timer, now: clock.now })(
+          start,
+          hooks,
+        )
         const held: (() => void)[] = []
         const release = () => {
           gate.holding = false
@@ -1596,7 +1594,7 @@ describe('attachConstructManager', () => {
     })
 
     it('reports the error of a step back that throws', async () => {
-      setup({ behaviors: [exploding] })
+      setup({ scripts: [...sampleScripts, exploding] })
       await runPaused(3)
       fault.armed = true
       await back(1)
@@ -1673,7 +1671,7 @@ describe('attachConstructManager', () => {
     await eventually(() => entry('play')?.status === 'stopped')
     await start()
     expect(countOf(construct('play').hub)).toBe(0)
-    expect(construct('play').hub.seq).toBe(0)
+    expect(construct('play').hub.seq).toBe(1)
   })
 
   it('logs the error of a close and goes on with the stop', async () => {
@@ -1738,7 +1736,7 @@ describe('attachConstructManager', () => {
     expect(entry('play')?.link).toBe(fresh.linkUrl)
     expect(events).toContain('stopping')
     expect(await canListen(portOf(oldLink))).toBe(true)
-    expect(fresh.hub.seq).toBe(0)
+    expect(fresh.hub.seq).toBe(1)
     expect(timeOf(fresh.hub)).toMatchObject({ ticks: 0, running: false })
     expect(countOf(fresh.hub)).toBe(0)
     const stopped = lines.indexOf('wishem: construct play stopped')
@@ -1866,10 +1864,8 @@ describe('attachConstructManager', () => {
   })
 
   it('prints the line of a failed start', async () => {
-    setup({
-      behaviors: duplicates,
-    })
+    setup({ failures: { remaining: 1 } })
     await start()
-    expect(lines).toContain('wishem: construct play failed: Two behaviors have the id "sample-product/count".')
+    expect(lines).toContain(`wishem: construct play failed: ${START_FAILURE}`)
   })
 })

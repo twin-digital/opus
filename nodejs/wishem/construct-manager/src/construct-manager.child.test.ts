@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { TIME_ID } from '@thrashplay/wishem-clock'
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { createStore } from '@thrashplay/wishem-core'
@@ -30,7 +30,6 @@ import type { ChildProcessLauncherOptions } from './launchers.js'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
-const SAMPLE_CODE = new URL('../../sample-product/dist/index.js', import.meta.url).href
 
 let model: Model
 
@@ -113,11 +112,6 @@ const pause: Input = { type: 'time/set-running', payload: { running: false } }
 
 const advance: Input = { type: 'time/advance', payload: { ms: 50 } }
 
-/** Product code with one behavior of the type Counter. `body` runs at each tick. */
-const behaviorCode = (body: string): string =>
-  `import { existsSync, writeFileSync } from 'node:fs'\n` +
-  `export const behaviors = [{ id: 'fault', componentType: ${JSON.stringify(COUNTER_TYPE)}, update: (fields) => { ${body}\nreturn fields } }]\n`
-
 describe('attachConstructManager with product construct processes', () => {
   let hub: Hub
   let tester: Port
@@ -129,7 +123,7 @@ describe('attachConstructManager with product construct processes', () => {
   let workbench: HubServer | undefined
   let folder = ''
 
-  const setup = (options: ChildProcessLauncherOptions = { productCode: SAMPLE_CODE }) => {
+  const setup = (options: ChildProcessLauncherOptions = { productScripts: SAMPLE_SCRIPTS }) => {
     lines = []
     pids = []
     links = []
@@ -157,12 +151,6 @@ describe('attachConstructManager with product construct processes', () => {
   const folderOf = async () => {
     folder = folder === '' ? await mkdtemp(join(tmpdir(), 'wishem-manager-child-')) : folder
     return folder
-  }
-
-  const writeCode = async (name: string, text: string) => {
-    const file = join(await folderOf(), name)
-    await writeFile(file, text)
-    return pathToFileURL(file).href
   }
 
   afterEach(async () => {
@@ -419,96 +407,6 @@ describe('attachConstructManager with product construct processes', () => {
     await eventually(() => entry('play')?.status === 'running')
     expect(construct('play').pid).not.toBe(first)
     expect(timeOf(stateOf('play')).ticks).toBe(0)
-  })
-
-  it(
-    'reports failed for a behavior that calls process.exit(3), and runs again after a stop and a start',
-    {
-      timeout: 30000,
-    },
-    async () => {
-      const flag = join(await folderOf(), 'flag')
-      const productCode = await writeCode(
-        'exit.mjs',
-        behaviorCode(
-          `if (!existsSync(${JSON.stringify(flag)})) { writeFileSync(${JSON.stringify(flag)}, 'x'); process.exit(3) }`,
-        ),
-      )
-      setup({ productCode, stepMs: 20 })
-      workbench = await serveHub(hub, { port: 0 })
-      await start()
-      await eventually(() => entry('play')?.status === 'failed')
-      expect(entry('play')).toMatchObject({
-        status: 'failed',
-        message: 'The process of the construct ended with the exit code 3.',
-      })
-      expect(lines).toContain('wishem: construct play failed: The process of the construct ended with the exit code 3.')
-      expect(manager.running.size).toBe(0)
-      const viewer = await open(workbench.linkUrl)
-      expect(Object.keys(viewer.read())).toContain('constructs')
-      await tester.submit(constructInputs.stop('play'))
-      await tester.submit(constructInputs.start('play'))
-      await eventually(() => entry('play')?.status === 'running')
-      expect(manager.running.has('play')).toBe(true)
-      await wait(300)
-      expect(entry('play')?.status).toBe('running')
-    },
-  )
-
-  it(
-    'reports failed for a behavior that does not end, and the workbench and the other construct continue',
-    {
-      timeout: 40000,
-    },
-    async () => {
-      const productCode = await writeCode('loop.mjs', behaviorCode('for (;;) {}'))
-      setup({ productCode, stepMs: 20, pingMs: 200, answerMs: 3000 })
-      await start('check', false)
-      await start('play')
-      const begin = Date.now()
-      const result = await tester.submit(setColor('#b91c1c'))
-      expect(result.ok).toBe(true)
-      expect(Date.now() - begin).toBeLessThan(1000)
-      await eventually(() => entry('play')?.status === 'failed', 20000)
-      expect(entry('play')?.message).toBe('The construct did not answer in 3 seconds.')
-      const answer = await send(
-        {
-          type: 'store/set-field',
-          payload: { component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 7 },
-        },
-        'check',
-      )
-      expect(answer?.result).toMatchObject({ ok: true })
-      expect(entry('check')?.status).toBe('running')
-    },
-  )
-
-  it(
-    'ends the process of a construct whose behavior does not end in less than 3 seconds',
-    {
-      timeout: 30000,
-    },
-    async () => {
-      const productCode = await writeCode('loop.mjs', behaviorCode('for (;;) {}'))
-      setup({ productCode, stepMs: 20, pingMs: 20000, answerMs: 20000 })
-      await start('play')
-      const { pid } = construct('play')
-      await wait(300)
-      const begin = Date.now()
-      await stop()
-      expect(Date.now() - begin).toBeLessThan(3000)
-      expect(alive(pid)).toBe(false)
-    },
-  )
-
-  it('logs a line of console.log of a behavior with the ID of the construct', { timeout: 20000 }, async () => {
-    const productCode = await writeCode(
-      'log.mjs',
-      behaviorCode(`if (!globalThis.said) { globalThis.said = true; console.log('hello from play') }`),
-    )
-    setup({ productCode, stepMs: 20 })
-    await start('play')
-    await eventually(() => lines.includes('wishem: construct play: hello from play'))
   })
 
   describe('with product scripts', () => {

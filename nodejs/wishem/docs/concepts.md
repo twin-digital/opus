@@ -336,7 +336,7 @@ A game loop has these jobs: a fixed step, an accumulator, a catch-up with a limi
 | Catch-up with a limit | The clock. One call sends at most `maxTicksPerCall` ticks (5 by default) and drops the time above the limit.                                                                                           | Built                                                           |
 | Source of real time   | The option `now` of the clock. The default is `performance.now()`, a monotonic clock.                                                                                                                  | Built                                                           |
 | Pause, step, rewind   | The part `time` (`running` and `stepMs`) and the inputs `time/set-running` and `hub/rewind`. After `time/set-running` and `hub/rewind`, and when the clock starts, the clock measures real time again. | Built                                                           |
-| Update of the rules   | One model subsystem, the update subsystem. Each rule of a product that reacts to a tick is a native behavior that this subsystem runs.                                                                 | Built ([#617](https://github.com/twin-digital/opus/issues/617)) |
+| Update of the rules   | One model subsystem, the update subsystem. Each rule of a product that reacts to a tick is a handler in a script that this subsystem runs.                                                             | Built ([#617](https://github.com/twin-digital/opus/issues/617)) |
 | Render                | A renderer. It draws when the part that it reads changes, so it draws at the tick rate and after the delay of the link.                                                                                | Built, with no interpolation                                    |
 
 ### Fixed step
@@ -357,9 +357,9 @@ The accumulator keeps the time of the construct near the real time. When the tim
 
 ### Decision: the update subsystem (**Agreed**)
 
-One model subsystem is the update subsystem. It runs the behaviors in an order that the specification of the update subsystem gives. A behavior is data and code that this subsystem runs. It is not a subsystem. (rule R22)
+One model subsystem is the update subsystem. It runs the handlers of the scripts in an order that the specification of the update subsystem gives. A script is code that this subsystem runs. It is not a subsystem. (rule R22)
 
-The count behavior and the color behavior of the sample product are its first native behaviors. The change is [#617](https://github.com/twin-digital/opus/issues/617). The declaration of a behavior in the model, the prompt, the history, and the replacement of code while the product runs belong to the behavior feature ([#481](https://github.com/twin-digital/opus/issues/481)).
+The scripts `Count` and `Color` of the sample product are its first scripts. The changes are [#617](https://github.com/twin-digital/opus/issues/617) and [#843](https://github.com/twin-digital/opus/issues/843). The declaration of a behavior in the model, the prompt, the history, and the replacement of code while the product runs belong to the behavior feature ([#481](https://github.com/twin-digital/opus/issues/481)).
 
 ### Decision: interpolation in a renderer (**Agreed**)
 
@@ -413,7 +413,7 @@ These items are **Proposed**:
 - The workbench construct has the **construct manager**, which reads the list. The construct manager has one job, and it attaches two subsystems: an output subsystem that reads, and an input subsystem that sends. The construct manager does these things:
   - It starts and stops the product constructs. A product construct is a hub in a product construct process, a child process of the workbench process, with the parts `time` and `store`, the rules of the product, a clock, and its own link.
   - It gives each product construct the product model.
-  - A fault of the product code ends or fails one product construct process. The workbench continues.
+  - A fault of a product script ends or fails one product construct process. The workbench continues.
   - It sends each later change of the product model to the product construct as an input.
   - It reports the status of each product construct to the workbench hub as inputs.
 - To a product construct, the construct manager is also an output subsystem and an input subsystem. A hub does not connect to a hub.
@@ -490,7 +490,7 @@ A built-in subsystem needs no adapter. A library can replace a built-in subsyste
 
 ## Distribution
 
-- A product is distributed as a product build: a folder and its `.tar.gz` archive that `wishem build` writes. The build holds `run.mjs` (the product process, with the hub, the subsystems, the clock, and the product code), the model, and optionally the page and a Godot pack. (**Proposed**, decision of the lead agent in #543)
+- A product is distributed as a product build: a folder and its `.tar.gz` archive that `wishem build` writes. The build holds `run.mjs` (the product process, with the hub, the subsystems, the clock, and the product scripts), the model, and optionally the page and a Godot pack. (**Proposed**, decision of the lead agent in #543)
 - An end user runs the build with `node run.mjs` on a computer with Node.js 24. The build needs no checkout, no package manager, and no `node_modules`. A Godot renderer runs with the Godot 4.7.2 of the end user. (**Proposed**, decision of the lead agent in #543)
 - For the MVP, the hub of each construct is in a Node.js process, and each renderer reads it through a link. The product process holds the hub, and the page and the Godot application reach it through the link. (**Agreed**, owner, 2026-11-27)
 - The build holds no module of the workbench. The builder checks the module list of each bundle at each build.
@@ -550,9 +550,9 @@ A person can view and edit the code behind a behavior. The edit makes a new vers
 
 A native behavior is not locked. The designer can give it a new prompt. The agent then writes a new version, and the behavior is not native. (**Agreed**)
 
-The count behavior of the sample product is a native behavior that the update subsystem runs. It stands in for the behavior feature (issue #481).
+The script `Count` of the sample product is a native behavior that the update subsystem runs. It stands in for the behavior feature (issue #481).
 
-The update subsystem runs a native behavior one time for each enabled component of its component type, in the order of the list of behaviors. It does not run the behavior for a disabled component, or for a component of a disabled entity.
+The update subsystem runs the handler of a script one time for each enabled component of its component type, in the order of the model. It does not run the handler for a disabled component, or for a component of a disabled entity.
 
 The agent starts the new version from the current code, as for each other prompt change (rule R11). A hand edit to code has the same problems as a hand edit to a generated room: the prompt does not describe it, and a later change can remove it. (**Proposed**)
 

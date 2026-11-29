@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { createStore, storeInputs } from '../../../core/dist/index.js'
 import { createHub } from '../../../hub/dist/index.js'
 import { createTime, timeInputs } from '../../../clock/dist/index.js'
-import { createUpdate } from '../../../update/dist/index.js'
-import { behaviors } from '../../../sample-product/dist/index.js'
+import { attachScripts, createUpdate } from '../../../update/dist/index.js'
+import { loadScripts } from '../../../scripts/dist/node.js'
 import { productChanges } from '../../../construct-manager/dist/index.js'
 
 const model = () => {
@@ -16,12 +16,14 @@ const model = () => {
   return { definitions, entities: JSON.parse(readFileSync(new URL('state.json', folder), 'utf8')).entities }
 }
 
-// 1. The update subsystem runs the behaviors of the sample product at each tick.
+// 1. The update subsystem runs the scripts of the sample product at each tick.
 const base = model()
+const scripts = await loadScripts(new URL('../../../sample-product/scripts', import.meta.url).pathname)
 const hub = createHub({
-  subsystems: [createTime(), ...createUpdate({ store: createStore({ model: base }), behaviors })],
+  subsystems: [createTime(), ...createUpdate({ store: createStore({ model: base }), scripts })],
 })
 hub.start()
+attachScripts(hub)
 const controls = hub.attach({ id: 'controls', kind: 'input' })
 for (let tick = 1; tick <= 2; tick++) {
   await controls.submit(timeInputs.advance(50))

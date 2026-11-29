@@ -10,8 +10,6 @@ import type { Hub } from '@thrashplay/wishem-hub'
 import type { Model } from '@thrashplay/wishem-core'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
-import { checkBehaviors } from '@thrashplay/wishem-update'
-import type { NativeBehavior } from '@thrashplay/wishem-update'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { attachScriptsWithLines, createProductHub, startProductClock } from './product-construct.js'
@@ -22,7 +20,6 @@ interface StartMessage {
   model: Model
   running: boolean
   stepMs?: number
-  productCode?: string
   productScripts?: string
 }
 
@@ -68,25 +65,15 @@ const fail = async (error: unknown): Promise<void> => {
   await end(1)
 }
 
-const loadBehaviors = async (productCode: string | undefined): Promise<readonly NativeBehavior[]> => {
-  if (productCode === undefined) {
-    return []
-  }
-  const loaded = (await import(productCode)) as { behaviors?: unknown }
-  return checkBehaviors(loaded.behaviors)
-}
-
 const loadProductScripts = async (folder: string | undefined): Promise<readonly LoadedScript[] | undefined> =>
   folder === undefined ? undefined : loadScripts(folder)
 
 const onStart = async (message: StartMessage): Promise<void> => {
   try {
-    const behaviors = await loadBehaviors(message.productCode)
     const scripts = await loadProductScripts(message.productScripts)
     stepMs = message.stepMs
     hub = createProductHub({
       model: message.model,
-      behaviors,
       ...(scripts === undefined ? {} : { scripts }),
       running: message.running,
       ...(stepMs === undefined ? {} : { stepMs }),
@@ -105,25 +92,6 @@ const onStart = async (message: StartMessage): Promise<void> => {
   } catch (error) {
     await fail(error)
   }
-}
-
-const check = async (productCode: string): Promise<object> => {
-  let loaded: { behaviors?: unknown }
-  try {
-    loaded = (await import(productCode)) as { behaviors?: unknown }
-  } catch (error) {
-    return { t: 'refused', reason: 'load', message: messageOf(error) }
-  }
-  try {
-    return { t: 'checked', count: checkBehaviors(loaded.behaviors).length }
-  } catch (error) {
-    return { t: 'refused', reason: 'behaviors', message: messageOf(error) }
-  }
-}
-
-const onCheck = async (productCode: string): Promise<void> => {
-  await send(await check(productCode))
-  process.exit(0)
 }
 
 const checkScripts = async (folder: string): Promise<object> => {
@@ -193,8 +161,6 @@ process.on('message', (message: unknown) => {
     void onServe()
   } else if (t === 'ping') {
     void send({ t: 'pong' })
-  } else if (t === 'check') {
-    void onCheck(String((message as { productCode?: unknown }).productCode))
   } else if (t === 'check-scripts') {
     void onCheckScripts(String((message as { folder?: unknown }).folder))
   } else if (t === 'stop') {

@@ -122,7 +122,7 @@ await test('the parts wait for the construct, survive its stop, and end on SIGIN
     await waitForStatus('React', reactTab, 'Connected (link 1)')
     await waitForStatus('PixiJS', pixiTab, 'Connected (link 1)')
     await waitForLine(godot, 'Godot connected (link 1)', /^wishem-godot: connected \(link 1\)$/)
-    await waitFor('the first Godot shot', () => shotsOf(godot?.lines ?? []).find((shot) => shot.seq === 0), START_MS)
+    await waitFor('the first Godot shot', () => shotsOf(godot?.lines ?? []).find((shot) => shot.seq === 1), START_MS)
     await colors(BLUE, POLL_MS)
 
     // Step 14: a step to red, then SIGINT of the construct. Exit code 0, and each picture keeps red.
@@ -154,7 +154,7 @@ await test('the parts wait for the construct, survive its stop, and end on SIGIN
     await waitForStatus('React', reactTab, 'Connected (link 2)')
     await waitForStatus('PixiJS', pixiTab, 'Connected (link 2)')
     await waitForLine(godot, 'Godot connected (link 2)', /^wishem-godot: connected \(link 2\)$/, beforeRestart)
-    await waitForLine(godot, 'the Godot shot seq 0', /^wishem-godot: shot \d+ seq 0 color #1d4ed8 /, beforeRestart)
+    await waitForLine(godot, 'the Godot shot seq 1', /^wishem-godot: shot \d+ seq 1 color #1d4ed8 /, beforeRestart)
     await colors(BLUE, POLL_MS)
     assert.equal(await marked(reactTab), 1, 'the React page did not reload')
     assert.equal(await marked(pixiTab), 1, 'the PixiJS page did not reload')

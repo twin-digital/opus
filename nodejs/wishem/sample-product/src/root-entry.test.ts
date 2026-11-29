@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest'
+import * as root from './index.js'
 
 const sources = import.meta.glob<string>('./**/*.ts', { query: '?raw', import: 'default', eager: true })
 
 describe('the root entry', () => {
+  it('exports the IDs and COLORS, and no behaviors', () => {
+    expect(Object.keys(root).sort()).toEqual([
+      'COLORS',
+      'COLOR_COMPONENT',
+      'COLOR_FIELD',
+      'COLOR_TYPE',
+      'COUNTER_COMPONENT',
+      'COUNTER_TYPE',
+      'COUNT_FIELD',
+      'SAMPLE_ENTITY',
+    ])
+  })
+
   it('has source files', () => {
     expect(Object.keys(sources)).toContain('./index.ts')
   })

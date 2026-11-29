@@ -8,7 +8,7 @@ import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { attachScripts, createUpdate } from '@thrashplay/wishem-update'
-import type { NativeBehavior, ScriptFault, ScriptsPort } from '@thrashplay/wishem-update'
+import type { ScriptFault, ScriptsPort } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID } from './ids.js'
 
 const DEFAULT_STEP_MS = 50
@@ -17,8 +17,6 @@ export interface ProductConstructOptions {
   /** The ID in the construct list. */
   id: string
   model: Model
-  /** The native behaviors of the product, run in each tick. Default: none. */
-  behaviors?: readonly NativeBehavior[]
   /** The scripts of the product. With this option, `update/start` is the first input. Default: none. */
   scripts?: readonly LoadedScript[]
   /** For tests: the start waits for this promise before `update/start`. */
@@ -56,7 +54,6 @@ export interface ProductConstruct {
 export interface ProductHubOptions {
   model: Model
   scripts?: readonly LoadedScript[]
-  behaviors?: readonly NativeBehavior[]
   running: boolean
   stepMs?: number
   onError?: (error: unknown) => void
@@ -74,7 +71,6 @@ export const createProductHub = (options: ProductHubOptions): Hub => {
   const update = createUpdate({
     store: createStore({ model: options.model }),
     ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
-    behaviors: options.behaviors ?? [],
   })
   return createHub({
     subsystems: [createTime({ running: options.running, stepMs }), ...update],
@@ -119,7 +115,7 @@ export const startProductClock = (hub: Hub, options: ProductClockOptions = {}): 
 }
 
 /**
- * Starts a hub with the parts `time`, `update`, and `store`. The update subsystem runs the scripts and the behaviors.
+ * Starts a hub with the parts `time`, `update`, and `store`. The update subsystem runs the scripts.
  * With `scripts`, `update/start` is the first input, and a fault gives one line to `onFaultLine` and pauses the time.
  * Serves the link on the port `port` (default: a port that the system selects), and starts a clock.
  * Only the source `construct-manager` can rewind the hub.

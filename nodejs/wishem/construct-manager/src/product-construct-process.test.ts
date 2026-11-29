@@ -4,16 +4,15 @@ import { createServer } from 'node:net'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { timeInputs } from '@thrashplay/wishem-clock'
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
-import { createStore, storeInputs } from '@thrashplay/wishem-core'
+import { storeInputs } from '@thrashplay/wishem-core'
 import type { FieldValue, Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
-import { createUpdate } from '@thrashplay/wishem-update'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { childProcessLauncher } from './node.js'
@@ -42,8 +41,6 @@ vi.mock('node:child_process', async (importOriginal) => {
 })
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
-// The child has no source condition, so it loads the built file.
-const PRODUCT_CODE = new URL('../../sample-product/dist/index.js', import.meta.url).href
 const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 const NODE_ENTRY = new URL('../dist/node.js', import.meta.url).href
 
@@ -110,14 +107,6 @@ describe('the messages of the product construct process', () => {
     return { child, messages, exit, seen }
   }
 
-  it('sends failed and ends with the exit code 1 when the product code is missing', async () => {
-    const { child, messages, exit, seen } = rawChild()
-    child.send({ t: 'start', id: 'play', model, running: true, productCode: 'file:///missing/product.mjs' })
-    await seen('failed')
-    expect(messages.find((message) => message.t === 'failed')?.message).toContain('missing')
-    expect(await exit).toBe(1)
-  })
-
   it('sends failed and ends with the exit code 1 when the product scripts folder is missing', async () => {
     const { child, messages, exit, seen } = rawChild()
     child.send({ t: 'start', id: 'play', model, running: true, productScripts: '/missing/scripts' })
@@ -160,13 +149,6 @@ describe('the messages of the product construct process', () => {
     expect(await exit).toBe(0)
   })
 
-  it('answers a check and ends with the exit code 0', async () => {
-    const { child, messages, exit } = rawChild()
-    child.send({ t: 'check', productCode: PRODUCT_CODE })
-    expect(await exit).toBe(0)
-    expect(messages).toEqual([{ t: 'checked', count: 2 }])
-  })
-
   it('writes a line and ends with the exit code 1 when it runs with no IPC channel', async () => {
     const child = spawn(process.execPath, [PROCESS_FILE], { stdio: ['ignore', 'ignore', 'pipe'] })
     children.push(child)
@@ -198,7 +180,7 @@ describe('the product construct process', () => {
     hooks: Parameters<ReturnType<typeof childProcessLauncher>>[1] = {},
     running = true,
   ) => {
-    const construct = await childProcessLauncher({ productCode: PRODUCT_CODE, ...options })(
+    const construct = await childProcessLauncher({ productScripts: SAMPLE_SCRIPTS, ...options })(
       { id: 'play', model, running },
       hooks,
     )
@@ -214,10 +196,16 @@ describe('the product construct process', () => {
     return link.ports[subsystem.id]
   }
 
-  const writeCode = async (name: string, text: string) => {
-    const file = join(folder, name)
-    await writeFile(file, text)
-    return pathToFileURL(file).href
+  /** Writes the script `Counter` of the type Counter. `code` is the text of `Counter.ts`. */
+  const writeScripts = async (code: string, name = 'scripts') => {
+    const scripts = join(folder, name)
+    await mkdir(scripts, { recursive: true })
+    await writeFile(
+      join(scripts, 'Counter.script.json'),
+      JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } }),
+    )
+    await writeFile(join(scripts, 'Counter.ts'), code)
+    return scripts
   }
 
   afterEach(async () => {
@@ -271,7 +259,7 @@ describe('the product construct process', () => {
     expect(alive(construct.pid)).toBe(true)
   })
 
-  it('grows the count with the product code of the sample product', async () => {
+  it('grows the count with the scripts of the sample product', async () => {
     await setup()
     const construct = await launch()
     await vi.waitFor(() => {
@@ -279,7 +267,7 @@ describe('the product construct process', () => {
     })
   })
 
-  it('keeps the count with no product code', async () => {
+  it('keeps the count with no product scripts', async () => {
     await setup()
     const construct = await childProcessLauncher({ stepMs: 5 })({ id: 'play', model, running: true })
     launched.push(construct)
@@ -317,7 +305,7 @@ describe('the product construct process', () => {
     expect((await construct.input.submit(hubInputs.rewind(0))).ok).toBe(true)
   })
 
-  it('shows no tick to the manager before the first one that it sees has the sequence number 1', async () => {
+  it('shows no tick to the manager before the first one that it sees has the sequence number 2', async () => {
     await setup()
     stall.ms = 600
     const construct = await launch({ stepMs: 200 })
@@ -334,7 +322,8 @@ describe('the product construct process', () => {
       },
       { timeout: 4000 },
     )
-    expect(seen[0]).toEqual({ type: 'time/advance', seq: 1 })
+    // update/start has the sequence number 1, and the product construct sends it before the link opens.
+    expect(seen[0]).toEqual({ type: 'time/advance', seq: 2 })
   })
 
   it('applies the inputs of one turn with no tick between them, in 20 runs', async () => {
@@ -369,31 +358,7 @@ describe('the product construct process', () => {
     }
   })
 
-  it('gives a line of console.log in a behavior to onLine', async () => {
-    await setup()
-    const productCode = await writeCode(
-      'logging.mjs',
-      `export const behaviors = [{ id: 'log', componentType: ${JSON.stringify(COUNTER_TYPE)}, update: (fields) => { console.log('line from the behavior'); return fields } }]\n`,
-    )
-    const lines: string[] = []
-    await launch({ productCode }, { onLine: (line) => lines.push(line) })
-    await vi.waitFor(() => {
-      expect(lines).toContain('line from the behavior')
-    })
-  })
-
   describe('with product scripts', () => {
-    const writeScripts = async (code: string) => {
-      const scripts = join(folder, 'scripts')
-      await mkdir(scripts, { recursive: true })
-      await writeFile(
-        join(scripts, 'Counter.script.json'),
-        JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } }),
-      )
-      await writeFile(join(scripts, 'Counter.ts'), code)
-      return scripts
-    }
-
     const launchScripts = async (productScripts: string, hooks: { onLine?: (line: string) => void } = {}) => {
       const construct = await childProcessLauncher({ productScripts, stepMs: 10 })(
         { id: 'play', model, running: true },
@@ -466,37 +431,8 @@ describe('the product construct process', () => {
     expect(alive(construct.pid)).toBe(false)
   })
 
-  it('rejects the launch with the error of createUpdate for two behaviors with one ID, and ends the process', async () => {
-    await setup()
-    const productCode = await writeCode(
-      'duplicate.mjs',
-      `export const behaviors = [{ id: 'same', componentType: 'a', update: (f) => f }, { id: 'same', componentType: 'b', update: (f) => f }]\n`,
-    )
-    let duplicate = ''
-    try {
-      createUpdate({
-        store: createStore({ model }),
-        behaviors: [
-          { id: 'same', componentType: 'a', update: (f) => f },
-          { id: 'same', componentType: 'b', update: (f) => f },
-        ],
-      })
-    } catch (error) {
-      duplicate = (error as Error).message
-    }
-    const pids: number[] = []
-    await expect(
-      childProcessLauncher({ productCode })(
-        { id: 'play', model, running: true },
-        { onProcess: (pid) => pids.push(pid) },
-      ),
-    ).rejects.toThrow(duplicate)
-    expect(pids).toHaveLength(1)
-    expect(alive(pids[0])).toBe(false)
-  })
-
   /** Starts a parent script that launches one product construct, and gives the process IDs and the link URL. */
-  const startParent = async (productCode: string, launcherOptions: string, detached: boolean) => {
+  const startParent = async (productScripts: string, launcherOptions: string, detached: boolean) => {
     const modelFile = join(folder, 'model.json')
     await writeFile(modelFile, JSON.stringify(model))
     const script = join(folder, 'parent-group.mjs')
@@ -505,7 +441,7 @@ describe('the product construct process', () => {
       `import { readFileSync } from 'node:fs'
 import { childProcessLauncher } from ${JSON.stringify(NODE_ENTRY)}
 const model = JSON.parse(readFileSync(${JSON.stringify(modelFile)}, 'utf8'))
-const construct = await childProcessLauncher({ productCode: ${JSON.stringify(productCode)}, ${launcherOptions} })({ id: 'play', model, running: true })
+const construct = await childProcessLauncher({ productScripts: ${JSON.stringify(productScripts)}, ${launcherOptions} })({ id: 'play', model, running: true })
 console.log(JSON.stringify({ pid: construct.pid, linkUrl: construct.linkUrl }))
 setInterval(() => {}, 1000)
 `,
@@ -538,7 +474,7 @@ setInterval(() => {}, 1000)
 
   it('gives stopping to a client and ends each process when the process group gets SIGINT', async () => {
     await setup()
-    const { parent, pid, linkUrl } = await startParent(PRODUCT_CODE, '', true)
+    const { parent, pid, linkUrl } = await startParent(SAMPLE_SCRIPTS, '', true)
     const parentPid = parent.pid as number
     groups.push(parentPid)
     const socket = new WebSocket(linkUrl)
@@ -558,12 +494,9 @@ setInterval(() => {}, 1000)
     { timeout: 10000 },
     async () => {
       await setup()
-      const productCode = await writeCode(
-        'loop.mjs',
-        `export const behaviors = [{ id: 'fault', componentType: ${JSON.stringify(COUNTER_TYPE)}, update: () => { for (;;) {} } }]\n`,
-      )
+      const productScripts = await writeScripts("export default { 'time/advance': () => { for (;;) {} } }\n")
       const { parent, pid } = await startParent(
-        productCode,
+        productScripts,
         'stepMs: 10, pingMs: 60000, answerMs: 60000, startMs: 60000',
         false,
       )
@@ -586,7 +519,7 @@ setInterval(() => {}, 1000)
       `import { readFileSync } from 'node:fs'
 import { childProcessLauncher } from ${JSON.stringify(NODE_ENTRY)}
 const model = JSON.parse(readFileSync(${JSON.stringify(modelFile)}, 'utf8'))
-const construct = await childProcessLauncher({ productCode: ${JSON.stringify(PRODUCT_CODE)} })({ id: 'play', model, running: true })
+const construct = await childProcessLauncher({ productScripts: ${JSON.stringify(SAMPLE_SCRIPTS)} })({ id: 'play', model, running: true })
 console.log(JSON.stringify({ pid: construct.pid, linkUrl: construct.linkUrl }))
 setInterval(() => {}, 1000)
 `,

@@ -1,6 +1,6 @@
 # @thrashplay/wishem-sample-product
 
-The sample product of Wishem. It is a small authored model with a color and a count, and two behaviors and two scripts. Each tick of the clock adds 1 to the count and sets the next color. The workbench, the construct manager, and the renderers use it as the one product to mount, run, and draw.
+The sample product of Wishem. It is a small authored model with a color and a count, and two scripts. Each tick of the clock adds 1 to the count and sets the next color. The workbench, the construct manager, and the renderers use it as the one product to mount, run, and draw.
 
 The package is private. The root entry uses no Node.js API.
 
@@ -26,16 +26,6 @@ The path of the model folder is `nodejs/wishem/sample-product/model`. To start i
 pnpm --filter @thrashplay/wishem-workbench exec wishem start "$PWD/nodejs/wishem/sample-product/model"
 ```
 
-## The count behavior
-
-`countBehavior` is a native behavior with the ID `sample-product/count` and the component type `Counter`. The update subsystem runs it at each tick for each enabled `Counter` component. It adds 1 to `count` when the value is a number. Other values stay. A disabled `Counter` component keeps its count. The behavior never refuses a tick.
-
-## The color behavior
-
-`colorBehavior` is a native behavior with the ID `sample-product/color` and the component type `Color`. The update subsystem runs it at each tick for each enabled `Color` component. It sets `color` to the color at the position `ticks` modulo 4 in `COLORS`: `#1d4ed8`, `#b91c1c`, `#15803d`, `#a16207`. Tick 1 gives `#b91c1c`. Tick 4 gives `#1d4ed8`. A color that a person sets stays until the next tick.
-
-`behaviors` is the list `[countBehavior, colorBehavior]`. A product construct gets the code of the product from this export.
-
 The count and the color depend only on the recorded ticks. A replay or a rewind gives the same values.
 
 Put the `time` subsystem before the update subsystem in the list of subsystems.
@@ -48,6 +38,8 @@ The folder `scripts/` holds the scripts of the product: `Count` and `Color`. Eac
 | ------- | -------------- | ------------------------------------------------------------------------------------- |
 | `Count` | `Counter`      | Adds 1 to `count` when the value is a number. Other values stay.                      |
 | `Color` | `Color`        | Sets `color` to the color at the position `ticks` modulo 4 of the colors of `COLORS`. |
+
+The colors are `#1d4ed8`, `#b91c1c`, `#15803d`, and `#a16207`. Tick 1 gives `#b91c1c`. Tick 4 gives `#1d4ed8`. A color that a person sets stays until the next tick. A disabled component keeps its value.
 
 The sidecar of `Count` maps `count` to the field `count`. The sidecar of `Color` maps `color` to the field `color`. The root entry imports no script. A product construct loads the folder with `loadScripts` of `@thrashplay/wishem-scripts/node`.
 
@@ -71,11 +63,15 @@ The subpath `@thrashplay/wishem-sample-product/color-cases` exports the table `C
 import { createStore } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import { createTime, timeInputs } from '@thrashplay/wishem-clock'
-import { createUpdate } from '@thrashplay/wishem-update'
-import { behaviors } from '@thrashplay/wishem-sample-product'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
+import { attachScripts, createUpdate } from '@thrashplay/wishem-update'
 
-const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), behaviors })] })
+const scripts = await loadScripts('nodejs/wishem/sample-product/scripts')
+const hub = createHub({
+  subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), scripts })],
+})
 hub.start()
+attachScripts(hub)
 const controls = hub.attach({ id: 'controls', kind: 'input' })
 await controls.submit(timeInputs.advance(100))
 // The count of the sample entity is now 1. The color is now `#b91c1c`.
