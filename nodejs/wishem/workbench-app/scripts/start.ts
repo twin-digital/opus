@@ -1,4 +1,4 @@
-// Starts the construct of the workbench and the page server in one Node.js process.
+// Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types]
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'

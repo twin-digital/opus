@@ -187,7 +187,11 @@ describe('writeWorkbenchArchive agent package', () => {
     const { root, out } = await fixture([
       {
         name: AGENT,
-        dependencies: { '@modelcontextprotocol/server': '^2.0.0', '@modelcontextprotocol/node': '^2.0.0', zod: '^4.0.0' },
+        dependencies: {
+          '@modelcontextprotocol/server': '^2.0.0',
+          '@modelcontextprotocol/node': '^2.0.0',
+          zod: '^4.0.0',
+        },
         resolved: { '@modelcontextprotocol/server': '2.0.1', '@modelcontextprotocol/node': '2.0.2', zod: '4.1.0' },
         files: {
           'guide/script-api.md': 'GUIDE',
