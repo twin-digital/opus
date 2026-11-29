@@ -2,15 +2,20 @@ export { attachConstructManager } from './construct-manager.js'
 export type { ConstructManager, ConstructManagerOptions } from './construct-manager.js'
 export { startProductConstruct } from './product-construct.js'
 export type { ProductConstruct, ProductConstructOptions } from './product-construct.js'
-export { checkProductCode, childProcessLauncher, inProcessLauncher } from './launchers.js'
+export { checkProductScripts, childProcessLauncher, inProcessLauncher } from './launchers.js'
 export type {
-  CheckProductCodeOptions,
+  CheckProductScriptsOptions,
   ChildProcessLauncherOptions,
   InProcessConstruct,
   InProcessLauncherOptions,
   LaunchedConstruct,
   LaunchHooks,
-  ProductCodeCheck,
   ProductConstructLauncher,
   ProductConstructStart,
+  ProductScriptsCheck,
 } from './launchers.js'
+export { startReaper } from './reaper.js'
+export { scriptProcessOptions } from './script-process.js'
+export type { ScriptProcessContext, ScriptProcessOptions } from './script-process.js'
+export { watchProductScripts } from './watch-product-scripts.js'
+export type { ScriptsScan, WatchProductScriptsOptions } from './watch-product-scripts.js'

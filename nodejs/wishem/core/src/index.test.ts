@@ -10,12 +10,19 @@ describe('the package exports', () => {
     expect(api.isEqual).toBeTypeOf('function')
   })
 
-  it('gives enabledComponents', () => {
+  it('gives enabledComponents and assetComponent', () => {
     expect(api.enabledComponents).toBeTypeOf('function')
+    expect(api.assetComponent).toBeTypeOf('function')
   })
 
-  it('gives FIELD_TYPES with the five field types', () => {
-    expect(api.FIELD_TYPES).toEqual(['string', 'number', 'boolean', 'reference', 'reference-list'])
+  it('gives the helpers of the content hash and the media types', () => {
+    expect(api.isBytesHash).toBeTypeOf('function')
+    expect(api.isMediaTypePattern).toBeTypeOf('function')
+    expect(api.acceptsMediaType).toBeTypeOf('function')
+  })
+
+  it('gives FIELD_TYPES with the seven field types', () => {
+    expect(api.FIELD_TYPES).toEqual(['string', 'number', 'boolean', 'reference', 'reference-list', 'bytes', 'asset'])
   })
 
   it('does not give createCore', () => {

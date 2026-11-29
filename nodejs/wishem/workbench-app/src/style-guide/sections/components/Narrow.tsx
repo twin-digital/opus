@@ -1,7 +1,11 @@
+import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
+import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { Button } from '../../../components/Button.js'
 import { Callout } from '../../../components/Callout.js'
+import { EntityInspector } from '../../../components/EntityInspector.js'
 import { Field } from '../../../components/Field.js'
 import { Panel } from '../../../components/Panel.js'
+import { RunBar } from '../../../components/RunBar.js'
 import { Select, type SelectOption } from '../../../components/Select.js'
 import { TextInput } from '../../../components/TextInput.js'
 import { Specimen } from '../../Specimen.js'
@@ -9,9 +13,17 @@ import { Specimen } from '../../Specimen.js'
 const noop = () => undefined
 const kinds: SelectOption[] = [{ value: 'enemy', label: 'Enemy' }]
 const LONG_WORD = 'a'.repeat(60)
+const colorType: ComponentTypeDefinition = {
+  id: COLOR_TYPE,
+  label: 'Color',
+  fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }],
+}
+const keep = () => Promise.resolve({ saved: true } as const)
+const FAULT = 'The script Color failed at the event time/advance: boom'
 
 /**
- * The panel with a form and the callout with a long word, each in a box of 260 pixels.
+ * The panel with a form and the callout with a long word, each in a box of 260 pixels, and the inspector and the
+ * run bar with the fault of a script, each in a box of 390 pixels.
  */
 export const Narrow = () => (
   <div className='grid items-start gap-4 min-[900px]:grid-cols-2'>
@@ -34,6 +46,62 @@ export const Narrow = () => (
             <Select options={kinds} value='enemy' onChange={noop} />
           </Field>
         </Panel>
+      </div>
+    </Specimen>
+    <Specimen label='Inspector, script fault, narrow'>
+      <div className='w-[390px]' data-testid='inspector-fault-narrow'>
+        <EntityInspector
+          entity={{
+            id: SAMPLE_ENTITY,
+            name: 'Counter, Color',
+            enabled: true,
+            components: [
+              { id: COLOR_COMPONENT, definition: colorType, enabled: true, values: { [COLOR_FIELD]: '#1d4ed8' } },
+            ],
+          }}
+          options={[]}
+          onChange={keep}
+          onClear={keep}
+          onSetEntityEnabled={keep}
+          onSetComponentEnabled={keep}
+          fault={{ component: COLOR_COMPONENT, text: FAULT }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Run bar, script fault, narrow'>
+      <div className='w-[390px] p-4' data-testid='run-bar-fault-narrow'>
+        <RunBar
+          state={{
+            status: 'Paused',
+            enabled: new Set(['stop', 'resume', 'back']),
+            readout: { ticks: 3, seconds: '0.15' },
+          }}
+          alert={`${FAULT}. Correct the script, then press Resume.`}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Run controls, failed reload, narrow'>
+      <div className='w-[390px] p-4' data-testid='run-controls-reload-narrow'>
+        <RunBar
+          state={{
+            status: 'Running',
+            enabled: new Set(['stop', 'pause']),
+            readout: { ticks: 57, seconds: '2.85' },
+          }}
+          alert="The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: Unexpected token '}'. The construct runs the earlier code."
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Run controls, fault after a reload, narrow'>
+      <div className='w-[390px] p-4' data-testid='run-controls-fault-reload-narrow'>
+        <RunBar
+          state={{
+            status: 'Paused',
+            enabled: new Set(['stop', 'resume', 'back']),
+            readout: { ticks: 3, seconds: '0.15' },
+          }}
+          alert={`${FAULT}. The construct has the new code. Press Resume to continue.`}
+        />
       </div>
     </Specimen>
     <Specimen label='Callout, narrow'>

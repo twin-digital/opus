@@ -6,8 +6,10 @@ export interface RunBarProps {
   state: RunState
   /** The control that waits for its outcome. */
   busy?: RunControl
-  /** The text of the line with the role alert. */
-  alert?: string
+  /** The text of the element with the role alert. A list shows one line for each item, in order. */
+  alert?: string | readonly string[]
+  /** The version of the scripts that the construct runs. It gives `data-scripts-version`, which does not show. */
+  scriptsVersion?: number
   onControl?: (control: RunControl) => void
 }
 
@@ -23,7 +25,7 @@ const statusClass: Record<RunState['status'], string> = {
 const labelClass = 'font-mono text-label font-medium uppercase'
 
 /** The toolbar that runs, pauses, and steps the product, with its status and its readout. */
-export const RunBar = ({ state, busy, alert, onControl }: RunBarProps) => {
+export const RunBar = ({ state, busy, alert, scriptsVersion, onControl }: RunBarProps) => {
   const bar = useRef<HTMLDivElement>(null)
   const { status, enabled, readout } = state
   const active = status === 'Starting' || status === 'Running' || status === 'Paused'
@@ -73,8 +75,10 @@ export const RunBar = ({ state, busy, alert, onControl }: RunBarProps) => {
     next?.focus()
   }
 
+  const lines = (typeof alert === 'string' ? [alert] : (alert ?? [])).filter((text) => text !== '')
+
   return (
-    <div className='grid gap-2'>
+    <div className='grid gap-2' data-scripts-version={scriptsVersion}>
       <div
         ref={bar}
         role='toolbar'
@@ -108,10 +112,12 @@ export const RunBar = ({ state, busy, alert, onControl }: RunBarProps) => {
           )}
         </div>
       </div>
-      {alert !== undefined && alert !== '' && (
-        <p role='alert' className='text-ui text-danger-text'>
-          {alert}
-        </p>
+      {lines.length > 0 && (
+        <div role='alert' className='grid gap-1 text-ui text-danger-text'>
+          {lines.map((text, index) => (
+            <p key={index}>{text}</p>
+          ))}
+        </div>
       )}
     </div>
   )

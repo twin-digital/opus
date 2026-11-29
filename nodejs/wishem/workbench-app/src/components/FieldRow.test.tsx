@@ -19,6 +19,8 @@ const defer = (): Deferred => {
 
 const count: FieldDefinition = { id: 'f_count', label: 'count', type: 'number' }
 const color: FieldDefinition = { id: 'f_color', label: 'color', type: 'string' }
+const bytes: FieldDefinition = { id: 'f_bytes', label: 'bytes', type: 'bytes', accept: ['image/*'] }
+const image: FieldDefinition = { id: 'f_image', label: 'image', type: 'asset' }
 const on: FieldDefinition = { id: 'f_on', label: 'on', type: 'boolean' }
 const target: FieldDefinition = { id: 'f_target', label: 'target', type: 'reference' }
 const options = [
@@ -413,6 +415,58 @@ describe('FieldRow', () => {
       pending.resolve(rejected('late'))
       await flush()
       expect(container.textContent).toBe('')
+    })
+  })
+
+  describe('a bytes field and an asset field', () => {
+    const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
+    it.each([
+      ['asset', image, ASSET, 'image'],
+      ['bytes', bytes, HASH, 'bytes'],
+    ])('shows the value of a %s field in a text field named by the label', (name, field, value, label) => {
+      draw({ field, value, onChange: accept })
+      expect(text()?.value).toBe(value)
+      expect(text()?.labels?.[0]?.textContent).toBe(label)
+      expect(text()?.getAttribute('inputmode')).toBeNull()
+      expect(container.querySelector('.font-mono')?.textContent).toBe(name)
+      expect(select()).toBeNull()
+    })
+
+    it.each([
+      ['asset', image, ASSET],
+      ['bytes', bytes, HASH],
+    ])('commits the text of a %s field as a string, with no trim', async (_name, field, value) => {
+      const onChange = vi.fn(accept)
+      draw({ field, value: undefined, onChange })
+      type(` ${value} `)
+      press('Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenCalledWith(` ${value} `)
+    })
+
+    it('commits the text of a bytes field with mixed case unchanged', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: bytes, value: undefined, onChange })
+      type('Sha256-ABC')
+      press('Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenCalledWith('Sha256-ABC')
+    })
+
+    it.each([
+      ['asset', image, ASSET, 'No asset has that ID.'],
+      ['bytes', bytes, HASH, 'The hash is not correct.'],
+    ])('shows the problem of the store after a refusal of a %s field', async (_name, field, value, reason) => {
+      draw({ field, value: 'old', onChange: () => Promise.resolve(rejected(reason)) })
+      type(value)
+      press('Enter')
+      await flush()
+      expect(alert()?.textContent).toBe(`The value is not saved. ${reason}`)
+      expect(text()?.value).toBe(value)
     })
   })
 

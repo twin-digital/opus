@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { usePart } from './use-part.js'
 
-const model = { definitions: [], entities: [] }
+const model = { definitions: [], entities: [], assets: [] }
 
 describe('usePart', () => {
   let container: HTMLDivElement

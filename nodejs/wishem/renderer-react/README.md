@@ -57,6 +57,8 @@ A view gets one prop for each name of the prop map, in the order of the map. The
 - The names `wishem` and `key` are reserved (`RESERVED_PROP_NAMES`). A reserved name in the map gives no prop, and the warning `reserved-name`.
 - `viewWarnings` also reports a sidecar whose component type has no definition (`component-type-not-defined`).
 
+The label rule (`fieldName`, `propNames`, `newPropMap`, `mappedProps`, `isPropName`) is in `@thrashplay/wishem-core`. This package calls it with the reserved names `wishem` and `key`.
+
 `mappedProps` gives the names of a map with their fields and the problems of the map. `newPropMap` makes the map of a new sidecar from the labels with `fieldName` and `propNames`: it gives the problems of a label (an empty name, a name that starts with a digit, a reserved name, the same name of two fields).
 
 ## Nested views
@@ -119,7 +121,7 @@ if (!outcome.ok) {
 
 ## The generator
 
-`generateViewTypes` writes `<name>.view.gen.ts` next to each sidecar of the kind `react`. The members follow the prop map of the sidecar, in the order of the map. The comment of a member names the current label of its field, so a new label changes only the comment. The file exports the type `Values`, with the type that `setField` takes for each field, and the type `Props`, with the type of each prop and the member `wishem: ViewTools<Values>`. A field of the type `string`, `number`, or `boolean` has that type. A `reference` field has the type `string` in `Values` (the ID of an entity) and the type `ReactNode` in `Props` (the picture of the entity, see "Nested views"). A `reference-list` field has the type `readonly string[]` in `Values` and the type `readonly ReactNode[] | undefined` in `Props`. A sidecar whose component type has no definition gets `Props` with only `wishem`, and `Values` with no member.
+`generateViewTypes` writes `<name>.view.gen.ts` next to each sidecar of the kind `react`. The members follow the prop map of the sidecar, in the order of the map. The comment of a member names the current label of its field, so a new label changes only the comment. The file exports the type `Values`, with the type that `setField` takes for each field, and the type `Props`, with the type of each prop and the member `wishem: ViewTools<Values>`. A field of the type `string`, `number`, or `boolean` has that type. A `reference` field has the type `string` in `Values` (the ID of an entity) and the type `ReactNode` in `Props` (the picture of the entity, see "Nested views"). A `reference-list` field has the type `readonly string[]` in `Values` and the type `readonly ReactNode[] | undefined` in `Props`. A `bytes` field has the type `string` in `Values` (the content hash) and the type `string | undefined` in `Props`. An `asset` field has the type `string` in `Values` (the ID of an asset) and the type `string | undefined` in `Props`. The renderer gives the hash or the ID as it is, and draws no asset. A sidecar whose component type has no definition gets `Props` with only `wishem`, and `Values` with no member.
 
 ```ts
 import { generateViewTypes, viewTypesLines } from '@thrashplay/wishem-renderer-react/view-types'

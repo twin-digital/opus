@@ -69,6 +69,8 @@ A view gets one prop for each name of the prop map of its sidecar, in the order 
 
 A prop has no value when the component omits the field. The prop of a `reference` field is the ID of the entity. The prop of a `reference-list` field is the list of IDs, in the order of the value. The renderer holds no entity, and draws each entity that a field names at the top level.
 
+The prop of a `bytes` field is the string of the value (the content hash). The prop of an `asset` field is the string of the value (the ID of the asset). The renderer draws no asset: it keeps no display object for a component of an asset, also when the component type has a view.
+
 A name whose field the component type does not have gives no value. The renderer writes one warning with `console.warn` for each such name. The renderer writes the warnings again only when they change. The line of a warning is:
 
 ```text

@@ -59,6 +59,7 @@ const definition: ComponentTypeDefinition = {
 }
 
 const model: Model = {
+  assets: [],
   definitions: [definition],
   entities: [{ id: E1, enabled: true, components: [comp(E1, CT, { [FLD_TITLE]: 'One', [FLD_DONE]: false })] }],
 }

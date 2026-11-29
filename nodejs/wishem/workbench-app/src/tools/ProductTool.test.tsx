@@ -5,7 +5,7 @@ import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   PRODUCT_ADD_REFERENCE,
   PRODUCT_CLEAR_FIELD,
@@ -16,10 +16,13 @@ import {
   ProductTool,
 } from './ProductTool.js'
 import { cid, comp } from '../test/components.js'
+import { colorFault, connected, fakeStagePort, STAGE_OFF, updatePart } from '../test/stage.js'
+import type { StageState } from './use-stage-link.js'
 
 const SECOND_ENTITY = 'e_5f0c1d2e-aaaa-4bbb-8ccc-0123456789ab'
 
 const productModel: Model = {
+  assets: [],
   definitions: [
     { id: COLOR_TYPE, label: 'Color', fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }] },
     { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
@@ -68,9 +71,13 @@ describe('ProductTool', () => {
     return { hub, output, input }
   }
 
-  const draw = (output: Pick<Port, 'read' | 'subscribe'>, input: InputPort | undefined) => {
+  const draw = (
+    output: Pick<Port, 'read' | 'subscribe'>,
+    input: InputPort | undefined,
+    stage: StageState = STAGE_OFF,
+  ) => {
     act(() => {
-      root.render(<ProductTool port={output} input={input} />)
+      root.render(<ProductTool port={output} input={input} stage={stage} />)
     })
   }
   const items = () => Array.from(container.querySelectorAll<HTMLButtonElement>('nav button'))
@@ -225,6 +232,7 @@ describe('ProductTool', () => {
     const CARDS_FIELD = 'fld_5b2c3d4e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
     const DECK = 'e_1f2a3b4c-5d6e-4f7a-8b9c-0d1e2f3a4b5c'
     const listModel: Model = {
+      assets: [],
       definitions: [
         { id: DECK_TYPE, label: 'Deck', fields: [{ id: CARDS_FIELD, label: 'Cards', type: 'reference-list' }] },
         ...productModel.definitions,
@@ -322,6 +330,97 @@ describe('ProductTool', () => {
       await new Promise((done) => setTimeout(done, 0))
     })
   }
+
+  describe('a bytes field and an asset field', () => {
+    const MEDIA_TYPE = 'ct_5f0c1d2e-bbbb-4bbb-8ccc-0123456789ab'
+    const IMAGE_FIELD = 'fld_5f0c1d2e-bbbb-4bbb-8ccc-0123456789ac'
+    const BYTES_FIELD = 'fld_5f0c1d2e-bbbb-4bbb-8ccc-0123456789ad'
+    const RING = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const MISSING = 'a_00000000-0000-4000-8000-000000000000'
+    const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+    const mediaModel: Model = {
+      assets: [{ id: RING, enabled: true, components: [] }],
+      definitions: [
+        {
+          id: MEDIA_TYPE,
+          label: 'Media',
+          fields: [
+            { id: IMAGE_FIELD, label: 'image', type: 'asset' },
+            { id: BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+          ],
+        },
+      ],
+      entities: [
+        {
+          id: SAMPLE_ENTITY,
+          enabled: true,
+          components: [comp(SAMPLE_ENTITY, MEDIA_TYPE, { [IMAGE_FIELD]: RING })],
+        },
+      ],
+    }
+    const setupMedia = () => {
+      const hub: Hub = createHub({
+        subsystems: [
+          createStore({ model: { assets: [], definitions: [], entities: [] } }),
+          createStore({ id: 'product', model: mediaModel }),
+        ],
+      })
+      hub.start()
+      return {
+        hub,
+        output: hub.attach({ id: 'screen', kind: 'output' }),
+        input: hub.attach({ id: 'screen-input', kind: 'input' }),
+      }
+    }
+    const alertText = () => container.querySelector('[role="alert"]')?.textContent
+
+    it('shows the ID of the asset in a text field', () => {
+      const { output, input } = setupMedia()
+      draw(output, input)
+      select(0)
+      expect(textbox('image').value).toBe(RING)
+      expect(textbox('image').type).toBe('text')
+    })
+
+    it('sends one product/set-field with the string of a bytes field', async () => {
+      const { hub, output, input } = setupMedia()
+      draw(output, input)
+      select(0)
+      type(textbox('bytes'), HASH)
+      await enter(textbox('bytes'))
+      expect(hub.record()).toHaveLength(1)
+      expect(hub.record()[0]).toMatchObject({
+        type: PRODUCT_SET_FIELD,
+        payload: { component: cid(SAMPLE_ENTITY, MEDIA_TYPE), field: BYTES_FIELD, value: HASH },
+      })
+      expect(alertText()).toBeUndefined()
+    })
+
+    it('shows the problem of the store for an asset that does not exist', async () => {
+      const { hub, output, input } = setupMedia()
+      const submit = vi.spyOn(input, 'submit')
+      draw(output, input)
+      select(0)
+      type(textbox('image'), MISSING)
+      await enter(textbox('image'))
+      expect(submit).toHaveBeenCalledTimes(1)
+      expect(submit).toHaveBeenCalledWith(expect.objectContaining({ type: PRODUCT_SET_FIELD }))
+      expect(hub.record()).toHaveLength(0)
+      expect(alertText()).toMatch(/^The value is not saved\. /)
+      expect(alertText()).toContain(MISSING)
+      expect(textbox('image').value).toBe(MISSING)
+    })
+
+    it('shows the problem of the store for a hash that is not correct', async () => {
+      const { hub, output, input } = setupMedia()
+      draw(output, input)
+      select(0)
+      type(textbox('bytes'), 'sha256-abc')
+      await enter(textbox('bytes'))
+      expect(hub.record()).toHaveLength(0)
+      expect(alertText()).toMatch(/^The value is not saved\. .*sha256-abc/)
+    })
+  })
 
   it('sends one product/clear-field through the input port and shows no value', async () => {
     const { hub, output, input } = setup()
@@ -472,5 +571,60 @@ describe('ProductTool', () => {
     select(0)
     expect(accessed.length).toBeGreaterThan(0)
     expect(new Set(accessed)).toEqual(new Set(['product']))
+  })
+
+  describe('a script fault of the stage link', () => {
+    const COLOR_COMPONENT = cid(SAMPLE_ENTITY, COLOR_TYPE)
+    const fault = colorFault({ entity: SAMPLE_ENTITY, component: COLOR_COMPONENT })
+    const callouts = () => Array.from(container.querySelectorAll('[data-slot="title"]'))
+
+    it('shows the badge on the item and the callout in the group of the component of the fault only', () => {
+      const { output } = setup()
+      const stage = fakeStagePort({ update: updatePart(fault) })
+      draw(output, undefined, connected(stage))
+      expect(items()[0].textContent).toContain('Script error')
+      expect(items()[1].textContent).not.toContain('Script error')
+      select(0)
+      expect(callouts()).toHaveLength(1)
+      expect(callouts()[0].parentElement?.textContent).toBe(
+        'Script errorThe script Color failed at the event time/advance: boom',
+      )
+      expect(callouts()[0].closest('fieldset')?.querySelector('legend')?.textContent).toContain('Color')
+    })
+
+    it('shows the fault again from the last part while the link is down', () => {
+      const { output } = setup()
+      const stage = fakeStagePort({ update: updatePart(fault) })
+      draw(output, undefined, { state: 'down', port: stage })
+      expect(items()[0].textContent).toContain('Script error')
+    })
+
+    it('removes the badge and the callout when the fault goes', () => {
+      const { output } = setup()
+      const stage = fakeStagePort({ update: updatePart(fault) })
+      draw(output, undefined, connected(stage))
+      select(0)
+      act(() => {
+        stage.set({ update: updatePart(null) })
+      })
+      expect(callouts()).toHaveLength(0)
+      expect(container.textContent).not.toContain('Script error')
+    })
+
+    it('shows nothing with no stage link', () => {
+      const { output } = setup()
+      draw(output, undefined, STAGE_OFF)
+      select(0)
+      expect(container.textContent).not.toContain('Script error')
+      draw(output, undefined, { state: 'connecting' })
+      expect(container.textContent).not.toContain('Script error')
+    })
+
+    it('shows nothing when the stage port has no part update', () => {
+      const { output } = setup()
+      draw(output, undefined, connected(fakeStagePort({})))
+      select(0)
+      expect(container.textContent).not.toContain('Script error')
+    })
   })
 })

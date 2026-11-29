@@ -149,11 +149,38 @@ describe('RunBar', () => {
   })
 
   it('shows the alert line below the toolbar in danger-text', () => {
-    draw({ alert: 'Two behaviors have the ID sample-product/count.' })
+    draw({
+      alert: 'The script Count failed at the event time/advance: boom. Correct the script, then press Resume.',
+    })
     const alert = container.querySelector('[role="alert"]')
-    expect(alert?.textContent).toBe('Two behaviors have the ID sample-product/count.')
+    expect(alert?.textContent).toBe(
+      'The script Count failed at the event time/advance: boom. Correct the script, then press Resume.',
+    )
     expect(alert?.classList.contains('text-danger-text')).toBe(true)
     expect(toolbar().contains(alert)).toBe(false)
+  })
+
+  it('shows a list of lines in the order of the list, in one element with the role alert', () => {
+    draw({ alert: ['First line.', 'Second line.'] })
+    const alerts = container.querySelectorAll('[role="alert"]')
+    expect(alerts).toHaveLength(1)
+    expect(Array.from(alerts[0].children).map((line) => line.textContent)).toEqual(['First line.', 'Second line.'])
+    expect(alerts[0].classList.contains('text-danger-text')).toBe(true)
+  })
+
+  it('shows no alert line for an empty list', () => {
+    draw({ alert: [] })
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('holds data-scripts-version with the version of the scripts', () => {
+    draw({ scriptsVersion: 3 })
+    expect(container.querySelector('[data-scripts-version]')?.getAttribute('data-scripts-version')).toBe('3')
+  })
+
+  it('holds no data-scripts-version without a version', () => {
+    draw()
+    expect(container.querySelector('[data-scripts-version]')).toBeNull()
   })
 
   it('shows no alert line without text', () => {

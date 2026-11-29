@@ -8,6 +8,8 @@ export interface RunStateArgs {
   time?: TimePart
   /** True when the page has an input port. */
   canSend: boolean
+  /** True while the part `update` of the stage link holds a fault. */
+  fault?: boolean
 }
 
 const statusOf = (entry: ConstructEntry | undefined): RunState['status'] => {
@@ -27,7 +29,7 @@ const statusOf = (entry: ConstructEntry | undefined): RunState['status'] => {
 }
 
 /** The status, the enabled controls, and the readout of the run controls. */
-export const runState = ({ entry, time, canSend }: RunStateArgs): RunState => {
+export const runState = ({ entry, time, canSend, fault = false }: RunStateArgs): RunState => {
   const status = statusOf(entry)
   const enabled = new Set<RunControl>()
   if (canSend) {
@@ -42,7 +44,9 @@ export const runState = ({ entry, time, canSend }: RunStateArgs): RunState => {
     if (status === 'Paused') {
       enabled.add('resume')
       if (time) {
-        enabled.add('step')
+        if (!fault) {
+          enabled.add('step')
+        }
         if (time.ticks > 0) {
           enabled.add('back')
         }

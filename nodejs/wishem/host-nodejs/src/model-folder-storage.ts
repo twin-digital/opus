@@ -4,7 +4,7 @@ import { rename, rm, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { isEqual, storeInputs, validateModel } from '@thrashplay/wishem-core'
-import type { Entity, Model, Problem } from '@thrashplay/wishem-core'
+import type { Asset, Entity, Model, Problem } from '@thrashplay/wishem-core'
 import type { Hub, Port } from '@thrashplay/wishem-hub'
 import { describeCounts, formatProblem } from './format.js'
 import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
@@ -42,11 +42,13 @@ export interface ModelFolderStorage {
   close(): Promise<void>
 }
 
-const sameDefinitions = (a: Model, b: Model) => isEqual({ ...a, entities: [] }, { ...b, entities: [] })
 const sameDefinitionList = (a: Model['definitions'], b: Model['definitions']) =>
-  isEqual({ definitions: [...a], entities: [] }, { definitions: [...b], entities: [] })
+  isEqual({ definitions: [...a], entities: [], assets: [] }, { definitions: [...b], entities: [], assets: [] })
+const sameDefinitions = (a: Model, b: Model) => sameDefinitionList(a.definitions, b.definitions)
 const sameEntities = (a: readonly Entity[], b: readonly Entity[]) =>
-  isEqual({ definitions: [], entities: [...a] }, { definitions: [], entities: [...b] })
+  isEqual({ definitions: [], entities: [...a], assets: [] }, { definitions: [], entities: [...b], assets: [] })
+const sameAssets = (a: readonly Asset[], b: readonly Asset[]) =>
+  isEqual({ definitions: [], entities: [], assets: [...a] }, { definitions: [], entities: [], assets: [...b] })
 
 /** Attaches an input subsystem and an output subsystem (default `files` and `files-writer`) to the hub. */
 export const attachModelFolderStorage = (options: ModelFolderStorageOptions): ModelFolderStorage => {
@@ -115,6 +117,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       const next: Model = {
         definitions: sameDefinitions(read, synced) ? store.definitions : read.definitions,
         entities: sameEntities(read.entities, synced.entities) ? store.entities : read.entities,
+        assets: sameAssets(read.assets, synced.assets) ? store.assets : read.assets,
       }
       let changed = false
       if (!isEqual(next, store)) {
@@ -153,7 +156,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     if (checked?.store === store && checked.disk === disk) {
       return
     }
-    const { definitions, entities } = store
+    const { definitions, entities, assets } = store
     if (!sameDefinitionList(definitions, disk)) {
       if (!held) {
         log(
@@ -168,15 +171,20 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       log('wishem: the definitions of the store are equal to the files in definitions again')
       held = false
     }
-    if (entities === synced.entities || sameEntities(entities, synced.entities)) {
+    const entitiesSame = entities === synced.entities || sameEntities(entities, synced.entities)
+    const assetsSame = assets === synced.assets || sameAssets(assets, synced.assets)
+    if (entitiesSame && assetsSame) {
       checked = { store, disk }
       return
     }
     const temporary = path.join(folder, `.${STATE_FILE}.${randomBytes(4).toString('hex')}.tmp`)
     try {
-      await writeFile(temporary, `${JSON.stringify({ entities }, null, 2)}\n`)
+      await writeFile(
+        temporary,
+        `${JSON.stringify(assets.length === 0 ? { entities } : { entities, assets }, null, 2)}\n`,
+      )
       await rename(temporary, stateFile)
-      synced = { ...synced, entities }
+      synced = { ...synced, entities, assets }
       checked = { store, disk }
     } catch (error) {
       await rm(temporary, { force: true }).catch(() => undefined)

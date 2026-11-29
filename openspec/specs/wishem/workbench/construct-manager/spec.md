@@ -31,7 +31,7 @@ For each construct of the list that is wanted to run and has no product construc
 
 #### Scenario: A start that fails
 
-- **WHEN** the list of behaviors of the product holds two behaviors with the same ID, and the construct manager makes the hub of `play`
+- **WHEN** two scripts of the product scripts have the same component type, and the construct manager makes the hub of `play`
 - **THEN** the part holds `play` with the status `failed` and the text of the error, the process of `play` ended, and the workbench continues
 
 #### Scenario: A process of its own
@@ -41,22 +41,22 @@ For each construct of the list that is wanted to run and has no product construc
 
 ### Requirement: A product construct holds the product and no storage
 
-A product construct SHALL have the model subsystems `time` and `store`, in this order. The model subsystem `store` SHALL be the update subsystem of a store that starts from the product model at the start, with the behaviors of the product, or with no behavior when the workbench has no product code. A product construct SHALL have a clock and SHALL have no storage subsystem. A product construct SHALL write no file.
+A product construct SHALL have the model subsystems `time`, `update`, and `store`, in this order. The model subsystems `update` and `store` SHALL be the update of a store that starts from the product model at the start, with the scripts of the product, or with no script when the workbench has no product scripts. A product construct SHALL have a clock and SHALL have no storage subsystem. A product construct SHALL write no file.
 
 #### Scenario: The sample product with its rules
 
-- **WHEN** the workbench has the product code of the sample product, a construct runs for 500 milliseconds of real time, and a client reads it
-- **THEN** the part `store` holds the entity of the product with a count larger than `0`, and the part `time` has `running` set to `true`
+- **WHEN** the workbench has the product scripts of the sample product, a construct runs for 500 milliseconds of real time, and a client reads it
+- **THEN** the part `store` holds the entity of the product with a count larger than `0`, the part `update` has `begun` `true`, and the part `time` has `running` set to `true`
 
 #### Scenario: A product with no rules
 
-- **WHEN** the workbench has no product code, and a construct runs for 500 milliseconds
+- **WHEN** the workbench has no product scripts, and a construct runs for 500 milliseconds
 - **THEN** the part `time` has more than 0 ticks, and the count is the count of the product model
 
 #### Scenario: A behavior that throws
 
-- **WHEN** the product code has a behavior that throws, and an input subsystem sends `constructs/send` with `time/advance` to `play`
-- **THEN** the part `constructs` holds the result of the pass with `"ok":false` and the reason `invalid`, and a problem names the behavior
+- **WHEN** the product scripts have a handler of `time/advance` that throws, and an input subsystem sends `constructs/send` with `time/advance` to `play`
+- **THEN** the part `constructs` holds the result of the pass with `"ok":true`, the part `update` of `play` holds the fault that names the script, and the part `time` of `play` has `running` set to `false`
 
 #### Scenario: No file changes
 
@@ -65,8 +65,8 @@ A product construct SHALL have the model subsystems `time` and `store`, in this 
 
 #### Scenario: The code runs in the product construct process
 
-- **WHEN** the product code writes the ID of its process to a file when it loads, and an input subsystem starts `play`
-- **THEN** the file holds the ID of the process of `play`, and not the ID of the process of the workbench
+- **WHEN** a script of the product scripts writes `pid <process.pid>` with `console.log` when it loads, and an input subsystem starts `play`
+- **THEN** the terminal shows `wishem: construct play: pid <pid>`, `<pid>` is the ID of the process of `play`, and it is not the ID of the process of the workbench
 
 ### Requirement: The construct manager sends each change of the product model
 
@@ -351,7 +351,7 @@ When a product construct process ends while its construct is wanted to run, the 
 
 #### Scenario: A behavior that ends the process
 
-- **WHEN** a behavior of `play` calls `process.exit(3)` at a tick
+- **WHEN** a handler of a script of `play` calls `process.exit(3)` at a tick
 - **THEN** the part holds `play` with the status `failed` and the message `The process of the construct ended with the exit code 3.`, the address of `play` accepts no connection, and a client of the workbench link still gets a `welcome` message
 
 #### Scenario: A start after the failure
@@ -370,32 +370,13 @@ The construct manager SHALL end a product construct process with `SIGKILL` and r
 
 #### Scenario: A behavior that does not end
 
-- **WHEN** a behavior of `play` does not end at a tick
+- **WHEN** a handler of a script of `play` does not end at a tick
 - **THEN** at most 7 seconds later the part holds `play` with the status `failed` and the message `The construct did not answer in 5 seconds.`, the process of `play` ended, and an input to `check` gives its result
 
 #### Scenario: The workbench answers during the fault
 
-- **WHEN** a behavior of `play` does not end at a tick, and a client of the workbench link sends `product/set-field`
+- **WHEN** a handler of a script of `play` does not end at a tick, and a client of the workbench link sends `product/set-field`
 - **THEN** the client gets the result in less than 1 second
-
-### Requirement: Each product construct process loads the product code
-
-Each product construct process SHALL load the product code from its file when it starts, and the process of the workbench SHALL NOT load it. A change of the file SHALL change no product construct that runs. A product construct that starts after the change SHALL run the changed code. When the module cannot be loaded or has no correct list `behaviors`, the start SHALL fail with the reason.
-
-#### Scenario: A new version of the code
-
-- **WHEN** `play` runs the product code, a person changes the count behavior in the file to add `10` at each tick, and an input subsystem sends `constructs/stop` and then `constructs/start` with `play`
-- **THEN** the count of the new `play` grows by `10` at each tick
-
-#### Scenario: A running construct keeps its code
-
-- **WHEN** `play` runs the product code, and a person changes the count behavior in the file
-- **THEN** the count of `play` still grows by `1` at each tick
-
-#### Scenario: Code that cannot be loaded
-
-- **WHEN** a person changes the file of the product code to a text that is not correct JavaScript, and an input subsystem starts `play`
-- **THEN** the part holds `play` with the status `failed` and a message that names the error, and the workbench continues
 
 ### Requirement: A product construct process that does not end at a stop
 
@@ -403,7 +384,7 @@ When a product construct process does not end in 2 seconds after the construct m
 
 #### Scenario: A process that does not end
 
-- **WHEN** a behavior of `play` does not end, and an input subsystem sends `constructs/stop` with `play` before the construct manager finds that `play` does not answer
+- **WHEN** a handler of a script of `play` does not end, and an input subsystem sends `constructs/stop` with `play` before the construct manager finds that `play` does not answer
 - **THEN** the process of `play` ended at most 3 seconds later, and the part holds `play` with the status `stopped`
 
 ### Requirement: The terminal shows the process and the output of each product construct
@@ -417,7 +398,7 @@ The construct manager SHALL print `wishem: construct <id> runs in the process <p
 
 #### Scenario: A line of the product code
 
-- **WHEN** a behavior of `play` writes `hello` with `console.log`
+- **WHEN** a handler of a script of `play` writes `hello` with `console.log`
 - **THEN** the terminal shows `wishem: construct play: hello`
 
 ### Requirement: The construct manager sends an added or removed entity
@@ -505,7 +486,7 @@ The construct manager SHALL send the inputs of a change that adds or removes ent
 
 ### Requirement: A change that cannot keep the live values replaces the model
 
-When a change of the product model changes the definitions, the order of the entities that the two models both hold, or the IDs, the component types, or the order of the components of such an entity, the construct manager SHALL send one `store/replace-model` with the new model to each running product construct. This SHALL also be true when the same change adds or removes an entity.
+When a change of the product model changes the definitions, the order of the entities or of the assets that the two models both hold, or the IDs, the component types, or the order of the components of such an entity or asset, the construct manager SHALL send one `store/replace-model` with the new model to each running product construct. This SHALL also be true when the same change adds or removes an entity or an asset.
 
 #### Scenario: A new order of the entities
 
@@ -527,6 +508,21 @@ When a change of the product model changes the definitions, the order of the ent
 - **WHEN** a construct runs, and one change of the product model adds an entity and changes the label of a component type
 - **THEN** the construct gets one `store/replace-model` with the product model
 
+#### Scenario: A new order of the assets
+
+- **WHEN** a construct runs with two assets, and a person changes the order of the two assets in the `state.json` of the product folder
+- **THEN** the construct gets one `store/replace-model` with the product model
+
+#### Scenario: A new component of an asset
+
+- **WHEN** a construct runs, and a person adds a component to an asset in the `state.json` of the product folder
+- **THEN** the construct gets one `store/replace-model` with the product model
+
+#### Scenario: An added asset with the component ID of a removed entity
+
+- **WHEN** one change removes an entity and adds an asset whose component has the ID of a component of that entity
+- **THEN** the construct gets one `store/replace-model` with the product model
+
 ### Requirement: A product construct can serve other requests on the port of its link
 
 The function that starts a product construct SHALL take an optional request handler, and SHALL give it to the server of its link. The product construct SHALL give the HTTP address of that server. The construct manager SHALL start each product construct with no handler.
@@ -543,7 +539,7 @@ The function that starts a product construct SHALL take an optional request hand
 
 ### Requirement: The construct manager sends each change of a flag enabled
 
-For a changed flag `enabled` of an entity or of a component, the construct manager SHALL send one `store/set-entity-enabled` or `store/set-component-enabled` to each running product construct, with the source `construct-manager`. Each other flag and each value SHALL keep its live value. A field input SHALL hold the ID of its component.
+For a changed flag `enabled` of an entity, of an asset, or of a component, the construct manager SHALL send one `store/set-entity-enabled`, `store/set-asset-enabled`, or `store/set-component-enabled` to each running product construct, with the source `construct-manager`. Each other flag and each value SHALL keep its live value. A field input SHALL hold the ID of its component.
 
 #### Scenario: A disabled component
 
@@ -559,3 +555,268 @@ For a changed flag `enabled` of an entity or of a component, the construct manag
 
 - **WHEN** an input set `enabled` of a component to `false`, and `hub/rewind` of the workbench returns the part `product` to the state before that input
 - **THEN** the construct gets one `store/set-component-enabled` with `true`
+
+#### Scenario: A disabled asset
+
+- **WHEN** a construct runs with one asset, and an input subsystem sends `product/set-asset-enabled` with the ID of the asset and `false` in the workbench
+- **THEN** the construct gets one `store/set-asset-enabled` with `false` and no `store/replace-model`
+
+### Requirement: The construct manager sends each change of the assets
+
+When the definitions of the two product models are equal, and the assets that the two models both hold have the same order and the same list of component IDs and component types in the same order, the construct manager SHALL send one `store/add-asset` for each added asset, with its position, one `store/remove-asset` for each removed asset, and `store/set-field` and `store/clear-field` for each changed value of a component of an asset. The live values of the entities SHALL stay.
+
+#### Scenario: A new hash
+
+- **WHEN** a construct of a product with one asset is paused with a count of `25`, and an input subsystem sends `product/set-field` with a new hash for the `bytes` field of the asset in the workbench
+- **THEN** the construct gets one `store/set-field` with the source `construct-manager` and no `store/replace-model`, its asset holds the new hash, and its store still holds the count `25`
+
+#### Scenario: An added asset
+
+- **WHEN** a construct runs, and an input subsystem sends `product/add-asset` in the workbench
+- **THEN** the construct gets one `store/add-asset` and no `store/replace-model`
+
+#### Scenario: A removed asset
+
+- **WHEN** a construct runs with an asset that no field names, and a person removes the asset from the `state.json` of the product folder
+- **THEN** the construct gets one `store/remove-asset` and no `store/replace-model`
+
+#### Scenario: A rewind of the workbench after a change of a hash
+
+- **WHEN** an input set the hash of an asset from `H1` to `H2` in the workbench, and `hub/rewind` of the workbench returns the part `product` to the state before that input
+- **THEN** the construct gets one `store/set-field` with `H1`
+
+### Requirement: The inputs of a change of the assets are accepted in order
+
+The construct manager SHALL send the inputs of a change in an order in which a store that holds the earlier product model accepts each input. Each `store/add-asset` SHALL come before each `store/add-entity`, and each `store/remove-entity` before each `store/remove-asset`. A value that names a thing that is not yet in the store SHALL go in a later `store/set-field`. A value between two removed things SHALL be cleared before the removals.
+
+#### Scenario: A new entity that uses a new asset
+
+- **WHEN** one change adds the asset `ring` and the entity `hero`, and an `asset` field of `hero` names `ring`
+- **THEN** the construct gets `store/add-asset` of `ring` and then `store/add-entity` of `hero` with the value, and the store accepts each one
+
+#### Scenario: An entity of the store that uses a new asset
+
+- **WHEN** one change adds the asset `gem` and sets an `asset` field of the sample entity to `gem`
+- **THEN** the construct gets `store/add-asset` first and then the `store/set-field`, and the store accepts each one
+
+#### Scenario: A use that moves from a removed asset to a new asset
+
+- **WHEN** an `asset` field of the sample entity names the asset `ring`, and one change removes `ring`, adds the asset `gem`, and sets the field to `gem`
+- **THEN** the construct gets `store/add-asset` of `gem`, then `store/set-field` of the field, and then `store/remove-asset` of `ring`, and the store accepts each one
+
+#### Scenario: A removed entity that uses a removed asset
+
+- **WHEN** one change removes the entity `hero` and the asset `ring`, and an `asset` field of `hero` names `ring`
+- **THEN** the construct gets `store/remove-entity` of `hero` and then `store/remove-asset` of `ring`, and the store accepts each one
+
+#### Scenario: A new asset that refers to a new entity
+
+- **WHEN** one change adds the entity `room` and the asset `map`, and a `reference` field of `map` names `room`
+- **THEN** the construct gets `store/add-asset` of `map` with no value for the field, `store/add-entity` of `room`, and then `store/set-field` of the reference, and the store accepts each one
+
+#### Scenario: Two removed assets that name each other
+
+- **WHEN** one change removes the assets `a` and `b`, and an `asset` field of each one names the other
+- **THEN** the construct gets `store/clear-field` of each of the two fields, and then `store/remove-asset` of `a` and of `b`, and the store accepts each one
+
+### Requirement: A product construct starts its scripts before the other inputs
+
+A product construct SHALL apply `update/start` after its hub starts and before the first input of the clock, of the construct manager, or of a link, except an input that a test sends while the start is held. A test option of the product construct SHALL hold the start before `update/start`, so that a test can send an input at that point.
+
+#### Scenario: The first input
+
+- **WHEN** `play` starts with the scripts of the sample product, and a client reads the record of its hub
+- **THEN** the input with the sequence number 1 is `update/start`
+
+#### Scenario: An input during the hold
+
+- **WHEN** a test starts a product construct with the hold option, sends `store/set-field` with a new count while the start is held, and then releases the hold
+- **THEN** the record holds `store/set-field` before `update/start`, no handler ran for `store/set-field`, and the handler of `start` got the new count
+
+### Requirement: Each process that loads product scripts runs with the permission model
+
+`childProcessLauncher` and `checkProductScripts` SHALL start each process with `--permission`, one `--allow-fs-read` for the real folder of each package that the process can import, one for the folder of the scripts, and no other `--allow-*` flag and no variable in the environment, except as the next requirement says. A script that reads a file outside these folders, writes a file, or starts a process or a worker SHALL get `ERR_ACCESS_DENIED`.
+
+#### Scenario: A handler reads a file
+
+- **WHEN** a test writes a secret text to a file in a new temporary folder, the handler of `start` of a script reads that file, and an input subsystem starts `play`
+- **THEN** the part `update` of `play` holds a fault whose message holds `ERR_ACCESS_DENIED`, and no field of the store holds the secret text
+
+#### Scenario: A handler starts a child process
+
+- **WHEN** the handler of `start` of a script calls `spawnSync('node', ['--version'])`, and an input subsystem starts `play`
+- **THEN** the part `update` of `play` holds a fault whose message holds `ERR_ACCESS_DENIED`
+
+#### Scenario: A handler reads an inherited secret
+
+- **WHEN** the workbench process has the environment variable `WISHEM_TEST_SECRET`, the handler of `start` of a script writes `process.env.WISHEM_TEST_SECRET ?? 'none'` into a text field, and an input subsystem starts `play`
+- **THEN** the field holds `none`
+
+#### Scenario: A script reads a file when the check loads it
+
+- **WHEN** a script reads the secret file of a test at the top level of its code file, and the check of the product scripts runs
+- **THEN** the result of the check is `ok: false` with the reason `scripts` and a message that names the code file and holds `ERR_ACCESS_DENIED`
+
+#### Scenario: The flags of a product construct process
+
+- **WHEN** the construct manager starts `play`
+- **THEN** `process.execArgv` of the process of `play` holds `--permission` and only `--allow-fs-read` flags on Node.js 24, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false` in that process
+
+#### Scenario: A handler starts a worker thread
+
+- **WHEN** the handler of `start` of a script calls `new Worker(...)` of `node:worker_threads`, and an input subsystem starts `play`
+- **THEN** the part `update` of `play` holds a fault whose message holds `ERR_ACCESS_DENIED`
+
+#### Scenario: A handler writes a file
+
+- **WHEN** the handler of `start` of a script writes a file in the folder of the product scripts, and an input subsystem starts `play`
+- **THEN** the part `update` of `play` holds a fault whose message holds `ERR_ACCESS_DENIED`, and the file does not exist
+
+#### Scenario: The read paths are the real folders of the packages
+
+- **WHEN** `scriptProcessOptions` makes the read paths in a checkout of the repository
+- **THEN** each read path is the real path of a package folder or of the folder of the product scripts, and no read path is the model folder, the home folder, or the root of the repository
+
+#### Scenario: The installed workbench grants its node_modules folder
+
+- **WHEN** `scriptProcessOptions` makes the read paths and the `package.json` of `@thrashplay/wishem-construct-manager` is in a `node_modules` folder and has no `dependencies` field
+- **THEN** the read paths hold the real path of that `node_modules` folder, and no read path is a folder above it
+
+#### Scenario: A product construct process ends when its parent is killed
+
+- **WHEN** a test runs `childProcessLauncher` in a child process with a script whose handler is `for (;;) {}`, the construct is running, and the test sends `SIGKILL` to that parent process
+- **THEN** the product construct process ends within 5 seconds
+
+### Requirement: The network flag and the Windows variable of a process that loads product scripts
+
+On Node.js 25 or later, `scriptProcessOptions` SHALL add `--allow-net` for a product construct process, because the process serves its link, and SHALL NOT add it for a check. On Windows, the environment SHALL hold `SystemRoot` of the process that starts it, and no other variable.
+
+#### Scenario: The flags for each version of Node.js
+
+- **WHEN** `scriptProcessOptions` makes the flags for Node.js `24.16.0` and for Node.js `26.1.0`, for a product construct process and for a check
+- **THEN** only the flags of a product construct process for `26.1.0` hold `--allow-net`, and each list holds `--permission` and only `--allow-fs-read` flags other than that
+
+#### Scenario: The environment on Windows
+
+- **WHEN** `scriptProcessOptions` makes the environment on Windows, and the parent environment has `SystemRoot` and `WISHEM_TEST_SECRET`
+- **THEN** the environment holds only `SystemRoot`, and on Linux it holds no variable
+
+### Requirement: Each product construct process loads the product scripts at its start and at each change
+
+Each product construct process SHALL load the scripts of the product scripts folder when it starts, and the process of the workbench SHALL NOT load them. A change of a file SHALL make each product construct that runs load the scripts again, as "A running product construct loads a changed script again" says. A product construct that starts after the change SHALL run the changed code. When a script cannot be loaded or is not correct at the start, the start SHALL fail with the reason.
+
+#### Scenario: A new version of a script
+
+- **WHEN** `play` runs the scripts, a person changes the handler of `Count` to add `10` at each tick, and an input subsystem sends `constructs/stop` and then `constructs/start` with `play`
+- **THEN** the count of the new `play` grows by `10` at each tick
+
+#### Scenario: A running construct loads the new code
+
+- **WHEN** `play` runs the scripts, and a person changes the handler of `Count` to add `10` at each tick
+- **THEN** after the reload, the count of `play` grows by `10` at each tick from the count that it had, and the process of `play` is the same process
+
+#### Scenario: A script that cannot be loaded
+
+- **WHEN** a person changes `Count.ts` to a text that is not correct TypeScript, and an input subsystem starts `play`
+- **THEN** the part holds `play` with the status `failed` and a message that names `Count.ts`, and the workbench continues
+
+### Requirement: A running product construct loads a changed script again
+
+Each product construct process with product scripts SHALL watch their folder from before it reports that it runs until it ends. When the content of a file of a script changes, the process SHALL load the folder again and send `update/reload`. When the load fails, it SHALL send `update/reload-failed`, and the earlier code SHALL run. A change that gives the same content SHALL send no input.
+
+#### Scenario: The record
+
+- **WHEN** `play` runs, a person changes `Count.ts`, and a client reads the record of `play`
+- **THEN** the record holds one `update/start` and, after the inputs of the time before the change, `update/reload` from the source `scripts`
+
+#### Scenario: The live state stays
+
+- **WHEN** `play` is paused with the count `7`, the model has the count `0`, and a person changes the handler of `Count` to add `10`
+- **THEN** after the reload the count is still `7`, and after one step it is `17`
+
+#### Scenario: A file that does not load
+
+- **WHEN** `play` runs, and a person changes `Count.ts` to a text that is not correct TypeScript
+- **THEN** the part `update` of `play` holds `reloadError` with a message that names `Count.ts`, the status of `play` stays `running`, and the count still grows by the step of the earlier code
+
+#### Scenario: The same content
+
+- **WHEN** `play` runs, and a person writes `Count.ts` again with the same content
+- **THEN** the record of `play` gets no `update/reload`
+
+#### Scenario: The correction of a failed reload with the earlier content
+
+- **WHEN** the part `update` of `play` holds `reloadError` after a change of `Count.ts`, and a person writes the earlier content of `Count.ts` again
+- **THEN** the record gets `update/reload` with the version that runs, `reloadError` is `null`, and no handler of `reload` runs
+
+#### Scenario: The first change after the start
+
+- **WHEN** `play` runs, no file changed since its start, and a person changes the handler of `Count` to add `10`
+- **THEN** the record gets `update/reload` with the version 2, and the next tick adds `10`
+
+#### Scenario: A change while a reload runs
+
+- **WHEN** a person changes `Count.ts` two times, and the second change comes while the load of the first change runs
+- **THEN** the record holds `update/reload` with the version 2 and then `update/reload` with the version 3, and the code of the last content runs
+
+#### Scenario: Many loads
+
+- **WHEN** the process of `play` has imported its scripts 500 times
+- **THEN** the terminal shows one line that says that each load stays in memory and that Stop and Run frees it
+
+#### Scenario: The terminal
+
+- **WHEN** a person changes `Count.ts` and the reload succeeds, and later a person writes an error into `Count.ts`
+- **THEN** the terminal shows `wishem: construct play: the scripts are loaded again (version 2): Count` and then `wishem: construct play: the scripts cannot be loaded again: Count.ts: the code file cannot be loaded: <message>`
+
+### Requirement: A change of a script during the start of a product construct is loaded
+
+A product construct SHALL load a change of a file of a script that comes after the load of its start and before it reports that it runs. The `update/reload` of that change SHALL come after `update/start` in the record.
+
+#### Scenario: A change while the start is held
+
+- **WHEN** a test starts a product construct with the hold option of the start, changes the handler of `Count` to add `10` while the start is held, and then releases the hold
+- **THEN** the record holds `update/start` and then `update/reload` with the version 2, and the first tick after them adds `10`
+
+#### Scenario: A change during the load of the start
+
+- **WHEN** a person changes a file after the load of the start and before the watch of the process starts, and the process then starts the watch
+- **THEN** the first scan of the watch finds the change, and the record holds `update/reload` after `update/start`
+
+### Requirement: A step back keeps the current code of the scripts
+
+A step back across a reload SHALL keep the code that the product construct loaded last. The product construct SHALL send `update/reload` after the `hub/rewind`, with no tick of the clock between them.
+
+#### Scenario: A step back across a reload
+
+- **WHEN** `play` is paused, `Count` adds `1`, the designer presses `Step`, a person changes `Count` to add `100`, the reload succeeds, and then the designer presses `Step back` and `Step`
+- **THEN** the count after `Step back` is the count before the first step, the count after the second step is `100` more than that, and the record of `play` has no `time/advance` between the `hub/rewind` and the `update/reload`
+
+### Requirement: A reloaded script runs with the permission model of its process
+
+A product construct process SHALL load each version of the scripts in the same process, with the flags and the environment of its start. A reloaded script that reads a file outside the read paths, writes a file, starts a process or a worker, or reads an inherited variable SHALL get `ERR_ACCESS_DENIED` or no value.
+
+#### Scenario: A reloaded handler reads a file
+
+- **WHEN** a test writes a secret text to a file in a new temporary folder, `play` runs, and a person changes a script so that its handler of `reload` reads that file
+- **THEN** the part `update` of `play` holds a fault of the event `reload` whose message holds `ERR_ACCESS_DENIED`, and no field of the store holds the secret text
+
+#### Scenario: A reloaded code file reads a file when it loads
+
+- **WHEN** a person changes a code file so that its top level reads the secret file, while `play` runs
+- **THEN** `reloadError` of the part `update` of `play` holds a message that names the code file and holds `ERR_ACCESS_DENIED`
+
+#### Scenario: A reloaded handler starts a child process
+
+- **WHEN** a person changes a script so that its handler of `reload` calls `spawnSync('node', ['--version'])`, while `play` runs
+- **THEN** the part `update` of `play` holds a fault whose message holds `ERR_ACCESS_DENIED`
+
+#### Scenario: A reloaded handler reads an inherited secret
+
+- **WHEN** the workbench process has the environment variable `WISHEM_TEST_SECRET`, and a person changes a script so that its handler of `reload` writes `process.env.WISHEM_TEST_SECRET ?? 'none'` into a text field, while `play` runs
+- **THEN** the field holds `none`
+
+#### Scenario: The same process and the same flags
+
+- **WHEN** `play` loads its scripts again
+- **THEN** the ID of the process of `play` does not change, `process.execArgv` of that process is the same as at its start, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false`

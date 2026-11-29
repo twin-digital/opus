@@ -18,10 +18,32 @@ Options:
 
 Files:
 
-  run.mjs                    The product process.
+  run.mjs                    The product process. It starts construct.mjs and the Godot application.
+  construct.mjs              The construct process. It runs the product and its scripts, and serves the page and the link.
   model/                     The model of the product.
   product.json               The name and the step of the clock.
   page/                      The page of the product (present when the build has a page).
   godot/product.pck          The Godot pack (present when the build has Godot views).
   NOTICE.txt                 The notice of the product.
   THIRD-PARTY-NOTICES.txt    The licences of the packages in this build.
+
+Stop:
+
+  Press Ctrl+C, or send SIGINT or SIGTERM to run.mjs. run.mjs stops construct.mjs and the Godot application.
+  If construct.mjs does not end in 5 seconds, run.mjs kills it, prints a line, and ends with exit code 1.
+  If construct.mjs does not start in 20 seconds, run.mjs kills it, prints a line, and ends with exit code 1.
+  If run.mjs ends in any way, construct.mjs ends too.
+
+What a script can reach:
+
+  A script is trusted code. The scripts of this build run in construct.mjs.
+  run.mjs starts construct.mjs with the Node.js permission model:
+
+    --permission              Denies each action that no flag allows.
+    --allow-fs-read=<folder>  Allows the read of this folder of the build only.
+    --allow-net               Added on Node.js 25 or later. The link needs it.
+
+  A script cannot read a file outside this folder, write a file, start a process or a worker thread,
+  or read an environment variable of your shell. An action that is denied fails with ERR_ACCESS_DENIED.
+  The network is not limited. Node.js 24 has no permission for it, and Node.js 25 or later gets --allow-net.
+  The permission model does not stop code that is written to attack. Run only builds that you trust.

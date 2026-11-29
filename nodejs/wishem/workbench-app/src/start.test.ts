@@ -20,7 +20,7 @@ import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
 import type { startConstruct } from '@thrashplay/wishem-host-nodejs'
 import { hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
-import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
+import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
@@ -803,8 +803,7 @@ describe('the start script of the workbench', () => {
   })
 
   describe('the construct manager with a mounted product', () => {
-    // The child process has no `source` condition, so it loads the built entry.
-    const SAMPLE_CODE = join(sampleProduct, '..', 'dist', 'index.js')
+    const SAMPLE_SCRIPTS = join(sampleProduct, '..', 'scripts')
     let product = ''
     const fakeServer = () =>
       vite.createServer.mockResolvedValue({
@@ -813,9 +812,15 @@ describe('the start script of the workbench', () => {
         close: () => Promise.resolve(),
       })
     const countOf = (store: unknown) => Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(store))?.[1])
-    const codeFile = (name: string, text: string) => {
+    const SIDECAR = JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } })
+    const SCRIPT_CODE = "export default { 'time/advance': () => undefined }\n"
+    /** Makes a folder of scripts in the test folder. */
+    const scriptsFolder = (name: string, files: Record<string, string>) => {
       const path = join(folder, name)
-      writeFileSync(path, text)
+      mkdirSync(path, { recursive: true })
+      for (const [file, text] of Object.entries(files)) {
+        writeFileSync(join(path, file), text)
+      }
       return path
     }
     const productAddress = (lines: string[]) =>
@@ -829,7 +834,7 @@ describe('the start script of the workbench', () => {
     })
 
     it(
-      'prints the product code after the product, and runs a product construct whose count advances',
+      'prints the product scripts after the product, and runs a product construct whose count advances',
       {
         timeout: 30000,
       },
@@ -838,7 +843,7 @@ describe('the start script of the workbench', () => {
         const workbench = await startWorkbench({
           ...base(),
           product,
-          productCode: SAMPLE_CODE,
+          productScripts: SAMPLE_SCRIPTS,
           log: (line) => lines.push(line),
         })
         const { link: workbenchLink, tester, reader } = await openTestLink(workbench.linkUrl)
@@ -846,7 +851,7 @@ describe('the start script of the workbench', () => {
           expect(lines.slice(0, 3)).toEqual([
             `wishem: model ${model}`,
             `wishem: product ${product}`,
-            `wishem: product code ${SAMPLE_CODE}`,
+            `wishem: product scripts ${SAMPLE_SCRIPTS}`,
           ])
           expect(Object.keys(reader.read()).sort()).toEqual(['constructs', 'product', 'store'])
 
@@ -872,7 +877,7 @@ describe('the start script of the workbench', () => {
       const workbench = await startWorkbench({
         ...base(),
         product,
-        productCode: SAMPLE_CODE,
+        productScripts: SAMPLE_SCRIPTS,
         log: (line) => lines.push(line),
       })
       const { link: workbenchLink, tester, reader } = await openTestLink(workbench.linkUrl)
@@ -903,20 +908,20 @@ describe('the start script of the workbench', () => {
       }
     })
 
-    it('loads a product code that a path names', { timeout: 30000 }, async () => {
-      const path = codeFile('code.mjs', 'export const behaviors = []\n')
+    it('loads the scripts of a folder that a path names', { timeout: 30000 }, async () => {
+      const path = scriptsFolder('own-scripts', { 'Thing.script.json': SIDECAR, 'Thing.ts': SCRIPT_CODE })
       const lines: string[] = []
       const workbench = await startWorkbench({
         ...base(),
         product,
-        productCode: path,
+        productScripts: path,
         log: (line) => lines.push(line),
       })
       await workbench.close()
-      expect(lines).toContain(`wishem: product code ${path}`)
+      expect(lines).toContain(`wishem: product scripts ${path}`)
     })
 
-    it('prints that the product code needs a product, and starts nothing', { timeout: 30000 }, async () => {
+    it('prints that the product scripts need a product, and starts nothing', { timeout: 30000 }, async () => {
       const hubPort = await freePort()
       const lines: string[] = []
 
@@ -924,23 +929,52 @@ describe('the start script of the workbench', () => {
         startWorkbench({
           ...base(),
           hubPort,
-          productCode: SAMPLE_CODE,
+          productScripts: SAMPLE_SCRIPTS,
           log: (line) => lines.push(line),
         }),
       ).rejects.toThrow(StartError)
 
-      expect(lines).toEqual(['wishem: --product-code needs --product'])
+      expect(lines).toEqual(['wishem: --product-scripts needs --product'])
       expect(hostModule.startConstruct).not.toHaveBeenCalled()
       expect(vite.createServer).not.toHaveBeenCalled()
       expect(await refuses('127.0.0.1', hubPort)).toBe(true)
     })
 
     it(
-      'prints the reason, serves no page, and frees the hub port when the module cannot be loaded',
-      {
-        timeout: 30000,
-      },
+      'prints the reason, serves no page, and frees the hub port when the folder does not exist',
+      { timeout: 30000 },
       async () => {
+        const hubPort = await freePort()
+        const lines: string[] = []
+        const missing = join(folder, 'missing')
+
+        await expect(
+          startWorkbench({
+            ...base(),
+            hubPort,
+            product,
+            productScripts: missing,
+            log: (line) => lines.push(line),
+          }),
+        ).rejects.toThrow(StartError)
+
+        expect(lines.at(-1)).toBe(`wishem: the product scripts folder ${missing} does not exist`)
+        expect(vite.createServer).not.toHaveBeenCalled()
+        expect(hostModule.startConstruct).not.toHaveBeenCalled()
+        expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+      },
+    )
+
+    it(
+      'prints the error that names two sidecars, and starts nothing, for two scripts of one type',
+      { timeout: 30000 },
+      async () => {
+        const path = scriptsFolder('double-scripts', {
+          'One.script.json': SIDECAR,
+          'One.ts': SCRIPT_CODE,
+          'Two.script.json': SIDECAR,
+          'Two.ts': SCRIPT_CODE,
+        })
         const hubPort = await freePort()
         const lines: string[] = []
 
@@ -949,41 +983,19 @@ describe('the start script of the workbench', () => {
             ...base(),
             hubPort,
             product,
-            productCode: './missing.mjs',
+            productScripts: path,
             log: (line) => lines.push(line),
           }),
         ).rejects.toThrow(StartError)
 
-        expect(lines[2]).toBe('wishem: product code ./missing.mjs')
-        expect(lines[3]).toMatch(/^wishem: the product code \.\/missing\.mjs cannot be loaded: .*missing\.mjs/)
-        expect(lines).toHaveLength(4)
+        const last = lines.at(-1) ?? ''
+        expect(last).toMatch(/^wishem: the product scripts are not correct: /)
+        expect(last).toContain('One.script.json')
+        expect(last).toContain('Two.script.json')
         expect(vite.createServer).not.toHaveBeenCalled()
         expect(await refuses('127.0.0.1', hubPort)).toBe(true)
       },
     )
-
-    it.each([
-      ['a module with wrapStore and no behaviors', 'wrap.mjs', 'export const wrapStore = (store) => store\n'],
-      ['a module whose behaviors is the text count', 'text.mjs', "export const behaviors = 'count'\n"],
-    ])('prints the reason for %s, and starts nothing', { timeout: 30000 }, async (_name, file, code) => {
-      const path = codeFile(file, code)
-      const hubPort = await freePort()
-      const lines: string[] = []
-
-      await expect(
-        startWorkbench({
-          ...base(),
-          hubPort,
-          product,
-          productCode: path,
-          log: (line) => lines.push(line),
-        }),
-      ).rejects.toThrow(StartError)
-
-      expect(lines.at(-1)).toBe('wishem: the product code has no correct list behaviors: The behaviors are not a list.')
-      expect(vite.createServer).not.toHaveBeenCalled()
-      expect(await refuses('127.0.0.1', hubPort)).toBe(true)
-    })
 
     it('frees the hub port when the page server cannot start', { timeout: 30000 }, async () => {
       vite.createServer.mockRejectedValue(new Error('plugin failed'))
@@ -994,7 +1006,7 @@ describe('the start script of the workbench', () => {
           ...base(),
           hubPort,
           product,
-          productCode: SAMPLE_CODE,
+          productScripts: SAMPLE_SCRIPTS,
           log: () => undefined,
         }),
       ).rejects.toThrow('plugin failed')
@@ -1003,28 +1015,36 @@ describe('the start script of the workbench', () => {
     })
 
     it(
-      'prints that --product-code needs --product with the script, and stops with exit code 1',
+      'prints that --product-scripts needs --product with the script, and stops with exit code 1',
       {
         timeout: 30000,
       },
       async () => {
-        const run = start(['--product-code', SAMPLE_CODE, '--port', '0', '--hub-port', '0'])
+        const run = start(['--product-scripts', SAMPLE_SCRIPTS, '--port', '0', '--hub-port', '0'])
 
         expect(await run.exit).toBe(1)
-        expect(run.output()).toBe('wishem: --product-code needs --product\n')
+        expect(run.output()).toBe('wishem: --product-scripts needs --product\n')
       },
     )
 
-    it('prints that --product-code must be a module for an empty value', { timeout: 30000 }, async () => {
-      const run = start(['--product', product, '--product-code', '', '--port', '0', '--hub-port', '0'])
+    it('prints that --product-scripts must be a folder for an empty value', { timeout: 30000 }, async () => {
+      const run = start(['--product', product, '--product-scripts', '', '--port', '0', '--hub-port', '0'])
 
       expect(await run.exit).toBe(1)
-      expect(run.output()).toBe('wishem: --product-code must be a module\n')
+      expect(run.output()).toBe('wishem: --product-scripts must be a folder\n')
     })
 
-    it('resolves a relative --product-code against INIT_CWD', { timeout: 30000 }, async () => {
-      codeFile('code.mjs', 'export const behaviors = []\n')
-      const args = ['--model', model, '--product', product, '--product-code', './code.mjs', '--views', views]
+    it('rejects the removed option --product-code', { timeout: 30000 }, async () => {
+      const run = start(['--product', product, '--product-code', './code.mjs', '--port', '0', '--hub-port', '0'])
+
+      expect(await run.exit).toBe(1)
+      expect(run.output()).toContain("wishem: Unknown option '--product-code'")
+      expect(run.output()).not.toContain('wishem: workbench at')
+    })
+
+    it('resolves a relative --product-scripts against INIT_CWD', { timeout: 30000 }, async () => {
+      scriptsFolder('rel-scripts', { 'Thing.script.json': SIDECAR, 'Thing.ts': SCRIPT_CODE })
+      const args = ['--model', model, '--product', product, '--product-scripts', './rel-scripts', '--views', views]
       const child = spawn('node', [script, ...args, '--port', '0', '--hub-port', '0'], {
         env: { ...process.env, INIT_CWD: folder },
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -1039,54 +1059,48 @@ describe('the start script of the workbench', () => {
         () => text,
       )
 
-      expect(text).toContain('wishem: product code ./code.mjs\n')
+      expect(text).toContain(`wishem: product scripts ${join(folder, 'rel-scripts')}\n`)
       expect(text).toContain('wishem: workbench at')
     })
 
     it(
-      'checks the product code in a process that is not the script, and that process ended',
+      'checks the product scripts in a process that is not the script, and that process ended',
       { timeout: 30000 },
       async () => {
-        const idFile = join(folder, 'pids.txt')
-        const path = codeFile(
-          'pid.mjs',
-          `import { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(idFile)}, process.pid + '\\n')\nexport const behaviors = []\n`,
-        )
-        const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-code', path])
+        const path = scriptsFolder('pid-scripts', {
+          'Thing.script.json': SIDECAR,
+          'Thing.ts': `console.log('pid ' + process.pid)\nexport default {}\n`,
+        })
+        const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-scripts', path])
         await until(
           () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
           () => run.output(),
         )
 
-        const ids = readFileSync(idFile, 'utf8').trim().split('\n').map(Number)
-        expect(ids).toHaveLength(1)
-        expect(ids[0]).not.toBe(run.child.pid)
-        expect(() => process.kill(ids[0] ?? 0, 0)).toThrow()
+        const lines = run.output().split('\n')
+        const checks = lines.filter((line) => line.startsWith('wishem: check: pid '))
+        expect(checks).toHaveLength(1)
+        const id = Number(checks[0]?.slice('wishem: check: pid '.length))
+        expect(id).not.toBe(run.child.pid)
+        expect(() => process.kill(id, 0)).toThrow()
+        expect(lines.findIndex((line) => line.startsWith('wishem: check: '))).toBeLessThan(
+          lines.findIndex((line) => line.startsWith('wishem: workbench at')),
+        )
       },
     )
 
-    it.each([
-      [
-        'a module that cannot be loaded',
-        './missing.mjs',
-        undefined,
-        /^wishem: the product code \.\/missing\.mjs cannot be loaded: .*missing\.mjs/m,
-      ],
-      [
-        'a module with no list behaviors',
-        'text.mjs',
-        "export const behaviors = 'count'\n",
-        /^wishem: the product code has no correct list behaviors: The behaviors are not a list\.$/m,
-      ],
-    ])(
-      'prints the reason for %s with the script, and stops with exit code 1',
+    it(
+      'prints the reason for scripts that are not correct with the script, and stops with exit code 1',
       { timeout: 30000 },
-      async (_name, value, code, pattern) => {
-        const target = code === undefined ? value : codeFile(value, code)
-        const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-code', target])
+      async () => {
+        const target = scriptsFolder('bad-scripts', {
+          'Thing.script.json': JSON.stringify({ componentType: COUNTER_TYPE }),
+          'Thing.ts': SCRIPT_CODE,
+        })
+        const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-scripts', target])
 
         expect(await run.exit).toBe(1)
-        expect(run.output()).toMatch(pattern)
+        expect(run.output()).toMatch(/^wishem: the product scripts are not correct: .*Thing\.script\.json/m)
         expect(run.output()).not.toContain('wishem: workbench at')
       },
     )
@@ -1097,7 +1111,7 @@ describe('the start script of the workbench', () => {
         timeout: 40000,
       },
       async () => {
-        const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-code', SAMPLE_CODE])
+        const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-scripts', SAMPLE_SCRIPTS])
         await until(
           () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
           () => run.output(),
@@ -1379,7 +1393,7 @@ describe('the start script of the workbench', () => {
   })
 
   describe('the product links and the product views', () => {
-    const SAMPLE_CODE = '@thrashplay/wishem-sample-product'
+    const SAMPLE_SCRIPTS = join(sampleProduct, '..', 'scripts')
     let product = ''
     let productViews = ''
 
@@ -1398,8 +1412,8 @@ describe('the start script of the workbench', () => {
         '0',
         '--product',
         product,
-        '--product-code',
-        SAMPLE_CODE,
+        '--product-scripts',
+        SAMPLE_SCRIPTS,
         ...extra,
       ])
       await until(
@@ -1456,7 +1470,7 @@ describe('the start script of the workbench', () => {
         const workbench = await startPlay(run, socketBase)
         const play = await openTestLink(`${socketBase}constructs/play/link`)
         try {
-          expect(Object.keys(play.reader.read()).sort()).toEqual(['store', 'time'])
+          expect(Object.keys(play.reader.read()).sort()).toEqual(['store', 'time', 'update'])
           expect(JSON.stringify(play.reader.read().time)).toContain('"stepMs":50')
         } finally {
           play.link.close()
@@ -1518,10 +1532,12 @@ describe('the start script of the workbench', () => {
       }
     })
 
-    it('prints the line of the product views after the line of the product code', { timeout: 30000 }, async () => {
+    it('prints the line of the product views after the line of the product scripts', { timeout: 30000 }, async () => {
       const { run } = await startProduct()
 
-      expect(run.output()).toContain(`wishem: product code ${SAMPLE_CODE}\nwishem: product views ${productViews}\n`)
+      expect(run.output()).toContain(
+        `wishem: product scripts ${SAMPLE_SCRIPTS}\nwishem: product views ${productViews}\n`,
+      )
     })
 
     it('resolves a relative --product-views against INIT_CWD', { timeout: 30000 }, async () => {

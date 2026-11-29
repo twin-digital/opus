@@ -1,0 +1,206 @@
+# @thrashplay/wishem-scripts
+
+The contract of a Wishem script. The package holds the types of a script, the check of the scripts of a folder, the lookups of the context of a handler, and `random`. The root entry uses no Node.js API. The test `no-node-types.test.ts` fails when a source file of the root entry uses a Node.js module or global.
+
+The package is private. It depends only on `@thrashplay/wishem-core`.
+
+## The files of a script
+
+A script is two files in one folder:
+
+- `<Name>.ts`: the code file. Its default export is an object of handlers.
+- `<Name>.script.json`: the sidecar. It holds the `componentType` (the ID of one component type) and the prop map `props`.
+
+A sidecar with no code file is an error. A `.ts` file with no sidecar, a file that ends with `.script.gen.ts`, and a file that ends with `.test.ts` are not scripts. A component type has one script or none.
+
+A helper file is a file of the folder that is not a code file, a sidecar, a generated file (`.script.gen.ts`), or a test file (`.test.ts`). For example, `colors.ts` and `table.json` are helper files. A code file imports a helper file of the folder. A file in a sub-folder is not a helper file: a change of it changes no digest, so it needs a Stop and a Run.
+
+## The sidecar
+
+```json
+{
+  "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+  "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }
+}
+```
+
+The prop map maps the name of each prop to the ID of a field. Each name matches `^[A-Za-z][A-Za-z0-9]*$`. A script has no reserved name. `parseScriptSidecar(file, value)` returns the sidecar, or throws a `ScriptError` that starts with the name of the file.
+
+## The handlers
+
+The default export has one handler for each event that the script uses:
+
+```ts
+type Handler<Props> = (props: Readonly<Props>, context: ScriptContext) => Partial<Props> | undefined
+```
+
+The first argument holds one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A reference field gives the ID of an entity. A reference list gives a list of IDs. The props and the context are frozen.
+
+A handler returns the props that it changes, or `undefined`. A key of a different name is an error. A value of `undefined` clears the field.
+
+A handler is a pure function (rule R4). A script keeps no state at module level and does not use `Math.random` or `Date.now`, because a replay then gives a different result. Use `random()` of the context and the fields of the component. A reload loads the module again, so state at module level is lost at each reload.
+
+A key of the default export that is not the name of an event is kept, and a product construct does not call it. `checkScripts` fails when a value is not a function.
+
+## The events
+
+| Event          | `event`                                           |
+| -------------- | ------------------------------------------------- |
+| `time/advance` | `{ type, ms, ticks, now }`                        |
+| `start`        | `{ type }`                                        |
+| `enable`       | `{ type }`                                        |
+| `disable`      | `{ type }`                                        |
+| `changed`      | `{ type, props }`: the names of the changed props |
+| `reload`       | `{ type }`                                        |
+
+`SCRIPT_EVENTS` lists the names in this order.
+
+`reload` goes to each live component of a type whose script changed, after the code of the script is loaded again. A reload does not send `start`. A handler of `reload` must give the same result for each number of reloads.
+
+## The context
+
+The context holds `event`, `self`, `random`, and four lookups.
+
+- `self`: `{ component, entity, componentType }` of the component of the handler.
+- `random()`: a number from 0 to less than 1. The sequence depends only on the sequence number of the input and the ID of the component. A replay and a rewind give the same values for the same input. A new input gets a new sequence number. For example, a `Step` after a `Step back` gets a new sequence number, and can give different values.
+- `entity(id)`: the entity with the flag `enabled` and its components, or `undefined`.
+- `component(id)`: the component with its `props`, or `undefined`. A component of a type with no script has `props: undefined`.
+- `components(entity, componentType)`: the components of one type, in order.
+- `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
+
+The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
+
+`createLookups(model, propMapOf)` makes the lookups of a model. `createRandom(seq, component)` makes a new generator.
+
+## The rules of the code file
+
+- A code file uses only TypeScript syntax that Node.js can strip. It imports types with `import type`.
+- A code file imports its generated types with a `.js` path (`./Color.script.gen.js`).
+- A value import of a helper file of the folder uses the `.ts` path (`./colors.ts`). The folder then needs `allowImportingTsExtensions` with `noEmit` in a tsconfig of its own.
+- A code file imports no package, except the type of `@thrashplay/wishem-scripts`.
+
+## The trust model
+
+A process that loads the scripts of a product runs with the Node.js permission model (D18 of the change `843-scripts-product-construct`). This applies to each product construct process and to each check.
+
+- A script reads the files of the folder of the scripts and the folders of the Wishem packages that the process loads. It has no read path to the home folder and to the root of the repository.
+- A script cannot write a file, start a process, or start a worker thread. Each attempt gives a fault with the text `ERR_ACCESS_DENIED: <message>`.
+- The process has an empty environment (on Windows, only `SystemRoot`). A script reads no secret from `process.env`.
+- The network is not limited. Node.js 24 has no permission for it. On Node.js 25 or later, a product construct process gets `--allow-net` for its link, and a check gets no network permission.
+- The read paths are real paths. `scriptProcessOptions` of `construct-manager` computes them for each layout (the checkout, the installed workbench, and `wishem start`) at each start.
+- The list of read paths is not the full reach. Node.js follows symbolic links.
+  - In the checkout, the links of pnpm in a granted `node_modules` folder reach other package folders. A script reads `sample-product` with `model/state.json`, `eslint`, `vitest`, and the other linked packages.
+  - In the installed workbench, a script reads the whole enclosing `node_modules` folder. It holds only the code of the workbench.
+- A reloaded script has the same reach as a script of the start. The reload runs in the same process, with the same flags and the same environment, and it adds no flag. A handler of `reload` and the top level of a changed code file cannot read outside the read paths, cannot write a file, cannot start a process or a worker thread, and sees no secret of the parent environment. The network is the same as for a script of the start (question #885).
+- The IPC channel to the parent process stays open. A script can send a message on it, also a message that looks like a message of the protocol.
+- The permission model is not a boundary against code that is written to attack. A script can use an open file descriptor or follow a symbolic link out of a read path.
+
+## The loader
+
+The entry `@thrashplay/wishem-scripts/node` loads the scripts of a folder with Node.js.
+
+```ts
+import { loadScripts, readScriptSources } from '@thrashplay/wishem-scripts/node'
+
+const scripts = await loadScripts('./scripts') // checked scripts, in the order of their names
+```
+
+`readScriptSources(folder, { token })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. `loadScripts(folder)` gives the scripts of `loadScriptSet(folder)`. Each failure is a `ScriptError`:
+
+- The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
+- A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
+- A sidecar is not valid JSON: `<Name>.script.json: the text is not valid JSON`.
+- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>`.
+
+### Digests and loads
+
+`loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing.
+
+`changedScripts(previous, next)` (root entry) gives the names of the scripts of `next` that are new or whose digest differs from `previous`, and the names of the scripts of `previous` that `next` lacks, in the order of the names. A set with no digests (`digests` is `{}`) has each script changed.
+
+Each load takes the next number of a load counter of the process, also a load that fails. The load imports each code file at the address `<file URL>?load=<number>`. A resolve hook, which the first load registers with `module.registerHooks`, gives the same query to each file that a code file imports from its own folder. Thus a load runs the files as they are at the time of the load, and never gives a module or an error of an earlier load. The scripts of an earlier load keep their code. Node.js cannot unload a module, so each load stays in memory until the process ends.
+
+```ts
+import { changedScripts } from '@thrashplay/wishem-scripts'
+import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
+
+const first = await loadScriptSet('./scripts')
+// A person changes ./scripts/Count.ts.
+const second = await loadScriptSet('./scripts')
+changedScripts(first, second) // ['Count']
+```
+
+### The watch
+
+`watchScripts(folder, { onChange, onError, quietMs })` watches one folder with `fs.watch`. It does not watch a sub-folder. It returns `{ close() }`.
+
+- `onChange(files)` runs one time for each burst of events, after `quietMs` (default 50) with no event. `files` holds the names of the files of the burst, with no repeat.
+- The watch reports a code file, a sidecar, and a helper file. It ignores a file that ends with `.script.gen.ts` or `.test.ts`.
+- `onError(error)` runs one time when the watch fails or the folder is removed. The message names the folder. The watch then closes.
+
+The watch reports a name. It does not read a file. Use `readScriptDigests` to find out what changed.
+
+## The generator of the types
+
+The entry `@thrashplay/wishem-scripts/script-types` writes the types of the props.
+
+```ts
+import { generateScriptTypes, scriptTypesLines } from '@thrashplay/wishem-scripts/script-types'
+
+const result = await generateScriptTypes({ definitions, scripts: '/abs/scripts', command: 'pnpm generate' })
+scriptTypesLines(result).forEach((line) => console.log(line))
+```
+
+`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers`, which is `Script<Props>`. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`.
+
+- A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name is an error, and the generator writes no map for that sidecar.
+- A generated file with no sidecar is removed.
+- A component type with no definition gives a warning, and no file is written.
+- With `check: true`, the generator changes no file and gives the status `not-current` for each file that is not current.
+
+`scriptTypesLines(result)` gives one line for each warning, each error, and each file that is not current.
+
+## Errors
+
+`errorText(error)` gives `<code>: <message>` for an error with a text `code`, the message for a different `Error`, and `String(error)` for a value that is not an `Error`.
+
+## Example
+
+```ts
+import { createLookups, createRandom, checkScripts, type Script } from '@thrashplay/wishem-scripts'
+
+const COUNTER = 'ct_11111111-1111-4111-8111-111111111111'
+const COUNT = 'fld_11111111-1111-4111-8111-111111111111'
+
+const script: Script<{ count: number }> = {
+  'time/advance': ({ count }, { random }) => ({ count: count + Math.floor(random() * 3) + 1 }),
+}
+
+const [loaded] = checkScripts([
+  { name: 'Count', sidecar: { componentType: COUNTER, props: { count: COUNT } }, code: { default: script } },
+])
+
+const model = {
+  assets: [],
+  definitions: [{ id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' as const }] }],
+  entities: [
+    {
+      id: 'e_11111111-1111-4111-8111-111111111111',
+      enabled: true,
+      components: [
+        { id: 'c_11111111-1111-4111-8111-111111111111', type: COUNTER, enabled: true, fields: { [COUNT]: 4 } },
+      ],
+    },
+  ],
+}
+
+const lookups = createLookups(model, (type) => (type === loaded.componentType ? loaded.props : undefined))
+const component = lookups.component('c_11111111-1111-4111-8111-111111111111')
+const result = loaded.handlers['time/advance'](component?.props ?? {}, {
+  ...lookups,
+  event: { type: 'time/advance', ms: 50, ticks: 1, now: 50 },
+  self: { component: component?.id ?? '', entity: component?.entity ?? '', componentType: COUNTER },
+  random: createRandom(1, 'c_11111111-1111-4111-8111-111111111111'),
+})
+// result: { count: 5 } to { count: 7 }, the same for the same input.
+```
