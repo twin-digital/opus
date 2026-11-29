@@ -127,7 +127,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     await options.holdStart
     const limit = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
-        reject(new Error(`The workbench script process did not start in ${startTimeoutMs / 1000} seconds.`))
+        reject(new Error(`the script process did not start in ${startTimeoutMs / 1000} seconds`))
       }, startTimeoutMs)
     })
     first = await Promise.race([ready, limit])

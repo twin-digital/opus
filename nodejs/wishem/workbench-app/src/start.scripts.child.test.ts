@@ -18,7 +18,7 @@ const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const LINE_LIMIT_MS = 10_000
 const EXIT_LIMIT_MS = 8000
 const END_LIMIT_MS = 12_000
-const NONE_LIMIT_MS = 8000
+const NONE_LIMIT_MS = 3000
 const START_LIMIT_WAIT_MS = 18_000
 const REAPER_LIMIT_MS = 5000
 
@@ -140,11 +140,11 @@ describe('the start script with the workbench scripts, as a process', () => {
     }
     expect(await untilNone(folder, NONE_LIMIT_MS)).toEqual([])
     rmSync(folder, { recursive: true, force: true })
-  }, 12_000)
+  }, 5000)
 
   it(
     'prints the lines in order, and stops with exit code 0 on SIGINT with no process left',
-    { timeout: 20_000 },
+    { timeout: 22_000 },
     async () => {
       const started = run([])
       const { scriptPid } = await running(started)
@@ -167,7 +167,7 @@ describe('the start script with the workbench scripts, as a process', () => {
 
   it(
     'stops with exit code 0 on SIGTERM while the start of the script process is held',
-    { timeout: 20_000 },
+    { timeout: 22_000 },
     async () => {
       const started = run([], { WISHEM_TEST_HOLD_SCRIPT_HOST: '1' })
       await until(
@@ -186,7 +186,7 @@ describe('the start script with the workbench scripts, as a process', () => {
     },
   )
 
-  it('ends the script process when the workbench process ends with SIGKILL', { timeout: 25_000 }, async () => {
+  it('ends the script process when the workbench process ends with SIGKILL', { timeout: 22_000 }, async () => {
     const started = run([])
     const { scriptPid } = await running(started)
     const workbenchPid = started.child.pid as number
@@ -203,7 +203,7 @@ describe('the start script with the workbench scripts, as a process', () => {
 
   it(
     'ends a script process that a handler blocks, in less than 5 seconds after SIGKILL',
-    { timeout: 30_000 },
+    { timeout: 25_000 },
     async () => {
       writeAppBar("export default { changed: () => { console.log('blocking'); while (true) {} } }\n")
       const started = run([])
@@ -238,7 +238,7 @@ describe('the start script with the workbench scripts, as a process', () => {
     },
   )
 
-  it('stops the start of a code file that does not end, with the limit of the test', { timeout: 40_000 }, async () => {
+  it('stops the start of a code file that does not end, with the limit of the test', { timeout: 30_000 }, async () => {
     writeAppBar('while (true) {}\nexport default {}\n')
     const started = run([], { WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS: '2000' })
     await until(

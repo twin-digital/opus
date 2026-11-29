@@ -25,7 +25,6 @@ import { PRODUCT_ID, startConstruct } from '@thrashplay/wishem-host-nodejs'
 import { createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { Hub } from '@thrashplay/wishem-hub'
-import { ScriptError } from '@thrashplay/wishem-scripts'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
 import { viewTypesLines } from './view-types-report.ts'
@@ -354,18 +353,6 @@ const scriptHostStartLimit = (): number | undefined => {
   return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
-const START_TIMEOUT_TEXT = /did not start in (\d+) seconds/
-
-/** The text of the line for a script host that did not start. */
-const scriptStartMessage = (error: unknown): string => {
-  const message = errorMessage(error)
-  if (error instanceof ScriptError) {
-    return message
-  }
-  const seconds = START_TIMEOUT_TEXT.exec(message)?.[1]
-  return seconds === undefined ? message : `the script process did not start in ${seconds} seconds`
-}
-
 /** Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once. */
 const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T> => {
   const before = new Set(process.listeners('SIGTERM'))
@@ -457,7 +444,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         holdStart: scriptHostHold(log),
       })
     } catch (error) {
-      log(`wishem: the workbench scripts are not correct: ${scriptStartMessage(error)}`)
+      log(`wishem: the workbench scripts are not correct: ${errorMessage(error)}`)
       throw new StartError('the workbench scripts are not correct')
     }
     log(`wishem: workbench scripts run in the process ${String(host.pid)}`)

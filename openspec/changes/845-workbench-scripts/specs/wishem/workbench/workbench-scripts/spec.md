@@ -367,6 +367,7 @@ When the workbench closes, it SHALL stop the hub, and then SHALL close the workb
 
 - **WHEN** the start of the script process is held with `WISHEM_TEST_HOLD_SCRIPT_HOST=1`, and the `start` script gets `SIGTERM`
 - **THEN** the start script ends with exit code 0, and no script process is left
+- **AND** the start script prints the line `wishem: the script host start is held` when the hold begins (a line for tests only)
 
 ### Requirement: The terminal shows the lines of the workbench scripts
 

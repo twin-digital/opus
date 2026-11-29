@@ -29,8 +29,9 @@ const baseScripts = join(import.meta.dirname, '..', '..', 'workbench', 'scripts'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const RENAMES = 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45'
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
-const WAIT_LIMIT_MS = 10_000
-const PROCESS_LIMIT_MS = 18_000
+const WAIT_LIMIT_MS = 6000
+const PROCESS_LIMIT_MS = 8000
+const NONE_LIMIT_MS = 2000
 
 const sidecarText = readFileSync(join(baseScripts, 'AppBar.script.json'), 'utf8')
 
@@ -63,6 +64,25 @@ const freePort = () =>
         } else {
           reject(new Error('no port'))
         }
+      })
+    })
+  })
+
+/** Holds a port of 127.0.0.1 and gives it with the function that frees it. */
+const occupyPort = () =>
+  new Promise<{ port: number; free: () => Promise<void> }>((resolve, reject) => {
+    const holder = createNetServer()
+    holder.once('error', reject)
+    holder.listen(0, '127.0.0.1', () => {
+      const address = holder.address() as { port: number }
+      resolve({
+        port: address.port,
+        free: () =>
+          new Promise<void>((done) => {
+            holder.close(() => {
+              done()
+            })
+          }),
       })
     })
   })
@@ -182,11 +202,11 @@ describe('the workbench scripts of the start script', () => {
     await workbench?.close()
     workbench = undefined
     construct = undefined
-    expect(await untilNone(folder, 5000)).toEqual([])
+    expect(await untilNone(folder, NONE_LIMIT_MS)).toEqual([])
     rmSync(folder, { recursive: true, force: true })
-  }, 5000)
+  }, 3000)
 
-  it('prints the sidecar without a prop map, and leaves no process', { timeout: 12_000 }, async () => {
+  it('prints the sidecar without a prop map, and leaves no process', { timeout: 10_000 }, async () => {
     const path = writeScripts(
       'export default {}\n',
       JSON.stringify({ componentType: 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34' }),
@@ -204,7 +224,7 @@ describe('the workbench scripts of the start script', () => {
     expect(await refuses(hubPort)).toBe(true)
   })
 
-  it('stops a start that does not end in the limit, and leaves no process', { timeout: 30_000 }, async () => {
+  it('stops a start that does not end in the limit, and leaves no process', { timeout: 16_000 }, async () => {
     const path = writeScripts('while (true) {}\nexport default {}\n')
     const started = Date.now()
 
@@ -226,7 +246,7 @@ describe('the workbench scripts of the start script', () => {
 }
 `
 
-    it('writes the authored state, and does not loop', { timeout: 15_000 }, async () => {
+    it('writes the authored state, and does not loop', { timeout: 10_000 }, async () => {
       scripts = writeScripts(CODE)
       const started = await run()
       const hub = await hubOf()
@@ -277,7 +297,7 @@ describe('the workbench scripts of the start script', () => {
       }
     })
 
-    it('gives the source of a change by a handler as its script', { timeout: 15_000 }, async () => {
+    it('gives the source of a change by a handler as its script', { timeout: 10_000 }, async () => {
       scripts = writeScripts(CODE)
       const started = await run()
       const hub = await hubOf()
@@ -295,7 +315,7 @@ describe('the workbench scripts of the start script', () => {
       }
     })
 
-    it('undoes the writes of the handlers with their input on a rewind', { timeout: 15_000 }, async () => {
+    it('undoes the writes of the handlers with their input on a rewind', { timeout: 10_000 }, async () => {
       scripts = writeScripts(CODE)
       const started = await run()
       const { link, input, reader } = await openTestLink(started.linkUrl)
@@ -327,6 +347,45 @@ describe('the workbench scripts of the start script', () => {
     })
   })
 
+  describe('a start that fails after the script host started', () => {
+    it('closes the script host when the port of the hub is in use', { timeout: 8000 }, async () => {
+      const held = await occupyPort()
+      try {
+        await expect(startWorkbench(options({ hubPort: held.port }))).rejects.toThrow(StartError)
+      } finally {
+        await held.free()
+      }
+
+      expect(lines).toContain(`wishem: port ${String(held.port)} is in use`)
+      expect(lines.some((line) => line.startsWith('wishem: workbench scripts run in the process'))).toBe(true)
+      expect(await untilNone(scripts, PROCESS_LIMIT_MS)).toEqual([])
+    })
+
+    it('closes the script host when the tool server cannot start', { timeout: 8000 }, async () => {
+      const held = await occupyPort()
+      try {
+        await expect(startWorkbench(options({ toolPort: held.port }))).rejects.toThrow(StartError)
+      } finally {
+        await held.free()
+      }
+
+      expect(lines.some((line) => line.startsWith('wishem: the tool server cannot start on 127.0.0.1:'))).toBe(true)
+      expect(await untilNone(scripts, PROCESS_LIMIT_MS)).toEqual([])
+    })
+
+    it('closes the script host when the page server cannot start', { timeout: 8000 }, async () => {
+      vite.createServer.mockResolvedValue({
+        listen: () => Promise.reject(new Error('the page failed')),
+        httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
+        close: () => Promise.resolve(),
+      })
+
+      await expect(startWorkbench(options())).rejects.toThrow('the page failed')
+
+      expect(await untilNone(scripts, PROCESS_LIMIT_MS)).toEqual([])
+    })
+  })
+
   describe('the start of the scripts', () => {
     /** Holds `onStart` of the construct at its entry. `entered` resolves with the hub. */
     const holdAtStart = async () => {
@@ -348,7 +407,7 @@ describe('the workbench scripts of the start script', () => {
       return { entered }
     }
 
-    it('starts the scripts before a hand edit that a person saves during the start', { timeout: 15_000 }, async () => {
+    it('starts the scripts before a hand edit that a person saves during the start', { timeout: 10_000 }, async () => {
       const hold = gate()
       const hubPort = await freePort()
       const { entered } = await holdAtStart()
@@ -377,7 +436,7 @@ describe('the workbench scripts of the start script', () => {
 
     it(
       'serves the link only after the start, and puts update/start before an input of a client',
-      { timeout: 15_000 },
+      { timeout: 10_000 },
       async () => {
         const hold = gate()
         const hubPort = await freePort()
