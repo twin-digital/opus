@@ -46,7 +46,10 @@ describe('the stop signal during the start of the wishem command', { timeout: TE
     ({
       linkUrl: 'ws://127.0.0.1:1/link',
       hub: {
-        read: () => ({ store: { definitions: [], entities: [] }, product: { definitions: [], entities: [] } }),
+        read: () => ({
+          store: { definitions: [], entities: [], assets: [] },
+          product: { definitions: [], entities: [], assets: [] },
+        }),
       },
       close,
     }) as unknown as Construct
