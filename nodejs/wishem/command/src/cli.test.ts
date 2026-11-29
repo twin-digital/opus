@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -32,12 +32,14 @@ interface Run {
 interface RunOptions {
   nodeArgs?: string[]
   cwd?: string
+  env?: Record<string, string>
 }
 
 const run = (args: string[], options: RunOptions = {}): Run => {
   const child = spawn(process.execPath, [...(options.nodeArgs ?? []), cli, ...args], {
     stdio: ['ignore', 'pipe', 'pipe'],
     cwd: options.cwd,
+    env: { ...process.env, ...options.env },
   })
   let out = ''
   let err = ''
@@ -416,6 +418,53 @@ describe('wishem command', () => {
         expect(process_.stdout()).not.toContain('link at')
       },
     )
+
+    describe('the test lines of the asset files', () => {
+      /** Resolves at the data event after which the output holds the text. */
+      const line = (process_: Run, text: string, ms = 10000) =>
+        new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            reject(new Error(`no line "${text}": ${process_.stdout()}`))
+          }, ms)
+          const check = () => {
+            if (process_.stdout().includes(text)) {
+              clearTimeout(timer)
+              process_.child.stdout?.off('data', check)
+              resolve()
+            }
+          }
+          process_.child.stdout?.on('data', check)
+          check()
+        })
+      const strayFile = () => path.join(productFolder, 'assets', 'notes.png')
+      const saveStray = async () => {
+        await mkdir(path.join(productFolder, 'assets'), { recursive: true })
+        await writeFile(`${strayFile()}.part`, 'x')
+        await rename(`${strayFile()}.part`, strayFile())
+      }
+
+      it('prints the test line of a scan with WISHEM_TEST_ASSET_EVENTS=1', async () => {
+        const process_ = start(['start', folder, '--product', productFolder, '--port', '0'], {
+          env: { WISHEM_TEST_ASSET_EVENTS: '1' },
+        })
+        await line(process_, 'link at')
+        await saveStray()
+        await line(process_, 'wishem: test: asset scan of product: read 1, sent 0\n')
+        expect(process_.stdout()).toContain(
+          `wishem: warning in ${strayFile()}: no asset has this file, so it is ignored\n`,
+        )
+      })
+
+      it('prints no test line with no variable', async () => {
+        const process_ = start(['start', folder, '--product', productFolder, '--port', '0'])
+        await line(process_, 'link at')
+        await saveStray()
+        await line(process_, 'no asset has this file')
+        process_.child.kill('SIGINT')
+        expect(await process_.exit).toBe(0)
+        expect(process_.stdout()).not.toContain('wishem: test:')
+      })
+    })
 
     describe('the option --product-scripts', () => {
       const USAGE = 'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]'
