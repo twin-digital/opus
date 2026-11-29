@@ -1,9 +1,9 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createMcpHandler } from '@modelcontextprotocol/server'
-import type { AuthInfo } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import type { Hub } from '@thrashplay/wishem-hub'
+import { checkAccess } from './access.js'
 import { GUIDE_FOLDER } from './guide.js'
 import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
@@ -37,11 +37,6 @@ export interface ToolServer {
 
 const DEFAULT_STORES = { workbench: 'store', product: 'product' } as const
 
-const bearerToken = (header: string | undefined): string | undefined => {
-  const match = /^Bearer (\S+)$/.exec(header ?? '')
-  return match?.[1]
-}
-
 /** Rejects when the server cannot listen. */
 export const startToolServer = async (options: ToolServerOptions): Promise<ToolServer> => {
   const stores = options.stores ?? DEFAULT_STORES
@@ -70,17 +65,14 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
   const handle = toNodeHandler(handler, { onerror: () => undefined })
 
   const server = createServer((req, res) => {
-    const session = sessions.find(bearerToken(req.headers.authorization) ?? '')
-    if (session === undefined) {
-      res.writeHead(401, { 'WWW-Authenticate': 'Bearer' }).end()
+    if (checkAccess(sessions, req, res) === undefined) {
       return
     }
     if (new URL(req.url ?? '/', 'http://127.0.0.1').pathname !== '/mcp') {
       res.writeHead(404).end()
       return
     }
-    const auth: AuthInfo = { token: '', clientId: session.wish, scopes: [], extra: { wish: session.wish } }
-    void handle(Object.assign(req, { auth }), res)
+    void handle(req, res)
   })
 
   await new Promise<void>((resolve, reject) => {
