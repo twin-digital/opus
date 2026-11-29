@@ -77,9 +77,10 @@ A cycle of references draws each entity one time on its path. When a reference o
 
 ## The prop wishem
 
-Each view gets the prop `wishem` with two functions:
+Each view gets the prop `wishem` with three functions:
 
 - `wishem.setField(name, value)` sends one `store/set-field` input for the field that the prop map gives for that name, in the component of the view (the ID of that component). The view states no ID. A name that the map does not have, a reserved name, and a name whose field the definition does not have give the outcome `invalid`, and send no input.
+- `wishem.send(name)` sends one `update/send` input with the ID of the component of the view and the name. The view states no ID. A name that is not a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`) gives the outcome `invalid` with a problem that names the name, and sends no input.
 - `wishem.submit(input)` sends the input as it is.
 
 Each call gives a promise that never rejects. The promise resolves to an `InputOutcome`:
@@ -107,6 +108,8 @@ render(<AppBarView title='Wishem' wishem={tools} />)
 // ...the person changes the title
 expect(calls).toEqual([{ kind: 'setField', name: 'title', value: 'Wishem studio' }])
 ```
+
+A call of `wishem.send('reset-title')` records `{ kind: 'send', name: 'reset-title' }`.
 
 The argument of `stubViewTools` is an outcome, or a function that gives an outcome or a promise for a call. With no argument, the outcome is `{ ok: true, seq: <number of the call> }`.
 

@@ -583,7 +583,7 @@ const ROUTE = {
   trackGap: 12,
   trackClear: 6,
   channelPad: 28,
-  laneGap: 11,
+  laneGap: 10,
   portClear: 6,
   edge: 8,
 }
