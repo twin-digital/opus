@@ -37,7 +37,7 @@ export interface Props {
 }
 
 /** The handlers of a script of the component type "Color" (${COLOR}). */
-export type Handlers = Script<Props>
+export type Handlers<Custom extends string = never> = Script<Props, Custom>
 `
 
 describe('generateScriptTypes', () => {
