@@ -681,7 +681,7 @@ features:
             import { defineAppConfig } from '@twin-digital/vite-config'
 
             export default defineConfig(await defineAppConfig(import.meta.url))
-      - name: Add vite scripts and dependencies
+      - name: Add vite scripts
         action: json-merge-patch
         conditions:
           - dependency: vite
@@ -691,6 +691,18 @@ features:
             scripts:
               dev: vite --host
               preview: vite preview
+      # A package that runs Vite at run time (in `dependencies` or `peerDependencies`) keeps it there only.
+      - name: Add vite dev dependencies
+        action: json-merge-patch
+        conditions:
+          - dependency:
+              name: vite
+              match:
+                dependency: false
+                peerDependency: false
+        options:
+          file: package.json
+          patch: |
             devDependencies:
               '@twin-digital/vite-config': workspace:*
               vite: 'catalog:'
