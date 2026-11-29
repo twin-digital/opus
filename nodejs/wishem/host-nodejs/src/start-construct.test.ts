@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import type { FSWatcher, PathLike } from 'node:fs'
 import { watch } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
@@ -90,6 +90,8 @@ describe('startConstruct', () => {
   let construct: Construct | undefined
   let sockets: WebSocket[]
   let links: RemoteLink[]
+  const locked: string[] = []
+  const rootCannotLock = process.getuid?.() === 0
 
   const start = async (options: { port?: number } = {}) => {
     construct = await startConstruct({ folder, port: 0, log: (line) => lines.push(line), ...options })
@@ -108,6 +110,7 @@ describe('startConstruct', () => {
     lines = []
     sockets = []
     links = []
+    locked.length = 0
     construct = undefined
     vi.mocked(createHub).mockClear()
     vi.mocked(watch).mockReset()
@@ -126,6 +129,7 @@ describe('startConstruct', () => {
       socket.terminate()
     })
     await construct?.close()
+    await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
     await rm(folder, { recursive: true, force: true })
   })
 
@@ -385,7 +389,42 @@ describe('startConstruct', () => {
     expect(Date.now() - begin).toBeLessThan(2000)
   })
 
-  it('starts again from a folder after a client added a component type with an entity', async () => {
+  it.skipIf(rootCannotLock)(
+    'starts again from a folder that cannot hold a new component type that a client added with an entity',
+    async () => {
+      const other = 'ct_7a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
+      const field = 'fld_1d2e3f40-5a6b-4c7d-8e9f-a0b1c2d3e4f5'
+      await chmod(path.join(folder, 'definitions'), 0o555)
+      locked.push(path.join(folder, 'definitions'))
+      const first = await start()
+      const socket = new WebSocket(first.linkUrl)
+      sockets.push(socket)
+      const link = await openLink(await webSocketChannel(socket as unknown as WebSocketLike), [
+        { id: 'page-a', kind: 'input' },
+      ])
+      links.push(link)
+      const model: Model = {
+        definitions: [definition, { id: other, label: 'Card', fields: [{ id: field, label: 'text', type: 'string' }] }],
+        entities: [
+          ...(first.hub.read().store as Model).entities,
+          {
+            id: 'e_d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6',
+            enabled: true,
+            components: [comp('e_d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6', other, { [field]: 'x' })],
+          },
+        ],
+      } as Model
+      const outcome = await link.ports['page-a'].submit({ type: 'store/replace-model', payload: { model } })
+      expect(outcome.ok).toBe(true)
+      await first.close()
+      expect(lines.some((line) => line.includes('state.json is not written'))).toBe(true)
+      expect(lines.some((line) => line.includes('does not hold the last changes of the store'))).toBe(true)
+      const again = await start()
+      expect((again.hub.read().store as Model).definitions).toHaveLength(1)
+    },
+  )
+
+  it('writes the definition file and the entity of a component type that a client added, and starts again', async () => {
     const other = 'ct_7a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
     const field = 'fld_1d2e3f40-5a6b-4c7d-8e9f-a0b1c2d3e4f5'
     const first = await start()
@@ -408,11 +447,13 @@ describe('startConstruct', () => {
     } as Model
     const outcome = await link.ports['page-a'].submit({ type: 'store/replace-model', payload: { model } })
     expect(outcome.ok).toBe(true)
+    await eventually(async () => (await readFile(path.join(folder, 'state.json'), 'utf8')).includes('"x"'))
     await first.close()
-    expect(lines.some((line) => line.includes('state.json is not written'))).toBe(true)
-    expect(lines.some((line) => line.includes('does not hold the last changes of the store'))).toBe(true)
+    expect(lines.some((line) => line.includes('state.json is not written'))).toBe(false)
+    expect(lines.some((line) => line.includes('does not hold the last changes of the store'))).toBe(false)
     const again = await start()
-    expect((again.hub.read().store as Model).definitions).toHaveLength(1)
+    expect((again.hub.read().store as Model).definitions).toHaveLength(2)
+    expect((again.hub.read().store as Model).entities).toHaveLength(2)
   })
 
   it('runs the example of the README', async () => {
@@ -548,6 +589,14 @@ describe('startConstruct with a product', () => {
   let productFolder: string
   let lines: string[]
   let construct: Construct | undefined
+  const locked: string[] = []
+  const rootCannotLock = process.getuid?.() === 0
+  /** Makes the `definitions` folder of the product that cannot be written. */
+  const lockProductDefinitions = async () => {
+    const definitions = path.join(productFolder, 'definitions')
+    await chmod(definitions, 0o555)
+    locked.push(definitions)
+  }
 
   const writeModel = async (target: string, definitions: object[], stateValue: object) => {
     await mkdir(path.join(target, 'definitions'), { recursive: true })
@@ -631,6 +680,7 @@ describe('startConstruct with a product', () => {
   afterEach(async () => {
     await construct?.close()
     vi.mocked(readModelFolder).mockImplementation(actualReadModelFolder)
+    await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
     await rm(folder, { recursive: true, force: true })
     await rm(productFolder, { recursive: true, force: true })
   })
@@ -1018,23 +1068,31 @@ describe('startConstruct with a product', () => {
       expect(lines.filter((line) => line.startsWith('wishem: product: '))).toEqual([])
     })
 
-    it('prints the hold of the product with the prefix and not the hold of the workbench', async () => {
-      const started = await start()
-      expect((await relabelProduct(started, client(started))).ok).toBe(true)
-      await eventually(() => lines.some((line) => line.includes('state.json is not written')))
-      const held = lines.filter((line) => line.includes('state.json is not written'))
-      expect(held).toHaveLength(1)
-      expect(held[0]?.startsWith('wishem: product: ')).toBe(true)
-    })
+    it.skipIf(rootCannotLock)(
+      'prints the hold of the product with the prefix and not the hold of the workbench',
+      async () => {
+        await lockProductDefinitions()
+        const started = await start()
+        expect((await relabelProduct(started, client(started))).ok).toBe(true)
+        await eventually(() => lines.some((line) => line.includes('state.json is not written')))
+        const held = lines.filter((line) => line.includes('state.json is not written'))
+        expect(held).toHaveLength(1)
+        expect(held[0]?.startsWith('wishem: product: ')).toBe(true)
+      },
+    )
 
-    it('prints the stop with a hold of the product with the prefix, and one line only', async () => {
-      const started = await start()
-      await relabelProduct(started, client(started))
-      await started.close()
-      const lost = lines.filter((line) => line.includes('does not hold the last changes of the store'))
-      expect(lost).toHaveLength(1)
-      expect(lost[0]?.startsWith('wishem: product: ')).toBe(true)
-    })
+    it.skipIf(rootCannotLock)(
+      'prints the stop with a hold of the product with the prefix, and one line only',
+      async () => {
+        await lockProductDefinitions()
+        const started = await start()
+        await relabelProduct(started, client(started))
+        await started.close()
+        const lost = lines.filter((line) => line.includes('does not hold the last changes of the store'))
+        expect(lost).toHaveLength(1)
+        expect(lost[0]?.startsWith('wishem: product: ')).toBe(true)
+      },
+    )
 
     it('names the absolute path of a failed product write', async () => {
       const started = await start()

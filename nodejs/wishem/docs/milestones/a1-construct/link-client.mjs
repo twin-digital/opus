@@ -1,5 +1,6 @@
 // A client of the link, made with the library of the hub.
 // Usage: node link-client.mjs [--url <address>] [--title <text>] [--label <text>] [--json] [--once]
+//   --label writes the definition file of the folder, so run it only on a copy of a model folder.
 //   --title  sends store/set-field for the title of the first entity
 //   --label  sends store/replace-model with a new label on the first component type
 //   --json   prints the full part `store` and not a summary

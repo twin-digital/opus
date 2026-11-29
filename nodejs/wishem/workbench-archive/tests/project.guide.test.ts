@@ -233,6 +233,15 @@ await test('the project of the installed workbench', async (t) => {
         /^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/,
       )
 
+      // The tool server of the installed workbench: the guide and the prompt are installed, and the endpoint wants a token.
+      const agentFolder = join(root, 'node_modules', '@thrashplay', 'wishem-agent')
+      assert.ok(existsSync(join(agentFolder, 'guide', 'script-api.md')))
+      assert.ok(existsSync(join(agentFolder, 'prompt', 'system.md')))
+      const toolLine = first.lines.find((line) => line.startsWith('wishem: tool server at ')) ?? ''
+      assert.match(toolLine, /^wishem: tool server at http:\/\/127\.0\.0\.1:\d+\/mcp$/)
+      const noToken = await fetch(toolLine.slice('wishem: tool server at '.length), { method: 'POST' })
+      assert.equal(noToken.status, 401)
+
       // Step 5: a link client through the address of the page.
       const link = await connect(`${ws}link`)
       const reader = port(link)

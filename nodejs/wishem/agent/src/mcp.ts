@@ -1,0 +1,195 @@
+import { McpServer } from '@modelcontextprotocol/server'
+import type { CallToolResult } from '@modelcontextprotocol/server'
+import type { z } from 'zod'
+import { guide } from './tools/guide.js'
+import { addComponentType, addField, removeComponentType, removeField } from './tools/definitions.js'
+import {
+  addComponent,
+  addEntity,
+  clearField,
+  removeComponent,
+  removeEntity,
+  setEnabled,
+  setField,
+} from './tools/entities.js'
+import {
+  addComponentSchema,
+  addComponentTypeSchema,
+  addEntitySchema,
+  addFieldSchema,
+  clearFieldSchema,
+  guideSchema,
+  querySchema,
+  readScriptSchema,
+  readViewSchema,
+  removeComponentSchema,
+  removeComponentTypeSchema,
+  removeEntitySchema,
+  removeFieldSchema,
+  setEnabledSchema,
+  setFieldSchema,
+} from './tools/schemas.js'
+import { query } from './tools/query.js'
+import { readScript, readView } from './tools/read-code.js'
+import type { Tool, ToolContext, ToolResult } from './tools/types.js'
+
+interface ToolDefinition<S extends z.ZodObject> {
+  readonly name: string
+  readonly description: string
+  readonly schema: S
+  readonly run: Tool<z.infer<S>>
+  readonly readOnly?: boolean
+  readonly destructive?: boolean
+  readonly idempotent?: boolean
+}
+
+const defineTool = <S extends z.ZodObject>(definition: ToolDefinition<S>): ToolDefinition<S> => definition
+
+const TOOLS = [
+  defineTool({
+    name: 'guide',
+    description:
+      'Reads the guide of Wishem. With no topic, gives the list of topics. With a topic, gives the text of that topic.',
+    schema: guideSchema,
+    run: guide,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'query',
+    description:
+      'Reads the model of the workbench or of the product: the component types with their fields, scripts, and views, and the entities with their field values. The argument componentType limits the result to one component type.',
+    schema: querySchema,
+    run: query,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'readScript',
+    description: 'Reads the code and the sidecar of a script of the workbench or of the product.',
+    schema: readScriptSchema,
+    run: readScript,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'readView',
+    description: 'Reads the code and the sidecar of a view of the workbench or of the product.',
+    schema: readViewSchema,
+    run: readView,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'addComponentType',
+    description:
+      'Adds a component type with its fields to the workbench or to the product. Gives the ID of the type and the ID of each field.',
+    schema: addComponentTypeSchema,
+    run: addComponentType,
+  }),
+  defineTool({
+    name: 'removeComponentType',
+    description:
+      'Removes a component type that no component has. Gives a warning for each script and view that names it.',
+    schema: removeComponentTypeSchema,
+    run: removeComponentType,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'addField',
+    description: 'Adds a field to a component type. Gives the ID of the field.',
+    schema: addFieldSchema,
+    run: addField,
+  }),
+  defineTool({
+    name: 'removeField',
+    description:
+      'Removes a field and its values from a component type. Gives a warning for each script and view that uses it.',
+    schema: removeFieldSchema,
+    run: removeField,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'addEntity',
+    description: 'Adds an entity, with its components. Gives the ID of the entity and the ID of each component.',
+    schema: addEntitySchema,
+    run: addEntity,
+  }),
+  defineTool({
+    name: 'removeEntity',
+    description: 'Removes an entity with its components.',
+    schema: removeEntitySchema,
+    run: removeEntity,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'addComponent',
+    description: 'Adds a component of a component type to an entity. Gives the ID of the component.',
+    schema: addComponentSchema,
+    run: addComponent,
+  }),
+  defineTool({
+    name: 'removeComponent',
+    description: 'Removes a component from its entity.',
+    schema: removeComponentSchema,
+    run: removeComponent,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'setField',
+    description: 'Sets the value of a field of a component.',
+    schema: setFieldSchema,
+    run: setField,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'clearField',
+    description: 'Removes the value of a field of a component.',
+    schema: clearFieldSchema,
+    run: clearField,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'setEnabled',
+    description: 'Enables or disables an entity (ID "e_") or a component (ID "c_").',
+    schema: setEnabledSchema,
+    run: setEnabled,
+    idempotent: true,
+  }),
+] as const
+
+export const TOOL_NAMES: readonly string[] = TOOLS.map((tool) => tool.name)
+
+const toCallToolResult = (result: ToolResult): CallToolResult => {
+  if (result.ok) {
+    return {
+      content: [{ type: 'text', text: result.text ?? JSON.stringify(result.value) }],
+      structuredContent: { ...result.value },
+    }
+  }
+  return {
+    content: [{ type: 'text', text: result.text }],
+    ...(result.value === undefined ? {} : { structuredContent: { ...result.value } }),
+    isError: true,
+  }
+}
+
+const register = (server: McpServer, context: ToolContext, tool: ToolDefinition<z.ZodObject>) => {
+  server.registerTool(
+    tool.name,
+    {
+      description: tool.description,
+      inputSchema: tool.schema,
+      annotations:
+        tool.readOnly === true ? { readOnlyHint: true }
+        : tool.destructive === true ? { destructiveHint: true }
+        : { destructiveHint: false, ...(tool.idempotent === true ? { idempotentHint: true } : {}) },
+    },
+    async (args) => toCallToolResult(await tool.run(context, args)),
+  )
+}
+
+/** Registers each tool function on a new `McpServer`, with the context of one wish session. */
+export const createMcpServer = (context: ToolContext): McpServer => {
+  const server = new McpServer({ name: 'wishem-tools', version: '0.0.0' })
+  for (const tool of TOOLS) {
+    register(server, context, tool)
+  }
+  return server
+}

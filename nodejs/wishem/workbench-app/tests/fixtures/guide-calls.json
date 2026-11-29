@@ -1,0 +1,41 @@
+[
+  { "tool": "guide" },
+  { "tool": "guide", "arguments": { "topic": "script-api" } },
+  { "tool": "query", "arguments": { "target": "product" } },
+  { "tool": "readScript", "arguments": { "target": "product", "name": "Color" } },
+  {
+    "tool": "addComponentType",
+    "arguments": { "target": "product", "label": "Flicker", "fields": [{ "label": "rate", "type": "number" }] }
+  },
+  {
+    "tool": "addEntity",
+    "arguments": {
+      "target": "product",
+      "components": [{ "type": "$5.componentType", "fields": { "$5.fields.0": 2 } }]
+    }
+  },
+  {
+    "tool": "addField",
+    "arguments": {
+      "target": "product",
+      "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+      "label": "alpha",
+      "type": "number"
+    }
+  },
+  {
+    "tool": "setField",
+    "arguments": {
+      "target": "product",
+      "component": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+      "field": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705",
+      "value": "ten"
+    }
+  },
+  {
+    "tool": "setEnabled",
+    "arguments": { "target": "product", "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73", "enabled": false }
+  },
+  { "tool": "readScript", "arguments": { "target": "product", "name": "../secret" } },
+  { "tool": "guide", "arguments": { "topic": "physics" } }
+]
