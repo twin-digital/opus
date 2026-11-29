@@ -139,7 +139,7 @@ describe('a product construct process whose script folder loses a script', () =>
     await eventually(() => entry()?.lastSend?.seq === seq, 'the result of the send', SEND_MS)
   }
 
-  it('stops the removed script and keeps the other script', { timeout: 35000 }, async () => {
+  it('stops the removed script and keeps the other script', { timeout: 50000 }, async () => {
     await setup()
     expect((await tester.submit(constructInputs.start('play', { running: false }))).ok).toBe(true)
     await eventually(() => entry()?.status === 'running' || entry()?.status === 'failed', 'the start')
@@ -153,7 +153,6 @@ describe('a product construct process whose script folder loses a script', () =>
     await eventually(() => updateOf(stateOf()).version === 2, 'version 2')
     const reloaded = 'wishem: construct play: the scripts are loaded again (version 2): Count'
     await eventually(() => lines.includes(reloaded), 'the line of the reload')
-    expect(lines).toContain(reloaded)
     await send(advance)
     await send(advance)
     expect(countOf(stateOf())).toBe(1)

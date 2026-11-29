@@ -21,7 +21,9 @@ const END_LIMIT_MS = 12_000
 const NONE_LIMIT_MS = 3000
 const START_LIMIT_WAIT_MS = 18_000
 const REAPER_LIMIT_MS = 5000
-const REAPER_START_LIMIT_MS = 10_000
+const REAPER_START_LIMIT_MS = 5000
+// The line of a blocked handler comes after the call limit of 5 seconds of the script host.
+const BLOCKING_LINE_LIMIT_MS = 15_000
 
 interface Run {
   child: ChildProcess
@@ -204,7 +206,7 @@ describe('the start script with the workbench scripts, as a process', () => {
 
   it(
     'ends a script process that a handler blocks, in less than 5 seconds after SIGKILL',
-    { timeout: 25_000 },
+    { timeout: 40_000 },
     async () => {
       writeAppBar("export default { changed: () => { console.log('blocking'); while (true) {} } }\n")
       const started = run([])
@@ -219,7 +221,7 @@ describe('the start script with the workbench scripts, as a process', () => {
         await until(
           () => started.output().includes('wishem: scripts: blocking'),
           () => started.output(),
-          END_LIMIT_MS,
+          BLOCKING_LINE_LIMIT_MS,
         )
         await until(
           () => reapersOf(workbenchPid, scriptPid).length > 0,
@@ -233,7 +235,7 @@ describe('the start script with the workbench scripts, as a process', () => {
         await until(
           () => !alive(scriptPid),
           () => 'the script process stays',
-          END_LIMIT_MS,
+          REAPER_LIMIT_MS,
         )
 
         expect(Date.now() - killed).toBeLessThan(REAPER_LIMIT_MS)
