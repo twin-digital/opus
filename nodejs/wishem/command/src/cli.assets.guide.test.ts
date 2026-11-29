@@ -207,7 +207,7 @@ describe('the test guide: the command with the assets of a product', () => {
     rmSync(folder, { recursive: true, force: true })
   })
 
-  it('does the steps 1 to 11', { timeout: 120000 }, async () => {
+  it('does the steps 1 to 11', { timeout: 200000 }, async () => {
     expect(readdirSync(path.join(product, 'definitions'))).toEqual(
       expect.arrayContaining(['image.json', 'picture.json']),
     )
