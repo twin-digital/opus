@@ -37,7 +37,7 @@ const GIF = gif(2, 3)
 const GIF_HASH = contentHash(GIF)
 const ABC = new Uint8Array(Buffer.from('abc'))
 const ABC_HASH = contentHash(ABC)
-const QUIET_MS = 300
+const LIMIT_MS = 4000
 
 const imageType = {
   id: CT_IMG,
@@ -73,19 +73,16 @@ describe('the storage subsystem watches the asset files', () => {
   const assetPath = (name: string) => path.join(folder, name)
   const text = (name: string) => readFile(assetPath(name), 'utf8')
   const bytes = async (name: string) => new Uint8Array(await readFile(assetPath(name)))
-  const sleep = (ms: number) =>
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, ms)
-    })
+  const reads: unknown[] = []
 
-  /** Resolves when `list` is longer than `count`. */
-  const growth = (list: readonly unknown[], count: number) =>
+  /** Resolves when `done` is true. Rejects at the limit. */
+  const until = (done: () => boolean, what: string) =>
     new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
-        reject(new Error('no end of a job'))
-      }, 4000)
+        reject(new Error(`no ${what}`))
+      }, LIMIT_MS)
       const check = () => {
-        if (list.length > count) {
+        if (done()) {
           clearTimeout(timer)
           resolve()
         } else {
@@ -94,6 +91,8 @@ describe('the storage subsystem watches the asset files', () => {
       }
       check()
     })
+  /** Resolves when `list` is longer than `count`. */
+  const growth = (list: readonly unknown[], count: number) => until(() => list.length > count, 'end of a job')
   const notify = () => {
     waiters.splice(0).forEach((waiter) => {
       waiter()
@@ -107,6 +106,8 @@ describe('the storage subsystem watches the asset files', () => {
     await growth(scans, count)
     return scans[count]
   }
+  /** Saves a stray file in assets/ and waits for its scan. Earlier jobs end before it. */
+  const strayScan = (name: string) => scanAfter(() => save(`assets/${name}`, 'stray'))
   const writeAfter = async (action: () => Promise<unknown>) => {
     const count = writes.length
     await action()
@@ -208,7 +209,10 @@ describe('the storage subsystem watches the asset files', () => {
       folder,
       hub,
       first: checked.model,
-      log: (line) => lines.push(line),
+      log: (line) => {
+        lines.push(line)
+        notify()
+      },
       byteIndex: 'bytes',
       firstBytes,
       onAssetScan: (scan) => {
@@ -236,8 +240,13 @@ describe('the storage subsystem watches the asset files', () => {
     scans.length = 0
     writes.length = 0
     waiters = []
+    reads.length = 0
     vi.mocked(readModelFolder).mockReset()
-    vi.mocked(readModelFolder).mockImplementation(actualRead)
+    vi.mocked(readModelFolder).mockImplementation(async (...args) => {
+      reads.push(args)
+      notify()
+      return actualRead(...args)
+    })
   })
 
   beforeEach(async () => {
@@ -296,7 +305,6 @@ describe('the storage subsystem watches the asset files', () => {
       await start()
       await client.submit(bytesInputs.add({ hash: RING_HASH, ...bytesOf(RING) }))
       await writeAfter(() => client.submit(inputs.addAsset(asset(A1, RING_HASH))))
-      await sleep(QUIET_MS)
       expect(existsSync(assetPath(PATH1))).toBe(true)
       const scan = await scanAfter(() => save(PATH1, RING2))
       expect(scan.submitted.map((input) => input.type)).toEqual(['bytes/add', 'store/set-field'])
@@ -318,24 +326,22 @@ describe('the storage subsystem watches the asset files', () => {
 
     it('starts no read of state.json for asset-files.json and its temporary file', async () => {
       await start({ assets: [[A1, RING_HASH]] })
-      const calls = () => vi.mocked(readModelFolder).mock.calls.length
-      const before = calls()
+      const before = reads.length
       await writeFile(assetPath('asset-files.json'), await text('asset-files.json'))
       await writeFile(assetPath('.asset-files.json.0a1b2c3d.tmp'), 'x')
       await rm(assetPath('.asset-files.json.0a1b2c3d.tmp'))
-      await sleep(QUIET_MS)
-      expect(calls()).toBe(before)
+      await strayScan('zz.png')
+      expect(reads).toHaveLength(before)
       await save('state.json', await text('state.json'))
-      await vi.waitFor(() => {
-        expect(calls()).toBeGreaterThan(before)
-      })
+      await until(() => reads.length > before, 'read of state.json')
     })
 
     it('does not print the warning of the model again for the first asset file of a folder', async () => {
       await start({ assets: [[A1, RING_HASH]], restore: true, warningInModel: true })
       expect(await bytes(PATH1)).toEqual(RING)
-      await sleep(QUIET_MS)
-      expect(lines.filter((line) => line.includes('warning'))).toEqual([])
+      await strayScan('zz.png')
+      const warnings = lines.filter((line) => line.includes('warning') && !line.includes('no asset has this file'))
+      expect(warnings).toEqual([])
     })
 
     it('sends the new bytes of a file in the edits of the start with add and set-field', async () => {
@@ -412,9 +418,9 @@ describe('the storage subsystem watches the asset files', () => {
       const count = writes.length
       const scan = await scanAfter(() => rm(assetPath('assets/notes.png')))
       expect(scan.submitted).toEqual([])
-      await sleep(QUIET_MS)
+      await strayScan('zz.png')
       expect(writes).toHaveLength(count)
-      expect(await readdir(assetPath('assets'))).toEqual(['image-5f0e1d2c.png'])
+      expect(await readdir(assetPath('assets'))).toEqual(['image-5f0e1d2c.png', 'zz.png'])
     })
   })
 
@@ -443,9 +449,7 @@ describe('the storage subsystem watches the asset files', () => {
     it('keeps the part and names state.json for a hash that neither holds', async () => {
       await start({ assets: [[A1, RING_HASH]] })
       await setState(ABC_HASH)
-      await vi.waitFor(() => {
-        expect(lines).toContain('wishem: the last correct model stays')
-      })
+      await until(() => lines.includes('wishem: the last correct model stays'), 'line of the refusal')
       expect(lines.some((line) => line.startsWith('wishem: problem in state.json: '))).toBe(true)
       expect(filesInputs()).toEqual([])
       expect(part()[ABC_HASH]).toBeUndefined()
