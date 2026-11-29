@@ -69,6 +69,14 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
     '@thrashplay/wishem-workbench-app/scripts/start.js',
     '@thrashplay/wishem-renderer-godot/godot/project.godot',
   ]
+  assert.deepEqual(
+    listing.filter((line) =>
+      /\/node_modules\/@thrashplay\/wishem-(?:pixi-page|three-renderers|renderer-pixi|sample-product|browser-server)\//.test(
+        line,
+      ),
+    ),
+    [],
+  )
   for (const file of packageFiles) {
     assert.ok(listing.includes(`${NAME}/node_modules/${file}`), `${file} is not in the archive`)
   }

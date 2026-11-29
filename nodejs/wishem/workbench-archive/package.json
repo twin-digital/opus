@@ -37,8 +37,23 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@thrashplay/wishem-agent": "workspace:*",
+    "@thrashplay/wishem-browser-server": "workspace:*",
+    "@thrashplay/wishem-clock": "workspace:*",
     "@thrashplay/wishem-command": "workspace:*",
+    "@thrashplay/wishem-construct-manager": "workspace:*",
+    "@thrashplay/wishem-core": "workspace:*",
+    "@thrashplay/wishem-host-nodejs": "workspace:*",
+    "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-pixi-page": "workspace:*",
     "@thrashplay/wishem-product-build": "workspace:*",
+    "@thrashplay/wishem-renderer-godot": "workspace:*",
+    "@thrashplay/wishem-renderer-pixi": "workspace:*",
+    "@thrashplay/wishem-renderer-react": "workspace:*",
+    "@thrashplay/wishem-sample-product": "workspace:*",
+    "@thrashplay/wishem-scripts": "workspace:*",
+    "@thrashplay/wishem-three-renderers": "workspace:*",
+    "@thrashplay/wishem-update": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@thrashplay/wishem-workbench-app": "workspace:*",
     "vite": "catalog:"

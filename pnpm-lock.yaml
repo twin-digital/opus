@@ -4740,12 +4740,57 @@ importers:
 
   nodejs/wishem/workbench-archive:
     dependencies:
+      '@thrashplay/wishem-agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@thrashplay/wishem-browser-server':
+        specifier: workspace:*
+        version: link:../browser-server
+      '@thrashplay/wishem-clock':
+        specifier: workspace:*
+        version: link:../clock
       '@thrashplay/wishem-command':
         specifier: workspace:*
         version: link:../command
+      '@thrashplay/wishem-construct-manager':
+        specifier: workspace:*
+        version: link:../construct-manager
+      '@thrashplay/wishem-core':
+        specifier: workspace:*
+        version: link:../core
+      '@thrashplay/wishem-host-nodejs':
+        specifier: workspace:*
+        version: link:../host-nodejs
+      '@thrashplay/wishem-hub':
+        specifier: workspace:*
+        version: link:../hub
+      '@thrashplay/wishem-pixi-page':
+        specifier: workspace:*
+        version: link:../pixi-page
       '@thrashplay/wishem-product-build':
         specifier: workspace:*
         version: link:../product-build
+      '@thrashplay/wishem-renderer-godot':
+        specifier: workspace:*
+        version: link:../renderer-godot
+      '@thrashplay/wishem-renderer-pixi':
+        specifier: workspace:*
+        version: link:../renderer-pixi
+      '@thrashplay/wishem-renderer-react':
+        specifier: workspace:*
+        version: link:../renderer-react
+      '@thrashplay/wishem-sample-product':
+        specifier: workspace:*
+        version: link:../sample-product
+      '@thrashplay/wishem-scripts':
+        specifier: workspace:*
+        version: link:../scripts
+      '@thrashplay/wishem-three-renderers':
+        specifier: workspace:*
+        version: link:../three-renderers
+      '@thrashplay/wishem-update':
+        specifier: workspace:*
+        version: link:../update
       '@thrashplay/wishem-workbench':
         specifier: workspace:*
         version: link:../workbench
