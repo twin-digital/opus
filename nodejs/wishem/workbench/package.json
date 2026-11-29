@@ -38,12 +38,14 @@
   },
   "dependencies": {
     "@thrashplay/wishem-command": "workspace:*",
-    "@thrashplay/wishem-core": "workspace:*"
+    "@thrashplay/wishem-core": "workspace:*",
+    "@thrashplay/wishem-scripts": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-update": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",
     "@twin-digital/tsconfig": "workspace:*",

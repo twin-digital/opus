@@ -49,6 +49,11 @@ describe('the generate script', () => {
     model = join(folder, 'model')
     views = join(folder, 'views')
     cpSync(baseModel, model, { recursive: true })
+    // The fixture has the field title only.
+    const path = definitionPath(model)
+    const definition = JSON.parse(readFileSync(path, 'utf8')) as { fields: { label: string }[] }
+    definition.fields = definition.fields.filter((field) => field.label === 'title')
+    writeFileSync(path, JSON.stringify(definition))
     mkdirSync(views)
   })
 

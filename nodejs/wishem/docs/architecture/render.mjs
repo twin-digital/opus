@@ -579,7 +579,7 @@ const BAND = { x: 24, w: 1420, top: 64, pad: 14, spacing: 14 }
 const GRID = { columns: 6, left: 124, cardW: 176, gutter: 48 }
 const ROUTE = {
   portGap: 11,
-  stagger: 4,
+  stagger: 5,
   trackGap: 12,
   trackClear: 6,
   channelPad: 28,

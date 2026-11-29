@@ -1237,12 +1237,12 @@ describe('the start script of the workbench', () => {
         writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
 
         await waitFor(() => existsSync(join(views, 'Header.view.gen.ts')), run)
-        await waitFor(() => run.output().includes('wishem: wrote Header.view.gen.ts: added title'), run)
-        await waitFor(() => run.output().includes('wishem: changed Header.view.json: added title'), run)
+        await waitFor(() => run.output().includes('wishem: wrote Header.view.gen.ts: added title, renames'), run)
+        await waitFor(() => run.output().includes('wishem: changed Header.view.json: added title, renames'), run)
         expect(JSON.parse(readFileSync(join(views, 'Header.view.json'), 'utf8'))).toEqual({
           kind: 'react',
           componentType: APP_BAR,
-          props: { title: 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62' },
+          props: { title: TITLE, renames: 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45' },
         })
         // The write of the sidecar starts one more run. A second line would come in a short time.
         await new Promise((resolve) => setTimeout(resolve, 1000))
@@ -1251,7 +1251,7 @@ describe('the start script of the workbench', () => {
             .output()
             .split('\n')
             .filter((line) => line.includes('Header.view.json')),
-        ).toEqual(['wishem: changed Header.view.json: added title'])
+        ).toEqual(['wishem: changed Header.view.json: added title, renames'])
       },
     )
 
