@@ -264,6 +264,20 @@ test.describe('components section', () => {
       await expect(bar.getByRole('button', { name: 'Step', exact: true })).toHaveAttribute('aria-disabled', 'true')
     })
 
+    test(`${id}: the specimens of the reference fault show the line and the callout`, async ({ page }) => {
+      const bar = specimen(page, id, 'Run bar, reference fault')
+      await expect(bar.getByRole('status')).toHaveText('Paused')
+      await expect(bar.getByRole('alert')).toHaveText(
+        'The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a. Select a different component, or repair the target, then press Resume.',
+      )
+      const inspector = specimen(page, id, 'Inspector, reference fault')
+      await expect(inspector.getByText('Script error', { exact: true })).toHaveCount(1)
+      await expect(inspector.getByRole('group').filter({ hasText: /^Painter/ })).toContainText(
+        'The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a.',
+      )
+      await expect(inspector.getByRole('group').filter({ hasText: /^Sprite/ })).not.toContainText('Script error')
+    })
+
     test(`${id}: the specimens of the reload show the failed reload and the fault after a reload`, async ({ page }) => {
       await expect(specimen(page, id, 'Run controls, failed reload').getByRole('alert')).toHaveText(
         "The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: Unexpected token '}'. The construct runs the earlier code.",
