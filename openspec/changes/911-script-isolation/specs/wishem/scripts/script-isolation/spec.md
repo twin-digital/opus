@@ -126,12 +126,12 @@ Before a script process loads a script, it SHALL install the process guard. `pro
 
 ### Requirement: A script cannot use the IPC channel through process
 
-Before a script process loads a script, it SHALL keep its own reference to the IPC channel, and SHALL remove `process.send`, `process.disconnect`, and `process.channel` from the view of a script.
+Before a script process loads a script, it SHALL keep its own reference to the IPC channel, and SHALL remove `process.send` and `process.disconnect` from the view of a script. `process.channel` stays, because the script process receives its messages through it.
 
 #### Scenario: The send function
 
-- **WHEN** a handler writes `typeof process.send` and `typeof process.channel` into a text field
-- **THEN** the field holds `undefined undefined`
+- **WHEN** a handler writes `typeof process.send` and `typeof process.disconnect` into a text field
+- **THEN** the field holds `undefined undefined`, and the script process still receives each call of the host
 
 ### Requirement: The parent of a product script process ignores SIGUSR1
 

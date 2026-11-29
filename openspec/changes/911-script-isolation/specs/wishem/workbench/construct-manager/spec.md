@@ -247,7 +247,7 @@ The limit of one call SHALL be 2 seconds, and the limit of the start of the prod
 
 ### Requirement: The terminal shows the product script process of each product construct
 
-The product construct process SHALL print `product scripts run in the process <pid>` when its product script process starts, before the construct manager prints the line of the link of the product construct. Each line that a script writes SHALL come after `wishem: construct <id>: `, as on `main`.
+The product construct process SHALL print `product scripts run in the process <pid>` when its product script process starts, before the construct manager prints the line of the link of the product construct. Each line that a script writes SHALL come after `wishem: construct <id>: `.
 
 #### Scenario: The line of the product script process
 
