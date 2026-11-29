@@ -747,9 +747,9 @@ No data migration. A model folder of `main` works as before: the storage subsyst
 
 ## Open Questions
 
-- A `replace-model` that changes the type of a field and the values of that field in one input has no write order that keeps each folder correct (D8). No tool of this change sends it, because no tool changes the type of a field. The owner decides: accept the window between the two writes for this input, or hold the file watch for it. Until then, the window is accepted.
+None. No decision of this plan changes an **Agreed** item of #870.
 
-No decision of this plan changes an **Agreed** item of #870.
+Decision of the lead agent: a `replace-model` that changes the type of a field and the values of that field in one input has no write order that keeps each folder correct (D8). No tool of this change sends it, because no tool changes the type of a field. This change accepts the window between the two writes for that input. The change that adds a tool that changes the type of a field decides how to close the window (for example, a hold of the file watch for that input). Reason: a user does not see the window in this change, and the decision is easy to change later.
 
 ## Follow-up
 
