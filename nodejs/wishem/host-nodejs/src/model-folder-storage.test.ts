@@ -1590,3 +1590,92 @@ describe('two storage subsystems on one hub', () => {
     })
   })
 })
+
+describe('The option targets', () => {
+  const GEN = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+  const TARGET = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+  const OTHER_TARGET = 'fld_7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e'
+  const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+  const OWNER = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const SPRITE_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const generator = {
+    id: GEN,
+    label: 'Generator',
+    fields: [
+      { id: TARGET, label: 'target', type: 'component' },
+      { id: OTHER_TARGET, label: 'other', type: 'component' },
+    ],
+  }
+  const generatorState = (fields: Record<string, string>) => ({
+    entities: [{ id: E, enabled: true, components: [comp(E, GEN, fields)] }],
+  })
+  const productModel: Model = {
+    definitions: [{ id: SPRITE, label: 'Sprite', fields: [] }],
+    entities: [],
+    assets: [
+      { id: OWNER, enabled: true, components: [{ id: SPRITE_COMPONENT, type: SPRITE, enabled: true, fields: {} }] },
+    ],
+  }
+
+  let folder: string
+  let lines: string[]
+  let hub: Hub
+  let storage: ModelFolderStorage
+
+  /** Starts the storage, writes a changed state.json, and waits for the `replace-model` of the storage. */
+  const editAndWait = async (targets?: () => readonly Model[]) => {
+    const first = (await actualRead(folder)).data as Model
+    const valid = validateModel(first, { targets: targets?.() })
+    if (!valid.ok) {
+      throw new Error('the fixture is not correct')
+    }
+    hub = createHub({ subsystems: [createStore({ model: valid.model })] })
+    storage = attachModelFolderStorage({ folder, hub, first: valid.model, log: (line) => lines.push(line), targets })
+    hub.start()
+    storage.watch()
+    const watcher = hub.attach({ id: 'watcher', kind: 'output' })
+    const replaced = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error('no replace-model of the storage'))
+      }, 2000)
+      watcher.subscribe((event) => {
+        if (event.type === 'applied' && event.input.source === FILES_ID) {
+          clearTimeout(timer)
+          resolve()
+        }
+      })
+    })
+    await actualWriteFile(
+      path.join(folder, 'state.json'),
+      JSON.stringify(generatorState({ [TARGET]: SPRITE_COMPONENT, [OTHER_TARGET]: SPRITE_COMPONENT })),
+    )
+    await replaced
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+
+  beforeEach(async () => {
+    lines = []
+    folder = await mkdtemp(path.join(tmpdir(), 'wishem-storage-targets-'))
+    await mkdir(path.join(folder, 'definitions'))
+    await writeFile(path.join(folder, 'definitions', `${GEN}.json`), JSON.stringify(generator))
+    await writeFile(path.join(folder, 'state.json'), JSON.stringify(generatorState({ [TARGET]: SPRITE_COMPONENT })))
+  })
+
+  afterEach(async () => {
+    await storage.close()
+    hub.stop()
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  it('finds a target of the product at each read', async () => {
+    await editAndWait(() => [productModel])
+    expect(lines.filter((line) => line.includes('warning'))).toEqual([])
+  })
+
+  it('gives no target when the option is absent', async () => {
+    await editAndWait()
+    const found = lines.filter((line) => line.includes('warning'))
+    expect(found).toHaveLength(2)
+    expect(found[0]).toContain('and no component has that ID')
+  })
+})

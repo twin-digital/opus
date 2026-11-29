@@ -685,6 +685,118 @@ describe('startConstruct with a product', () => {
     await rm(productFolder, { recursive: true, force: true })
   })
 
+  describe('The warnings of the workbench model use the product model', () => {
+    const GEN = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+    const TARGET = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+    const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+    const IMAGE = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+    const SPRITE_ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const SPRITE_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const NONE = 'c_00000000-0000-4000-8000-000000000000'
+    const generator = {
+      id: GEN,
+      label: 'Generator',
+      fields: [{ id: TARGET, label: 'target', type: 'component', requires: [{ name: 'image', type: 'bytes' }] }],
+    }
+    const spriteType = {
+      id: SPRITE,
+      label: 'Sprite',
+      fields: [{ id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }],
+    }
+    const spriteState = {
+      entities: [],
+      assets: [
+        {
+          id: SPRITE_ASSET,
+          enabled: true,
+          components: [{ id: SPRITE_COMPONENT, type: SPRITE, enabled: true, fields: {} }],
+        },
+      ],
+    }
+    const generatorState = (owner: string, value: string) => ({
+      entities: [{ id: owner, enabled: true, components: [comp(owner, GEN, { [TARGET]: value })] }],
+    })
+    const warnings = () => lines.filter((line) => line.includes('warning'))
+
+    it('prints no warning for a valid reference into the product', async () => {
+      await writeModel(folder, [generator], generatorState(E, SPRITE_COMPONENT))
+      await writeModel(productFolder, [spriteType], spriteState)
+      await start()
+      expect(warnings()).toEqual([])
+    })
+
+    it('prints one warning that names the entity, the field, and the ID for a reference that is not valid', async () => {
+      await writeModel(folder, [generator], generatorState(E, NONE))
+      await writeModel(productFolder, [spriteType], spriteState)
+      await start()
+      expect(warnings()).toEqual([
+        `wishem: warning in state.json: Entity ${E} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
+      ])
+    })
+
+    it('prints one warning that names the product file for a product value that names a workbench component', async () => {
+      await writeModel(folder, [generator], generatorState(E, NONE))
+      const workbenchComponent = cid(E, GEN)
+      await writeModel(productFolder, [generator], generatorState(PRODUCT_E, workbenchComponent))
+      await start()
+      const productWarnings = warnings().filter((line) => line.includes(productFile()))
+      expect(productWarnings).toHaveLength(1)
+      expect(productWarnings[0]).toContain(`"${workbenchComponent}"`)
+    })
+
+    describe('A hand edit of the workbench folder', () => {
+      const PLAIN = 'ct_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+      const PLAIN_FIELD = 'fld_1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
+      const PLAIN_ASSET = 'a_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+      const PLAIN_COMPONENT = 'c_3d4e5f6a-7b8c-4d9e-8f1a-2b3c4d5e6f7a'
+      const plainType = { id: PLAIN, label: 'Plain', fields: [{ id: PLAIN_FIELD, label: 'name', type: 'string' }] }
+      const withPlain = {
+        entities: [],
+        assets: [
+          ...spriteState.assets,
+          {
+            id: PLAIN_ASSET,
+            enabled: true,
+            components: [{ id: PLAIN_COMPONENT, type: PLAIN, enabled: true, fields: {} }],
+          },
+        ],
+      }
+
+      /** Resolves at the next `replace-model` of the storage of the workbench. */
+      const nextReplace = (target: Construct) =>
+        new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            reject(new Error('no replace-model of the storage'))
+          }, 2000)
+          const watcher = target.hub.attach({ id: 'watcher', kind: 'output' })
+          watcher.subscribe((event) => {
+            if (event.type === 'applied' && event.input.source === FILES_ID) {
+              clearTimeout(timer)
+              watcher.close()
+              resolve()
+            }
+          })
+        })
+
+      it('accepts the new model and prints one warning that names state.json, the field, and the item', async () => {
+        await writeModel(folder, [generator], generatorState(E, SPRITE_COMPONENT))
+        await writeModel(productFolder, [spriteType, plainType], withPlain)
+        const started = await start()
+        expect(warnings()).toEqual([])
+        const replaced = nextReplace(started)
+        await writeFile(path.join(folder, 'state.json'), JSON.stringify(generatorState(E, PLAIN_COMPONENT)))
+        await replaced
+        await new Promise((resolve) => setImmediate(resolve))
+        const stored = part(started, 'store').entities[0]?.components[0]?.fields[TARGET]
+        expect(stored).toBe(PLAIN_COMPONENT)
+        expect(warnings()).toHaveLength(1)
+        expect(warnings()[0]).toContain('wishem: warning in state.json: ')
+        expect(warnings()[0]).toContain('field "target"')
+        expect(warnings()[0]).toContain('has no field "image" of the type "bytes"')
+      })
+    })
+  })
+
   describe('A warning of a definition file of the product', () => {
     const DUPLICATE = 'ct_7a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
     const duplicateLabel = { ...counterDefinition('Counter'), id: DUPLICATE, fields: [] }

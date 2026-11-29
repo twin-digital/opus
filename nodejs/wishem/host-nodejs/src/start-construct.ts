@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { createStore, ModelError, validateModel } from '@thrashplay/wishem-core'
-import type { Problem } from '@thrashplay/wishem-core'
+import type { Model, Problem } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
 import { formatProblem } from './format.js'
@@ -64,9 +64,9 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   const nameProduct = (line: string) =>
     /^wishem: (problem|warning) in /.test(line) ? line : line.replace(/^wishem: /, 'wishem: product: ')
 
-  const readValid = async (target: string, absolute: boolean) => {
+  const readValid = async (target: string, absolute: boolean, targets?: readonly Model[]) => {
     const read = await readModelFolder(target)
-    const checked = read.data === undefined ? undefined : validateModel(read.data)
+    const checked = read.data === undefined ? undefined : validateModel(read.data, { targets })
     const named = (problems: Problem[]) => (absolute ? toAbsoluteSources(problems, target) : problems)
     if (checked?.ok !== true) {
       return {
@@ -77,10 +77,12 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     return { model: checked.model, problems: [], warnings: named(withSource(checked.warnings, read)) }
   }
 
-  const [initial, productInitial] = await Promise.all([
-    readValid(folder, false),
-    options.product === undefined ? undefined : readValid(options.product, true),
-  ])
+  const productInitial = options.product === undefined ? undefined : await readValid(options.product, true)
+  const initial = await readValid(
+    folder,
+    false,
+    productInitial?.model === undefined ? undefined : [productInitial.model],
+  )
   const problems = [...initial.problems, ...(productInitial?.problems ?? [])]
   if (problems.length > 0 || initial.model === undefined) {
     throw new ModelError(problems)
@@ -105,7 +107,14 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     },
   })
   const storages: ModelFolderStorage[] = [
-    attachModelFolderStorage({ folder, hub, first, log, onWatchError: options.onWatchError }),
+    attachModelFolderStorage({
+      folder,
+      hub,
+      first,
+      log,
+      onWatchError: options.onWatchError,
+      targets: options.product === undefined ? undefined : () => [hub.read()[PRODUCT_ID] as Model],
+    }),
   ]
   const closeStorages = () => Promise.all(storages.map((storage) => storage.close()))
   if (options.product !== undefined && productFirst !== undefined) {
