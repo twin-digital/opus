@@ -1,4 +1,5 @@
 # SDD ledger — plan: openspec/changes/895-assets-collection/tasks.md
+
 Spec: openspec/changes/895-assets-collection/ (design.md, specs/). Plan 6b55ab61 (planner b1879e94, opus review, opus revision). Draft PR #903.
 Ruling: run the tasks in plan order, one at a time — the tasks share core and the store — cost if wrong: none (the order is the plan's).
 Ruling: #895 runs while #843 is in apply; the reconcile lists of design.md ("What to reconcile") apply at the merge of whichever change merges second — cost if wrong: one merge with conflicts in core.
