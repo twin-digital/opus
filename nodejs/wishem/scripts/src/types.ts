@@ -1,4 +1,4 @@
-import type { Id, PropMap } from '@thrashplay/wishem-core'
+import type { ByteEntry, Id, PropMap } from '@thrashplay/wishem-core'
 
 export const SCRIPT_EVENTS = ['time/advance', 'start', 'enable', 'disable', 'changed', 'reload'] as const
 export type ScriptEventType = (typeof SCRIPT_EVENTS)[number]
@@ -39,6 +39,8 @@ export interface Lookups {
   components(entity: Id, componentType: Id): readonly ComponentInfo[]
   /** In the model order. */
   entitiesWith(componentType: Id): readonly EntityInfo[]
+  /** The entry of a content hash, or no value when the byte index has no entry or the construct has no byte index. */
+  bytes(hash: string): ByteEntry | undefined
 }
 
 export interface ScriptContext<E extends ScriptEvent = ScriptEvent> extends Lookups {
