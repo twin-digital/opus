@@ -101,6 +101,20 @@ describe('eventsOf', () => {
     expect(result.started).toEqual([A, B, C])
   })
 
+  it('gives reload to each started live component whose type is in reloaded, in the model order', () => {
+    const result = eventsOf(
+      input({ model: plain, started: [A, B, C], live: new Set([A, B, C]), reloaded: new Set([TYPE]) }),
+    )
+    expect(names(result)).toEqual([`reload:${A}`, `reload:${B}`])
+  })
+
+  it('gives no reload to a disabled component, and gives disable in its place', () => {
+    const result = eventsOf(
+      input({ model: disable(plain, E1, B), started: [A, B, C], live: new Set([A, B, C]), reloaded: new Set([TYPE]) }),
+    )
+    expect(names(result)).toEqual([`reload:${A}`, `disable:${B}`])
+  })
+
   it('gives no event to a component that was not live and is not live now', () => {
     const result = eventsOf(input({ model: disable(plain, E1, B), started: [A, B, C], live: new Set([A, C]) }))
     expect(result.events).toEqual([])

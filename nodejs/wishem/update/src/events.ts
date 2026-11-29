@@ -25,6 +25,8 @@ export interface EventRuleInput {
   readonly tick: boolean
   /** The components that kept their ID and got a different type. Each one is removed and added. Default: none. */
   readonly retyped?: ReadonlySet<Id>
+  /** The component types whose script changed. A live started component of one of them gets `reload`. Default: none. */
+  readonly reloaded?: ReadonlySet<Id>
 }
 
 export interface EventRuleResult {
@@ -103,6 +105,8 @@ export const eventsOf = (input: EventRuleInput): EventRuleResult => {
         events.push({ event: 'disable', ...target })
       } else if (isLive && input.tick) {
         events.push({ event: 'time/advance', ...target })
+      } else if (isLive && input.reloaded?.has(component.type) === true) {
+        events.push({ event: 'reload', ...target })
       } else if (isLive) {
         const props = input.changed[component.id] as readonly string[] | undefined
         if (props !== undefined && props.length > 0) {

@@ -37,8 +37,11 @@ export const updatePart = (fault: ScriptFault | null) => ({
   begun: true,
   started: [],
   fault,
-  missed: fault ? { live: [], changed: {} } : null,
+  missed: fault ? { live: [], changed: {}, reloaded: [] } : null,
   writes: [],
+  version: 1,
+  digest: '',
+  reloadError: null,
 })
 
 export const colorFault = (patch: Partial<ScriptFault> = {}): ScriptFault => ({

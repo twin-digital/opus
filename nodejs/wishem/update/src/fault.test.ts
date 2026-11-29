@@ -150,7 +150,7 @@ describe('the fault of a handler', () => {
     await input.submit({ type: UPDATE_START })
     expect(update().begun).toBe(false)
     expect(update().started).toEqual([])
-    expect(update().missed).toEqual({ live: [], changed: {} })
+    expect(update().missed).toEqual({ live: [], changed: {}, reloaded: [] })
   })
 
   it('records a value of the wrong type, and the store does not change', async () => {
@@ -212,13 +212,13 @@ describe('the fault of a handler', () => {
       },
     })
     await input.submit(storeInputs().setField({ component: C2, field: COLOR, value: BLACK }))
-    expect(update().missed).toEqual({ live: [C1, C2], changed: { [C2]: ['color'] } })
+    expect(update().missed).toEqual({ live: [C1, C2], changed: { [C2]: ['color'] }, reloaded: [] })
   })
 
   it('leaves a component that was not live out of missed.live', async () => {
     const { tick, update } = await begin({ 'time/advance': throwAt(C1, () => new Error('x')) }, model({ c2: false }))
     await tick()
-    expect(update().missed).toEqual({ live: [C1], changed: {} })
+    expect(update().missed).toEqual({ live: [C1], changed: {}, reloaded: [] })
   })
 
   it('gives a fault of null after a rewind to a state before the fault', async () => {
@@ -536,7 +536,7 @@ describe('a component that gets a different type', () => {
     flags.otherBroken = true
     await retype()
     expect(update().fault).toMatchObject({ script: 'Other', event: 'start', component: C1 })
-    expect(update().missed).toEqual({ live: [C2], changed: {} })
+    expect(update().missed).toEqual({ live: [C2], changed: {}, reloaded: [] })
     flags.otherBroken = false
     await resume()
     expect(update().fault).toBeNull()
@@ -549,10 +549,10 @@ describe('a component that gets a different type', () => {
     flags.colorBroken = true
     await tick()
     expect(update().fault).toMatchObject({ script: 'Color', component: C2 })
-    expect(update().missed).toEqual({ live: [C1, C2], changed: {} })
+    expect(update().missed).toEqual({ live: [C1, C2], changed: {}, reloaded: [] })
     await retype()
     expect(seen).toEqual([])
-    expect(update().missed).toEqual({ live: [C2], changed: {} })
+    expect(update().missed).toEqual({ live: [C2], changed: {}, reloaded: [] })
     expect(update().started).toEqual([C2])
     flags.colorBroken = false
     await resume()

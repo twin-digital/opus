@@ -27,6 +27,15 @@ export interface MissedEvents {
   readonly live: readonly Id[]
   /** For each component of `live`, the names of the mapped props that an input changed, in the order of the map. */
   readonly changed: Readonly<Record<Id, readonly string[]>>
+  /** The scripts that changed while the fault was held, in the order of the names. */
+  readonly reloaded: readonly string[]
+}
+
+/** The last failed reload. */
+export interface ReloadError {
+  readonly message: string
+  /** The sequence number of the input `update/reload-failed`. */
+  readonly seq: number
 }
 
 /** The part `update`. */
@@ -40,4 +49,10 @@ export interface UpdatePart {
   readonly missed: MissedEvents | null
   /** The writes of the handlers of the last input. */
   readonly writes: readonly StoreWrite[]
+  /** The version of the code of the scripts. It is 1 at the start. */
+  readonly version: number
+  /** The digest of the set of `version`. A replay compares it with the library. */
+  readonly digest: string
+  /** `null` when the last load succeeded. */
+  readonly reloadError: ReloadError | null
 }
