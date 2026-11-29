@@ -811,10 +811,28 @@ const cPcp = el(
   'Runs one product construct.',
   { pkg: 'Package: construct-manager' },
 )
+const cReaper = el(
+  'container',
+  COLUMN,
+  cPcp.y + CARD_H + 110,
+  'Reaper',
+  '[Container: Node.js]',
+  'Kills a child process when its parent ends.',
+  { pkg: 'Package: construct-manager' },
+)
+const cCheck = el(
+  'container',
+  COLUMN,
+  cReaper.y + CARD_H + 110,
+  'Check process',
+  '[Container: Node.js]',
+  'Loads the product scripts, then ends.',
+  { pkg: 'Package: construct-manager' },
+)
 const cCommand = el(
   'container',
   COLUMN,
-  cPcp.y + CARD_H + 150,
+  cCheck.y + CARD_H + 150,
   'Wishem command process',
   '[Container: Node.js]',
   'Runs one construct, with no page.',
@@ -838,10 +856,19 @@ const cProduct = el(
   'Holds the model of the mounted product.',
   { h: STORE_H, pkg: 'Example: sample-product' },
 )
+const cScripts = el(
+  'store',
+  COLUMN,
+  cProduct.y + STORE_H + UNIT_GAP,
+  'Product scripts folder',
+  '[Container: .ts and JSON files]',
+  'Holds the scripts of the mounted product.',
+  { h: STORE_H, pkg: 'Example: sample-product' },
+)
 const cReactPage = el(
   'container',
   COLUMN,
-  cProduct.y + STORE_H + UNIT_GAP,
+  cScripts.y + STORE_H + UNIT_GAP,
   'React page',
   '[Container: React, web browser]',
   'Draws the sample construct.',
@@ -938,10 +965,19 @@ const cConstructProcess = el(
   'Runs the product and its scripts, serves its page.',
   { pkg: 'Package: product-build' },
 )
+const cReaperRun = el(
+  'container',
+  COLUMN,
+  cConstructProcess.y + CARD_H + 110,
+  'Reaper of a build',
+  '[Container: Node.js]',
+  'Kills the construct process when run.mjs ends.',
+  { pkg: 'Package: construct-manager' },
+)
 const cProductProcess = el(
   'container',
   COLUMN,
-  cConstructProcess.y + CARD_H + 150,
+  cReaperRun.y + CARD_H + 110,
   'Product process',
   '[Container: Node.js]',
   'Starts the construct process and Godot.',
@@ -1003,6 +1039,14 @@ const stacked = (tone, from, to, x, line) => {
 }
 
 const MODEL_X = 304
+const LANE_PROCESS_REAPER_X = 395
+const LANE_PROCESS_CHECK_X = 422
+const LANE_COMMAND_REAPER_X = 449
+const LANE_COMMAND_PCP_X = 476
+const LANE_COMMAND_SCRIPTS_X = 503
+const LANE_CHECK_SCRIPTS_X = 530
+const LANE_PCP_SCRIPTS_X = 584
+const LANE_PRODUCT_CONSTRUCT_X = 470
 const SKIP_X = 376
 const COMMAND_X = 550
 const LANE_SAMPLE_X = 330
@@ -1018,7 +1062,7 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has twenty containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, and the designer installs the workbench archive with npm.',
+    'Wishem has twenty-four containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The product construct process, the check process, and the Wishem command process read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, and the designer installs the workbench archive with npm.',
   width: WIDTH_PX,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1027,8 +1071,11 @@ const containers = {
     cPage,
     cProcess,
     cPcp,
+    cReaper,
+    cCheck,
     cModel,
     cProduct,
+    cScripts,
     cCommand,
     cReactPage,
     cReactServer,
@@ -1041,6 +1088,7 @@ const containers = {
     cBuild,
     cProductPage,
     cConstructProcess,
+    cReaperRun,
     cProductProcess,
     cBuildGodot,
     cWriter,
@@ -1078,8 +1126,89 @@ const containers = {
       [SKIP_X, (cModel.y + STORE_H + cProduct.y) / 2],
     ),
 
+    // The reaper, the check process, and the product scripts folder
+    rel(
+      'quiet',
+      [
+        right(cProcess, cProcess.y + 42),
+        [LANE_PROCESS_REAPER_X, cProcess.y + 42],
+        [LANE_PROCESS_REAPER_X, cReaper.y + 30],
+        right(cReaper, cReaper.y + 30),
+      ],
+      'Starts\n[child process,\ndetached]',
+      [LANE_PROCESS_REAPER_X, cReaper.y - 110],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cProcess, cProcess.y + 22),
+        [LANE_PROCESS_CHECK_X, cProcess.y + 22],
+        [LANE_PROCESS_CHECK_X, cCheck.y + 30],
+        right(cCheck, cCheck.y + 30),
+      ],
+      'Starts\n[child process]',
+      [LANE_PROCESS_CHECK_X, cCheck.y - 90],
+    ),
+    stacked('quiet', cReaper, cPcp, 100, 'Kills [SIGKILL]'),
+    stacked('quiet', cReaper, cCheck, 100, 'Kills [SIGKILL]'),
+    stacked('quiet', cCommand, cCheck, 100, 'Starts [child process]'),
+    rel(
+      'quiet',
+      [
+        right(cCommand, cCommand.y + 64),
+        [LANE_COMMAND_REAPER_X, cCommand.y + 64],
+        [LANE_COMMAND_REAPER_X, cReaper.y + 52],
+        right(cReaper, cReaper.y + 52),
+      ],
+      'Starts\n[child process,\ndetached]',
+      [LANE_COMMAND_REAPER_X, cCheck.y + 110],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cPcp, cPcp.y + 78),
+        [LANE_PCP_SCRIPTS_X, cPcp.y + 78],
+        [LANE_PCP_SCRIPTS_X, cScripts.y + 90],
+        right(cScripts, cScripts.y + 90),
+      ],
+      'Reads\n[file system]',
+      [LANE_PCP_SCRIPTS_X, cPcp.y + 400],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cCheck, cCheck.y + 78),
+        [LANE_CHECK_SCRIPTS_X, cCheck.y + 78],
+        [LANE_CHECK_SCRIPTS_X, cScripts.y + 60],
+        right(cScripts, cScripts.y + 60),
+      ],
+      'Reads\n[file system]',
+      [LANE_CHECK_SCRIPTS_X, cCheck.y + 400],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cCommand, cCommand.y + 40),
+        [LANE_COMMAND_SCRIPTS_X, cCommand.y + 40],
+        [LANE_COMMAND_SCRIPTS_X, cScripts.y + 30],
+        right(cScripts, cScripts.y + 30),
+      ],
+      'Reads\n[file system]',
+      [LANE_COMMAND_SCRIPTS_X, cScripts.y - 40],
+    ),
+
     // The Wishem command process
-    stacked('flow', cCommand, cPcp, 165, 'Starts, stops, and\nreaches the hub\n[child process,\nlink over IPC]'),
+    rel(
+      'flow',
+      [
+        right(cCommand, cCommand.y + 45),
+        [LANE_COMMAND_PCP_X, cCommand.y + 45],
+        [LANE_COMMAND_PCP_X, cPcp.y + 52],
+        right(cPcp, cPcp.y + 52),
+      ],
+      'Starts, stops,\nand reaches\nthe hub [IPC]',
+      [LANE_COMMAND_PCP_X, cCheck.y + 190],
+    ),
     stacked('quiet', cCommand, cModel, 150, 'Reads, watches, and\nwrites [file system]'),
     rel(
       'quiet',
@@ -1167,7 +1296,19 @@ const containers = {
     ),
     stacked('quiet', cProductPage, cConstructProcess, 100, 'Gets page code [HTTP]'),
     stacked('flow', cProductPage, cConstructProcess, 250, 'Connects to the hub [WebSocket link]'),
-    stacked('quiet', cProductProcess, cConstructProcess, 100, 'Starts [child process]'),
+    stacked('quiet', cProductProcess, cReaperRun, 100, 'Starts [child process,\ndetached]'),
+    stacked('quiet', cReaperRun, cConstructProcess, 100, 'Kills [SIGKILL]'),
+    rel(
+      'quiet',
+      [
+        right(cProductProcess, cProductProcess.y + 20),
+        [LANE_PRODUCT_CONSTRUCT_X, cProductProcess.y + 20],
+        [LANE_PRODUCT_CONSTRUCT_X, cConstructProcess.y + 45],
+        right(cConstructProcess, cConstructProcess.y + 45),
+      ],
+      'Starts\n[child process]',
+      [LANE_PRODUCT_CONSTRUCT_X, cReaperRun.y + 30],
+    ),
     stacked('quiet', cProductProcess, cBuildGodot, 100, 'Starts [child process]'),
     rel(
       'flow',

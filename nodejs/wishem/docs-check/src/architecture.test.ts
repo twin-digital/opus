@@ -135,6 +135,14 @@ describe('the container diagram', () => {
     }
   })
 
+  it('shows the reapers, the check process, and the product scripts folder', () => {
+    for (const name of ['Reaper', 'Reaper of a build', 'Check process', 'Product scripts folder']) {
+      expect(svg).toContain(`>${name}</text>`)
+    }
+    expect(svg).toContain('Kills')
+    expect(svg).toContain('detached')
+  })
+
   it('shows the Godot export container and the command process that exports', () => {
     expect(svg).toContain('Godot export')
     expect(svg).toContain('Exports the')
@@ -144,7 +152,11 @@ describe('the container diagram', () => {
     const lines = svg.match(/(?:Package|Example): [a-z-]+/g) ?? []
     expect(lines.sort()).toEqual([
       'Example: sample-product',
+      'Example: sample-product',
       'Package: command',
+      'Package: construct-manager',
+      'Package: construct-manager',
+      'Package: construct-manager',
       'Package: construct-manager',
       'Package: pixi-page',
       'Package: pixi-page',

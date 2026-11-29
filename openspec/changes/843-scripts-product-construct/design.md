@@ -948,22 +948,22 @@ cp -r nodejs/wishem/sample-product/scripts "$GUIDE/scripts"
    pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-scripts "$GUIDE/scripts" --product-views nodejs/wishem/sample-product/views/react
    ```
 
-   Result: the lines `wishem: product …/sample-product/model`, `wishem: product scripts <GUIDE>/scripts`, `wishem: product views …`, `wishem: product: 2 component types, 1 entity`, the link, and `wishem: workbench at http://localhost:5173/`.
+   Result: the lines `wishem: model …/workbench/model`, `wishem: product …/sample-product/model`, `wishem: product scripts <GUIDE>/scripts`, `wishem: product views …`, `wishem: product: 2 component types, 1 entity`, `wishem: link at ws://127.0.0.1:4747/link`, and `wishem: workbench at http://127.0.0.1:5173/`.
 
-3. Open `http://localhost:5173/`, and press `Run`. Result: the stage shows `Count N` that grows, and a color block that changes at each tick in the order `#1d4ed8`, `#b91c1c`, `#15803d`, `#a16207`.
-4. Make the script `Color` throw at the third tick of the next start:
+3. Open `http://127.0.0.1:5173/`, and press `Run`. Result: the stage shows `Count N` that grows, and a color block that changes at each tick in the order `#1d4ed8`, `#b91c1c`, `#15803d`, `#a16207`.
+4. Make the script `Color` throw from the third tick of the next start:
 
    ```bash
-   node -e "const f=process.argv[1],fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(\"'time/advance': (_props, { event }) =>\",\"'time/advance': (_props, { event }) => { if (event.ticks === 3) throw new Error('boom'); return\").replace('COLORS.length] }),','COLORS.length] } },'))" "$GUIDE/scripts/Color.ts"
+   node -e "const f=process.argv[1],fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(\"'time/advance': (_props, { event }) =>\",\"'time/advance': (_props, { event }) => { if (event.ticks >= 3) throw new Error('boom'); return\").replace('COLORS.length] }),','COLORS.length] }) },'))" "$GUIDE/scripts/Color.ts"
    ```
 
    Press `Stop`, then `Run`. Result: at the third tick, the run controls show `PAUSED` and `TICK 3`, and the line `The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.` The list item shows `SCRIPT ERROR`. Select the entity. The group of the `Color` component shows the callout `Script error` with the same text, and the group of the `Counter` component shows none. The terminal shows `wishem: construct play: the script Color failed at the event time/advance: boom`.
 
-5. Press `Resume`. Result: the line and the callout go, and come back at once, because the same code throws at the next tick.
+5. Press `Resume`. Result: the status is `Paused` at tick 4, and the line and the callout come back at once, because the same code throws at each tick from the third tick.
 6. Restore the script: `cp nodejs/wishem/sample-product/scripts/Color.ts "$GUIDE/scripts/Color.ts"`. Press `Stop`, then `Run`. Result: no line, no badge, and the color changes at each tick.
-7. Press `Pause`, and note the color `X` on the stage and in the field `color` of the inspector. Disable the `Color` component with its checkbox `Enabled` (#841). Press `Step` two times. Result: the field `color` of the inspector still holds `X`. Enable the component again. Result: the stage shows the color block again with the color `X`: the script got no `time/advance` while the component was disabled. Press `Step`. Result: the color changes.
+7. Press `Pause`, and note the color `X` of the color block on the stage. The field `color` of the inspector shows the authored model, not the live state. Disable the `Color` component with its checkbox `Enabled` (#841). Press `Step` two times. Result: the tick grows by 2, and the stage shows no color block, because the stage draws no disabled component. Enable the component again. Result: the stage shows the color block again with the color `X`: the script got no `time/advance` while the component was disabled. Press `Step`. Result: the color changes.
 8. Press `Step back` two times, then `Step` two times. Result: the count and the color are the count and the color before the two steps back. (`Color` uses no `random()`. A script that uses `random()` can give different values here, because each new step gets a new sequence number.)
-9. Stop the workbench with Ctrl+C. Run `pnpm --filter @thrashplay/wishem-update test`. Result: the tests pass, and the output has the tests of `random()` in a replay and after a rewind.
+9. Stop the workbench with Ctrl+C. Run `pnpm --filter @thrashplay/wishem-update exec vitest run --reporter=verbose`. Result: the tests pass (6 files, 119 tests), and the output has the tests of `random values` in a replay and after a rewind.
 10. Make a script that reads a file of the person. Write `$GUIDE/scripts/Probe.ts` with `import { readFileSync } from 'node:fs'`, `import { homedir } from 'node:os'`, and the handler `start: () => { readFileSync(homedir() + '/.bashrc'); }`, and a sidecar `Probe.script.json` with the component type `Counter` (`ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d`) and the prop map of `Count.script.json`; remove `Count.*` from `$GUIDE/scripts`. Start the workbench as in step 2, and press `Run`. Result: the run controls show `The script Probe failed at the event start: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.` (the check of a path comes before the read, so the result is the same when the file does not exist). Remove `Probe.*`, and copy the scripts again.
 
 The automated tests of the guide:
