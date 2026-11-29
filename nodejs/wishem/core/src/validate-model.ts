@@ -1,5 +1,8 @@
 import { isBytesHash, isMediaTypePattern } from './media-types.js'
 import { FIELD_TYPES } from './model.js'
+import { isPropName } from './prop-names.js'
+import { describeRequirementItem, findComponent, isFieldRequirementList, meetsRequirement } from './references.js'
+import type { ReferenceScope } from './references.js'
 import type {
   Asset,
   Component,
@@ -7,6 +10,7 @@ import type {
   ComponentTypeDefinition,
   Entity,
   FieldDefinition,
+  FieldRequirement,
   FieldType,
   FieldValue,
   Id,
@@ -38,8 +42,13 @@ const agrees = (type: FieldType, value: unknown): boolean =>
   : type === 'reference-list' ? Array.isArray(value)
   : typeof value === 'string'
 
+export interface ValidateOptions {
+  /** The other models that a `component` value can name, after the model itself. Default: none. */
+  targets?: readonly Model[]
+}
+
 /** Validates data of an unknown shape against the rules of the `wishem/core/model` specification. */
-export const validateModel = (data: unknown): ValidationResult => {
+export const validateModel = (data: unknown, options: ValidateOptions = {}): ValidationResult => {
   const problems: Problem[] = []
   const warnings: Problem[] = []
 
@@ -107,6 +116,55 @@ export const validateModel = (data: unknown): ValidationResult => {
   }
   if (!Array.isArray(rawDefinitions) || !Array.isArray(rawEntities) || !Array.isArray(rawAssets)) {
     return { ok: false, problems }
+  }
+
+  /** Reads the `requires` list of a `component` field. Gives the list when it has no problem. */
+  const readRequirements = (value: unknown, path: Path, thing: string): FieldRequirement[] | undefined => {
+    if (!Array.isArray(value)) {
+      error(path, `${thing} has the type "component" and \`requires\` that is not a list`)
+      return undefined
+    }
+    const before = problems.length
+    const names = new Set<string>()
+    const items: FieldRequirement[] = []
+    value.forEach((item: unknown, index) => {
+      const itemPath = [...path, index]
+      if (!isRecord(item)) {
+        error(itemPath, `${thing} has the item ${index} of \`requires\`, which is not an object`)
+        return
+      }
+      const { name, type, accept } = item
+      if (typeof name !== 'string' || !isPropName(name)) {
+        error(
+          [...itemPath, 'name'],
+          `${thing} has the name ${describeValue(name)} at the index ${index} of \`requires\`, which is not a letter and then letters and digits`,
+        )
+      } else if (names.has(name)) {
+        error([...itemPath, 'name'], `${thing} has the name "${name}" two times in \`requires\``)
+      } else {
+        names.add(name)
+      }
+      if (!isFieldType(type)) {
+        error(
+          [...itemPath, 'type'],
+          `${thing} has the type ${describeValue(type)} at the index ${index} of \`requires\`, but the types are ${FIELD_TYPE_NAMES}`,
+        )
+      } else if (accept !== undefined && type !== 'bytes') {
+        error(
+          [...itemPath, 'accept'],
+          `${thing} has \`accept\` at the index ${index} of \`requires\`, but only an item of the type "bytes" has it`,
+        )
+      } else if (accept !== undefined && !isMediaTypePattern(accept)) {
+        error(
+          [...itemPath, 'accept'],
+          `${thing} has the media type ${describeValue(accept)} at the index ${index} of \`requires\`, which is not "<type>/<subtype>", "<type>/*", or "*/*" in lowercase`,
+        )
+      }
+      if (problems.length === before && typeof name === 'string' && isFieldType(type)) {
+        items.push(accept === undefined ? { name, type } : { name, type, accept: accept as string })
+      }
+    })
+    return problems.length === before ? items : undefined
   }
 
   const definitions: ComponentTypeDefinition[] = []
@@ -198,10 +256,17 @@ export const validateModel = (data: unknown): ValidationResult => {
                 definition.requires = rawField.requires
               }
             }
+          } else if (rawField.type === 'component') {
+            if (rawField.requires !== undefined) {
+              const requires = readRequirements(rawField.requires, [...fieldPath, 'requires'], fieldThing)
+              if (requires !== undefined) {
+                definition.requires = requires
+              }
+            }
           } else if (rawField.requires !== undefined) {
             error(
               [...fieldPath, 'requires'],
-              `${fieldThing} has \`requires\`, but only a field of the type "asset" has it`,
+              `${fieldThing} has \`requires\`, but only a field of the type "asset" or "component" has it`,
             )
           }
         }
@@ -230,6 +295,7 @@ export const validateModel = (data: unknown): ValidationResult => {
 
   const references: { id: string; path: Path; thing: string }[] = []
   const assetUses: { id: string; path: Path; thing: string; requires?: Id }[] = []
+  const componentUses: { id: Id; path: Path; thing: string; field: FieldDefinition }[] = []
   const entityIds = new Set<Id>()
   const assetIds = new Set<Id>()
   const componentIds = new Set<Id>()
@@ -343,11 +409,22 @@ export const validateModel = (data: unknown): ValidationResult => {
                 `${thing} has the value ${describeValue(value)} for the field "${field.label}" of "${type.label}", which is not "sha256-" and 64 hexadecimal digits in lowercase`,
               )
             }
+          } else if (field.type === 'component') {
+            const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
+            if (checkId(value, 'c', valueThing, fieldPath)) {
+              fields[fieldId] = value
+              componentUses.push({ id: value, path: fieldPath, thing: valueThing, field })
+            }
           } else if (field.type === 'asset') {
             const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
             if (checkId(value, 'a', valueThing, fieldPath)) {
               fields[fieldId] = value
-              assetUses.push({ id: value, path: fieldPath, thing: valueThing, requires: field.requires })
+              assetUses.push({
+                id: value,
+                path: fieldPath,
+                thing: valueThing,
+                requires: typeof field.requires === 'string' ? field.requires : undefined,
+              })
             }
           } else {
             const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
@@ -393,6 +470,31 @@ export const validateModel = (data: unknown): ValidationResult => {
     return { ok: false, problems }
   }
 
+  const model: Model = { definitions, entities, assets }
+  const scope: ReferenceScope = [
+    { store: '', model },
+    ...(options.targets ?? []).map((target) => ({ store: '', model: target })),
+  ]
+  for (const { id, path, thing, field } of componentUses) {
+    const target = findComponent(scope, id)
+    if (target === undefined) {
+      warnings.push({
+        severity: 'warning',
+        message: `${thing} refers to the component "${id}", and no component has that ID`,
+        path,
+      })
+      continue
+    }
+    const result = meetsRequirement(target.definition, isFieldRequirementList(field.requires) ? field.requires : [])
+    if (!result.ok) {
+      warnings.push({
+        severity: 'warning',
+        message: `${thing} refers to the component "${id}" of the type "${target.definition.label}", which has no field ${describeRequirementItem(result.unmet)}`,
+        path,
+      })
+    }
+  }
+
   for (const [label, ids] of typeIdsByLabel) {
     const [first, ...rest] = ids
     for (const other of rest) {
@@ -404,6 +506,5 @@ export const validateModel = (data: unknown): ValidationResult => {
     }
   }
 
-  const model: Model = { definitions, entities, assets }
   return { ok: true, model, warnings }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIELD_TYPES } from './model.js'
+import type { Model } from './model.js'
 import { isEqual } from './equality.js'
 import { validateModel } from './validate-model.js'
 
@@ -14,6 +15,7 @@ const FLD4 = 'fld_33333333-4444-4555-8666-777777777777'
 const FLD5 = 'fld_44444444-5555-4666-8777-888888888888'
 const FLD6 = 'fld_55555555-6666-4777-8888-000000000006'
 const FLD7 = 'fld_55555555-6666-4777-8888-000000000007'
+const FLD8 = 'fld_55555555-6666-4777-8888-000000000008'
 const ENT3 = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
 const MISSING = 'e_00000000-0000-4000-8000-000000000000'
 const CT3 = 'ct_55555555-6666-4777-8888-999999999999'
@@ -115,7 +117,7 @@ describe('validateModel', () => {
       expect(problems[0]?.message).toContain('title')
       expect(problems[0]?.message).toContain('has the type "date"')
       expect(problems[0]?.message).toBe(
-        'Field "title" of Component type "AppBar" has the type "date", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset"',
+        'Field "title" of Component type "AppBar" has the type "date", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "component"',
       )
     })
 
@@ -128,9 +130,10 @@ describe('validateModel', () => {
         { id: FLD5, label: 'e', type: 'reference-list' },
         { id: FLD6, label: 'f', type: 'bytes', accept: ['image/*'] },
         { id: FLD7, label: 'g', type: 'asset' },
+        { id: FLD8, label: 'h', type: 'component' },
       ]
       const result = validateModel(model([appBar({ fields })], []))
-      expect(FIELD_TYPES).toHaveLength(7)
+      expect(FIELD_TYPES).toHaveLength(8)
       expect(result.ok && result.model.definitions[0]?.fields.map((field) => field.type)).toEqual(
         FIELD_TYPES as unknown as string[],
       )
@@ -1325,7 +1328,7 @@ describe('validateModel: bytes and asset fields', () => {
       expect(problems).toHaveLength(1)
       expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'requires'])
       expect(problems[0]?.message).toBe(
-        'Field "owner" of Component type "AppBar" has `requires`, but only a field of the type "asset" has it',
+        'Field "owner" of Component type "AppBar" has `requires`, but only a field of the type "asset" or "component" has it',
       )
     })
 
@@ -1352,6 +1355,345 @@ describe('validateModel: bytes and asset fields', () => {
       const result = validateModel(data([imageType({ accept })], [], []))
       accept.push('audio/*')
       expect(result.ok && result.model.definitions[0]?.fields[0]?.accept).toEqual(['image/*'])
+    })
+  })
+})
+
+describe('validateModel: component fields', () => {
+  const TARGET = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+  const GEN = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+  const OWNER_ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const CASSET = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CSELF = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
+  const NONE = 'c_00000000-0000-4000-8000-000000000000'
+  const REQ = [{ name: 'image', type: 'bytes', accept: 'image/*' }]
+  const thing = 'Field "target" of Component type "Generator"'
+  const base = ['definitions', 0, 'fields', 0, 'requires']
+
+  const generator = (extra: Record<string, unknown> = {}) => ({
+    id: GEN,
+    label: 'Generator',
+    fields: [{ id: TARGET, label: 'target', type: 'component', ...extra }],
+  })
+  const holder = (value: unknown, id = CSELF) => ({ id, type: GEN, fields: { [TARGET]: value } })
+  const withValue = (value: unknown) => ({
+    definitions: [generator()],
+    entities: [{ id: ENT, components: [holder(value)] }],
+  })
+  const defs = (requires: unknown) => ({ definitions: [generator({ requires })], entities: [] })
+
+  describe('requires belongs to its field type', () => {
+    it('refuses requires on a string field with the new text', () => {
+      const bad = { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string', requires: [] }] }
+      const problems = errors({ definitions: [bad], entities: [] })
+      expect(problems[0]?.message).toBe(
+        'Field "title" of Component type "AppBar" has `requires`, but only a field of the type "asset" or "component" has it',
+      )
+    })
+
+    it('refuses a list on an asset field', () => {
+      const bad = {
+        id: CT,
+        label: 'AppBar',
+        fields: [{ id: FLD, label: 'pic', type: 'asset', requires: [{ name: 'image', type: 'bytes' }] }],
+      }
+      const problems = errors({ definitions: [bad], entities: [] })
+      expect(problems[0]?.path).toEqual(base)
+      expect(problems[0]?.message).toContain('requires the component type')
+    })
+
+    it('keeps the list in the validated model', () => {
+      const result = validateModel(defs(REQ))
+      expect(result.ok && result.model.definitions[0]?.fields[0]?.requires).toEqual(REQ)
+    })
+
+    it('accepts an empty list and no requires', () => {
+      expect(validateModel(defs([])).ok).toBe(true)
+      expect(validateModel({ definitions: [generator()], entities: [] }).ok).toBe(true)
+    })
+
+    it('does not share the list with the input', () => {
+      const requires = [{ name: 'image', type: 'bytes' }]
+      const result = validateModel(defs(requires))
+      requires[0].name = 'other'
+      expect(result.ok && result.model.definitions[0]?.fields[0]?.requires).toEqual([{ name: 'image', type: 'bytes' }])
+    })
+  })
+
+  describe('the list requires', () => {
+    it('refuses a value that is not a list', () => {
+      const problems = errors(defs('image'))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(base)
+      expect(problems[0]?.message).toBe(`${thing} has the type "component" and \`requires\` that is not a list`)
+    })
+
+    it('refuses an item that is not an object', () => {
+      const problems = errors(defs(['image']))
+      expect(problems[0]?.path).toEqual([...base, 0])
+      expect(problems[0]?.message).toBe(`${thing} has the item 0 of \`requires\`, which is not an object`)
+    })
+
+    it('refuses a name that is not a prop name', () => {
+      for (const name of ['the image', '2d']) {
+        const problems = errors(defs([{ name, type: 'string' }]))
+        expect(problems[0]?.path).toEqual([...base, 0, 'name'])
+        expect(problems[0]?.message).toBe(
+          `${thing} has the name "${name}" at the index 0 of \`requires\`, which is not a letter and then letters and digits`,
+        )
+      }
+    })
+
+    it('refuses a name that is not a string', () => {
+      const problems = errors(defs([{ name: 5, type: 'string' }]))
+      expect(problems[0]?.message).toContain('has the name 5 at the index 0')
+    })
+
+    it('refuses a name two times', () => {
+      const problems = errors(
+        defs([
+          { name: 'image', type: 'string' },
+          { name: 'image', type: 'number' },
+        ]),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...base, 1, 'name'])
+      expect(problems[0]?.message).toBe(`${thing} has the name "image" two times in \`requires\``)
+    })
+
+    it('refuses a type that is not known, and accepts component', () => {
+      const problems = errors(defs([{ name: 'a', type: 'date' }]))
+      expect(problems[0]?.path).toEqual([...base, 0, 'type'])
+      expect(problems[0]?.message).toBe(
+        `${thing} has the type "date" at the index 0 of \`requires\`, but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "component"`,
+      )
+      expect(validateModel(defs([{ name: 'a', type: 'component' }])).ok).toBe(true)
+    })
+
+    it('accepts a requirement of an image', () => {
+      expect(validateModel(defs(REQ)).ok).toBe(true)
+    })
+  })
+
+  describe('accept of an item', () => {
+    it('refuses accept on an item that is not bytes', () => {
+      const problems = errors(defs([{ name: 'image', type: 'string', accept: 'image/*' }]))
+      expect(problems[0]?.path).toEqual([...base, 0, 'accept'])
+      expect(problems[0]?.message).toBe(
+        `${thing} has \`accept\` at the index 0 of \`requires\`, but only an item of the type "bytes" has it`,
+      )
+    })
+
+    it('refuses a media type of the wrong form', () => {
+      const problems = errors(defs([{ name: 'image', type: 'bytes', accept: 'image' }]))
+      expect(problems[0]?.path).toEqual([...base, 0, 'accept'])
+      expect(problems[0]?.message).toBe(
+        `${thing} has the media type "image" at the index 0 of \`requires\`, which is not "<type>/<subtype>", "<type>/*", or "*/*" in lowercase`,
+      )
+    })
+
+    it('accepts the three forms and no accept', () => {
+      for (const accept of ['image/png', 'image/*', '*/*', undefined]) {
+        const item = accept === undefined ? { name: 'a', type: 'bytes' } : { name: 'a', type: 'bytes', accept }
+        expect(validateModel(defs([item])).ok).toBe(true)
+      }
+    })
+  })
+
+  describe('a value of a component field', () => {
+    it('names the entity and the prefix for the ID of an entity', () => {
+      const problems = errors(withValue(ENT2))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', TARGET])
+      expect(problems[0]?.message).toBe(
+        `Entity ${ENT} has the field "target" of "Generator", which has the ID "${ENT2}" with the prefix "e_", but the prefix "c_" is necessary`,
+      )
+    })
+
+    it('refuses a value of the wrong form', () => {
+      const problems = errors(withValue('c_nope'))
+      expect(problems[0]?.message).toBe(
+        `Entity ${ENT} has the field "target" of "Generator", which has the ID "c_nope", which is not "c_" and a UUID in lowercase`,
+      )
+    })
+
+    it('refuses a value that is not a string', () => {
+      const problems = errors(withValue(42))
+      expect(problems[0]?.message).toBe(
+        `Entity ${ENT} has the value 42 for the field "target" of "Generator", but the type of the field is "component"`,
+      )
+    })
+
+    it('accepts the ID of its own component and keeps the value', () => {
+      const result = validateModel(withValue(CSELF))
+      expect(result.ok && result.model.entities[0]?.components[0]?.fields[TARGET]).toBe(CSELF)
+    })
+
+    it('accepts the ID of a component of an asset', () => {
+      const result = validateModel({
+        definitions: [generator()],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [{ id: OWNER_ASSET, components: [{ id: CASSET, type: GEN, fields: {} }] }],
+      })
+      expect(result.ok).toBe(true)
+    })
+
+    it('accepts a value that names no component', () => {
+      const result = validateModel(withValue(NONE))
+      expect(result.ok && result.model.entities[0]?.components[0]?.fields[TARGET]).toBe(NONE)
+    })
+  })
+
+  describe('a reference that is not valid is a warning', () => {
+    const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+    const IMAGE = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+    const spriteType = (label = 'image', accept: string[] = ['image/*']) => ({
+      id: SPRITE,
+      label: 'Sprite',
+      fields: [{ id: IMAGE, label, type: 'bytes', accept }],
+    })
+    const spriteAsset = (enabled = true) => ({
+      id: OWNER_ASSET,
+      enabled,
+      components: [{ id: CASSET, type: SPRITE, enabled, fields: {} }],
+    })
+    const warnings = (data: unknown, targets?: Model[]) => {
+      const result = validateModel(data, { targets })
+      if (!result.ok) {
+        throw new Error(`expected a correct model: ${JSON.stringify(result.problems)}`)
+      }
+      return result.warnings
+    }
+    const productModel = () => {
+      const result = validateModel({ definitions: [spriteType()], entities: [], assets: [spriteAsset()] })
+      if (!result.ok) {
+        throw new Error('the product is not correct')
+      }
+      return result.model
+    }
+    const workbench = (
+      requires: unknown,
+      value: unknown = CASSET,
+      definitions: unknown[] = [generator({ requires })],
+    ) => ({
+      definitions,
+      entities: [{ id: ENT, components: [holder(value)] }],
+    })
+
+    it('warns with the entity, the field, and the ID when no component has the ID', () => {
+      const list = warnings(withValue(NONE))
+      expect(list).toEqual([
+        {
+          severity: 'warning',
+          message: `Entity ${ENT} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
+          path: ['entities', 0, 'components', 0, 'fields', TARGET],
+        },
+      ])
+    })
+
+    it('warns with the first item that the target does not meet', () => {
+      const data = {
+        definitions: [spriteType('picture'), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data)).toEqual([
+        {
+          severity: 'warning',
+          message: `Entity ${ENT} has the field "target" of "Generator", which refers to the component "${CASSET}" of the type "Sprite", which has no field "image" of the type "bytes" that accepts "image/*"`,
+          path: ['entities', 0, 'components', 0, 'fields', TARGET],
+        },
+      ])
+    })
+
+    it('names an item with no accept without the media type', () => {
+      const data = {
+        definitions: [spriteType('picture'), generator({ requires: [{ name: 'image', type: 'bytes' }] })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data)[0]?.message).toMatch(/which has no field "image" of the type "bytes"$/)
+    })
+
+    it('gives no warning for a target that meets the requirement', () => {
+      const data = {
+        definitions: [spriteType(), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data)).toEqual([])
+    })
+
+    it('gives no warning for a disabled target', () => {
+      const data = {
+        definitions: [spriteType(), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset(false)],
+      }
+      expect(warnings(data)).toEqual([])
+    })
+
+    it('warns for a reference of a component of an asset, with the path and the text of the asset', () => {
+      const data = {
+        definitions: [generator()],
+        entities: [],
+        assets: [{ id: OWNER_ASSET, components: [holder(NONE, CASSET)] }],
+      }
+      expect(warnings(data)).toEqual([
+        {
+          severity: 'warning',
+          message: `Asset ${OWNER_ASSET} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
+          path: ['assets', 0, 'components', 0, 'fields', TARGET],
+        },
+      ])
+    })
+
+    it('keeps the value and the model correct', () => {
+      const result = validateModel(withValue(NONE))
+      expect(result.ok && result.model.entities[0]?.components[0]?.fields[TARGET]).toBe(NONE)
+    })
+
+    it('gives the warnings in the order of the values, before the label warnings', () => {
+      const second = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
+      const data = {
+        definitions: [generator(), { ...generator(), id: 'ct_99999999-6f7a-4b8c-9d0e-1f2a3b4c5d6e' }],
+        entities: [
+          { id: ENT, components: [holder(NONE)] },
+          { id: second, components: [holder(NONE, 'c_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b')] },
+        ],
+      }
+      expect(warnings(data).map((warning) => warning.path)).toEqual([
+        ['entities', 0, 'components', 0, 'fields', TARGET],
+        ['entities', 1, 'components', 0, 'fields', TARGET],
+        ['definitions', 1, 'label'],
+      ])
+    })
+
+    it('finds a target in the targets', () => {
+      expect(warnings(workbench(REQ), [productModel()])).toEqual([])
+    })
+
+    it('warns with no targets', () => {
+      const list = warnings(workbench(REQ))
+      expect(list).toHaveLength(1)
+      expect(list[0]?.message).toContain(`refers to the component "${CASSET}", and no component has that ID`)
+    })
+
+    it('warns when the target in the targets does not meet the requirement', () => {
+      const result = validateModel({ definitions: [spriteType('picture')], entities: [], assets: [spriteAsset()] })
+      if (!result.ok) {
+        throw new Error('the product is not correct')
+      }
+      expect(warnings(workbench(REQ), [result.model])[0]?.message).toContain('which has no field "image"')
+    })
+
+    it('finds a target in the own model before the targets', () => {
+      const data = {
+        definitions: [spriteType('picture'), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data, [productModel()])).toHaveLength(1)
     })
   })
 })

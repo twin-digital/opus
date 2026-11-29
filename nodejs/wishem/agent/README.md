@@ -46,14 +46,14 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 The guide has six topics:
 
-| Topic                   | Content                                                       |
-| ----------------------- | ------------------------------------------------------------- |
-| `model-contract`        | The model, the assets, the IDs, and the field types.          |
-| `renderers`             | The React, PixiJS, and Godot renderers and their views.       |
-| `script-api`            | A script, its handlers, its context, the events, and a fault. |
-| `sidecars`              | The sidecars and the prop map.                                |
-| `view-api`              | A React view and its prop `wishem`.                           |
-| `workbench-and-product` | The two targets, and the tags "game" and "workbench".         |
+| Topic                   | Content                                                                   |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
+| `renderers`             | The React, PixiJS, and Godot renderers and their views.                   |
+| `script-api`            | A script, its handlers, its context, the events, and a fault.             |
+| `sidecars`              | The sidecars and the prop map.                                            |
+| `view-api`              | A React view and its prop `wishem`.                                       |
+| `workbench-and-product` | The two targets, and the tags "game" and "workbench".                     |
 
 To add a topic, add a file `guide/<name>.md`. Start it with a line `# <Title>`, then an empty line and a summary paragraph. No code changes.
 
@@ -82,7 +82,7 @@ The file `prompt/system.md` is the system prompt of the agent. `SYSTEM_PROMPT_FI
 
 Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` gives the views folder and the scripts folder of each target. The target `product` with no product gives the error `The workbench has no product.`
 
-- `query` gives `componentTypes` and `entities` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The argument `componentType` limits the result to one component type. The result has no asset. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. A sidecar that does not parse is not in the result, and `warnings` names its file.
+- `query` gives `componentTypes` and `entities` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The argument `componentType` limits the result to one component type. The result has no asset. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. A sidecar that does not parse is not in the result, and `warnings` names its file. After the lines of the sidecars, `warnings` has one line for each component reference of the target that is not valid, with the text of the warning of the validation. The target `workbench` is checked with the product as a target model, and the target `product` with no other model. The argument `componentType` limits these lines to the components of that type.
 - `readScript` gives `name`, `code` (`<name>.ts`), and `sidecar` (`<name>.script.json`) of a script.
 - `readView` gives `name`, `code` (`<name>.tsx`), and `sidecar` (`<name>.view.json`) of a view.
 
@@ -108,7 +108,7 @@ Each call sends at most one input to the hub, through the port of the wish sessi
 | `clearField`          | `component`, `field`                                               |                                                    |
 | `setEnabled`          | `id` (`e_` or `c_`), `enabled`                                     |                                                    |
 
-A field is `{ label, type, accept?, requires? }`. `type` is one of the seven field types. `accept` is for `bytes` only, and `requires` is for `asset` only. A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values.
+A field is `{ label, type, accept?, requires? }`. `type` is one of the eight field types. `accept` is for `bytes` only. `requires` is the ID of a component type for an `asset` field, and a list of `{ name, type, accept? }` for a `component` field (`accept` of an item is one media type). A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values.
 
 `setEnabled` sends `set-entity-enabled` for an ID that starts with `e_`, and `set-component-enabled` for an ID that starts with `c_`. Another ID gives an error that names the argument `id`.
 

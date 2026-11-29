@@ -172,7 +172,7 @@ const result = await generateScriptTypes({ definitions, scripts: '/abs/scripts',
 scriptTypesLines(result).forEach((line) => console.log(line))
 ```
 
-`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers<Custom extends string = never>`, which is `Script<Props, Custom>`. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`. A script with custom names lists them: `satisfies Handlers<'reset-title'>`.
+`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers<Custom extends string = never>`, which is `Script<Props, Custom>`. A `component` field has the type `string | undefined`: the ID of a component, or no value. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`. A script with custom names lists them: `satisfies Handlers<'reset-title'>`.
 
 - A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name is an error, and the generator writes no map for that sidecar.
 - A generated file with no sidecar is removed.

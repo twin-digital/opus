@@ -335,6 +335,7 @@ The brief of each subagent says: report each thing that is not in the scope of t
 | 4188 | `workbench-app`                                  | end-to-end server with a list product (`--list`)       |
 | 4189 | `workbench-app`                                  | end-to-end server with the scripts (`--scripts`)       |
 | 4191 | `workbench-app`                                  | end-to-end server with the stage send (`--stage-send`) |
+| 4192 | `workbench-app`                                  | end-to-end server with component fields (`--refs`)     |
 | 4747 | `host-nodejs`                                    | default port of a construct                            |
 | 4748 | `host-nodejs`                                    | example port of a hub in the documentation             |
 | 4749 | `renderer-godot`                                 | link of the unit tests of the Godot code               |

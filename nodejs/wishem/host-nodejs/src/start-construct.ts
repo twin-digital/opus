@@ -104,9 +104,9 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   const nameProduct = (line: string) =>
     /^wishem: (problem|warning) in /.test(line) ? line : line.replace(/^wishem: /, 'wishem: product: ')
 
-  const readValid = async (target: string, absolute: boolean) => {
+  const readValid = async (target: string, absolute: boolean, targets?: readonly Model[]) => {
     const read = await readModelFolder(target)
-    const checked = read.data === undefined ? undefined : validateModel(read.data)
+    const checked = read.data === undefined ? undefined : validateModel(read.data, { targets })
     const named = (problems: Problem[]) => (absolute ? toAbsoluteSources(problems, target) : problems)
     if (checked?.ok !== true) {
       return {
@@ -134,10 +134,12 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     ),
   ]
 
-  const [initial, productInitial] = await Promise.all([
-    readValid(folder, false),
-    options.product === undefined ? undefined : readValid(options.product, true),
-  ])
+  const productInitial = options.product === undefined ? undefined : await readValid(options.product, true)
+  const initial = await readValid(
+    folder,
+    false,
+    productInitial?.model === undefined ? undefined : [productInitial.model],
+  )
   const problems = [...initial.problems, ...(productInitial?.problems ?? [])]
   if (problems.length > 0 || initial.model === undefined) {
     throw new ModelError(problems)
@@ -187,6 +189,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
       first,
       log,
       onWatchError: options.onWatchError,
+      targets: options.product === undefined ? undefined : () => [hub.read()[PRODUCT_ID] as Model],
       byteIndex: BYTES_ID,
       firstBytes: initial.bytes,
       onAssetScan: (scan) => options.onAssetScan?.(STORE_ID, scan),

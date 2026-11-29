@@ -1,8 +1,37 @@
+import { validateModel } from '@thrashplay/wishem-core'
+import type { Model } from '@thrashplay/wishem-core'
 import { FolderError, readTargetFolders } from './folders.js'
 import type { FolderContents } from './folders.js'
 import type { QueryArgs } from './schemas.js'
 import { resolveTarget } from './target.js'
-import type { Tool } from './types.js'
+import type { Target, Tool, ToolContext } from './types.js'
+
+/** One line for each component reference that is not valid. The workbench uses the product as a target. */
+const referenceWarnings = (
+  context: ToolContext,
+  target: Target,
+  model: Model,
+  componentType: string | undefined,
+): string[] => {
+  const product =
+    target === 'workbench' ? (context.port.read()[context.stores.product] as Model | undefined) : undefined
+  const result = validateModel(model, { targets: product === undefined ? [] : [product] })
+  if (!result.ok) {
+    return []
+  }
+  return result.warnings
+    .filter(({ path }) => {
+      if (path[0] !== 'entities' && path[0] !== 'assets') {
+        return false
+      }
+      if (componentType === undefined) {
+        return true
+      }
+      const owner = model[path[0]][path[1] as number]
+      return owner.components[path[3] as number].type === componentType
+    })
+    .map(({ message }) => message)
+}
 
 /** The model of a target, with the scripts and the views of its component types. */
 export const query: Tool<QueryArgs> = async (context, args) => {
@@ -25,6 +54,8 @@ export const query: Tool<QueryArgs> = async (context, args) => {
     }
     throw error
   }
+
+  const referenceLines = referenceWarnings(context, args.target, model, componentType)
 
   const definitions = new Map(model.definitions.map((definition) => [definition.id, definition]))
   const counts = new Map<string, number>()
@@ -78,6 +109,6 @@ export const query: Tool<QueryArgs> = async (context, args) => {
 
   return {
     ok: true,
-    value: { target: args.target, componentTypes, entities, warnings: folders.warnings },
+    value: { target: args.target, componentTypes, entities, warnings: [...folders.warnings, ...referenceLines] },
   }
 }

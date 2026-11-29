@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptsMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
+import { acceptsMediaType, coversMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
 
 const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
@@ -102,5 +102,36 @@ describe('acceptsMediaType', () => {
   it('refuses a media type of the wrong form', () => {
     expect(acceptsMediaType(['*/*'], 'image')).toBe(false)
     expect(acceptsMediaType(['*/*'], '')).toBe(false)
+  })
+})
+
+describe('coversMediaType', () => {
+  it('covers each pattern with */*', () => {
+    expect(coversMediaType(['*/*'], '*/*')).toBe(true)
+    expect(coversMediaType(['*/*'], 'image/*')).toBe(true)
+    expect(coversMediaType(['*/*'], 'image/png')).toBe(true)
+  })
+
+  it('covers a type and a subtype with type/*', () => {
+    expect(coversMediaType(['image/*'], 'image/*')).toBe(true)
+    expect(coversMediaType(['image/*'], 'image/png')).toBe(true)
+    expect(coversMediaType(['image/*'], 'audio/ogg')).toBe(false)
+    expect(coversMediaType(['image/*'], '*/*')).toBe(false)
+  })
+
+  it('covers only itself with type/subtype', () => {
+    expect(coversMediaType(['image/png'], 'image/png')).toBe(true)
+    expect(coversMediaType(['image/png'], 'image/*')).toBe(false)
+    expect(coversMediaType(['image/png'], 'image/jpeg')).toBe(false)
+    expect(coversMediaType(['image/png'], '*/*')).toBe(false)
+  })
+
+  it('covers a pattern when one item of the list covers it', () => {
+    expect(coversMediaType(['audio/*', 'image/png'], 'image/png')).toBe(true)
+    expect(coversMediaType(['audio/*', 'image/png'], 'image/jpeg')).toBe(false)
+  })
+
+  it('covers nothing with an empty list', () => {
+    expect(coversMediaType([], 'image/png')).toBe(false)
   })
 })

@@ -21,9 +21,9 @@ const HASH = `sha256-${'a'.repeat(64)}`
 
 const hubs: Hub[] = []
 
-const contextOf = (product?: Model, withFolders = true): ToolContext => {
+const contextOf = (product?: Model, withFolders = true, workbench: Model = MODEL): ToolContext => {
   const subsystems = [
-    createStore({ model: MODEL }),
+    createStore({ model: workbench }),
     ...(product === undefined ? [] : [createStore({ id: 'product', model: product })]),
   ]
   const hub = createHub({ subsystems })
@@ -218,5 +218,110 @@ describe('the keys of a field and the assets', () => {
     expect(result).not.toHaveProperty('assets')
     expect(result.entities).toEqual([])
     expect(result.componentTypes[0].components).toBe(0)
+  })
+})
+
+describe('the warnings of the component references', () => {
+  const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+  const SPRITE_IMAGE = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+  const SPRITE_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const GENERATOR = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+  const TARGET_FIELD = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
+  const OTHER = 'ct_4c5d6e7f-8a9b-4cad-9e1f-3a4b5c6d7e8f'
+  const OTHER_FIELD = 'fld_5d6e7f8a-9bac-4dbe-8f20-4b5c6d7e8f90'
+  const REQUIRES = [{ name: 'image', type: 'bytes' as const, accept: 'image/*' }]
+
+  const spriteModel = (label: string): Model => ({
+    assets: [
+      {
+        id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+        enabled: true,
+        components: [{ id: SPRITE_COMPONENT, type: SPRITE, enabled: true, fields: {} }],
+      },
+    ],
+    definitions: [
+      { id: SPRITE, label: 'Sprite', fields: [{ id: SPRITE_IMAGE, label, type: 'bytes', accept: ['image/*'] }] },
+    ],
+    entities: [],
+  })
+
+  const component = (id: string, type: string, field: string, value: string) => ({
+    id,
+    type,
+    enabled: true,
+    fields: { [field]: value },
+  })
+
+  const workbenchModel = (value = SPRITE_COMPONENT): Model => ({
+    assets: [],
+    definitions: [
+      {
+        id: GENERATOR,
+        label: 'Generator',
+        fields: [{ id: TARGET_FIELD, label: 'target', type: 'component', requires: REQUIRES }],
+      },
+      {
+        id: OTHER,
+        label: 'Other',
+        fields: [{ id: OTHER_FIELD, label: 'target', type: 'component', requires: REQUIRES }],
+      },
+    ],
+    entities: [
+      {
+        id: 'e_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b',
+        enabled: true,
+        components: [
+          component('c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a', GENERATOR, TARGET_FIELD, value),
+          component('c_6e7f8a9b-acbd-4ecf-8031-5c6d7e8f9a01', OTHER, OTHER_FIELD, value),
+        ],
+      },
+    ],
+  })
+
+  it('gives the line of a reference that is not valid, and the requires of the field', async () => {
+    const context = contextOf(spriteModel('picture'), false, workbenchModel())
+    const result = await value(context, { target: 'workbench' })
+    expect(result.warnings).toHaveLength(2)
+    expect(result.warnings[0]).toContain(SPRITE_COMPONENT)
+    expect(result.warnings[0]).toContain('"image" of the type "bytes" that accepts "image/*"')
+    expect(result.componentTypes[0].fields[0]).toMatchObject({ type: 'component', requires: REQUIRES })
+  })
+
+  it('gives no line for a valid reference into the product', async () => {
+    const result = await value(contextOf(spriteModel('image'), false, workbenchModel()), { target: 'workbench' })
+    expect(result.warnings).toEqual([])
+  })
+
+  it('gives the lines of the sidecars first', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'wishem-query-'))
+    try {
+      await writeFile(join(folder, 'Bad.script.json'), '{}')
+      const context = contextOf(spriteModel('picture'), false, workbenchModel())
+      const result = await value({ ...context, folders: { workbench: { scripts: folder } } }, { target: 'workbench' })
+      expect(result.warnings).toHaveLength(3)
+      expect(result.warnings[0]).toContain('Bad.script.json')
+      expect(result.warnings[1]).toContain(SPRITE_COMPONENT)
+    } finally {
+      await rm(folder, { recursive: true, force: true })
+    }
+  })
+
+  it('gives the target product no other model', async () => {
+    const workbenchOnly = 'c_00000000-0000-4000-8000-000000000000'
+    const product: Model = {
+      ...spriteModel('image'),
+      definitions: [...spriteModel('image').definitions, ...workbenchModel().definitions],
+      entities: workbenchModel(workbenchOnly).entities,
+    }
+    const workbench = JSON.parse(JSON.stringify(spriteModel('image')).replace(SPRITE_COMPONENT, workbenchOnly)) as Model
+    const result = await value(contextOf(product, false, workbench), { target: 'product' })
+    expect(result.warnings).toHaveLength(2)
+  })
+
+  it('limits the lines to the components of the type componentType', async () => {
+    const context = contextOf(spriteModel('picture'), false, workbenchModel())
+    const result = await value(context, { target: 'workbench', componentType: OTHER })
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toContain('"target" of "Other"')
   })
 })

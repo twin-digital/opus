@@ -21,3 +21,13 @@ export const acceptsMediaType = (accept: readonly string[], mediaType: string): 
   const type = mediaType.slice(0, mediaType.indexOf('/'))
   return accept.some((item) => item === '*/*' || item === mediaType || item === `${type}/*`)
 }
+
+/**
+ * True when one item of `accept` covers each media type of `pattern`.
+ *
+ * The star pair covers each pattern. `<type>/*` covers `<type>/*` and `<type>/<subtype>`. `<type>/<subtype>` covers only itself.
+ */
+export const coversMediaType = (accept: readonly string[], pattern: string): boolean => {
+  const type = pattern.slice(0, pattern.indexOf('/'))
+  return accept.some((item) => item === '*/*' || item === pattern || item === `${type}/*`)
+}
