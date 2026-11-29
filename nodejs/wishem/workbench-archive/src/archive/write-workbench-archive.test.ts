@@ -244,3 +244,32 @@ describe('writeWorkbenchArchive agent package', () => {
     expect(manifest.dependencies).not.toHaveProperty('@modelcontextprotocol/client')
   })
 })
+
+describe('writeWorkbenchArchive workbench package', () => {
+  const WORKBENCH = '@thrashplay/wishem-workbench'
+
+  it('holds the model folder and the scripts folder of the workbench package, and no test file', async () => {
+    const { root, out, names } = await fixture([
+      {
+        name: WORKBENCH,
+        files: {
+          'model/state.json': '{}',
+          'scripts/AppBar.ts': 'TS',
+          'scripts/AppBar.script.json': 'JSON',
+          'scripts/AppBar.script.gen.ts': 'GEN',
+          'scripts/AppBar.test.ts': 'X',
+        },
+      },
+    ])
+    const result = await writeWorkbenchArchiveFrom(root, { version: '0.1.0', out }, names)
+    const top = await unpack(result.archive, 'wishem-workbench-0.1.0')
+    const workbench = join(top, 'node_modules', '@thrashplay', 'wishem-workbench')
+    expect(await readFile(join(workbench, 'model', 'state.json'), 'utf8')).toBe('{}')
+    expect((await readdir(join(workbench, 'scripts'))).sort()).toEqual([
+      'AppBar.script.gen.ts',
+      'AppBar.script.json',
+      'AppBar.ts',
+    ])
+    expect(await readFile(join(workbench, 'scripts', 'AppBar.ts'), 'utf8')).toBe('TS')
+  })
+})
