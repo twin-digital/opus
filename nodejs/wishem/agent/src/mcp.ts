@@ -1,0 +1,49 @@
+import { McpServer } from '@modelcontextprotocol/server'
+import type { CallToolResult } from '@modelcontextprotocol/server'
+import type { z } from 'zod'
+import { guide } from './tools/guide.js'
+import { guideSchema } from './tools/schemas.js'
+import type { Tool, ToolContext, ToolResult } from './tools/types.js'
+
+interface ToolDefinition<S extends z.ZodType> {
+  readonly name: string
+  readonly description: string
+  readonly schema: S
+  readonly run: Tool<z.infer<S>>
+}
+
+const defineTool = <S extends z.ZodType>(definition: ToolDefinition<S>): ToolDefinition<S> => definition
+
+const TOOLS = [
+  defineTool({
+    name: 'guide',
+    description:
+      'Reads the guide of Wishem. With no topic, gives the list of topics. With a topic, gives the text of that topic.',
+    schema: guideSchema,
+    run: guide,
+  }),
+] as const
+
+export const TOOL_NAMES: readonly string[] = TOOLS.map((tool) => tool.name)
+
+const toCallToolResult = (result: ToolResult): CallToolResult => {
+  if (result.ok) {
+    return { content: [{ type: 'text', text: JSON.stringify(result.value) }], structuredContent: { ...result.value } }
+  }
+  return {
+    content: [{ type: 'text', text: result.text }],
+    ...(result.value === undefined ? {} : { structuredContent: { ...result.value } }),
+    isError: true,
+  }
+}
+
+/** Registers each tool function on a new `McpServer`, with the context of one wish session. */
+export const createMcpServer = (context: ToolContext): McpServer => {
+  const server = new McpServer({ name: 'wishem-tools', version: '0.0.0' })
+  for (const tool of TOOLS) {
+    server.registerTool(tool.name, { description: tool.description, inputSchema: tool.schema }, async (args: never) =>
+      toCallToolResult(await (tool.run as Tool<never>)(context, args)),
+    )
+  }
+  return server
+}
