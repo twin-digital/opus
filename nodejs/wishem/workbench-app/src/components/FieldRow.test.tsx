@@ -995,4 +995,112 @@ describe('FieldRow', () => {
       expect(box()?.disabled).toBe(true)
     })
   })
+
+  describe('a component field', () => {
+    const component: FieldDefinition = { id: 'f_component', label: 'target', type: 'component' }
+    const SPRITE = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const OTHER = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+    const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+    const OTHER_TEXT = 'Caption · c_1a2b3c4d in Counter · e_99969ed3'
+    const groups = [
+      { label: 'Workbench', options: [{ id: OTHER, text: OTHER_TEXT }] },
+      { label: 'Product', options: [{ id: SPRITE, text: SPRITE_TEXT }] },
+    ] as const
+    const REASON = 'The reference is not valid: no component has the ID c_00000000. Select a different component.'
+    const selectedText = () => {
+      const element = select()
+      return element?.selectedOptions[0]?.textContent
+    }
+    const reasonLine = () => {
+      const describedby = select()?.getAttribute('aria-describedby')
+      return describedby ? container.querySelector(`[id="${describedby}"]`) : null
+    }
+
+    it('shows the mono label COMPONENT and a select named by the label, with its groups and options', () => {
+      draw({ field: component, value: SPRITE, groups, reference: { text: SPRITE_TEXT }, onChange: accept })
+      expect(container.querySelector('.font-mono')?.textContent).toBe('component')
+      const labels = Array.from(container.querySelectorAll('optgroup')).map((group) => group.label)
+      expect(labels).toEqual(['Workbench', 'Product'])
+      expect(Array.from(container.querySelectorAll('option')).map((option) => option.textContent)).toEqual([
+        OTHER_TEXT,
+        SPRITE_TEXT,
+      ])
+      expect(container.querySelector('label')?.getAttribute('for')).toBe(select()?.id)
+      expect(selectedText()).toBe(SPRITE_TEXT)
+      expect(select()?.getAttribute('aria-invalid')).toBeNull()
+      expect(select()?.getAttribute('aria-describedby')).toBeNull()
+    })
+
+    it('shows the options of a group with no label as plain options', () => {
+      draw({
+        field: component,
+        value: SPRITE,
+        groups: [{ options: groups[1].options }],
+        reference: { text: SPRITE_TEXT },
+      })
+      expect(container.querySelector('optgroup')).toBeNull()
+      expect(container.querySelectorAll('option')).toHaveLength(1)
+    })
+
+    it('shows the disabled option No value, and the text no value, for no value', () => {
+      draw({ field: component, value: undefined, groups, onChange: accept })
+      expect(selectedText()).toBe('No value')
+      expect(container.querySelector<HTMLOptionElement>('option[value=""]')?.disabled).toBe(true)
+      expect(container.textContent).toContain('no value')
+    })
+
+    it('shows a reference that is not valid as the selected disabled option, with the error state', () => {
+      draw({
+        field: component,
+        value: 'c_00000000-0000-4000-8000-000000000000',
+        groups,
+        reference: { text: 'c_00000000', problem: REASON },
+        onChange: accept,
+      })
+      expect(selectedText()).toBe('c_00000000 (not valid)')
+      expect(select()?.selectedOptions[0]?.disabled).toBe(true)
+      expect(select()?.getAttribute('aria-invalid')).toBe('true')
+      expect(select()?.className).toContain('aria-invalid:border-danger-text')
+      expect(reasonLine()?.textContent).toBe(REASON)
+      expect(reasonLine()?.getAttribute('role')).toBeNull()
+      expect(alert()).toBeNull()
+    })
+
+    it('shows the alert line of a rejected change below the reason line', async () => {
+      draw({
+        field: component,
+        value: OTHER,
+        groups,
+        reference: { text: OTHER_TEXT, problem: REASON },
+        onChange: () => Promise.resolve(rejected('The workbench does not run.')),
+      })
+      choose(SPRITE)
+      await flush()
+      expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
+      expect(reasonLine()?.textContent).toBe(REASON)
+      expect(reasonLine()?.compareDocumentPosition(alert() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('commits one value for a selection, also from the error state', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: component, value: OTHER, groups, reference: { text: OTHER_TEXT, problem: REASON }, onChange })
+      choose(SPRITE)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(SPRITE)
+    })
+
+    it('disables the select and sets aria-busy while a change waits', () => {
+      const pending = defer()
+      draw({ field: component, value: OTHER, groups, reference: { text: OTHER_TEXT }, onChange: () => pending.promise })
+      choose(SPRITE)
+      expect(select()?.disabled).toBe(true)
+      expect(select()?.getAttribute('aria-busy')).toBe('true')
+      expect(container.textContent).toContain('Saving')
+    })
+
+    it('disables the select for a row with no input port', () => {
+      draw({ field: component, value: SPRITE, groups, reference: { text: SPRITE_TEXT } })
+      expect(select()?.disabled).toBe(true)
+    })
+  })
 })
