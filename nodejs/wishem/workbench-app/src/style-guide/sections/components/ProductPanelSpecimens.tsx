@@ -10,7 +10,12 @@ import {
 } from '@thrashplay/wishem-sample-product'
 import { EntityInspector, type InspectedComponent } from '../../../components/EntityInspector.js'
 import { EntityList, type EntityListItem } from '../../../components/EntityList.js'
-import { FieldRow, type ChangeOutcome, type ReferenceOption } from '../../../components/FieldRow.js'
+import {
+  FieldRow,
+  type ChangeOutcome,
+  type ComponentOptionGroup,
+  type ReferenceOption,
+} from '../../../components/FieldRow.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
 import { Specimen } from '../../Specimen.js'
 
@@ -26,6 +31,17 @@ const cardOptions: ReferenceOption[] = [
   { id: 'e_4c5d6e7f', text: 'Card · e_4c5d6e7f' },
 ]
 const cards = ['e_2a3b4c5d', 'e_3b4c5d6e']
+const SPRITE_ID = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+const CAPTION_ID = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+const MISSING_ID = 'c_00000000-0000-4000-8000-000000000000'
+const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+const CAPTION_TEXT = 'Caption · c_1a2b3c4d in Counter, Color · e_99969ed3'
+const componentField: FieldDefinition = { id: 'f_target', label: 'target', type: 'component' }
+const componentGroups: ComponentOptionGroup[] = [
+  { label: 'Workbench', options: [{ id: CAPTION_ID, text: CAPTION_TEXT }] },
+  { label: 'Product', options: [{ id: SPRITE_ID, text: SPRITE_TEXT }] },
+]
+const validReference = { text: SPRITE_TEXT }
 const keep = (): Promise<ChangeOutcome> => Promise.resolve({ saved: true })
 
 const SWITCH_TYPE = 'ct_3c1b7a52-0d4e-4f6a-9b8c-5e2d1f0a9c77'
@@ -213,6 +229,71 @@ export const ProductPanelSpecimens = () => (
     </Specimen>
     <Specimen label='Field row, reference list, disabled'>
       <FieldRow field={{ id: 'f_cards', label: 'Cards', type: 'reference-list' }} value={cards} options={cardOptions} />
+    </Specimen>
+    <Specimen label='Field row, component'>
+      <FieldRow
+        field={componentField}
+        value={SPRITE_ID}
+        groups={componentGroups}
+        reference={validReference}
+        onChange={keep}
+        onClear={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, component, no value'>
+      <FieldRow field={componentField} value={undefined} groups={componentGroups} onChange={keep} onClear={keep} />
+    </Specimen>
+    <Specimen label='Field row, component, not valid'>
+      <FieldRow
+        field={componentField}
+        value={MISSING_ID}
+        groups={componentGroups}
+        reference={{
+          text: 'c_00000000',
+          problem: `The reference is not valid: no component has the ID ${MISSING_ID}. Select a different component.`,
+        }}
+        onChange={keep}
+        onClear={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, component, requirement not met'>
+      <FieldRow
+        field={componentField}
+        value={CAPTION_ID}
+        groups={[componentGroups[1]]}
+        reference={{
+          text: CAPTION_TEXT,
+          problem:
+            'The reference is not valid: Caption · c_1a2b3c4d has no field "image" of the type "bytes" that accepts "image/*". Select a different component.',
+        }}
+        onChange={keep}
+        onClear={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, component, saving'>
+      <FieldRow
+        field={componentField}
+        value={CAPTION_ID}
+        groups={componentGroups}
+        reference={{ text: CAPTION_TEXT }}
+        onChange={keep}
+        onClear={keep}
+        initial={{ state: 'saving', draft: SPRITE_ID }}
+      />
+    </Specimen>
+    <Specimen label='Field row, component, not saved'>
+      <FieldRow
+        field={componentField}
+        value={CAPTION_ID}
+        groups={componentGroups}
+        reference={{ text: CAPTION_TEXT }}
+        onChange={keep}
+        onClear={keep}
+        initial={{ state: 'not-saved', reason: 'The workbench does not run. Start it, and try again.' }}
+      />
+    </Specimen>
+    <Specimen label='Field row, component, no input port'>
+      <FieldRow field={componentField} value={SPRITE_ID} groups={componentGroups} reference={validReference} />
     </Specimen>
     <Specimen label='Inspector, nothing selected'>
       <EntityInspector options={options} />
