@@ -246,3 +246,12 @@ When the product scripts cannot be used, the command SHALL print the reason, SHA
 
 - **WHEN** a script of `--product-scripts` does not end when it loads
 - **THEN** at most 7 seconds later the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, starts no server, stops with exit code 1, and no child process stays
+
+### Requirement: wishem start loads a changed script again
+
+With `--product-scripts`, each product construct of `wishem start` SHALL load a changed script while it runs, as the construct manager of the workbench does. The command process SHALL NOT load the scripts.
+
+#### Scenario: A change while play runs
+
+- **WHEN** `wishem start ./model --product ./product --product-scripts ./product/scripts` runs `play`, and a person changes the handler of `Count` to add `10`
+- **THEN** the terminal shows `wishem: construct play: the scripts are loaded again (version 2): Count`, the ID in the line `wishem: construct play: pid <pid>` of a script that prints its process ID when it loads is not the ID of the command process, and the count grows by `10` at each tick from the count that it had
