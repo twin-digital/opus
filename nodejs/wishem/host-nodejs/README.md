@@ -127,6 +127,23 @@ A value whose bytes are not in the hidden store gets the line `wishem: the hidde
 
 The option `onAssetWrite(write)` is for tests. The storage subsystem calls it at the end of each run of the write job, also when the job wrote nothing. `write` has `written` and `removed` (the asset file paths) and `held` (`true` when a failed write of a definition file stopped the job).
 
+### The watch of the asset files
+
+The storage subsystem watches `assets/` by name, with no recursion. When `assets/` appears after the start, the watch of the model folder attaches it. An event for `assets`, `.wishem`, `asset-files.json`, or a temporary file of the map starts no read of `state.json`. A name that starts with `.` in `assets/` starts no scan.
+
+After 50 milliseconds with no event, a scan reads the asset files of the events. For each file of a value of the store:
+
+- The hash equals the hash that the storage subsystem last read or wrote: no input.
+- The file does not exist: the storage subsystem writes it again from the hidden store, and sends no input.
+- The bytes are new: the storage subsystem writes them to the hidden store, sends `add` to the byte index when it has no entry, and then sends `set-field` for each value that holds the old hash. The source is the input subsystem of the storage subsystem.
+- The store refuses a save: the storage subsystem prints each problem with the path of the file, and `wishem: <store>: the last correct model stays`. It keeps the file, and sends no input again until the file changes.
+
+A file that no value holds, and that is not the asset file of a value, gets one warning for its name: `no asset has this file, so it is ignored`. The first scan after the start reads each file of `assets/`, so it sends the bytes of a file that changed while no construct ran.
+
+When a read of `state.json` gives a hash that the byte index does not have, the storage subsystem looks for its bytes in the hidden store and then in the files of `assets/`. It writes the bytes to the hidden store when necessary, and sends `add` before `replace-model`.
+
+The option `onAssetScan(scan)` is for tests. The storage subsystem calls it at the end of each scan. `scan` has `read` (the asset file paths) and `submitted` (the inputs).
+
 ## Problems
 
 The `wishem` command of [`@thrashplay/wishem-command`](../command/README.md) prints the lines below.

@@ -3,12 +3,13 @@ import type { FSWatcher } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
-import { isEqual, storeInputs, validateModel } from '@thrashplay/wishem-core'
+import { byteIndexInputs, isEqual, storeInputs, validateModel } from '@thrashplay/wishem-core'
 import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/wishem-core'
-import type { Hub, Port } from '@thrashplay/wishem-hub'
+import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
 import { ASSETS_FOLDER, assetValues, createFileTable } from './asset-files.js'
-import type { AssetPlan, ModelBytes } from './asset-files.js'
+import type { AssetPlan, AssetValue, ModelBytes } from './asset-files.js'
 import { createByteStore } from './byte-store.js'
+import { contentHash, describeBytes } from './describe-bytes.js'
 import { describeCounts, formatProblem } from './format.js'
 import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
 
@@ -21,6 +22,8 @@ const ASSET_MAP_FILE = 'asset-files.json'
 const DEFINITIONS_FOLDER = 'definitions'
 const SETTLE_MS = 50
 const OCTET_STREAM = 'application/octet-stream'
+const HIDDEN_FOLDER = '.wishem'
+const ASSET_MAP_TEMPORARY = `.${ASSET_MAP_FILE}.`
 
 export interface ModelFolderStorageOptions {
   folder: string
@@ -41,6 +44,15 @@ export interface ModelFolderStorageOptions {
   firstBytes?: ModelBytes
   /** For tests: called when each run of the write job ends. */
   onAssetWrite?: (write: AssetWrite) => void
+  /** For tests: called when each scan of the asset files ends. */
+  onAssetScan?: (scan: AssetScan) => void
+}
+
+export interface AssetScan {
+  /** The asset files that the scan read, for example `assets/iron-ring.png`. */
+  read: string[]
+  /** The inputs that the scan sent. */
+  submitted: Input[]
 }
 
 export interface AssetWrite {
@@ -150,6 +162,23 @@ const writeAtomic = async (target: string, text: string | Uint8Array) => {
   }
 }
 
+/** The hashes of each `bytes` value of the entities and the assets of a model. */
+const bytesHashes = (model: Model): string[] => {
+  const hashes: string[] = []
+  for (const owner of [...model.entities, ...model.assets]) {
+    for (const component of owner.components) {
+      const type = model.definitions.find((definition) => definition.id === component.type)
+      for (const field of type?.fields ?? []) {
+        const value = component.fields[field.id]
+        if (field.type === 'bytes' && typeof value === 'string') {
+          hashes.push(value)
+        }
+      }
+    }
+  }
+  return hashes
+}
+
 const describeError = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /** Attaches an input subsystem and an output subsystem (default `files` and `files-writer`) to the hub. */
@@ -204,6 +233,11 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   let mapText: string | undefined | null = null
   // The asset files that got the line for a hash with no bytes.
   const noBytes = new Set<string>()
+  // The hash of each asset file whose save the store refused.
+  const refused = new Map<string, string>()
+  // The names in `assets/` that got the warning for a file that no asset has.
+  const warned = new Set<string>()
+  const bytesInputs = byteIndex === undefined ? undefined : byteIndexInputs(byteIndex)
 
   /** The folder as the storage subsystem last read or wrote it. */
   let synced = options.first
@@ -213,6 +247,11 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   let definitionFiles: Map<string, string> | undefined
   let folderWatcher: FSWatcher | undefined
   let definitionsWatcher: FSWatcher | undefined
+  let assetsWatcher: FSWatcher | undefined
+  let scanTimer: NodeJS.Timeout | undefined
+  // The names that the next scan reads, and whether it reads each file of `assets/`.
+  const pendingNames = new Set<string>()
+  let pendingAll = false
   let timer: NodeJS.Timeout | undefined
   let queue: Promise<void> = Promise.resolve()
   // The reads that run while a write job waits between two of its steps.
@@ -233,6 +272,41 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   }
 
   const displayName = (file: string) => (absoluteSources ? path.resolve(folder, file) : file)
+
+  /** Sends the `add` input for each hash of the model that the byte index lacks and that a file holds (D10). */
+  const addEntries = async (model: Model) => {
+    if (hidden === undefined || byteIndex === undefined || bytesInputs === undefined) {
+      return
+    }
+    const index = hub.read()[byteIndex] as ByteIndexPart
+    const missing = new Set(bytesHashes(model).filter((hash) => !Object.hasOwn(index, hash)))
+    if (missing.size === 0) {
+      return
+    }
+    let names: string[] | undefined
+    for (const hash of missing) {
+      let data = await hidden.read(hash)
+      let extension: string | undefined
+      if (data === undefined) {
+        names ??= (await readdir(assetsFolder).catch(() => [] as string[])).filter((name) => !name.startsWith('.'))
+        for (const name of names) {
+          const candidate = await readFile(path.join(assetsFolder, name)).then(
+            (content) => new Uint8Array(content),
+            () => undefined,
+          )
+          if (candidate !== undefined && contentHash(candidate) === hash) {
+            data = candidate
+            extension = path.extname(name)
+            await hidden.write(candidate)
+            break
+          }
+        }
+      }
+      if (data !== undefined) {
+        await files.submit(bytesInputs.add({ hash, ...describeBytes(data, { extension }) }))
+      }
+    }
+  }
 
   /** Reads the folder. `quiet` skips the warnings when the model did not change. */
   const read = async (quiet: boolean) => {
@@ -274,6 +348,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       }
       let changed = false
       if (!isEqual(next, store)) {
+        await addEntries(next)
         const outcome = await files.submit(inputs.replaceModel(next))
         if (!outcome.ok) {
           if (outcome.reason !== 'not-running') {
@@ -562,6 +637,112 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   })
 
+  /** Sends the bytes of a saved asset file to each value that holds its old hash (D8). */
+  const submitSave = async (
+    file: string,
+    data: Uint8Array,
+    hash: string,
+    holders: AssetValue[],
+    scanned: AssetScan,
+  ) => {
+    if (hidden === undefined || table === undefined || byteIndex === undefined || bytesInputs === undefined) {
+      return
+    }
+    await hidden.write(data)
+    const send = async (input: Input) => {
+      scanned.submitted.push(input)
+      const outcome = await files.submit(input)
+      if (!outcome.ok && outcome.reason !== 'not-running') {
+        outcome.problems.forEach((problem) => {
+          log(
+            formatProblem({
+              severity: 'error',
+              message: problem.message,
+              path: [...(problem.path ?? [])],
+              source: displayName(file),
+            }),
+          )
+        })
+        log(`wishem: ${storeId}: the last correct model stays`)
+      }
+      return outcome.ok
+    }
+    const index = hub.read()[byteIndex] as ByteIndexPart
+    if (!Object.hasOwn(index, hash)) {
+      const entry = describeBytes(data, { extension: path.extname(file) })
+      if (!(await send(bytesInputs.add({ hash, ...entry })))) {
+        refused.set(file, hash)
+        return
+      }
+    }
+    for (const { component, field } of holders) {
+      if (!(await send(inputs.setField({ component, field, value: hash })))) {
+        refused.set(file, hash)
+        return
+      }
+    }
+    refused.delete(file)
+    table.files.set(file, hash)
+  }
+
+  /** Reads the asset files of the pending names, and sends the inputs of the files that changed (D8). */
+  const scan = async () => {
+    const all = pendingAll
+    const selected = [...pendingNames]
+    pendingAll = false
+    pendingNames.clear()
+    if (closed || table === undefined) {
+      return
+    }
+    const scanned: AssetScan = { read: [], submitted: [] }
+    try {
+      const listed = all ? await readdir(assetsFolder).catch(() => [] as string[]) : selected
+      const names = new Set(listed.filter((name) => !name.startsWith('.')))
+      if (all) {
+        for (const known of table.files.keys()) {
+          names.add(path.posix.basename(known))
+        }
+      }
+      const values = assetValues(current())
+      let missing = false
+      for (const name of names) {
+        const file = `${ASSETS_FOLDER}/${name}`
+        const data = await readFile(path.join(assetsFolder, name)).then(
+          (content) => new Uint8Array(content),
+          () => undefined,
+        )
+        const known = table.files.get(file)
+        if (data === undefined) {
+          missing ||= known !== undefined && values.some((value) => value.hash === known)
+          continue
+        }
+        scanned.read.push(file)
+        const hash = contentHash(data)
+        if (hash === known) {
+          refused.delete(file)
+        } else if (known === undefined) {
+          if (!warned.has(name) && !values.some((value) => value.hash === hash)) {
+            warned.add(name)
+            logProblems([
+              { severity: 'warning', message: 'no asset has this file, so it is ignored', path: [], source: file },
+            ])
+          }
+        } else {
+          const holders = values.filter((value) => value.hash === known)
+          if (holders.length > 0 && refused.get(file) !== hash) {
+            await submitSave(file, data, hash, holders, scanned)
+          }
+        }
+      }
+      if (missing) {
+        requestWrite()
+      }
+    } catch (error) {
+      log(`wishem: cannot read the asset files: ${describeError(error)}`)
+    }
+    options.onAssetScan?.(scanned)
+  }
+
   const scheduleRead = (quiet: boolean) => {
     clearTimeout(timer)
     timer = setTimeout(() => {
@@ -582,10 +763,10 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     options.onWatchError?.(error)
   }
 
-  const observe = (target: string, onName?: (name: string | null) => void) => {
+  /** `onName` gives `false` for an event that starts no read of `state.json`. */
+  const observe = (target: string, onName?: (name: string | null) => boolean | undefined) => {
     const created = watch(target, { recursive: false }, (_event, name) => {
-      if (!closed) {
-        onName?.(name)
+      if (!closed && onName?.(name) !== false) {
         scheduleRead(false)
       }
     })
@@ -610,15 +791,75 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
+  const scheduleScan = (name: string | null) => {
+    if (name === null) {
+      pendingAll = true
+    } else {
+      pendingNames.add(name)
+    }
+    clearTimeout(scanTimer)
+    scanTimer = setTimeout(() => {
+      enqueue(async () => {
+        await windowReads
+        await scan()
+      })
+    }, SETTLE_MS)
+  }
+
+  const watchAssets = () => {
+    assetsWatcher?.close()
+    assetsWatcher = undefined
+    if (byteIndex !== undefined && existsSync(assetsFolder)) {
+      assetsWatcher = observe(assetsFolder, (name) => {
+        if (name?.startsWith('.') !== true) {
+          scheduleScan(name)
+        }
+        return false
+      })
+    }
+  }
+
+  /** Attaches the watcher of `assets/` again. A failure goes to `onWatchError`. */
+  const rewatchAssets = () => {
+    try {
+      watchAssets()
+    } catch (error) {
+      reportWatchError(error instanceof Error ? error : new Error(String(error)))
+    }
+  }
+
   return {
     watch: () => {
       // Watches by name, so a replaced `state.json` stays watched.
       folderWatcher = observe(folder, (name) => {
+        if (byteIndex !== undefined) {
+          if (name === ASSETS_FOLDER) {
+            rewatchAssets()
+            scheduleScan(null)
+            return false
+          }
+          if (
+            name !== null &&
+            (name === HIDDEN_FOLDER || name === ASSET_MAP_FILE || name.startsWith(ASSET_MAP_TEMPORARY))
+          ) {
+            return false
+          }
+        }
         if (name === DEFINITIONS_FOLDER || name == null) {
           rewatchDefinitions()
+          if (byteIndex !== undefined) {
+            rewatchAssets()
+            scheduleScan(null)
+          }
         }
+        return true
       })
       watchDefinitions()
+      if (byteIndex !== undefined) {
+        watchAssets()
+        pendingAll = true
+        enqueue(scan)
+      }
       // Picks up a change made between the first read and the start of the watch.
       scheduleRead(true)
     },
@@ -626,8 +867,10 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       closing ??= (async () => {
         closed = true
         clearTimeout(timer)
+        clearTimeout(scanTimer)
         folderWatcher?.close()
         definitionsWatcher?.close()
+        assetsWatcher?.close()
         let seen: [Promise<void>, Promise<void>]
         do {
           seen = [queue, windowReads]
