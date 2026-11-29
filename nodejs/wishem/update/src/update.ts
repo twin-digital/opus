@@ -29,14 +29,7 @@ import { sendEvent } from './send.js'
 import { createWritesStore, writeInput as makeWriteInput } from './write-store.js'
 import type { MissedEvents, ScriptFault, StoreWrite, UpdatePart } from './part.js'
 
-export {
-  UPDATE_ID,
-  UPDATE_RELOAD,
-  UPDATE_RELOAD_FAILED,
-  UPDATE_RESUME,
-  UPDATE_SEND,
-  UPDATE_START,
-} from './names.js'
+export { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_SEND, UPDATE_START } from './names.js'
 export { createWritesStore } from './write-store.js'
 
 export interface UpdateOptions {

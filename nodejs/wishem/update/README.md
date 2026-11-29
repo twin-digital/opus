@@ -117,7 +117,16 @@ The update subsystem refuses `update/send` with the reason `invalid` and no reco
 - `reload(set)` adds the set to the library and sends `update/reload` with the new version and its digest. It gives `{ ok: true, version, changed }`, or the rejection of the hub. When no script of the set differs from the last version, it adds no version and sends `update/reload` with the last version, which clears `reloadError`.
 - `reloadFailed(message)` sends `update/reload-failed`.
 - After each rewind, the port sends the current code again. When the last load succeeded and `version` is not the last version, or `reloadError` is not `null`, it sends `update/reload` with the last version. When the last load failed, it sends `update/reload` with the last version when `version` differs, and then `update/reload-failed` with the message when `reloadError` does not hold it. These inputs come before each input of the clock after the rewind.
+- `reloaded(version, digest, changed)` sends `update/reload` with that version and digest, for a version that a host added to its own library. It comes after `update/start`. It gives `{ ok: true, version, changed }`, or the rejection of the hub. The port keeps the version and the digest as the last load. A port with no `library` uses the last load for the rules of the rewind above. `reload(set)` of a port with a library calls `reloaded` with the version of the library.
 - `close()` detaches the port.
+
+## The two subsystems one by one
+
+`createUpdateSubsystem(options)` gives the update subsystem alone. `createWritesStore(store)` gives the wrapped store alone. It applies each input type of the update subsystem, then the `writes` of the part `update`, and it needs no script. `createUpdate(options)` gives `[createUpdateSubsystem(options), createWritesStore(options.store)]`. A process that runs the update subsystem in a different place than the store uses the two functions one by one.
+
+## The script of a write
+
+`scriptWrites(part)` gives one item for each item of `writes` of the part `update`, in order: `{ script, component, field, value }`. `value` is `undefined` for a `clear-field` write. It gives an empty list when the part has no write.
 
 ## The refusal of an input
 
