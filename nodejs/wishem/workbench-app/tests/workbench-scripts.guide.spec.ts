@@ -8,7 +8,7 @@ import { scriptsFolder } from '@thrashplay/wishem-workbench'
 import { writeOnce } from './write-script.js'
 
 // Steps 3, 4, 5, 6, 7, and 9 of "The test guide", in one test, on the server `--scripts` (port 4189).
-// 22 waits of 3 seconds (3 times the expected time of at most 1 second) are 66 seconds. The timeout is 100 seconds.
+// 25 waits of 3 seconds (3 times the expected time of at most 1 second) are 75 seconds. The timeout is 100 seconds.
 const LINK = 'ws://127.0.0.1:4189/link'
 const WAIT_MS = 3000
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'

@@ -65,6 +65,23 @@ describe('createStageInput', () => {
     await expect(outcome).resolves.toEqual({ ok: false, reason: 'invalid', problems })
   })
 
+  it('gives "The product gave no answer." at the limit of 5 seconds and not before', async () => {
+    vi.useFakeTimers()
+    try {
+      const { stage } = setup({ ok: true, seq: 7 })
+      let settled: SubmitResult | undefined
+      void stage.submit(SEND).then((result) => {
+        settled = result
+      })
+      await vi.advanceTimersByTimeAsync(4999)
+      expect(settled).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(settled).toEqual({ ok: false, reason: 'invalid', problems: [{ message: 'The product gave no answer.' }] })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('gives the rejection of the workbench when the manager refuses the input', async () => {
     const rejection: SubmitResult = { ok: false, reason: 'invalid', problems: [{ message: 'play does not run.' }] }
     const { stage } = setup(rejection)
