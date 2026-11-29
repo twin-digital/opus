@@ -1,5 +1,12 @@
 import { TIME_ID } from '@thrashplay/wishem-clock'
-import { isEqual, type ByteIndexPart, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
+import {
+  isEqual,
+  type ByteIndexPart,
+  type FieldValue,
+  type Id,
+  type Model,
+  type PropMap,
+} from '@thrashplay/wishem-core'
 import { InputRefusedError, type ApplyContext, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
   createLookups,
@@ -151,6 +158,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           componentType: event.componentType,
         }),
         random: createRandom(input.seq, event.component),
+        ref: () => undefined,
       })
       try {
         const result = handler(lookups.component(event.component)?.props ?? Object.freeze({}), scriptContext)
@@ -163,7 +171,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         const component = model.entities
           .flatMap((entity) => entity.components)
           .find((candidate) => candidate.id === event.component)
-        for (const [name, value] of Object.entries(result)) {
+        for (const [name, value] of Object.entries(result as Record<string, FieldValue | undefined>)) {
           const field = script.props[name] as Id | undefined
           if (field === undefined) {
             throw new TypeError(`The prop "${name}" is not in the prop map.`)

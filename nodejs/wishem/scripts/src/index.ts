@@ -4,19 +4,22 @@ export type {
   CustomEvent,
   EntityInfo,
   Handler,
+  HandlerResult,
   LoadedScript,
   Lookups,
   PropValue,
+  RefProps,
   Script,
   ScriptContext,
   ScriptEvent,
+  ScriptRefs,
   ScriptEventType,
   ScriptSelf,
   ScriptSet,
   ScriptSidecar,
   ScriptSource,
 } from './types.js'
-export { parseScriptSidecar } from './sidecar.js'
+export { SCRIPT_RESERVED_PROP_NAMES, parseScriptSidecar } from './sidecar.js'
 export { checkScripts } from './check.js'
 export { changedScripts } from './script-set.js'
 export { errorText } from './error-text.js'

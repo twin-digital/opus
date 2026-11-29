@@ -42,6 +42,12 @@ describe('parseScriptSidecar', () => {
     )
   })
 
+  it('fails with the reserved name', () => {
+    const error = failure({ componentType: TYPE, props: { through: FIELD } })
+    expect(error).toBeInstanceOf(ScriptError)
+    expect((error as Error).message).toBe('Color.script.json: the prop map has the reserved name "through"')
+  })
+
   it.each([
     ['a name that is not correct', { 'max-health': FIELD }],
     ['a name that starts with a digit', { '2nd': FIELD }],

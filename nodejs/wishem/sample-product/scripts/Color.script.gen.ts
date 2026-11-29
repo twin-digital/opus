@@ -9,5 +9,8 @@ export interface Props {
   readonly color: string | undefined
 }
 
+/** The props of the target of each component field, by the names of its requirement. */
+export type Refs = Record<string, never>
+
 /** The handlers of a script of the component type "Color" (ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512). */
-export type Handlers<Custom extends string = never> = Script<Props, Custom>
+export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>

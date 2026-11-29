@@ -66,6 +66,7 @@ it('runs the example of the README', () => {
       event: { type: 'time/advance', ms: 50, ticks: 1, now: 50 },
       self: { component: component?.id ?? '', entity: component?.entity ?? '', componentType: COUNTER },
       random: createRandom(1, 'c_11111111-1111-4111-8111-111111111111'),
+      ref: () => undefined,
     })
 
   const result = run() as { count: number }
@@ -95,6 +96,7 @@ it('runs the example of the custom names of the README', () => {
       event: { type: 'reset-title' },
       self: { component: 'c_1', entity: 'e_1', componentType: COUNTER },
       random: createRandom(1, 'c_1'),
+      ref: () => undefined,
     },
   )
   expect(result).toEqual({ title: 'Wishem' })

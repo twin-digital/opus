@@ -7,6 +7,9 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isPropMap = (value: unknown): value is PropMap =>
   isObject(value) && Object.entries(value).every(([name, field]) => isPropName(name) && typeof field === 'string')
 
+/** The names that a script prop map cannot hold. */
+export const SCRIPT_RESERVED_PROP_NAMES = ['through'] as const
+
 /** `file` is the name of the sidecar file, for the error text. */
 export const parseScriptSidecar = (file: string, value: unknown): ScriptSidecar => {
   if (!isObject(value) || typeof value.componentType !== 'string') {
@@ -17,6 +20,12 @@ export const parseScriptSidecar = (file: string, value: unknown): ScriptSidecar 
   }
   if (!isPropMap(value.props)) {
     throw new ScriptError(`${file}: the entry "props" is not a map from names to field IDs`)
+  }
+  const reserved = Object.keys(value.props).find((name) =>
+    (SCRIPT_RESERVED_PROP_NAMES as readonly string[]).includes(name),
+  )
+  if (reserved !== undefined) {
+    throw new ScriptError(`${file}: the prop map has the reserved name "${reserved}"`)
   }
   return { componentType: value.componentType, props: { ...value.props } }
 }
