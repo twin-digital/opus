@@ -448,15 +448,16 @@ If the request fails, add a note to **Process notes** and continue. A notice tha
 
 The state of the work is not kept in a summary. A summary is not current after the next step. Each kind of state has one place, and a script reads the places.
 
-| State                                                                                                            | Its place                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| The tasks, their status, their milestones, and what blocks each one                                              | The project and the relations of the issues                                                        |
-| A question or a review that waits for the owner                                                                  | An issue of the type `Question` or `Review`, with the owner as assignee                            |
-| A decision of the owner about the process                                                                        | This file                                                                                          |
-| A decision of the owner about the product                                                                        | `rules.md`, or the specification that it changes                                                   |
-| The state of a change in work: the task, the base commits, the rulings of the lead agent, the findings that wait | The ledger of the change                                                                           |
-| An order between two changes that the relations of the issues do not show                                        | A "blocked by" relation between the two issues, which the lead agent removes when the order is met |
-| A fact about the process, for the next retrospective                                                             | [Process notes](https://github.com/twin-digital/opus/issues/521)                                   |
+| State                                                                                                                                                                                                                             | Its place                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| The tasks, their status, their milestones, and what blocks each one                                                                                                                                                               | The project and the relations of the issues                                                        |
+| A question or a review that waits for the owner                                                                                                                                                                                   | An issue of the type `Question` or `Review`, with the owner as assignee                            |
+| A decision of the owner about the process                                                                                                                                                                                         | This file                                                                                          |
+| A decision of the owner about the product                                                                                                                                                                                         | `rules.md`, or the specification that it changes                                                   |
+| The state of a change in work: the task, the base commits, the rulings of the lead agent, the findings that wait                                                                                                                  | The ledger of the change                                                                           |
+| An order between two changes that the relations of the issues do not show                                                                                                                                                         | A "blocked by" relation between the two issues, which the lead agent removes when the order is met |
+| A fact about the process, for the next retrospective                                                                                                                                                                              | [Process notes](https://github.com/twin-digital/opus/issues/521)                                   |
+| The work of the lead agent that is not in a ledger: each running subagent (its id, its change, and the step on its return), the queue for a free slot, the steps after a merge, and the owner rules that are not yet in this file | The lead sheet, `~/.local/state/wishem/lead.md`                                                    |
 
 Rules that keep these places complete:
 
@@ -473,3 +474,9 @@ To start or to continue a session:
 5. Continue with each task that is not blocked, to the limit of subagents.
 
 After a summary of the context, do steps 1 to 4 again. A summary keeps the state of the work, but it can lose the steps that this file gives for each event: the commit of `ledger.md` after each task, a note in **Process notes**, and the status on the board. Reason: on 2026-11-29, after a summary at about 12:15 UTC, the lead agent did no commit of a ledger for nine tasks, wrote no note for four events, and did not set the status of two issues, until the owner asked (#521).
+
+A summary must not be the only record of the work of the lead agent. Then a summary with a general hint, such as "continue as lead agent", is sufficient:
+
+- Write the lead sheet again at each dispatch, at each return of a subagent, at each merge, and at each new rule of the owner. Keep it short: it holds only what a ledger, the board, and this file do not hold. `state.mjs` prints it.
+- On the computer of the lead agent, a `SessionStart` hook of Claude Code (the matcher `compact|resume`, in `~/.claude/settings.json`) runs `~/.local/state/wishem/resume-hook.mjs`. In a session in `/workspace/opus`, it adds steps 1 to 4, the lead sheet, and the event checklist of the memory to the context after each summary.
+- After a summary, trust the lead sheet over the summary where they differ. Do not start a subagent that the lead sheet shows as running. Wait for its notification.
