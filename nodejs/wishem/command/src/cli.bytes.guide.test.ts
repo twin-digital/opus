@@ -18,7 +18,6 @@ import {
   makeFolders,
   save,
   started,
-  until,
   welcome,
   writeProduct,
   type Folders,
@@ -73,11 +72,11 @@ describe('the test guide: the command with the bytes of an asset file', () => {
     // Step 4: a save of RING2 adds its entry, and the value of the asset has the new hash.
     let mark = run.output().length
     save(assetFile, bytesOf(RING2))
-    await line(run, /wishem: test: asset scan of product: read [1-9]\d*, sent 2\n/, mark)
+    const scanEnd = await line(run, /wishem: test: asset scan of product: read [1-9]\d*, sent 2\n/, mark)
     expect(await productBytes(address)).toEqual({ [H1]: ENTRY_1, [H2]: ENTRY_2 })
     const hasHash = (hash: string) => readFileSync(stateFile, 'utf8').includes(hash)
-    // The write job of the save ends with a test line, and each line checks the file again.
-    await until(run, () => hasHash(H2), 'no new hash in state.json')
+    // The write job after the scan ends with a test line, and the file has the hash after that line.
+    await line(run, /wishem: test: asset write of product: wrote \d+, removed \d+\n/, scanEnd)
     expect(hasHash(H2)).toBe(true)
     expect(readdirSync(path.join(product, '.wishem', 'blobs')).sort()).toEqual([H1, H2].sort())
     const saved = await welcome(address)

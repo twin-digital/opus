@@ -17,7 +17,6 @@ import {
   save,
   started,
   stopped,
-  until,
   welcome,
   writeBlob,
   writeMap,
@@ -82,10 +81,11 @@ describe('the test guide: the command starts again with the bytes of an asset fi
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${address}`,
     ])
-    await line(run, /wishem: test: asset scan of product: read [1-9]\d*, sent 2\n/)
+    const scanEnd = await line(run, /wishem: test: asset scan of product: read [1-9]\d*, sent 2\n/)
     const hasHash = (hash: string) => readFileSync(stateFile, 'utf8').includes(hash)
-    // The write job after the scan ends with a test line, and each line checks the file again.
-    await until(run, () => hasHash(H1), 'no new hash in state.json')
+    // The write job after the scan ends with a test line, and the file has the hash after that line.
+    await line(run, /wishem: test: asset write of product: wrote \d+, removed \d+\n/, scanEnd)
+    expect(hasHash(H1)).toBe(true)
     expect(hasHash(H2)).toBe(false)
     expect((await welcome(address)).state['product-bytes']).toEqual({ [H1]: ENTRY_1, [H2]: ENTRY_2 })
     expect(await stopped(run)).toBe(0)
