@@ -75,7 +75,7 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
    wishem: archive at /.../out/sample-product.tar.gz
    ```
 
-   `ls "$WORK/out/sample-product"` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `model`, `page`, `product.json`, and `run.mjs`.
+   `ls "$WORK/out/sample-product"` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `construct.mjs`, `model`, `page`, `product.json`, and `run.mjs`.
 
 2. Build again with the same `--out`. Result: the three lines about the inputs, then this line, and exit code 1. The files of step 1 do not change:
 
@@ -344,7 +344,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
    wishem: archive at /.../games/my-game/build/my-game.tar.gz
    ```
 
-   `ls build/my-game` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `model`, `page`, `product.json`, and `run.mjs`.
+   `ls build/my-game` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `construct.mjs`, `model`, `page`, `product.json`, and `run.mjs`.
 
 3. Run the command again. Result: the three lines about the inputs, `wishem: /.../build/my-game.tar.gz exists`, and exit code 1.
 
@@ -400,7 +400,7 @@ This section uses the prerelease `wishem-sample-product-v0.1.0`, as an end user 
    tar -xzf sample-product.tar.gz
    ```
 
-   Result: the archive has 137319 bytes. `ls sample-product` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `godot`, `model`, `page`, `product.json`, and `run.mjs`. `product.json` is `{"name":"sample-product","stepMs":500,"page":true,"godot":true}`.
+   Result: the archive has 137319 bytes. `ls sample-product` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `construct.mjs`, `godot`, `model`, `page`, `product.json`, and `run.mjs`. `product.json` is `{"name":"sample-product","stepMs":500,"page":true,"godot":true}`.
 
 2. Run it, in terminal 1:
 

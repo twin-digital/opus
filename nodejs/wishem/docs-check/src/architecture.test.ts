@@ -123,7 +123,14 @@ describe('the container diagram', () => {
   })
 
   it('shows the end user and the units of a product build', () => {
-    for (const name of ['End user', 'Product build', 'Product page', 'Product process', 'Godot app of a build']) {
+    for (const name of [
+      'End user',
+      'Product build',
+      'Product page',
+      'Construct process',
+      'Product process',
+      'Godot app of a build',
+    ]) {
       expect(svg).toContain(name)
     }
   })
@@ -141,6 +148,7 @@ describe('the container diagram', () => {
       'Package: construct-manager',
       'Package: pixi-page',
       'Package: pixi-page',
+      'Package: product-build',
       'Package: product-build',
       'Package: product-build',
       'Package: product-build',

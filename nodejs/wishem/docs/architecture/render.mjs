@@ -917,7 +917,7 @@ const cBuild = el(
   cGodotExport.y + CARD_H + 110,
   'Product build',
   '[Container: files]',
-  'Holds run.mjs, the page, and the model.',
+  'Holds run.mjs, construct.mjs, the page, and the model.',
   { h: STORE_H, pkg: 'Package: product-build' },
 )
 const cProductPage = el(
@@ -929,13 +929,22 @@ const cProductPage = el(
   'Draws the product and sends the inputs.',
   { pkg: 'Package: product-build' },
 )
-const cProductProcess = el(
+const cConstructProcess = el(
   'container',
   COLUMN,
   cProductPage.y + CARD_H + 150,
+  'Construct process',
+  '[Container: Node.js]',
+  'Runs the product and its scripts, serves its page.',
+  { pkg: 'Package: product-build' },
+)
+const cProductProcess = el(
+  'container',
+  COLUMN,
+  cConstructProcess.y + CARD_H + 150,
   'Product process',
   '[Container: Node.js]',
-  'Runs the product and serves its page.',
+  'Starts the construct process and Godot.',
   { pkg: 'Package: product-build' },
 )
 const cBuildGodot = el(
@@ -999,6 +1008,7 @@ const COMMAND_X = 550
 const LANE_SAMPLE_X = 330
 const LANE_TCP_X = 370
 const BUILD_LANE_X = 345
+const GODOT_LINK_LANE_X = 530
 const COMMAND_BUILD_X = 770
 const COMMAND_EXPORT_X = 714
 const ARCHIVE_LANE_X = 830
@@ -1008,7 +1018,7 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has nineteen containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which reads the product build and serves the product page and the link, and starts the Godot app of a build. The product page and the Godot app of a build connect to the hub over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, and the designer installs the workbench archive with npm.',
+    'Wishem has twenty containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, and the designer installs the workbench archive with npm.',
   width: WIDTH_PX,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1030,6 +1040,7 @@ const containers = {
     cGodotExport,
     cBuild,
     cProductPage,
+    cConstructProcess,
     cProductProcess,
     cBuildGodot,
     cWriter,
@@ -1146,18 +1157,29 @@ const containers = {
     rel(
       'quiet',
       [
-        right(cProductProcess, cProductProcess.y + 20),
-        [BUILD_LANE_X, cProductProcess.y + 20],
+        right(cConstructProcess, cConstructProcess.y + 20),
+        [BUILD_LANE_X, cConstructProcess.y + 20],
         [BUILD_LANE_X, cBuild.y + 90],
         right(cBuild, cBuild.y + 90),
       ],
       'Reads\n[file system]',
       [BUILD_LANE_X, cBuild.y + STORE_H + UNIT_GAP / 2],
     ),
-    stacked('quiet', cProductPage, cProductProcess, 100, 'Gets page code [HTTP]'),
-    stacked('flow', cProductPage, cProductProcess, 250, 'Connects to the hub [WebSocket link]'),
+    stacked('quiet', cProductPage, cConstructProcess, 100, 'Gets page code [HTTP]'),
+    stacked('flow', cProductPage, cConstructProcess, 250, 'Connects to the hub [WebSocket link]'),
+    stacked('quiet', cProductProcess, cConstructProcess, 100, 'Starts [child process]'),
     stacked('quiet', cProductProcess, cBuildGodot, 100, 'Starts [child process]'),
-    stacked('flow', cBuildGodot, cProductProcess, 255, 'Connects to the hub [WebSocket link]'),
+    rel(
+      'flow',
+      [
+        right(cBuildGodot, cBuildGodot.y + 20),
+        [GODOT_LINK_LANE_X, cBuildGodot.y + 20],
+        [GODOT_LINK_LANE_X, cConstructProcess.y + 70],
+        right(cConstructProcess, cConstructProcess.y + 70),
+      ],
+      'Connects to the hub\n[WebSocket link]',
+      [GODOT_LINK_LANE_X, cBuildGodot.y - UNIT_GAP / 2],
+    ),
     // The archive writer and the workbench archive
     stacked('quiet', cWriter, cArchive, 100, 'Writes [file system]'),
     rel(
