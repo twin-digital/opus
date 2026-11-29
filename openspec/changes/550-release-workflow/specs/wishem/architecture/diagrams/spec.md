@@ -123,7 +123,7 @@ The architecture document SHALL hold a package dependency view (not C4) of Wishe
 #### Scenario: Each runtime dependency has an arrow
 
 - **WHEN** a person compares the arrows of the view with the `package.json` files of `nodejs/wishem/`
-- **THEN** each Wishem package in the `dependencies` or `peerDependencies` of a package has exactly one arrow from that package, and the view has no other arrow
+- **THEN** each Wishem package in the `dependencies` or `peerDependencies` of a package of the view has exactly one arrow from that package, and the view has no other arrow
 
 #### Scenario: A development dependency
 
@@ -143,18 +143,22 @@ The architecture document SHALL hold a package dependency view (not C4) of Wishe
 #### Scenario: The table of the packages
 
 - **WHEN** a person reads the section of the package dependency view in the architecture document
-- **THEN** a table has one row for each package, with its name, its layer, and its responsibility
-
-#### Scenario: The package @thrashplay/wishem
-
-- **WHEN** `@thrashplay/wishem` (the folder `workbench-archive`) has each other Wishem package except `docs-check` in `dependencies`, and `docs-check` has `@thrashplay/wishem` in `devDependencies`
-- **THEN** the view shows one arrow from the card `workbench-archive` to the card of each of those packages, the check finds `workbench-archive` as a development dependency of `docs-check`, and the check accepts the name `@thrashplay/wishem` for the folder `workbench-archive`
+- **THEN** a table has one row for each package of the view, with its name, its layer, and its responsibility
 
 ## ADDED Requirements
 
+### Requirement: The package dependency view leaves out a package for the version only
+
+The package dependency view SHALL not show a package that depends on the other packages of Wishem only for its version. Such a package SHALL have no card and no arrows. The architecture document SHALL name it below the table of the packages. `@thrashplay/wishem` is such a package.
+
+#### Scenario: The package @thrashplay/wishem
+
+- **WHEN** `@thrashplay/wishem` (the folder `workbench-archive`) has each other Wishem package except `docs-check` in `dependencies` for its version only, and `docs-check` has `@thrashplay/wishem` in `devDependencies`
+- **THEN** the view has no card of `workbench-archive` and no arrow from it, the table of the packages has no row of it, a sentence below the table names it, the card of `docs-check` keeps the line "Tests with: each other package", and `render.mjs --check` ends with exit code 0
+
 ### Requirement: The names of the packages of Wishem
 
-The name of each package of `nodejs/wishem/` SHALL be `@thrashplay/wishem-<folder>`, except the package in the folder `workbench-archive`, whose name SHALL be `@thrashplay/wishem`. The architecture document SHALL use the folder name of each package as its short name, also for `@thrashplay/wishem`.
+The name of each package of `nodejs/wishem/` SHALL be `@thrashplay/wishem-<folder>`, except the package in the folder `workbench-archive`, whose name SHALL be `@thrashplay/wishem`. The architecture document SHALL use the folder name of each package as its short name, also for `@thrashplay/wishem` in the container diagram.
 
 #### Scenario: A different name for a folder
 
@@ -163,5 +167,5 @@ The name of each package of `nodejs/wishem/` SHALL be `@thrashplay/wishem-<folde
 
 #### Scenario: The short name of @thrashplay/wishem
 
-- **WHEN** a person reads the package dependency view
-- **THEN** the card of `@thrashplay/wishem` has the name `workbench-archive`
+- **WHEN** a person reads the container diagram
+- **THEN** the cards of the archive writer and the workbench archive have the line "Package: workbench-archive"
