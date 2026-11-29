@@ -231,7 +231,9 @@ describe('Page', () => {
         static instances: FakeSocket[] = []
         readonly handlers = new Map<string, ((event: { data?: unknown }) => void)[]>()
         readyState = 0
-        constructor(readonly url: string) {
+        readonly url: string
+        constructor(url: string) {
+          this.url = url
           FakeSocket.instances.push(this)
           queueMicrotask(() => {
             this.readyState = 1
@@ -287,7 +289,7 @@ describe('Page', () => {
         await settle()
         expect(FakeSocket.instances).toHaveLength(1)
         const fault = colorFault({ entity: SAMPLE_ENTITY, component: cid(SAMPLE_ENTITY, COUNTER_TYPE) })
-        await act(async () => {
+        act(() => {
           FakeSocket.instances[0].emit(
             'message',
             JSON.stringify({
