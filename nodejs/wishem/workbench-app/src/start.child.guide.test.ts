@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Runs the steps 1, 2, 5, 6, 7, 10, 11, and 12 of the test guide of the change 628 with the script as a child process.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -65,16 +65,19 @@ describe('the test guide: each product construct runs in a process of its own', 
   const runs: Run[] = []
   const clients: Client[] = []
 
+  // One step: a temporary file outside the folder of the scripts, and a rename.
   const writeCode = (body: string, tail = '') => {
     writeFileSync(
-      join(scripts, 'Count.ts'),
+      join(folder, 'Count.ts.tmp'),
       [
         "console.log('guide: loaded in ' + process.pid)",
         `export default { 'time/advance': ({ count }) => { ${body} } }`,
         tail,
       ].join('\n'),
     )
+    renameSync(join(folder, 'Count.ts.tmp'), join(scripts, 'Count.ts'))
   }
+  const reloadsOf = (run: Run) => [...run.output().matchAll(/the scripts are loaded again/g)].length
   const addTo = (amount: number) => `return { count: count + ${String(amount)} }`
   // The check child and each product construct child print their pid. The scripts have no file access.
   const loadedIds = () =>
@@ -166,7 +169,7 @@ describe('the test guide: each product construct runs in a process of its own', 
     rmSync(folder, { recursive: true, force: true })
   })
 
-  it('does the steps 1, 2, 5, 6, 7, and 10', { timeout: 90000 }, async () => {
+  it('does the steps 1, 2, 5, 6, 7, and 10', { timeout: 110000 }, async () => {
     // Step 1: the check runs in a child process that ended.
     const run = await startWorkbench()
     const scriptPid = run.child.pid ?? 0
@@ -202,7 +205,13 @@ describe('the test guide: each product construct runs in a process of its own', 
     )
 
     // Step 5: a new version of the code runs after a stop and a start.
+    const reloads = reloadsOf(run)
     writeCode(addTo(10))
+    await until(
+      () => reloadsOf(run) > reloads,
+      () => run.output(),
+      10000,
+    )
     expect(await workbench.port.submit(constructInputs.stop('play'))).toMatchObject({ ok: true })
     await until(
       () => run.output().includes('wishem: construct play stopped'),
@@ -229,7 +238,13 @@ describe('the test guide: each product construct runs in a process of its own', 
     expect(countOf(again)).toBe(base + 10)
 
     // Step 6: a behavior that ends its process.
+    const reloadsBefore = reloadsOf(run)
     writeCode('process.exit(3)')
+    await until(
+      () => reloadsOf(run) > reloadsBefore,
+      () => run.output(),
+      10000,
+    )
     await workbench.port.submit(constructInputs.stop('play'))
     await until(
       () => !alive(second),

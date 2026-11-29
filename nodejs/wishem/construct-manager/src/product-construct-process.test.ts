@@ -1,7 +1,7 @@
 import { fork, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { createServer } from 'node:net'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -414,6 +414,29 @@ describe('the product construct process', () => {
       expect(lines).toContain(`pid ${construct.pid}`)
       expect(construct.pid).not.toBe(process.pid)
     })
+
+    it('writes the line of a reload and ends the process after a reload on close', async () => {
+      await setup()
+      const scripts = await writeScripts("export default { 'time/advance': () => undefined }\n")
+      const lines: string[] = []
+      const construct = await launchScripts(scripts, { onLine: (line) => lines.push(line) })
+      await writeFile(join(folder, 'Counter.ts.tmp'), "export default { 'time/advance': () => ({ count: 5 }) }\n")
+      await rename(join(folder, 'Counter.ts.tmp'), join(scripts, 'Counter.ts'))
+      await vi.waitFor(
+        () => {
+          expect(lines).toContain('the scripts are loaded again (version 2): Counter')
+        },
+        { timeout: 10000 },
+      )
+      await vi.waitFor(
+        () => {
+          expect(countOf(construct.reader.read())).toBe(5)
+        },
+        { timeout: 10000 },
+      )
+      await construct.close()
+      expect(alive(construct.pid)).toBe(false)
+    }, 40000)
   })
 
   it('sends stopping on close, frees the port, ends the process, and gives the same promise', async () => {

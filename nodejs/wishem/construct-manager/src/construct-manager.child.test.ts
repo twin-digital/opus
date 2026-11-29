@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -438,18 +438,23 @@ describe('attachConstructManager with product construct processes', () => {
 
     it(
       'restores a count step that differs from the current one after a stop and a start',
-      { timeout: 30000 },
+      { timeout: 45000 },
       async () => {
         const scripts = await writeScripts(stepCode(1))
         setup({ productScripts: scripts })
         await start('play', false)
+        const { pid } = construct('play')
         const before = Number(countOf(stateOf('play')))
         await send(advance)
         expect(Number(countOf(stateOf('play')))).toBe(before + 1)
 
-        await writeFile(join(scripts, 'Counter.ts'), stepCode(10))
+        // One step: a temporary file outside the folder, and a rename.
+        await writeFile(join(await folderOf(), 'Counter.ts.tmp'), stepCode(10))
+        await rename(join(await folderOf(), 'Counter.ts.tmp'), join(scripts, 'Counter.ts'))
+        await eventually(() => (stateOf('play').update as { version: number }).version === 2, 10000)
         await send(advance)
-        expect(Number(countOf(stateOf('play')))).toBe(before + 2)
+        expect(Number(countOf(stateOf('play')))).toBe(before + 11)
+        expect(construct('play').pid).toBe(pid)
 
         await stop()
         await tester.submit(constructInputs.start('play', { running: false }))
