@@ -222,7 +222,7 @@ Terms in each group are in alphabetical order.
 
 **Subsystem**: A part of a construct that has one job. Wishem provides it, or a library provides it through an adapter. A subsystem has one kind, and the hub knows the kind (**Proposed**).
 
-**Update subsystem** (**Agreed**): The model subsystem that runs the handlers of the scripts of a product. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. For one input, it gives each started component at most one event, in the order of the model, and runs the handler of the script of its component type. Each write goes through the store ([#843](https://github.com/twin-digital/opus/issues/843)).
+**Update subsystem** (**Agreed**): The model subsystem that runs the handlers of the scripts of a product. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. For one input, it gives each started component at most one event, in the order of the model (a clear that holds a reload gives `reload` and then `changed` to one component), and runs the handler of the script of its component type. Each write goes through the store ([#843](https://github.com/twin-digital/opus/issues/843)).
 
 **View** (**Agreed**): Code that a renderer runs to draw a component type. A view is content of the product, and it is not part of the renderer. Each renderer has its own kind of view. A view is a pure function of its props. A sidecar attaches a view to its component type.
 

@@ -108,6 +108,19 @@ describe('eventsOf', () => {
     expect(names(result)).toEqual([`reload:${A}`, `reload:${B}`])
   })
 
+  it('gives reload and then changed to one component whose type reloaded and whose prop changed', () => {
+    const result = eventsOf(
+      input({
+        model: plain,
+        started: [A, B, C],
+        live: new Set([A, B, C]),
+        reloaded: new Set([TYPE]),
+        changed: { [A]: ['first'] },
+      }),
+    )
+    expect(names(result)).toEqual([`reload:${A}`, `changed:${A}`, `reload:${B}`])
+  })
+
   it('gives no reload to a disabled component, and gives disable in its place', () => {
     const result = eventsOf(
       input({ model: disable(plain, E1, B), started: [A, B, C], live: new Set([A, B, C]), reloaded: new Set([TYPE]) }),

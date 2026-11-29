@@ -15,7 +15,7 @@ Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`:
 
 ## The events
 
-For one input, the update subsystem compares the model before and after the input of the store. It gives each component at most one event:
+For one input, the update subsystem compares the model before and after the input of the store. It gives each component at most one event. The exception is a clear that holds a reload: the component gets `reload` and then `changed`.
 
 | Event          | When                                                                                              |
 | -------------- | ------------------------------------------------------------------------------------------------- |

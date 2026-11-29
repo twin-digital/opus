@@ -51,10 +51,10 @@ const setOf = (label: string, ...scripts: LoadedScript[]): ScriptSet => ({
   digest: label,
 })
 
-const harness = async (first: ScriptSet) => {
+const harness = async (first: ScriptSet, initial: Model = model()) => {
   const library = createScriptLibrary(first)
   const hub = createHub({
-    subsystems: [createTime(), ...createUpdate({ store: createStore({ model: model() }), library })],
+    subsystems: [createTime(), ...createUpdate({ store: createStore({ model: initial }), library })],
   })
   const input = hub.attach({ id: 'input', kind: 'input' })
   hub.start()
@@ -98,13 +98,13 @@ const watching = (label: string, seen: string[], extra: Handlers = {}): ScriptSe
 }
 
 /** The version 1 throws at the first tick, so the part holds a fault. */
-const faulted = async (seen: string[], extra: Handlers = {}) => {
+const faulted = async (seen: string[], extra: Handlers = {}, initial: Model = model()) => {
   const bad = colorScript({
     'time/advance': () => {
       throw new Error('boom')
     },
   })
-  const run = await harness(setOf('v1', bad, otherScript({})))
+  const run = await harness(setOf('v1', bad, otherScript({})), initial)
   await run.tick()
   expect(run.update().fault).not.toBeNull()
   return { ...run, next: (label = 'v2') => watching(label, seen, extra) }
@@ -127,6 +127,33 @@ describe('a reload while a fault is held', () => {
     await reload(setOf('v2', otherScript({})))
     await reload(setOf('v3', colorScript({}), otherScript({ start: () => undefined })))
     expect(update().missed?.reloaded).toEqual(['Color', 'Other'])
+  })
+
+  it('gives reload at the clear to the components of each script that a held reload changed', async () => {
+    const seen: string[] = []
+    const C = 'c_33333333-3333-4333-8333-333333333333'
+    const withOther: Model = {
+      ...model(),
+      entities: [{ id: E1, enabled: true, components: [colored(A), colored(B), { ...colored(C), type: OTHER }] }],
+    }
+    const { reload, resume, update } = await faulted(seen, {}, withOther)
+    const log =
+      (name: string): Handlers['start'] =>
+      (_props, { self }) => {
+        seen.push(`${name}:${self.component}`)
+        return undefined
+      }
+    const scripts = [colorScript({ reload: log('color') }), otherScript({ reload: log('other') })]
+    const withDigests = (label: string, digests: Record<string, string>): ScriptSet => ({
+      ...setOf(label, ...scripts),
+      digests,
+    })
+    await reload(withDigests('v2', { Color: 'Color:v2', Other: 'Other:v1' }))
+    await reload(withDigests('v3', { Color: 'Color:v2', Other: 'Other:v3' }))
+    expect(update().missed?.reloaded).toEqual(['Color', 'Other'])
+    await resume()
+    expect(update().fault).toBeNull()
+    expect(seen).toEqual([`color:${A}`, `color:${B}`, `other:${C}`])
   })
 
   it('refuses a version that is not loaded, and keeps the part', async () => {

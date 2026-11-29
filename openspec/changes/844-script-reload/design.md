@@ -352,7 +352,7 @@ export interface ScriptsPort {
 export interface AttachScriptsOptions {
   /** Listens from before `update/start`, so it sees a fault of the start (#843). */
   onFault?: (fault: ScriptFault) => void
-  /** The library of `createUpdate`. Default: a library with no version after 1, so no reload. */
+  /** The library of `createUpdate`. Default: no library, so the port has only version 1 and refuses a `reload` with the reason `invalid`. */
   library?: ScriptLibrary
 }
 export const attachScripts: (hub: Hub, options?: AttachScriptsOptions) => ScriptsPort
