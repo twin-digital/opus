@@ -4,26 +4,27 @@ The update subsystem of a Wishem construct. It runs the handlers of the scripts 
 
 ## The two subsystems
 
-`createUpdate({ store, scripts })` gives two model subsystems:
+`createUpdate({ store, scripts })` or `createUpdate({ store, library })` gives two model subsystems:
 
 - The update subsystem has the ID `update`. It holds the state of the scripts (the part `update`) and runs the handlers.
 - The wrapped store has the ID and the first part of `store`. It applies each input type of the store as the store does, and then the writes of the handlers of that input.
 
-Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`: `[time, ...createUpdate(...)]`. A construct has one update subsystem. The two subsystems declare the same input types: each input type of the store, `time/advance`, `time/set-running`, and `update/start`.
+Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`: `[time, ...createUpdate(...)]`. A construct has one update subsystem. The two subsystems declare the same input types: each input type of the store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, and `update/reload-failed`.
 
-`scripts` is the list of checked scripts (`LoadedScript` of `@thrashplay/wishem-scripts`). The default is an empty list. See that package for the files and the handlers of a script.
+`scripts` is the list of checked scripts (`LoadedScript` of `@thrashplay/wishem-scripts`). The default is an empty list. It makes a library with one version and the digest `""`. See that package for the files and the handlers of a script. `library` is a script library (see "The library and the reload"). Give `scripts` or `library`, not both.
 
 ## The events
 
 For one input, the update subsystem compares the model before and after the input of the store. It gives each component at most one event:
 
-| Event          | When                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------- |
-| `start`        | The component and its entity are enabled, and the component did not get `start`.      |
-| `enable`       | A started component was not live and is live.                                         |
-| `disable`      | A started component was live and is not live, and it is still in the model.           |
-| `changed`      | An input other than `time/advance` changed a mapped prop of a started live component. |
-| `time/advance` | A tick, for each started live component.                                              |
+| Event          | When                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `start`        | The component and its entity are enabled, and the component did not get `start`.                  |
+| `enable`       | A started component was not live and is live.                                                     |
+| `disable`      | A started component was live and is not live, and it is still in the model.                       |
+| `changed`      | An input other than `time/advance` changed a mapped prop of a started live component.             |
+| `time/advance` | A tick, for each started live component.                                                          |
+| `reload`       | `update/reload` loaded a changed or new script of the component type of a started live component. |
 
 A component is live when the component and its entity are enabled. A component that leaves the model gets no event. A component that keeps its ID and gets a different component type is a removal and an addition: the script of the new type gets `start`, and the old type gets no more events. Before `update/start`, no handler runs. A write of a handler does not send `changed`.
 
@@ -40,13 +41,36 @@ When no handler changes a field, the wrapped store returns the same part object,
 ## The part update
 
 ```json
-{ "begun": false, "started": [], "fault": null, "missed": null, "writes": [] }
+{
+  "begun": false,
+  "started": [],
+  "fault": null,
+  "missed": null,
+  "writes": [],
+  "version": 1,
+  "digest": "",
+  "reloadError": null
+}
 ```
 
 - `begun` is `true` after `update/start`.
 - `started` holds the components of the model that got `start`, in the model order. It also holds a component of a type with no script.
 - `fault` is the fault of a handler, or `null`. `missed` is the state of the held events while a fault is held, or `null`. See "The fault of a handler".
 - `writes` holds the writes of the handlers of the last input.
+- `version` is the version of the code of the scripts. It is 1 at the start. `digest` is the digest of the set of that version. `reloadError` is the last failed reload (`{ message, seq }`), or `null`.
+
+## The library and the reload
+
+`createScriptLibrary(first)` holds the script sets (`ScriptSet` of `@thrashplay/wishem-scripts`) of a process, by version. The first set has the version 1. `add(set)` gives the next version. `get(version)` gives the set, or `undefined`. A library only grows, and its sets are frozen.
+
+Two inputs change the code:
+
+- `update/reload` with `{ version, digest }` sets `version` and `digest`, and sets `reloadError` to `null`. The store keeps its live state, and no `start` runs. Each started live component whose script is new or changed in that version gets `reload`, in the model order. The scripts that changed are the scripts whose digest differs between the two versions. The writes of the handlers apply in the input. A handler that throws gives a fault, and `missed.reloaded` holds the changed scripts. A component of an asset, a disabled component, and a component of a disabled entity get no event. Before `update/start`, no handler runs.
+- `update/reload-failed` with `{ message }` sets `reloadError` to the message and the sequence number of the input. No handler runs, and the code stays.
+
+The update subsystem refuses `update/reload` when the library has no set of the version (`The version <n> of the scripts is not loaded in this process.`), or when the digest of that set differs from the digest of the input (`The version <n> of the scripts in this process is not the version of the record.`).
+
+Before each input, the update subsystem gets the set of `version` of the part from the library, and runs the handlers of that set. Thus a rewind and a replay in the same process run the code of each position. A replay in a process that has no such version, or has other code for it, fails with a `ReplayError` at the first input that applies with that version. A set with no digests has the digest `""`, so a replay cannot tell two such sets apart.
 
 ## update/start
 
@@ -85,10 +109,64 @@ While `fault` is not `null`:
 
 The update subsystem refuses the input in these cases:
 
-- A fault is held and the input is `time/advance` or `update/start`.
+- A fault is held and the input is `time/advance`, `update/start`, `update/reload`, or `update/reload-failed`.
 - The joined state has no part `time` with the numbers `ticks` and `now`, for a tick.
 
 The hub then refuses the input with the reason `invalid`, and no part changes. A fault of a handler is not a refusal: see "The fault of a handler".
+
+## Example of a reload
+
+```ts
+import { createStore, type Model } from '@thrashplay/wishem-core'
+import { createTime, timeInputs } from '@thrashplay/wishem-clock'
+import { createHub } from '@thrashplay/wishem-hub'
+import type { LoadedScript, ScriptSet } from '@thrashplay/wishem-scripts'
+import { UPDATE_RELOAD, attachScripts, createScriptLibrary, createUpdate } from '@thrashplay/wishem-update'
+
+const COUNTER = 'ct_11111111-1111-4111-8111-111111111111'
+const COUNT = 'fld_11111111-1111-4111-8111-111111111111'
+
+const model: Model = {
+  assets: [],
+  definitions: [{ id: COUNTER, label: 'Counter', fields: [{ id: COUNT, label: 'count', type: 'number' }] }],
+  entities: [
+    {
+      id: 'e_11111111-1111-4111-8111-111111111111',
+      enabled: true,
+      components: [
+        { id: 'c_11111111-1111-4111-8111-111111111111', type: COUNTER, enabled: true, fields: { [COUNT]: 0 } },
+      ],
+    },
+  ],
+}
+
+// A set with the digest of each script. `loadScriptSet` of `@thrashplay/wishem-scripts/node` gives such a set.
+const setOf = (by: number, digest: string): ScriptSet => {
+  const count: LoadedScript = {
+    name: 'Count',
+    componentType: COUNTER,
+    props: { count: COUNT },
+    handlers: { 'time/advance': (props) => ({ count: (props.count as number) + by }) },
+  }
+  return { scripts: [count], digests: { Count: digest }, digest }
+}
+
+const library = createScriptLibrary(setOf(1, 'd1'))
+const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), library })] })
+const controls = hub.attach({ id: 'controls', kind: 'input' })
+hub.start()
+attachScripts(hub)
+
+await controls.submit(timeInputs.advance(50))
+await controls.submit(timeInputs.advance(50))
+// The count is 2.
+
+const next = setOf(10, 'd2')
+const version = library.add(next) // 2
+await controls.submit({ type: UPDATE_RELOAD, payload: { version, digest: next.digest } })
+await controls.submit(timeInputs.advance(50))
+// The count is 12: the reload kept the count 2, and the next tick adds 10.
+```
 
 ## Example
 

@@ -62,7 +62,7 @@ Terms in each group are in alphabetical order.
 
 **Entity definition** (**Proposed**): The declaration of a kind of entity, such as "goat": its name and its component types.
 
-**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, and `changed` for a component. A construct can make a bookmark at an event. An event is not a hub event.
+**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, `changed`, and `reload` for a component. A construct can make a bookmark at an event. An event is not a hub event.
 
 **Field**: One declared value in a component. A field has one of seven types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, or `asset`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have.
 
@@ -81,6 +81,8 @@ Terms in each group are in alphabetical order.
 **Registry**: The part that reports the definitions. The agent queries it. The registry does not hold the things themselves. The things are in the authored state and the live state. The registry is not a job of the hub. The store holds it (**Proposed**).
 
 **Relation**: A declared field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. Examples: a room contains an entity, and a held item is attached to the hero.
+
+**Reload**: A load of the changed code of the scripts into a construct that runs. It is an input in the record (`update/reload`). It keeps the live state and sends `reload`, not `start`.
 
 **State**: The authored state and the live state together.
 
