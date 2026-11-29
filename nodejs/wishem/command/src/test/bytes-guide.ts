@@ -14,6 +14,8 @@ const sampleModel = path.join(packageRoot, '..', 'sample-product', 'model')
 export const WAIT_MS = 10000
 /** More than the sum of the waits of the cleanup of one test. */
 export const HOOK_TIMEOUT_MS = 40000
+/** The limit of the wait for the end of a process after the exit of its command. */
+const GONE_MS = 3000
 
 /** The PNG files `RING` and `RING2` of the design, with their hashes. */
 export const RING =
@@ -303,9 +305,18 @@ export const groupAlive = (pgid: number) => {
   }
 }
 
+/** Waits until `gone` is true, with its own limit. Gives true when it is. */
+const waitGone = async (gone: () => boolean, ms = GONE_MS) => {
+  const end = Date.now() + ms
+  while (!gone() && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  return gone()
+}
+
 /**
- * Ends each run: `SIGTERM` for the group and a wait for the exit. Then it checks each process group and each product
- * construct process, then it sends `SIGKILL` to what stays. Gives the problems that it found.
+ * Ends each run: `SIGTERM` for the group and a wait for the exit. Then it waits for the end of each process group and each
+ * product construct process, with a limit of its own, then it sends `SIGKILL` to what stays. Gives the problems that it found.
  */
 export const endRuns = async (runs: Run[]) => {
   const problems: string[] = []
@@ -327,12 +338,12 @@ export const endRuns = async (runs: Run[]) => {
     }
   }
   for (const group of groups) {
-    if (group > 1 && groupAlive(group)) {
+    if (group > 1 && !(await waitGone(() => !groupAlive(group)))) {
       problems.push(`the process group ${String(group)} stays`)
     }
   }
   for (const pid of pids) {
-    if (pid > 1 && alive(pid)) {
+    if (pid > 1 && !(await waitGone(() => !alive(pid)))) {
       problems.push(`the process ${String(pid)} stays`)
     }
   }
