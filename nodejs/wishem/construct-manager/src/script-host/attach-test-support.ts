@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startConstruct } from '@thrashplay/wishem-host-nodejs'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
-import type { Hub } from '@thrashplay/wishem-hub'
+import type { Hub, RecordedInput } from '@thrashplay/wishem-hub'
 import { createWritesStore } from '@thrashplay/wishem-update'
 import { attachScriptHost } from './attach.js'
 import type { AttachedScriptHost, AttachScriptHostOptions } from './attach.js'
@@ -104,8 +104,8 @@ export interface WorkbenchOptions {
   port?: number
   attach?: AttachScriptHostOptions
   host?: Partial<ScriptHostOptions>
-  /** Gets the lines of `attachScriptHost`. Default: a list in the result. */
-  lines?: string[]
+  /** Gets each line of `attachScriptHost`, also when the result has the line in `lines`. */
+  onLine?: (line: string) => void
   /** Gets the host, when the construct starts, before `attachScriptHost`. */
   onHost?: (host: ScriptHost) => void
   /** Gets the hub before `attachScriptHost`. */
@@ -114,7 +114,7 @@ export interface WorkbenchOptions {
 
 /** Starts a script process and a construct of the workbench, as `startWorkbench` does. */
 export const startWorkbench = async (options: WorkbenchOptions): Promise<Workbench> => {
-  const lines = options.lines ?? []
+  const lines: string[] = []
   const host = await startScriptHost({ folder: options.scripts, onLine: () => undefined, ...options.host })
   options.onHost?.(host)
   let attached: AttachedScriptHost | undefined
@@ -129,7 +129,10 @@ export const startWorkbench = async (options: WorkbenchOptions): Promise<Workben
         options.onHub?.(hub)
         const pending = attachScriptHost(hub, host, {
           ...options.attach,
-          onLine: (line) => lines.push(line),
+          onLine: (line) => {
+            lines.push(line)
+            options.onLine?.(line)
+          },
         })
         recordAtCall = hub.record().map((input) => `${input.source}:${input.type}`)
         attached = await pending
@@ -140,4 +143,71 @@ export const startWorkbench = async (options: WorkbenchOptions): Promise<Workben
     await host.close()
     throw error
   }
+}
+
+const WAIT_LIMIT_MS = 10_000
+
+/** A list of items. `until` resolves with the first item that matches, a past item or a later one. */
+export interface Collector<T> {
+  readonly items: T[]
+  push(item: T): void
+  until(predicate: (item: T) => boolean): Promise<T>
+}
+
+/** Makes a collector. Each wait ends at the arrival of an item, or after 10 seconds with an error. */
+export const collector = <T>(): Collector<T> => {
+  const items: T[] = []
+  const waiting: { predicate: (item: T) => boolean; resolve: (item: T) => void }[] = []
+  return {
+    items,
+    push: (item) => {
+      items.push(item)
+      for (const wait of waiting.filter((candidate) => candidate.predicate(item))) {
+        waiting.splice(waiting.indexOf(wait), 1)
+        wait.resolve(item)
+      }
+    },
+    until: (predicate) => {
+      const found = items.find(predicate)
+      if (found !== undefined) {
+        return Promise.resolve(found)
+      }
+      return new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error(`No matching item came in ${String(WAIT_LIMIT_MS)} ms. Items: ${JSON.stringify(items)}`))
+        }, WAIT_LIMIT_MS)
+        waiting.push({
+          predicate,
+          resolve: (item) => {
+            clearTimeout(timer)
+            resolve(item)
+          },
+        })
+      })
+    },
+  }
+}
+
+/** Resolves when an input that matches `predicate` is in the record, or when it is applied later. */
+export const untilApplied = (hub: Hub, predicate: (input: RecordedInput) => boolean): Promise<RecordedInput> => {
+  const found = hub.record().find(predicate)
+  if (found !== undefined) {
+    return Promise.resolve(found)
+  }
+  const port = hub.attach({ id: `until-${String(Math.random()).slice(2)}`, kind: 'output' })
+  return new Promise<RecordedInput>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      unsubscribe()
+      port.close()
+      reject(new Error('The input did not come in 10 seconds.'))
+    }, WAIT_LIMIT_MS)
+    const unsubscribe = port.subscribe((event) => {
+      if (event.type === 'applied' && predicate(event.input)) {
+        clearTimeout(timer)
+        unsubscribe()
+        port.close()
+        resolve(event.input)
+      }
+    })
+  })
 }

@@ -101,15 +101,17 @@ export const attachScriptHost = async (
   })
 
   const unsubscribeScans = host.onScan((scan) => {
-    const submitted: Promise<ReloadResult | SubmitResult> = portReady.then((port) => {
-      if (scan.error !== undefined) {
-        return port.reloadFailed(scan.error)
-      }
-      if (scan.version === undefined || scan.digest === undefined) {
-        return refused('The scan has no version.')
-      }
-      return port.reloaded(scan.version, scan.digest, scan.changed)
-    })
+    const submitted: Promise<ReloadResult | SubmitResult> = portReady.then(
+      (port): ReloadResult | SubmitResult | Promise<ReloadResult | SubmitResult> => {
+        if (scan.error !== undefined) {
+          return port.reloadFailed(scan.error)
+        }
+        if (scan.version === undefined || scan.digest === undefined) {
+          return refused('The scan has no version.')
+        }
+        return port.reloaded(scan.version, scan.digest, scan.changed)
+      },
+    )
     options.onScan?.({ ...scan, submitted })
     void submitted
       .catch((error: unknown) => refused(error instanceof Error ? error.message : String(error)))
