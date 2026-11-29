@@ -1759,5 +1759,138 @@ describe('the inputs of the assets', () => {
     })
   })
 
-  void H2
+  describe('the inputs of a component of an asset', () => {
+    const LST = 'ct_aaaaaaaa-1111-4222-8333-444444444444'
+    const CARDS = 'fld_cccccccc-1111-4222-8333-444444444444'
+    const CL = 'c_4c3b2a1f-0e9d-4c8b-9a7f-6e5d4c3b2a1f'
+    const user = (asset: string) => ({
+      id: ENT2,
+      enabled: true,
+      components: [{ id: CP, type: PIC, enabled: true, fields: { [USE]: asset } }],
+    })
+    const modelOf = (): Model => {
+      const base = withAssets(
+        [
+          assetOf(A1, CA1),
+          assetOf(A2, CA2, H2),
+          { id: A3, enabled: true, components: [{ id: CL, type: LST, enabled: true, fields: {} }] },
+        ],
+        [appBar, user(A1)],
+      )
+      return {
+        ...base,
+        definitions: [
+          ...base.definitions,
+          { id: LST, label: 'Cards', fields: [{ id: CARDS, label: 'cards', type: 'reference-list' }] },
+        ],
+      }
+    }
+
+    it('sets a new hash and keeps each entity and the other assets', () => {
+      const store = startWith(modelOf())
+      const next = send(store, store.initial, 'store/set-field', { component: CA1, field: BYTES, value: H2 })
+      expect(next.assets[0]?.components[0]?.fields[BYTES]).toBe(H2)
+      expect(store.initial.assets[0]?.components[0]?.fields[BYTES]).toBe(H1)
+      expect(next.entities).toBe(store.initial.entities)
+      expect(next.assets[1]).toBe(store.initial.assets[1])
+      expect(next.assets[2]).toBe(store.initial.assets[2])
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('gives the same part for the hash that the field has', () => {
+      const store = startWith(modelOf())
+      expect(send(store, store.initial, 'store/set-field', { component: CA1, field: BYTES, value: H1 })).toBe(
+        store.initial,
+      )
+    })
+
+    it('refuses a hash that is not correct', () => {
+      const store = startWith(modelOf())
+      const error = refusal(() =>
+        send(store, store.initial, 'store/set-field', { component: CA1, field: BYTES, value: 'x' }),
+      )
+      expect(error.problems.map((problem) => problem.path)).toEqual([['assets', 0, 'components', 0, 'fields', BYTES]])
+    })
+
+    it('sets the use of a different asset in an entity', () => {
+      const store = startWith(modelOf())
+      const next = send(store, store.initial, 'store/set-field', { component: CP, field: USE, value: A2 })
+      expect(next.entities[1]?.components[0]?.fields[USE]).toBe(A2)
+      expect(next.entities[0]).toBe(store.initial.entities[0])
+      expect(next.assets).toBe(store.initial.assets)
+    })
+
+    it('refuses an asset that does not have the required component type', () => {
+      const store = startWith(modelOf())
+      const error = refusal(() =>
+        send(store, store.initial, 'store/set-field', { component: CP, field: USE, value: A3 }),
+      )
+      expect(error.problems).toEqual([
+        {
+          message: `Entity ${ENT2} has the field "image" of "Picture", which refers to the asset "${A3}", which has no component of the type "Image"`,
+          path: ['entities', 1, 'components', 0, 'fields', USE],
+        },
+      ])
+    })
+
+    it('clears a hash and keeps the component', () => {
+      const store = startWith(modelOf())
+      const next = send(store, store.initial, 'store/clear-field', { component: CA1, field: BYTES })
+      expect(next.assets[0]?.components).toHaveLength(1)
+      expect(next.assets[0]?.components[0]?.fields).toEqual({})
+      expect(next.assets[1]).toBe(store.initial.assets[1])
+      expect(next.entities).toBe(store.initial.entities)
+    })
+
+    it('disables a component of an asset and keeps the flag of the asset', () => {
+      const store = startWith(modelOf())
+      const next = send(store, store.initial, 'store/set-component-enabled', { component: CA1, enabled: false })
+      expect(next.assets[0]?.components[0]?.enabled).toBe(false)
+      expect(next.assets[0]?.enabled).toBe(true)
+      expect(next.assets[1]).toBe(store.initial.assets[1])
+      expect(next.entities).toBe(store.initial.entities)
+    })
+
+    it('gives the same part for the flag that the component has', () => {
+      const store = startWith(modelOf())
+      expect(send(store, store.initial, 'store/set-component-enabled', { component: CA1, enabled: true })).toBe(
+        store.initial,
+      )
+    })
+
+    it('adds a reference to the list of a component of an asset', () => {
+      const store = startWith(modelOf())
+      const added = send(store, store.initial, 'store/add-reference', { component: CL, field: CARDS, reference: ENT })
+      expect(added.assets[2]?.components[0]?.fields[CARDS]).toEqual([ENT])
+      const removed = send(store, added, 'store/remove-reference', { component: CL, field: CARDS, reference: ENT })
+      expect(removed.assets[2]?.components[0]?.fields[CARDS]).toEqual([])
+      expect(added.entities).toBe(store.initial.entities)
+    })
+
+    it('refuses a reference to an entity that does not exist', () => {
+      const store = startWith(modelOf())
+      const error = refusal(() =>
+        send(store, store.initial, 'store/add-reference', { component: CL, field: CARDS, reference: MISSING }),
+      )
+      expect(error.problems).toEqual([{ message: `No entity has the ID "${MISSING}"`, path: ['payload', 'reference'] }])
+    })
+
+    it('refuses a component that no entity and no asset has', () => {
+      const store = startWith(modelOf())
+      const error = refusal(() =>
+        send(store, store.initial, 'store/set-component-enabled', { component: MISSING_C, enabled: false }),
+      )
+      expect(error.problems).toEqual([
+        { message: `No component has the ID "${MISSING_C}"`, path: ['payload', 'component'] },
+      ])
+    })
+
+    it('keeps the second asset and each entity after set-field on the first asset', () => {
+      const store = startWith(modelOf())
+      const next = send(store, store.initial, 'store/set-field', { component: CA1, field: BYTES, value: H2 })
+      expect(next.assets[1]).toBe(store.initial.assets[1])
+      expect(next.entities[0]).toBe(store.initial.entities[0])
+      expect(next.entities[1]).toBe(store.initial.entities[1])
+    })
+  })
 })

@@ -246,13 +246,33 @@ const removeAsset = (part: Model, payload: unknown): Model => {
   return deepFreeze(next)
 }
 
+type OwnerList = 'entities' | 'assets'
+
 interface Target {
   fields: Record<string, unknown>
-  /** The index of the entity of the component. */
+  /** The list that holds the owner of the component. */
+  list: OwnerList
+  /** The index of the owner of the component in that list. */
   index: number
-  entity: Entity
+  owner: ComponentOwner
   component: Component
   field: string
+}
+
+/** Finds a component by its ID in the entities, and then in the assets. */
+const findComponent = (
+  part: Model,
+  id: unknown,
+): { list: OwnerList; index: number; owner: ComponentOwner; component: Component } | undefined => {
+  for (const list of ['entities', 'assets'] as const) {
+    const index = part[list].findIndex((owner) => owner.components.some((component) => component.id === id))
+    const owner = index < 0 ? undefined : part[list][index]
+    const component = owner?.components.find((candidate) => candidate.id === id)
+    if (owner !== undefined && component !== undefined) {
+      return { list, index, owner, component }
+    }
+  }
+  return undefined
 }
 
 /** Checks the keys `component` and `field` of a payload, and that each names a thing of the part. */
@@ -274,12 +294,11 @@ const locate = (part: Model, payload: unknown, extraKeys: readonly string[]): Ta
   }
   const { component: componentId, field } = fields
 
-  const index = part.entities.findIndex((entity) => entity.components.some((component) => component.id === componentId))
-  const entity = index < 0 ? undefined : part.entities[index]
-  const component = entity?.components.find((candidate) => candidate.id === componentId)
-  if (entity === undefined || component === undefined) {
+  const found = findComponent(part, componentId)
+  if (found === undefined) {
     return refuse(`No component has the ID "${String(componentId)}"`, ['payload', 'component'])
   }
+  const { component } = found
   const type = part.definitions.find((definition) => definition.id === component.type)
   if (typeof field !== 'string' || type?.fields.some((definition) => definition.id === field) !== true) {
     return refuse(`The component type "${type?.label ?? component.type}" has no field with the ID "${String(field)}"`, [
@@ -287,27 +306,23 @@ const locate = (part: Model, payload: unknown, extraKeys: readonly string[]): Ta
       'field',
     ])
   }
-  return { fields, index, entity, component, field }
+  return { ...found, fields, field }
 }
 
+/** Gives the part with the owner at `index` of `list` replaced by `owner`. */
+const withOwner = (part: Model, list: OwnerList, index: number, owner: ComponentOwner): Model => ({
+  definitions: part.definitions,
+  entities: list === 'entities' ? part.entities.map((existing, i) => (i === index ? owner : existing)) : part.entities,
+  assets: list === 'assets' ? part.assets.map((existing, i) => (i === index ? owner : existing)) : part.assets,
+})
+
 /** Gives the part with the component of the target replaced by a checked component that has `fields`. */
-const withFields = (part: Model, { index, entity, component }: Target, fields: Record<Id, FieldValue>): Model => {
+const withFields = (part: Model, { list, index, owner, component }: Target, fields: Record<Id, FieldValue>): Model => {
   const swap = (replacement: Component): Component[] =>
-    entity.components.map((existing) => (existing.id === component.id ? replacement : existing))
-  const checked = check({
-    definitions: part.definitions,
-    assets: part.assets,
-    entities: part.entities.map((existing, position) =>
-      position === index ? { ...entity, components: swap({ ...component, fields }) } : existing,
-    ),
-  })
-  const checkedComponent = checked.entities[index].components.find((candidate) => candidate.id === component.id)
-  const next: Entity = { ...entity, components: swap(checkedComponent ?? component) }
-  return deepFreeze({
-    definitions: part.definitions,
-    assets: part.assets,
-    entities: part.entities.map((existing, position) => (position === index ? next : existing)),
-  })
+    owner.components.map((existing) => (existing.id === component.id ? replacement : existing))
+  const checked = check(withOwner(part, list, index, { ...owner, components: swap({ ...component, fields }) }))
+  const checkedComponent = checked[list][index].components.find((candidate) => candidate.id === component.id)
+  return deepFreeze(withOwner(part, list, index, { ...owner, components: swap(checkedComponent ?? component) }))
 }
 
 const setField = (part: Model, payload: unknown): Model => {
@@ -417,24 +432,19 @@ const setComponentEnabled = (part: Model, payload: unknown): Model => {
   const fields = requirePayload(payload)
   const id = requireString(fields, 'component')
   const enabled = requireEnabled(fields)
-  const index = part.entities.findIndex((entity) => entity.components.some((component) => component.id === id))
-  const entity = index < 0 ? undefined : part.entities[index]
-  const component = entity?.components.find((candidate) => candidate.id === id)
-  if (entity === undefined || component === undefined) {
+  const found = findComponent(part, id)
+  if (found === undefined) {
     return refuse(`No component has the ID "${id}"`, ['payload', 'component'])
   }
+  const { list, index, owner, component } = found
   if (component.enabled === enabled) {
     return part
   }
-  const next: Entity = {
-    ...entity,
-    components: entity.components.map((existing) => (existing === component ? { ...component, enabled } : existing)),
+  const next: ComponentOwner = {
+    ...owner,
+    components: owner.components.map((existing) => (existing === component ? { ...component, enabled } : existing)),
   }
-  return deepFreeze({
-    definitions: part.definitions,
-    assets: part.assets,
-    entities: part.entities.map((existing, position) => (position === index ? next : existing)),
-  })
+  return deepFreeze(withOwner(part, list, index, next))
 }
 
 const OPERATIONS = [
