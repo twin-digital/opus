@@ -40,6 +40,25 @@ A handler returns the props that it changes, or no value. A value is a `set-fiel
 
 When no handler changes a field, the wrapped store returns the same part object, and the update subsystem returns the same part object when its state does not change.
 
+## Reads and writes through a reference
+
+A handler reads the target of a `component` field of its own component with `ref(name)`. It gives the props of the target by the names of the requirement, or no value when the field has no value or the reference is not valid. It reads the model after the writes of the earlier handlers of the same input.
+
+A handler writes into the target with `through`. The key `through` of the result holds one object for each `component` prop, with one value for each name of the requirement:
+
+```ts
+export default {
+  changed: ({ prompt }, { ref }) => ({
+    prompt: prompt?.trim(),
+    through: { target: { image: ref('target')?.image === undefined ? 'sha256-…' : undefined } },
+  }),
+} satisfies Handlers
+```
+
+The own props apply first, in the order of the keys, and then `through`, in the order of its keys. Each write has `script` and no key `store`, because the target is in the own store. A write through a reference sends no `changed` to its target.
+
+A write through a reference that is not valid throws `ReferenceWriteError` (`The reference "target" is not valid: <reason>.`). It is a fault of the handler, and `fault.reference` holds the prop. A key that is not a `component` prop, a name that the requirement does not hold, and a value that is not an object fail the handler with a `TypeError`. These faults have no `reference`.
+
 ## The part update
 
 ```json

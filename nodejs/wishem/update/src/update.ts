@@ -2,10 +2,12 @@ import { TIME_ID } from '@thrashplay/wishem-clock'
 import {
   isEqual,
   type ByteIndexPart,
+  type Component,
   type FieldValue,
   type Id,
   type Model,
   type PropMap,
+  type ReferenceScope,
 } from '@thrashplay/wishem-core'
 import { InputRefusedError, type ApplyContext, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
@@ -33,11 +35,13 @@ import {
   updateInputTypes,
 } from './names.js'
 import { sendEvent } from './send.js'
+import { ReferenceWriteError, createRef, throughWrites } from './through.js'
 import { createWritesStore, writeInput as makeWriteInput } from './write-store.js'
 import type { MissedEvents, ScriptFault, StoreWrite, UpdatePart } from './part.js'
 
 export { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_SEND, UPDATE_START } from './names.js'
 export { createWritesStore } from './write-store.js'
+export { ReferenceWriteError } from './through.js'
 
 export interface UpdateOptions {
   store: ModelSubsystem<Model>
@@ -88,6 +92,12 @@ const readTick = (input: RecordedInput, context: ApplyContext): Tick => {
   const ms = isRecord(input.payload) ? input.payload.ms : undefined
   return { ms: typeof ms === 'number' ? ms : 0, ticks, now }
 }
+
+const componentOf = (model: Model, id: Id): Component | undefined =>
+  model.entities.flatMap((entity) => entity.components).find((candidate) => candidate.id === id)
+
+const isFieldValue = (value: unknown): value is FieldValue | undefined =>
+  value === undefined || ['string', 'number', 'boolean'].includes(typeof value) || Array.isArray(value)
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
@@ -149,6 +159,16 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         continue
       }
       lookups ??= createLookups(model, propMapOf, byteEntries)
+      const scope: ReferenceScope = [{ store: store.id, model }]
+      const current = componentOf(model, event.component)
+      if (current === undefined) {
+        continue
+      }
+      const definition = model.definitions.find((candidate) => candidate.id === event.componentType) ?? {
+        id: event.componentType,
+        label: event.componentType,
+        fields: [],
+      }
       const scriptContext: ScriptContext = Object.freeze({
         ...lookups,
         event: eventOf(event, tick),
@@ -158,7 +178,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           componentType: event.componentType,
         }),
         random: createRandom(input.seq, event.component),
-        ref: () => undefined,
+        ref: createRef(scope, script, definition, current),
       })
       try {
         const result = handler(lookups.component(event.component)?.props ?? Object.freeze({}), scriptContext)
@@ -168,29 +188,37 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         if (!isRecord(result)) {
           throw new TypeError('The handler gives no object.')
         }
-        const component = model.entities
-          .flatMap((entity) => entity.components)
-          .find((candidate) => candidate.id === event.component)
-        for (const [name, value] of Object.entries(result as Record<string, FieldValue | undefined>)) {
+        const apply = (write: StoreWrite) => {
+          model = store.apply(model, writeInput(input, write), context)
+          writes.push(write)
+          lookups = undefined
+        }
+        for (const [name, value] of Object.entries(result)) {
+          if (name === 'through') {
+            continue
+          }
           const field = script.props[name] as Id | undefined
           if (field === undefined) {
             throw new TypeError(`The prop "${name}" is not in the prop map.`)
           }
-          const current = component?.fields[field]
-          if (value === undefined ? current === undefined : isEqual(current, value)) {
+          if (!isFieldValue(value)) {
+            throw new TypeError(`The value of the prop "${name}" is not a prop value.`)
+          }
+          const own = componentOf(model, event.component)?.fields[field]
+          if (value === undefined ? own === undefined : isEqual(own, value)) {
             continue
           }
-          const write: StoreWrite =
+          apply(
             value === undefined ?
               { type: 'clear-field', payload: { component: event.component, field }, script: script.name }
-            : {
-                type: 'set-field',
-                payload: { component: event.component, field, value },
-                script: script.name,
-              }
-          model = store.apply(model, writeInput(input, write), context)
-          writes.push(write)
-          lookups = undefined
+            : { type: 'set-field', payload: { component: event.component, field, value }, script: script.name },
+          )
+        }
+        if ('through' in result) {
+          const after = componentOf(model, event.component) ?? current
+          for (const write of throughWrites([{ store: store.id, model }], script, definition, after, result.through)) {
+            apply(write)
+          }
         }
       } catch (error) {
         return {
@@ -202,6 +230,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
             entity: event.entity,
             component: event.component,
             message: errorText(error),
+            ...(error instanceof ReferenceWriteError ? { reference: error.prop } : {}),
           },
         }
       }

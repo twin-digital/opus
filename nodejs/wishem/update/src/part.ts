@@ -8,6 +8,8 @@ export interface ScriptFault {
   readonly entity: Id
   readonly component: Id
   readonly message: string
+  /** The prop of the reference of a write through a reference that is not valid. */
+  readonly reference?: string
   /** The sequence number of the input of the fault. */
   readonly seq: number
 }

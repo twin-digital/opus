@@ -7,6 +7,7 @@ export {
   UPDATE_START,
   createUpdate,
   createUpdateSubsystem,
+  ReferenceWriteError,
   createWritesStore,
 } from './update.js'
 export { scriptWrites } from './script-writes.js'
