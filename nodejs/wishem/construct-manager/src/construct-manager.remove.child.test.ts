@@ -151,7 +151,9 @@ describe('a product construct process whose script folder loses a script', () =>
     rmSync(join(scripts, 'Count.ts'))
     rmSync(join(scripts, 'Count.script.json'))
     await eventually(() => updateOf(stateOf()).version === 2, 'version 2')
-    expect(lines).toContain('wishem: construct play: the scripts are loaded again (version 2): Count')
+    const reloaded = 'wishem: construct play: the scripts are loaded again (version 2): Count'
+    await eventually(() => lines.includes(reloaded), 'the line of the reload')
+    expect(lines).toContain(reloaded)
     await send(advance)
     await send(advance)
     expect(countOf(stateOf())).toBe(1)

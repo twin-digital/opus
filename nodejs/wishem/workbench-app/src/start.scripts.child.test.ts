@@ -21,6 +21,7 @@ const END_LIMIT_MS = 12_000
 const NONE_LIMIT_MS = 3000
 const START_LIMIT_WAIT_MS = 18_000
 const REAPER_LIMIT_MS = 5000
+const REAPER_START_LIMIT_MS = 10_000
 
 interface Run {
   child: ChildProcess
@@ -219,6 +220,11 @@ describe('the start script with the workbench scripts, as a process', () => {
           () => started.output().includes('wishem: scripts: blocking'),
           () => started.output(),
           END_LIMIT_MS,
+        )
+        await until(
+          () => reapersOf(workbenchPid, scriptPid).length > 0,
+          () => 'the reaper does not start',
+          REAPER_START_LIMIT_MS,
         )
         expect(reapersOf(workbenchPid, scriptPid)).toHaveLength(1)
 
