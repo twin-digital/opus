@@ -79,6 +79,10 @@ const alive = (pid: number): boolean => {
 
 const portOf = (linkUrl: string) => Number(new URL(linkUrl).port)
 
+// Each wait on the child process ends in less than 1.2 s; the test timeout is 5000 ms.
+const MESSAGE_LIMIT_MS = 4000
+const WAIT_LIMIT_MS = 4000
+
 const PROCESS_FILE = fileURLToPath(new URL('../dist/product-construct-process.js', import.meta.url))
 
 describe('the messages of the product construct process', () => {
@@ -101,8 +105,27 @@ describe('the messages of the product construct process', () => {
       })
     })
     const seen = (type: string) =>
-      vi.waitFor(() => {
-        expect(messages.map((message) => message.t)).toContain(type)
+      new Promise<void>((resolve, reject) => {
+        if (messages.some((message) => message.t === type)) {
+          resolve()
+          return
+        }
+        const timer = setTimeout(() => {
+          child.off('message', onMessage)
+          reject(
+            new Error(
+              `No message of the type ${type} in ${String(MESSAGE_LIMIT_MS)} ms. Seen: ${JSON.stringify(messages)}`,
+            ),
+          )
+        }, MESSAGE_LIMIT_MS)
+        const onMessage = (message: { t: string }) => {
+          if (message.t === type) {
+            clearTimeout(timer)
+            child.off('message', onMessage)
+            resolve()
+          }
+        }
+        child.on('message', onMessage)
       })
     return { child, messages, exit, seen }
   }
@@ -262,18 +285,24 @@ describe('the product construct process', () => {
   it('grows the count with the scripts of the sample product', async () => {
     await setup()
     const construct = await launch()
-    await vi.waitFor(() => {
-      expect(countOf(construct.reader.read())).toBeGreaterThan(0)
-    })
+    await vi.waitFor(
+      () => {
+        expect(countOf(construct.reader.read())).toBeGreaterThan(0)
+      },
+      { timeout: WAIT_LIMIT_MS },
+    )
   })
 
   it('keeps the count with no product scripts', async () => {
     await setup()
     const construct = await childProcessLauncher({ stepMs: 5 })({ id: 'play', model, running: true })
     launched.push(construct)
-    await vi.waitFor(() => {
-      expect((construct.reader.read().time as TimePart).ticks).toBeGreaterThan(3)
-    })
+    await vi.waitFor(
+      () => {
+        expect((construct.reader.read().time as TimePart).ticks).toBeGreaterThan(3)
+      },
+      { timeout: WAIT_LIMIT_MS },
+    )
     expect(countOf(construct.reader.read())).toBe(0)
   })
 
@@ -339,9 +368,12 @@ describe('the product construct process', () => {
     for (let run = 0; run < 20; run++) {
       await construct.input.submit(timeInputs.setRunning(true))
       const before = record.length
-      await vi.waitFor(() => {
-        expect(record.length).toBeGreaterThan(before + 1)
-      })
+      await vi.waitFor(
+        () => {
+          expect(record.length).toBeGreaterThan(before + 1)
+        },
+        { timeout: WAIT_LIMIT_MS },
+      )
       const last = record[record.length - 1].seq
       const start = record.length
       await Promise.all([
@@ -371,9 +403,12 @@ describe('the product construct process', () => {
     it('starts update first, and grows the count with the sample scripts', async () => {
       await setup()
       const construct = await launchScripts(SAMPLE_SCRIPTS)
-      await vi.waitFor(() => {
-        expect(countOf(construct.reader.read())).toBeGreaterThan(2)
-      })
+      await vi.waitFor(
+        () => {
+          expect(countOf(construct.reader.read())).toBeGreaterThan(2)
+        },
+        { timeout: WAIT_LIMIT_MS },
+      )
       expect((construct.reader.read().update as { begun: boolean }).begun).toBe(true)
     })
 
@@ -382,9 +417,12 @@ describe('the product construct process', () => {
       const scripts = await writeScripts("export default { 'time/advance': () => { throw new Error('boom') } }\n")
       const lines: string[] = []
       const construct = await launchScripts(scripts, { onLine: (line) => lines.push(line) })
-      await vi.waitFor(() => {
-        expect((construct.reader.read().time as TimePart).running).toBe(false)
-      })
+      await vi.waitFor(
+        () => {
+          expect((construct.reader.read().time as TimePart).running).toBe(false)
+        },
+        { timeout: WAIT_LIMIT_MS },
+      )
       await new Promise((resolve) => setTimeout(resolve, 300))
       expect(lines.filter((line) => line.includes('failed at the event'))).toEqual([
         'the script Counter failed at the event time/advance: boom',
