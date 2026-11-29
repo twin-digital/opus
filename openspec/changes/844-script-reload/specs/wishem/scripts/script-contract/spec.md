@@ -31,48 +31,72 @@ The default export of the code file SHALL be an object. Each key SHALL be the na
 
 ## ADDED Requirements
 
-### Requirement: The load of a folder gives a version and a digest of each script
+### Requirement: The load of a folder gives a digest of each script and of the set
 
-The loader SHALL load the scripts of a folder for a version number that the caller gives, and SHALL give the checked scripts and one digest for each script. The digest SHALL change when the code file, the sidecar, or a helper file of the folder changes. A generated file (`.script.gen.ts`) and a test file (`.test.ts`) SHALL NOT change a digest.
+The loader SHALL give the checked scripts, one digest for each script, and one digest for the set. A digest SHALL change when the code file, the sidecar, or a helper file of the folder changes.
 
 #### Scenario: The same files
 
-- **WHEN** a test loads the scripts of one folder for the versions 1 and 2, and no file changed between the two loads
-- **THEN** the two digests of each script are equal
+- **WHEN** a test loads the scripts of one folder two times, and no file changed between the two loads
+- **THEN** the two digests of each script and the two digests of the set are equal
 
 #### Scenario: A changed code file
 
 - **WHEN** a test loads a folder with `Count` and `Color`, changes `Count.ts`, and loads the folder again
-- **THEN** the digest of `Count` changes, and the digest of `Color` does not change
+- **THEN** the digest of `Count` changes, the digest of `Color` does not change, and the digest of the set changes
 
 #### Scenario: A changed helper file
 
 - **WHEN** a folder holds `Count`, `Color`, and the helper file `colors.ts`, and a test changes `colors.ts` and loads the folder again
 - **THEN** the digests of `Count` and of `Color` change
 
+### Requirement: The digests follow the files of the folder
+
+A helper file SHALL be a file of the folder that is not a code file, a sidecar, a generated file (`.script.gen.ts`), or a test file (`.test.ts`). A generated file, a test file, and a file in a sub-folder SHALL NOT change a digest. The reader of digests SHALL hash the files and import nothing.
+
 #### Scenario: A changed generated file
 
 - **WHEN** a test changes `Count.script.gen.ts` and loads the folder again
 - **THEN** no digest changes
 
-### Requirement: A load for a new version runs the new code of each file
+#### Scenario: A changed file in a sub-folder
 
-A load for a version that the process has not loaded SHALL import each code file of the folder again, and each helper file that a code file imports from the folder, so that the scripts of that version run the content of the files at the time of the load. The scripts of an earlier version SHALL keep the code of their load.
+- **WHEN** a test changes a file in a sub-folder of the folder and reads the digests again
+- **THEN** no digest changes
+
+#### Scenario: Reading the digests
+
+- **WHEN** a test reads the digests of a folder that holds a code file with a top-level error
+- **THEN** the read gives the digests and does not fail, and it imports no file
+
+### Requirement: Each load runs the code of the files at the time of the load
+
+Each load of a folder SHALL import each code file of the folder again, and each helper file that a code file imports from the folder, with an import address that no earlier load of the process used. Thus the scripts of a load run the content of the files at the time of the load, and a load SHALL NOT give a module or an error of an earlier load, also an earlier load that failed. The scripts of an earlier load SHALL keep their code.
 
 #### Scenario: A changed code file
 
-- **WHEN** a test loads a folder for the version 1, changes the handler of `Count` to add `10`, and loads the folder for the version 2
-- **THEN** the handler of `Count` of the version 2 adds `10`, and the handler of the version 1 still adds `1`
+- **WHEN** a test loads a folder, changes the handler of `Count` to add `10`, and loads the folder again
+- **THEN** the handler of `Count` of the second load adds `10`, and the handler of the first load still adds `1`
 
 #### Scenario: A changed helper file
 
-- **WHEN** `Color.ts` imports `COLORS` from `./colors.ts`, a test loads the folder for the version 1, changes the first color in `colors.ts` from `#1d4ed8` to `#000000`, and loads the folder for the version 2
-- **THEN** the script `Color` of the version 2 gives `#000000` as its first color, and the script of the version 1 gives `#1d4ed8`
+- **WHEN** `Color.ts` imports `COLORS` from `./colors.ts`, a test loads the folder, changes the first color in `colors.ts` from `#1d4ed8` to `#000000`, and loads the folder again
+- **THEN** the script `Color` of the second load gives `#000000` as its first color, and the script of the first load gives `#1d4ed8`
 
 #### Scenario: Under the permission model
 
-- **WHEN** a process with `--permission` and read access to the folder of the scripts and to the packages of the loader loads a changed helper file for the version 2
-- **THEN** the load succeeds, and the script of the version 2 gives the new value of the helper file
+- **WHEN** a process with `--permission` and read access to the folder of the scripts and to the packages of the loader loads a folder, and then loads it again after a change of a helper file
+- **THEN** both loads succeed, and the script of the second load gives the new value of the helper file
+
+#### Scenario: A load after a failed load
+
+- **WHEN** a test loads a folder whose `Count.ts` has an error of syntax, the load fails, the test corrects `Count.ts`, and loads the folder again
+- **THEN** the second load succeeds and runs the corrected code
+
+#### Scenario: A load of the same content
+
+- **WHEN** a test loads a folder, loads it again with no change, changes `Count.ts`, and loads it a third time
+- **THEN** the third load runs the changed code
 
 ### Requirement: The watch of a folder of scripts reports each change of a file of a script
 

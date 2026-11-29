@@ -101,5 +101,5 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: A product construct process watches the product scripts
 
-- **WHEN** each product construct process loads the scripts of the product scripts folder at its start and again when a file of a script changes, and `wishem build` reads the folder to bundle the scripts
-- **THEN** the container diagram shows the product scripts folder as a store of TypeScript files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", and a relationship from the Wishem command process to it with the label "Reads [file system]"
+- **WHEN** each product construct process loads the scripts of the product scripts folder at its start and again when a file of a script changes, `wishem build` reads the folder to bundle the scripts, and the check of the workbench process loads the folder at a start
+- **THEN** the container diagram shows the product scripts folder as a store of TypeScript files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the Wishem command process to it with the label "Reads [file system]", and a relationship from the workbench process to it with the label "Reads [file system]"

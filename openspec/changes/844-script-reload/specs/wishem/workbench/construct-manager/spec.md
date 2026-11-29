@@ -50,6 +50,21 @@ Each product construct process with product scripts SHALL watch their folder fro
 - **WHEN** the part `update` of `play` holds `reloadError` after a change of `Count.ts`, and a person writes the earlier content of `Count.ts` again
 - **THEN** the record gets `update/reload` with the version that runs, `reloadError` is `null`, and no handler of `reload` runs
 
+#### Scenario: The first change after the start
+
+- **WHEN** `play` runs, no file changed since its start, and a person changes the handler of `Count` to add `10`
+- **THEN** the record gets `update/reload` with the version 2, and the next tick adds `10`
+
+#### Scenario: A change while a reload runs
+
+- **WHEN** a person changes `Count.ts` two times, and the second change comes while the load of the first change runs
+- **THEN** the record holds `update/reload` with the version 2 and then `update/reload` with the version 3, and the code of the last content runs
+
+#### Scenario: Many loads
+
+- **WHEN** the process of `play` has imported its scripts 500 times
+- **THEN** the terminal shows one line that says that each load stays in memory and that Stop and Run frees it
+
 #### Scenario: The terminal
 
 - **WHEN** a person changes `Count.ts` and the reload succeeds, and later a person writes an error into `Count.ts`
@@ -63,6 +78,11 @@ A product construct SHALL load a change of a file of a script that comes after t
 
 - **WHEN** a test starts a product construct with the hold option of the start, changes the handler of `Count` to add `10` while the start is held, and then releases the hold
 - **THEN** the record holds `update/start` and then `update/reload` with the version 2, and the first tick after them adds `10`
+
+#### Scenario: A change during the load of the start
+
+- **WHEN** a person changes a file after the load of the start and before the watch of the process starts, and the process then starts the watch
+- **THEN** the first scan of the watch finds the change, and the record holds `update/reload` after `update/start`
 
 ### Requirement: A step back keeps the current code of the scripts
 

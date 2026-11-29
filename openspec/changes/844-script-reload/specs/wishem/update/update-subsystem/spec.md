@@ -2,12 +2,12 @@
 
 ### Requirement: The part update holds the state of the scripts
 
-The part `update` SHALL hold `begun` (true after `update/start`), `started` (the IDs of the components in the model that got `start`, in the model order), `fault` (the fault, or `null`), `missed` (the state of a held fault, or `null`), `writes` (the store inputs of the handlers of the last input), `version` (the version of the code of the scripts, `1` at the start), and `reloadError` (the last failed reload, or `null`). `started` SHALL hold each live component that got `start`, also a component of a type with no script. The update subsystem SHALL come after `time` and before the wrapped store.
+The part `update` SHALL hold `begun` (true after `update/start`), `started` (the IDs of the components in the model that got `start`, in the model order), `fault` (the fault, or `null`), `missed` (the state of a held fault, or `null`), `writes` (the store inputs of the handlers of the last input), `version` (the version of the code of the scripts, `1` at the start), `digest` (the digest of the set of scripts of that version, `""` for a set with no digests), and `reloadError` (the last failed reload, or `null`). `started` SHALL hold each live component that got `start`, also a component of a type with no script. The update subsystem SHALL come after `time` and before the wrapped store.
 
 #### Scenario: The first part
 
 - **WHEN** a hub has the update and has applied no input
-- **THEN** the part `update` is `{ "begun": false, "started": [], "fault": null, "missed": null, "writes": [], "version": 1, "reloadError": null }`
+- **THEN** the part `update` is `{ "begun": false, "started": [], "fault": null, "missed": null, "writes": [], "version": 1, "digest": "", "reloadError": null }`
 
 #### Scenario: After the start
 
@@ -21,7 +21,7 @@ The part `update` SHALL hold `begun` (true after `update/start`), `started` (the
 
 ### Requirement: The clear of a fault sends the events that the fault held back
 
-In the input that clears a fault, the update subsystem SHALL send the events of the rule of the events, with the components of `live` of `missed` as the components that were live before the input, and the prop names of `changed` of `missed` as the changed props. Each component SHALL get at most one event of the rule of the events, in the model order. Before that event, a component SHALL get `reload` when the rule of a held reload gives it. When `begun` is `false`, the clear SHALL send no event. The writes of these handlers SHALL apply in the input of the clear.
+In the input that clears a fault, the update subsystem SHALL send the events of the rule of the events, with the components of `live` of `missed` as the components that were live before the input, and the prop names of `changed` of `missed` as the changed props. Each component SHALL get at most one event of the rule of the events, in the model order. Before that event, a component SHALL get `reload` when the rule of a held reload gives it. A component SHALL get its events (`reload`, then the event of the rule) before the next component gets its events. When `begun` is `false`, the clear SHALL send no event. The writes of these handlers SHALL apply in the input of the clear.
 
 #### Scenario: A component disabled while a fault is held
 
@@ -53,21 +53,35 @@ In the input that clears a fault, the update subsystem SHALL send the events of 
 - **WHEN** a started `Color` component is live at the fault, the script `Color` is loaded again and an input changes its color while the fault is held, and then the fault clears
 - **THEN** the handler of `reload` of the new code runs for it and then the handler of `changed` of the new code, in the input of the clear
 
+#### Scenario: Two components with a reload and a changed field
+
+- **WHEN** two started `Color` components `a` and `b` are live at the fault, the script `Color` is loaded again and an input changes the color of both while the fault is held, and then the fault clears
+- **THEN** the handlers run in this order: `reload` of `a`, `changed` of `a`, `reload` of `b`, `changed` of `b`
+
 ## ADDED Requirements
 
 ### Requirement: A reload of the scripts is an input of the construct
 
-The input `update/reload` SHALL hold the version of a set of scripts that the process loaded. The update subsystem SHALL set `version` to it and `reloadError` to `null`, and SHALL run the handlers of that version from that input on. The store SHALL keep its state, and no component SHALL get `start` because of a reload. The update subsystem SHALL refuse a version that the process did not load. Both subsystems of the update SHALL declare `update/reload` and `update/reload-failed`.
+The input `update/reload` SHALL hold the version of a set of scripts that the process loaded, and the digest of that set. The update subsystem SHALL set `version` and `digest` to them and `reloadError` to `null`, and SHALL run the handlers of that version from that input on. The store SHALL keep its state.
 
 #### Scenario: The reload keeps the live state
 
 - **WHEN** a script `Count` adds `1` at each tick, the hub applies `update/start` and seven ticks, and then `update/reload` with a version whose `Count` adds `10`
 - **THEN** the count is still `7`, `version` is `2`, no handler of `start` ran in the reload, and the next tick gives the count `17`
 
+### Requirement: A reload with an unknown version or digest is refused
+
+The update subsystem SHALL refuse `update/reload` with a version that the process did not load, or with a digest that differs from the digest of that version in the process. No component SHALL get `start` because of a reload. Both subsystems of the update SHALL declare `update/reload` and `update/reload-failed`.
+
 #### Scenario: A version that the process did not load
 
 - **WHEN** an input subsystem sends `update/reload` with the version `9`, and the process loaded only the versions 1 and 2
 - **THEN** the result is `invalid`, a problem says `The version 9 of the scripts is not loaded in this process.`, and the part `update` does not change
+
+#### Scenario: A digest that differs
+
+- **WHEN** an input subsystem sends `update/reload` with the version `2` and a digest that differs from the digest of the version 2 in the process
+- **THEN** the result is `invalid`, a problem says `The version 2 of the scripts in this process is not the version of the record.`, and the part `update` does not change
 
 #### Scenario: The input types
 
@@ -124,7 +138,7 @@ The input `update/reload-failed` SHALL hold the message of a load that failed. T
 
 ### Requirement: A rewind and a replay run the code of each position
 
-The process SHALL keep each version of the scripts that it loaded. When a rewind or a replay applies an input again, the update subsystem SHALL run the handlers of the version of the part `update` before that input. A replay whose record holds a version that the new hub does not have SHALL fail, and the error SHALL name the version.
+The process SHALL keep each version of the scripts that it loaded, with the digest of its set. When a rewind or a replay applies an input again, the update subsystem SHALL run the handlers of the version of the part `update` before that input.
 
 #### Scenario: A rewind before a reload
 
@@ -141,14 +155,28 @@ The process SHALL keep each version of the scripts that it loaded. When a rewind
 - **WHEN** a new hub with the same versions of the scripts replays the record of the first hub
 - **THEN** the parts `store` and `update` of the new hub are equal to the parts of the first hub, and a rewind of the new hub to each tick gives the count of the first hub at that tick
 
+### Requirement: A replay with other code fails
+
+A replay whose record holds a version that the new hub does not have, or a version whose digest differs from the digest of the same version in the new hub, SHALL fail, and the error SHALL name the version. Thus a replay in a different process never runs different code.
+
 #### Scenario: A replay with no version 2
 
 - **WHEN** a new hub that has only the version 1 replays the record of the first hub
 - **THEN** the hub is not made, and the error names the sequence number of the `update/reload` and says `The version 2 of the scripts is not loaded in this process.`
 
+#### Scenario: A replay in a process with different code for version 1
+
+- **WHEN** a new hub has a version 1 whose digest differs from the digest of the version 1 in the part `update` of the start of the record, and replays the record
+- **THEN** the hub is not made, and the error names the sequence number of the first input of the record and says `The version 1 of the scripts in this process is not the version of the record.`
+
+#### Scenario: A replay with different code for version 2
+
+- **WHEN** a new hub has the same version 1 and a version 2 whose digest differs from the digest of the `update/reload` of the record, and replays the record
+- **THEN** the hub is not made, and the error names the sequence number of that `update/reload` and says `The version 2 of the scripts in this process is not the version of the record.`
+
 ### Requirement: A held fault holds the reload event
 
-While the part `update` holds a fault, `update/reload` SHALL set `version` and SHALL keep the fault, and no handler SHALL run. `missed` SHALL get `reloaded`, the names of the scripts that changed while the fault was held. At the clear, a component of `live` of `missed` that is live after the clear, whose script is in `reloaded`, and that gets no `start`, `enable`, or `disable` SHALL get `reload`.
+While the part `update` holds a fault, `update/reload` SHALL set `version` and `digest` and SHALL keep the fault, and no handler SHALL run. `missed` SHALL get `reloaded`, the names of the scripts that changed while the fault was held. At the clear, for each component in the model order, a component of `live` of `missed` that is live after the clear, whose script is in `reloaded`, and that gets no `start`, `enable`, or `disable` SHALL get `reload`, and then the event of the rule of the events.
 
 #### Scenario: A correction while a fault is held
 
@@ -160,14 +188,33 @@ While the part `update` holds a fault, `update/reload` SHALL set `version` and S
 - **WHEN** a reload of `Color` is held, an input disables the `Color` component, and then the fault clears
 - **THEN** the handler of `disable` of the new `Color` runs for it, and the handler of `reload` does not run
 
+### Requirement: A fault keeps the held reload
+
+When a handler of `reload` throws in an `update/reload`, `missed.reloaded` SHALL get the names of the scripts that changed in that input. When the input that clears a fault faults again, `missed.reloaded` SHALL be kept. Thus no held `reload` event is lost.
+
+#### Scenario: A reload handler that throws holds the reload for each component
+
+- **WHEN** a reload changes `Color`, the handler of `reload` of the new `Color` throws for the second `Color` component after the first `Color` component ran it, and then the designer corrects `Color` with a second reload and an input `time/set-running` sets `running` to `true`
+- **THEN** `reloaded` of `missed` holds `Color` after the first reload, and the handler of `reload` of the corrected `Color` runs for both `Color` components in the input of the clear
+
+#### Scenario: A fault in the input of a clear keeps the held reload
+
+- **WHEN** a reload of `Color` is held, and the input of the clear throws in the handler of `reload` of `Color`
+- **THEN** the fault stays, and `reloaded` of `missed` still holds `Color`
+
 ### Requirement: The scripts port sends the current code after a rewind
 
-After each rewind, when `version` of the part `update` is not the last version that the process loaded, the scripts port SHALL send `update/reload` with the last version. When the last load failed and `reloadError` does not hold its message, the port SHALL send `update/reload-failed` with that message. These inputs SHALL come before each input of a timer after the rewind.
+After each rewind, when `version` of the part `update` is not the last version that the process loaded, or when the last load succeeded and `reloadError` is not `null`, the scripts port SHALL send `update/reload` with the last version. When the last load failed and `reloadError` does not hold its message, the port SHALL send `update/reload-failed` with that message. These inputs SHALL come before each input of a timer after the rewind.
 
 #### Scenario: A step back across a reload
 
 - **WHEN** a construct applies a tick, a reload to the version 2, and `hub/rewind` to the state before the tick
 - **THEN** the record holds `update/reload` with the version 2 after the `hub/rewind`, with no `time/advance` between them, and the next tick runs the handlers of the version 2
+
+#### Scenario: A step back to a position after a corrected failure
+
+- **WHEN** a load fails (`reloadError` is set), a later `update/reload` with the same version corrects it, and then a rewind returns to a position between the failure and the correction
+- **THEN** the port sends `update/reload` with the last version after the `hub/rewind`, and `reloadError` is `null`
 
 #### Scenario: A rewind with no reload
 

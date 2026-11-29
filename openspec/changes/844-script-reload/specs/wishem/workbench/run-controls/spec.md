@@ -1,5 +1,24 @@
 ## MODIFIED Requirements
 
+### Requirement: Step sends one tick of the step length
+
+While `play` is paused, the button `Step` SHALL send `constructs/send` with `play` and `time/advance` whose length is the `stepMs` of the part `time` of `play`, or 50 when the part has no `stepMs`. While `play` runs, has no part `time` on the stage link, or has a part `update` that holds a fault, `Step` SHALL be disabled.
+
+#### Scenario: A step
+
+- **WHEN** `play` of the sample product with its scripts is paused at the tick `t`, and the designer presses `Step`
+- **THEN** the controls show the tick `t + 1`, the time increases by 50 milliseconds, and the count on the stage is one more than before
+
+#### Scenario: Step while the construct runs
+
+- **WHEN** `play` runs with the time state `running`
+- **THEN** the button `Step` is disabled
+
+#### Scenario: Step while a fault is held
+
+- **WHEN** `play` is paused, and the part `update` of the stage link holds a fault
+- **THEN** the button `Step` is disabled, the line of the fault is the first line of the controls and no other line shows except the line of a failed reload under it, and the button `Resume` is enabled
+
 ### Requirement: The controls show the fault of a script
 
 While the part `update` of the stage link holds a fault, the controls SHALL show the status of the time state and a line with the role `alert`: `The script <name> failed at the event <event>: <message>. Correct the script, then press Resume.` When the construct loaded that script again while the fault is held, the second sentence SHALL be `The construct has the new code. Press Resume to continue.` The line SHALL go when the fault goes. `Resume` SHALL stay enabled.

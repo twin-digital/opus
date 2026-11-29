@@ -15,7 +15,7 @@ The milestone `[WSH] Scripts` (#839) gives this result: "A person edits the scri
 - A reload is the input `update/reload` in the record, at the position where the code changed. The live state stays. The construct does not send `start` again.
 - The new event `reload` goes to each started, live component of the component type of each changed script, in the model order. A script can have a handler of `reload`.
 - A script folder that does not load, or does not pass the check, does not replace the code that runs. The input `update/reload-failed` records the error in the part `update`, the terminal shows a line, and the run controls show the error.
-- Question 1 of #839 (a replay across a reload): the construct keeps each version of the code that it loaded. A rewind, a step back, and a replay in the same process apply each recorded input with the code of its position. After a rewind, the construct runs the current code from the next input. A replay in a hub that does not have a version of the record fails with an error that names the version.
+- Question 1 of #839 (a replay across a reload): the construct keeps each version of the code that it loaded. A rewind, a step back, and a replay in the same process apply each recorded input with the code of its position. After a rewind, the construct runs the current code from the next input. A replay in a hub that does not have a version of the record, or that has other code for it (a different digest), fails with an error that names the version.
 - A reload while a fault is held does not clear the fault. The designer presses `Resume`, and the held `reload` events come in the input of the clear. The line of a fault in the run controls tells the designer to press `Resume` after the correction, not `Stop` and `Run`.
 - The architecture document shows the product scripts folder as a store, with the watch of the product construct process.
 
@@ -38,5 +38,5 @@ None.
 ## Impact
 
 - Changed packages: `scripts`, `update`, `construct-manager`, `workbench-app`. Packages whose behavior changes through a dependency: `command` (`wishem start`) and `workbench-archive` (`wishem workbench`).
-- No new package, no new process, and no new dependency between packages. The container diagram gets one store (the product scripts folder) and three relationships.
+- No new package, no new process, and no new dependency between packages. The container diagram gets one store (the product scripts folder) and four relationships.
 - The change builds on #843, which is in apply. Apply of this change starts after #843 merges. See `design.md`, "What this change takes from #843" and "Reconciliation with #843".
