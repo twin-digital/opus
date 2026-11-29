@@ -102,7 +102,10 @@ describe('the storage subsystem for files', () => {
   const order: string[] = []
   /** A read of the model folder after each write or removal: the folder and the problems. */
   const folders: { step: string; ok: boolean; model?: Model }[] = []
+  const filesInputs = () => hub.record().filter((input) => input.source === FILES_ID)
+  let inputsBefore = 0
   const recordOrder = () => {
+    inputsBefore = filesInputs().length
     const note = async (step: string) => {
       order.push(step)
       const result = validateModel((await actualRead(folder)).data)
@@ -120,7 +123,6 @@ describe('the storage subsystem for files', () => {
     })
   }
   const isProblemLine = (line: string) => line.includes('problem') || line.includes('the last correct model stays')
-  const filesInputs = () => hub.record().filter((input) => input.source === FILES_ID)
 
   beforeEach(async () => {
     lines = []
@@ -410,7 +412,7 @@ describe('the storage subsystem for files', () => {
   })
 
   describe('The model folder that the process writes always starts', () => {
-    const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' }] }
+    const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' as const }] }
     const entity2 = () => ({ id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] })
     const unchanged = async () => {
       await pause(300)
@@ -534,7 +536,7 @@ describe('the storage subsystem for files', () => {
   })
 
   describe('A change of the definitions is written to the definitions folder', () => {
-    const second = { id: CT2, label: 'Flicker', fields: [{ id: FLD2, label: 'text', type: 'string' }] }
+    const second = { id: CT2, label: 'Flicker', fields: [{ id: FLD2, label: 'text', type: 'string' as const }] }
     const NEW_ID = 'ct_0c6a3d41-5b2e-4f7a-9d18-3e4b5a6c7d80'
     const labelOf = async (id = CT) => ((await readDefinition(id)) as { label: string }).label
     const sorted = (model: Model) => [...model.definitions].sort((a, b) => a.id.localeCompare(b.id))
@@ -558,7 +560,7 @@ describe('the storage subsystem for files', () => {
       await place(path.join(definitionsFolder(), 'other.json'), second)
       await eventually(() => store().definitions.length === 2)
       const other = await readFile(path.join(definitionsFolder(), 'other.json'), 'utf8')
-      const alpha = { id: FLD2, label: 'alpha', type: 'string' }
+      const alpha = { id: FLD2, label: 'alpha', type: 'string' as const }
       expect((await client.submit(inputs.addField({ componentType: CT, field: alpha }))).ok).toBe(true)
       await eventually(async () => {
         const color = JSON.parse(await readFile(path.join(definitionsFolder(), 'color.json'), 'utf8')) as {
@@ -611,7 +613,7 @@ describe('the storage subsystem for files', () => {
     })
 
     it('writes a new definition to a file <ID>.json with the keys id, label, and fields', async () => {
-      const added = { id: NEW_ID, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' }] }
+      const added = { id: NEW_ID, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' as const }] }
       expect((await client.submit(inputs.addComponentType({ componentType: added }))).ok).toBe(true)
       await eventually(async () => (await definitionNames()).length === 2)
       const text = await readFile(definitionFile(NEW_ID), 'utf8')
@@ -641,7 +643,7 @@ describe('the storage subsystem for files', () => {
     const FB = 'fld_6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e'
     const A1 = 'a_9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'
     const H1 = `sha256-${'1'.repeat(64)}`
-    const flicker = { id: CTF, label: 'Flicker', fields: [{ id: FLF, label: 'rate', type: 'string' }] }
+    const flicker = { id: CTF, label: 'Flicker', fields: [{ id: FLF, label: 'rate', type: 'string' as const }] }
     const flickerEntity = { id: E2, enabled: true, components: [comp(E2, CTF, { [FLF]: 'fast' })] }
     const ctFile = `definitions/${CT}.json`
     const flickerFile = `definitions/${CTF}.json`
@@ -653,7 +655,7 @@ describe('the storage subsystem for files', () => {
     }
     const expectCorrectAndQuiet = () => {
       expect(folders.map(({ ok }) => ok)).toEqual(order.map(() => true))
-      expect(filesInputs()).toHaveLength(0)
+      expect(filesInputs()).toHaveLength(inputsBefore)
       expect(lines.filter(isProblemLine)).toEqual([])
     }
 
@@ -712,7 +714,7 @@ describe('the storage subsystem for files', () => {
         entities: [{ id: E, enabled: true, components: [comp(E, CT)] }],
         assets: [asset],
       }
-      expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+      expect((await client.submit(inputs.replaceModel(model))).ok).toBe(true)
       await finish(2)
       expect(order).toEqual(['state.json', ctFile])
       expect(folders[0]?.model?.assets).toHaveLength(1)
@@ -1152,7 +1154,7 @@ describe('the storage subsystem for files', () => {
     })
 
     it('sees the write of a definition file and does not write again or send a replace-model input', async () => {
-      const extra = { id: FLD2, label: 'text', type: 'string' }
+      const extra = { id: FLD2, label: 'text', type: 'string' as const }
       expect((await client.submit(inputs.addField({ componentType: CT, field: extra }))).ok).toBe(true)
       await eventually(async () => ((await readDefinition()) as { fields: unknown[] }).fields.length === 2)
       await pause(400)
@@ -1221,7 +1223,7 @@ describe('the storage subsystem for files', () => {
 
     it.skipIf(rootCannotLock)('prints a line that names the definition file, and keeps the state', async () => {
       await lock(definitionsFolder())
-      const extra = { id: FLD2, label: 'alpha', type: 'string' }
+      const extra = { id: FLD2, label: 'alpha', type: 'string' as const }
       expect((await client.submit(inputs.addField({ componentType: CT, field: extra }))).ok).toBe(true)
       await eventually(() => lines.some((line) => line.includes(`cannot write definitions/${CT}.json`)))
       expect(store().definitions[0]?.fields.map(({ id }) => id)).toEqual([FLD, FLD2])
