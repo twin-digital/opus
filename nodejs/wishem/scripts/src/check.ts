@@ -1,6 +1,13 @@
 import { isCustomEventName } from './custom-event.js'
 import { parseScriptSidecar } from './sidecar.js'
-import { SCRIPT_EVENTS, ScriptError, type Handler, type LoadedScript, type PropValue, type ScriptSource } from './types.js'
+import {
+  SCRIPT_EVENTS,
+  ScriptError,
+  type Handler,
+  type LoadedScript,
+  type PropValue,
+  type ScriptSource,
+} from './types.js'
 
 type AnyHandler = Handler<Record<string, PropValue>>
 

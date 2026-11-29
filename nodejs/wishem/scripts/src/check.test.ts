@@ -49,7 +49,9 @@ describe('checkScripts', () => {
   })
 
   it('accepts a custom name with digits and hyphens', () => {
-    const scripts = checkScripts([source('Count', { code: { default: { 'reset-title': handler, 'step-2': handler } } })])
+    const scripts = checkScripts([
+      source('Count', { code: { default: { 'reset-title': handler, 'step-2': handler } } }),
+    ])
     expect(Object.keys(scripts[0].handlers)).toEqual(['reset-title', 'step-2'])
   })
 
