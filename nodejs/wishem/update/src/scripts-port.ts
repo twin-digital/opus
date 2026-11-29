@@ -3,7 +3,7 @@ import type { Hub, HubEvent, SubmitResult } from '@thrashplay/wishem-hub'
 import { changedScripts, type ScriptSet } from '@thrashplay/wishem-scripts'
 import type { ScriptLibrary } from './library.js'
 import type { ScriptFault, UpdatePart } from './part.js'
-import { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_START } from './update.js'
+import { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_START } from './update.js'
 
 export const SCRIPTS_ID = 'scripts'
 
@@ -33,7 +33,8 @@ const ignore = (): void => undefined
 
 /**
  * Attaches the input subsystem `scripts` to a running hub and sends `update/start`.
- * While the part `update` holds a fault, it pauses the time. Throws when the hub is not running or has no update subsystem.
+ * While the part `update` holds a fault, it pauses a running part `time`. After a rewind or a resume that leaves
+ * `begun` `false` and no fault, it sends `update/start` again. Throws when the hub is not running or has no update subsystem.
  * The option `onFault` is a listener that exists before `update/start`.
  */
 export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): ScriptsPort => {
@@ -138,18 +139,19 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     if (fault !== null && isRecord(time) && time.running === true && !pausing) {
       pause()
     }
-    if (event.type === 'applied' && event.input.type === 'hub/rewind') {
-      restore(part)
+    if (event.type !== 'applied') {
+      return
     }
-    if (
-      event.type === 'applied' &&
-      event.input.type === 'time/set-running' &&
-      isRecord(event.input.payload) &&
-      event.input.payload.running === true &&
-      !part.begun &&
-      !starting
-    ) {
+    const { input } = event
+    const rewound = input.type === 'hub/rewind'
+    const resumed =
+      input.type === UPDATE_RESUME ||
+      (input.type === 'time/set-running' && isRecord(input.payload) && input.payload.running === true)
+    if ((rewound || resumed) && !part.begun && fault === null && !starting) {
       start()
+    }
+    if (rewound) {
+      restore(part)
     }
   }
 

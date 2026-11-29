@@ -14,12 +14,15 @@ import {
 } from '@thrashplay/wishem-scripts'
 import { changedProps, eventsOf, liveComponents, retypedComponents, type ComponentEvent } from './events.js'
 import { createScriptLibrary, type ScriptLibrary } from './library.js'
+import { sendEvent } from './send.js'
 import type { MissedEvents, ScriptFault, StoreWrite, UpdatePart } from './part.js'
 
 export const UPDATE_ID = 'update'
 export const UPDATE_START = 'update/start'
 export const UPDATE_RELOAD = 'update/reload'
 export const UPDATE_RELOAD_FAILED = 'update/reload-failed'
+export const UPDATE_SEND = 'update/send'
+export const UPDATE_RESUME = 'update/resume'
 
 const TICK = 'time/advance'
 const SET_RUNNING = 'time/set-running'
@@ -106,7 +109,16 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     return view
   }
   const inputs = storeInputs(store.id)
-  const types = [...store.inputs, TICK, SET_RUNNING, UPDATE_START, UPDATE_RELOAD, UPDATE_RELOAD_FAILED]
+  const types = [
+    ...store.inputs,
+    TICK,
+    SET_RUNNING,
+    UPDATE_START,
+    UPDATE_RELOAD,
+    UPDATE_RELOAD_FAILED,
+    UPDATE_SEND,
+    UPDATE_RESUME,
+  ]
   const storeTypes = new Set(store.inputs)
 
   const writeInput = (input: RecordedInput, write: StoreWrite): RecordedInput => {
@@ -270,6 +282,23 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     return { ...part, started, fault: null, missed: null, writes: handled.writes }
   }
 
+  /** `update/send`: runs the handler of a custom name for one component. */
+  const send = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
+    const model = context.read()[store.id] as Model
+    const event = sendEvent(input.payload, model, part.begun, view.scripts)
+    const handled = runHandlers([event], model, input, context, undefined, view)
+    if (handled.fault) {
+      const live = liveComponents(model)
+      return {
+        ...part,
+        fault: { ...handled.fault, seq: input.seq },
+        missed: { live: part.started.filter((id) => live.has(id)), changed: {}, reloaded: [], corrected: [] },
+        writes: [],
+      }
+    }
+    return part.writes.length === 0 && handled.writes.length === 0 ? part : { ...part, writes: handled.writes }
+  }
+
   /** Checks the payload of `update/reload`. Gives the new set and the names of the changed scripts. */
   const resolveReload = (part: UpdatePart, current: ScriptSet, input: RecordedInput) => {
     const payload = input.payload
@@ -369,8 +398,9 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
       const view = viewOf(part.version, current)
       const { propMapOf } = view
       const held = part.fault
-      if (input.type === SET_RUNNING) {
-        if (held !== null && isRecord(input.payload) && input.payload.running === true) {
+      if (input.type === SET_RUNNING || input.type === UPDATE_RESUME) {
+        const resumes = input.type === UPDATE_RESUME || (isRecord(input.payload) && input.payload.running === true)
+        if (held !== null && resumes) {
           return clear(part, input, context, view)
         }
         return part.writes.length === 0 ? part : { ...part, writes: [] }
@@ -389,6 +419,9 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
       }
       if (input.type === UPDATE_RELOAD_FAILED) {
         return reloadFailed(part, input)
+      }
+      if (input.type === UPDATE_SEND) {
+        return send(part, input, context, view)
       }
       const tick = input.type === TICK ? readTick(input, context) : undefined
       const before = context.read()[store.id] as Model

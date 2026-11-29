@@ -98,6 +98,8 @@ describe('createUpdate: the store', () => {
       'update/start',
       'update/reload',
       'update/reload-failed',
+      'update/send',
+      'update/resume',
     ])
     expect(update.inputs).toEqual(wrapped.inputs)
   })
@@ -124,6 +126,8 @@ describe('createUpdate: the store', () => {
       'update/start',
       'update/reload',
       'update/reload-failed',
+      'update/send',
+      'update/resume',
     ])
     expect(subsystems[1]?.inputs).toEqual(subsystems[2]?.inputs)
     await input.submit({ type: 'update/start' })
@@ -803,5 +807,34 @@ describe('createUpdate: an asset', () => {
     expect(after.assets).toBe(before.assets)
     expect(after.entities).toBe(before.entities)
     expect(fieldsOf(after.assets[0], COUNTER)?.[COUNT]).toBe(5)
+  })
+})
+
+describe('createUpdate: update/send and update/resume with a held fault', () => {
+  const faulty: LoadedScript = {
+    name: 'Counter',
+    componentType: COUNTER,
+    props: { count: COUNT },
+    handlers: {
+      'reset-count': () => ({ count: 0 }),
+      boom: () => {
+        throw new Error('boom')
+      },
+    },
+  }
+
+  it('clears the fault with update/resume, and refuses update/send while the fault is held', async () => {
+    const { hub, input } = setup([faulty], { time: false })
+    await input.submit({ type: 'update/start' })
+    await input.submit({ type: 'update/send', payload: { component: C1, name: 'boom' } })
+    expect((hub.read()[UPDATE_ID] as UpdatePart).fault).not.toBeNull()
+    const refused = await input.submit({ type: 'update/send', payload: { component: C1, name: 'reset-count' } })
+    expect(refused).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(JSON.stringify(refused.ok ? [] : refused.problems)).toContain(
+      'A fault of the script Counter holds the construct.',
+    )
+    expect((await input.submit({ type: 'update/resume' })).ok).toBe(true)
+    expect((hub.read()[UPDATE_ID] as UpdatePart).fault).toBeNull()
+    expect((hub.read()[UPDATE_ID] as UpdatePart).missed).toBeNull()
   })
 })

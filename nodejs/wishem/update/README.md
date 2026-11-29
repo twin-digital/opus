@@ -9,7 +9,7 @@ The update subsystem of a Wishem construct. It runs the handlers of the scripts 
 - The update subsystem has the ID `update`. It holds the state of the scripts (the part `update`) and runs the handlers.
 - The wrapped store has the ID and the first part of `store`. It applies each input type of the store as the store does, and then the writes of the handlers of that input.
 
-Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`: `[time, ...createUpdate(...)]`. A construct has one update subsystem. The two subsystems declare the same input types: each input type of the store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, and `update/reload-failed`.
+Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`: `[time, ...createUpdate(...)]`. A construct has one update subsystem. The two subsystems declare the same input types: each input type of the store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, `update/reload-failed`, `update/send`, and `update/resume`.
 
 `scripts` is the list of checked scripts (`LoadedScript` of `@thrashplay/wishem-scripts`). The default is an empty list. It makes a library with one version and the digest `""`. See that package for the files and the handlers of a script. `library` is a script library (see "The library and the reload"). Give `scripts` or `library`, not both.
 
@@ -91,19 +91,27 @@ While `fault` is not `null`:
 
 - No handler runs.
 - The wrapped store applies each input of the store. `missed.changed` gets the names of the props that the input changed.
-- `time/advance` and `update/start` are refused with `A fault of the script <name> holds the construct.`.
+- `time/advance`, `update/start`, and `update/send` are refused with `A fault of the script <name> holds the construct.`.
 - `update/reload` sets `version`, `digest`, and `reloadError`, and keeps the fault. `missed.reloaded` and `missed.corrected` get the names of the changed scripts, in the order of the names. `corrected` names only the scripts that a reload changed while the fault was held.
 - `update/reload-failed` sets `reloadError` and keeps the fault.
 - `time/set-running` with `running` `false` keeps the fault.
 
-`time/set-running` with `running` `true` clears `fault` and `missed`. In that input, the update subsystem sends the events that the fault held back, with the rule of the events: the components of `missed.live` are the components that were live before the input, and `missed.changed` gives the changed props. The handlers are those of the current version. A component of `missed.live` that is live after the clear, whose script is in `missed.reloaded`, and that gets no `start`, `enable`, or `disable`, gets `reload` and then its event of the rule (`changed` or none), before the next component. A component that gets a different type gets `start` and no `reload`. Each other component gets at most one event, in the model order. A component that was disabled and enabled again gets no event. When `begun` is `false`, the clear sends no event. The writes of these handlers apply in the input of the clear. A handler that faults at the clear gives a new fault, and `missed` stays, with `reloaded`. `corrected` is empty then.
+`update/resume`, or `time/set-running` with `running` `true`, clears `fault` and `missed`. In that input, the update subsystem sends the events that the fault held back, with the rule of the events: the components of `missed.live` are the components that were live before the input, and `missed.changed` gives the changed props. The handlers are those of the current version. A component of `missed.live` that is live after the clear, whose script is in `missed.reloaded`, and that gets no `start`, `enable`, or `disable`, gets `reload` and then its event of the rule (`changed` or none), before the next component. A component that gets a different type gets `start` and no `reload`. Each other component gets at most one event, in the model order. A component that was disabled and enabled again gets no event. When `begun` is `false`, the clear sends no event. The writes of these handlers apply in the input of the clear. A handler that faults at the clear gives a new fault, and `missed` stays, with `reloaded`. `corrected` is empty then.
+
+## update/send and update/resume
+
+`update/send` has the payload `{ component, name }` (`SendPayload` of `@thrashplay/wishem-scripts`). It runs the handler `name` of the script of the component type for that component only, with the event `{ type: name }` and `random()` of the sequence number of the input. The handler writes as for each other event. The input sends no `changed` event and no event to another component.
+
+The update subsystem refuses `update/send` with the reason `invalid` and no record when the payload is not correct, the name is not a custom name, the component is not in an entity (also in an asset), the component or its entity is disabled, `begun` is `false`, a fault is held, the component type has no script, or the script has no handler of the name.
+
+`update/resume` clears a held fault with the rule of `time/set-running` with `running` `true`, and does not change the part `time`. With no held fault, it runs no handler and sets `writes` to an empty list. The part is the same object when `writes` is already empty.
 
 ## The scripts port
 
 `attachScripts(hub, options?)` gives a `ScriptsPort`. The option `onFault` is a listener that exists before `update/start`, so it gets a fault of the event `start`. A listener that `onFault` of the port adds gets only the faults after it.
 
-- It sends `update/start` after the attach, and again when a fault of `update/start` clears.
-- After each applied input, when `fault` is not `null` and `running` of the part `time` is `true`, it sends `time/set-running` with `running` `false`. It sends one pause for the ticks of one call of the clock, and one after a rewind to a held fault. It does not pause after Resume.
+- It sends `update/start` after the attach. It sends it again after an applied `update/resume` or `time/set-running` with `running` `true`, and after a rewind, when `begun` is `false` and no fault is held. A rewind to the sequence number 0 gives `begun` `false`. A rewind to a held fault of the start sends no `update/start`.
+- After each applied input, when `fault` is not `null` and the joined state has a part `time` with `running` `true`, it sends `time/set-running` with `running` `false`. It sends one pause for the ticks of one call of the clock, and one after a rewind to a held fault. It does not pause after Resume. A construct with no part `time` gets no pause.
 - `onFault(listener)` calls the listener one time for each fault with a `seq` that the port has not seen, from the time of the call. A fault of `update/start` that the hub applies during `attachScripts` goes only to the option `onFault`. A rewind to a held fault gives no call. A refusal of `update/start` gives a call with the event `update/start`. That fault has the script `update`, empty `entity` and `component`, and the text of the refusal as `message`. It returns a function that removes the listener.
 - The option `library` is the library of `createUpdate`. Without it, `reload` is refused.
 - `reload(set)` adds the set to the library and sends `update/reload` with the new version and its digest. It gives `{ ok: true, version, changed }`, or the rejection of the hub. When no script of the set differs from the last version, it adds no version and sends `update/reload` with the last version, which clears `reloadError`.
