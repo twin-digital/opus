@@ -1,5 +1,6 @@
 import { AppBar, type RenameOutcome, type ResetOutcome } from '../../../components/AppBar.js'
 import { ZeroState } from '../../../components/ZeroState.js'
+import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 
 const accept = (): Promise<RenameOutcome> => Promise.resolve({ saved: true })
@@ -37,6 +38,16 @@ export const AppBarAndZeroState = () => (
     </Specimen>
     <Specimen label='App bar, reset title'>
       <AppBar title='Wishem' onRename={accept} onResetTitle={reset} />
+    </Specimen>
+    <Specimen label='App bar, reset title, hover'>
+      <Forced state='hover'>
+        <AppBar title='Wishem' onRename={accept} onResetTitle={reset} />
+      </Forced>
+    </Specimen>
+    <Specimen label='App bar, reset title, pressed'>
+      <Forced state='active'>
+        <AppBar title='Wishem' onRename={accept} onResetTitle={reset} />
+      </Forced>
     </Specimen>
     <Specimen label='App bar, reset title saving'>
       <AppBar title='Wishem' onRename={accept} onResetTitle={reset} initialReset={{ state: 'saving' }} />

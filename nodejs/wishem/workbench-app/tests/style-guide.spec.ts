@@ -298,6 +298,55 @@ test.describe('components section', () => {
       await expect(stopped.getByRole('button')).toHaveCount(0)
     })
 
+    test(`${id}: the Reset title button on the night bar is readable at rest, on hover, and on press`, async ({
+      page,
+    }) => {
+      const colorsOf = (locator: Locator) =>
+        locator.evaluate((element) => {
+          const toRgb = (value: string) => {
+            const context = document.createElement('canvas').getContext('2d')
+            if (!context) {
+              throw new Error('no canvas')
+            }
+            context.fillStyle = '#000'
+            context.fillRect(0, 0, 1, 1)
+            context.fillStyle = value
+            context.fillRect(0, 0, 1, 1)
+            return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))
+          }
+          const { color, backgroundColor } = getComputedStyle(element)
+          return { color: toRgb(color), background: toRgb(backgroundColor) }
+        })
+      const luminance = (rgb: number[]) => {
+        const [r = 0, g = 0, b = 0] = rgb.map((v) => {
+          const c = v / 255
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const ratio = (a: number[], b: number[]) => {
+        const hi = Math.max(luminance(a), luminance(b))
+        const lo = Math.min(luminance(a), luminance(b))
+        return (hi + 0.05) / (lo + 0.05)
+      }
+      const button = (label: string) => specimen(page, id, label).getByRole('button', { name: 'Reset title' })
+      const rest = await colorsOf(button('App bar, reset title'))
+      const hover = await colorsOf(button('App bar, reset title, hover'))
+      const pressed = await colorsOf(button('App bar, reset title, pressed'))
+      expect(hover.background).not.toEqual(rest.background)
+      expect(pressed.background).not.toEqual(hover.background)
+      for (const [state, look] of [
+        ['rest', rest],
+        ['hover', hover],
+        ['pressed', pressed],
+      ] as const) {
+        expect(ratio(look.color, look.background), state).toBeGreaterThanOrEqual(4.5)
+      }
+      const real = button('App bar, reset title')
+      await real.hover()
+      expect(await colorsOf(real)).toEqual(hover)
+    })
+
     test(`${id}: at 390 pixels the app bar and the callout of the workbench script need no horizontal scroll`, async ({
       page,
     }) => {

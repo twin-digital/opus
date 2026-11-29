@@ -839,7 +839,7 @@ Options for the fault:
 
 Options for the custom event:
 
-1. **The catalog `Button` `Reset title` (variant `quiet`) at the end of the bar (selected).** A quiet button does not compete with the title.
+1. **The catalog `Button` `Reset title` (variant `night`) at the end of the bar (selected).** A quiet look does not compete with the title.
 2. A menu in the bar. Rejected: one action does not need a menu.
 3. Only a key. Rejected: a designer does not find a key.
 
@@ -869,7 +869,7 @@ The callout of a fault, under the bar:
 ┃ AppBar C_5D1F8A3E                                                    [Resume]
 ```
 
-- Components: the catalog `Callout` (variant `danger`, title `Script error`), the catalog `Button` (`quiet` for `Reset title`, `neutral` for `Resume`), and the existing app bar. No new component and no new token.
+- Components: the catalog `Callout` (variant `danger`, title `Script error`), the catalog `Button` (`night` for `Reset title`, the quiet look on a night surface; `neutral` for `Resume`), and the existing app bar. No new component and no new token.
 - States of `Reset title`: ready, loading (the button shows its spinner and ignores clicks), and refused (the line below the bar). With no `onResetTitle`, no button shows. In light and dark mode.
 - The text of the callout is `faultLine(fault, update)` of `script-fault.ts`. After a reload that changed the script of the fault, the second sentence is `The construct has the new code. Press Resume to continue.`
 - States of the callout: shown with `Resume`, shown after a reload that corrected the script, shown with `Resume` in the loading state, shown for a fault of the script process (the text `The workbench scripts stopped: <message>` and no button), and not shown. A refused `Resume` shows a line under the button with the problem. In light and dark mode.
@@ -1026,7 +1026,7 @@ The automated tests of the guide:
   | 7    | The original `AppBar.ts`, `Resume`, `Reset title`           | 8 `update/reload` (version 4), 9 `update/resume`, 10 `update/send`           | `Wishem`        | 12        | none                                                |
   | 9    | `hub/rewind` to the input of step 3                         | 11 `hub/rewind`, then 12 `update/reload` (version 4) from the port           | `Wishem studio` | 1         | none                                                |
 
-  The restored values of step 9 (`Wishem studio` and `1`) differ from the values before it (`Wishem` and `12`). The test has at most 14 waits. Each wait has its own limit of 6 seconds, 3 times the expected time of at most 2 seconds (an applied input takes less than 1 second; a reload takes the quiet time of 50 milliseconds and one load). The sum of the limits is 84 seconds. The test timeout is 120 seconds: more than the sum of the limits and the time of the actions, and less than 150 seconds, so the file ends in less than 150 seconds. The server is a Playwright `webServer`, so Playwright ends it and its script process after the run.
+  The restored values of step 9 (`Wishem studio` and `1`) differ from the values before it (`Wishem` and `12`). The test has 22 waits (10 applied inputs and 12 page checks). Each wait has its own limit of 3 seconds, 3 times the expected time of at most 1 second (an applied input takes less than 1 second; a reload takes the quiet time of 50 milliseconds and one load). The sum of the limits is 66 seconds. The test timeout is 100 seconds: more than the sum of the limits and the time of the actions, and less than 150 seconds, so the file ends in less than 150 seconds. The server is a Playwright `webServer`, so Playwright ends it and its script process after the run.
 
 - `workbench-app/tests/stage-send.guide.spec.ts` (Playwright, on a new server `--stage-send`, port 4191) does step 11. The server copies the base model to `.e2e-stage-model/`, the sample product model to `.e2e-stage-product/`, the sample scripts to `.e2e-stage-scripts/`, and the sample views to `.e2e-stage-views/`. Then it copies the two fixture files of `tests/fixtures/stage-send/` over `Count.ts` and `Count.tsx` of the copies. The fixture files import only packages, so they type-check where they are. The server `--run` does not change, so `run.guide.spec.ts` and its baselines do not change. The test presses `Run`, waits for the `applied` event of the stage link with a count of 5 or more, presses `Pause`, and waits for `running` `false`. It reads the count (5 or more), presses the button of the view, and waits for the count `0`. The count after the press (`0`) differs from the count before it. The test has 5 waits with a limit of 10 seconds each (the start of `play` takes about 1 second) and a test timeout of 90 seconds.
 - `construct-manager/src/script-host/probe.test.ts` and `call-sync.test.ts` (Task 1) start a real bridge worker and a real child under `--permission`.

@@ -115,8 +115,8 @@ export const AppBar = ({ title, onRename, onResetTitle, initialReset, initial }:
   }
 
   const resetButton = onResetTitle && (
-    <span className='ml-auto shrink-0 [&>button]:text-on-night'>
-      <Button variant='quiet' loading={resetting} onClick={resetTitle}>
+    <span className='ml-auto shrink-0'>
+      <Button variant='night' loading={resetting} onClick={resetTitle}>
         Reset title
       </Button>
     </span>

@@ -427,14 +427,14 @@ describe('AppBar with the button Reset title', () => {
     })
   }
 
-  it('shows the button after the title in the bar, as a quiet button', () => {
+  it('shows the button after the title in the bar, as a night button', () => {
     draw({ onResetTitle: () => Promise.resolve({ reset: true }) })
     const header = container.querySelector('header')
     expect(header?.contains(reset() ?? null)).toBe(true)
     expect(container.querySelector('h1')?.compareDocumentPosition(reset() as Node)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
-    expect(reset()?.parentElement?.className).toContain('text-on-night')
+    expect(reset()?.classList.contains('text-on-night')).toBe(true)
   })
 
   it('shows no button with no function', () => {

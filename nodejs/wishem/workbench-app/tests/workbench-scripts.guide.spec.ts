@@ -8,14 +8,14 @@ import { scriptsFolder } from '@thrashplay/wishem-workbench'
 import { writeOnce } from './write-script.js'
 
 // Steps 3, 4, 5, 6, 7, and 9 of "The test guide", in one test, on the server `--scripts` (port 4189).
-// 16 waits of 6 seconds (3 times the expected time of at most 2 seconds) are 96 seconds. The timeout is 120 seconds.
+// 22 waits of 3 seconds (3 times the expected time of at most 1 second) are 66 seconds. The timeout is 100 seconds.
 const LINK = 'ws://127.0.0.1:4189/link'
-const WAIT_MS = 6000
+const WAIT_MS = 3000
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const RENAMES = 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45'
 const scriptPath = join(import.meta.dirname, '..', '.e2e-scripts', 'AppBar.ts')
 
-test.setTimeout(120_000)
+test.setTimeout(100_000)
 
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title })
 
