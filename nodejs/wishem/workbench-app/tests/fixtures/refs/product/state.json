@@ -1,0 +1,42 @@
+{
+  "entities": [
+    {
+      "id": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+          "type": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+          "enabled": true,
+          "fields": { "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705": 0 }
+        },
+        {
+          "id": "c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94",
+          "type": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+          "enabled": true,
+          "fields": { "fld_694d6cb2-97e8-444e-961e-aa76744837fb": "#1d4ed8" }
+        },
+        {
+          "id": "c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+          "type": "ct_9e3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c",
+          "enabled": true,
+          "fields": { "fld_0f4b5c6d-7e8f-4a9b-8c0d-2e3f4a5b6c7d": "hero" }
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "type": "ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+          "enabled": true,
+          "fields": {}
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 /** An ID has a prefix for its kind (`ct_`, `fld_`, `e_`, `a_`, or `c_`) and a UUID in lowercase. */
 export type Id = string
 
-export type FieldType = 'string' | 'number' | 'boolean' | 'reference' | 'reference-list' | 'bytes' | 'asset'
+export type FieldType =
+  'string' | 'number' | 'boolean' | 'reference' | 'reference-list' | 'bytes' | 'asset' | 'component'
 
 /** The field types, in the order of the specification. */
 export const FIELD_TYPES: readonly FieldType[] = [
@@ -12,13 +13,24 @@ export const FIELD_TYPES: readonly FieldType[] = [
   'reference-list',
   'bytes',
   'asset',
+  'component',
 ]
 
 /**
  * A reference is the ID of an entity. A reference list is a list of distinct entity IDs.
  * A `bytes` value is a content hash. An `asset` value is the ID of an asset.
+ * A `component` value is the ID of a component.
  */
 export type FieldValue = string | number | boolean | readonly Id[]
+
+/** One item of the `requires` of a `component` field. */
+export interface FieldRequirement {
+  /** A prop name. It matches the first field whose label is this name exactly. */
+  name: string
+  type: FieldType
+  /** Only for the type `bytes`: one media type that the field of the target must accept. */
+  accept?: string
+}
 
 export interface FieldDefinition {
   id: Id
@@ -26,8 +38,8 @@ export interface FieldDefinition {
   type: FieldType
   /** Only on a `bytes` field: one media type or more, such as `image/*`. */
   accept?: string[]
-  /** Only on an `asset` field: the ID of a component type that the asset must have. */
-  requires?: Id
+  /** On an `asset` field: the ID of a component type. On a `component` field: the fields that the target must have. */
+  requires?: Id | FieldRequirement[]
 }
 
 export interface ComponentTypeDefinition {

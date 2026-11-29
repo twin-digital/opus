@@ -8,12 +8,12 @@ Defines the product panel: the tool of the workbench page that lists the entitie
 
 ### Requirement: The page shows the product panel when a product is mounted
 
-When the joined state of the link has the part `product`, the page SHALL show the product panel in the space below the pictures of the views. When the joined state has no part `product`, the page SHALL NOT show the product panel. The product panel SHALL read the part `product` only, and SHALL NOT read the parts `store` or `constructs`.
+When the joined state of the link has the part `product`, the page SHALL show the product panel in the space below the pictures of the views. When the joined state has no part `product`, the page SHALL NOT show the product panel. The product panel SHALL read the parts `product` and `store` only, and SHALL NOT read the part `constructs`. It SHALL read the part `store` only for the model `Workbench` of the select `Model` and for the options of a `component` field of the workbench.
 
 #### Scenario: A workbench with the sample product
 
 - **WHEN** the workbench runs with the sample product mounted, and a web browser opens the page
-- **THEN** the page shows the app bar, and below it the product panel with one entity in the list
+- **THEN** the page shows the app bar, and below it the product panel with the select `Model` at `Product` and one entity in the list
 
 #### Scenario: A workbench with no product
 
@@ -22,7 +22,7 @@ When the joined state of the link has the part `product`, the page SHALL show th
 
 ### Requirement: The list shows each entity of the product
 
-The product panel SHALL show one item for each entity of the part `product`, in the order of the entities. Each item SHALL show the name of the entity and the short form of its ID. The name SHALL be the labels of the component types of its components, in the order of the components, with a comma and a space between them. An entity with no component SHALL have the name `No components`. The short form SHALL be the first 10 characters of the ID.
+The product panel SHALL show one item for each entity of the model of the panel, in the order of the entities. Each item SHALL show the name of the entity and the short form of its ID. The name SHALL be the labels of the component types of its components, in the order of the components, with a comma and a space between them. An entity with no component SHALL have the name `No components`. The short form SHALL be the first 10 characters of the ID.
 
 #### Scenario: The sample entity
 
@@ -31,12 +31,12 @@ The product panel SHALL show one item for each entity of the part `product`, in 
 
 #### Scenario: A product with no entity
 
-- **WHEN** the part `product` has no entity
+- **WHEN** the model of the panel has no entity
 - **THEN** the list shows the zero state with the text `No entities yet.`
 
 ### Requirement: The list follows the part product
 
-After each input that changes the part `product`, the product panel SHALL show the new entities and the new values. The person SHALL NOT need to reload the page. The selection SHALL stay on the same entity ID while that entity exists. When the selected entity is removed, the panel SHALL clear the selection.
+After each input that changes the model of the panel, the product panel SHALL show the new entities and the new values. The person SHALL NOT need to reload the page. The selection SHALL stay on the same entity ID while that entity exists. When the selected entity is removed, the panel SHALL clear the selection.
 
 #### Scenario: A hand edit adds an entity
 
@@ -64,7 +64,7 @@ When no entity is selected, the inspector SHALL show the zero state with the tex
 
 ### Requirement: Each field type has its control
 
-A row SHALL show a control for the type of its field. A `string` field SHALL have a text field. A `number` field SHALL have a text field that shows the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select with one option for each entity of the part `product`, which gives the name and the short ID of the entity. A `reference-list` field SHALL have the list control of the requirement "A list of references has a list control".
+A row SHALL show a control for the type of its field. A `string` field SHALL have a text field. A `number` field SHALL have a text field that shows the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components that meet its requirement.
 
 #### Scenario: A reference field
 
@@ -76,9 +76,14 @@ A row SHALL show a control for the type of its field. A `string` field SHALL hav
 - **WHEN** the selected entity has a `reference-list` field that holds the IDs of `goat` and `owl`
 - **THEN** the row of the field shows the list control with two items, `goat` first
 
+#### Scenario: A component field
+
+- **WHEN** the selected entity has a `component` field
+- **THEN** the row of the field shows a select of the components that meet the requirement of the field
+
 ### Requirement: A commit sends one set-field input to the product
 
-A commit in a row SHALL send one `product/set-field` input through the input port of the page, with the ID of the component, the field, and the new value. In a text field, Enter or a move of the focus out of the field SHALL commit. In a check box and in a select, a change SHALL commit. A commit of a value that is equal to the current value SHALL send no input. The hub SHALL record the input with the source of the input subsystem of the page.
+A commit in a row SHALL send one `<store>/set-field` input through the input port of the page, with the ID of the component, the field, and the new value. In a text field, Enter or a move of the focus out of the field SHALL commit. In a check box and in a select, a change SHALL commit. A commit of a value that is equal to the current value SHALL send no input. The hub SHALL record the input with the source of the input subsystem of the page.
 
 #### Scenario: A new count
 
@@ -111,7 +116,7 @@ A commit in the text field of a `number` field SHALL send the value as a JSON nu
 
 ### Requirement: A row shows the state of its change
 
-While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL keep the value of the designer and SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. After an accepted change, the row SHALL show the value of the part `product`.
+While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL keep the value of the designer and SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. After an accepted change, the row SHALL show the value of the model of the panel.
 
 #### Scenario: The workbench does not run
 
@@ -120,7 +125,7 @@ While a change waits for its outcome, the control of the row SHALL be read-only 
 
 ### Requirement: Escape restores the value
 
-Escape in a text field SHALL restore the value of the part `product`, SHALL clear the state "not saved", and SHALL send no input. The focus SHALL stay in the text field.
+Escape in a text field SHALL restore the value of the model of the panel, SHALL clear the state "not saved", and SHALL send no input. The focus SHALL stay in the text field.
 
 #### Scenario: Escape
 
@@ -129,7 +134,7 @@ Escape in a text field SHALL restore the value of the part `product`, SHALL clea
 
 ### Requirement: A change of the value while the designer types
 
-While a text field holds text that the designer did not commit, a change of the same value in the part `product` SHALL NOT replace that text. After the commit or Escape, the row SHALL show the value of the part `product`.
+While a text field holds text that the designer did not commit, a change of the same value in the model of the panel SHALL NOT replace that text. After the commit or Escape, the row SHALL show the value of the model of the panel.
 
 #### Scenario: A hand edit while the designer types
 
@@ -138,7 +143,7 @@ While a text field holds text that the designer did not commit, a change of the 
 
 ### Requirement: A rewind of the workbench is an undo of a change in the panel
 
-A change that the product panel sends SHALL be an input of the record of the workbench construct. A rewind of the workbench construct to the sequence number before that input SHALL restore the value in the panel and in the `state.json` of the product folder.
+A change that the product panel sends SHALL be an input of the record of the workbench construct. A rewind of the workbench construct to the sequence number before that input SHALL restore the value in the panel and in the `state.json` of the model folder of the panel.
 
 #### Scenario: Undo of a count
 
@@ -147,7 +152,7 @@ A change that the product panel sends SHALL be an input of the record of the wor
 
 ### Requirement: A row clears the value of its field
 
-Each row SHALL show a button with the label `Clear` and the accessible name `Clear <label of the field>`, for each of the four field types. A press SHALL send one `product/clear-field` input through the input port of the page, with the ID of the component and the field. The hub SHALL record the input with the source of the input subsystem of the page. After an accepted clear, the row SHALL show an empty control and the text `no value`.
+Each row SHALL show a button with the label `Clear` and the accessible name `Clear <label of the field>`, for each field type. A press SHALL send one `<store>/clear-field` input through the input port of the page, with the ID of the component and the field. The hub SHALL record the input with the source of the input subsystem of the page. After an accepted clear, the row SHALL show an empty control and the text `no value`.
 
 #### Scenario: The count is cleared
 
@@ -190,7 +195,7 @@ The button `Clear` of a row SHALL be disabled when the field has no value, while
 
 ### Requirement: A row shows the state of a clear
 
-While a clear waits for its outcome, the row SHALL show the state "saving" of the requirement "A row shows the state of its change". After a rejection, the row SHALL keep the value of the part `product` and SHALL show `The value is not cleared.` and the reason, in an element with the role `alert`. A later accepted change or clear of the row SHALL remove the alert.
+While a clear waits for its outcome, the row SHALL show the state "saving" of the requirement "A row shows the state of its change". After a rejection, the row SHALL keep the value of the model of the panel and SHALL show `The value is not cleared.` and the reason, in an element with the role `alert`. A later accepted change or clear of the row SHALL remove the alert.
 
 #### Scenario: The workbench does not run
 
@@ -199,7 +204,7 @@ While a clear waits for its outcome, the row SHALL show the state "saving" of th
 
 ### Requirement: A rewind of the workbench is an undo of a clear
 
-A clear that the product panel sends SHALL be an input of the record of the workbench construct. A rewind of the workbench construct to the sequence number before that input SHALL restore the value in the panel and in the `state.json` of the product folder.
+A clear that the product panel sends SHALL be an input of the record of the workbench construct. A rewind of the workbench construct to the sequence number before that input SHALL restore the value in the panel and in the `state.json` of the model folder of the panel.
 
 #### Scenario: Undo of a cleared count
 
@@ -208,7 +213,7 @@ A clear that the product panel sends SHALL be an input of the record of the work
 
 ### Requirement: A list of references has a list control
 
-The list control SHALL show one item for each ID of the value, in the order of the value, with the name and the short ID of the entity and a button `Remove`. Below the items, it SHALL show a select of the entities of the part `product` that the list does not hold, and a button `Add`. An empty list SHALL show the text `empty list`, and an omitted field SHALL show the text `no value`.
+The list control SHALL show one item for each ID of the value, in the order of the value, with the name and the short ID of the entity and a button `Remove`. Below the items, it SHALL show a select of the entities of the model of the panel that the list does not hold, and a button `Add`. An empty list SHALL show the text `empty list`, and an omitted field SHALL show the text `no value`.
 
 #### Scenario: A deck of two cards in a product of four entities
 
@@ -222,7 +227,7 @@ The list control SHALL show one item for each ID of the value, in the order of t
 
 ### Requirement: A change of a list sends one list input to the product
 
-The button `Add` SHALL send one `product/add-reference` input with the ID of the component, the field, and the ID of the selected option. The button `Remove` of an item SHALL send one `product/remove-reference` input with the ID of that item. The row SHALL show the state of the change by the requirement "A row shows the state of its change". The hub SHALL record the input with the source of the input subsystem of the page.
+The button `Add` SHALL send one `<store>/add-reference` input with the ID of the component, the field, and the ID of the selected option. The button `Remove` of an item SHALL send one `<store>/remove-reference` input with the ID of that item. The row SHALL show the state of the change by the requirement "A row shows the state of its change". The hub SHALL record the input with the source of the input subsystem of the page.
 
 #### Scenario: A third card
 
@@ -251,7 +256,7 @@ The button `Add` SHALL send one `product/add-reference` input with the ID of the
 
 ### Requirement: A check box sets the flag enabled
 
-The check box `Enabled` of the entity SHALL show the flag `enabled` of the entity, and a change SHALL send one `product/set-entity-enabled` input with the ID of the entity and the new value. The check box `Enabled` of a component SHALL show the flag of the component, and a change SHALL send one `product/set-component-enabled` input with the ID of the component and the new value. The hub SHALL record the input with the source of the input subsystem of the page.
+The check box `Enabled` of the entity SHALL show the flag `enabled` of the entity, and a change SHALL send one `<store>/set-entity-enabled` input with the ID of the entity and the new value. The check box `Enabled` of a component SHALL show the flag of the component, and a change SHALL send one `<store>/set-component-enabled` input with the ID of the component and the new value. The hub SHALL record the input with the source of the input subsystem of the page.
 
 #### Scenario: A component is disabled
 
@@ -284,7 +289,7 @@ The check box `Enabled` of the entity SHALL have the accessible name `Entity ena
 
 ### Requirement: A rewind of the workbench is an undo of a change of a flag
 
-A change of a flag that the product panel sends SHALL be an input of the record of the workbench construct. A rewind of the workbench construct to the sequence number before that input SHALL restore the flag in the panel and in the `state.json` of the product folder.
+A change of a flag that the product panel sends SHALL be an input of the record of the workbench construct. A rewind of the workbench construct to the sequence number before that input SHALL restore the flag in the panel and in the `state.json` of the model folder of the panel.
 
 #### Scenario: Undo of a disabled component
 
@@ -307,7 +312,7 @@ The list SHALL show one label for each component in the name, also for two compo
 
 ### Requirement: A check box Enabled shows the state of its change
 
-While a change waits for its outcome, the check box SHALL be disabled and SHALL have `aria-busy="true"`. After a rejection, the check box SHALL show the flag of the part `product`, and a line below it SHALL show `The change is not saved.` and the reason, in an element with the role `alert`. With no input port, the check box SHALL be disabled.
+While a change waits for its outcome, the check box SHALL be disabled and SHALL have `aria-busy="true"`. After a rejection, the check box SHALL show the flag of the model of the panel, and a line below it SHALL show `The change is not saved.` and the reason, in an element with the role `alert`. With no input port, the check box SHALL be disabled.
 
 #### Scenario: The workbench does not run
 
@@ -325,7 +330,7 @@ The inspector SHALL show the check box `Enabled` of the selected entity. Each gr
 
 ### Requirement: A bytes field and an asset field have a text field
 
-A row of a `bytes` field and a row of an `asset` field SHALL have the text field of a `string` field. A commit SHALL send the text as a string in one `product/set-field` input. The store checks the value.
+A row of a `bytes` field and a row of an `asset` field SHALL have the text field of a `string` field. A commit SHALL send the text as a string in one `<store>/set-field` input. The store checks the value.
 
 #### Scenario: An asset field
 
@@ -369,3 +374,103 @@ While the part `update` of the stage link of `play` holds a fault, the item of t
 
 - **WHEN** the part `update` of `play` holds a fault of the component `c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94`
 - **THEN** the item `Counter, Color` shows the badge `SCRIPT ERROR`, and the accessible name of the item holds `Script error`
+
+### Requirement: The model of the panel and its store
+
+The model of the panel SHALL be the part `product` when the select `Model` is `Product`, and the part `store` when the select is `Workbench`. The store of the panel SHALL be `product` with `Product`, and `store` with `Workbench`. The model folder of the panel SHALL be the product folder with `Product`, and the model folder of the workbench with `Workbench`. In each requirement of the product panel, `<store>/<operation>` SHALL be the input of that operation to the store of the panel.
+
+#### Scenario: A clear in the workbench model
+
+- **WHEN** the select `Model` is `Workbench`, and the designer presses the button `Clear target` of the `Generator` entity
+- **THEN** the page sends one `store/clear-field` input, and no `product/clear-field` input
+
+#### Scenario: A clear in the product model
+
+- **WHEN** the select `Model` is `Product`, and the designer presses the button `Clear count` of the sample entity
+- **THEN** the page sends one `product/clear-field` input, and no `store/clear-field` input
+
+### Requirement: The select Model selects the model of the panel
+
+The product panel SHALL show the select `Model` above the entity list, with the options `Product` and `Workbench`. The first value SHALL be `Product`. With `Product`, the list and the inspector SHALL show the part `product`. With `Workbench`, they SHALL show the part `store`. A change of the select SHALL clear the selection of the entity.
+
+#### Scenario: The workbench model
+
+- **WHEN** the designer selects `Workbench` in the select `Model`
+- **THEN** the list shows each entity of the part `store`, and the inspector shows the zero state
+
+#### Scenario: Back to the product
+
+- **WHEN** an entity of the workbench is selected, and the designer selects `Product`
+- **THEN** the list shows the entities of the part `product`, and no entity is selected
+
+### Requirement: A change of the workbench model goes to the store store
+
+With the model `Workbench`, each change of the panel SHALL send the input of the same operation to the store `store`: `store/set-field`, `store/clear-field`, `store/add-reference`, `store/remove-reference`, `store/set-entity-enabled`, or `store/set-component-enabled`. The hub SHALL record the input with the source of the input subsystem of the page, and a rewind of the workbench construct to the sequence number before it SHALL restore the value.
+
+#### Scenario: A commit in the workbench model
+
+- **WHEN** the model is `Workbench`, and the designer commits a new value in a row
+- **THEN** the page sends one `store/set-field` input, and no `product/set-field` input
+
+#### Scenario: An undo of a change of the workbench model
+
+- **WHEN** the designer changes a `component` field of the workbench from `C1` to `C2`, and the workbench construct rewinds to the sequence number before that input
+- **THEN** the row shows `C1` again
+
+#### Scenario: An undo of a clear of the workbench model
+
+- **WHEN** the designer clears a `component` field of the workbench that holds `C1`, and the workbench construct rewinds to the sequence number before that input
+- **THEN** the row shows `C1` again, and the `state.json` of the workbench model folder holds `C1`
+
+### Requirement: A component field has a select of the components that meet its requirement
+
+A `component` field SHALL have a select with one option for each component that meets the requirement of the field: of the part `product` for a field of the product, and of the parts `store` and `product` for a field of the workbench, in two groups `Workbench` and `Product`. An option SHALL give the label of the component type, the short ID of the component, and its owner. A group with no option SHALL NOT show. A change of the select SHALL commit.
+
+#### Scenario: Only the components that meet the requirement
+
+- **WHEN** a field of the workbench requires `[{ "name": "image", "type": "bytes", "accept": "image/*" }]`, and the product has a `Sprite` component of an asset with an image field and a `Caption` component with a string field `image`
+- **THEN** the group `Product` of the select holds the option `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`, and no option of `Caption`, `Counter`, or `Color`
+
+#### Scenario: The row of a component field
+
+- **WHEN** the selected entity has a `component` field
+- **THEN** the row of the field shows a select, and the mono label `COMPONENT`
+
+#### Scenario: An owner that is an entity
+
+- **WHEN** a component that meets the requirement is the `Caption` component of the sample entity
+- **THEN** its option is `Caption · c_1a2b3c4d in Counter, Color, Caption · e_99969ed3`
+
+#### Scenario: A field with no value
+
+- **WHEN** the `component` field has no value
+- **THEN** the select shows the option `No value`, and the row shows `no value`
+
+### Requirement: A reference that is not valid shows in an error state
+
+When the value of a `component` field is a reference that is not valid, the row SHALL keep the value, SHALL show it as the selected option with the text `(not valid)`, SHALL mark the select as invalid, and SHALL show a line with the reason below the control. The row SHALL leave the error state when the reference is valid again: after a selection of a different component, after a clear, or after a change of the target that meets the requirement.
+
+#### Scenario: A rename of the field of the target
+
+- **WHEN** a person renames the field `image` of the type `Sprite` of the product to `picture`
+- **THEN** the row of the workbench field shows the line `The reference is not valid: Sprite · c_9d8c7b6a has no field "image" of the type "bytes" that accepts "image/*". Select a different component.`, and the select has `aria-invalid="true"`
+
+#### Scenario: The rename back
+
+- **WHEN** the person renames the field `picture` back to `image`
+- **THEN** the row shows no error line, and the select has no `aria-invalid`
+
+#### Scenario: A rewind of the rename
+
+- **WHEN** a `product/replace-model` renames the field `image` of the type `Sprite` to `picture`, and the workbench construct rewinds to the sequence number before that input
+- **THEN** the part `product` has the label `image` again, the row shows no error line, the select has no `aria-invalid`, and the value of the field does not change
+
+#### Scenario: The removal of the target
+
+- **WHEN** a person removes the asset that holds the target
+- **THEN** the row shows the line `The reference is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a. Select a different component.`, and the value of the field does not change
+
+#### Scenario: A repair by a selection
+
+- **WHEN** the row is in the error state, and the designer selects an option of the select
+- **THEN** the page sends one `set-field` input with the ID of that component, and after its acceptance the row shows no error line

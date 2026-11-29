@@ -127,6 +127,7 @@ The construct manager attaches the input port `construct-manager` and the output
 A product construct (`startProductConstruct`, or a product construct process) holds:
 
 - a hub with the parts `time`, `update`, and `store`. The update subsystem runs the `scripts`. The part `time` holds `stepMs`, the step length of the clock (default 50 milliseconds)
+- the option `bytes` (`ByteIndexPart`, the entries of the byte index). With `bytes`, the hub has the parts `time`, `bytes`, `update`, and `store`, in this order. The store checks each hash of a `bytes` value against the part `bytes`, and `context.bytes(hash)` of a handler reads it. A script that loads again (`update/reload`) leaves the part `bytes` unchanged. With no `bytes`, the product construct has no byte index, and its store does not check a hash. The construct holds the entries only. It reads no file of the hidden store.
 - a link server on the port of the option `port` (`linkUrl`, for example `ws://127.0.0.1:41377/link`). The default is 0: the system selects a free port. A port in use rejects `startProductConstruct` with `EADDRINUSE`, and then no timer and no open port stay.
 - the option `handleRequest(request, response)`. The link server gives it each HTTP request that does not open a WebSocket. `url` is the HTTP address of the link server (for example `http://127.0.0.1:41377`). The construct manager gives no handler: `GET /` gets status 404. When the handler throws or rejects, the link server answers status 500, or ends the response if the handler sent the headers. The link keeps running.
 - a clock on the port `clock`
@@ -151,6 +152,8 @@ When a product construct process ends and no stop was requested, the manager rep
 
 The construct manager gives each product construct the changes of the model `product` as inputs. It reports `running`, `stopped`, or `failed` for each construct with `constructs/report`. A `failed` construct stays `failed` until a client sends `constructs/stop` and then `constructs/start`.
 
+When the workbench hub has the part `product-bytes`, the manager gives each product construct its entries as `bytes` at the start. Before it sends the inputs of a change of the product, after the `hub/rewind` of a step back, and after an input that changes only `product-bytes`, it sends `bytes/add` for each entry that the part `bytes` of the construct does not hold. The source is `construct-manager`. In a step back, the `bytes/add` inputs come before the replayed store inputs, in the same turn. A rewind of the workbench removes no entry from a product construct.
+
 A `constructs/stop` and a `constructs/start` always give a new product construct: a new link address and a time that starts from 0. This is also true when the hub applies both inputs in one pass.
 
 The construct manager writes these log lines:
@@ -168,7 +171,7 @@ The construct manager writes these log lines:
 
 The order of the start:
 
-1. The launcher forks the process and sends `start`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScriptSet`), checks them, makes the hub with a script library, starts the hub, and sends `update/start` when it has product scripts. Then it starts the watch of the folder (`watchProductScripts`) and answers `ready`.
+1. The launcher forks the process and sends `start`. The message holds `id`, `model`, `running`, and, when `ProductConstructStart` has them, `bytes`, `stepMs`, and `productScripts`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScriptSet`), checks them, makes the hub with a script library, starts the hub, and sends `update/start` when it has product scripts. Then it starts the watch of the folder (`watchProductScripts`) and answers `ready`.
 2. The child answers `ready`. The launcher opens a link on the IPC channel with the IDs `construct-manager` (input) and `construct-manager-reader` (output).
 3. The launcher sends `serve`. The child serves the WebSocket link on a port that the system selects, starts the clock, and answers `serving` with the address.
 
@@ -219,6 +222,59 @@ Each fault gives `ended` a message, and the manager reports `failed`. The launch
 A new process loads the current product scripts. A running process loads them again when a file changes (see "The reload of the product scripts"). The process writes the fault line of a script to its standard error, so the construct manager prints `wishem: construct <id>: the script <name> failed at the event <event>: <message>`. A script that cannot be loaded rejects the launch with a message that names its file.
 
 `inProcessLauncher(options)` runs the construct in this process with `startProductConstruct`, for tests with a fake clock. Its `LaunchedConstruct` also has `hub`.
+
+## The script host
+
+`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, and `onDown`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+
+The parts:
+
+- The script process (`dist/script-host/process.js`) is a child process of the process that calls `startScriptHost`. It loads the folder, runs the update subsystem of `update` with the parts `store` and `time` of the request, watches the folder (`watchProductScripts`), and answers one request for each call.
+- The script bridge (`dist/script-host/worker.js`) is a worker thread that forks the script process, starts a reaper for it, and relays each request and its answer over the IPC channel.
+- The update proxy is the model subsystem `update` that the hub runs. For each input it sends one synchronous call through the bridge: the thread blocks with `Atomics.wait` until the answer arrives or `callTimeoutMs` (default 5000) ends. The link, the page server, and the construct manager of the process wait for the call. The request holds the part `update`, the recorded input, and the parts `store` and `time` of the joined state, and no other part.
+
+The lines that the scripts write and the lines of the watch go to `onLine` (default: `console.log`).
+
+```ts
+import { startScriptHost } from '@thrashplay/wishem-construct-manager/node'
+
+const host = await startScriptHost({ folder: '/path/to/scripts', onLine: (line) => console.log(line) })
+host.onDown((message) => console.log(message))
+// host.update is a model subsystem with the ID `update`.
+await host.close()
+```
+
+### The scripts port
+
+`attachScriptHost(hub, host, { onLine, onScan, holdScriptsStart })` (entry `node`) connects the host to a running hub. It attaches `attachScripts(hub, { onFault })`, so the first input of the record is `update/start` from the source `scripts`. With no hold, the port submits `update/start` before `attachScriptHost` returns its promise. The promise resolves after `update/start` is applied. It gives an `AttachedScriptHost` with the `port` and `close()`.
+
+Use it as the option `onStart` of `startConstruct`, with `wrapStore: (store) => [host.update, createWritesStore(store)]`. The link then serves after `update/start`.
+
+- Each `scan` message of the script process becomes `port.reloaded(version, digest, changed)` or `port.reloadFailed(message)`. `attachScriptHost` answers it with `host.scanned`. `onScan` of the options gets the scan, with the promise `submitted` of its input, before the input is applied. A scan that arrives while the start is held is submitted after `update/start`.
+- A rewind sends `update/reload` for the last load, because the port of the workbench has no library.
+- Each line has the prefix `wishem: `. The lines are the fault of a script (one line for each fault), the write of a handler (`the script <name> set <label> of <component ID> (input <seq>, <type>)`, and `cleared` in place of `set` for a cleared field; no line after `hub/rewind`), the lines of the watch, and the failure of the host (`the workbench scripts stopped: <message>. Restart the workbench to run scripts again.`).
+- When the host goes down, the port closes, so no input and no fault line follows the failure.
+
+### The limits
+
+- A call that does not end in `callTimeoutMs` makes the host kill the script process with `SIGKILL`. A handler that never ends is a fault of the script.
+- A script process that ends, or that answers with an error, makes the host go `down` with a message such as `The workbench script process ended with the exit code 3.`
+- A `down` host never starts the process again. The proxy makes no more calls. Each new input that is not in the kept answers (see below) gets a part `update` with a fault that has the script `workbench scripts` and the message of the failure, and the input of the store still applies. A new `update/send` or `update/resume` is refused with `InputRefusedError`: `The workbench script process is not running. Restart the workbench.`
+- The proxy keeps the answer of each input that it applied, keyed by the `RecordedInput` object. After a failure, a replay of `hub/rewind` finds each recorded input in the kept answers and gives its answer with no call, so a rewind to each position of the record works. A replayed input that has no kept answer is refused.
+- `close()` sends `close` to the script process, then `SIGKILL` after 5 seconds, and ends the worker thread. Each call gives the same promise. A reaper kills a script process that stays when the process of the host ends.
+- The workbench runs the scripts again only after a restart of the workbench.
+
+### The trust model of the script process
+
+`startScriptHost` forks the script process with `scriptProcessOptions(folder, { link: false })`. The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path of "The trust model of a process that loads product scripts" (with the scripts folder). The environment is empty. A script cannot write a file, start a process, or start a worker thread, and it reads no variable of the host process. Each attempt gives `ERR_ACCESS_DENIED`. `--allow-net` is never set, so on Node.js 25 and later the script process has no network. On Node.js 24 the network is not limited. `host-permissions.test.ts` tests each of these with real processes.
+
+The same limits as for the product construct process apply:
+
+- In the checkout, a script reads other package folders through the links of pnpm in a granted `node_modules` folder.
+- The IPC channel to the host process is an open file descriptor. The permission model does not close it. A script can call `process.send`.
+- The host trusts the reply of the script process. The bridge relays only the first answer for the ID of a call, but a handler can forge that answer, a `scan` message, or a `line` message. A forged answer can write a field of a different component, or give a different script name. It gives no file, no network, and no secret.
+
+The permission model is not a boundary against code that is written to attack. A script is trusted code.
 
 ## The check of the product scripts
 

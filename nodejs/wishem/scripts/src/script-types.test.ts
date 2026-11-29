@@ -37,7 +37,7 @@ export interface Props {
 }
 
 /** The handlers of a script of the component type "Color" (${COLOR}). */
-export type Handlers = Script<Props>
+export type Handlers<Custom extends string = never> = Script<Props, Custom>
 `
 
 describe('generateScriptTypes', () => {
@@ -117,6 +117,14 @@ describe('generateScriptTypes', () => {
     ])
     const members = [...text('Task.script.gen.ts').matchAll(/^ {2}readonly (.*)$/gm)].map((match) => match[1])
     expect(members).toEqual(['image: string | undefined', 'sheet: string | undefined'])
+  })
+
+  it('gives a component field as a string or no value', async () => {
+    const TARGET_FIELD = 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091a2b3c4'
+    sidecar('Task', COUNTER, { target: TARGET_FIELD })
+    await run([{ id: COUNTER, label: 'Task', fields: [{ id: TARGET_FIELD, label: 'target', type: 'component' }] }])
+    const members = [...text('Task.script.gen.ts').matchAll(/^ {2}readonly (.*)$/gm)].map((match) => match[1])
+    expect(members).toEqual(['target: string | undefined'])
   })
 
   it('writes the command of the caller in the header', async () => {

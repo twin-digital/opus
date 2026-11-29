@@ -779,6 +779,61 @@ describe('Renderer', () => {
       expect(seen.length).toBeGreaterThan(0)
       expect(typeof seen[0]?.setField).toBe('function')
       expect(typeof seen[0]?.submit).toBe('function')
+      expect(typeof seen[0]?.send).toBe('function')
+    })
+
+    it('sends update/send for the component of the view, one time, and sends nothing when it draws', async () => {
+      const submit = vi.fn(() => Promise.resolve({ ok: true as const, seq: 1 }))
+      const sendView = ({ wishem }: ViewProps) => (
+        <button
+          onClick={() => {
+            void wishem.send('reset-title')
+          }}
+        />
+      )
+      act(() => {
+        root.render(
+          <Renderer
+            port={startWorld(baseModel()).output}
+            views={tableOf({ ...sourceA, view: sendView })}
+            input={{ submit }}
+          />,
+        )
+      })
+      expect(submit).not.toHaveBeenCalled()
+
+      await act(async () => {
+        container.querySelector('button')?.click()
+        await Promise.resolve()
+      })
+
+      expect(submit).toHaveBeenCalledTimes(1)
+      expect(submit).toHaveBeenCalledWith({
+        type: 'update/send',
+        payload: { component: cid(E1, CT_A), name: 'reset-title' },
+      })
+    })
+
+    it('gives not-permitted for send with no input port, and a view that sends an event name gets invalid', async () => {
+      const outcomes: unknown[] = []
+      const sendView = ({ wishem }: ViewProps) => (
+        <button
+          onClick={() => {
+            void wishem.send('reset-title').then((outcome) => outcomes.push(outcome))
+            void wishem.send('start').then((outcome) => outcomes.push(outcome))
+          }}
+        />
+      )
+      act(() => {
+        root.render(<Renderer port={startWorld(baseModel()).output} views={tableOf({ ...sourceA, view: sendView })} />)
+      })
+      await act(async () => {
+        container.querySelector('button')?.click()
+        await Promise.resolve()
+      })
+      expect(outcomes).toHaveLength(2)
+      expect(outcomes).toContainEqual(expect.objectContaining({ ok: false, reason: 'invalid' }))
+      expect(outcomes).toContainEqual({ ok: false, reason: 'not-permitted', problems: [] })
     })
 
     it('gives the same wishem after a change of a value', async () => {
@@ -1685,6 +1740,38 @@ describe('Renderer', () => {
       draw(startWorld(mediaModel({ [FLD_IMAGE]: ASSET })).output, tableOf(mediaView(received), sourceA))
       expect(container.querySelectorAll('[data-wishem-entity]')).toHaveLength(1)
       expect(container.querySelector(`[data-wishem-entity="${ASSET}"]`)).toBeNull()
+    })
+  })
+
+  describe('a component field', () => {
+    const FLD_TARGET = 'fld_ffffffff-0000-4000-8000-000000000051'
+    const CT_LINK = 'ct_ffffffff-0000-4000-8000-000000000052'
+    const TARGET = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const linkModel = (fields: Component['fields']): Model => ({
+      assets: [],
+      definitions: [{ id: CT_LINK, label: 'Link', fields: [{ id: FLD_TARGET, label: 'target', type: 'component' }] }],
+      entities: [{ id: E1, enabled: true, components: [comp(E1, CT_LINK, fields)] }],
+    })
+    const linkView = (received: ViewProps[]): ViewSource => ({
+      name: 'Link',
+      componentType: CT_LINK,
+      props: { target: FLD_TARGET },
+      view: (props) => {
+        received.push(props)
+        return null
+      },
+    })
+
+    it('gives a view the ID of the component as a string', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(linkModel({ [FLD_TARGET]: TARGET })).output, tableOf(linkView(received)))
+      expect(received.at(-1)?.target).toBe(TARGET)
+    })
+
+    it('gives a view no value for a field with no value', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(linkModel({})).output, tableOf(linkView(received)))
+      expect(received.at(-1)?.target).toBeUndefined()
     })
   })
 })

@@ -45,6 +45,15 @@ const fieldValuesSchema = z
 
 const indexSchema = z.number().int().min(0).optional().describe('The position. Leave it out to use the end.')
 
+export const requirementSchema = z.object({
+  name: z.string().describe('A prop name. It matches the label of a field of the target exactly.'),
+  type: z.enum(FIELD_TYPES as [FieldType, ...FieldType[]]).describe('The type of that field.'),
+  accept: z
+    .string()
+    .optional()
+    .describe('Only for the type "bytes": one media type, for example "image/*". The field must accept it.'),
+})
+
 const newFieldShape = {
   label: z.string().describe('The label of the field.'),
   type: z.enum(FIELD_TYPES as [FieldType, ...FieldType[]]).describe('The type of the field.'),
@@ -53,9 +62,11 @@ const newFieldShape = {
     .optional()
     .describe('Only for the type "bytes": the media types that the field accepts, for example ["image/*"].'),
   requires: z
-    .string()
+    .union([z.string(), z.array(requirementSchema)])
     .optional()
-    .describe('Only for the type "asset": the ID of a component type that the asset must have.'),
+    .describe(
+      'For the type "asset": the ID of a component type that the asset must have. For the type "component": a list of the fields that the target component must have, for example [{ "name": "image", "type": "bytes", "accept": "image/*" }].',
+    ),
 }
 
 const newFieldSchema = z.object(newFieldShape)

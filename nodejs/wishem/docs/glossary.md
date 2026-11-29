@@ -30,7 +30,7 @@ Terms in each group are in alphabetical order.
 
 **Product scripts** (**Proposed**): The folder of the scripts of a product. A script is a file with a handler for each event of a component type, a sidecar with the prop map, and a generated file with the types of the props. Each product construct process loads the product scripts, and the update subsystem of the product construct runs the handlers. The designer names the folder with the option `--product-scripts` of the `wishem` command and of the `start` script. Before the start, the command checks the scripts in a child process.
 
-**Product panel** (**Proposed**): The tool of the workbench page that lists the entities of the mounted product and changes and clears their field values. It is derived from the definitions of the product. It reads the part `product` and sends `product/set-field` and `product/clear-field`.
+**Product panel** (**Proposed**): The tool of the workbench page that lists the entities of the mounted product or of the workbench model, and changes and clears their field values. It is derived from the definitions of that model. The select `Model` gives the part that it reads, `product` or `store`. It sends `product/<operation>` or `store/<operation>`.
 
 **Project**: What a designer makes with Wishem. A project has two parts: the product, and the workbench. The workbench holds one authored model, and that model contains the model of the product. The product knows nothing about the workbench.
 
@@ -38,11 +38,15 @@ Terms in each group are in alphabetical order.
 
 **Stage** (**Proposed**): The area of the workbench page that draws the product construct `play` with the React renderer and the React views of the product. The stage reads the product construct through a link of its own, and it sends no input to it.
 
-**Workbench**: The part of a project that the designer uses to make the product. The workbench shows and changes the product. It holds the tools. A workbench is a model that is made with Wishem. It is not a game. The workbench runs as its own construct, and that construct does not hold the subsystems of the product.
+**Workbench**: The part of a project that the designer uses to make the product. The workbench shows and changes the product. It holds the tools. A workbench is a model that is made with Wishem. It is not a game. The workbench runs as its own construct, and that construct does not hold the subsystems of the product. The workbench construct can have scripts of its own.
 
 ## The model
 
 **Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` names it, and a renderer draws that use. An asset can be imported or made by the agent. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
+
+**Asset file**: The file in `assets/` of a model folder that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash.
+
+**Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each asset file to the asset, the component, and the field of each value that it holds. It holds no hash. Git holds it.
 
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
@@ -50,9 +54,13 @@ Terms in each group are in alphabetical order.
 
 **Component**: A declared set of fields with optional behavior, attached to an entity or to an asset. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity or its asset. An entity can have more than one component of one component type.
 
+**Component reference**: The value of a `component` field: the ID of one component of an entity or of an asset. The component can be in the model of the field or, for a field of the workbench model, in the product model. The field can have a requirement. A component reference that no component or no requirement makes valid is a **reference that is not valid**.
+
 **Component type**: The declaration of a component: its label and its fields. The declaration is data (JSON), not code. A component type can have behaviors. A component type that only one entity uses is normal.
 
 **Content hash**: `sha256-` and 64 hexadecimal digits in lowercase. The value of a `bytes` field. It names bytes that do not change.
+
+**Custom event** (**Proposed**): An event of a script with a custom name. A custom name has lowercase letters, digits, and hyphens, and it is not the name of an event of a construct. A view sends it with `wishem.send(name)`. The input `update/send` carries it. The update subsystem runs the handler of that name for the component of the view only.
 
 **Definitions**: The declared kinds in a model: component types, entity definitions, and relations. They say what can exist. The registry reports them.
 
@@ -62,9 +70,9 @@ Terms in each group are in alphabetical order.
 
 **Entity definition** (**Proposed**): The declaration of a kind of entity, such as "goat": its name and its component types.
 
-**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, `changed`, and `reload` for a component. A construct can make a bookmark at an event. An event is not a hub event.
+**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, `changed`, and `reload` for a component. It also gets a custom event (see **Custom event**). A construct can make a bookmark at an event. An event is not a hub event.
 
-**Field**: One declared value in a component. A field has one of seven types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, or `asset`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have.
+**Field**: One declared value in a component. A field has one of eight types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, or `component`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have. The value of a `component` field is the ID of a component. A `component` field can have `requires`, a list of requirements.
 
 **ID** (**Agreed** for a component type, a field, an entity, and an asset): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity, `a_` for an asset, `c_` for a component.
 
@@ -77,6 +85,8 @@ Terms in each group are in alphabetical order.
 **Native behavior**: A behavior whose current version a person wrote by hand. It stays native until the designer gives it a new prompt. The scripts of the sample product are the first form of it. The update subsystem runs them. They stand in for the behavior feature (issue #481).
 
 **Sample construct** (**Proposed**): The product construct of the sample product, in a Node.js process of its own, with a clock of 500 milliseconds. It serves its link at `ws://127.0.0.1:4750/link`. The renderers draw it. The command `pnpm --filter @thrashplay/wishem-three-renderers construct` starts it.
+
+**Reference that is not valid**: A component reference whose ID no component of the model and of its targets has, or whose target does not meet the requirement of the field. The model stays correct, the value stays, and the validation gives a warning. The store accepts the input that makes it, and the input that removes its target.
 
 **Registry**: The part that reports the definitions. The agent queries it. The registry does not hold the things themselves. The things are in the authored state and the live state. The registry is not a job of the hub. The store holds it (**Proposed**).
 
@@ -100,11 +110,13 @@ Terms in each group are in alphabetical order.
 
 **Replay**: To apply a record to a new construct, with or without a changed value.
 
+**Requirement**: The list `requires` of a `component` field: the fields that the target must have, each with a name and a type, and `accept` for a `bytes` field. A field of the target matches an item when its label is the name exactly and its type is the type.
+
 **Restore**: To load a checkpoint into a construct.
 
 **Rewind**: To return a construct to an earlier point in its record. A rewind is the input `hub/rewind` with the target sequence number, and its hub event is `applied`. The hub restores the last checkpoint at or before the target and applies the record from there (**Proposed**).
 
-**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes.
+**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
 
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 
@@ -152,6 +164,8 @@ Terms in each group are in alphabetical order.
 
 **Adapter**: The code that connects a library to a subsystem.
 
+**Byte index**: The model subsystem that holds, for each content hash, the media type, the size, and, for an image, the width and the height of the bytes. It holds no address and no path. A handler reads it with `context.bytes(hash)`.
+
 **Built-in subsystem**: A subsystem that Wishem provides. It is in every product.
 
 **Construct**: One hub and all its subsystems. A construct runs in one process or in more than one. Each running copy of a product is one construct, and the workbench runs as its own construct. The hub code is the same for each construct. This is an internal term. With the designer, say the word for the kind of product, such as "the game".
@@ -162,7 +176,7 @@ Terms in each group are in alphabetical order.
 
 **Product construct process** (**Proposed**): The Node.js child process of the workbench process or of the Wishem command process that runs one product construct. It loads the product scripts, serves the link of the construct, and ends when its parent process ends.
 
-**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
+**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/` (with the asset files and no hidden byte store), `bytes.json` (when the model has a `bytes` value), `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
 
 **Workbench archive** (**Proposed**): The `.tgz` file of an npm package (`@thrashplay/wishem`) that holds the Wishem packages that the workbench needs. The archive writer makes it. A designer installs it with `npm install --global`.
 
@@ -170,11 +184,13 @@ Terms in each group are in alphabetical order.
 
 **Archive writer** (**Proposed**): The script `scripts/write-archive.ts` of `workbench-archive`. It writes a workbench archive.
 
-**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes its cache in `.wishem/` of the folder. A project folder is the files of a project.
+**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes its cache in `.wishem/` of the folder and of each model folder (the hidden store). A project folder is the files of a project.
 
 **Product process** (**Proposed**): The Node.js process that an end user starts with `node run.mjs` in a product build. It holds no hub and no script. It starts the construct process (`construct.mjs`), which holds the hub, the subsystems, the clock, and the scripts of the product construct, serves the link at `/link`, and serves the files of `page/` on the same port of `127.0.0.1` (default 4770). With `--godot <path>`, the product process starts the Godot application of the build. It writes no file.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
+
+**Hidden store**: The folder `.wishem/blobs/` of a model folder, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`.
 
 **Hub**: The part of a construct that connects the subsystems. Each subsystem communicates only with the hub. The hub joins the model data that the model subsystems hold, and gives that data to each subsystem that asks. The hub carries hub events, and it keeps the ordered record of inputs that rewind and replay use. A job belongs in the hub only if a subsystem cannot do it.
 
@@ -214,9 +230,11 @@ Terms in each group are in alphabetical order.
 
 **Renderer contract**: The four things a renderer must do.
 
+**Script host** (**Proposed**): The code of the workbench process that starts the workbench script process and calls it. It gives the workbench construct an update subsystem (a proxy) that makes one call to the workbench script process for each input. `startScriptHost` and `attachScriptHost` of `construct-manager` provide it.
+
 **Sidecar** (**Agreed**): A data file beside a view or a script. It holds the kind of the view (a view only), the ID of its component type, and the prop map.
 
-**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files.
+**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files. It also keeps the bytes of the assets: the asset files, the asset file map, and the hidden store.
 
 **Store** (**Proposed**): The built-in model subsystem that holds the definitions and the entities. A write is an input to the store. The store holds the list of entities.
 
@@ -225,6 +243,8 @@ Terms in each group are in alphabetical order.
 **Update subsystem** (**Agreed**): The model subsystem that runs the handlers of the scripts of a product. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. For one input, it gives each started component at most one event, in the order of the model (a clear that holds a reload gives `reload` and then `changed` to one component), and runs the handler of the script of its component type. Each write goes through the store ([#843](https://github.com/twin-digital/opus/issues/843)).
 
 **View** (**Agreed**): Code that a renderer runs to draw a component type. A view is content of the product, and it is not part of the renderer. Each renderer has its own kind of view. A view is a pure function of its props. A sidecar attaches a view to its component type.
+
+**Workbench script process** (**Proposed**): The Node.js child process of the workbench process that runs the scripts of the workbench construct. It runs with the permission model, and it has no link. The script host starts it, calls it, and ends it. The script host never starts it again after a failure.
 
 ## Tools
 
@@ -248,32 +268,32 @@ Terms in each group are in alphabetical order.
 
 ## Terms that are not used
 
-| Do not use                                                  | Use                                                                                                              | Reason                                                                                                                                                           |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Arrangement, instance, wheel, for a running copy of a model | Construct                                                                                                        | One word for the concept.                                                                                                                                        |
-| Attachment interface                                        | Port                                                                                                             | A subsystem communicates with the hub through a port. No formal "attachment" object exists.                                                                      |
-| Client and server                                           | The hub and the remote port, or the two sides of a link                                                          | A link carries a port between two processes. One side has the hub, and the other side has a remote port. See rule R17.                                           |
-| Component, for React code                                   | View, or React view                                                                                              | A component is a part of an entity in a model.                                                                                                                   |
-| Core                                                        | Hub, for the part that connects the subsystems. Store, for the part that holds the definitions and the entities. | "Core" has more than one meaning. The part that connects the subsystems does not hold the model. `core` is a current name in the code.                           |
-| Designer statement                                          | Expectation                                                                                                      | One word for the concept.                                                                                                                                        |
-| Engine, for Wishem as a whole                               | Wishem, or the model                                                                                             | No engine is built ahead of a product.                                                                                                                           |
-| Folder, file, for where a model is stored                   | No term. Write "the authored model of the product".                                                              | Storage in files is the method of one storage subsystem. Only the text about a storage subsystem uses these words.                                               |
-| Game model                                                  | Model                                                                                                            | A model is not always the model of a game. The workbench is a model, and it is not a game.                                                                       |
-| Game state                                                  | State                                                                                                            | The state of a model is not always the state of a game.                                                                                                          |
-| Game truth                                                  | State and rules                                                                                                  | Plain words for the same thing.                                                                                                                                  |
-| Generation prompt                                           | Asset prompt                                                                                                     | Shorter, and it pairs with "behavior prompt".                                                                                                                    |
-| Host                                                        | Process                                                                                                          | "Host" has more than one meaning: the running thing that holds subsystems, and the code that assembles a construct. `host-nodejs` is a current name in the code. |
-| Invariant, constraint, requirement                          | Expectation                                                                                                      | An expectation can be soft. Games and physics libraries use "constraint" and "requirement" for other things.                                                     |
-| Kernel, microkernel                                         | Hub                                                                                                              | In an operating system, a process runs on the kernel. Here, a process holds the hub.                                                                             |
-| Origin record                                               | Provenance                                                                                                       | Provenance is the usual term for this record.                                                                                                                    |
-| Presentation slot                                           | Output subsystem or input subsystem                                                                              | Input is not presentation.                                                                                                                                       |
-| Project, for a row of the roadmap                           | Milestone                                                                                                        | A project is what a designer makes with Wishem. "Milestone" agrees with the GitHub milestones.                                                                   |
-| Recording                                                   | Record                                                                                                           | One word for the concept. The record of the hub is also the record of changes with their sources.                                                                |
-| Rerun                                                       | Replay                                                                                                           | One word for the concept.                                                                                                                                        |
-| Runtime, cell, island, for the thing that holds subsystems  | Process                                                                                                          | One word for the concept.                                                                                                                                        |
-| Scene graph                                                 | Model, or the renderer's objects                                                                                 | Use "model" for entities and components. Use "the renderer's objects" for the display side.                                                                      |
-| Simulation, sim                                             | Construct                                                                                                        | An agent helps the designer make a simulation as a product, so the word has a second meaning.                                                                    |
-| Slot                                                        | Subsystem                                                                                                        | Games use "slot" for equipment and saved games.                                                                                                                  |
-| Stored words                                                | Directive                                                                                                        | Internal term for the three kinds together.                                                                                                                      |
-| Subject, for what a workbench shows and changes             | No term. Write "the workbench shows and changes the product".                                                    | The sentence gives the relation in plain words. A second term for the product is not necessary.                                                                  |
-| Truth slot, truth library, truth contract                   | Model subsystem, model library, model contract                                                                   | Plain words for the same things.                                                                                                                                 |
+| Do not use                                                  | Use                                                                                                              | Reason                                                                                                                                                                             |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Arrangement, instance, wheel, for a running copy of a model | Construct                                                                                                        | One word for the concept.                                                                                                                                                          |
+| Attachment interface                                        | Port                                                                                                             | A subsystem communicates with the hub through a port. No formal "attachment" object exists.                                                                                        |
+| Client and server                                           | The hub and the remote port, or the two sides of a link                                                          | A link carries a port between two processes. One side has the hub, and the other side has a remote port. See rule R17.                                                             |
+| Component, for React code                                   | View, or React view                                                                                              | A component is a part of an entity in a model.                                                                                                                                     |
+| Core                                                        | Hub, for the part that connects the subsystems. Store, for the part that holds the definitions and the entities. | "Core" has more than one meaning. The part that connects the subsystems does not hold the model. `core` is a current name in the code.                                             |
+| Designer statement                                          | Expectation                                                                                                      | One word for the concept.                                                                                                                                                          |
+| Engine, for Wishem as a whole                               | Wishem, or the model                                                                                             | No engine is built ahead of a product.                                                                                                                                             |
+| Folder, file, for where a model is stored                   | No term. Write "the authored model of the product".                                                              | Storage in files is the method of one storage subsystem. Only the text about a storage subsystem uses these words.                                                                 |
+| Game model                                                  | Model                                                                                                            | A model is not always the model of a game. The workbench is a model, and it is not a game.                                                                                         |
+| Game state                                                  | State                                                                                                            | The state of a model is not always the state of a game.                                                                                                                            |
+| Game truth                                                  | State and rules                                                                                                  | Plain words for the same thing.                                                                                                                                                    |
+| Generation prompt                                           | Asset prompt                                                                                                     | Shorter, and it pairs with "behavior prompt".                                                                                                                                      |
+| Host                                                        | Process                                                                                                          | "Host" has more than one meaning: the running thing that holds subsystems, and the code that assembles a construct. `host-nodejs` is a current name in the code.                   |
+| Invariant, constraint, requirement                          | Expectation                                                                                                      | An expectation can be soft. Games and physics libraries use "constraint" and "requirement" for other things. "Requirement" is used only for the `requires` of a `component` field. |
+| Kernel, microkernel                                         | Hub                                                                                                              | In an operating system, a process runs on the kernel. Here, a process holds the hub.                                                                                               |
+| Origin record                                               | Provenance                                                                                                       | Provenance is the usual term for this record.                                                                                                                                      |
+| Presentation slot                                           | Output subsystem or input subsystem                                                                              | Input is not presentation.                                                                                                                                                         |
+| Project, for a row of the roadmap                           | Milestone                                                                                                        | A project is what a designer makes with Wishem. "Milestone" agrees with the GitHub milestones.                                                                                     |
+| Recording                                                   | Record                                                                                                           | One word for the concept. The record of the hub is also the record of changes with their sources.                                                                                  |
+| Rerun                                                       | Replay                                                                                                           | One word for the concept.                                                                                                                                                          |
+| Runtime, cell, island, for the thing that holds subsystems  | Process                                                                                                          | One word for the concept.                                                                                                                                                          |
+| Scene graph                                                 | Model, or the renderer's objects                                                                                 | Use "model" for entities and components. Use "the renderer's objects" for the display side.                                                                                        |
+| Simulation, sim                                             | Construct                                                                                                        | An agent helps the designer make a simulation as a product, so the word has a second meaning.                                                                                      |
+| Slot                                                        | Subsystem                                                                                                        | Games use "slot" for equipment and saved games.                                                                                                                                    |
+| Stored words                                                | Directive                                                                                                        | Internal term for the three kinds together.                                                                                                                                        |
+| Subject, for what a workbench shows and changes             | No term. Write "the workbench shows and changes the product".                                                    | The sentence gives the relation in plain words. A second term for the product is not necessary.                                                                                    |
+| Truth slot, truth library, truth contract                   | Model subsystem, model library, model contract                                                                   | Plain words for the same things.                                                                                                                                                   |

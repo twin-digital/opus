@@ -1,6 +1,7 @@
 import type { TimePart } from '@thrashplay/wishem-clock'
-import type { Model } from '@thrashplay/wishem-core'
-import { PRODUCT_ID } from '@thrashplay/wishem-host-nodejs'
+import { byteIndexInputs } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
+import { PRODUCT_BYTES_ID, PRODUCT_ID } from '@thrashplay/wishem-host-nodejs'
 import { hubInputs } from '@thrashplay/wishem-hub'
 import type { Hub, Input, JoinedState, Port, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import { constructInputs } from './construct-list.js'
@@ -79,6 +80,22 @@ const listOf = (state: JoinedState): Readonly<Record<string, ConstructEntry>> =>
 const timeStateOf = (construct: LaunchedConstruct): TimeState =>
   (construct.reader.read().time as TimePart).running ? 'running' : 'paused'
 
+/** The part `product-bytes` of the workbench, or `undefined` when the workbench has no byte index. */
+const bytesPartOf = (state: JoinedState): ByteIndexPart | undefined =>
+  Object.hasOwn(state, PRODUCT_BYTES_ID) ? (state[PRODUCT_BYTES_ID] as ByteIndexPart) : undefined
+
+/** The `bytes/add` inputs for each entry of `wanted` that the part `bytes` of the construct does not hold. */
+const missingBytes = (construct: LaunchedConstruct, wanted: ByteIndexPart | undefined): Input[] => {
+  const held = construct.reader.read().bytes as ByteIndexPart | undefined
+  if (wanted === undefined || held === undefined) {
+    return []
+  }
+  const inputs = byteIndexInputs('bytes')
+  return Object.entries(wanted)
+    .filter(([hash]) => !Object.hasOwn(held, hash))
+    .map(([hash, entry]) => inputs.add({ hash, ...entry }))
+}
+
 const problemsOf = (result: Extract<SubmitResult, { ok: false }>): string =>
   result.problems.length === 0 ? result.reason : result.problems.map((problem) => problem.message).join('; ')
 
@@ -100,6 +117,7 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
   const failing = new Set<string>()
   const launch = options.launch ?? childProcessLauncher()
   let seenProduct = reader.read()[PRODUCT_ID]
+  let seenBytes = bytesPartOf(reader.read())
   let chain: Promise<void> = Promise.resolve()
   let closed = false
   let closing: Promise<void> | undefined
@@ -117,6 +135,17 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     link: item.construct.linkUrl,
     time: timeStateOf(item.construct),
   })
+
+  const submitBytes = async (id: string, item: Live): Promise<void> => {
+    for (const add of missingBytes(item.construct, seenBytes)) {
+      const result = await item.input.submit(add).catch((error: unknown) => messageOf(error))
+      if (typeof result === 'string' || !result.ok) {
+        log(
+          `wishem: construct ${id}: the bytes were refused: ${typeof result === 'string' ? result : problemsOf(result)}`,
+        )
+      }
+    }
+  }
 
   const submitChanges = async (id: string, item: Live, product: Model): Promise<void> => {
     const inputs = productChanges(item.given, product)
@@ -189,6 +218,7 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     // Second batch: the pause keeps the clock still until the last input.
     const rest = await Promise.all(
       [
+        ...(accepted ? missingBytes(item.construct, bytesPartOf(reader.read())) : []),
         ...(accepted ? productChanges(first.given, item.given) : []),
         { type: 'time/set-running', payload: { running } },
       ].map(submit),
@@ -235,9 +265,10 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
 
   const startConstruct = async (id: string, entry: ConstructEntry, product: Model): Promise<void> => {
     let construct: LaunchedConstruct
+    const bytes = bytesPartOf(reader.read())
     try {
       construct = await launch(
-        { id, model: product, running: entry.startTime === 'running' },
+        { id, model: product, running: entry.startTime === 'running', ...(bytes === undefined ? {} : { bytes }) },
         {
           onProcess: (pid) => {
             log(`wishem: construct ${id} runs in the process ${pid}`)
@@ -326,11 +357,18 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     if (closed) {
       return
     }
-    const product = reader.read()[PRODUCT_ID] as Model
-    if (product !== seenProduct) {
+    const state = reader.read()
+    const product = state[PRODUCT_ID] as Model
+    const bytes = bytesPartOf(state)
+    if (product !== seenProduct || bytes !== seenBytes) {
+      const changed = product !== seenProduct
       seenProduct = product
+      seenBytes = bytes
       for (const [id, item] of [...live]) {
-        await submitChanges(id, item, product)
+        await submitBytes(id, item)
+        if (changed) {
+          await submitChanges(id, item, product)
+        }
       }
     }
     if (recorded?.type === SEND) {

@@ -13,6 +13,7 @@ const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 /** The ID of the `AppBar` component in the state.json of the base workbench. */
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const SECOND_FIELD = 'fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03'
+const RENAMES = 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45'
 
 const model = join(import.meta.dirname, '..', '.e2e-model')
 const statePath = join(model, 'state.json')
@@ -131,6 +132,7 @@ test('two labels that give one name give no warning and no change of the props, 
       fields: [
         { id: TITLE, label: 'title', type: 'string' },
         { id: SECOND_FIELD, label: 'Title', type: 'string' },
+        { id: RENAMES, label: 'renames', type: 'number' },
       ],
     }),
   )

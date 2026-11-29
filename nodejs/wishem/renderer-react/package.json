@@ -37,7 +37,8 @@
   },
   "dependencies": {
     "@thrashplay/wishem-core": "workspace:*",
-    "@thrashplay/wishem-hub": "workspace:*"
+    "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-scripts": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.2.0"

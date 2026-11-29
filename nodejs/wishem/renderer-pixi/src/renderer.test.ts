@@ -1398,4 +1398,26 @@ describe('startRenderer: assets', () => {
 
     expect(view.update.mock.calls[0][1]).toEqual({ image: ASSET, data: HASH })
   })
+
+  it('gives the view the string of the ID of a component for a component field', () => {
+    const TARGET_TYPE = 'ct_8c1e2a9f-1b47-4d0a-9e51-6c2f7a1b0d38'
+    const TARGET_FIELD = 'fld_5c1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c62'
+    const TARGET = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const model: Model = {
+      assets: [],
+      definitions: [
+        { id: TARGET_TYPE, label: 'Link', fields: [{ id: TARGET_FIELD, label: 'Target', type: 'component' }] },
+      ],
+      entities: [{ id: E1, enabled: true, components: [comp(E1, TARGET_TYPE, { [TARGET_FIELD]: TARGET })] }],
+    }
+    const { screen } = makeHub(model)
+    const view: TestView = { create: vi.fn(() => new Sprite(Texture.WHITE)), update: vi.fn() }
+    const table: ViewTable = new Map([
+      [TARGET_TYPE, { sidecar: 'Link.view.json', componentType: TARGET_TYPE, props: { target: TARGET_FIELD }, view }],
+    ])
+
+    startRenderer({ port: screen, views: table, stage: new Container(), viewport: VIEWPORT })
+
+    expect(view.update.mock.calls[0][1]).toEqual({ target: TARGET })
+  })
 })

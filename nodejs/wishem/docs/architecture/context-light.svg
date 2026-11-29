@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 732" width="880" height="732" role="img" aria-labelledby="title desc">
 <title id="title">System context diagram: Wishem</title>
-<desc id="desc">The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. The designer downloads the workbench archive from GitHub releases with npm (GitHub releases also holds the sample product build), and npm gets the third-party packages from the npm registry. Wishem connects to no other external system.</desc>
+<desc id="desc">The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor and an image editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. The designer downloads the workbench archive from GitHub releases with npm (GitHub releases also holds the sample product build), and npm gets the third-party packages from the npm registry. Wishem connects to no other external system.</desc>
 <defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.12"/></filter></defs>
 <rect width="880" height="732" fill="#f7f7fa"/>
 <text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#1c1c2e" text-anchor="start">System context diagram: Wishem</text>
@@ -35,9 +35,9 @@
 <text x="440" y="318" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">[terminal]</text>
 <path d="M298 370 L572 370" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="582,370 571,375.5 571,364.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
-<rect x="353.4" y="350" width="173.2" height="40" rx="12" fill="#ffffff" stroke="#85859a"/>
+<rect x="331.8" y="350" width="216.4" height="40" rx="12" fill="#ffffff" stroke="#85859a"/>
 <text x="440" y="367" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Edits the model files</text>
-<text x="440" y="382" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">[text editor]</text>
+<text x="440" y="382" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">[text editor, image editor]</text>
 <path d="M298 434 L572 434" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="582,434 571,439.5 571,428.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
 <rect x="367.8" y="414" width="144.4" height="40" rx="12" fill="#ffffff" stroke="#85859a"/>

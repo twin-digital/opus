@@ -61,7 +61,7 @@ A stop between two writes leaves a folder that starts. A read of the watch betwe
 
 ## More model subsystems
 
-The option `subsystems` of `startConstruct` is a list of more model subsystems. The hub gets them after the stores, so the parts of the joined state are `store`, then `product` (when the construct mounts a product), then the parts of the list, in the order of the list. With no list, the joined state has no more parts. `startConstruct` rejects when a subsystem has the ID of a store, because the hub does not accept two subsystems with the same ID.
+The option `subsystems` of `startConstruct` is a list of more model subsystems. The hub gets them after the stores, so the parts of the joined state are `bytes`, `store`, then `product-bytes` and `product` (when the construct mounts a product), then the parts of the list, in the order of the list. With no list, the joined state has no more parts. `startConstruct` rejects when a subsystem has the ID of a store, because the hub does not accept two subsystems with the same ID.
 
 ```ts
 const counter: ModelSubsystem<number> = {
@@ -73,15 +73,127 @@ const counter: ModelSubsystem<number> = {
 const construct = await startConstruct({ folder, subsystems: [counter] })
 ```
 
+## Start hooks
+
+`startConstruct` takes two hooks. A caller that adds subsystems around the store uses them.
+
+- `wrapStore(store)` gets the store `store` and gives the list of model subsystems that the hub gets in its place. The last subsystem of the list has the ID `store`. The storage subsystem writes the part `store`.
+- `onStart(hub)` runs in the task of `hub.start()`. It can return a promise.
+
+The order of the start with no `onStart`: serve the link, start the hub, start the watch.
+
+The order of the start with `onStart`: start the hub, call `onStart(hub)` and wait for it, serve the link, start the watch of each storage subsystem. The hub has the status `running` in `onStart`. No client and no hand edit can send an input before `onStart` ends, so the input of `onStart` is the first input of the record. A hand edit saved while `onStart` runs comes after it.
+
+A rejection of `onStart`, or a failure to serve the link after it, stops the hub, closes each storage subsystem and each server that the start opened, and rejects `startConstruct` with that error.
+
+```ts
+const construct = await startConstruct({
+  folder,
+  wrapStore: (store) => [update, store],
+  onStart: async (hub) => {
+    await hub.attach({ id: 'boot', kind: 'input' }).submit({ type: 'update/start' })
+  },
+})
+```
+
+The storage subsystem of `attachModelFolderStorage` takes the option `onIdle` for tests. It is called each time the queue of reads and writes becomes empty: after a write, and after the read that follows it. It is not called while a job runs.
+
 ## The product folder
 
-The product folder has the same form as the model folder. The construct mounts it as a second store with the ID `product`. The joined state has the parts `store` and `product`. The input types of the product start with `product/`, for example `product/set-field`.
+The product folder has the same form as the model folder. The construct mounts it as a second store with the ID `product`. The joined state has the parts `bytes`, `store`, `product-bytes`, and `product`. The input types of the product start with `product/`, for example `product/set-field`.
 
-- The product model refers to nothing of the model of the workbench. The store `product` validates the product model alone.
+- The product model refers to nothing of the model of the workbench. The store `product` validates the product model alone, and the storage of the product gets no `targets`. A `component` value of the product that names a component of the workbench gives a warning that names the product file.
+- The validation of the model folder of the workbench gets the product model in `targets`, so a `component` value that names a component of the product gives no warning when the target meets the requirement. At the start, `startConstruct` reads and validates the product folder first, and then validates the workbench folder with the product model. At each later read of the workbench folder, the storage of the workbench uses the part `product` of that time. A change of the product prints no warning for the workbench.
 - The product has a storage subsystem of its own, with the input subsystem `product-files` and the output subsystem `product-files-writer`. Each rule of the model folder applies to each folder alone: the watch, the last correct model, the write of the files, and the hold of the write of `state.json` while a write of a definition file fails.
 - A hand edit of one folder changes only the store of that folder. A change of one store writes only the files of its own folder.
 - The product folder and the model folder must be different folders. A product folder inside the model folder is permitted.
 - Each problem and each warning of a file of the product folder names the absolute path of the file. Each other line about the product starts with `wishem: product: `, for example `wishem: product: the last correct model stays`.
+
+## The hidden store and the entry of bytes
+
+The hidden store keeps the bytes of each content hash of a model folder in `.wishem/blobs/<hash>`. It is a local cache: no file that the start needs is in `.wishem/`. A write uses a temporary file and a rename, so that a reader never gets part of a file. A hash that has a file is not written again. The store never changes or removes a file.
+
+`Construct.bytes[<store>]` (`store`, and `product` when a product is mounted) gives the bytes API of a store:
+
+```ts
+const result = await construct.bytes.product.put(data, { name: 'iron-ring' })
+if (result.ok) {
+  const bytes = await construct.bytes.product.read(result.hash)
+}
+```
+
+- `put(data, { mediaType?, name? })` writes the bytes to the hidden store, and sends `add` to the byte index when it has no entry for the hash. It gives `{ ok: true, hash, entry }`. When the hub refuses the input (for example, the hub is stopped), it gives `{ ok: false, reason, problems }`. Equal bytes give the same hash and at most one `add`. The `name` is the source of the name of the asset file of the hash, when the hash gets its first file.
+- `read(hash)` gives the bytes of `.wishem/blobs/<hash>`, or `undefined` when the hash has no file.
+
+A read of a value that is not a content hash gives no value and reads no file. A read of a file whose bytes do not agree with its name gives no bytes and the warning `the bytes do not agree with the hash, so they are ignored` for the path `.wishem/blobs/<hash>`.
+
+`describeBytes(data, hint)` gives the entry of bytes for the byte index. The media type of a PNG, JPEG, GIF, WebP, or SVG image comes only from the bytes, with its `width` and `height` when both are positive integers. Other bytes get the normalized media type of the writer, else the media type of the extension (`.wav`, `.ogg`, `.mp3`), else `application/octet-stream`, and no size of a picture. `contentHash(data)` gives `sha256-` and 64 lowercase hexadecimal digits. Both functions are internal: the root entry does not export them.
+
+## The asset files
+
+A storage subsystem with the option `byteIndex` (the ID of the byte index of its store) and the option `firstBytes` (the result of the read of the asset files for the first model) keeps one asset file for each hash of a `bytes` value of an asset. The file is in `assets/` of the model folder. A storage subsystem with no `byteIndex` writes no asset file, no map, and no file of the hidden store. A model with no `bytes` value of an asset gets no `assets/`, no `asset-files.json`, and no `.wishem/`.
+
+```
+model/
+  definitions/
+  state.json
+  asset-files.json
+  assets/
+    image-5f0e1d2c.png
+  .wishem/
+    blobs/
+```
+
+- Values with the same hash share one file. A `bytes` value of an entity has no asset file.
+- The extension follows the media type of the byte index: `.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.wav`, `.ogg`, `.mp3`, and `.bin` for each other media type.
+- The name is lowercase letters, digits, and hyphens, with at most 64 characters. A name that `put` gave for the hash is the source of the name. With no such name, the name is the label of the component type and the first eight digits of the ID of the asset, for example `image-5f0e1d2c`. A reserved device name of Windows gets the suffix `-asset`. A path that a different hash or an existing file holds gets `-2`, `-3`, and so on, before the extension.
+- A new version keeps the name when no other value holds the old hash. A new media type changes the extension, and the storage subsystem removes the old file. A rewind that restores a removed value gives its file the same name again in the same session.
+- `assetFileName` gives the path of a new asset file. It is internal: the root entry does not export it.
+
+The file `asset-files.json` is the map of the asset files. It is next to `state.json`, and git holds it. It has one entry for each `bytes` value of an asset, in the order of the model, with the path, the asset, the component, and the field. It holds no hash. The storage subsystem ignores a map that is not valid, and an entry that names no `bytes` value of the model. It writes the map with a temporary file and a rename, and only when its content differs from the content that it last read or wrote.
+
+The storage subsystem writes the files of one change in this order. The folder gives a correct model after each write.
+
+1. Each added definition, and each changed definition that removes no field.
+2. Each asset file whose hash differs from the file, or whose file does not exist. The storage subsystem reads the bytes from the hidden store. It makes `assets/` when it does not exist.
+3. `asset-files.json`, when its content differs.
+4. `state.json`, when the entities or the assets differ.
+5. Each changed definition that removes a field, and the removal of each removed definition file.
+6. Each asset file whose hash no value holds, and each old file of a changed extension.
+
+A value whose bytes are not in the hidden store gets the line `wishem: the hidden store has no bytes for <hash>, so <path> is not written`. The job continues, and it removes no asset file. While a write of a definition file fails, the job writes and removes no asset file. A failed write of an asset file stops the job before `state.json`, and the next change writes again. A rewind is an input, so a rewind writes the bytes of the restored hash to the file.
+
+The option `onAssetWrite(write)` is for tests. The storage subsystem calls it at the end of each run of the write job, also when the job wrote nothing. `write` has `written` and `removed` (the asset file paths) and `held` (`true` when a failed write of a definition file stopped the job).
+
+### The watch of the asset files
+
+The storage subsystem watches `assets/` by name, with no recursion. When `assets/` appears after the start, the watch of the model folder attaches it. An event for `assets`, `.wishem`, `asset-files.json`, or a temporary file of the map starts no read of `state.json`. A name that starts with `.` in `assets/` starts no scan.
+
+After 50 milliseconds with no event, a scan reads the asset files of the events. For each file of a value of the store:
+
+- The hash equals the hash that the storage subsystem last read or wrote: no input.
+- The file does not exist: the storage subsystem writes it again from the hidden store, and sends no input.
+- The bytes are new: the storage subsystem writes them to the hidden store, sends `add` to the byte index when it has no entry, and then sends `set-field` for each value that holds the old hash. The source is the input subsystem of the storage subsystem.
+- The store refuses a save: the storage subsystem prints each problem with the path of the file, and `wishem: the last correct model stays` for the store `store`, and `wishem: product: the last correct model stays` for the store `product`. It keeps the file, and sends no input again until the file changes.
+
+A file that no value holds, and that is not the asset file of a value, gets one warning for its name: `no asset has this file, so it is ignored`. The first scan after the start reads each file of `assets/`, so it sends the bytes of a file that changed while no construct ran.
+
+When a read of `state.json` gives a hash that the byte index does not have, the storage subsystem looks for its bytes in the hidden store and then in the files of `assets/`. It writes the bytes to the hidden store when necessary, and sends `add` before `replace-model`.
+
+The option `onAssetScan(scan)` is for tests. The storage subsystem calls it at the end of each scan. `scan` has `read` (the asset file paths) and `submitted` (the inputs).
+
+## The start
+
+For each model folder, `startConstruct` calls `readModelBytes(folder, model)` of `@thrashplay/wishem-host-nodejs/model-bytes` before the hub starts. The function writes no file. It does these steps:
+
+1. It reads `asset-files.json`. It reads the file of each entry. A file with the hash of its value is the file of the value. A file with a different hash is an edit: the start prints `wishem: <path> changed while no construct ran, so its new bytes are sent`, and the first scan sends the new bytes. A file that does not exist and whose hash another asset file holds uses that file. A file that does not exist and whose bytes are in the hidden store is a restore: the start prints `wishem: <path> does not exist, so it is written again from the hidden store`, and the first write job writes the file at the path of the entry. A file that does not exist and whose bytes are nowhere is a problem with the source `asset-files.json`. A map that is not valid gives the warning `the map of the asset files is not valid, so it is ignored`.
+2. For each asset value with no entry in the map, it hashes each file of `assets/` that is not the file of an entry and whose name does not start with `.`. The file whose hash the value holds is its file. For two files with the same hash, the first name is the file.
+3. For each other hash, it reads `.wishem/blobs/<hash>`. It reads no other file of the hidden store.
+4. It finds the entry of each hash that has bytes. A hash with no bytes is a problem with the source `state.json`. A value whose file is an edit gives no such problem.
+
+When a step gives a problem, `startConstruct` rejects with a `ModelError`. Else it writes to the hidden store the bytes of each asset file that it found, and makes the byte indexes. The first part of a byte index holds the entry of each hash of the first model that has bytes, and no other entry. A clone of a project, with `state.json`, `assets/`, and `asset-files.json` and with no `.wishem/`, starts with the same model. A project with no map starts through step 2, and the first write job writes the map. An edit of an asset file while no construct runs is a new version at the next start.
+
+The options `onAssetScan(store, scan)` and `onAssetWrite(store, write)` of `startConstruct` are for tests. They give the storage subsystems the test options of their store, and call them with `store` or `product`.
 
 ## Problems
 
@@ -111,4 +223,4 @@ const construct = await startConstruct({ folder: './model', product: './product'
 console.log(construct.hub.read().store, construct.hub.read().product)
 ```
 
-`startConstruct` rejects with a `ModelError` when a model is not correct at the start. A problem of the product names the absolute path of its file. It rejects with an `Error` when `product` is the same folder as `folder`. `construct.hub` is the hub of the construct. Its model subsystem `store` holds the model. With `product`, its model subsystem `product` holds the product model. The package exports the constants `PRODUCT_ID`, `PRODUCT_FILES_ID`, and `PRODUCT_FILES_WRITER_ID`. `readModelFolder` reads a folder into the data for a model. `withSource` sets the file on each problem.
+`startConstruct` rejects with a `ModelError` when a model is not correct at the start. A problem of the product names the absolute path of its file. It rejects with an `Error` when `product` is the same folder as `folder`. `construct.hub` is the hub of the construct. Its model subsystem `store` holds the model. With `product`, its model subsystem `product` holds the product model. `construct.bytes` is the bytes API of each store. The package exports the constants `PRODUCT_ID`, `PRODUCT_FILES_ID`, `PRODUCT_FILES_WRITER_ID`, `BYTES_ID` (`bytes`), and `PRODUCT_BYTES_ID` (`product-bytes`). `attachModelFolderStorage` accepts the option `targets`: a function that gives the models that a `component` value can name besides the model of the folder. Each read of the folder calls it. `readModelFolder` reads a folder into the data for a model. `withSource` sets the file on each problem.

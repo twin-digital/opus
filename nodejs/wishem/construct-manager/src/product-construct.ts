@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createTime, startClock } from '@thrashplay/wishem-clock'
 import type { Clock, ClockTimer } from '@thrashplay/wishem-clock'
-import { createStore } from '@thrashplay/wishem-core'
-import type { Model } from '@thrashplay/wishem-core'
-import { serveHub } from '@thrashplay/wishem-host-nodejs'
+import { createByteIndex, createStore } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
+import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
@@ -32,6 +32,8 @@ export interface ProductConstructOptions {
   onFaultLine?: (line: string) => void
   /** The first `running` value of the part `time`. */
   running: boolean
+  /** The entries of the byte index. With it, the construct has the part `bytes`, and its store checks each hash. Default: no byte index. */
+  bytes?: ByteIndexPart
   /** The port of the link. Default 0: the system selects a free port. */
   port?: number
   /**
@@ -63,6 +65,8 @@ export interface ProductHubOptions {
   scripts?: readonly LoadedScript[]
   library?: ScriptLibrary
   running: boolean
+  /** The entries of the part `bytes`. Default: no byte index. */
+  bytes?: ByteIndexPart
   stepMs?: number
   onError?: (error: unknown) => void
 }
@@ -73,16 +77,22 @@ export interface ProductClockOptions {
   now?: () => number
 }
 
-/** Makes a hub, not started, with the parts `time`, `update`, and `store`. Only the source `construct-manager` can rewind it. */
+/** Makes a hub, not started, with the parts `time`, `update`, and `store`, and with `bytes` after `time` when `bytes` is set. Only the source `construct-manager` can rewind it. */
 export const createProductHub = (options: ProductHubOptions): Hub => {
   const stepMs = options.stepMs ?? DEFAULT_STEP_MS
+  const byteIndex = options.bytes === undefined ? undefined : 'bytes'
   const update = createUpdate({
-    store: createStore({ model: options.model }),
+    store: createStore({ model: options.model, ...(byteIndex === undefined ? {} : { byteIndex }) }),
+    ...(byteIndex === undefined ? {} : { byteIndex }),
     ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
     ...(options.library === undefined ? {} : { library: options.library }),
   })
   return createHub({
-    subsystems: [createTime({ running: options.running, stepMs }), ...update],
+    subsystems: [
+      createTime({ running: options.running, stepMs }),
+      ...(options.bytes === undefined ? [] : [createByteIndex({ id: 'bytes', entries: options.bytes })]),
+      ...update,
+    ],
     rewindSources: [CONSTRUCT_MANAGER_ID],
     ...(options.onError === undefined ? {} : { onError: options.onError }),
   })
@@ -137,7 +147,7 @@ const closeWatch = async (watch: Promise<{ close(): void }> | undefined): Promis
 }
 
 /**
- * Starts a hub with the parts `time`, `update`, and `store`. The update subsystem runs the scripts.
+ * Starts a hub with the parts `time`, `update`, and `store`, and `bytes` after `time` with the option `bytes`. The update subsystem runs the scripts.
  * With `scripts`, `update/start` is the first input, and a fault gives one line to `onFaultLine` and pauses the time.
  * Serves the link on the port `port` (default: a port that the system selects), and starts a clock.
  * Only the source `construct-manager` can rewind the hub.

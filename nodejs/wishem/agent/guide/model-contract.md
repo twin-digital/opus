@@ -34,7 +34,7 @@ The ID of a component is unique in the whole model.
 
 ## The field types
 
-A field has one of seven types. The type of the field decides which values the field can hold.
+A field has one of eight types. The type of the field decides which values the field can hold.
 
 | Type             | Value                                                             |
 | ---------------- | ----------------------------------------------------------------- |
@@ -45,12 +45,25 @@ A field has one of seven types. The type of the field decides which values the f
 | `reference-list` | A list of entity IDs, with no ID two times. The order is a value. |
 | `bytes`          | A content hash: `sha256-` and 64 hexadecimal digits in lowercase. |
 | `asset`          | The ID of an asset of the model.                                  |
+| `component`      | The ID of a component of an entity or of an asset.                |
 
 A `reference-list` value of `[]` is a correct value. It is different from a field with no value.
 
-A `bytes` field must have `accept`. The value of `accept` is a list of one media type or more, for example `["image/*"]`. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. The model holds the hash, never the bytes. Only a `bytes` field has `accept`.
+A `bytes` field must have `accept`. The value of `accept` is a list of one media type or more, for example `["image/*"]`. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. The model holds the hash, never the bytes. Only a `bytes` field has `accept`. The store refuses a `bytes` value whose hash has no entry in the byte index, and a value whose media type `accept` does not accept.
 
 An `asset` field can have `requires`. The value of `requires` is the ID of a component type. The asset that the field names must then have a component of that type. Only an `asset` field has `requires`.
+
+## The component field
+
+A `component` field names one component. The value is the ID of a component, with the prefix `c_`. The component can be in an entity or in an asset.
+
+A `component` field can have `requires`. The value of `requires` is a list of items. Each item has a `name`, a `type`, and an optional `accept`. The `name` is a prop name: a letter, then letters and digits. The `type` is a field type. The `accept` is one media type, and only an item of the type `bytes` has it. Only a `component` field has a list in `requires`.
+
+A component meets the requirement when, for each item, the first field of its component type with the label equal to the `name` has the `type` of the item. The match of the label is exact, also for the case of the letters. An item with `accept` also needs a `bytes` field whose `accept` list covers the media type of the item. `*/*` covers each media type, `image/*` covers `image/*` and `image/png`, and `image/png` covers only itself. A field with `requires: []` or with no `requires` accepts each component.
+
+A reference that is not valid is a warning, not an error. The target does not exist, or it does not meet the requirement. The value stays in the model. The store does not refuse a removal because of such a reference. `query` gives a line in `warnings` for each one.
+
+A `component` field of the workbench can name a component of the product. A `component` field of the product names only a component of the product.
 
 ## The assets
 
@@ -65,9 +78,66 @@ The store applies a change only when the model after the change is correct. Othe
 - A `removeComponentType` of a type that a component has.
 - A `setField` with a value of a different type than the field.
 - An `addField` of a `bytes` field with no `accept`.
+- A `setField` of a `bytes` field with a hash that has no entry in the byte index.
 - A `reference` that names an entity that does not exist.
 
 Read the problem, correct the change, and call the tool again.
+
+## Example of a component field
+
+This model has a `Generator` type with a `component` field. The field requires a target with a `bytes` field `image` that accepts `image/*`. The value names the component of the asset, which meets the requirement.
+
+```ts
+import type { Model } from '@thrashplay/wishem-core'
+
+const SPRITE_IMAGE = 'fld_22222222-2222-4222-8222-222222222222'
+const SPRITE_COMPONENT = 'c_22222222-2222-4222-8222-222222222222'
+
+export const model: Model = {
+  assets: [
+    {
+      id: 'a_22222222-2222-4222-8222-222222222222',
+      enabled: true,
+      components: [
+        { id: SPRITE_COMPONENT, type: 'ct_22222222-2222-4222-8222-222222222222', enabled: true, fields: {} },
+      ],
+    },
+  ],
+  definitions: [
+    {
+      id: 'ct_22222222-2222-4222-8222-222222222222',
+      label: 'Sprite',
+      fields: [{ id: SPRITE_IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }],
+    },
+    {
+      id: 'ct_33333333-3333-4333-8333-333333333333',
+      label: 'Generator',
+      fields: [
+        {
+          id: 'fld_33333333-3333-4333-8333-333333333333',
+          label: 'target',
+          type: 'component',
+          requires: [{ name: 'image', type: 'bytes', accept: 'image/*' }],
+        },
+      ],
+    },
+  ],
+  entities: [
+    {
+      id: 'e_33333333-3333-4333-8333-333333333333',
+      enabled: true,
+      components: [
+        {
+          id: 'c_33333333-3333-4333-8333-333333333333',
+          type: 'ct_33333333-3333-4333-8333-333333333333',
+          enabled: true,
+          fields: { 'fld_33333333-3333-4333-8333-333333333333': SPRITE_COMPONENT },
+        },
+      ],
+    },
+  ],
+}
+```
 
 ## Example
 

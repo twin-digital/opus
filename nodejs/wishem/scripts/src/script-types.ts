@@ -47,7 +47,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /** The TypeScript type of the value of a prop. */
 const propType = (type: FieldType): string =>
-  type === 'reference' || type === 'bytes' || type === 'asset' ? 'string | undefined'
+  type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string | undefined'
   : type === 'reference-list' ? 'readonly string[] | undefined'
   : `${type} | undefined`
 
@@ -73,7 +73,7 @@ const renderScriptTypes = (
     `/** The props of the component type ${component}. */\n` +
     `export interface Props {\n${members.join('')}}\n\n` +
     `/** The handlers of a script of the component type ${component}. */\n` +
-    'export type Handlers = Script<Props>\n'
+    'export type Handlers<Custom extends string = never> = Script<Props, Custom>\n'
   )
 }
 

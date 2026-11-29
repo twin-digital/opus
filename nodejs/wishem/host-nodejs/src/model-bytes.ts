@@ -1,0 +1,283 @@
+import { readdir, readFile } from 'node:fs/promises'
+import path from 'node:path'
+import type { ByteEntry, ByteIndexPart, Model, Problem } from '@thrashplay/wishem-core'
+import { ASSETS_FOLDER, assetValues, parseAssetFileMap } from './asset-files.js'
+import { createByteStore } from './byte-store.js'
+import { contentHash, describeBytes } from './describe-bytes.js'
+
+/** The entry of the map `asset-files.json` for one `bytes` value of an asset. */
+export interface AssetFileEntry {
+  path: string
+  asset: string
+  component: string
+  field: string
+}
+
+/** An asset file that changed while no construct ran. */
+export interface AssetFileEdit {
+  path: string
+  /** The hash of the new bytes of the file. */
+  hash: string
+}
+
+/** The result of the read of the asset files for a first model. */
+export interface ModelBytes {
+  /** The entry of each hash of the model that has bytes. */
+  entries: ByteIndexPart
+  /** The hash of each path of `assets/` that is the file of a value. For an edit, the hash of `state.json`. */
+  files: ReadonlyMap<string, string>
+  /** The entries of `asset-files.json` that name a `bytes` value of the model. */
+  map: AssetFileEntry[]
+  /** The asset files that changed while no construct ran. */
+  edits: AssetFileEdit[]
+  /** The entries whose file does not exist and whose bytes are in the hidden store. */
+  restores: AssetFileEntry[]
+  /** The missing asset files whose bytes are nowhere, and the hashes with no bytes. */
+  problems: Problem[]
+  /** The files of the hidden store that do not agree with their name. */
+  warnings: Problem[]
+}
+
+const STATE_FILE = 'state.json'
+const MAP_FILE = 'asset-files.json'
+
+/** A `bytes` value of a component of an entity or an asset. */
+interface Value {
+  list: 'entities' | 'assets'
+  ownerIndex: number
+  ownerId: string
+  componentIndex: number
+  componentId: string
+  fieldId: string
+  fieldLabel: string
+  typeLabel: string
+  hash: string
+}
+
+const bytesValues = (model: Model): Value[] => {
+  const values: Value[] = []
+  for (const list of ['entities', 'assets'] as const) {
+    model[list].forEach((owner, ownerIndex) => {
+      owner.components.forEach((component, componentIndex) => {
+        const type = model.definitions.find((definition) => definition.id === component.type)
+        for (const field of type?.fields ?? []) {
+          const hash = component.fields[field.id]
+          if (field.type === 'bytes' && typeof hash === 'string') {
+            values.push({
+              list,
+              ownerIndex,
+              ownerId: owner.id,
+              componentIndex,
+              componentId: component.id,
+              fieldId: field.id,
+              fieldLabel: field.label,
+              typeLabel: type?.label ?? '',
+              hash,
+            })
+          }
+        }
+      })
+    })
+  }
+  return values
+}
+
+const isValueOf = (value: Value, entry: AssetFileEntry) =>
+  value.list === 'assets' &&
+  value.ownerId === entry.asset &&
+  value.componentId === entry.component &&
+  value.fieldId === entry.field
+
+/** Bytes that a file holds. */
+interface Source {
+  data: Uint8Array
+  extension: string
+}
+
+interface MissingFile {
+  entry: AssetFileEntry
+  value: Value
+  /** The place of the entry in the list of the file. */
+  index: number
+}
+
+/**
+ * Finds the entry of each hash of the first model that has bytes, and the asset file of each asset value (D9, steps 1
+ * to 4). Writes no file.
+ */
+export const readModelBytes = async (folder: string, model: Model): Promise<ModelBytes> => {
+  const warnings: Problem[] = []
+  const problems: Problem[] = []
+  const hiddenStore = createByteStore({
+    folder,
+    onWarning: (problem) => {
+      warnings.push(problem)
+    },
+  })
+  const assetsFolder = path.join(folder, ASSETS_FOLDER)
+  const values = bytesValues(model)
+  const assets = values.filter((value) => value.list === 'assets')
+
+  const cache = new Map<string, { data: Uint8Array; hash: string } | undefined>()
+  const readAsset = async (file: string) => {
+    if (!cache.has(file)) {
+      const data = await readFile(path.join(folder, file)).then(
+        (content) => new Uint8Array(content),
+        () => undefined,
+      )
+      cache.set(file, data === undefined ? undefined : { data, hash: contentHash(data) })
+    }
+    return cache.get(file)
+  }
+
+  // Step 1: the map and the file of each entry.
+  const mapText = await readFile(path.join(folder, MAP_FILE), 'utf8').catch(() => undefined)
+  let map: AssetFileEntry[] = []
+  let rawList: Partial<AssetFileEntry>[] = []
+  if (mapText !== undefined) {
+    const parsed = parseAssetFileMap(mapText, assetValues(model))
+    if (parsed === undefined) {
+      warnings.push({
+        severity: 'warning',
+        message: 'the map of the asset files is not valid, so it is ignored',
+        path: [],
+        source: MAP_FILE,
+      })
+    } else {
+      map = parsed
+      rawList = (JSON.parse(mapText) as { files: Partial<AssetFileEntry>[] }).files
+    }
+  }
+
+  const files = new Map<string, string>()
+  const sources = new Map<string, Source>()
+  const edits: AssetFileEdit[] = []
+  const missing: MissingFile[] = []
+  const withEntry = new Set<Value>()
+  // The values of an asset file that changed: a hash with no bytes gives no problem.
+  const exempt = new Set<Value>()
+
+  const claim = (file: string, hash: string, data: Uint8Array) => {
+    files.set(file, hash)
+    if (!sources.has(hash)) {
+      sources.set(hash, { data, extension: path.extname(file) })
+    }
+  }
+
+  for (const entry of map) {
+    const value = assets.find((candidate) => isValueOf(candidate, entry) && !withEntry.has(candidate))
+    if (value === undefined) {
+      continue
+    }
+    withEntry.add(value)
+    const file = await readAsset(entry.path)
+    if (file === undefined) {
+      const index = rawList.findIndex(
+        (raw) =>
+          raw.path === entry.path &&
+          raw.asset === entry.asset &&
+          raw.component === entry.component &&
+          raw.field === entry.field,
+      )
+      missing.push({ entry, value, index })
+    } else if (file.hash === value.hash) {
+      claim(entry.path, value.hash, file.data)
+    } else if (!files.has(entry.path)) {
+      edits.push({ path: entry.path, hash: file.hash })
+      files.set(entry.path, value.hash)
+      exempt.add(value)
+    }
+  }
+  const editPaths = new Set(edits.map((edit) => edit.path))
+
+  // Step 2: the search by hash, for a value with no entry and for the file of a missing entry.
+  const entryPaths = new Set(map.map((entry) => entry.path))
+  let searched: Map<string, string> | undefined
+  const search = async () => {
+    if (searched === undefined) {
+      searched = new Map()
+      const names = (await readdir(assetsFolder).catch(() => [] as string[]))
+        .filter((name) => !name.startsWith('.'))
+        .sort()
+      for (const name of names) {
+        const file = `${ASSETS_FOLDER}/${name}`
+        const read = entryPaths.has(file) ? undefined : await readAsset(file)
+        if (read !== undefined && !searched.has(read.hash)) {
+          searched.set(read.hash, file)
+        }
+      }
+    }
+    return searched
+  }
+  /** Finds the file of a hash, and keeps it as a file of a value. */
+  const findFile = async (hash: string) => {
+    const known = [...files].find(([file, held]) => held === hash && !editPaths.has(file))
+    const file = known?.[0] ?? (await search()).get(hash)
+    const read = file === undefined ? undefined : await readAsset(file)
+    if (file === undefined || read === undefined) {
+      return false
+    }
+    claim(file, hash, read.data)
+    return true
+  }
+  for (const value of assets) {
+    if (!withEntry.has(value)) {
+      await findFile(value.hash)
+    }
+  }
+  const unresolved: MissingFile[] = []
+  for (const item of missing) {
+    if (!(await findFile(item.value.hash))) {
+      unresolved.push(item)
+    }
+  }
+
+  // Step 3: the hidden store, for each other hash.
+  const entries: Record<string, ByteEntry> = {}
+  for (const { hash } of values) {
+    if (Object.hasOwn(entries, hash)) {
+      continue
+    }
+    const found = sources.get(hash)
+    const data = found?.data ?? (await hiddenStore.read(hash))
+    if (data !== undefined) {
+      entries[hash] = describeBytes(data, { extension: found?.extension })
+    }
+  }
+
+  // Step 4: the entries, the restores, and the problems.
+  const restores: AssetFileEntry[] = []
+  const reported = new Set<Value>()
+  for (const { entry, value, index } of unresolved) {
+    if (Object.hasOwn(entries, value.hash)) {
+      restores.push(entry)
+      continue
+    }
+    reported.add(value)
+    problems.push({
+      severity: 'error',
+      message:
+        `The asset file "${entry.path}" of the asset ${entry.asset}, the component ${entry.component}, ` +
+        `and the field "${value.fieldLabel}" of "${value.typeLabel}" does not exist, ` +
+        `and no file of the hidden store holds bytes with the hash "${value.hash}"`,
+      path: ['files', index],
+      source: MAP_FILE,
+    })
+  }
+  for (const value of values) {
+    if (Object.hasOwn(entries, value.hash) || exempt.has(value) || reported.has(value)) {
+      continue
+    }
+    problems.push({
+      severity: 'error',
+      message:
+        `${value.list === 'entities' ? 'Entity' : 'Asset'} ${value.ownerId} has the value "${value.hash}" ` +
+        `in the component ${value.componentId} for the field "${value.fieldLabel}" of "${value.typeLabel}", ` +
+        'and no asset file and no file of the hidden store holds bytes with that hash',
+      path: [value.list, value.ownerIndex, 'components', value.componentIndex, 'fields', value.fieldId],
+      source: STATE_FILE,
+    })
+  }
+
+  return { entries, files, map, edits, restores, problems, warnings }
+}

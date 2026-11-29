@@ -1,12 +1,12 @@
 // Runs the steps 1 to 11 of the test guide of the change 895 with the command as a child process.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
-import { storeInputs, type Model } from '@thrashplay/wishem-core'
+import { byteIndexInputs, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
 
@@ -25,8 +25,11 @@ const ASSET_1 = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const ASSET_1_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 const ASSET_2 = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
 const ASSET_2_COMPONENT = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
-const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
-const H2 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+// The PNG files RING and RING2 of the design of the change 896, with their hashes.
+const RING = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC'
+const RING2 = 'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAIAAACUgoPjAAAADUlEQVR42mPQCDgBQQAQ6gPBPg3YTwAAAABJRU5ErkJggg=='
+const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
 const TITLE_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE_FIELD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const COUNT_COMPONENT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
@@ -182,6 +185,11 @@ describe('the test guide: the command with the assets of a product', () => {
       },
     ]
     writeJson(stateFile, state)
+    // The hidden store holds the bytes of both hashes before the start.
+    const blobs = path.join(product, '.wishem', 'blobs')
+    mkdirSync(blobs, { recursive: true })
+    writeFileSync(path.join(blobs, H1), Buffer.from(RING, 'base64'))
+    writeFileSync(path.join(blobs, H2), Buffer.from(RING2, 'base64'))
   }
 
   beforeEach(() => {
@@ -269,7 +277,12 @@ describe('the test guide: the command with the assets of a product', () => {
     )
     expect(assetIds(productModel())).toEqual([ASSET_1])
 
-    // Step 5: add a second asset and use it.
+    // Step 5: add a second asset and use it. The byte index gets the entry of the second picture first.
+    expect(
+      await send(
+        byteIndexInputs('product-bytes').add({ hash: H2, mediaType: 'image/png', size: 70, width: 3, height: 1 }),
+      ),
+    ).toMatchObject({ ok: true })
     const added = await send(
       storeInputs('product').addAsset({
         id: ASSET_2,

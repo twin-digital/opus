@@ -7,6 +7,7 @@ import {
   serveLink,
   type Channel,
   type Hub,
+  type Input,
   LinkClosedError,
   type Port,
   type RemoteLink,
@@ -243,6 +244,78 @@ describe('createViewTools with a direct port', () => {
   })
 })
 
+describe('send', () => {
+  it('sends update/send with the ID of the component and the name, and records it', async () => {
+    const hub = createHub({
+      subsystems: [{ id: 'update', inputs: ['update/send'], initial: {}, apply: (part: object) => part }],
+    })
+    hub.start()
+    const input = hub.attach({ id: 'tester', kind: 'input' })
+    const outcome = await toolsFor(input).send('reset-title')
+    expect(outcome.ok).toBe(true)
+    expect(hub.record()).toEqual([
+      expect.objectContaining({
+        source: 'tester',
+        type: 'update/send',
+        payload: { component: cid(E1, CT), name: 'reset-title' },
+      }),
+    ])
+  })
+
+  it('gives invalid with a problem that names the name for an event name, and sends no input', async () => {
+    const calls: unknown[] = []
+    const port: InputPort = {
+      submit: (message) => {
+        calls.push(message)
+        return Promise.resolve({ ok: true, seq: 1 })
+      },
+    }
+    const outcome = await toolsFor(port).send('start')
+    expect(outcome).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(JSON.stringify(outcome)).toContain('start')
+    expect(calls).toEqual([])
+  })
+
+  it('gives invalid for a name of a wrong form, and sends no input', async () => {
+    const calls: unknown[] = []
+    const port: InputPort = {
+      submit: (message) => {
+        calls.push(message)
+        return Promise.resolve({ ok: true, seq: 1 })
+      },
+    }
+    expect(await toolsFor(port).send('Reset_Title')).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(calls).toEqual([])
+  })
+
+  it('sends the ID of the component of the view, also for two components of one type', async () => {
+    const calls: Input[] = []
+    const port: InputPort = {
+      submit: (message) => {
+        calls.push(message)
+        return Promise.resolve({ ok: true, seq: 1 })
+      },
+    }
+    const second = 'c_00000000-0000-4000-8000-0000000000aa'
+    await toolsFor(port).send('reset-title')
+    await createViewTools({ input: port, component: second, definition, props }).send('generate')
+    expect(calls).toEqual([
+      { type: 'update/send', payload: { component: cid(E1, CT), name: 'reset-title' } },
+      { type: 'update/send', payload: { component: second, name: 'generate' } },
+    ])
+  })
+
+  it('gives not-permitted with no input port', async () => {
+    expect(await toolsFor(undefined).send('reset-title')).toEqual({ ok: false, reason: 'not-permitted', problems: [] })
+  })
+
+  it('gives the refusal of the hub with its problems', async () => {
+    const problems = [{ message: 'No handler.' }]
+    const port: InputPort = { submit: () => Promise.resolve({ ok: false, reason: 'invalid', problems }) }
+    expect(await toolsFor(port).send('reset-title')).toEqual({ ok: false, reason: 'invalid', problems })
+  })
+})
+
 describe('createViewTools with a remote port', () => {
   it('sends two inputs in order, and each call has its own outcome', async () => {
     const { hub } = world()
@@ -343,6 +416,25 @@ describe('stubViewTools', () => {
       { kind: 'setField', name: 'done', value: true },
     ]
     expect(calls).toEqual(expected)
+  })
+
+  it('records send as a call with the name, in the order of all calls', async () => {
+    const { tools, calls } = stubViewTools()
+    await tools.setField('title', 'a')
+    expect(await tools.send('reset-title')).toEqual({ ok: true, seq: 2 })
+
+    const expected: ViewToolsCall[] = [
+      { kind: 'setField', name: 'title', value: 'a' },
+      { kind: 'send', name: 'reset-title' },
+    ]
+    expect(calls).toEqual(expected)
+  })
+
+  it('gives the outcome that the test selects for send', async () => {
+    const { tools } = stubViewTools((call) =>
+      call.kind === 'send' ? { ok: false, reason: 'invalid', problems: [] } : { ok: true, seq: 1 },
+    )
+    expect(await tools.send('x')).toMatchObject({ ok: false })
   })
 })
 

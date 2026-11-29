@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import type { FSWatcher, PathLike } from 'node:fs'
 import { watch } from 'node:fs'
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
@@ -12,8 +12,9 @@ import { createHub, hubInputs, LinkRefusedError, openLink, webSocketChannel } fr
 import type { Hub, HubEvent, ModelSubsystem, Port, RemoteLink, WebSocketLike } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
-import { FILES_ID } from './model-folder-storage.js'
+import { attachModelFolderStorage, FILES_ID } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
+import { serveHub } from './serve-hub.js'
 import { PRODUCT_FILES_ID, PRODUCT_FILES_WRITER_ID, PRODUCT_ID, startConstruct } from './start-construct.js'
 import type { Construct, ConstructOptions } from './start-construct.js'
 import { cid, comp } from './test/components.js'
@@ -26,6 +27,16 @@ vi.mock('node:fs', async (importOriginal) => {
 vi.mock('@thrashplay/wishem-hub', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@thrashplay/wishem-hub')>()
   return { ...actual, createHub: vi.fn(actual.createHub) }
+})
+
+vi.mock('./model-folder-storage.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./model-folder-storage.js')>()
+  return { ...actual, attachModelFolderStorage: vi.fn(actual.attachModelFolderStorage) }
+})
+
+vi.mock('./serve-hub.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./serve-hub.js')>()
+  return { ...actual, serveHub: vi.fn(actual.serveHub) }
 })
 
 vi.mock('./read-model-folder.js', async (importOriginal) => {
@@ -506,12 +517,12 @@ describe('startConstruct with more model subsystems', () => {
 
   it('puts the parts store and extra in this order', async () => {
     const started = await start({ subsystems: [extra] })
-    expect(Object.keys(started.hub.read())).toEqual(['store', 'extra'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra'])
   })
 
   it('puts the parts store, product, and extra in this order', async () => {
     const started = await start({ subsystems: [extra], product: productFolder })
-    expect(Object.keys(started.hub.read())).toEqual(['store', 'product', 'extra'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'product-bytes', 'product', 'extra'])
   })
 
   it('applies an input of a type that the subsystem declares', async () => {
@@ -536,7 +547,7 @@ describe('startConstruct with more model subsystems', () => {
   it('puts the parts of two subsystems in the order of the list', async () => {
     const second: ModelSubsystem<{ n: number }> = { ...extra, id: 'second', inputs: ['second/add'] }
     const started = await start({ subsystems: [extra, second] })
-    expect(Object.keys(started.hub.read())).toEqual(['store', 'extra', 'second'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra', 'second'])
   })
 
   it('applies the inputs of each subsystem of the list', async () => {
@@ -551,7 +562,7 @@ describe('startConstruct with more model subsystems', () => {
 
   it('gives the same joined state as before with no option', async () => {
     const started = await start()
-    expect(Object.keys(started.hub.read())).toEqual(['store'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store'])
   })
 })
 
@@ -683,6 +694,165 @@ describe('startConstruct with a product', () => {
     await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
     await rm(folder, { recursive: true, force: true })
     await rm(productFolder, { recursive: true, force: true })
+  })
+
+  describe('The warnings of the workbench model use the product model', () => {
+    const GEN = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+    const TARGET = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+    const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+    const IMAGE = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+    const SPRITE_ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const SPRITE_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const NONE = 'c_00000000-0000-4000-8000-000000000000'
+    const generator = {
+      id: GEN,
+      label: 'Generator',
+      fields: [{ id: TARGET, label: 'target', type: 'component', requires: [{ name: 'image', type: 'bytes' }] }],
+    }
+    const spriteType = {
+      id: SPRITE,
+      label: 'Sprite',
+      fields: [{ id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }],
+    }
+    const spriteState = {
+      entities: [],
+      assets: [
+        {
+          id: SPRITE_ASSET,
+          enabled: true,
+          components: [{ id: SPRITE_COMPONENT, type: SPRITE, enabled: true, fields: {} }],
+        },
+      ],
+    }
+    const generatorState = (owner: string, value: string) => ({
+      entities: [{ id: owner, enabled: true, components: [comp(owner, GEN, { [TARGET]: value })] }],
+    })
+    const warnings = () => lines.filter((line) => line.includes('warning'))
+    /** Writes a file in one step: a temporary file in the same folder, and a rename. */
+    const replaceFile = async (file: string, content: string) => {
+      await writeFile(`${file}.part`, content)
+      await rename(`${file}.part`, file)
+    }
+
+    it('prints no warning for a valid reference into the product', async () => {
+      await writeModel(folder, [generator], generatorState(E, SPRITE_COMPONENT))
+      await writeModel(productFolder, [spriteType], spriteState)
+      await start()
+      expect(warnings()).toEqual([])
+    })
+
+    it('prints one warning that names the entity, the field, and the ID for a reference that is not valid', async () => {
+      await writeModel(folder, [generator], generatorState(E, NONE))
+      await writeModel(productFolder, [spriteType], spriteState)
+      await start()
+      expect(warnings()).toEqual([
+        `wishem: warning in state.json: Entity ${E} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
+      ])
+    })
+
+    it('prints one warning that names the product file for a product value that names a workbench component', async () => {
+      await writeModel(folder, [generator], generatorState(E, NONE))
+      const workbenchComponent = cid(E, GEN)
+      await writeModel(productFolder, [generator], generatorState(PRODUCT_E, workbenchComponent))
+      await start()
+      const productWarnings = warnings().filter((line) => line.includes(productFile()))
+      expect(productWarnings).toHaveLength(1)
+      expect(productWarnings[0]).toContain(`"${workbenchComponent}"`)
+    })
+
+    describe('A hand edit of the product folder', () => {
+      it('gives the storage of the product no targets', async () => {
+        const workbenchComponent = cid(E, GEN)
+        await writeModel(folder, [generator], generatorState(E, SPRITE_COMPONENT))
+        await writeModel(productFolder, [generator, spriteType], {
+          entities: [{ id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, GEN, {})] }],
+          assets: spriteState.assets,
+        })
+        const started = await start()
+        expect(warnings()).toEqual([])
+        const replaced = new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            reject(new Error('no replace-model of the storage of the product'))
+          }, 2000)
+          const watcher = started.hub.attach({ id: 'watcher', kind: 'output' })
+          watcher.subscribe((event) => {
+            if (event.type === 'applied' && event.input.source === PRODUCT_FILES_ID) {
+              clearTimeout(timer)
+              watcher.close()
+              resolve()
+            }
+          })
+        })
+        await replaceFile(
+          productFile(),
+          JSON.stringify({
+            entities: [
+              { id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, GEN, { [TARGET]: workbenchComponent })] },
+            ],
+            assets: spriteState.assets,
+          }),
+        )
+        await replaced
+        // One yield: the storage prints its warnings in the continuation of the `submit` await.
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(warnings()).toEqual([
+          `wishem: warning in ${productFile()}: Entity ${PRODUCT_E} has the field "target" of "Generator", which refers to the component "${workbenchComponent}", and no component has that ID`,
+        ])
+      })
+    })
+
+    describe('A hand edit of the workbench folder', () => {
+      const PLAIN = 'ct_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+      const PLAIN_FIELD = 'fld_1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
+      const PLAIN_ASSET = 'a_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+      const PLAIN_COMPONENT = 'c_3d4e5f6a-7b8c-4d9e-8f1a-2b3c4d5e6f7a'
+      const plainType = { id: PLAIN, label: 'Plain', fields: [{ id: PLAIN_FIELD, label: 'name', type: 'string' }] }
+      const withPlain = {
+        entities: [],
+        assets: [
+          ...spriteState.assets,
+          {
+            id: PLAIN_ASSET,
+            enabled: true,
+            components: [{ id: PLAIN_COMPONENT, type: PLAIN, enabled: true, fields: {} }],
+          },
+        ],
+      }
+
+      /** Resolves at the next `replace-model` of the storage of the workbench. */
+      const nextReplace = (target: Construct) =>
+        new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            reject(new Error('no replace-model of the storage'))
+          }, 2000)
+          const watcher = target.hub.attach({ id: 'watcher', kind: 'output' })
+          watcher.subscribe((event) => {
+            if (event.type === 'applied' && event.input.source === FILES_ID) {
+              clearTimeout(timer)
+              watcher.close()
+              resolve()
+            }
+          })
+        })
+
+      it('accepts the new model and prints one warning that names state.json, the field, and the item', async () => {
+        await writeModel(folder, [generator], generatorState(E, SPRITE_COMPONENT))
+        await writeModel(productFolder, [spriteType, plainType], withPlain)
+        const started = await start()
+        expect(warnings()).toEqual([])
+        const replaced = nextReplace(started)
+        await replaceFile(path.join(folder, 'state.json'), JSON.stringify(generatorState(E, PLAIN_COMPONENT)))
+        await replaced
+        // One yield: the storage prints its warnings in the continuation of the `submit` await.
+        await new Promise((resolve) => setImmediate(resolve))
+        const stored = part(started, 'store').entities[0]?.components[0]?.fields[TARGET]
+        expect(stored).toBe(PLAIN_COMPONENT)
+        expect(warnings()).toHaveLength(1)
+        expect(warnings()[0]).toContain('wishem: warning in state.json: ')
+        expect(warnings()[0]).toContain('field "target"')
+        expect(warnings()[0]).toContain('has no field "image" of the type "bytes"')
+      })
+    })
   })
 
   describe('A warning of a definition file of the product', () => {
@@ -1101,6 +1271,284 @@ describe('startConstruct with a product', () => {
       await eventually(() => lines.some((line) => line.includes('cannot write')))
       const failed = lines.filter((line) => line.includes('cannot write'))
       expect(failed[0]?.startsWith(`wishem: product: cannot write ${productFile()}: `)).toBe(true)
+    })
+  })
+})
+
+describe('startConstruct with the hooks wrapStore and onStart', () => {
+  let folder: string
+  let construct: Construct | undefined
+  let sockets: WebSocket[]
+  let links: RemoteLink[]
+  const inputs = storeInputs()
+  const gates: (() => void)[] = []
+
+  const extra: ModelSubsystem<{ n: number }> = {
+    id: 'extra',
+    inputs: ['extra/add'],
+    initial: { n: 0 },
+    apply: (part) => ({ n: part.n + 1 }),
+  }
+
+  const marker: ModelSubsystem<number> = { id: 'marker', inputs: ['marker/bump'], initial: 0, apply: (part) => part }
+
+  /** A promise that the test settles by hand. */
+  const hold = () => {
+    let release: () => void = () => undefined
+    const promise = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    gates.push(release)
+    return { promise, release }
+  }
+
+  const start = async (options: Partial<ConstructOptions> = {}) => {
+    construct = await startConstruct({ folder, port: 0, log: () => undefined, ...options })
+    return construct
+  }
+
+  const connectLink = async (url: string, id: string) => {
+    const socket = new WebSocket(url)
+    sockets.push(socket)
+    const link = await openLink(await webSocketChannel(socket as unknown as WebSocketLike), [{ id, kind: 'input' }])
+    links.push(link)
+    return link
+  }
+
+  /** The first WebSocket error of a connection to the url. */
+  const refusal = (url: string) =>
+    new Promise<Error>((resolve, reject) => {
+      const socket = new WebSocket(url)
+      sockets.push(socket)
+      socket.once('error', resolve)
+      socket.once('open', () => {
+        reject(new Error('the link accepted the connection'))
+      })
+    })
+
+  const setTitle = (value: string) => inputs.setField({ component: cid(E, CT), field: FLD, value })
+
+  beforeEach(async () => {
+    sockets = []
+    links = []
+    construct = undefined
+    vi.mocked(createHub).mockClear()
+    vi.mocked(serveHub).mockClear()
+    vi.mocked(watch).mockReset()
+    vi.mocked(watch).mockImplementation(actualWatch)
+    folder = await mkdtemp(path.join(tmpdir(), 'wishem-construct-'))
+    await mkdir(path.join(folder, 'definitions'))
+    await writeFile(path.join(folder, 'definitions', `${CT}.json`), JSON.stringify(definition))
+    await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('Wishem')))
+  })
+
+  afterEach(async () => {
+    gates.splice(0).forEach((release) => {
+      release()
+    })
+    links.forEach((link) => {
+      link.close()
+    })
+    sockets.forEach((socket) => {
+      socket.terminate()
+    })
+    await construct?.close()
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  describe('wrapStore', () => {
+    it('gives the hub the subsystems of the list in place of the store', async () => {
+      const started = await start({ wrapStore: (store) => [marker, store], subsystems: [extra] })
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'marker', 'store', 'extra'])
+    })
+
+    it('writes the part store with the storage subsystem', async () => {
+      const started = await start({ wrapStore: (store) => [marker, store] })
+      const port = started.hub.attach({ id: 'client', kind: 'input' })
+      expect((await port.submit(setTitle('Written'))).ok).toBe(true)
+      await eventually(async () => {
+        const written = JSON.parse(await readFile(path.join(folder, 'state.json'), 'utf8')) as ReturnType<typeof state>
+        return written.entities[0].components[0].fields[FLD] === 'Written'
+      })
+    })
+
+    it('gives the byte index and the store first, and serves the link before the hub starts, with no option', async () => {
+      let statusAtServe: string | undefined
+      const actual = await vi.importActual<typeof import('./serve-hub.js')>('./serve-hub.js')
+      vi.mocked(serveHub).mockImplementationOnce((hub, serveOptions) => {
+        statusAtServe = hub.status
+        return actual.serveHub(hub, serveOptions)
+      })
+      const started = await start({ subsystems: [extra] })
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra'])
+      expect(statusAtServe).toBe('created')
+    })
+  })
+
+  describe('onStart', () => {
+    it('puts the input of onStart before the input of a client', async () => {
+      const port = await freePort()
+      let statusInOnStart: string | undefined
+      let release: () => void = () => undefined
+      const bootSubmitted = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const starting = startConstruct({
+        folder,
+        port,
+        log: () => undefined,
+        subsystems: [extra],
+        onStart: async (hub) => {
+          statusInOnStart = hub.status
+          await hub.attach({ id: 'boot', kind: 'input' }).submit({ type: 'extra/add' })
+          release()
+        },
+      })
+      await bootSubmitted
+      const url = `ws://127.0.0.1:${port}/link`
+      let link: RemoteLink | undefined
+      const deadline = Date.now() + 5000
+      while (link === undefined) {
+        try {
+          link = await connectLink(url, 'page-a')
+        } catch (error) {
+          if (Date.now() > deadline) {
+            throw error
+          }
+          await pause(10)
+        }
+      }
+      const outcome = await link.ports['page-a'].submit(setTitle('Client'))
+      expect(outcome.ok).toBe(true)
+      construct = await starting
+      expect(statusInOnStart).toBe('running')
+      expect(construct.hub.record().map(({ type }) => type)).toEqual(['extra/add', 'store/set-field'])
+    })
+
+    it('refuses a connection while onStart runs, and serves after it ends', async () => {
+      const port = await freePort()
+      const gate = hold()
+      const entered = hold()
+      const starting = startConstruct({
+        folder,
+        port,
+        log: () => undefined,
+        onStart: async () => {
+          entered.release()
+          await gate.promise
+        },
+      })
+      await entered.promise
+      const error = await refusal(`ws://127.0.0.1:${port}/link`)
+      expect(error).toMatchObject({ code: 'ECONNREFUSED' })
+      gate.release()
+      construct = await starting
+      const link = await connectLink(construct.linkUrl, 'page-a')
+      expect((link.ports['page-a'].read().store as Model).entities).toHaveLength(1)
+    })
+
+    it('puts the input of onStart before the replace-model of a hand edit saved while onStart runs', async () => {
+      const gate = hold()
+      const entered = hold()
+      const idle = hold()
+      const actual = await vi.importActual<typeof import('./model-folder-storage.js')>('./model-folder-storage.js')
+      vi.mocked(attachModelFolderStorage).mockImplementationOnce((storageOptions) =>
+        actual.attachModelFolderStorage({
+          ...storageOptions,
+          onIdle: () => {
+            const entity = (storageOptions.hub.read().store as Model).entities[0]
+            if (entity.components[0].fields[FLD] === 'By hand') {
+              idle.release()
+            }
+          },
+        }),
+      )
+      const starting = start({
+        subsystems: [extra],
+        onStart: async (hub) => {
+          await hub.attach({ id: 'boot', kind: 'input' }).submit({ type: 'extra/add' })
+          entered.release()
+          await gate.promise
+        },
+      })
+      await entered.promise
+      await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('By hand')))
+      gate.release()
+      const started = await starting
+      await idle.promise
+      const entity = (started.hub.read().store as Model).entities[0]
+      expect(entity.components[0].fields[FLD]).toBe('By hand')
+      expect(started.hub.record().map(({ type }) => type)).toEqual(['extra/add', 'store/replace-model'])
+    })
+  })
+
+  describe('A failed onStart stops the start', () => {
+    it('rejects with the error of onStart, stops the hub, frees the port, and starts no watch', async () => {
+      const port = await freePort()
+      const failure = new Error('onStart failed')
+      await expect(
+        startConstruct({ folder, port, log: () => undefined, onStart: () => Promise.reject(failure) }),
+      ).rejects.toBe(failure)
+      const hub = vi.mocked(createHub).mock.results[0]?.value as Hub
+      expect(hub.status).toBe('stopped')
+      expect(vi.mocked(watch)).not.toHaveBeenCalled()
+      expect(vi.mocked(serveHub)).not.toHaveBeenCalled()
+      await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('After')))
+      expect(hub.record()).toEqual([])
+      construct = await startConstruct({ folder, port, log: () => undefined })
+      expect(construct.linkUrl).toBe(`ws://127.0.0.1:${port}/link`)
+    })
+
+    it('closes the storage subsystem of the model folder when onStart fails', async () => {
+      const actual = await vi.importActual<typeof import('./model-folder-storage.js')>('./model-folder-storage.js')
+      const closes: ReturnType<typeof vi.fn>[] = []
+      vi.mocked(attachModelFolderStorage).mockImplementationOnce((storageOptions) => {
+        const storage = actual.attachModelFolderStorage(storageOptions)
+        const close = vi.fn(() => storage.close())
+        closes.push(close)
+        return { ...storage, close }
+      })
+      await expect(
+        startConstruct({
+          folder,
+          port: 0,
+          log: () => undefined,
+          onStart: () => Promise.reject(new Error('onStart failed')),
+        }),
+      ).rejects.toThrow('onStart failed')
+      expect(closes).toHaveLength(1)
+      expect(closes[0]).toHaveBeenCalledTimes(1)
+    })
+
+    it('rejects with the error of the link when the port is in use after onStart, and stops the hub', async () => {
+      const blocker = createServer()
+      await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+      const { port } = blocker.address() as AddressInfo
+      try {
+        let ran = false
+        await expect(
+          startConstruct({
+            folder,
+            port,
+            log: () => undefined,
+            onStart: () => {
+              ran = true
+            },
+          }),
+        ).rejects.toMatchObject({ code: 'EADDRINUSE' })
+        expect(ran).toBe(true)
+        const hub = vi.mocked(createHub).mock.results[0]?.value as Hub
+        expect(hub.status).toBe('stopped')
+        expect(vi.mocked(watch)).not.toHaveBeenCalled()
+      } finally {
+        await new Promise<void>((resolve) =>
+          blocker.close(() => {
+            resolve()
+          }),
+        )
+      }
+      construct = await startConstruct({ folder, port, log: () => undefined })
+      expect(construct.linkUrl).toBe(`ws://127.0.0.1:${port}/link`)
     })
   })
 })

@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildProduct } from '../build/build-product.js'
+import { writeAssetProduct } from './asset-product.js'
 
 const SAMPLE = join(import.meta.dirname, '..', '..', '..', 'sample-product')
 const GODOT_VIEWS = join(import.meta.dirname, '..', '..', '..', 'renderer-godot', 'godot', 'views')
@@ -16,6 +17,8 @@ export interface RunBuildOptions {
   /** The build gets a fake Godot pack, so `--godot` works. */
   godot?: boolean
   stepMs?: number
+  /** The product folder holds an asset of `RING` (`writeAssetProduct`), so the build holds `bytes.json`. */
+  asset?: boolean
 }
 
 export interface RunBuild {
@@ -39,8 +42,13 @@ export const makeRunBuild = async (options: RunBuildOptions = {}): Promise<RunBu
       await writeFile(join(scripts, `${name}.ts`), code)
     }
     const folder = join(root, 'product')
+    let product = join(SAMPLE, 'model')
+    if (options.asset === true) {
+      product = join(root, 'product-folder')
+      await writeAssetProduct(product)
+    }
     await buildProduct({
-      product: join(SAMPLE, 'model'),
+      product,
       productScripts: scripts,
       ...(options.godot === true ?
         {

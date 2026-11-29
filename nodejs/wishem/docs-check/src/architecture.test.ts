@@ -144,6 +144,13 @@ describe('the container diagram', () => {
     expect(svg).toContain('detached')
   })
 
+  it('shows the workbench script process and the workbench scripts folder', () => {
+    for (const name of ['Workbench script process', 'Workbench scripts folder']) {
+      expect(svg).toContain(`>${name}</text>`)
+    }
+    expect(svg).toContain('calls the handlers')
+  })
+
   it('shows that the archive writer starts the Wishem command process', () => {
     expect(svg).toContain('starts the Wishem command process as a child process')
     expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(5)
@@ -164,6 +171,8 @@ describe('the container diagram', () => {
       'Package: construct-manager',
       'Package: construct-manager',
       'Package: construct-manager',
+      'Package: construct-manager',
+      'Package: host-nodejs',
       'Package: pixi-page',
       'Package: pixi-page',
       'Package: product-build',
@@ -177,6 +186,7 @@ describe('the container diagram', () => {
       'Package: three-renderers',
       'Package: three-renderers',
       'Package: three-renderers',
+      'Package: workbench',
       'Package: workbench',
       'Package: workbench-app',
       'Package: workbench-app',
@@ -193,7 +203,7 @@ describe('the component diagram of the workbench process', () => {
     })
   }
 
-  it('names the seven components', () => {
+  it('names the components', () => {
     const svg = readFileSync(join(architectureFolder, 'components-workbench-process-light.svg'), 'utf8')
     for (const name of [
       'Start script',
@@ -202,11 +212,14 @@ describe('the component diagram of the workbench process', () => {
       'Storage subsystems',
       'Construct manager',
       'Launcher',
+      'Script host',
+      'Script bridge',
       'Generator of the view types',
     ]) {
       expect(svg).toContain(name)
     }
     expect(svg).toContain('Product construct process')
+    expect(svg).toContain('Workbench script process')
   })
 })
 

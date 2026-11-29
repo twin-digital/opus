@@ -57,7 +57,7 @@ const TOOLS = [
   defineTool({
     name: 'query',
     description:
-      'Reads the model of the workbench or of the product: the component types with their fields, scripts, and views, and the entities with their field values. The argument componentType limits the result to one component type.',
+      'Reads the model of the workbench or of the product: the component types with their fields, scripts, and views, and the entities with their field values. The argument componentType limits the result to one component type. The warnings name each component reference that is not valid.',
     schema: querySchema,
     run: query,
     readOnly: true,
@@ -79,7 +79,7 @@ const TOOLS = [
   defineTool({
     name: 'addComponentType',
     description:
-      'Adds a component type with its fields to the workbench or to the product. Gives the ID of the type and the ID of each field.',
+      'Adds a component type with its fields to the workbench or to the product. A field of the type component can have requires. Gives the ID of the type and the ID of each field.',
     schema: addComponentTypeSchema,
     run: addComponentType,
   }),
@@ -93,7 +93,8 @@ const TOOLS = [
   }),
   defineTool({
     name: 'addField',
-    description: 'Adds a field to a component type. Gives the ID of the field.',
+    description:
+      'Adds a field to a component type. A field of the type component can have requires: a list of the fields that its target component must have. Gives the ID of the field.',
     schema: addFieldSchema,
     run: addField,
   }),

@@ -84,7 +84,7 @@ Entities relate to each other. A room contains the entities in it. An entity can
 
 A relation is a field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. The order of the list is part of the value. The store refuses the removal of an entity that a reference or a list of a different entity names. It is part of a snapshot, and the registry reports it, in the same way as any other field.
 
-A field of the type `asset` is also a relation, but it names an asset and not an entity. See "Assets".
+A field of the type `asset` is also a relation, but it names an asset and not an entity. See "Assets". A field of the type `component` is a relation that names a component. See "Component references".
 
 Which relations exist in every product, and which a product adds, is an open question.
 
@@ -103,7 +103,23 @@ The two field types: (**Agreed**)
 
 The store refuses a value that names no asset, and an asset that has no component of that type. A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. A change of a flag does not make the model incorrect.
 
+The bytes are in two places. The **asset file** is a file in `assets/` of the model folder, with a name that a person can read. It holds the current bytes of the `bytes` values of assets with one hash. The **hidden store** is a local cache in `.wishem/blobs/<hash>`: it holds each earlier version, and the bytes of a `bytes` value of an entity. The **byte index** is a model subsystem. It holds the media type, the size, and, for an image, the width and the height of each hash. Each store has one (`bytes`, `product-bytes`). The store refuses a `bytes` value whose hash the byte index does not have, and a value whose media type the field does not accept.
+
+The file `asset-files.json` ties each asset file to the asset, the component, and the field of its values. At a start, `state.json` is the truth: the start reads the file of each entry, and a file with a hash that differs from `state.json` is a new version that the first scan sends. A person can save an asset file while no construct runs. A start needs only `state.json`, `definitions/`, `assets/`, and `asset-files.json`. The hidden store is not necessary for a start, but it is the source of a missing asset file.
+
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
+
+### Component references
+
+A field of the type `component` holds the ID of one component of an entity or of an asset. The component can be the component that holds the field. The definition of the field can have `requires`, a list of items `{ name, type, accept? }`. A component meets the requirement when, for each item, its component type has a field whose label is the `name` exactly and whose type is the `type`. (**Agreed**)
+
+For an item with `accept`, the field must accept each media type of the item: `*/*` covers each pattern, `<type>/*` covers `<type>/*` and `<type>/<subtype>`, and `<type>/<subtype>` covers only itself. A label in a different case does not meet the name. The flag `enabled` does not change this rule.
+
+The scope of a reference: a value finds its target in its own model first. In the workbench construct, the validation of the workbench model also reads the product model, so a field of the workbench can name a component of the product. The product model names only itself. (**Agreed**)
+
+A reference that is not valid is a warning and not an error. The store accepts an input that sets a value that names no component, and an input that removes the target, a required field, or the asset of the target. The value stays. A value that is not a component ID (`c_` and a UUID) is an error. (**Agreed**)
+
+`checkComponentReference(scope, field, value)` gives the target and the map `props` from each name of the requirement to the ID of a field of the target. `componentTargets(scope, field)` gives each component that meets the requirement. A script that reads or writes through a reference uses `props`.
 
 ### References (**Open**)
 
@@ -121,7 +137,7 @@ The cases to list in the brainstorm:
 
 - a reference to a different component of the same entity
 - a reference to a different entity, in one store: a `reference` field or a `reference-list` field (settled)
-- a reference to a component of a different entity
+- a reference to a component of a different entity: a `component` field (settled; see "Component references")
 - each of these when the two components are in the same subsystem, and when they are in different subsystems
 
 A component is in one subsystem. An entity is not in a subsystem, because its components can be in different subsystems. The brainstorm must decide if names need a namespace for each subsystem.
@@ -257,6 +273,10 @@ The record has a limit (default 100000 inputs after the start). When the list is
 The ID `hub` and the input types `hub/<name>` belong to the hub. No model subsystem or I/O subsystem uses them. (**Proposed**)
 
 A write from the workbench or from the agent is an input. Thus the record is also the record of changes with their sources, which provenance and undo need. (**Proposed**)
+
+A write of a handler is not an input. The record holds the input that caused the event, with its own source (for example `page-input`, `files`, or `scripts`). The part `update` after that input holds each write with the name of its script, so a reader of an applied event gets the script as the source of the change. (**Proposed**)
+
+An undo is a rewind. A rewind restores the part `store` and the part `update` of the target, so the writes of a handler go with their input. The designer cannot undo a write of a script alone. A step back before an event removes the event and its writes. (**Proposed**)
 
 ## Joined state and hub events
 
@@ -400,6 +420,7 @@ These items are **Proposed**:
 - The **store** is the built-in model subsystem that holds the definitions and the entities. A write is an input to the store. The package `core` holds the code of the store. `core` is a current name in the code.
 - The authored state is the state of the stores of the workbench construct. A storage subsystem keeps each store.
 - A **storage subsystem** keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. Only the storage subsystem knows that the authored state is in files.
+- The storage subsystem also keeps the bytes of the assets: the asset files in `assets/`, the map `asset-files.json`, and the hidden store `.wishem/blobs/`. A save of an asset file in an image editor is a new version of the asset.
 - The live state is the joined state of a product construct. The store of that construct starts from the authored model that the workbench gives to the construct.
 - The live state is in memory. Its durable form is a checkpoint and the record.
 
@@ -443,7 +464,11 @@ These items are **Proposed**:
 - A client steps a product construct back with the input `constructs/rewind`. The construct manager keeps a history of the ticks of each product construct. It rewinds the product construct to the state before an earlier tick. The product construct keeps its `running` value and the changes of the authored state that were made after that tick. A rewind or a replay of the workbench does not step the product construct back again.
 - The workbench page has the **run controls** and the **stage** for the product construct `play`. The run controls send each input through the input port of the page to the workbench construct, so the record of the workbench holds each action of the designer. The stage reads the product construct through its own link, at the path `/constructs/<id>/link` of the page address, and it has no input port.
 - The agent connects to the workbench construct through a link.
-- The workbench construct has no clock. It has the record, so it has undo and rewind.
+- The workbench construct has no clock and no part `time`. It has the record, so it has undo and rewind.
+- The workbench construct has the update subsystem when it has scripts. The workbench scripts run in the **workbench script process**, a Node.js child process of the workbench process. The workbench process holds a proxy for the update subsystem. The proxy runs no rule: it makes one call to the child process for each input and applies the answer. The child process runs with the permission model and has no link. (**Proposed**)
+- A view sends a custom event with `wishem.send(name)`. The input `update/send` carries it, and the script of the component of the view handles it. (**Proposed**)
+- A fault of a workbench script holds the scripts. The workbench still accepts each input of the store, so the designer can correct the model. The input `update/resume` clears the fault. The proxy does not start the workbench script process again after a failure of that process. The designer restarts the workbench. (**Proposed**)
+- A change of the scripts folder loads the scripts again in the workbench script process. The reload is the input `update/reload`. It keeps the state. (**Proposed**)
 
 ## Renderers
 

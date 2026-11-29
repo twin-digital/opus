@@ -8,9 +8,9 @@ The package uses no Node.js API. It runs in a web browser and in Node.js.
 
 A model is data with three parts.
 
-- `definitions`: a list of component types. Each component type has an `id`, a `label`, and a list of `fields`. Each field has an `id`, a `label`, and a `type`. The types are `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, and `asset`. A value of a `reference` field is the ID of an entity of the model. A value of a `reference-list` field is a list of entity IDs of the model. The list holds no ID two times, and its order is part of the value. `[]` is a correct value and is different from an omitted field.
+- `definitions`: a list of component types. Each component type has an `id`, a `label`, and a list of `fields`. Each field has an `id`, a `label`, and a `type`. The types are `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, and `component`. A value of a `reference` field is the ID of an entity of the model. A value of a `reference-list` field is a list of entity IDs of the model. The list holds no ID two times, and its order is part of the value. `[]` is a correct value and is different from an omitted field.
 
-A value of a `bytes` field is a content hash: `sha256-` and 64 hexadecimal digits in lowercase. The model never holds the bytes. A `bytes` field must have `accept`, a list of one media type or more. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. A value of an `asset` field is the ID of an asset of the model. An `asset` field can have `requires`, the ID of a component type: the asset must then have a component of that type. Only a `bytes` field has `accept`, and only an `asset` field has `requires`. The validation does not check that bytes with a hash exist. It does not read the flag `enabled` for `requires`.
+A value of a `bytes` field is a content hash: `sha256-` and 64 hexadecimal digits in lowercase. The model never holds the bytes. A `bytes` field must have `accept`, a list of one media type or more. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. A value of an `asset` field is the ID of an asset of the model. An `asset` field can have `requires`, the ID of a component type: the asset must then have a component of that type. A value of a `component` field is the ID of a component of an entity or of an asset of the model: `c_` and a UUID in lowercase. A `component` field can have `requires`, a list of items `{ name, type, accept? }`. Each `name` is a prop name and no `name` is in the list two times. Each `type` is a field type. Only an item of the type `bytes` has `accept`, one media type. Only a `bytes` field has `accept`, and only an `asset` field or a `component` field has `requires`. The `requires` of an `asset` field is the ID of a component type. The `requires` of a `component` field is a list. `isFieldRequirementList(requires)` tells the two forms apart. The validation does not check that bytes with a hash exist. It does not read the flag `enabled` for `requires`.
 
 A use is a component with an `asset` field that names an asset. A use reads only the enabled components of an enabled asset: `assetComponent(model, asset, componentType)` gives the first enabled component of that type, or `undefined`.
 
@@ -65,13 +65,30 @@ Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The p
 }
 ```
 
+A reference that is not valid is a warning too. A `component` value is a reference that is not valid when no component of the model and of its targets has the ID, or when its target does not meet the `requires` of the field. The warning names the entity or the asset, the field, the ID, and for a requirement the first item that the target does not meet. The model stays correct and holds the value. The path of the warning is the path of the value. The warnings of the references come before the warnings of the labels.
+
 Two component types with the same label cause a warning. The model stays correct. The path of the warning is `definitions`, the index of the later of the two component types, and `label`.
 
 ## Validation
 
-`validateModel(data)` checks data against the rules of the model. It returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`. Each problem has a `severity`, a `message`, and a `path`. The path of a problem in a component starts with `entities` (or `assets`), the index of the entity (or of the asset), `components`, and the index of the component. For example: `['entities', 0, 'components', 1, 'fields', 'fld_…']` or `['entities', 0, 'components', 1, 'type']`.
+`validateModel(data, { targets })` checks data against the rules of the model. The option `targets` is a list of other correct models. A `component` value finds its target in the model first, and then in each model of `targets`. With no `targets`, the validation uses only the model. It returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`. Each problem has a `severity`, a `message`, and a `path`. The path of a problem in a component starts with `entities` (or `assets`), the index of the entity (or of the asset), `components`, and the index of the component. For example: `['entities', 0, 'components', 1, 'fields', 'fld_…']` or `['entities', 0, 'components', 1, 'type']`.
 
 `ModelError` is the error that `createStore` throws when the first model is not correct. The error has the list `problems`.
+
+## Component references
+
+A scope is a list of `{ store, model }`, with the model of the field first. These functions read a scope:
+
+- `findComponent(scope, id)` gives the first component with the ID: `{ store, ownerKind, owner, component, definition }`.
+- `meetsRequirement(definition, requires)` gives `{ ok: true, props }`, where `props` maps each name of the requirement to the ID of a field of the definition, or `{ ok: false, unmet }` with the first item that the definition does not meet. An item matches the first field whose label is the name exactly.
+- `checkComponentReference(scope, field, value)` gives `{ ok: true, target, props }`, `{ ok: false, reason: 'no-target' }`, or `{ ok: false, reason: 'requirement', target, unmet }`. A field with no `requires` has the empty requirement.
+- `componentTargets(scope, field)` gives each component that meets the requirement, in the order of the scope, then the entities, the assets, and the components.
+- `describeRequirementItem(item)` gives the text of an item, for example `"image" of the type "bytes" that accepts "image/*"`.
+- `coversMediaType(accept, pattern)` is true when one item of `accept` covers each media type of `pattern`.
+
+None of these functions reads the flag `enabled`.
+
+The store accepts an input after which a `component` value is a reference that is not valid. It refuses only a value that is not a component ID. No removal depends on a component reference.
 
 ## The store
 
@@ -81,6 +98,22 @@ Options:
 
 - `id`: the ID of the store. The default is `store`. Each input type starts with the ID and a slash.
 - `model`: the first model. The default is a model with no definitions, no entities, and no assets.
+- `byteIndex`: the ID of a byte index (see "The byte index"). The default is none. A store with no `byteIndex` does not check a hash.
+
+With `byteIndex`, the store checks the new model after each input with `bytesProblems`. It refuses the input, and the part does not change, in these cases:
+
+- A `bytes` value of an entity or of an asset names a hash that the byte index does not hold.
+- A `bytes` value names bytes whose media type the `accept` list of its field does not accept.
+
+The check covers each input type, also `replace-model` and a write of the update subsystem. When the joined state has no part with the ID `byteIndex`, the store refuses each input.
+
+The code that makes the hub puts the byte index earlier than the store. The store then reads the new part of the byte index of the same input, through `context.read()`. The hub does not check this order. A rewind returns the store and the byte index to the same target.
+
+```ts
+const hub = createHub({
+  subsystems: [createByteIndex({ id: 'bytes' }), createStore({ byteIndex: 'bytes', model })],
+})
+```
 
 The store applies eighteen inputs.
 
@@ -133,17 +166,45 @@ const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-40
 // { ok: false, reason: 'invalid', problems: [{ message: 'No entity has the ID "e_00000000-0000-4000-8000-000000000000"', path: ['payload', 'entity'] }] }
 ```
 
+## The byte index
+
+The byte index is a model subsystem. Its part holds one entry for each content hash. It holds no address, no path, and no bytes. A script, a view, and the agent read it in the joined state.
+
+An entry has the keys `mediaType` (`<type>/<subtype>` in lowercase with no parameters) and `size` (an integer of 0 or more). For bytes with a known picture size, it also has `width` and `height` (positive integers). An entry has no other key.
+
+`createByteIndex({ id, entries? })` makes the subsystem. It throws a `ModelError` when a first entry is not correct. The one input is `<id>/add`, with `{ hash, mediaType, size, width?, height? }`. `byteIndexInputs(id).add(payload)` makes it.
+
+- A new hash adds an entry. Each other entry stays the same object.
+- The same hash with an equal entry gives the same part.
+- The same hash with a different entry is refused, because the bytes of a hash do not change.
+- An input that is not correct is refused with the reason `invalid`. Each problem has the path of its key in the payload.
+
+`normalizeMediaType(text)` removes each parameter, removes the spaces at the two ends, and changes the text to lowercase. It gives `undefined` when the result is not `<type>/<subtype>`. Each writer of an entry normalizes the media type before the `add` input.
+
+`bytesProblems(model, index, indexId)` gives the problems of each `bytes` value of the entities and the assets whose hash has no entry in `index`, or whose media type the `accept` list of its field does not accept.
+
+```ts
+const hub = createHub({
+  subsystems: [
+    createByteIndex({ id: 'bytes', entries: { [hash]: { mediaType: 'image/png', size: 75, width: 2, height: 2 } } }),
+  ],
+})
+normalizeMediaType('Image/PNG; x=1') // 'image/png'
+```
+
 ## API
 
-- `validateModel(data)`: checks data against the rules of the model. Returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`.
+- `validateModel(data, options?)`: checks data against the rules of the model, with the option `targets`. Returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`.
 - `ModelError`: the error with the list `problems`. `createStore` throws it for a first model that is not correct.
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
+- `createByteIndex(options)`, `byteIndexInputs(id)`, `normalizeMediaType(text)`, and `bytesProblems(model, index, indexId)`: the byte index. See "The byte index".
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
 - `isBytesHash(value)`: tells whether a value is a content hash.
 - `isMediaTypePattern(value)`: tells whether a value is `<type>/<subtype>`, `<type>/*`, or `*/*` in lowercase.
 - `acceptsMediaType(accept, mediaType)`: tells whether one item of the list `accept` matches a media type.
+- `coversMediaType(accept, pattern)`, `meetsRequirement`, `findComponent`, `checkComponentReference`, `componentTargets`, `describeRequirementItem`, and `isFieldRequirementList`: the lookup of the target of a component reference. See "Component references".
 - `fieldName(label)`, `propNames(definition, reserved?)`, `newPropMap(definition, reserved?)`, `mappedProps(props, definition, reserved?)`, `isPropName(name)`, and the type `PropMap`: the label rule of the prop names of a sidecar. The names of a prop map come from the labels of the fields: `fieldName` joins the words of a label in camel case. `reserved` is a list of names that no field can use (default: none). A renderer and the scripts use this rule.
 - `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
 

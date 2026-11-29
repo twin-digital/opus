@@ -493,4 +493,64 @@ describe('EntityInspector', () => {
       expect(container.querySelector('[data-slot="title"]')).toBeNull()
     })
   })
+
+  describe('a component field', () => {
+    const TARGET = 'fld_target'
+    const SPRITE = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const OTHER = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+    const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+    const generator: ComponentTypeDefinition = {
+      id: 'ct_generator',
+      label: 'Generator',
+      fields: [{ id: TARGET, label: 'target', type: 'component' }],
+    }
+    const componentFields = {
+      [TARGET]: {
+        groups: [
+          {
+            label: 'Product' as const,
+            options: [
+              { id: SPRITE, text: SPRITE_TEXT },
+              { id: OTHER, text: 'Caption · c_1a2b3c4d in Counter · e_99969ed3' },
+            ],
+          },
+        ],
+        reference: { text: SPRITE_TEXT, problem: 'The reference is not valid: test.' },
+      },
+    }
+
+    const withTarget: NonNullable<EntityInspectorProps['entity']> = {
+      ...entity,
+      components: [
+        {
+          id: 'c_generator',
+          definition: generator,
+          enabled: true,
+          values: { [TARGET]: SPRITE },
+          componentFields,
+        },
+      ],
+    }
+
+    it('gives the row the groups and the state of its field', () => {
+      draw({ entity: withTarget })
+      const select = container.querySelector('select')
+      expect(container.querySelector('optgroup')?.label).toBe('Product')
+      expect(select?.getAttribute('aria-invalid')).toBe('true')
+      expect(container.textContent).toContain('The reference is not valid: test.')
+    })
+
+    it('commits a selection as a set-field of the component and the field', () => {
+      const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+      draw({ entity: withTarget, onChange })
+      act(() => {
+        const select = container.querySelector('select')
+        if (select) {
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, OTHER)
+          select.dispatchEvent(new Event('change', { bubbles: true }))
+        }
+      })
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('c_generator', TARGET, { operation: 'set-field', value: OTHER })
+    })
+  })
 })

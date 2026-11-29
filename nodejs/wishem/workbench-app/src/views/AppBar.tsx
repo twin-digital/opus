@@ -9,6 +9,10 @@ const AppBarView = ({ title, wishem }: Props) => (
       const outcome = await wishem.setField('title', next)
       return outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome) }
     }}
+    onResetTitle={async () => {
+      const outcome = await wishem.send('reset-title')
+      return outcome.ok ? { reset: true } : { reset: false, reason: outcomeText(outcome) }
+    }}
   />
 )
 

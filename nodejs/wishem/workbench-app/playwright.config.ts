@@ -13,6 +13,13 @@ const PRODUCT_URL = 'http://127.0.0.1:4184'
 const RUN_URL = 'http://127.0.0.1:4186'
 // The workbench with the fixture product of a deck (`--list`).
 const LIST_URL = 'http://127.0.0.1:4188'
+// The workbench with the scripts of the base workbench (`--scripts`).
+const SCRIPTS_URL = 'http://127.0.0.1:4189'
+// The workbench with the sample product and the fixture files of the stage send (`--stage-send`).
+const STAGE_SEND_URL = 'http://127.0.0.1:4191'
+
+// The workbench with the fixture of component fields (`--refs`).
+const REFS_URL = 'http://127.0.0.1:4192'
 
 const server = (command: string, url: string) => ({
   command,
@@ -38,6 +45,9 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --product', PRODUCT_URL),
     server('node scripts/e2e-server.ts --run', RUN_URL),
     server('node scripts/e2e-server.ts --list', LIST_URL),
+    server('node scripts/e2e-server.ts --scripts', SCRIPTS_URL),
+    server('node scripts/e2e-server.ts --stage-send', STAGE_SEND_URL),
+    server('node scripts/e2e-server.ts --refs', REFS_URL),
   ],
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -67,6 +77,24 @@ export default defineConfig({
       },
     },
     {
+      name: 'workbench-scripts',
+      testMatch: ['workbench-scripts.spec.ts', 'workbench-scripts.guide.spec.ts'],
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: SCRIPTS_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'stage-send',
+      testMatch: 'stage-send.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: STAGE_SEND_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'product',
       testMatch: 'product.spec.ts',
       use: {
@@ -81,6 +109,15 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: LIST_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'refs',
+      testMatch: 'refs.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: REFS_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

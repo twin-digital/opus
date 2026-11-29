@@ -21,8 +21,37 @@ describe('the package exports', () => {
     expect(api.acceptsMediaType).toBeTypeOf('function')
   })
 
-  it('gives FIELD_TYPES with the seven field types', () => {
-    expect(api.FIELD_TYPES).toEqual(['string', 'number', 'boolean', 'reference', 'reference-list', 'bytes', 'asset'])
+  it('gives the byte index and its helpers', () => {
+    expect(api.createByteIndex).toBeTypeOf('function')
+    expect(api.byteIndexInputs).toBeTypeOf('function')
+    expect(api.normalizeMediaType).toBeTypeOf('function')
+    expect(api.bytesProblems).toBeTypeOf('function')
+  })
+
+  it('gives FIELD_TYPES with the eight field types', () => {
+    expect(api.FIELD_TYPES).toEqual([
+      'string',
+      'number',
+      'boolean',
+      'reference',
+      'reference-list',
+      'bytes',
+      'asset',
+      'component',
+    ])
+  })
+
+  it('gives isFieldRequirementList', () => {
+    expect(api.isFieldRequirementList).toBeTypeOf('function')
+  })
+
+  it('gives the lookup of the target of a component reference', () => {
+    expect(api.coversMediaType).toBeTypeOf('function')
+    expect(api.meetsRequirement).toBeTypeOf('function')
+    expect(api.findComponent).toBeTypeOf('function')
+    expect(api.checkComponentReference).toBeTypeOf('function')
+    expect(api.componentTargets).toBeTypeOf('function')
+    expect(api.describeRequirementItem).toBeTypeOf('function')
   })
 
   it('does not give createCore', () => {

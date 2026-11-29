@@ -40,7 +40,7 @@ A handler returns the props that it changes, or `undefined`. A key of a differen
 
 A handler is a pure function (rule R4). A script keeps no state at module level and does not use `Math.random` or `Date.now`, because a replay then gives a different result. Use `random()` of the context and the fields of the component. A reload loads the module again, so state at module level is lost at each reload.
 
-A key of the default export that is not the name of an event is kept, and a product construct does not call it. `checkScripts` fails when a value is not a function.
+A key of the default export is the name of an event or a custom name (see "The custom names"). `checkScripts` fails when a value is not a function, and when a key is neither an event name nor a correct custom name.
 
 ## The events
 
@@ -57,9 +57,29 @@ A key of the default export that is not the name of an event is kept, and a prod
 
 `reload` goes to each live component of a type whose script changed, after the code of the script is loaded again. A reload does not send `start`. A handler of `reload` must give the same result for each number of reloads.
 
+## The custom names
+
+A script can have a handler for a custom name. A view sends the name with `wishem.send(name)`, which sends the input `update/send` (`SEND_INPUT`) with the payload `SendPayload`: `{ component, name }`. The handler runs for the component with the event `{ type: name }`.
+
+A custom name starts with a lowercase letter. It has lowercase letters and digits, with single hyphens between them (`generate`, `reset-title`, `step-2`). It is not an event name. `isCustomEventName(name)` gives `true` for a name of this form, and `false` for each other text. `checkScripts` fails for a handler name that is not correct:
+
+```
+Count.ts: the handler name "Reset_Title" is not correct. A custom name has lowercase letters, digits, and hyphens.
+```
+
+`Script<Props, Custom>` types the handlers. `Custom` is the union of the custom names. A key that `Custom` does not list is a type error.
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+const script: Script<{ title: string | undefined }, 'reset-title'> = {
+  'reset-title': () => ({ title: 'Wishem' }),
+}
+```
+
 ## The context
 
-The context holds `event`, `self`, `random`, and four lookups.
+The context holds `event`, `self`, `random`, and five lookups.
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends only on the sequence number of the input and the ID of the component. A replay and a rewind give the same values for the same input. A new input gets a new sequence number. For example, a `Step` after a `Step back` gets a new sequence number, and can give different values.
@@ -67,10 +87,11 @@ The context holds `event`, `self`, `random`, and four lookups.
 - `component(id)`: the component with its `props`, or `undefined`. A component of a type with no script has `props: undefined`.
 - `components(entity, componentType)`: the components of one type, in order.
 - `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
+- `bytes(hash)`: the frozen entry of a content hash (`mediaType`, `size`, and for an image `width` and `height`), or `undefined` when the byte index has no entry or the construct has no byte index. For example, `context.bytes(props.image)?.width`.
 
 The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
 
-`createLookups(model, propMapOf)` makes the lookups of a model. `createRandom(seq, component)` makes a new generator.
+`createLookups(model, propMapOf, byteIndex?)` makes the lookups of a model. `byteIndex` is a part of a byte index (`ByteIndexPart`) for `bytes`. `createRandom(seq, component)` makes a new generator.
 
 ## The rules of the code file
 
@@ -151,7 +172,7 @@ const result = await generateScriptTypes({ definitions, scripts: '/abs/scripts',
 scriptTypesLines(result).forEach((line) => console.log(line))
 ```
 
-`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers`, which is `Script<Props>`. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`.
+`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers<Custom extends string = never>`, which is `Script<Props, Custom>`. A `component` field has the type `string | undefined`: the ID of a component, or no value. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`. A script with custom names lists them: `satisfies Handlers<'reset-title'>`.
 
 - A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name is an error, and the generator writes no map for that sidecar.
 - A generated file with no sidecar is removed.

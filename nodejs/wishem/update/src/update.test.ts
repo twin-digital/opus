@@ -98,6 +98,8 @@ describe('createUpdate: the store', () => {
       'update/start',
       'update/reload',
       'update/reload-failed',
+      'update/send',
+      'update/resume',
     ])
     expect(update.inputs).toEqual(wrapped.inputs)
   })
@@ -130,6 +132,8 @@ describe('createUpdate: the store', () => {
       'update/start',
       'update/reload',
       'update/reload-failed',
+      'update/send',
+      'update/resume',
     ])
     expect(subsystems[1]?.inputs).toEqual(subsystems[2]?.inputs)
     await input.submit({ type: 'update/start' })
@@ -809,5 +813,67 @@ describe('createUpdate: an asset', () => {
     expect(after.assets).toBe(before.assets)
     expect(after.entities).toBe(before.entities)
     expect(fieldsOf(after.assets[0], COUNTER)?.[COUNT]).toBe(5)
+  })
+})
+
+describe('createUpdate: a component field', () => {
+  const LINK = 'ct_33333333-3333-4333-8333-333333333333'
+  const TARGET = 'fld_55555555-5555-4555-8555-555555555555'
+  const TARGET_ID = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+
+  it('gives the handler the ID of the component as a string', async () => {
+    const start: Model = {
+      assets: [],
+      definitions: [{ id: LINK, label: 'Link', fields: [{ id: TARGET, label: 'target', type: 'component' }] }],
+      entities: [entityOf(E1, [{ id: C1, type: LINK, enabled: true, fields: { [TARGET]: TARGET_ID } } as never])],
+    }
+    const seen: unknown[] = []
+    const script: LoadedScript = {
+      name: 'Link',
+      componentType: LINK,
+      props: { target: TARGET },
+      handlers: {
+        'time/advance': (props) => {
+          seen.push(props.target)
+          return undefined
+        },
+      },
+    }
+    const store = createStore({ model: start })
+    const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store, scripts: [script] })] })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    await input.submit({ type: 'update/start' })
+    await input.submit(timeInputs.advance(50))
+    expect(seen).toEqual([TARGET_ID])
+  })
+})
+
+describe('createUpdate: update/send and update/resume with a held fault', () => {
+  const faulty: LoadedScript = {
+    name: 'Counter',
+    componentType: COUNTER,
+    props: { count: COUNT },
+    handlers: {
+      'reset-count': () => ({ count: 0 }),
+      boom: () => {
+        throw new Error('boom')
+      },
+    },
+  }
+
+  it('clears the fault with update/resume, and refuses update/send while the fault is held', async () => {
+    const { hub, input } = setup([faulty], { time: false })
+    await input.submit({ type: 'update/start' })
+    await input.submit({ type: 'update/send', payload: { component: C1, name: 'boom' } })
+    expect((hub.read()[UPDATE_ID] as UpdatePart).fault).not.toBeNull()
+    const refused = await input.submit({ type: 'update/send', payload: { component: C1, name: 'reset-count' } })
+    expect(refused).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(JSON.stringify(refused.ok ? [] : refused.problems)).toContain(
+      'A fault of the script Counter holds the construct.',
+    )
+    expect((await input.submit({ type: 'update/resume' })).ok).toBe(true)
+    expect((hub.read()[UPDATE_ID] as UpdatePart).fault).toBeNull()
+    expect((hub.read()[UPDATE_ID] as UpdatePart).missed).toBeNull()
   })
 })

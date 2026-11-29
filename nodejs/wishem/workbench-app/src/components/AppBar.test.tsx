@@ -393,3 +393,122 @@ describe('AppBar that edits its title', () => {
     expect(alert()?.textContent).toBe('The title is not saved. The workbench does not run.')
   })
 })
+
+describe('AppBar with the button Reset title', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+  })
+
+  type Reset = NonNullable<AppBarProps['onResetTitle']>
+  const draw = (props: Partial<AppBarProps>) => {
+    act(() => {
+      root.render(<AppBar title='Wishem' {...props} />)
+    })
+  }
+  const reset = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Reset title')
+  const alert = () => container.querySelector('[role="alert"]')
+  const press = async () => {
+    await act(async () => {
+      reset()?.click()
+      await Promise.resolve()
+    })
+  }
+
+  it('shows the button after the title in the bar, as a night button', () => {
+    draw({ onResetTitle: () => Promise.resolve({ reset: true }) })
+    const header = container.querySelector('header')
+    expect(header?.contains(reset() ?? null)).toBe(true)
+    expect(container.querySelector('h1')?.compareDocumentPosition(reset() as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(reset()?.classList.contains('text-on-night')).toBe(true)
+  })
+
+  it('shows no button with no function', () => {
+    draw({})
+    expect(reset()).toBeUndefined()
+  })
+
+  it('calls the function one time for a press, and shows the loading state until the outcome', async () => {
+    let done: (outcome: Awaited<ReturnType<Reset>>) => void = () => undefined
+    const onResetTitle = vi.fn<Reset>(
+      () =>
+        new Promise((resolve) => {
+          done = resolve
+        }),
+    )
+    draw({ onResetTitle })
+    await press()
+    expect(onResetTitle).toHaveBeenCalledTimes(1)
+    expect(reset()?.getAttribute('aria-busy')).toBe('true')
+    await act(async () => {
+      done({ reset: true })
+      await Promise.resolve()
+    })
+    expect(reset()?.getAttribute('aria-busy')).toBeNull()
+  })
+
+  it('calls the function one time for two presses before the outcome', async () => {
+    const onResetTitle = vi.fn<Reset>(() => new Promise(() => undefined))
+    draw({ onResetTitle })
+    await press()
+    await press()
+    expect(onResetTitle).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the line of a rejection, and the button is ready again', async () => {
+    const onResetTitle = vi.fn<Reset>(() =>
+      Promise.resolve({ reset: false, reason: 'A fault of the script AppBar holds the construct.' }),
+    )
+    draw({ onResetTitle })
+    await press()
+    expect(alert()?.textContent).toBe('The title is not reset. A fault of the script AppBar holds the construct.')
+    expect(alert()?.classList.contains('text-danger-text')).toBe(true)
+    expect(reset()?.getAttribute('aria-busy')).toBeNull()
+  })
+
+  it('removes the line at the next press', async () => {
+    let outcome: Awaited<ReturnType<Reset>> = { reset: false, reason: 'No.' }
+    const onResetTitle = vi.fn<Reset>(() => Promise.resolve(outcome))
+    draw({ onResetTitle })
+    await press()
+    expect(alert()).not.toBeNull()
+    outcome = { reset: true }
+    await press()
+    expect(alert()).toBeNull()
+    expect(onResetTitle).toHaveBeenCalledTimes(2)
+  })
+
+  it('removes the line when the designer opens the field of the title', async () => {
+    draw({
+      onRename: () => Promise.resolve({ saved: true }),
+      onResetTitle: () => Promise.resolve({ reset: false, reason: 'No.' }),
+    })
+    await press()
+    act(() => {
+      container.querySelector<HTMLButtonElement>('button[title="Change the title"]')?.click()
+    })
+    expect(alert()).toBeNull()
+  })
+
+  it('shows a line for a function that rejects', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    draw({ onResetTitle: () => Promise.reject(new Error('x')) })
+    await press()
+    expect(alert()?.textContent).toBe('The title is not reset. The workbench failed to apply the change.')
+    expect(reset()?.getAttribute('aria-busy')).toBeNull()
+  })
+})

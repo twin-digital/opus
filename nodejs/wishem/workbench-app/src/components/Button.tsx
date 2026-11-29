@@ -1,11 +1,11 @@
 import type { Native } from './native.js'
 import { Spinner } from './Spinner.js'
 
-export type ButtonVariant = 'maker' | 'neutral' | 'quiet' | 'danger'
+export type ButtonVariant = 'maker' | 'neutral' | 'quiet' | 'night' | 'danger'
 
 export interface ButtonProps extends Native<'button'> {
   /**
-   * Default: `neutral`.
+   * `night` is the quiet look for a night surface such as the app bar. Default: `neutral`.
    */
   variant?: ButtonVariant
   /**
@@ -38,6 +38,11 @@ const neutralFill = [
   'st-active:translate-y-px st-active:bg-[color-mix(in_srgb,var(--fg)_14%,var(--surface))]',
 ].join(' ')
 
+const nightFill = [
+  'st-hover:bg-[color-mix(in_srgb,var(--on-night)_10%,var(--night))]',
+  'st-active:translate-y-px st-active:bg-[color-mix(in_srgb,var(--on-night)_18%,var(--night))]',
+].join(' ')
+
 const variantClass: Record<ButtonVariant, { look: string; states: string }> = {
   maker: {
     look: 'border-transparent bg-maker font-semibold text-on-fill',
@@ -45,6 +50,7 @@ const variantClass: Record<ButtonVariant, { look: string; states: string }> = {
   },
   neutral: { look: 'border-control-border bg-surface text-fg', states: neutralFill },
   quiet: { look: 'border-transparent text-fg-muted', states: neutralFill },
+  night: { look: 'border-transparent text-on-night', states: nightFill },
   danger: {
     look: 'border-transparent bg-danger font-semibold text-on-fill',
     states: 'st-hover:brightness-[1.08] st-active:translate-y-px st-active:brightness-[0.96]',

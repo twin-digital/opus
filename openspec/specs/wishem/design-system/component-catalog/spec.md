@@ -967,3 +967,135 @@ The style guide SHALL show the run bar with the line of a failed reload, and the
 
 - **WHEN** the run bar with the line of a failed reload shows at a width of 390 pixels
 - **THEN** the line wraps, and the page needs no horizontal scroll
+
+### Requirement: The app bar can send a custom event with a button
+
+When the app bar gets the function `onResetTitle`, it SHALL show the catalog button `Reset title` (variant `quiet`) at the end of the bar, after the title in the tab order. A press SHALL call `onResetTitle` one time, and the button SHALL show its loading state until the outcome. With no `onResetTitle`, the app bar SHALL show no button.
+
+#### Scenario: The button
+
+- **WHEN** the app bar has `onResetTitle`
+- **THEN** it shows the title and the button `Reset title` at the end of the bar
+
+#### Scenario: A press
+
+- **WHEN** the designer presses `Reset title`
+- **THEN** `onResetTitle` is called one time, and the button shows its loading state until the outcome
+
+#### Scenario: Two presses before the outcome
+
+- **WHEN** the designer presses `Reset title` two times before the outcome
+- **THEN** `onResetTitle` is called one time
+
+#### Scenario: No function
+
+- **WHEN** the app bar has no `onResetTitle`
+- **THEN** it shows no button
+
+#### Scenario: A narrow viewport
+
+- **WHEN** the viewport is 390 pixels wide
+- **THEN** the title truncates, the button stays on one line, and no part of the bar scrolls
+
+### Requirement: The app bar shows a refusal of the button
+
+After a rejection, a line below the bar SHALL show `The title is not reset.` and the reason, in `danger-text` on `ground`, in an element with the role `alert`. The line SHALL go away at the next press and when the designer opens the field of the title.
+
+#### Scenario: A rejection
+
+- **WHEN** `onResetTitle` gives a rejection with the reason text `A fault of the script AppBar holds the construct.`
+- **THEN** the line below the bar shows `The title is not reset. A fault of the script AppBar holds the construct.`, and the button is ready again
+
+#### Scenario: A new press
+
+- **WHEN** the line of a rejection shows, and the designer presses `Reset title`
+- **THEN** the line goes away, and `onResetTitle` is called again
+
+### Requirement: The callout of a workbench script fault
+
+The page SHALL show a fault of a workbench script in the catalog `Callout` (variant `danger`, title `Script error`) between the pictures of the workbench views and the main area. The callout SHALL hold the line of the fault (`faultLine` of `script-fault.ts`), the name of the component, and the catalog `Button` `Resume` (variant `neutral`). The callout SHALL use no new component and no new token, and SHALL have the role `alert`. A fault of the script process SHALL have no button.
+
+#### Scenario: A fault with a component
+
+- **WHEN** the part `update` holds a fault of `AppBar` at `changed` with the message `boom`
+- **THEN** the callout shows `Script error`, the text `The script AppBar failed at the event changed: boom. Correct the script, then press Resume.`, `AppBar C_5D1F8A3E`, and the button `Resume`
+
+#### Scenario: Resume waits
+
+- **WHEN** the designer presses `Resume`, and the outcome did not come
+- **THEN** the button shows its loading state, and a second press sends no input
+
+#### Scenario: A narrow viewport
+
+- **WHEN** the viewport is 390 pixels wide
+- **THEN** the text of the callout wraps, and the button is below the text
+
+#### Scenario: Light and dark mode
+
+- **WHEN** the callout shows in light mode and in dark mode
+- **THEN** it uses only the roles of the catalog, and the text has the contrast that the catalog requires
+
+### Requirement: The style guide shows the workbench script callout and the app bar button
+
+The components section of the style guide SHALL show the specimens "App bar, reset title", "App bar, reset title saving", "App bar, reset title not reset", "Workbench script fault", "Workbench script fault, resuming", and "Workbench script fault, script process stopped", each in light mode and in dark mode, at the full width and in `Narrow.tsx` at 390 pixels. The screenshot tests and the accessibility tests of the style guide SHALL cover them.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the six specimens, in light mode and in dark mode
+
+#### Scenario: The accessibility test
+
+- **WHEN** the accessibility test of the components section runs
+- **THEN** it finds no violation in the six specimens
+
+### Requirement: The select Model of the product panel
+
+The product panel SHALL show the catalog select with the visible label `Model` above the entity list, in the column of the list, with the full width of the column. The select SHALL have the accessible name `Model`. At a viewport width below 768 pixels, the select SHALL be above the list, with the full width of the panel.
+
+#### Scenario: A wide viewport
+
+- **WHEN** the product panel is shown in a viewport 1280 pixels wide
+- **THEN** the select `Model` is above the list, in the column of 288 pixels
+
+#### Scenario: A narrow viewport
+
+- **WHEN** the product panel is shown in a viewport 390 pixels wide
+- **THEN** the select `Model` is above the list, and no part of the panel needs a horizontal scroll
+
+### Requirement: The field row of a component field
+
+The field row of a `component` field SHALL show the mono label `COMPONENT` and a select with the colors, the border, and the focus ring of the select of a `reference` field. A field of the workbench SHALL group the options under the labels `Workbench` and `Product`. The select SHALL have the label of the field as its accessible name.
+
+#### Scenario: The specimen of a valid reference
+
+- **WHEN** a person opens the specimen "Field row, component"
+- **THEN** it shows the label `target`, the mono label `COMPONENT`, a select whose selected option is `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`, and a button `Clear`
+
+#### Scenario: A row while a change waits
+
+- **WHEN** a change of the select waits for its outcome
+- **THEN** the select is disabled, it has `aria-busy="true"`, and the mono label `Saving` shows beside it
+
+### Requirement: The field row shows a reference that is not valid
+
+A row with a reference that is not valid SHALL give the select `aria-invalid="true"` and a border in `danger-text`, and SHALL show the reason line below the control in UI text in `danger-text`. The select SHALL name the reason line with `aria-describedby`. The reason line SHALL NOT have the role `alert`, because it is a state and not the outcome of an action. A rejected change SHALL show its `alert` line below the reason line.
+
+#### Scenario: The specimen of a missing target
+
+- **WHEN** a person opens the specimen "Field row, component, not valid"
+- **THEN** the select shows `c_00000000 (not valid)`, the select has a border in `danger-text`, and the line `The reference is not valid: no component has the ID c_00000000-0000-4000-8000-000000000000. Select a different component.` is below it in `danger-text`
+
+#### Scenario: Contrast in the two themes
+
+- **WHEN** the axe check of the style guide runs in the light theme and in the dark theme
+- **THEN** the reason line and the border of the select pass the contrast check
+
+### Requirement: The style guide shows the field row of a component field
+
+The style guide SHALL show the field row of a `component` field in each state: a valid reference, no value, a target that does not exist, a target that does not meet the requirement, a change that waits, a rejected change, and a row with no input port. The screenshot tests and the axe tests of the style guide SHALL cover each specimen in the light theme and in the dark theme. The style guide SHALL show the product panel with the select `Model` at `Workbench`.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the section of the product panel of the style guide
+- **THEN** it shows one specimen of the field row of a `component` field for each state of the requirement, and a product panel with the select `Model`

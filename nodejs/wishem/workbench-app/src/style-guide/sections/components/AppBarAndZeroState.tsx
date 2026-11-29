@@ -1,8 +1,10 @@
-import { AppBar, type RenameOutcome } from '../../../components/AppBar.js'
+import { AppBar, type RenameOutcome, type ResetOutcome } from '../../../components/AppBar.js'
 import { ZeroState } from '../../../components/ZeroState.js'
+import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 
 const accept = (): Promise<RenameOutcome> => Promise.resolve({ saved: true })
+const reset = (): Promise<ResetOutcome> => Promise.resolve({ reset: true })
 
 /**
  * The app bar and the zero state.
@@ -32,6 +34,30 @@ export const AppBarAndZeroState = () => (
           draft: 'Offline',
           reason: 'The workbench does not run. Start it, and try again.',
         }}
+      />
+    </Specimen>
+    <Specimen label='App bar, reset title'>
+      <AppBar title='Wishem' onRename={accept} onResetTitle={reset} />
+    </Specimen>
+    <Specimen label='App bar, reset title, hover'>
+      <Forced state='hover'>
+        <AppBar title='Wishem' onRename={accept} onResetTitle={reset} />
+      </Forced>
+    </Specimen>
+    <Specimen label='App bar, reset title, pressed'>
+      <Forced state='active'>
+        <AppBar title='Wishem' onRename={accept} onResetTitle={reset} />
+      </Forced>
+    </Specimen>
+    <Specimen label='App bar, reset title saving'>
+      <AppBar title='Wishem' onRename={accept} onResetTitle={reset} initialReset={{ state: 'saving' }} />
+    </Specimen>
+    <Specimen label='App bar, reset title not reset'>
+      <AppBar
+        title='Wishem'
+        onRename={accept}
+        onResetTitle={reset}
+        initialReset={{ state: 'not-reset', reason: 'A fault of the script AppBar holds the construct.' }}
       />
     </Specimen>
     <Specimen label='Zero state'>

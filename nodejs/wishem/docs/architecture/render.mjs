@@ -452,7 +452,7 @@ const entity = (c, item) => {
 /**
  * The cardinality mark at `p`. `(dx, dy)` is the unit vector from the card along the line.
  * `one` is exactly one (two bars). `many` is zero or more (a circle and a crow's foot).
- * `zero-or-one` is a circle and one bar.
+ * `zero-or-one` is a circle and one bar. `one-or-many` is a bar and a crow's foot.
  */
 const cardinality = (c, [px, py], [dx, dy], kind) => {
   const at = (along, across) => [px + dx * along - dy * across, py + dy * along + dx * across]
@@ -467,6 +467,9 @@ const cardinality = (c, [px, py], [dx, dy], kind) => {
       `<path d="${seg(at(10, -MARK_HALF), at(10, MARK_HALF))}" fill="none" ${stroke}/>`,
       `<circle cx="${num(zx)}" cy="${num(zy)}" r="4.5" fill="${c.ground}" ${stroke}/>`,
     ].join('\n')
+  }
+  if (kind === 'one-or-many') {
+    return `<path d="${[-MARK_HALF, 0, MARK_HALF].map((across) => seg(at(14, 0), at(0, across))).join(' ')} ${seg(at(18, -MARK_HALF), at(18, MARK_HALF))}" fill="none" ${stroke}/>`
   }
   const [cx, cy] = at(22, 0)
   return [
@@ -538,7 +541,7 @@ const sample = (c, kind, x, cy) => {
       `<path d="M${num(x)} ${num(box.y + 4)} a${num(SAMPLE_W / 2)} 4 0 0 0 ${num(SAMPLE_W)} 0" fill="none" stroke="${c.border}"/>`,
     ].join('\n')
   }
-  if (kind === 'one' || kind === 'many' || kind === 'zero-or-one') {
+  if (kind === 'one' || kind === 'many' || kind === 'zero-or-one' || kind === 'one-or-many') {
     return [
       `<path d="M${num(x)} ${num(cy)} L${num(x + SAMPLE_W)} ${num(cy)}" stroke="${c.quiet}" stroke-width="${String(MARK_STROKE)}"/>`,
       cardinality(c, [x + SAMPLE_W, cy], [-1, 0], kind),
@@ -579,11 +582,12 @@ const BAND = { x: 24, w: 1420, top: 64, pad: 14, spacing: 14 }
 const GRID = { columns: 6, left: 124, cardW: 176, gutter: 48 }
 const ROUTE = {
   portGap: 11,
-  stagger: 4,
+  stagger: 5,
   trackGap: 12,
   trackClear: 6,
   channelPad: 28,
   laneGap: 8,
+  laneGapMin: 6,
   portClear: 6,
   edge: 8,
 }
@@ -730,7 +734,7 @@ const context = {
   name: 'context',
   title: 'System context diagram: Wishem',
   description:
-    'The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. The designer downloads the workbench archive from GitHub releases with npm (GitHub releases also holds the sample product build), and npm gets the third-party packages from the npm registry. Wishem connects to no other external system.',
+    'The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor and an image editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. The designer downloads the workbench archive from GitHub releases with npm (GitHub releases also holds the sample product build), and npm gets the third-party packages from the npm registry. Wishem connects to no other external system.',
   width: CONTEXT_WIDTH,
   height: CONTEXT_TOP + 362 + 100,
   items: [
@@ -740,7 +744,7 @@ const context = {
     contextGithub,
     contextNpm,
     contextArrow(36, 'Starts the workbench [terminal]'),
-    contextArrow(100, 'Edits the model files [text editor]'),
+    contextArrow(100, 'Edits the model files [text editor, image editor]'),
     contextArrow(164, 'Looks at the page [web browser]'),
     rel(
       'quiet',
@@ -779,6 +783,10 @@ const context = {
 // enters the right edge of its unit. A deeper unit gets a line farther to the right and a higher start point, so that
 // no two of these lines cross.
 const COLUMN = 40
+const BLOBS_X = 396
+const BLOBS_Y = 384
+// Extra space above the workbench process for the arrow to the hidden byte stores.
+const BLOBS_GAP = 60
 const UNIT_GAP = 70
 const STORE_H = 128
 const cDesigner = el('person', COLUMN, 64, 'Designer', '[Person]', 'Makes a product with the workbench.', {
@@ -797,7 +805,7 @@ const cPage = el(
 const cProcess = el(
   'container',
   COLUMN,
-  538,
+  BLOBS_GAP + 538,
   'Workbench process',
   '[Container: Node.js]',
   'Runs the constructs, and serves the page and the tools.',
@@ -844,17 +852,27 @@ const cModel = el(
   COLUMN,
   cCommand.y + CARD_H + 110,
   'Model folder',
-  '[Container: JSON files]',
-  'Holds the definitions and the authored state.',
+  '[Container: JSON, asset files]',
+  'Holds the definitions, the state, and assets/.',
   { h: STORE_H, pkg: 'Package: workbench' },
+)
+// The hidden byte stores stand right of the page, above the workbench process.
+const cBlobs = el(
+  'store',
+  BLOBS_X,
+  BLOBS_Y,
+  'Hidden byte stores',
+  '[Container: files]',
+  'By content hash, a local cache.',
+  { h: STORE_H, w: 184, pkg: 'Package: host-nodejs' },
 )
 const cProduct = el(
   'store',
   COLUMN,
   cModel.y + STORE_H + UNIT_GAP,
   'Product model folder',
-  '[Container: JSON files]',
-  'Holds the model of the mounted product.',
+  '[Container: JSON, asset files]',
+  'Holds the model of the mounted product, and assets/.',
   { h: STORE_H, pkg: 'Example: sample-product' },
 )
 const cScripts = el(
@@ -866,10 +884,28 @@ const cScripts = el(
   'Holds the scripts of the mounted product.',
   { h: STORE_H, pkg: 'Example: sample-product' },
 )
+const cScriptProcess = el(
+  'container',
+  COLUMN,
+  cScripts.y + STORE_H + 110,
+  'Workbench script process',
+  '[Container: Node.js]',
+  'Runs the handlers of the workbench scripts.',
+  { pkg: 'Package: construct-manager' },
+)
+const cWorkbenchScripts = el(
+  'store',
+  COLUMN,
+  cScriptProcess.y + CARD_H + 110,
+  'Workbench scripts folder',
+  '[Container: .ts and JSON files]',
+  'Holds the scripts of the workbench.',
+  { h: STORE_H, pkg: 'Package: workbench' },
+)
 const cReactPage = el(
   'container',
   COLUMN,
-  cScripts.y + STORE_H + UNIT_GAP,
+  cWorkbenchScripts.y + STORE_H + UNIT_GAP,
   'React page',
   '[Container: React, web browser]',
   'Draws the sample construct.',
@@ -1057,7 +1093,10 @@ const LY = {
   dk1: 8,
   dk4: 76,
   gl: { x: 575 },
+  ws: { x: 714, bx: 190, ex: 24, en: 40 },
+  wk: { x: 742, ex: 20, en: 70 },
   eg: 81,
+  mk: { ex: 46 },
 }
 const LANE_PROCESS_REAPER_X = LY.pr.x
 const LANE_PROCESS_CHECK_X = LY.pc.x
@@ -1067,6 +1106,8 @@ const LANE_COMMAND_SCRIPTS_X = LY.ms.x
 const LANE_PROCESS_SCRIPTS_X = LY.pt.x
 const LANE_CHECK_SCRIPTS_X = LY.cs.x
 const LANE_PCP_SCRIPTS_X = LY.ps.x
+const LANE_WORKBENCH_SCRIPT_PROCESS_X = LY.ws.x
+const LANE_REAPER_SCRIPT_PROCESS_X = LY.wk.x
 const LANE_PRODUCT_CONSTRUCT_X = 470
 const SKIP_X = 376
 const COMMAND_X = LY.mq.x
@@ -1081,13 +1122,18 @@ const WRITER_LANE_X = 798
 const LEGEND_Y = cEndUser.y + cEndUser.h + 62
 
 const CHIP_CLEAR = 0
+const NEW_CLEAR = 4
+const NEW_GAP = 14
+const CONTAINERS_WIDTH = 1060
+const BLOBS_PROCESS_Y = 432
+const BLOBS_LANE_X = 965
 
-/** True when the segment from `a` to `b` runs through the box `r`. */
-const segmentInBox = (a, b, r) =>
-  Math.max(a[0], b[0]) > r.x - CHIP_CLEAR &&
-  Math.min(a[0], b[0]) < r.x + r.w + CHIP_CLEAR &&
-  Math.max(a[1], b[1]) > r.y - CHIP_CLEAR &&
-  Math.min(a[1], b[1]) < r.y + r.h + CHIP_CLEAR
+/** True when the segment from `a` to `b` runs through the box `r`, or comes within `clear` of it. */
+const segmentInBox = (a, b, r, clear = CHIP_CLEAR) =>
+  Math.max(a[0], b[0]) > r.x - clear &&
+  Math.min(a[0], b[0]) < r.x + r.w + clear &&
+  Math.max(a[1], b[1]) > r.y - clear &&
+  Math.min(a[1], b[1]) < r.y + r.h + clear
 
 /**
  * Moves the chip of each labeled arrow along its own line to the nearest place where no line of another arrow, no
@@ -1096,6 +1142,7 @@ const segmentInBox = (a, b, r) =>
 const placeLabels = (items) => {
   const arrows = items.filter((item) => item.kind === 'arrow')
   const elements = items.filter((item) => item.kind === 'element')
+  const groups = items.filter((item) => item.kind === 'group')
   const boxes = new Map()
   const box = (item, at) => {
     const chip = chipSize(item.label.line)
@@ -1103,17 +1150,49 @@ const placeLabels = (items) => {
   }
   const clear = (item, at) => {
     const r = box(item, at)
+    const own = item.label.clear ?? item.label.own ?? CHIP_CLEAR
     for (const other of arrows) {
       if (other === item) continue
+      const near = Math.max(own, other.label.clear ?? CHIP_CLEAR)
+      const gap = Math.max(item.label.gap ?? item.label.ownGap ?? 0, other.label.gap ?? 0)
       for (let i = 1; i < other.points.length; i++) {
-        if (segmentInBox(other.points[i - 1], other.points[i], r)) return false
+        if (segmentInBox(other.points[i - 1], other.points[i], r, near)) return false
       }
       const o = boxes.get(other)
-      if (o !== undefined && r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y) return false
+      if (
+        o !== undefined &&
+        r.x < o.x + o.w + gap &&
+        r.x + r.w > o.x - gap &&
+        r.y < o.y + o.h + gap &&
+        r.y + r.h > o.y - gap
+      ) {
+        return false
+      }
+    }
+    for (const g of own > 0 ? groups : []) {
+      const edges = [
+        [
+          [g.x, g.y],
+          [g.x + g.w, g.y],
+        ],
+        [
+          [g.x + g.w, g.y],
+          [g.x + g.w, g.y + g.h],
+        ],
+        [
+          [g.x, g.y + g.h],
+          [g.x + g.w, g.y + g.h],
+        ],
+        [
+          [g.x, g.y],
+          [g.x, g.y + g.h],
+        ],
+      ]
+      if (edges.some(([a, b]) => segmentInBox(a, b, r, own))) return false
     }
     return !elements.some((e) => r.x < e.x + e.w && r.x + r.w > e.x && r.y < e.y + e.h && r.y + r.h > e.y)
   }
-  for (const item of arrows) {
+  for (const item of [...arrows].sort((x, y) => (y.label.clear ?? 0) - (x.label.clear ?? 0))) {
     const preferred = item.label.at
     const candidates = []
     for (let i = 1; i < item.points.length; i++) {
@@ -1143,15 +1222,57 @@ const placeLabels = (items) => {
   }
 }
 
+/**
+ * Gives the chip of an arrow a clear margin to each line, box, and other chip. A shared margin also binds the chips and
+ * the group of other arrows. An own margin binds only the chip of this arrow.
+ */
+const clearChip = (arrow, shared = true) => {
+  if (shared) {
+    arrow.label.clear = NEW_CLEAR
+    arrow.label.gap = NEW_GAP
+  } else {
+    arrow.label.own = NEW_CLEAR
+    arrow.label.ownGap = NEW_GAP
+  }
+  return arrow
+}
+
+/** The arrow from the workbench process to the hidden byte stores: up from its top edge, then right. */
+const blobsFromProcess = () =>
+  clearChip(
+    rel(
+      'quiet',
+      [top(cProcess, 171), [171, BLOBS_PROCESS_Y], left(cBlobs, BLOBS_PROCESS_Y)],
+      'Reads and\nwrites\n[file\nsystem]',
+      [(171 + BLOBS_X) / 2, BLOBS_PROCESS_Y],
+    ),
+  )
+
+/** The arrow from the Wishem command process to the hidden byte stores: along a lane right of the lanes of the other arrows. */
+const blobsFromCommand = () =>
+  clearChip(
+    rel(
+      'quiet',
+      [
+        right(cCommand, cCommand.y + LY.mk.ex),
+        [BLOBS_LANE_X, cCommand.y + LY.mk.ex],
+        [BLOBS_LANE_X, cBlobs.y + 90],
+        right(cBlobs, cBlobs.y + 90),
+      ],
+      'Reads and\nwrites\n[file\nsystem]',
+      [BLOBS_LANE_X, (cCommand.y + cBlobs.y) / 2],
+    ),
+  )
+
 const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has twenty-four containers. The designer starts the five processes and the Godot runner, edits the model folder, the product model folder, and the product scripts folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads the product scripts folder. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm.',
-  width: WIDTH_PX,
+    'Wishem has twenty-eight containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder and the workbench scripts folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads the product scripts folder. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm.',
+  width: CONTAINERS_WIDTH,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
-    { kind: 'group', x: 24, y: 212, w: 832, h: GROUP_BOTTOM - 212, label: SYSTEM },
+    { kind: 'group', x: 24, y: 212, w: CONTAINERS_WIDTH - 48, h: GROUP_BOTTOM - 212, label: SYSTEM },
     cDesigner,
     cPage,
     cProcess,
@@ -1160,7 +1281,10 @@ const containers = {
     cCheck,
     cModel,
     cProduct,
+    cBlobs,
     cScripts,
+    cScriptProcess,
+    cWorkbenchScripts,
     cCommand,
     cReactPage,
     cReactServer,
@@ -1183,8 +1307,8 @@ const containers = {
     // The designer
     designerArrow(0, 'flow', cPage, 340, 'Looks at [web browser]'),
     designerArrow(1, 'quiet', cProcess, cProcess.y + LY.dk1, 'Starts and stops [terminal]'),
-    designerArrow(2, 'flow', cModel, cModel.y + 64, 'Edits files [text editor]'),
-    designerArrow(3, 'quiet', cProduct, cProduct.y + 40, 'Edits files [text editor]'),
+    clearChip(designerArrow(2, 'flow', cModel, cModel.y + 64, 'Edits files\n[text editor,\nimage editor]'), false),
+    clearChip(designerArrow(3, 'quiet', cProduct, cProduct.y + 34, 'Edits files\n[text editor,\nimage editor]'), false),
     designerArrow(4, 'quiet', cCommand, cCommand.y + LY.dk4, 'Starts and stops [terminal]'),
     designerArrow(5, 'flow', cReactPage, cReactPage.y + 40, 'Looks at [web browser]'),
     designerArrow(6, 'quiet', cReactServer, cReactServer.y + 52, 'Starts and stops [terminal]'),
@@ -1193,6 +1317,7 @@ const containers = {
     designerArrow(9, 'flow', cPixiPage, cPixiPage.y + 40, 'Looks at and presses keys [web browser]'),
     designerArrow(10, 'quiet', cGodotRunner, cGodotRunner.y + 52, 'Starts and looks at the screenshots [terminal]'),
     designerArrow(11, 'quiet', cScripts, cScripts.y + 40, 'Edits files [text editor]', 629),
+    designerArrow(12, 'quiet', cWorkbenchScripts, cWorkbenchScripts.y + 40, 'Edits files [text editor]', 625),
 
     // The workbench process
     stacked('quiet', cPage, cProcess, 100, 'Gets page code [HTTP]'),
@@ -1201,13 +1326,23 @@ const containers = {
     stacked('flow', cProcess, cPcp, 240, 'Passes the\nproduct links\n[WebSocket]'),
     rel(
       'flow',
-      [right(cProcess, 626), [MODEL_X, 626], [MODEL_X, cModel.y + 30], right(cModel, cModel.y + 30)],
+      [
+        right(cProcess, cProcess.y + 88),
+        [MODEL_X, cProcess.y + 88],
+        [MODEL_X, cModel.y + 30],
+        right(cModel, cModel.y + 30),
+      ],
       'Reads,\nwatches, and\nwrites\n[file system]',
       [MODEL_X, (cCommand.y + CARD_H + cModel.y) / 2],
     ),
     rel(
       'quiet',
-      [right(cProcess, 608), [SKIP_X, 608], [SKIP_X, cProduct.y + 66], right(cProduct, cProduct.y + 66)],
+      [
+        right(cProcess, cProcess.y + 70),
+        [SKIP_X, cProcess.y + 70],
+        [SKIP_X, cProduct.y + 66],
+        right(cProduct, cProduct.y + 66),
+      ],
       'Reads, watches, and writes [file system]',
       [SKIP_X, (cModel.y + STORE_H + cProduct.y) / 2],
     ),
@@ -1249,6 +1384,30 @@ const containers = {
     stacked('quiet', cReaper, cPcp, 100, 'Kills [SIGKILL]'),
     stacked('quiet', cReaper, cCheck, 100, 'Kills [SIGKILL]'),
     stacked('quiet', cCommand, cCheck, 100, 'Starts [child process]'),
+    rel(
+      'flow',
+      [
+        bottom(cProcess, LY.ws.bx),
+        [LY.ws.bx, cProcess.y + CARD_H + LY.ws.ex],
+        [LANE_WORKBENCH_SCRIPT_PROCESS_X, cProcess.y + CARD_H + LY.ws.ex],
+        [LANE_WORKBENCH_SCRIPT_PROCESS_X, cScriptProcess.y + LY.ws.en],
+        right(cScriptProcess, cScriptProcess.y + LY.ws.en),
+      ],
+      'Starts, stops, and\ncalls the handlers\n[child process, IPC]',
+      [480, cScriptProcess.y + LY.ws.en],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cReaper, cReaper.y + LY.wk.ex),
+        [LANE_REAPER_SCRIPT_PROCESS_X, cReaper.y + LY.wk.ex],
+        [LANE_REAPER_SCRIPT_PROCESS_X, cScriptProcess.y + LY.wk.en],
+        right(cScriptProcess, cScriptProcess.y + LY.wk.en),
+      ],
+      'Kills\n[SIGKILL]',
+      [645, cScriptProcess.y + LY.wk.en],
+    ),
+    stacked('quiet', cScriptProcess, cWorkbenchScripts, 100, 'Reads and watches [file system]'),
     rel(
       'quiet',
       [
@@ -1318,6 +1477,10 @@ const containers = {
       'Reads,\nwatches, and\nwrites\n[file system]',
       [COMMAND_X, (cModel.y + STORE_H + cProduct.y) / 2],
     ),
+
+    // The hidden byte stores
+    blobsFromProcess(),
+    blobsFromCommand(),
 
     // The React page server
     stacked('quiet', cReactPage, cReactServer, 100, 'Gets page code [HTTP]'),
@@ -1444,7 +1607,7 @@ const containers = {
       kind: 'legend',
       x: 24,
       y: LEGEND_Y,
-      w: 832,
+      w: CONTAINERS_WIDTH - 48,
       entries: [
         ['person', 'Person'],
         ['container', 'Container'],
@@ -1555,7 +1718,7 @@ const pPanel = el(
   P_ROW(4),
   'Product panel',
   '[Component: React]',
-  'Lists the entities of the product and changes a field value or a flag.',
+  'Lists the entities of a model and changes a field value or a flag.',
 )
 const pRun = el(
   'component',
@@ -1594,7 +1757,7 @@ const componentsPage = {
   name: 'components-page',
   title: 'Component diagram: the page of the workbench',
   description:
-    'The page has ten components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product and sends product/set-field, product/clear-field, product/add-reference, product/remove-reference, product/set-entity-enabled, and product/set-component-enabled. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The views, the product panel, the run controls, and the stage draw with the catalog.',
+    'The page has ten components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The views, the product panel, the run controls, and the stage draw with the catalog.',
   width: WIDTH_PX,
   height: P_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1639,7 +1802,7 @@ const componentsPage = {
     rel(
       'quiet',
       [left(pPanel), [P_LANE.panel, P_MID(4)], [P_LANE.panel, P_PANEL_Y], [620, P_PANEL_Y], top(pClient, 620)],
-      'Reads part product and sends the field and enabled inputs [ports]',
+      'Reads part product or store, as the select Model gives\nSends the field and enabled inputs to that store\n[ports]',
       [380, P_PANEL_Y],
     ),
     rel('quiet', [right(pPanel), left(pCatalog, P_MID(4))], 'Draws with', [478, P_MID(4)]),
@@ -1715,7 +1878,7 @@ const wConstruct = wpComponent(
   2,
   'Workbench construct',
   '[Component: host-nodejs]',
-  'The hub, the stores, and the construct list.',
+  'The hub, the stores, the byte indexes bytes and product-bytes, and the construct list.',
 )
 const wGen = wpComponent(
   RIGHT,
@@ -1730,7 +1893,7 @@ const wStorage = wpComponent(
   4,
   'Storage subsystems',
   '[Component: host-nodejs]',
-  'Read and watch the model folders, and write their files.',
+  'Read and watch the model folders, write their files, and put and read the bytes.',
 )
 const wClient = el(
   'container',
@@ -1772,8 +1935,26 @@ const wLauncher = wpComponent(
   'Starts, stops, and reaches a product construct process.',
 )
 
+const WP_NEW_X = 312
+const wBridge = wpComponent(
+  MIDDLE,
+  5,
+  'Script bridge',
+  '[Component: construct-manager]',
+  'Calls the script process from a worker thread.',
+  { w: 236, x: WP_NEW_X },
+)
+const wHost = wpComponent(
+  MIDDLE,
+  6,
+  'Script host',
+  '[Component: construct-manager]',
+  'Starts the script process and holds the update proxy.',
+  { w: 236, x: WP_NEW_X },
+)
+
 const WP_GROUP_Y = 244
-const WP_GROUP_BOTTOM = WP_ROW(4) + CARD_H + 30
+const WP_GROUP_BOTTOM = WP_ROW(6) + CARD_H + 30
 const WP_FOLDER_Y = WP_GROUP_BOTTOM + 72
 const WP_FOLDER_H = 112
 const wModel = el(
@@ -1781,8 +1962,8 @@ const wModel = el(
   RIGHT,
   WP_FOLDER_Y,
   'Model folder',
-  '[Container: JSON files]',
-  'Holds the definitions and state.json.',
+  '[Container: JSON, asset files]',
+  'Holds the definitions, state.json, and assets/.',
   { h: WP_FOLDER_H },
 )
 const wPcp = el(
@@ -1793,26 +1974,58 @@ const wPcp = el(
   '[Container: Node.js]',
   'Runs one product construct.',
 )
+const wScriptProcess = el(
+  'container',
+  MIDDLE,
+  WP_FOLDER_Y + 100,
+  'Workbench script process',
+  '[Container: Node.js]',
+  'Runs the handlers of the workbench scripts.',
+  { x: WP_NEW_X },
+)
 const WP_PRODUCT_Y = WP_FOLDER_Y + CARD_H + 72
 const wProduct = el(
   'store',
   LEFT,
   WP_PRODUCT_Y,
   'Product model folder',
-  '[Container: JSON files]',
-  'The model of the mounted product.',
+  '[Container: JSON, asset files]',
+  'The model of the mounted product, and assets/.',
+  { h: WP_FOLDER_H },
+)
+const wBlobs = el(
+  'store',
+  RIGHT,
+  WP_PRODUCT_Y,
+  'Hidden byte stores',
+  '[Container: files]',
+  'By content hash, a local cache.',
   { h: WP_FOLDER_H },
 )
 const WP_LEGEND_Y = WP_PRODUCT_Y + WP_FOLDER_H + 40
-const WP_LANE = { client: 392, start: 360, tool: 440, code: 425, manager: 345, storage: 545, product: 560 }
+const WP_LANE = {
+  client: 392,
+  start: 360,
+  tool: 440,
+  code: 425,
+  manager: 345,
+  storage: 535,
+  product: 574,
+  link: 553,
+  bridge: 872,
+  hostUp: 900,
+  startHost: 928,
+}
+const WP_WIDTH = 1040
+const WP_BLOBS_LANE_X = 956
 const WP_MID = (row) => WP_ROW(row) + CARD_H + 48
 
 const componentsWorkbenchProcess = {
   name: 'components-workbench-process',
   title: 'Component diagram: the workbench process',
   description:
-    'The workbench process has eight components. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. An MCP client outside the process calls the tools of the tool server with a bearer token. The tool server reads the model and sends the changes through a port of the workbench construct, and reads the views, the scripts, the guide, and the system prompt in the files of its store. The page gets page code from the Vite development server and connects to the hub and to each product construct through it. The Vite development server passes the link to the workbench construct, and the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files and state.json of each one, and send the model to the workbench construct. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link. The generator of the view types reads the definitions from the workbench construct.',
-  width: WIDTH_PX,
+    'The workbench process has ten components. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. An MCP client outside the process calls the tools of the tool server with a bearer token. The tool server reads the model and sends the changes through a port of the workbench construct, and reads the views, the scripts, the guide, and the system prompt in the files of its store. The page gets page code from the Vite development server and connects to the hub and to each product construct through it. The Vite development server passes the link to the workbench construct, and the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, and the asset files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The workbench construct calls the script bridge once for each input. The workbench process never loads a workbench script.',
+  width: WP_WIDTH,
   height: WP_LEGEND_Y + LEGEND_H + 24,
   items: [
     wPage,
@@ -1823,7 +2036,7 @@ const componentsWorkbenchProcess = {
       kind: 'group',
       x: 24,
       y: WP_GROUP_Y,
-      w: 832,
+      w: WP_WIDTH - 48,
       h: WP_GROUP_BOTTOM - WP_GROUP_Y,
       label: 'Workbench process [Container: Node.js]',
     },
@@ -1834,9 +2047,13 @@ const componentsWorkbenchProcess = {
     wStart,
     wManager,
     wLauncher,
+    wHost,
+    wBridge,
     wPcp,
+    wScriptProcess,
     wModel,
     wProduct,
+    wBlobs,
 
     // The path of the page to the construct
     rel('quiet', [bottom(wPage, 790), top(wVite, 790)], 'Gets page code [HTTP]', [790, 216]),
@@ -1849,9 +2066,14 @@ const componentsWorkbenchProcess = {
     rel('flow', [bottom(wVite, 630), top(wConstruct, 630)], 'Passes the link [WebSocket]', [630, WP_MID(1)]),
     rel(
       'flow',
-      [left(wVite, WP_ROW(1) + 90), [520, WP_ROW(1) + 90], [520, WP_FOLDER_Y + 52], right(wPcp, WP_FOLDER_Y + 52)],
+      [
+        left(wVite, WP_ROW(1) + 90),
+        [WP_LANE.link, WP_ROW(1) + 90],
+        [WP_LANE.link, WP_FOLDER_Y + 52],
+        right(wPcp, WP_FOLDER_Y + 52),
+      ],
       'Passes each\nproduct link\n[WebSocket]',
-      [410, WP_FOLDER_Y + 52],
+      [488, WP_FOLDER_Y + 52],
     ),
 
     // The tool server
@@ -1910,8 +2132,8 @@ const componentsWorkbenchProcess = {
         [WP_LANE.manager, WP_ROW(2) + 66],
         left(wConstruct, WP_ROW(2) + 66),
       ],
-      'Reads and\nreports [port]',
-      [WP_LANE.manager, WP_ROW(3) - 24],
+      'Reads and\nreports\n[port]',
+      [WP_LANE.manager, WP_ROW(3) - 56],
     ),
     rel('flow', [bottom(wManager, 173), top(wLauncher, 173)], 'Starts and stops each\nproduct construct', [
       173,
@@ -1953,11 +2175,65 @@ const componentsWorkbenchProcess = {
       'Reads, watches, and\nwrites [file system]',
       [420, WP_PRODUCT_Y + 56],
     ),
+    rel(
+      'quiet',
+      [
+        right(wStorage, WP_ROW(4) + 30),
+        [WP_BLOBS_LANE_X, WP_ROW(4) + 30],
+        [WP_BLOBS_LANE_X, WP_PRODUCT_Y + 56],
+        right(wBlobs, WP_PRODUCT_Y + 56),
+      ],
+      'Reads and\nwrites\n[file system]',
+      [WP_BLOBS_LANE_X, WP_PRODUCT_Y - 20],
+    ),
+
+    // The script host and the script bridge
+    rel(
+      'quiet',
+      [
+        bottom(wStart, 292),
+        [292, WP_ROW(3) - 8],
+        [WP_LANE.startHost, WP_ROW(3) - 8],
+        [WP_LANE.startHost, WP_ROW(6) + 30],
+        right(wHost, WP_ROW(6) + 30),
+      ],
+      'Starts',
+      [790, WP_ROW(6) + 30],
+    ),
+    rel('quiet', [top(wHost, 426), bottom(wBridge, 426)], 'Starts the worker thread', [426, WP_ROW(5) + CARD_H + 48]),
+    rel(
+      'flow',
+      [
+        right(wConstruct, WP_ROW(2) + 60),
+        [WP_LANE.bridge, WP_ROW(2) + 60],
+        [WP_LANE.bridge, WP_ROW(5) + 50],
+        right(wBridge, WP_ROW(5) + 50),
+      ],
+      'Calls once for\neach input\n[synchronous]',
+      [786, WP_ROW(5) + 50],
+    ),
+    rel(
+      'quiet',
+      [
+        right(wHost, WP_ROW(6) + 86),
+        [WP_LANE.hostUp, WP_ROW(6) + 86],
+        [WP_LANE.hostUp, WP_ROW(2) + 90],
+        right(wConstruct, WP_ROW(2) + 90),
+      ],
+      'Sends the start\nand reload inputs\n[port]',
+      [790, WP_ROW(6) + 86],
+    ),
+    rel(
+      'flow',
+      [bottom(wHost, 426), top(wScriptProcess, 426)],
+      'Starts, stops, and calls\nthe handlers [child\nprocess, IPC]',
+      [426, WP_GROUP_BOTTOM + 50],
+    ),
     {
       kind: 'legend',
       x: 24,
       y: WP_LEGEND_Y,
-      w: 832,
+      w: WP_WIDTH - 48,
       entries: [
         ['container', 'Container'],
         ['component', 'Component'],
@@ -1977,6 +2253,8 @@ const ENTITY_RIGHT = 542
 const ROW_1 = 72
 const ROW_2 = 252
 const ROW_3 = 472
+const ROW_4 = 612
+const ENTITY_WIDTH = 960
 
 // Card heights: one key, two keys, and four keys.
 const H_SHORT = 64
@@ -1998,7 +2276,8 @@ const eComponent = ent(ENTITY_LEFT, ROW_2, H_TALL, 'Component', [
 ])
 const eValue = ent(ENTITY_RIGHT, ROW_2, H_MID, 'FieldValue', [pkfk('Component.id'), pkfk('FieldDefinition.id')])
 const eEntity = ent(ENTITY_LEFT, ROW_3, H_SHORT, 'Entity', [pk('id')])
-const eAsset = ent(ENTITY_RIGHT, ROW_3, H_SHORT, 'Asset', [pk('id')])
+const eAssetFile = { ...ent(ENTITY_RIGHT, ROW_3, H_MID, 'AssetFile', [pk('path'), fk('hash')]), w: 200 }
+const eAsset = ent(ENTITY_RIGHT, ROW_4, H_SHORT, 'Asset', [pk('id')])
 
 // A relationship from point `from` to point `to`, with a mark at each end: `one`, `many`, or `zero-or-one`.
 const link = (from, fromMark, to, toMark, label) => ({ kind: 'relationship', from, to, fromMark, toMark, label })
@@ -2007,36 +2286,71 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has six entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset.',
-  width: WIDTH_PX,
-  height: 652,
+    'The model folder has seven entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file.',
+  width: ENTITY_WIDTH,
+  height: 792,
   items: [
     eType,
     eField,
     eComponent,
     eValue,
     eEntity,
+    eAssetFile,
     eAsset,
     link(right(eType), 'one', left(eField), 'many'),
     link(bottom(eType), 'one', top(eComponent), 'many'),
     link(top(eEntity, 140), 'zero-or-one', bottom(eComponent, 140), 'many'),
-    link(right(eComponent, 350), 'many', left(eAsset, 502), 'zero-or-one'),
+    link(right(eComponent, 350), 'many', left(eAsset, 640), 'zero-or-one'),
     link(right(eComponent, ROW_2 + 42), 'one', left(eValue, ROW_2 + 42), 'many'),
+    link(left(eValue, ROW_2 + 16), 'many', right(eComponent, ROW_2 + 16), 'zero-or-one', {
+      line: 'Names',
+      at: [440, ROW_2 + 16],
+    }),
     link(bottom(eField), 'one', top(eValue), 'many'),
     link(bottom(eValue, 590), 'many', right(eEntity, 504), 'many', { line: 'Refers to', at: [527, 378] }),
-    link(bottom(eValue, 760), 'many', top(eAsset, 760), 'zero-or-one', { line: 'Uses', at: [760, 404] }),
+    link(bottom(eValue, 790), 'many', top(eAsset, 790), 'zero-or-one', { line: 'Uses', at: [790, 470] }),
+    link(bottom(eValue, 690), 'one-or-many', top(eAssetFile, 690), 'zero-or-one', {
+      line: 'Holds the bytes of',
+      at: [690, 404],
+    }),
     {
       kind: 'legend',
       x: 24,
-      y: 584,
-      w: 832,
+      y: 724,
+      w: ENTITY_WIDTH - 48,
       entries: [
         ['entity', 'Entity'],
         ['pk', 'Primary key'],
         ['fk', 'Foreign key'],
         ['one', 'One'],
         ['zero-or-one', 'Zero or one'],
+        ['one-or-many', 'One or more'],
         ['many', 'Zero or more'],
+      ],
+    },
+  ],
+}
+
+// Entity of the hidden byte store (`host-nodejs/src/byte-store.ts`)
+const eBytes = ent(ENTITY_LEFT, 72, H_SHORT, 'Bytes', [pk('hash')])
+
+const entitiesByteStore = {
+  name: 'entities-byte-store',
+  title: 'Entity diagram: the hidden byte store',
+  description:
+    'The hidden byte store has one entity. Bytes has the primary key hash, and the store keeps one file blobs/<hash> for each record. The byte index is part of the joined state, and no file of the store holds it.',
+  width: WIDTH_PX,
+  height: 230,
+  items: [
+    eBytes,
+    {
+      kind: 'legend',
+      x: 24,
+      y: 162,
+      w: 832,
+      entries: [
+        ['entity', 'Entity'],
+        ['pk', 'Primary key'],
       ],
     },
   ],
@@ -2394,16 +2708,17 @@ const assignPorts = (packages, routes, column) => {
   }
 }
 
-/** The lane of each route that passes a row: a vertical line in a gutter, in the margin, or in a free column. */
-const assignLanes = (routes, rows, column) => {
+/** Tries one spacing of the lanes. Returns false when an arrow has no free lane. */
+const tryLanes = (routes, rows, column, gap) => {
+  for (const route of routes) route.lane = undefined
   const slots = []
   for (let index = 0; index < GRID.columns; index++) {
-    for (let x = colX(index) + ROUTE.laneGap; x <= colX(index) + GRID.cardW - ROUTE.laneGap; x += ROUTE.laneGap) {
+    for (let x = colX(index) + gap; x <= colX(index) + GRID.cardW - gap; x += gap) {
       slots.push({ x, column: index, used: [] })
     }
     const start = colX(index) + GRID.cardW
-    const limit = index === GRID.columns - 1 ? BAND.x + BAND.w - ROUTE.edge : colX(index + 1) - ROUTE.laneGap
-    for (let x = start + ROUTE.laneGap; x <= limit; x += ROUTE.laneGap) {
+    const limit = index === GRID.columns - 1 ? BAND.x + BAND.w - ROUTE.edge : colX(index + 1) - gap
+    for (let x = start + gap; x <= limit; x += gap) {
       slots.push({ x, column: undefined, used: [] })
     }
   }
@@ -2424,12 +2739,20 @@ const assignLanes = (routes, rows, column) => {
             Math.abs(p.x - route.in) -
             (Math.abs(q.x - route.out) + Math.abs(q.x - route.in)) || p.x - q.x,
       )
-    if (free.length === 0) {
-      throw new Error(`The arrow ${route.edge.from} -> ${route.edge.to} has no free lane`)
-    }
+    if (free.length === 0) return false
     free[0].used.push([route.a, route.b - 1])
     route.lane = free[0].x
   }
+  return true
+}
+
+/** The lane of each route that passes a row: a vertical line in a gutter, in the margin, or in a free column. The spacing narrows from `ROUTE.laneGap` to `ROUTE.laneGapMin` when a graph needs more lanes. */
+const assignLanes = (routes, rows, column) => {
+  for (let gap = ROUTE.laneGap; gap >= ROUTE.laneGapMin; gap -= 2) {
+    if (tryLanes(routes, rows, column, gap)) return
+  }
+  const lost = routes.find((route) => route.b - route.a >= 2 && route.lane === undefined)
+  throw new Error(`The arrow ${lost?.edge.from} -> ${lost?.edge.to} has no free lane`)
 }
 
 /** The package dependency view: one band for each layer (the highest at the top), the cards, and the arrows. */
@@ -2598,6 +2921,7 @@ const diagrams = [
   componentsWorkbenchProcess,
   packagesDiagram(packages, layerOf),
   entitiesModelFolder,
+  entitiesByteStore,
 ]
 
 // ---------------------------------------------------------------------------

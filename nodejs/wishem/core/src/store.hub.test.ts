@@ -1,6 +1,8 @@
 import { createChannelPair, createHub, hubInputs, LINK_PROTOCOL_VERSION, serveLink } from '@thrashplay/wishem-hub'
+import type { HubRecord } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
 import type { Model } from './model.js'
+import { byteIndexInputs, createByteIndex } from './byte-index.js'
 import { createStore, storeInputs } from './store.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
@@ -677,5 +679,140 @@ describe('the inputs of the component types, fields, and components in a hub', (
       record: { start: { seq: 0, state: { store: sample } }, inputs: record },
     })
     expect(partOf(replay)).toEqual(partOf(hub))
+  })
+})
+
+describe('a store with component references in a hub', () => {
+  const GEN = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+  const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+  const TARGET = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
+  const IMAGE = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+  const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const OTHER_ASSET = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const HOLDER = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
+  const CA = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CB = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+  const refModel: Model = {
+    definitions: [
+      {
+        id: GEN,
+        label: 'Generator',
+        fields: [{ id: TARGET, label: 'target', type: 'component', requires: [{ name: 'image', type: 'bytes' }] }],
+      },
+      { id: SPRITE, label: 'Sprite', fields: [{ id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }] },
+    ],
+    entities: [
+      { id: ENT, enabled: true, components: [{ id: HOLDER, type: GEN, enabled: true, fields: { [TARGET]: C1 } }] },
+    ],
+    assets: [
+      { id: ASSET, enabled: true, components: [{ id: CA, type: SPRITE, enabled: true, fields: {} }] },
+      { id: OTHER_ASSET, enabled: true, components: [{ id: CB, type: SPRITE, enabled: true, fields: {} }] },
+    ],
+  }
+
+  /** A checkpoint interval that is larger than the number of inputs, so that no target of a rewind is a checkpoint. */
+  const startRefs = () => {
+    const hub = createHub({
+      subsystems: [createStore({ model: refModel })],
+      checkpointInterval: 50,
+      recordLimit: 100,
+    })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const target = (hub: { read: () => Record<string, unknown> }) =>
+    (hub.read().store as Model).entities[0]?.components[0]?.fields[TARGET]
+  const first = (form: ReturnType<typeof startRefs>['form'], value: string) =>
+    form.submit(storeInputs().setField({ component: HOLDER, field: TARGET, value }))
+
+  it('restores C1 with a rewind of a set-field to C2', async () => {
+    const { hub, form } = startRefs()
+    expect(await first(form, CA)).toEqual({ ok: true, seq: 1 })
+    expect(await first(form, C2)).toEqual({ ok: true, seq: 2 })
+    expect(target(hub)).toBe(C2)
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(target(hub)).toBe(CA)
+  })
+
+  it('restores the asset and the valid reference with a rewind of remove-asset', async () => {
+    const { hub, form } = startRefs()
+    await first(form, CA)
+    expect(await form.submit(storeInputs().removeAsset(ASSET))).toEqual({ ok: true, seq: 2 })
+    expect((hub.read().store as Model).assets.map((item) => item.id)).toEqual([OTHER_ASSET])
+    expect(target(hub)).toBe(CA)
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    const part = hub.read().store as Model
+    expect(part.assets.map((item) => item.id)).toEqual([ASSET, OTHER_ASSET])
+    expect(part.assets[0]?.components[0]?.id).toBe(CA)
+    expect(target(hub)).toBe(CA)
+  })
+})
+
+describe('a store with a byte index in a hub', () => {
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const RING_ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const CRING = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const RING = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+  const RING2 = { mediaType: 'image/png', size: 70, width: 3, height: 1 }
+
+  const first: Model = {
+    definitions: [
+      { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+    ],
+    entities: [],
+    assets: [
+      {
+        id: RING_ASSET,
+        enabled: true,
+        components: [{ id: CRING, type: IMG, enabled: true, fields: { [BYTES]: H1 } }],
+      },
+    ],
+  }
+
+  /** The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint. */
+  const startBytes = (record?: HubRecord) => {
+    const hub = createHub({
+      subsystems: [
+        createByteIndex({ id: 'bytes', entries: { [H1]: RING } }),
+        createStore({ model: first, byteIndex: 'bytes' }),
+      ],
+      checkpointInterval: 50,
+      recordLimit: 100,
+      ...(record === undefined ? {} : { record }),
+    })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const hashOf = (hub: { read: () => Record<string, unknown> }) =>
+    (hub.read().store as Model).assets[0]?.components[0]?.fields[BYTES]
+
+  it('keeps the store and the byte index together in a rewind to the add', async () => {
+    const { hub, form } = startBytes()
+    expect(await form.submit(byteIndexInputs('bytes').add({ hash: H2, ...RING2 }))).toEqual({ ok: true, seq: 1 })
+    expect(await form.submit(storeInputs().setField({ component: CRING, field: BYTES, value: H2 }))).toEqual({
+      ok: true,
+      seq: 2,
+    })
+    expect(hashOf(hub)).toBe(H2)
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(hashOf(hub)).toBe(H1)
+    expect(Object.keys(hub.read().bytes as object)).toEqual([H1, H2])
+  })
+
+  it('gives equal parts in a second hub that replays the record', async () => {
+    const one = startBytes()
+    await one.form.submit(byteIndexInputs('bytes').add({ hash: H2, ...RING2 }))
+    await one.form.submit(storeInputs().setField({ component: CRING, field: BYTES, value: H2 }))
+    const record = { start: one.hub.recordStart(), inputs: one.hub.record() }
+    expect(record.inputs).toHaveLength(2)
+    const two = startBytes(record)
+    expect(hashOf(two.hub)).toBe(H2)
+    expect(two.hub.read().store).toEqual(one.hub.read().store)
+    expect(two.hub.read().bytes).toEqual(one.hub.read().bytes)
   })
 })

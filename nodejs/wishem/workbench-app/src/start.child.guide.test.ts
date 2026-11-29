@@ -260,7 +260,13 @@ describe('the test guide: each product construct runs in a process of its own', 
       'wishem: construct play failed: The process of the construct ended with the exit code 3.',
     )
     expect(alive(pidOf(2))).toBe(false)
-    expect(Object.keys(workbench.port.read()).sort()).toEqual(['constructs', 'product', 'store'])
+    expect(Object.keys(workbench.port.read()).sort()).toEqual([
+      'bytes',
+      'constructs',
+      'product',
+      'product-bytes',
+      'store',
+    ])
 
     // Step 7: a behavior that does not end.
     writeCode('for (;;) {}')
