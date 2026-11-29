@@ -1,9 +1,20 @@
 import { checkScripts } from './check.js'
-import { readScriptSources } from './read-sources.js'
-import type { LoadedScript } from './types.js'
+import { readScriptDigests } from './digests.js'
+import { nextLoadToken, readScriptSources } from './read-sources.js'
+import type { LoadedScript, ScriptSet } from './types.js'
 
-export { readScriptSources }
+export { readScriptDigests, readScriptSources }
+export type { ReadScriptSourcesOptions } from './read-sources.js'
+export type { ScriptDigests } from './digests.js'
 
-/** `checkScripts(await readScriptSources(folder))`. Rejects with a `ScriptError`. */
+/** Takes the next token of the load counter, also when it fails. Rejects with a `ScriptError`. */
+export const loadScriptSet = async (folder: string): Promise<ScriptSet> => {
+  const token = nextLoadToken()
+  const { digests, digest } = await readScriptDigests(folder)
+  const scripts = checkScripts(await readScriptSources(folder, { token }))
+  return { scripts, digests, digest }
+}
+
+/** `(await loadScriptSet(folder)).scripts`. Rejects with a `ScriptError`. */
 export const loadScripts = async (folder: string): Promise<readonly LoadedScript[]> =>
-  checkScripts(await readScriptSources(folder))
+  (await loadScriptSet(folder)).scripts
