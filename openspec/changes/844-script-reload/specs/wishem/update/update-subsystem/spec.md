@@ -1,8 +1,70 @@
 ## MODIFIED Requirements
 
+### Requirement: The update subsystem wraps the store one time
+
+The package `@thrashplay/wishem-update` SHALL make two model subsystems from one store and one list of checked scripts: the update subsystem with the ID `update`, and the wrapped store with the ID and the first part of the store. The wrapped store SHALL apply each input type of the store as the store does, and then the writes of the handlers of that input. A construct SHALL have one update subsystem.
+
+#### Scenario: An input of the store
+
+- **WHEN** a hub has the time subsystem and the two subsystems of the update of a store, and an input subsystem sends `store/set-field` with a correct value
+- **THEN** the part `store` holds the value, as with the store alone
+
+#### Scenario: An input that the store refuses
+
+- **WHEN** an input subsystem sends `store/set-field` for a component that does not exist
+- **THEN** the hub refuses the input with the reason `invalid`, as with the store alone
+
+#### Scenario: A store with a different ID
+
+- **WHEN** the update wraps a store with the ID `product`
+- **THEN** the wrapped store has the ID `product`, the update subsystem has the ID `update`, and the input types of each of the two are the input types of that store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, and `update/reload-failed`
+
+### Requirement: The two subsystems of the update declare the same input types
+
+The update subsystem and the wrapped store SHALL declare the same input types: each input type of the store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, and `update/reload-failed`. For each input, the update subsystem SHALL set `writes` to the writes of the handlers of that input, or to an empty list.
+
+#### Scenario: The writes of a tick are applied one time
+
+- **WHEN** the handler of `time/advance` of `Count` adds 1 to `count` from `0` in a tick, and then an input `store/set-field` changes a field of a different component
+- **THEN** the count is `1`, `writes` of the part `update` is empty, and the store did not apply the write of the tick a second time
+
+#### Scenario: The input types of a reload
+
+- **WHEN** the update wraps a store
+- **THEN** the input types of the update subsystem and of the wrapped store each hold `update/reload` and `update/reload-failed`
+
+### Requirement: A held fault stops the handlers until the time runs again
+
+While the part `update` holds a fault, the update subsystem SHALL run no handler, the wrapped store SHALL apply each input of the store, and the update subsystem SHALL refuse each input that is not an input of the store and is not `time/set-running`, `update/reload`, or `update/reload-failed`. Each input of the store SHALL add the names of its changed mapped props to `changed` of `missed`. `time/set-running` with `running` `true` SHALL set `fault` and `missed` to `null`.
+
+#### Scenario: A tick while a fault is held
+
+- **WHEN** the part `update` holds a fault of `Color`, and an input subsystem sends one tick
+- **THEN** the result is `invalid`, a problem says `A fault of the script Color holds the construct.`, and the part `time` does not change
+
+#### Scenario: update/start while a fault is held
+
+- **WHEN** the part `update` holds a fault, and an input subsystem sends `update/start`
+- **THEN** the result is `invalid`, a problem says `A fault of the script <name> holds the construct.`, and `onFault` of a scripts port gets a fault with the event `update/start`
+
+#### Scenario: A change of the panel while a fault is held
+
+- **WHEN** the part `update` holds a fault, and an input `store/set-field` changes a color
+- **THEN** the store holds the new color, no handler runs, and `changed` of `missed` holds `color` for that component
+
+#### Scenario: A failed reload while a fault is held
+
+- **WHEN** the part `update` holds a fault, and an input subsystem sends `update/reload-failed` with a message
+- **THEN** the result is `ok`, `reloadError` holds the message, the fault stays, and no handler runs
+
+#### Scenario: Resume clears the fault
+
+- **WHEN** the part `update` holds a fault, and an input `time/set-running` sets `running` to `true`
+- **THEN** `fault` and `missed` are `null`, and the next tick runs the handlers
+
 ### Requirement: The part update holds the state of the scripts
 
-The part `update` SHALL hold `begun` (true after `update/start`), `started` (the IDs of the components in the model that got `start`, in the model order), `fault` (the fault, or `null`), `missed` (the state of a held fault, or `null`), `writes` (the store inputs of the handlers of the last input), `version` (the version of the code of the scripts, `1` at the start), `digest` (the digest of the set of scripts of that version, `""` for a set with no digests), and `reloadError` (the last failed reload, or `null`). `started` SHALL hold each live component that got `start`, also a component of a type with no script. The update subsystem SHALL come after `time` and before the wrapped store.
+The part `update` SHALL hold `begun` (true after `update/start`), `started` (the IDs of the components in the model that got `start`, in the model order), `fault` (the fault, or `null`), `missed` (the state of a held fault, or `null`), and `writes` (the store inputs of the handlers of the last input). `started` SHALL hold each live component that got `start`, also a component of a type with no script. The update subsystem SHALL come after `time` and before the wrapped store.
 
 #### Scenario: The first part
 
@@ -21,7 +83,7 @@ The part `update` SHALL hold `begun` (true after `update/start`), `started` (the
 
 ### Requirement: The clear of a fault sends the events that the fault held back
 
-In the input that clears a fault, the update subsystem SHALL send the events of the rule of the events, with the components of `live` of `missed` as the components that were live before the input, and the prop names of `changed` of `missed` as the changed props. Each component SHALL get at most one event of the rule of the events, in the model order. Before that event, a component SHALL get `reload` when the rule of a held reload gives it. A component SHALL get its events (`reload`, then the event of the rule) before the next component gets its events. When `begun` is `false`, the clear SHALL send no event. The writes of these handlers SHALL apply in the input of the clear.
+In the input that clears a fault, the update subsystem SHALL send the events of the rule of the events, with the components of `live` of `missed` as the components that were live before the input, and the prop names of `changed` of `missed` as the changed props. Each component SHALL get at most one event of the rule of the events, in the model order. When `begun` is `false`, the clear SHALL send no event. The writes of these handlers SHALL apply in the input of the clear.
 
 #### Scenario: A component disabled while a fault is held
 
@@ -48,6 +110,11 @@ In the input that clears a fault, the update subsystem SHALL send the events of 
 - **WHEN** an input `store/add-entity` adds an entity with an enabled `Counter` component while a fault is held, and then the fault clears
 - **THEN** the handler of `start` runs for that component in the input of the clear
 
+#### Scenario: A component that gets a different type while a fault is held
+
+- **WHEN** an input `store/replace-model` gives a live component a different type with a script while a fault is held, and then the fault clears
+- **THEN** the component is not in `missed.live`, the handler of `start` of the new type runs in the input of the clear, and no handler of the old type runs
+
 #### Scenario: A reload and a changed field while a fault is held
 
 - **WHEN** a started `Color` component is live at the fault, the script `Color` is loaded again and an input changes its color while the fault is held, and then the fault clears
@@ -60,6 +127,15 @@ In the input that clears a fault, the update subsystem SHALL send the events of 
 
 ## ADDED Requirements
 
+### Requirement: The part update holds the version of the scripts and the last failed reload
+
+The part `update` SHALL hold `version` (the version of the code of the scripts, `1` at the start), `digest` (the digest of the set of that version, `""` for a set with no digests), and `reloadError` (the last failed reload, or `null`).
+
+#### Scenario: A first set with digests
+
+- **WHEN** a hub has the update with a first set of scripts whose digest is `d1`, and applies `update/start`
+- **THEN** `version` of the part `update` is `1`, `digest` is `d1`, and `reloadError` is `null`
+
 ### Requirement: A reload of the scripts is an input of the construct
 
 The input `update/reload` SHALL hold the version of a set of scripts that the process loaded, and the digest of that set. The update subsystem SHALL set `version` and `digest` to them and `reloadError` to `null`, and SHALL run the handlers of that version from that input on. The store SHALL keep its state.
@@ -71,7 +147,7 @@ The input `update/reload` SHALL hold the version of a set of scripts that the pr
 
 ### Requirement: A reload with an unknown version or digest is refused
 
-The update subsystem SHALL refuse `update/reload` with a version that the process did not load, or with a digest that differs from the digest of that version in the process. No component SHALL get `start` because of a reload. Both subsystems of the update SHALL declare `update/reload` and `update/reload-failed`.
+The update subsystem SHALL refuse `update/reload` with a version that the process did not load, or with a digest that differs from the digest of that version in the process. No component SHALL get `start` because of a reload.
 
 #### Scenario: A version that the process did not load
 
@@ -83,14 +159,9 @@ The update subsystem SHALL refuse `update/reload` with a version that the proces
 - **WHEN** an input subsystem sends `update/reload` with the version `2` and a digest that differs from the digest of the version 2 in the process
 - **THEN** the result is `invalid`, a problem says `The version 2 of the scripts in this process is not the version of the record.`, and the part `update` does not change
 
-#### Scenario: The input types
-
-- **WHEN** the update wraps a store
-- **THEN** the input types of the update subsystem and of the wrapped store each hold `update/reload` and `update/reload-failed`
-
 ### Requirement: The event reload comes to each component of a changed script
 
-In the input `update/reload`, the update subsystem SHALL send `reload` to each component that got `start` and is live, whose component type has a script that changed or is new in that version, in the model order. A component of a script that did not change, a disabled component, and a component of a disabled entity SHALL get no event. Before `update/start`, a reload SHALL run no handler. The writes of these handlers SHALL apply in the input of the reload.
+In the input `update/reload`, the update subsystem SHALL send `reload` to each component that got `start` and is live, whose component type has a script that changed or is new in that version, in the model order. A component of a script that did not change, a disabled component, a component of a disabled entity, and a component of an asset SHALL get no event. Before `update/start`, a reload SHALL run no handler. The writes of these handlers SHALL apply in the input of the reload.
 
 #### Scenario: Only the changed script
 
@@ -106,6 +177,11 @@ In the input `update/reload`, the update subsystem SHALL send `reload` to each c
 
 - **WHEN** an entity has two started `Counter` components, the second has `enabled: false`, and a reload changes `Count`
 - **THEN** the handler of `reload` runs only for the first component
+
+#### Scenario: A component of an asset
+
+- **WHEN** the sample entity has a started `Counter` component, an asset has a `Counter` component with `enabled: true`, and a reload changes `Count`, whose handler of `reload` sets `count` to `100`
+- **THEN** the count of the entity is `100`, and the count of the asset does not change
 
 #### Scenario: A write of a reload handler
 
@@ -176,7 +252,7 @@ A replay whose record holds a version that the new hub does not have, or a versi
 
 ### Requirement: A held fault holds the reload event
 
-While the part `update` holds a fault, `update/reload` SHALL set `version` and `digest` and SHALL keep the fault, and no handler SHALL run. `missed` SHALL get `reloaded`, the names of the scripts that changed while the fault was held. At the clear, for each component in the model order, a component of `live` of `missed` that is live after the clear, whose script is in `reloaded`, and that gets no `start`, `enable`, or `disable` SHALL get `reload`, and then the event of the rule of the events.
+While a fault is held, `update/reload` SHALL set `version` and `digest`, SHALL keep the fault, and SHALL run no handler. `missed` SHALL get `reloaded`, the names of the scripts that changed while the fault was held. At the clear, in the model order, a component of `live` of `missed` that is live after the clear, whose script is in `reloaded`, and that gets no `start`, `enable`, or `disable` SHALL get `reload` and then the event of the rule, before the next component.
 
 #### Scenario: A correction while a fault is held
 

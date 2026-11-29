@@ -1,6 +1,6 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: Each product construct process loads the product scripts
+### Requirement: Each product construct process loads the product scripts at its start and at each change
 
 Each product construct process SHALL load the scripts of the product scripts folder when it starts, and the process of the workbench SHALL NOT load them. A change of a file SHALL make each product construct that runs load the scripts again, as "A running product construct loads a changed script again" says. A product construct that starts after the change SHALL run the changed code. When a script cannot be loaded or is not correct at the start, the start SHALL fail with the reason.
 
@@ -18,8 +18,6 @@ Each product construct process SHALL load the scripts of the product scripts fol
 
 - **WHEN** a person changes `Count.ts` to a text that is not correct TypeScript, and an input subsystem starts `play`
 - **THEN** the part holds `play` with the status `failed` and a message that names `Count.ts`, and the workbench continues
-
-## ADDED Requirements
 
 ### Requirement: A running product construct loads a changed script again
 
@@ -121,3 +119,10 @@ A product construct process SHALL load each version of the scripts in the same p
 
 - **WHEN** `play` loads its scripts again
 - **THEN** the ID of the process of `play` does not change, `process.execArgv` of that process is the same as at its start, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false`
+
+## REMOVED Requirements
+
+### Requirement: Each product construct process loads the product scripts
+
+**Reason**: A running product construct loads a changed script again, so the scenario "A running construct keeps its code" is not true.
+**Migration**: See "Each product construct process loads the product scripts at its start and at each change" and "A running product construct loads a changed script again".

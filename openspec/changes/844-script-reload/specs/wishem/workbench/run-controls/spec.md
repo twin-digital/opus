@@ -35,6 +35,11 @@ While the part `update` of the stage link holds a fault, the controls SHALL show
 
 #### Scenario: A corrected script
 
+- **WHEN** the controls show the line of a fault, a person corrects `Color.ts`, and the designer presses `Stop` and then `Run`
+- **THEN** the line goes, the status is `Running`, and the color on the stage changes at each tick
+
+#### Scenario: A corrected script that the construct loads again
+
 - **WHEN** the controls show the line of a fault, a person corrects `Color.ts`, and the construct loads it again
 - **THEN** the line is `The script Color failed at the event time/advance: boom. The construct has the new code. Press Resume to continue.`, and after the designer presses `Resume`, the line goes, the status is `Running`, the color on the stage changes at each tick, and the count did not go back to the count of the model
 
