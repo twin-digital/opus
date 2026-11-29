@@ -15,3 +15,6 @@ Ruling: the owner permitted the implementation (#851), and the changes outside n
 Task 1: dispatched (implementer: sonnet), base 73b489dc
 Task 1: implementer DONE_WITH_CONCERNS, commit 5dfa4a0e (finish-check ok). Concerns: SVGs not looked at; name test passed before code; alt text corrected to 20 packages / 57 arrows. Review dispatched (sonnet).
 Task 1: review (sonnet) Spec ok, Needs fixes, 0 C / 1 I / 2 M. I1 docs-check lint fails (prettier-package-json order of @thrashplay/wishem). Fix (lead agent, lighter form: one mechanical sort, no fixer and no re-review subagent): lint:fix of docs-check, then lint of docs-check passes in a slot. Task 1: complete.
+Task 2: dispatched (implementer: sonnet), base 8e60c169
+Task 2: implementer DONE, commit 0fc6f524 (finish-check ok; bump check: patch). Concerns: install guide test needs a build of dist; new assertion has no failing run; no lint/typecheck run. Review dispatched (sonnet).
+Task 2: review (sonnet) Spec ok, Approved, 0 C / 0 I / 2 M (to the final review). Task 2: complete (commit 0fc6f524).
