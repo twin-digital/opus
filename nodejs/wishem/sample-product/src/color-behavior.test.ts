@@ -17,7 +17,7 @@ const stateEntities = state.entities as unknown as Model['entities']
 
 const startHub = (): Hub => {
   const model = { definitions: [color, counter], entities: stateEntities } as Model
-  const hub = createHub({ subsystems: [createTime(), createUpdate({ store: createStore({ model }), behaviors })] })
+  const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), behaviors })] })
   hub.start()
   return hub
 }

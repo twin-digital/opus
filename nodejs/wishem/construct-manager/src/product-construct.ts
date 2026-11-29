@@ -60,12 +60,12 @@ export interface ProductClockOptions {
   now?: () => number
 }
 
-/** Makes a hub, not started, with the parts `time` and `store`. Only the source `construct-manager` can rewind it. */
+/** Makes a hub, not started, with the parts `time`, `update`, and `store`. Only the source `construct-manager` can rewind it. */
 export const createProductHub = (options: ProductHubOptions): Hub => {
   const stepMs = options.stepMs ?? DEFAULT_STEP_MS
   const update = createUpdate({ store: createStore({ model: options.model }), behaviors: options.behaviors ?? [] })
   return createHub({
-    subsystems: [createTime({ running: options.running, stepMs }), update],
+    subsystems: [createTime({ running: options.running, stepMs }), ...update],
     rewindSources: [CONSTRUCT_MANAGER_ID],
     ...(options.onError === undefined ? {} : { onError: options.onError }),
   })

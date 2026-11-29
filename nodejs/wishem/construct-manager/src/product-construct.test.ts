@@ -136,7 +136,7 @@ describe('startProductConstruct', () => {
 
   it('joins the parts time and store, in this order, and the store holds the model', async () => {
     const construct = await start(await setup())
-    expect(Object.keys(construct.hub.read())).toEqual(['time', 'store'])
+    expect(Object.keys(construct.hub.read())).toEqual(['time', 'update', 'store'])
     expect(construct.hub.read().store).toEqual(model)
     expect(construct.hub.status).toBe('running')
     expect(construct.id).toBe('play')

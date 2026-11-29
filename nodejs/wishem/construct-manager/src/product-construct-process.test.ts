@@ -233,7 +233,7 @@ describe('the product construct process', () => {
     await setup()
     const construct = await launch()
     const port = await connect(construct, { id: 'probe', kind: 'output' })
-    expect(Object.keys(port.read())).toEqual(['time', 'store'])
+    expect(Object.keys(port.read())).toEqual(['time', 'update', 'store'])
     expect((port.read().time as TimePart).stepMs).toBe(50)
   })
 

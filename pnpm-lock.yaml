@@ -4321,6 +4321,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-scripts':
+        specifier: workspace:*
+        version: link:../scripts
     devDependencies:
       '@eslint/js':
         specifier: 'catalog:'

@@ -1456,7 +1456,7 @@ describe('the start script of the workbench', () => {
         const workbench = await startPlay(run, socketBase)
         const play = await openTestLink(`${socketBase}constructs/play/link`)
         try {
-          expect(Object.keys(play.reader.read()).sort()).toEqual(['store', 'time'])
+          expect(Object.keys(play.reader.read()).sort()).toEqual(['store', 'time', 'update'])
           expect(JSON.stringify(play.reader.read().time)).toContain('"stepMs":50')
         } finally {
           play.link.close()

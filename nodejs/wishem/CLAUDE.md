@@ -9,7 +9,7 @@ The `docs/` folder holds the blueprint.
 - `core` (`@thrashplay/wishem-core`): the model types, the validation, `isEqual`, and the store. `core` uses no Node.js API. `pnpm build --filter @thrashplay/wishem-core` fails when a source file of `core` uses one.
 - `hub` (`@thrashplay/wishem-hub`): the hub, the ports, the record, and the link. It uses no Node.js API.
 - `clock` (`@thrashplay/wishem-clock`): the `time` subsystem and the clock. It uses no Node.js API.
-- `update` (`@thrashplay/wishem-update`): the update subsystem. It runs the native behaviors of a product in each tick. It uses no Node.js API. It is private.
+- `update` (`@thrashplay/wishem-update`): the update subsystem. It runs the handlers of the scripts and the native behaviors of a product. It uses no Node.js API. It is private.
 - `scripts` (`@thrashplay/wishem-scripts`): the contract of a script: the types, `parseScriptSidecar`, `checkScripts`, the lookups, `random`, and `errorText`. The root entry uses no Node.js API. It is private.
 - `sample-product` (`@thrashplay/wishem-sample-product`): the sample product. It holds a model folder with a color and a count, two native behaviors (the count behavior adds 1 to the count at each tick, and the color behavior sets the next of four colors), and React views of the color and the count in `views/react/`. The root entry uses no Node.js API and no view.
 - `host-nodejs` (`@thrashplay/wishem-host-nodejs`): runs a construct in a Node.js process, serves the link (`startConstruct` and `serveHub`), and writes `state.json`.

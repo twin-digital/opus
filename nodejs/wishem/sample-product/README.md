@@ -55,7 +55,7 @@ import { createTime, timeInputs } from '@thrashplay/wishem-clock'
 import { createUpdate } from '@thrashplay/wishem-update'
 import { behaviors } from '@thrashplay/wishem-sample-product'
 
-const hub = createHub({ subsystems: [createTime(), createUpdate({ store: createStore({ model }), behaviors })] })
+const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), behaviors })] })
 hub.start()
 const controls = hub.attach({ id: 'controls', kind: 'input' })
 await controls.submit(timeInputs.advance(100))

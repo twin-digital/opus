@@ -188,7 +188,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
       () => text,
     )
     const play = await connect('constructs/play/link')
-    expect(Object.keys(play.port.read()).sort()).toEqual(['store', 'time'])
+    expect(Object.keys(play.port.read()).sort()).toEqual(['store', 'time', 'update'])
     await until(
       () => timeOf(play).ticks > 10 && countOf(play) > 10,
       () => JSON.stringify(timeOf(play)),

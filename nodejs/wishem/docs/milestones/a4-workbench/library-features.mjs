@@ -18,7 +18,9 @@ const model = () => {
 
 // 1. The update subsystem runs the behaviors of the sample product at each tick.
 const base = model()
-const hub = createHub({ subsystems: [createTime(), createUpdate({ store: createStore({ model: base }), behaviors })] })
+const hub = createHub({
+  subsystems: [createTime(), ...createUpdate({ store: createStore({ model: base }), behaviors })],
+})
 hub.start()
 const controls = hub.attach({ id: 'controls', kind: 'input' })
 for (let tick = 1; tick <= 2; tick++) {

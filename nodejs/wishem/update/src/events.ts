@@ -1,0 +1,102 @@
+import { enabledComponents, isEqual, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
+import type { ScriptEventType } from '@thrashplay/wishem-scripts'
+
+/** One event for one component. `props` is set for `changed`. */
+export interface ComponentEvent {
+  readonly event: ScriptEventType
+  readonly entity: Id
+  readonly component: Id
+  readonly componentType: Id
+  readonly props?: readonly string[]
+}
+
+export interface EventRuleInput {
+  /** `false` before `update/start`: no event comes. */
+  readonly begun: boolean
+  /** The components that got `start`, before the input. */
+  readonly started: readonly Id[]
+  /** The components that were live before the input. */
+  readonly live: ReadonlySet<Id>
+  /** The model after the input of the store. */
+  readonly model: Model
+  /** The names of the changed props of each component, in the order of the map. */
+  readonly changed: Readonly<Record<Id, readonly string[]>>
+  /** `true` for `time/advance`. */
+  readonly tick: boolean
+}
+
+export interface EventRuleResult {
+  /** In the model order, at most one for each component. */
+  readonly events: readonly ComponentEvent[]
+  /** In the model order. */
+  readonly started: readonly Id[]
+}
+
+/** The IDs of the enabled components of the enabled entities. */
+export const liveComponents = (model: Model): Set<Id> =>
+  new Set(model.entities.flatMap((entity) => enabledComponents(entity).map((component) => component.id)))
+
+/** For each component in both models: the names of the mapped props whose value changed, in the order of the map. */
+export const changedProps = (
+  before: Model,
+  after: Model,
+  propMapOf: (componentType: Id) => PropMap | undefined,
+): Record<Id, readonly string[]> => {
+  const old = new Map(before.entities.flatMap((entity) => entity.components.map((c) => [c.id, c] as const)))
+  const result: Record<Id, readonly string[]> = {}
+  for (const entity of after.entities) {
+    for (const component of entity.components) {
+      const previous = old.get(component.id)
+      const map = propMapOf(component.type)
+      if (previous === undefined || map === undefined) {
+        continue
+      }
+      const names = Object.entries(map)
+        .filter(([, field]) => !isEqual(previous.fields[field], component.fields[field]))
+        .map(([name]) => name)
+      if (names.length > 0) {
+        result[component.id] = names
+      }
+    }
+  }
+  return result
+}
+
+/** The rule of the events (D7): one function from the state before and the model after. */
+export const eventsOf = (input: EventRuleInput): EventRuleResult => {
+  if (!input.begun) {
+    return { events: [], started: input.started }
+  }
+  const startedBefore = new Set(input.started)
+  const events: ComponentEvent[] = []
+  const started: Id[] = []
+  for (const entity of input.model.entities) {
+    const liveNow = new Set(enabledComponents(entity).map((component) => component.id))
+    for (const component of entity.components) {
+      const target = { entity: entity.id, component: component.id, componentType: component.type }
+      const isLive = liveNow.has(component.id)
+      if (!startedBefore.has(component.id)) {
+        if (isLive) {
+          events.push({ event: 'start', ...target })
+          started.push(component.id)
+        }
+        continue
+      }
+      started.push(component.id)
+      const wasLive = input.live.has(component.id)
+      if (isLive && !wasLive) {
+        events.push({ event: 'enable', ...target })
+      } else if (!isLive && wasLive) {
+        events.push({ event: 'disable', ...target })
+      } else if (isLive && input.tick) {
+        events.push({ event: 'time/advance', ...target })
+      } else if (isLive) {
+        const props = input.changed[component.id] as readonly string[] | undefined
+        if (props !== undefined && props.length > 0) {
+          events.push({ event: 'changed', ...target, props })
+        }
+      }
+    }
+  }
+  return { events, started }
+}

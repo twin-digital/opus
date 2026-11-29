@@ -13,7 +13,7 @@ import { COLOR_FIELD, COLOR_TYPE, COUNTER_TYPE, COUNT_FIELD, SAMPLE_ENTITY, beha
 const model = { definitions: [color, counter], entities: state.entities }
 
 it('runs the example of the README', async () => {
-  const hub = createHub({ subsystems: [createTime(), createUpdate({ store: createStore({ model }), behaviors })] })
+  const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), behaviors })] })
   hub.start()
   const controls = hub.attach({ id: 'controls', kind: 'input' })
   await controls.submit(timeInputs.advance(100))

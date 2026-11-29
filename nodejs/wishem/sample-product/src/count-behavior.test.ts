@@ -48,7 +48,7 @@ const sampleModel = (): Model => ({ ...modelOf(), entities: state.entities as un
 
 const subsystems = (model: Model, storeId?: string): ModelSubsystem[] => [
   createTime(),
-  createUpdate({ store: createStore({ id: storeId, model }), behaviors }),
+  ...createUpdate({ store: createStore({ id: storeId, model }), behaviors }),
 ]
 
 const startHub = (model: Model = sampleModel()): Hub => {
