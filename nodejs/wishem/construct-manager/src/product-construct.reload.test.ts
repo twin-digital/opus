@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ClockTimer } from '@thrashplay/wishem-clock'
 import { createStore } from '@thrashplay/wishem-core'
-import type { FieldValue, Model } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, FieldValue, Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, Input, RecordedInput } from '@thrashplay/wishem-hub'
@@ -27,6 +27,8 @@ import type { ScriptsScan } from './watch-product-scripts.js'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
+
+const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 
 const LIMIT = 5000
 const TEST_TIMEOUT = 25000
@@ -162,14 +164,14 @@ describe('a product construct that loads a changed script again', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const launch = async (running = true): Promise<InProcessConstruct> => {
+  const launch = async (running = true, bytes?: ByteIndexPart): Promise<InProcessConstruct> => {
     const launched = await inProcessLauncher({
       productScripts: scripts,
       timer: clock.timer,
       now: clock.now,
       onScriptsScan: onScan,
     })(
-      { id: 'play', model, running },
+      { id: 'play', model, running, ...(bytes === undefined ? {} : { bytes }) },
       {
         onLine: (line) => {
           lines.push(line)
@@ -181,6 +183,19 @@ describe('a product construct that loads a changed script again', () => {
   }
 
   describe('with inProcessLauncher', () => {
+    it('keeps the part bytes as the same object after update/reload', { timeout: TEST_TIMEOUT }, async () => {
+      const entries: ByteIndexPart = { [H1]: { mediaType: 'image/png', size: 75, width: 2, height: 2 } }
+      const { hub } = await launch(true, entries)
+      await scanned(1)
+      const before = hub.read().bytes
+      expect(before).toEqual(entries)
+      await write('Count.ts', countCode(10))
+      await applied(2)
+      expect(updateOf(hub).version).toBe(2)
+      expect(typesOf(hub)).toContain('update/reload')
+      expect(hub.read().bytes).toBe(before)
+    })
+
     it(
       'records one update/reload from the source scripts after the inputs of the time',
       { timeout: TEST_TIMEOUT },

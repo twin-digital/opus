@@ -8,7 +8,7 @@ import { TIME_ID, timeInputs, type ClockTimer, type TimePart } from '@thrashplay
 import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
-import { createStore, type FieldValue, type Model } from '@thrashplay/wishem-core'
+import { createStore, storeInputs, type FieldValue, type Model } from '@thrashplay/wishem-core'
 import { readModelFolder, serveHub } from '@thrashplay/wishem-host-nodejs'
 import { createHub, hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { HubServer } from '@thrashplay/wishem-host-nodejs'
@@ -391,6 +391,98 @@ describe('a start whose clock cannot start (#685)', () => {
       startProductConstruct({ id: 'play', model, scripts, running: true, port, timer: failingTimer }),
     ).rejects.toThrow('The timer cannot start.')
     expect(await canListen(port)).toBe(true)
+  })
+})
+
+describe('a product construct with a byte index', () => {
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+  const RING = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+
+  const assetModel: Model = {
+    definitions: [
+      { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+    ],
+    entities: [],
+    assets: [
+      {
+        id: ASSET,
+        enabled: true,
+        components: [{ id: COMPONENT, type: IMG, enabled: true, fields: { [BYTES]: H1 } }],
+      },
+    ],
+  }
+
+  const constructs: ProductConstruct[] = []
+  const sockets: WebSocket[] = []
+  const links: RemoteLink[] = []
+
+  afterEach(async () => {
+    for (const link of links.splice(0)) {
+      link.close()
+    }
+    for (const socket of sockets.splice(0)) {
+      socket.close()
+    }
+    for (const construct of constructs.splice(0)) {
+      await construct.close()
+    }
+  })
+
+  const begin = async (options: Partial<ProductConstructOptions>) => {
+    const clock = makeClock()
+    const construct = await startProductConstruct({
+      id: 'play',
+      model: assetModel,
+      running: false,
+      timer: clock.timer,
+      now: clock.now,
+      ...options,
+    })
+    constructs.push(construct)
+    return construct
+  }
+
+  const connect = async (construct: ProductConstruct) => {
+    const socket = new WebSocket(construct.linkUrl)
+    sockets.push(socket)
+    const link = await openLink(await webSocketChannel(socket), [{ id: 'client', kind: 'input' }])
+    links.push(link)
+    return link.ports.client
+  }
+
+  const setHash = (hash: string) => storeInputs().setField({ component: COMPONENT, field: BYTES, value: hash })
+
+  it('gives the parts time, bytes, update, and store, and the part bytes holds the entries', async () => {
+    const construct = await begin({ bytes: { [H1]: RING }, scripts: [] })
+    const port = await connect(construct)
+    expect(Object.keys(port.read())).toEqual(['time', 'bytes', 'update', 'store'])
+    expect(port.read().bytes).toEqual({ [H1]: RING })
+  })
+
+  it('refuses a set-field with a hash that the part bytes does not hold', async () => {
+    const construct = await begin({ bytes: { [H1]: RING }, scripts: [] })
+    const port = await connect(construct)
+    expect(await port.submit(setHash(H2))).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(await port.submit(setHash(H1))).toMatchObject({ ok: true })
+  })
+
+  it('has no part bytes, and its store does not check a hash, with no bytes option', async () => {
+    const construct = await begin({ scripts: [] })
+    const port = await connect(construct)
+    expect(Object.keys(port.read())).toEqual(['time', 'update', 'store'])
+    expect(await port.submit(setHash(H2))).toMatchObject({ ok: true })
+  })
+
+  it('makes the same parts with createProductHub', () => {
+    const hub = createProductHub({ model: assetModel, running: false, bytes: { [H1]: RING } })
+    hub.start()
+    expect(Object.keys(hub.read())).toEqual(['time', 'bytes', 'update', 'store'])
+    hub.stop()
   })
 })
 

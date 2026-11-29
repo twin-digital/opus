@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import type { ClockTimer } from '@thrashplay/wishem-clock'
-import type { Model } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { openLink } from '@thrashplay/wishem-hub'
 import type { Hub, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
@@ -24,6 +24,8 @@ export interface ProductConstructStart {
   model: Model
   /** The first `running` value of the part `time`. */
   running: boolean
+  /** The entries of the part `bytes`. Default: the construct has no byte index. */
+  bytes?: ByteIndexPart
 }
 
 export interface LaunchedConstruct {
@@ -223,6 +225,7 @@ export const childProcessLauncher =
         id: start.id,
         model: start.model,
         running: start.running,
+        ...(start.bytes === undefined ? {} : { bytes: start.bytes }),
         ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
         ...(options.productScripts === undefined ? {} : { productScripts: options.productScripts }),
       })
@@ -346,6 +349,7 @@ export const inProcessLauncher =
       id: start.id,
       model: start.model,
       running: start.running,
+      ...(start.bytes === undefined ? {} : { bytes: start.bytes }),
       ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
       ...(productScripts === undefined || set === undefined ?
         {}
