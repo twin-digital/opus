@@ -6,7 +6,7 @@
 '@thrashplay/wishem-product-build': patch
 '@thrashplay/wishem-pixi-page': patch
 '@thrashplay/wishem-three-renderers': patch
-'@thrashplay/wishem-workbench-archive': patch
+'@thrashplay/wishem': patch
 ---
 
 The model folders and the constructs use the new form of the model.

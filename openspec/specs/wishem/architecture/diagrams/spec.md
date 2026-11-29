@@ -217,8 +217,13 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: The archive writer writes the workbench archive
 
-- **WHEN** a person runs the archive writer of `@thrashplay/wishem-workbench-archive`, and the designer installs the archive
+- **WHEN** a person runs the archive writer of `@thrashplay/wishem`, and the designer installs the archive
 - **THEN** the container diagram shows the archive writer as a Node.js container, the workbench archive as a store of files, a relationship from the archive writer to the workbench archive with the label "Writes [file system]", and a relationship from the designer to the workbench archive with the label "Installs [npm]"
+
+#### Scenario: The release-assets script builds the sample product
+
+- **WHEN** the `release-assets` script of `@thrashplay/wishem` writes the workbench archive and runs `wishem build` for the sample product build
+- **THEN** the container diagram shows a relationship from the archive writer to the Wishem command process with the label "Starts [child process]", and the row of the archive writer in the table names `scripts/write-archive.ts`, `scripts/release-assets.ts`, and the job `release-assets` of the CI run of `main`
 
 #### Scenario: The designer starts the workbench of a project
 
@@ -242,7 +247,7 @@ The architecture document SHALL hold a package dependency view (not C4) of Wishe
 #### Scenario: Each runtime dependency has an arrow
 
 - **WHEN** a person compares the arrows of the view with the `package.json` files of `nodejs/wishem/`
-- **THEN** each Wishem package in the `dependencies` or `peerDependencies` of a package has exactly one arrow from that package, and the view has no other arrow
+- **THEN** each Wishem package in the `dependencies` or `peerDependencies` of a package of the view has exactly one arrow from that package, and the view has no other arrow
 
 #### Scenario: A development dependency
 
@@ -262,7 +267,7 @@ The architecture document SHALL hold a package dependency view (not C4) of Wishe
 #### Scenario: The table of the packages
 
 - **WHEN** a person reads the section of the package dependency view in the architecture document
-- **THEN** a table has one row for each package, with its name, its layer, and its responsibility
+- **THEN** a table has one row for each package of the view, with its name, its layer, and its responsibility
 
 ### Requirement: The routes of the arrows
 
@@ -411,3 +416,26 @@ The component diagram of the workbench process SHALL show the tool server as a c
 
 - **WHEN** a person runs `render.mjs` after the package `agent` is added
 - **THEN** the view shows `agent` in the layer "Hosts, renderers, and products", with arrows to `core`, `hub`, and `scripts`, and an arrow from `workbench-app` to `agent`
+
+### Requirement: The package dependency view leaves out a package for the version only
+
+The package dependency view SHALL not show a package that depends on the other packages of Wishem only for its version. Such a package SHALL have no card and no arrows. The architecture document SHALL name it below the table of the packages. `@thrashplay/wishem` is such a package.
+
+#### Scenario: The package @thrashplay/wishem
+
+- **WHEN** `@thrashplay/wishem` (the folder `workbench-archive`) has each other Wishem package except `docs-check` in `dependencies` for its version only, and `docs-check` has `@thrashplay/wishem` in `devDependencies`
+- **THEN** the view has no card of `workbench-archive` and no arrow from it, the table of the packages has no row of it, a sentence below the table names it, the card of `docs-check` keeps the line "Tests with: each other package", and `render.mjs --check` ends with exit code 0
+
+### Requirement: The names of the packages of Wishem
+
+The name of each package of `nodejs/wishem/` SHALL be `@thrashplay/wishem-<folder>`, except the package in the folder `workbench-archive`, whose name SHALL be `@thrashplay/wishem`. The architecture document SHALL use the folder name of each package as its short name, also for `@thrashplay/wishem` in the container diagram.
+
+#### Scenario: A different name for a folder
+
+- **WHEN** the package in the folder `clock` has the name `@thrashplay/wishem`
+- **THEN** the script writes no file, prints `render: the folder clock holds the package @thrashplay/wishem`, and ends with exit code 1
+
+#### Scenario: The short name of @thrashplay/wishem
+
+- **WHEN** a person reads the container diagram
+- **THEN** the cards of the archive writer and the workbench archive have the line "Package: workbench-archive"

@@ -81,6 +81,7 @@ const makeFixture = ({ withSvg = true } = {}) => {
 }
 
 const dependency = (name: string) => `@thrashplay/wishem-${name}`
+const VERSION_PACKAGE = '@thrashplay/wishem'
 
 /** A copy of `render.mjs` with a patched text, in a folder tree that holds the tokens of the checkout. */
 const patchedScript = (root: string, from: string, to: string) => {
@@ -141,6 +142,11 @@ describe('the container diagram', () => {
     }
     expect(svg).toContain('Kills')
     expect(svg).toContain('detached')
+  })
+
+  it('shows that the archive writer starts the Wishem command process', () => {
+    expect(svg).toContain('starts the Wishem command process as a child process')
+    expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(5)
   })
 
   it('shows the Godot export container and the command process that exports', () => {
@@ -211,6 +217,7 @@ const arrowPairs = (svg: string) =>
 
 const runtimePairs = (manifests: Manifest[]) =>
   manifests
+    .filter((manifest) => manifest.name !== VERSION_PACKAGE)
     .flatMap((manifest) => {
       const from = manifest.name.replace('@thrashplay/wishem-', '')
       return [
@@ -243,7 +250,7 @@ describe('the arrows of the package dependency view, with the real document', ()
       const pairs = new Set(arrowPairs(svg))
       expect(pairs.size).toBeGreaterThan(0)
       let tested = 0
-      for (const manifest of manifests) {
+      for (const manifest of manifests.filter((entry) => entry.name !== VERSION_PACKAGE)) {
         const from = manifest.name.replace('@thrashplay/wishem-', '')
         for (const name of Object.keys(manifest.devDependencies ?? {})) {
           const to = name.replace('@thrashplay/wishem-', '')
@@ -392,6 +399,43 @@ describe('render.mjs, the checks', () => {
     manifest.name = dependency('clocks')
     fixture.writeManifest('clock', manifest)
     expectFailure(fixture, 'render: the folder clock holds the package @thrashplay/wishem-clocks')
+  })
+
+  it('accepts the name @thrashplay/wishem for the folder workbench-archive, and leaves it out of the package view', () => {
+    const fixture = makeFixture()
+    const archive = fixture.readManifest('workbench-archive')
+    fixture.writeManifest('workbench-archive', {
+      ...archive,
+      name: VERSION_PACKAGE,
+      dependencies: { [dependency('hub')]: 'workspace:*', [dependency('core')]: 'workspace:*' },
+    })
+    const checker = fixture.readManifest('docs-check')
+    fixture.writeManifest('docs-check', {
+      ...checker,
+      devDependencies: {
+        ...Object.fromEntries(
+          Object.entries(checker.devDependencies ?? {}).filter(([name]) => name !== dependency('workbench-archive')),
+        ),
+        [VERSION_PACKAGE]: 'workspace:*',
+      },
+    })
+
+    expect(fixture.render().status).toBe(0)
+    const check = fixture.render(['--check'])
+    expect(check.output).toContain('render: each file is current')
+    expect(check.status).toBe(0)
+    const svg = fixture.read('packages-light.svg')
+    expect(svg).not.toContain('>workbench-archive</text>')
+    expect(arrowPairs(svg).some((pair) => pair.includes('workbench-archive'))).toBe(false)
+    expect(cardText(svg, 'docs-check')).toContain('Tests with: each other package')
+  })
+
+  it('fails when a different folder has the name @thrashplay/wishem', () => {
+    const fixture = makeFixture({ withSvg: false })
+    const manifest = fixture.readManifest('clock')
+    manifest.name = VERSION_PACKAGE
+    fixture.writeManifest('clock', manifest)
+    expectFailure(fixture, `render: the folder clock holds the package ${VERSION_PACKAGE}`)
   })
 
   it('fails for a cycle in one layer', () => {

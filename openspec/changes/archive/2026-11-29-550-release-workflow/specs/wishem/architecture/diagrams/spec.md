@@ -2,35 +2,6 @@
 
 ## MODIFIED Requirements
 
-### Requirement: The system context diagram
-
-The architecture document SHALL hold a C4 system context diagram of Wishem, in `nodejs/wishem/docs/architecture/context-light.svg` and `context-dark.svg`. The diagram SHALL show each kind of person who uses Wishem, and each external system that Wishem connects to.
-
-#### Scenario: A change adds an external system
-
-- **WHEN** a change makes Wishem connect to an external system
-- **THEN** the system context diagram shows the external system and the relationship
-
-#### Scenario: A change adds a kind of person
-
-- **WHEN** a change adds a kind of person who uses Wishem, such as an agent
-- **THEN** the system context diagram shows that person and the relationship
-
-#### Scenario: An end user runs a product build
-
-- **WHEN** a change makes a product build that an end user runs with no workbench
-- **THEN** the system context diagram shows the end user as a person, with a relationship to Wishem with the label "Runs a product build and looks at it [terminal, web browser, Godot]"
-
-#### Scenario: A designer installs the workbench
-
-- **WHEN** a change makes the designer install the workbench from an archive on a GitHub release, and npm gets the third-party packages from the npm registry
-- **THEN** the system context diagram shows "GitHub releases" and "npm registry" as external systems, a relationship from the designer to "GitHub releases" with the label "Downloads the workbench archive [npm, HTTPS]", and a relationship from the designer to "npm registry" with the label "Gets the third-party packages [npm, HTTPS]"
-
-#### Scenario: CI makes the releases
-
-- **WHEN** a change makes the release workflow of Wishem make the prereleases of the workbench and of the sample product on GitHub releases, and the install check of the workflow gets the third-party packages from the npm registry
-- **THEN** the system context diagram shows a relationship from Wishem to "GitHub releases" with the label "Makes the prereleases [GitHub API, HTTPS]", a relationship from Wishem to "npm registry" with the label "Gets the third-party packages [npm, HTTPS]", and the card of "GitHub releases" says that it holds the workbench archive and the product builds
-
 ### Requirement: The container diagram of the runtime units
 
 The architecture document SHALL hold a C4 container diagram of Wishem, in `nodejs/wishem/docs/architecture/containers-light.svg` and `containers-dark.svg`. The diagram SHALL show each runtime unit of Wishem (each process, page, and application), each store of persisted data, and each runtime relationship between them. No library package SHALL be a container. Each card SHALL name the package that holds the unit.
@@ -117,20 +88,84 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: The wishem command builds a product
 
-- **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build
-- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process as a Node.js container with a relationship to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the product process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the product process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
+- **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build, which starts the construct process `construct.mjs`
+- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process (`run.mjs`) and the construct process (`construct.mjs`) as Node.js containers, a relationship from the product process to the construct process with the label "Starts and stops [child process, IPC]", a relationship from the construct process to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the construct process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the construct process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
 
 #### Scenario: The archive writer writes the workbench archive
 
-- **WHEN** a person runs the archive writer of `@thrashplay/wishem-workbench-archive`, and the designer installs the archive
+- **WHEN** a person runs the archive writer of `@thrashplay/wishem`, and the designer installs the archive
 - **THEN** the container diagram shows the archive writer as a Node.js container, the workbench archive as a store of files, a relationship from the archive writer to the workbench archive with the label "Writes [file system]", and a relationship from the designer to the workbench archive with the label "Installs [npm]"
+
+#### Scenario: The release-assets script builds the sample product
+
+- **WHEN** the `release-assets` script of `@thrashplay/wishem` writes the workbench archive and runs `wishem build` for the sample product build
+- **THEN** the container diagram shows a relationship from the archive writer to the Wishem command process with the label "Starts [child process]", and the row of the archive writer in the table names `scripts/write-archive.ts`, `scripts/release-assets.ts`, and the job `release-assets` of the CI run of `main`
 
 #### Scenario: The designer starts the workbench of a project
 
 - **WHEN** the designer runs `wishem workbench` or `wishem new` of an installed workbench
 - **THEN** the row of the workbench process in the table names `workbench-archive` (`wishem workbench`), and the row of the Wishem command process names `workbench-archive` (`wishem new`) and says that `wishem new` writes the model folder and the product model folder of a new project
 
-#### Scenario: The release workflow makes the releases
+#### Scenario: A product construct process watches the product scripts
 
-- **WHEN** the release workflow of `@thrashplay/wishem-release` runs in GitHub Actions as the jobs `plan`, `make`, and `publish`, writes the workbench archive and the product build of the sample product, checks them, and publishes them
-- **THEN** the container diagram shows the release workflow as one Node.js container in GitHub Actions, a relationship from it to the workbench archive and to the product build with the label "Writes [file system]", a relationship from it to the Godot export with the label "Starts [Docker]", "npm registry" as an external system with a relationship from the release workflow with the label "Gets the third-party packages [npm, HTTPS]", "GitHub releases" as an external system with a relationship from the release workflow with the label "Makes the prereleases [GitHub API, HTTPS]", the row of the release workflow in the table names the jobs and the packages `workbench-archive` and `product-build`, and the row of the archive writer says that the lead agent runs it only for a release by hand
+- **WHEN** each product construct process loads the scripts of the product scripts folder at its start and again when a file of a script changes, the check process loads the folder before a start, `wishem build` reads the folder to bundle the scripts, and the designer edits the scripts
+- **THEN** the container diagram shows the product scripts folder as a store of `.ts` and JSON files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the check process to it with the label "Reads [file system]", and a relationship from the Wishem command process to it with the label "Reads [file system]", and no relationship from the workbench process to it
+
+### Requirement: The package dependency view
+
+The architecture document SHALL hold a package dependency view (not C4) of Wishem in `packages-light.svg` and `packages-dark.svg`, which `render.mjs` SHALL make from the `package.json` files of `nodejs/wishem/`. The view SHALL show each package in its layer, and one arrow for each Wishem package in the `dependencies` or `peerDependencies` of a package. A card SHALL name the Wishem packages that are only in its `devDependencies`, with no arrow.
+
+#### Scenario: A change adds a dependency
+
+- **WHEN** a change adds `@thrashplay/wishem-clock` to the `dependencies` of `@thrashplay/wishem-renderer-pixi`, and a person runs `render.mjs`
+- **THEN** the view shows an arrow from the card of `renderer-pixi` to the card of `clock`
+
+#### Scenario: Each runtime dependency has an arrow
+
+- **WHEN** a person compares the arrows of the view with the `package.json` files of `nodejs/wishem/`
+- **THEN** each Wishem package in the `dependencies` or `peerDependencies` of a package of the view has exactly one arrow from that package, and the view has no other arrow
+
+#### Scenario: A development dependency
+
+- **WHEN** a package has a Wishem package in `devDependencies` only, as `host-nodejs` has `clock`
+- **THEN** the card of the package names it in the line of the packages that it tests with, and the view shows no arrow from the package to it
+
+#### Scenario: A peer dependency
+
+- **WHEN** a package has a Wishem package in `peerDependencies`
+- **THEN** the view shows an arrow from the card of the package to the card of the peer dependency
+
+#### Scenario: A package with no Wishem dependency
+
+- **WHEN** a package depends on no other package of Wishem, as `hub`
+- **THEN** no arrow starts at its card
+
+#### Scenario: The table of the packages
+
+- **WHEN** a person reads the section of the package dependency view in the architecture document
+- **THEN** a table has one row for each package of the view, with its name, its layer, and its responsibility
+
+## ADDED Requirements
+
+### Requirement: The package dependency view leaves out a package for the version only
+
+The package dependency view SHALL not show a package that depends on the other packages of Wishem only for its version. Such a package SHALL have no card and no arrows. The architecture document SHALL name it below the table of the packages. `@thrashplay/wishem` is such a package.
+
+#### Scenario: The package @thrashplay/wishem
+
+- **WHEN** `@thrashplay/wishem` (the folder `workbench-archive`) has each other Wishem package except `docs-check` in `dependencies` for its version only, and `docs-check` has `@thrashplay/wishem` in `devDependencies`
+- **THEN** the view has no card of `workbench-archive` and no arrow from it, the table of the packages has no row of it, a sentence below the table names it, the card of `docs-check` keeps the line "Tests with: each other package", and `render.mjs --check` ends with exit code 0
+
+### Requirement: The names of the packages of Wishem
+
+The name of each package of `nodejs/wishem/` SHALL be `@thrashplay/wishem-<folder>`, except the package in the folder `workbench-archive`, whose name SHALL be `@thrashplay/wishem`. The architecture document SHALL use the folder name of each package as its short name, also for `@thrashplay/wishem` in the container diagram.
+
+#### Scenario: A different name for a folder
+
+- **WHEN** the package in the folder `clock` has the name `@thrashplay/wishem`
+- **THEN** the script writes no file, prints `render: the folder clock holds the package @thrashplay/wishem`, and ends with exit code 1
+
+#### Scenario: The short name of @thrashplay/wishem
+
+- **WHEN** a person reads the container diagram
+- **THEN** the cards of the archive writer and the workbench archive have the line "Package: workbench-archive"
