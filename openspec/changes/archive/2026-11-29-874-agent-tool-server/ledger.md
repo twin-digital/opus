@@ -1,4 +1,5 @@
 # SDD ledger — plan: openspec/changes/874-agent-tool-server/tasks.md
+
 Spec: openspec/changes/874-agent-tool-server/ (design.md, specs/). Plan history: .superpowers/sdd/ledger-874.md (planner 238819f0 opus; review; revision e5958a95; decision 6465613d; reconcile with #843 and #895 80ce94d1). Draft PR #891.
 Ruling: run the tasks in plan order, one at a time — the tasks share core, the store, and the workbench — cost if wrong: none (the order is the plan's).
 Ruling: each task review of a task that changes core runs test with the filter ...@thrashplay/wishem-core — cost if wrong: longer reviews.
