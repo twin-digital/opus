@@ -1,3 +1,4 @@
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -5,6 +6,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { watchScripts, type ScriptsWatch } from './watch.js'
 
 const WAIT_MS = 5000
+
+const delay = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
 
 /** A queue whose `next` resolves with the next pushed value, in order. */
 const createQueue = <T>() => {
@@ -52,6 +58,14 @@ describe('watchScripts', () => {
     await rename(temp, join(folder, name))
   }
 
+  // One synchronous step: no timer can fire between two of them.
+  const writeSync = (name: string): void => {
+    counter += 1
+    const temp = join(root, `tmp-${String(counter)}`)
+    writeFileSync(temp, 'x')
+    renameSync(temp, join(folder, name))
+  }
+
   const start = (quietMs = 50): void => {
     watch = watchScripts(folder, {
       quietMs,
@@ -95,12 +109,12 @@ describe('watchScripts', () => {
 
   it('reports an added and a removed script', { timeout: 15_000 }, async () => {
     start()
-    await write('Count.ts')
-    await write('Count.script.json')
+    writeSync('Count.ts')
+    writeSync('Count.script.json')
     expect([...(await change())].sort()).toEqual(['Count.script.json', 'Count.ts'])
 
-    await rm(join(folder, 'Count.ts'))
-    await rm(join(folder, 'Count.script.json'))
+    rmSync(join(folder, 'Count.ts'))
+    rmSync(join(folder, 'Count.script.json'))
     expect([...(await change())].sort()).toEqual(['Count.script.json', 'Count.ts'])
   })
 
@@ -112,9 +126,9 @@ describe('watchScripts', () => {
 
   it('reports one change for a burst of writes', { timeout: 15_000 }, async () => {
     start(200)
-    await writeFile(join(folder, 'Count.ts'), '1')
-    await writeFile(join(folder, 'Count.ts'), '2')
-    await writeFile(join(folder, 'Count.ts'), '3')
+    writeFileSync(join(folder, 'Count.ts'), '1')
+    writeFileSync(join(folder, 'Count.ts'), '2')
+    writeFileSync(join(folder, 'Count.ts'), '3')
     expect(await change()).toEqual(['Count.ts'])
 
     await write('Sentinel.ts')
@@ -135,5 +149,64 @@ describe('watchScripts', () => {
     const error = await errors.next('onError')
     expect(error).toBeInstanceOf(Error)
     expect((error as Error).message).toContain(folder)
+  })
+
+  it('reports an error when the folder is removed and created again', { timeout: 15_000 }, async () => {
+    start()
+    rmSync(folder, { recursive: true })
+    mkdirSync(folder)
+    const error = await errors.next('onError')
+    expect((error as Error).message).toContain(folder)
+  })
+
+  it('calls onError one time', { timeout: 15_000 }, async () => {
+    let count = 0
+    watch = watchScripts(folder, {
+      quietMs: 10,
+      onChange: () => undefined,
+      onError: () => {
+        count += 1
+      },
+    })
+    writeSync('Count.ts')
+    writeSync('Other.ts')
+    rmSync(folder, { recursive: true })
+    await delay(300)
+    expect(count).toBe(1)
+  })
+
+  it('reports nothing after close', { timeout: 15_000 }, async () => {
+    let count = 0
+    watch = watchScripts(folder, {
+      quietMs: 10,
+      onChange: () => {
+        count += 1
+      },
+      onError: () => undefined,
+    })
+    writeSync('Count.ts')
+    watch.close()
+    await delay(200)
+    writeSync('Other.ts')
+    await delay(200)
+    expect(count).toBe(0)
+  })
+
+  it('does not name the folder itself in a change', { timeout: 15_000 }, async () => {
+    const names: string[] = []
+    watch = watchScripts(folder, {
+      quietMs: 0,
+      onChange: (files) => {
+        names.push(...files)
+      },
+      onError: (error) => {
+        errors.push(error)
+      },
+    })
+    rmSync(folder, { recursive: true })
+    mkdirSync(folder)
+    await errors.next('onError')
+    await delay(100)
+    expect(names).not.toContain('scripts')
   })
 })

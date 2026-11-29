@@ -1,4 +1,5 @@
-import { watch, type FSWatcher } from 'node:fs'
+import { watch, statSync, type FSWatcher } from 'node:fs'
+import { basename } from 'node:path'
 import { stat } from 'node:fs/promises'
 
 export interface WatchScriptsOptions {
@@ -26,6 +27,14 @@ export const watchScripts = (folder: string, options: WatchScriptsOptions): Scri
   let timer: NodeJS.Timeout | undefined
   let pending = new Set<string>()
   let watcher: FSWatcher | undefined
+  const folderName = basename(folder)
+  let identity = ''
+  try {
+    const first = statSync(folder)
+    identity = `${String(first.dev)}:${String(first.ino)}`
+  } catch {
+    // The watch call below reports the error.
+  }
 
   const close = (): void => {
     closed = true
@@ -56,6 +65,8 @@ export const watchScripts = (folder: string, options: WatchScriptsOptions): Scri
       (info) => {
         if (!info.isDirectory()) {
           fail(new Error(`The scripts folder is not a folder: ${folder}`))
+        } else if (`${String(info.dev)}:${String(info.ino)}` !== identity) {
+          fail(new Error(`The scripts folder was replaced: ${folder}`))
         }
       },
       (cause: unknown) => {
@@ -69,11 +80,16 @@ export const watchScripts = (folder: string, options: WatchScriptsOptions): Scri
       if (closed) {
         return
       }
-      // A removed folder reports a rename: check that the folder exists.
+      // A removed or replaced folder reports a rename: check that the same folder exists.
+      const name = file ?? ''
       if (event === 'rename') {
+        if (name === folderName) {
+          // The report of the folder itself: it is removed or replaced.
+          fail(new Error(`The scripts folder was removed or replaced: ${folder}`))
+          return
+        }
         checkFolder()
       }
-      const name = file ?? ''
       if (name !== '' && !isIgnored(name)) {
         pending.add(name)
         clearTimeout(timer)
