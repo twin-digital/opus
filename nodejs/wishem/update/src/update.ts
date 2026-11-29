@@ -1,5 +1,5 @@
 import { TIME_ID } from '@thrashplay/wishem-clock'
-import { isEqual, storeInputs, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
+import { isEqual, storeInputs, type ByteIndexPart, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
 import { InputRefusedError, type ApplyContext, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
   createLookups,
@@ -30,6 +30,8 @@ export interface UpdateOptions {
   scripts?: readonly LoadedScript[]
   /** The sets of scripts of the process. The first part has its version 1. */
   library?: ScriptLibrary
+  /** The ID of a byte index that is earlier in the order of the hub. Default: none. Gives `context.bytes` its entries. */
+  byteIndex?: string
 }
 
 /** The payload of `update/reload`. */
@@ -126,6 +128,8 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     const { scripts, propMapOf } = view
     let model = start
     const writes: StoreWrite[] = []
+    const byteEntries =
+      options.byteIndex === undefined ? undefined : (context.read()[options.byteIndex] as ByteIndexPart)
     let lookups: Lookups | undefined
     for (const event of events) {
       const script = scripts.get(event.componentType)
@@ -133,7 +137,7 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
       if (script === undefined || handler === undefined) {
         continue
       }
-      lookups ??= createLookups(model, propMapOf)
+      lookups ??= createLookups(model, propMapOf, byteEntries)
       const scriptContext: ScriptContext = Object.freeze({
         ...lookups,
         event: eventOf(event, tick),

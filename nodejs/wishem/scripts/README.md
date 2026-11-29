@@ -59,7 +59,7 @@ A key of the default export that is not the name of an event is kept, and a prod
 
 ## The context
 
-The context holds `event`, `self`, `random`, and four lookups.
+The context holds `event`, `self`, `random`, and five lookups.
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends only on the sequence number of the input and the ID of the component. A replay and a rewind give the same values for the same input. A new input gets a new sequence number. For example, a `Step` after a `Step back` gets a new sequence number, and can give different values.
@@ -67,10 +67,11 @@ The context holds `event`, `self`, `random`, and four lookups.
 - `component(id)`: the component with its `props`, or `undefined`. A component of a type with no script has `props: undefined`.
 - `components(entity, componentType)`: the components of one type, in order.
 - `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
+- `bytes(hash)`: the frozen entry of a content hash (`mediaType`, `size`, and for an image `width` and `height`), or `undefined` when the byte index has no entry or the construct has no byte index. For example, `context.bytes(props.image)?.width`.
 
 The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
 
-`createLookups(model, propMapOf)` makes the lookups of a model. `createRandom(seq, component)` makes a new generator.
+`createLookups(model, propMapOf, byteIndex?)` makes the lookups of a model. `byteIndex` is a part of a byte index (`ByteIndexPart`) for `bytes`. `createRandom(seq, component)` makes a new generator.
 
 ## The rules of the code file
 
