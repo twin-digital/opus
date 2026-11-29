@@ -374,7 +374,6 @@ Result:
 
 The writer did each step and found no step that fails to give its result. The writer created no issue of the type `Bug`.
 
-- The change #843 ran section 1 and section 5 again on its branch, with real processes (the page driver for section 1, `raw-link.mjs` for section 5). One step does not give its result: the step `print` of `page-driver.mjs` prints `entities: Counter, Color Counter, Color` in place of `entities: Counter, Color e_99969ed3`. The entity list got nested `span` elements with the change #866, and the driver reads the first two `span` elements. The lines `entities:` of this guide show the result that the driver gave before that change.
 
 ## What the milestone did not build
 
