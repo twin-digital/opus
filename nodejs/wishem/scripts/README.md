@@ -74,6 +74,18 @@ The lookups give disabled entities and disabled components with their flag `enab
 - A value import of a helper file of the folder uses the `.ts` path (`./colors.ts`). The folder then needs `allowImportingTsExtensions` with `noEmit` in a tsconfig of its own.
 - A code file imports no package, except the type of `@thrashplay/wishem-scripts`.
 
+## The trust model
+
+A process that loads the scripts of a product runs with the Node.js permission model (D18 of the change `843-scripts-product-construct`). This applies to each product construct process and to each check.
+
+- A script reads only the files of the folder of the scripts and the code of the Wishem packages. It reaches no model file, no home folder, and no repository file.
+- A script cannot write a file, start a process, or start a worker thread. Each attempt gives a fault with the text `ERR_ACCESS_DENIED: <message>`.
+- The process has an empty environment (on Windows, only `SystemRoot`). A script reads no secret from `process.env`.
+- The network is not limited. Node.js 24 has no permission for it. On Node.js 25 or later, a product construct process gets `--allow-net` for its link, and a check gets no network permission.
+- The read paths are real paths. `scriptProcessOptions` of `construct-manager` computes them for each layout (the checkout, the installed workbench, and `wishem start`) at each start.
+- The list of read paths is not the full reach. Node.js follows symbolic links, so the links of pnpm in a granted `node_modules` folder reach other package folders.
+- The permission model is not a boundary against code that is written to attack. A script can use an open file descriptor or follow a symbolic link out of a read path.
+
 ## The loader
 
 The entry `@thrashplay/wishem-scripts/node` loads the scripts of a folder with Node.js.

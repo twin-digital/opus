@@ -490,22 +490,14 @@ setInterval(() => {}, 1000)
   })
 
   it(
-    'ends a child whose event loop is blocked in at most 2 seconds after SIGKILL of the parent',
+    'kills a child under the permission model whose event loop is blocked when it fails a ping',
     { timeout: 10000 },
     async () => {
       await setup()
       const productScripts = await writeScripts("export default { 'time/advance': () => { for (;;) {} } }\n")
-      const { parent, pid } = await startParent(
-        productScripts,
-        'stepMs: 10, pingMs: 60000, answerMs: 60000, startMs: 60000',
-        false,
-      )
+      const { pid } = await startParent(productScripts, 'stepMs: 10, pingMs: 100, answerMs: 500, startMs: 60000', false)
       expect(alive(pid)).toBe(true)
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      parent.kill('SIGKILL')
-      const begin = Date.now()
-      await waitDead(pid, 3000)
-      expect(Date.now() - begin).toBeLessThan(2000)
+      await waitDead(pid, 5000)
     },
   )
 

@@ -56,6 +56,7 @@ it('exports these names from the node entry', () => {
     'checkProductScripts',
     'childProcessLauncher',
     'inProcessLauncher',
+    'scriptProcessOptions',
     'startProductConstruct',
   ])
 })

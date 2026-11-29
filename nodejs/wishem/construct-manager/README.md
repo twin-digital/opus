@@ -175,7 +175,21 @@ The launcher gives each line of the standard output and the standard error of th
 
 `close()` sends `stop`. The child sends `stopping` on each WebSocket link, frees its port, and ends. The launcher sends `SIGKILL` after `stopMs` (default 2000). Each call gives the same promise.
 
-The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. A watchdog thread of the child checks the parent each 500 ms, so a child with a blocked event loop also ends within 0.5 s. The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
+The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. A watchdog thread of the child checks the parent each 500 ms, so a child with a blocked event loop also ends within 0.5 s (a child under the permission model has no watchdog, see the trust model). The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
+
+### The trust model of a process that loads product scripts
+
+`scriptProcessOptions(folder, { link })` (entry `node`) makes the `execArgv` and the `env` of each product construct process (`link: true`) and each check (`link: false`). The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path. A product construct process gets `--allow-net` on Node.js 25 or later. A check never gets it. Node.js 24 has no network permission, so the network is not limited there. The `env` is empty (on Windows, only `SystemRoot`).
+
+The read paths are computed at each call:
+
+- The real folder of `@thrashplay/wishem-construct-manager`, and the real folder of each package of the closure of its `dependencies`.
+- The folder of the product scripts.
+- In the installed workbench, a bundled package has no `dependencies` field in its `package.json`. For such a package in a `node_modules` folder, the nearest enclosing `node_modules` folder is a read path. That folder holds only the code of the installed workbench, and no folder above it is a read path.
+
+The model folder, the home folder, and the root of the repository are no read paths. A script cannot write a file, start a process, or start a worker thread. Each attempt gives `ERR_ACCESS_DENIED: <message>`. The list is not the full reach: Node.js follows symbolic links, so the links of pnpm in a granted `node_modules` folder reach other package folders. The permission model is not a boundary against code that is written to attack.
+
+The watchdog thread of the product construct process starts only when the permission model grants `worker`, so a process under the permission model has no watchdog. That process ends when its IPC channel disconnects, and the launcher kills it when it does not answer a ping.
 
 ### The faults of a product construct process
 

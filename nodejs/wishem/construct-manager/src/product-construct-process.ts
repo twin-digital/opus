@@ -148,7 +148,8 @@ setInterval(() => {
 
 // The watchdog ends the child at most 0.5 seconds after the parent ends, also for a blocked main thread.
 // A process with the permission model has no worker. It ends on the disconnect, and the parent kills it when it does not answer a ping.
-if (process.permission === undefined || process.permission.has('worker')) {
+const permission = process.permission as typeof process.permission | undefined
+if (permission === undefined || permission.has('worker')) {
   new Worker(WATCHDOG_CODE, { eval: true, workerData: { parentPid: process.ppid, intervalMs: 500 } }).unref()
 }
 

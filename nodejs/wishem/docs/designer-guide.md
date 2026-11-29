@@ -97,6 +97,10 @@ The app bar shows the title `Wishem`. Select the title to change it. The new tit
 
 You can add these files while the workbench runs. The product panel and the list of views change with no restart. The product scripts load when a product construct starts, so stop and start the construct after a change.
 
+## What a script can reach
+
+A script runs in a Node.js process with the permission model. A script reads the files of its own folder and the code of Wishem. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the run bar shows it. The network is not limited. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
+
 A view of a project has no generated types for its props (issue #733). Write the types of the props by hand.
 
 The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the prop map. It maps the name of each prop to the ID of a field of the component type. A name starts with a letter and has only letters and digits. The code of the view uses only the names of the map. A change of a label does not change the map. A sidecar with no `props` entry gives an error.
