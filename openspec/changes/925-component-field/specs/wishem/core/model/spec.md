@@ -116,7 +116,7 @@ An item of `requires` of the type `bytes` MAY have `accept`: one media type, `<t
 
 ### Requirement: A component meets a requirement by the names and the types of its fields
 
-A component SHALL meet a requirement when, for each item, its component type has a field whose prop name is the `name` of the item and whose type is the `type` of the item. The prop name of a field SHALL come from its label by the rule of the prop names, and when two fields give one name, the first field SHALL count. The flag `enabled` of the target and of its owner SHALL NOT change this rule.
+A component SHALL meet a requirement when, for each item, its component type has a field whose label is equal to the `name` of the item, character for character, and whose type is the `type` of the item. When two fields have that label, the first field SHALL count. The flag `enabled` of the target and of its owner SHALL NOT change this rule.
 
 #### Scenario: A target with an image field
 
@@ -135,8 +135,8 @@ A component SHALL meet a requirement when, for each item, its component type has
 
 #### Scenario: A label in a different case
 
-- **WHEN** the field of the target has the label `Image`
-- **THEN** the target meets the requirement, because the prop name of the label is `image`
+- **WHEN** the requirement has the name `image`, and the field of the target has the label `Image` and the type `bytes`
+- **THEN** the target does not meet the requirement, because the label is not equal to the name
 
 #### Scenario: A disabled target
 

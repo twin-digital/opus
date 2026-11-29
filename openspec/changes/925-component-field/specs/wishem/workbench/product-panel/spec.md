@@ -16,7 +16,274 @@ When the joined state of the link has the part `product`, the page SHALL show th
 - **WHEN** the workbench runs with no product, and a web browser opens the page
 - **THEN** the page shows the app bar and the zero state, and no product panel
 
+### Requirement: The list shows each entity of the product
+
+The product panel SHALL show one item for each entity of the model of the panel, in the order of the entities. Each item SHALL show the name of the entity and the short form of its ID. The name SHALL be the labels of the component types of its components, in the order of the components, with a comma and a space between them. An entity with no component SHALL have the name `No components`. The short form SHALL be the first 10 characters of the ID.
+
+#### Scenario: The sample entity
+
+- **WHEN** the product panel shows the sample product
+- **THEN** the list has one item with the name `Counter, Color` and the short ID `e_99969ed3`
+
+#### Scenario: A product with no entity
+
+- **WHEN** the model of the panel has no entity
+- **THEN** the list shows the zero state with the text `No entities yet.`
+
+### Requirement: The list follows the part product
+
+After each input that changes the model of the panel, the product panel SHALL show the new entities and the new values. The person SHALL NOT need to reload the page. The selection SHALL stay on the same entity ID while that entity exists. When the selected entity is removed, the panel SHALL clear the selection.
+
+#### Scenario: A hand edit adds an entity
+
+- **WHEN** the panel shows the sample product, and a person adds a second entity to the `state.json` of the product folder
+- **THEN** the list shows two items, and the selection does not change
+
+#### Scenario: A hand edit removes the selected entity
+
+- **WHEN** the designer selected an entity, and a hand edit removes that entity
+- **THEN** the list does not show it, and the inspector shows the text `Select an entity to change it.`
+
+### Requirement: Each field type has its control
+
+A row SHALL show a control for the type of its field. A `string` field SHALL have a text field. A `number` field SHALL have a text field that shows the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components that meet its requirement.
+
+#### Scenario: A reference field
+
+- **WHEN** the selected entity has a `reference` field, and the product has two entities
+- **THEN** the row of the field shows a select with two options, and the option of the entity that the field names is selected
+
+#### Scenario: A reference-list field
+
+- **WHEN** the selected entity has a `reference-list` field that holds the IDs of `goat` and `owl`
+- **THEN** the row of the field shows the list control with two items, `goat` first
+
+#### Scenario: A component field
+
+- **WHEN** the selected entity has a `component` field
+- **THEN** the row of the field shows a select of the components that meet the requirement of the field
+
+### Requirement: A commit sends one set-field input to the product
+
+A commit in a row SHALL send one `<store>/set-field` input through the input port of the page, with the ID of the component, the field, and the new value. In a text field, Enter or a move of the focus out of the field SHALL commit. In a check box and in a select, a change SHALL commit. A commit of a value that is equal to the current value SHALL send no input. The hub SHALL record the input with the source of the input subsystem of the page.
+
+#### Scenario: A new count
+
+- **WHEN** the designer selects the sample entity, types `7` in the row `count`, and presses Enter
+- **THEN** the hub applies one `product/set-field` input with the value `7` as a number, its source is `page-<hex>-input`, and the `state.json` of the product folder holds the count `7`
+
+#### Scenario: A new color while a product construct runs
+
+- **WHEN** a product construct `play` runs, and the designer commits `#b91c1c` in the row `color`
+- **THEN** the `state.json` of the product folder holds `#b91c1c`, and the part `store` of `play` holds `#b91c1c`
+
+#### Scenario: The same value
+
+- **WHEN** the designer moves the focus out of the row `count` with no change of its text
+- **THEN** the page sends no input
+
+#### Scenario: The second of two components of one type
+
+- **WHEN** the selected entity has two `Color` components, and the designer commits `#15803d` in the row `color` of the second group
+- **THEN** the hub applies one `product/set-field` input with the ID of the second component, and the first group still shows its color
+
+### Requirement: A row shows the state of its change
+
+While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL keep the value of the designer and SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. After an accepted change, the row SHALL show the value of the model of the panel.
+
+#### Scenario: The workbench does not run
+
+- **WHEN** the process of the workbench stopped, and the designer commits a new count
+- **THEN** the row shows `The value is not saved. The workbench does not run. Start it, and try again.`, and the text field keeps the new count
+
+### Requirement: Escape restores the value
+
+Escape in a text field SHALL restore the value of the model of the panel, SHALL clear the state "not saved", and SHALL send no input. The focus SHALL stay in the text field.
+
+#### Scenario: Escape
+
+- **WHEN** the designer types `99` in the row `count` and presses Escape
+- **THEN** the row shows the count of the part `product`, and the page sends no input
+
+### Requirement: A change of the value while the designer types
+
+While a text field holds text that the designer did not commit, a change of the same value in the model of the panel SHALL NOT replace that text. After the commit or Escape, the row SHALL show the value of the model of the panel.
+
+#### Scenario: A hand edit while the designer types
+
+- **WHEN** the designer types `12` in the row `count` and does not commit, and a hand edit sets the count to `5`
+- **THEN** the text field still holds `12`, and after Escape it shows `5`
+
+### Requirement: A rewind of the workbench is an undo of a change in the panel
+
+A change that the product panel sends SHALL be an input of the record of the workbench construct. A rewind of the workbench construct to the sequence number before that input SHALL restore the value in the panel and in the `state.json` of the model folder of the panel.
+
+#### Scenario: Undo of a count
+
+- **WHEN** the designer commits the count `7`, and a client of the link sends `hub/rewind` with the sequence number before that input
+- **THEN** the row `count` shows `0`, and the `state.json` of the product folder holds the count `0`
+
+### Requirement: A row clears the value of its field
+
+Each row SHALL show a button with the label `Clear` and the accessible name `Clear <label of the field>`, for each field type. A press SHALL send one `<store>/clear-field` input through the input port of the page, with the ID of the component and the field. The hub SHALL record the input with the source of the input subsystem of the page. After an accepted clear, the row SHALL show an empty control and the text `no value`.
+
+#### Scenario: The count is cleared
+
+- **WHEN** the designer selects the sample entity and presses the button `Clear count`
+- **THEN** the hub applies one `product/clear-field` input for the field `count`, its source is `page-<hex>-input`, the row `count` shows an empty text field and `no value`, and the `state.json` of the product folder holds no value for `count`
+
+#### Scenario: A reference is cleared
+
+- **WHEN** the selected entity has a `reference` field that names a different entity, and the designer presses its button `Clear`
+- **THEN** the select of the row shows `No value`, and the hub then accepts `product/remove-entity` for the entity that the field named
+
+#### Scenario: A boolean is cleared
+
+- **WHEN** a `boolean` field holds `false`, and the designer presses its button `Clear`
+- **THEN** the check box is not checked, and the row shows `no value`
+
+#### Scenario: A clear while a product construct runs
+
+- **WHEN** a product construct `play` of the sample product is paused with a count of `25`, and the designer clears the row `color`
+- **THEN** the part `store` of `play` holds no value for `color`, and it still holds the count `25`
+
+### Requirement: A row shows the state of a clear
+
+While a clear waits for its outcome, the row SHALL show the state "saving" of the requirement "A row shows the state of its change". After a rejection, the row SHALL keep the value of the model of the panel and SHALL show `The value is not cleared.` and the reason, in an element with the role `alert`. A later accepted change or clear of the row SHALL remove the alert.
+
+#### Scenario: The workbench does not run
+
+- **WHEN** the process of the workbench stopped, and the designer presses the button `Clear count`
+- **THEN** the row shows `The value is not cleared. The workbench does not run. Start it, and try again.`, and the text field still holds the count
+
+### Requirement: A rewind of the workbench is an undo of a clear
+
+A clear that the product panel sends SHALL be an input of the record of the workbench construct. A rewind of the workbench construct to the sequence number before that input SHALL restore the value in the panel and in the `state.json` of the model folder of the panel.
+
+#### Scenario: Undo of a cleared count
+
+- **WHEN** the designer clears the count `0`, and a client of the link sends `hub/rewind` with the sequence number before that input
+- **THEN** the row `count` shows `0`, and the `state.json` of the product folder holds the count `0`
+
+### Requirement: A list of references has a list control
+
+The list control SHALL show one item for each ID of the value, in the order of the value, with the name and the short ID of the entity and a button `Remove`. Below the items, it SHALL show a select of the entities of the model of the panel that the list does not hold, and a button `Add`. An empty list SHALL show the text `empty list`, and an omitted field SHALL show the text `no value`.
+
+#### Scenario: A deck of two cards in a product of four entities
+
+- **WHEN** the selected entity `deck` has a `reference-list` field that holds the IDs of `goat` and `owl`, and the product also has the entity `wolf`
+- **THEN** the row shows the items `goat` and `owl`, each with a button `Remove`, and a select whose options are `deck` and `wolf`
+
+#### Scenario: The list holds each entity
+
+- **WHEN** the list holds the ID of each entity of the product
+- **THEN** the select and the button `Add` are disabled
+
+### Requirement: A change of a list sends one list input to the product
+
+The button `Add` SHALL send one `<store>/add-reference` input with the ID of the component, the field, and the ID of the selected option. The button `Remove` of an item SHALL send one `<store>/remove-reference` input with the ID of that item. The row SHALL show the state of the change by the requirement "A row shows the state of its change". The hub SHALL record the input with the source of the input subsystem of the page.
+
+#### Scenario: A third card
+
+- **WHEN** the designer selects `wolf` in the select of the row `cards` and activates `Add`
+- **THEN** the hub applies one `product/add-reference` input with the ID of `wolf`, its source is `page-<hex>-input`, the row shows three items with `wolf` last, and the `state.json` of the product folder holds the three IDs in that order
+
+#### Scenario: A card is removed
+
+- **WHEN** the designer activates `Remove` of the item `owl`
+- **THEN** the hub applies one `product/remove-reference` input with the ID of `owl`, and the row shows the other items in their order
+
+#### Scenario: A hand edit of the order
+
+- **WHEN** the row shows `goat` and then `owl`, and a hand edit of the `state.json` of the product folder reverses the list
+- **THEN** the row shows `owl` and then `goat`, and the person does not reload the page
+
+#### Scenario: A removal of an entity in a list
+
+- **WHEN** a client of the link sends `product/remove-entity` for `goat`, and the list of `deck` holds `goat`
+- **THEN** the hub refuses the input, and the row still shows `goat`
+
+#### Scenario: Undo of a removal from the list
+
+- **WHEN** the designer removes `owl` from the list, and a client of the link sends `hub/rewind` with the sequence number before that input
+- **THEN** the row shows `owl` again, and the `state.json` of the product folder holds the ID of `owl`
+
+### Requirement: A check box sets the flag enabled
+
+The check box `Enabled` of the entity SHALL show the flag `enabled` of the entity, and a change SHALL send one `<store>/set-entity-enabled` input with the ID of the entity and the new value. The check box `Enabled` of a component SHALL show the flag of the component, and a change SHALL send one `<store>/set-component-enabled` input with the ID of the component and the new value. The hub SHALL record the input with the source of the input subsystem of the page.
+
+#### Scenario: A component is disabled
+
+- **WHEN** the designer selects the sample entity and clears the check box `Enabled` of the `Color` group
+- **THEN** the hub applies one `product/set-component-enabled` input with the ID of the `Color` component and `false`, its source is `page-<hex>-input`, the check box is not checked, and the `state.json` of the product folder holds `"enabled": false` for that component
+
+#### Scenario: An entity is disabled
+
+- **WHEN** the designer clears the check box `Enabled` of the sample entity
+- **THEN** the hub applies one `product/set-entity-enabled` input with `false`, the list item shows the badge `Disabled`, and the check boxes of the components keep their values
+
+#### Scenario: A disabled component while a product construct runs
+
+- **WHEN** a product construct `play` of the sample product runs with its views on the stage, and the designer clears the check box `Enabled` of the `Color` group
+- **THEN** the stage draws no picture of the `Color` component, and the part `store` of `play` holds `enabled: false` for that component
+
+#### Scenario: A hand edit of the flag
+
+- **WHEN** the panel shows the sample entity, and a hand edit of the `state.json` of the product folder sets `enabled` of the `Counter` component to `false`
+- **THEN** the check box `Enabled` of the `Counter` group is not checked, and the person does not reload the page
+
+### Requirement: A rewind of the workbench is an undo of a change of a flag
+
+A change of a flag that the product panel sends SHALL be an input of the record of the workbench construct. A rewind of the workbench construct to the sequence number before that input SHALL restore the flag in the panel and in the `state.json` of the model folder of the panel.
+
+#### Scenario: Undo of a disabled component
+
+- **WHEN** the designer clears the check box `Enabled` of the `Color` group, and a client of the link sends `hub/rewind` with the sequence number before that input
+- **THEN** the check box `Enabled` of the `Color` group is checked, and the `state.json` of the product folder holds `"enabled": true` for that component
+
+### Requirement: A check box Enabled shows the state of its change
+
+While a change waits for its outcome, the check box SHALL be disabled and SHALL have `aria-busy="true"`. After a rejection, the check box SHALL show the flag of the model of the panel, and a line below it SHALL show `The change is not saved.` and the reason, in an element with the role `alert`. With no input port, the check box SHALL be disabled.
+
+#### Scenario: The workbench does not run
+
+- **WHEN** the process of the workbench stopped, and the designer clears the check box `Enabled` of the `Color` group
+- **THEN** the check box is checked again, and the line shows `The change is not saved. The workbench does not run. Start it, and try again.`
+
+### Requirement: A bytes field and an asset field have a text field
+
+A row of a `bytes` field and a row of an `asset` field SHALL have the text field of a `string` field. A commit SHALL send the text as a string in one `<store>/set-field` input. The store checks the value.
+
+#### Scenario: An asset field
+
+- **WHEN** the selected entity has an `asset` field that holds the ID of the asset `ring`
+- **THEN** the row of the field shows a text field with the ID of `ring`
+
+#### Scenario: An asset that does not exist
+
+- **WHEN** the designer types `a_00000000-0000-4000-8000-000000000000` in the row of an `asset` field, no asset has that ID, and the designer presses Enter
+- **THEN** the page sends one `product/set-field` input with that text, the store refuses it, and the row shows `The value is not saved.` and the problem of the store
+
+#### Scenario: A bytes field
+
+- **WHEN** the selected entity has a `bytes` field, and the designer commits `sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+- **THEN** the hub applies one `product/set-field` input with that string
+
 ## ADDED Requirements
+
+### Requirement: The model of the panel and its store
+
+The model of the panel SHALL be the part `product` when the select `Model` is `Product`, and the part `store` when the select is `Workbench`. The store of the panel SHALL be `product` with `Product`, and `store` with `Workbench`. The model folder of the panel SHALL be the product folder with `Product`, and the model folder of the workbench with `Workbench`. In each requirement of the product panel, `<store>/<operation>` SHALL be the input of that operation to the store of the panel.
+
+#### Scenario: A clear in the workbench model
+
+- **WHEN** the select `Model` is `Workbench`, and the designer presses the button `Clear target` of the `Generator` entity
+- **THEN** the page sends one `store/clear-field` input, and no `product/clear-field` input
+
+#### Scenario: A clear in the product model
+
+- **WHEN** the select `Model` is `Product`, and the designer presses the button `Clear count` of the sample entity
+- **THEN** the page sends one `product/clear-field` input, and no `store/clear-field` input
 
 ### Requirement: The select Model selects the model of the panel
 
@@ -44,6 +311,11 @@ With the model `Workbench`, each change of the panel SHALL send the input of the
 #### Scenario: An undo of a change of the workbench model
 
 - **WHEN** the designer changes a `component` field of the workbench from `C1` to `C2`, and the workbench construct rewinds to the sequence number before that input
+- **THEN** the row shows `C1` again
+
+#### Scenario: An undo of a clear of the workbench model
+
+- **WHEN** the designer clears a `component` field of the workbench that holds `C1`, and the workbench construct rewinds to the sequence number before that input
 - **THEN** the row shows `C1` again, and the `state.json` of the workbench model folder holds `C1`
 
 ### Requirement: A component field has a select of the components that meet its requirement
@@ -83,6 +355,11 @@ When the value of a `component` field is a reference that is not valid, the row 
 
 - **WHEN** the person renames the field `picture` back to `image`
 - **THEN** the row shows no error line, and the select has no `aria-invalid`
+
+#### Scenario: A rewind of the rename
+
+- **WHEN** a `product/replace-model` renames the field `image` of the type `Sprite` to `picture`, and the workbench construct rewinds to the sequence number before that input
+- **THEN** the part `product` has the label `image` again, the row shows no error line, the select has no `aria-invalid`, and the value of the field does not change
 
 #### Scenario: The removal of the target
 
