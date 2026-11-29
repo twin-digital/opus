@@ -64,7 +64,7 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
     execArgv: options.execArgv,
     env: options.env,
   }
-  const worker = new Worker(WORKER_FILE, { workerData: input, transferList: [port2] })
+  const worker = new Worker(WORKER_FILE, { workerData: input, transferList: [port2], execArgv: [] })
   const workerExit = new Promise<void>((resolve) => {
     worker.once('exit', () => {
       resolve()
