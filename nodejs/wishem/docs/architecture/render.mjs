@@ -1097,16 +1097,18 @@ const ARCHIVE_LANE_X = 830
 const LEGEND_Y = cEndUser.y + cEndUser.h + 62
 
 const CHIP_CLEAR = 0
+const NEW_CLEAR = 4
+const NEW_GAP = 14
 const CONTAINERS_WIDTH = 1020
-const BLOBS_PROCESS_Y = 426
-const BLOBS_LANE_X = 950
+const BLOBS_PROCESS_Y = 432
+const BLOBS_LANE_X = 925
 
-/** True when the segment from `a` to `b` runs through the box `r`. */
-const segmentInBox = (a, b, r) =>
-  Math.max(a[0], b[0]) > r.x - CHIP_CLEAR &&
-  Math.min(a[0], b[0]) < r.x + r.w + CHIP_CLEAR &&
-  Math.max(a[1], b[1]) > r.y - CHIP_CLEAR &&
-  Math.min(a[1], b[1]) < r.y + r.h + CHIP_CLEAR
+/** True when the segment from `a` to `b` runs through the box `r`, or comes within `clear` of it. */
+const segmentInBox = (a, b, r, clear = CHIP_CLEAR) =>
+  Math.max(a[0], b[0]) > r.x - clear &&
+  Math.min(a[0], b[0]) < r.x + r.w + clear &&
+  Math.max(a[1], b[1]) > r.y - clear &&
+  Math.min(a[1], b[1]) < r.y + r.h + clear
 
 /**
  * Moves the chip of each labeled arrow along its own line to the nearest place where no line of another arrow, no
@@ -1115,6 +1117,7 @@ const segmentInBox = (a, b, r) =>
 const placeLabels = (items) => {
   const arrows = items.filter((item) => item.kind === 'arrow')
   const elements = items.filter((item) => item.kind === 'element')
+  const groups = items.filter((item) => item.kind === 'group')
   const boxes = new Map()
   const box = (item, at) => {
     const chip = chipSize(item.label.line)
@@ -1122,17 +1125,49 @@ const placeLabels = (items) => {
   }
   const clear = (item, at) => {
     const r = box(item, at)
+    const own = item.label.clear ?? item.label.own ?? CHIP_CLEAR
     for (const other of arrows) {
       if (other === item) continue
+      const near = Math.max(own, other.label.clear ?? CHIP_CLEAR)
+      const gap = Math.max(item.label.gap ?? item.label.ownGap ?? 0, other.label.gap ?? 0)
       for (let i = 1; i < other.points.length; i++) {
-        if (segmentInBox(other.points[i - 1], other.points[i], r)) return false
+        if (segmentInBox(other.points[i - 1], other.points[i], r, near)) return false
       }
       const o = boxes.get(other)
-      if (o !== undefined && r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y) return false
+      if (
+        o !== undefined &&
+        r.x < o.x + o.w + gap &&
+        r.x + r.w > o.x - gap &&
+        r.y < o.y + o.h + gap &&
+        r.y + r.h > o.y - gap
+      ) {
+        return false
+      }
+    }
+    for (const g of own > 0 ? groups : []) {
+      const edges = [
+        [
+          [g.x, g.y],
+          [g.x + g.w, g.y],
+        ],
+        [
+          [g.x + g.w, g.y],
+          [g.x + g.w, g.y + g.h],
+        ],
+        [
+          [g.x, g.y + g.h],
+          [g.x + g.w, g.y + g.h],
+        ],
+        [
+          [g.x, g.y],
+          [g.x, g.y + g.h],
+        ],
+      ]
+      if (edges.some(([a, b]) => segmentInBox(a, b, r, own))) return false
     }
     return !elements.some((e) => r.x < e.x + e.w && r.x + r.w > e.x && r.y < e.y + e.h && r.y + r.h > e.y)
   }
-  for (const item of arrows) {
+  for (const item of [...arrows].sort((x, y) => (y.label.clear ?? 0) - (x.label.clear ?? 0))) {
     const preferred = item.label.at
     const candidates = []
     for (let i = 1; i < item.points.length; i++) {
@@ -1162,27 +1197,46 @@ const placeLabels = (items) => {
   }
 }
 
+/**
+ * Gives the chip of an arrow a clear margin to each line, box, and other chip. A shared margin also binds the chips and
+ * the group of other arrows. An own margin binds only the chip of this arrow.
+ */
+const clearChip = (arrow, shared = true) => {
+  if (shared) {
+    arrow.label.clear = NEW_CLEAR
+    arrow.label.gap = NEW_GAP
+  } else {
+    arrow.label.own = NEW_CLEAR
+    arrow.label.ownGap = NEW_GAP
+  }
+  return arrow
+}
+
 /** The arrow from the workbench process to the hidden byte stores: up from its top edge, then right. */
 const blobsFromProcess = () =>
-  rel(
-    'quiet',
-    [top(cProcess, 171), [171, BLOBS_PROCESS_Y], left(cBlobs, BLOBS_PROCESS_Y)],
-    'Reads and\nwrites\n[file\nsystem]',
-    [(171 + BLOBS_X) / 2, BLOBS_PROCESS_Y],
+  clearChip(
+    rel(
+      'quiet',
+      [top(cProcess, 171), [171, BLOBS_PROCESS_Y], left(cBlobs, BLOBS_PROCESS_Y)],
+      'Reads and\nwrites\n[file\nsystem]',
+      [(171 + BLOBS_X) / 2, BLOBS_PROCESS_Y],
+    ),
   )
 
 /** The arrow from the Wishem command process to the hidden byte stores: along a lane right of the lanes of the other arrows. */
 const blobsFromCommand = () =>
-  rel(
-    'quiet',
-    [
-      right(cCommand, cCommand.y + LY.mk.ex),
-      [BLOBS_LANE_X, cCommand.y + LY.mk.ex],
-      [BLOBS_LANE_X, cBlobs.y + 90],
-      right(cBlobs, cBlobs.y + 90),
-    ],
-    'Reads and\nwrites\n[file system]',
-    [BLOBS_LANE_X, (cCommand.y + cBlobs.y) / 2],
+  clearChip(
+    rel(
+      'quiet',
+      [
+        right(cCommand, cCommand.y + LY.mk.ex),
+        [BLOBS_LANE_X, cCommand.y + LY.mk.ex],
+        [BLOBS_LANE_X, cBlobs.y + 90],
+        right(cBlobs, cBlobs.y + 90),
+      ],
+      'Reads and\nwrites\n[file\nsystem]',
+      [BLOBS_LANE_X, (cCommand.y + cBlobs.y) / 2],
+    ),
   )
 
 const containers = {
@@ -1226,8 +1280,8 @@ const containers = {
     // The designer
     designerArrow(0, 'flow', cPage, 340, 'Looks at [web browser]'),
     designerArrow(1, 'quiet', cProcess, cProcess.y + LY.dk1, 'Starts and stops [terminal]'),
-    designerArrow(2, 'flow', cModel, cModel.y + 64, 'Edits files\n[text editor,\nimage editor]'),
-    designerArrow(3, 'quiet', cProduct, cProduct.y + 34, 'Edits files\n[text editor,\nimage editor]'),
+    clearChip(designerArrow(2, 'flow', cModel, cModel.y + 64, 'Edits files\n[text editor,\nimage editor]'), false),
+    clearChip(designerArrow(3, 'quiet', cProduct, cProduct.y + 34, 'Edits files\n[text editor,\nimage editor]'), false),
     designerArrow(4, 'quiet', cCommand, cCommand.y + LY.dk4, 'Starts and stops [terminal]'),
     designerArrow(5, 'flow', cReactPage, cReactPage.y + 40, 'Looks at [web browser]'),
     designerArrow(6, 'quiet', cReactServer, cReactServer.y + 52, 'Starts and stops [terminal]'),
