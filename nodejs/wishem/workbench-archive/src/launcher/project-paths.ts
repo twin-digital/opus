@@ -6,6 +6,8 @@ export interface ProjectPaths {
   workbenchModel: string
   productModel: string
   productViews: string
+  /** The folder `product/scripts`. Absent when it does not exist. */
+  productScripts?: string
   /** Absent when `product/behaviors.mjs` does not exist. */
   productCode?: string
 }
@@ -36,11 +38,13 @@ export const projectPaths = (folder: string): ProjectPaths => {
     }
   }
   const productCode = join(root, 'product', 'behaviors.mjs')
+  const productScripts = join(root, 'product', 'scripts')
   return {
     root,
     workbenchModel: join(root, 'workbench', 'model'),
     productModel: join(root, 'product', 'model'),
     productViews: join(root, 'product', 'views', 'react'),
+    ...(isFolder(productScripts) ? { productScripts } : {}),
     ...(existsSync(productCode) ? { productCode } : {}),
   }
 }

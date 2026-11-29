@@ -1,17 +1,16 @@
 // Starts the construct of the workbench and the page server in one Node.js process.
-// Usage: node start.ts [--model <folder>] [--product <folder>] [--product-code <module>] [--port <number>] [--hub-port <number>]
+// Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types]
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { dirname, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
-  checkProductCode,
+  checkProductScripts,
   childProcessLauncher,
   type ConstructManager,
 } from '@thrashplay/wishem-construct-manager/node'
@@ -29,8 +28,8 @@ export interface WorkbenchOptions {
   model?: string
   /** The folder of a product model to mount as the store `product`. Default: no product. */
   product?: string
-  /** The module with the export `behaviors`: a package name, or a path that starts with `.` or `/`. Needs `product`. */
-  productCode?: string
+  /** The folder of the scripts of the product. Needs `product`. Default: no script. */
+  productScripts?: string
   /** The folder of the React views and sidecars of the product. Needs `product`. Default: no views. */
   productViews?: string
   /** Default 5173. Use 0 to let the system select a port. */
@@ -70,32 +69,22 @@ const TEST_VIEW_SUFFIX = '.test.tsx'
 const PRODUCT_VIEWS_PATH = '/@wishem/product-views.json'
 const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
 
-const isPathValue = (value: string) => value.startsWith('.') || value.startsWith('/')
-
-/** The file URL of the product code. A package name that does not resolve gives a `StartError` after its log line. */
-const productCodeUrl = (value: string, log: (line: string) => void): string => {
-  try {
-    return isPathValue(value) ?
-        pathToFileURL(resolve(process.env.INIT_CWD ?? process.cwd(), value)).href
-      : import.meta.resolve(value)
-  } catch (error) {
-    log(`wishem: the product code ${value} cannot be loaded: ${error instanceof Error ? error.message : String(error)}`)
-    throw new StartError('the product code cannot be loaded')
-  }
-}
-
-/** Checks the product code in a child process. Logs the reason and throws a `StartError` when it cannot be used. */
-const checkCode = async (value: string, url: string, log: (line: string) => void) => {
-  const check = await checkProductCode(url)
+/** Checks the product scripts in a child process. Logs the reason and throws a `StartError` when they cannot be used. */
+const checkScripts = async (folder: string, log: (line: string) => void) => {
+  const check = await checkProductScripts(folder, {
+    onLine: (line) => {
+      log(`wishem: check: ${line}`)
+    },
+  })
   if (check.ok) {
     return
   }
-  if (check.reason === 'behaviors') {
-    log(`wishem: the product code has no correct list behaviors: ${check.message}`)
-    throw new StartError('the product code has no correct list behaviors')
+  if (check.reason === 'scripts') {
+    log(`wishem: the product scripts are not correct: ${check.message}`)
+    throw new StartError('the product scripts are not correct')
   }
-  log(`wishem: the product code ${value} cannot be loaded: ${check.message}`)
-  throw new StartError('the product code cannot be loaded')
+  log(`wishem: the product scripts ${folder} cannot be loaded: ${check.message}`)
+  throw new StartError('the product scripts cannot be loaded')
 }
 
 interface ProductViewPair {
@@ -329,7 +318,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   const {
     model = modelFolder,
     product,
-    productCode,
+    productScripts,
     productViews,
     port = DEFAULT_PAGE_PORT,
     hubPort = DEFAULT_HUB_PORT,
@@ -344,9 +333,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       console.log(line)
     })
 
-  if (productCode !== undefined && product === undefined) {
-    log('wishem: --product-code needs --product')
-    throw new StartError('--product-code needs --product')
+  if (productScripts !== undefined && product === undefined) {
+    log('wishem: --product-scripts needs --product')
+    throw new StartError('--product-scripts needs --product')
   }
 
   if (productViews !== undefined && product === undefined) {
@@ -358,11 +347,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   if (product !== undefined) {
     log(`wishem: product ${product}`)
   }
-  let codeUrl: string | undefined
-  if (productCode !== undefined) {
-    log(`wishem: product code ${productCode}`)
-    codeUrl = productCodeUrl(productCode, log)
-    await checkCode(productCode, codeUrl, log)
+  if (productScripts !== undefined) {
+    if (!existsSync(productScripts) || !statSync(productScripts).isDirectory()) {
+      log(`wishem: the product scripts folder ${productScripts} does not exist`)
+      throw new StartError('the product scripts folder does not exist')
+    }
+    log(`wishem: product scripts ${productScripts}`)
+    await checkScripts(productScripts, log)
   }
   if (productViews !== undefined) {
     if (!existsSync(productViews) || !statSync(productViews).isDirectory()) {
@@ -406,7 +397,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       product === undefined ? undefined : (
         attachConstructManager({
           hub: construct.hub,
-          launch: childProcessLauncher({ productCode: codeUrl }),
+          launch: childProcessLauncher({ productScripts }),
           log,
         })
       )
@@ -552,7 +543,7 @@ const main = async () => {
       options: {
         model: { type: 'string' },
         product: { type: 'string' },
-        'product-code': { type: 'string' },
+        'product-scripts': { type: 'string' },
         'product-views': { type: 'string' },
         port: { type: 'string' },
         'hub-port': { type: 'string' },
@@ -566,15 +557,18 @@ const main = async () => {
     if (values['product-views'] === '') {
       throw new Error('--product-views must be a folder')
     }
-    if (values['product-code'] === '') {
-      throw new Error('--product-code must be a module')
+    if (values['product-scripts'] === '') {
+      throw new Error('--product-scripts must be a folder')
     }
     options = {
       // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
       model: values.model === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.model),
       product:
         values.product === undefined ? undefined : resolve(process.env.INIT_CWD ?? process.cwd(), values.product),
-      productCode: values['product-code'],
+      productScripts:
+        values['product-scripts'] === undefined ?
+          undefined
+        : resolve(process.env.INIT_CWD ?? process.cwd(), values['product-scripts']),
       productViews:
         values['product-views'] === undefined ?
           undefined

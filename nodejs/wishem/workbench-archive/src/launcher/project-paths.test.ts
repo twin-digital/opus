@@ -27,13 +27,33 @@ describe('projectPaths', () => {
   it('gives the paths of a project', async () => {
     const root = await project()
     await writeFile(join(root, 'product', 'behaviors.mjs'), 'export const behaviors = []\n')
+    await mkdir(join(root, 'product', 'scripts'))
     expect(projectPaths(root)).toEqual({
       root,
       workbenchModel: join(root, 'workbench', 'model'),
       productModel: join(root, 'product', 'model'),
       productViews: join(root, 'product', 'views', 'react'),
+      productScripts: join(root, 'product', 'scripts'),
       productCode: join(root, 'product', 'behaviors.mjs'),
     })
+  })
+
+  it('gives productScripts when product/scripts exists', async () => {
+    const root = await project()
+    await mkdir(join(root, 'product', 'scripts'))
+    expect(projectPaths(root).productScripts).toBe(join(root, 'product', 'scripts'))
+  })
+
+  it('gives no productScripts for a project of an earlier version with product/behaviors.mjs and no product/scripts', async () => {
+    const root = await project()
+    await writeFile(join(root, 'product', 'behaviors.mjs'), 'export const behaviors = []\n')
+    expect(projectPaths(root)).not.toHaveProperty('productScripts')
+  })
+
+  it('gives no productScripts when product/scripts is a file', async () => {
+    const root = await project()
+    await writeFile(join(root, 'product', 'scripts'), '')
+    expect(projectPaths(root)).not.toHaveProperty('productScripts')
   })
 
   it('gives no productCode when behaviors.mjs does not exist', async () => {
