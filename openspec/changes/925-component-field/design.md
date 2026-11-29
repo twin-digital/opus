@@ -515,10 +515,16 @@ The same input with `c_00000000-0000-4000-8000-000000000000` gives `{ "ok": true
 
 The exact texts of the validation. Each text is in a code block, so that Prettier does not change it. `<Owner>` is `Entity <ID>` or `Asset <ID>`, and `<field thing>` is `Field "<label>" of Component type "<type>"`, in the form of `main`.
 
-- A value of the wrong form (error; the text of `checkId` of `main`):
+- A value of the wrong form (error; the texts of `checkId` of `main`). A value that is not an ID:
 
   ```text
   <Owner> has the field "<label>" of "<type>", which has the ID "<value>", which is not "c_" and a UUID in lowercase
+  ```
+
+  An ID with the prefix of a different kind (the text of the link example):
+
+  ```text
+  <Owner> has the field "<label>" of "<type>", which has the ID "<value>" with the prefix "<other>_", but the prefix "c_" is necessary
   ```
 
 - No target (warning):
@@ -648,7 +654,7 @@ Each input of this change is a `set-field` or a `clear-field` of `main`, and is 
 
 ## Package Impact
 
-Each package is private. The version of each is `0.0.0`. A break before `1.0.0` is a `minor` bump.
+Each package is private. The version of each is `0.1.0`. A break before `1.0.0` is a `minor` bump.
 
 | Package                                | Bump  | Why                                                                                                                     |
 | -------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -665,7 +671,7 @@ Each package is private. The version of each is `0.0.0`. A break before `1.0.0` 
 | `@thrashplay/wishem-renderer-pixi`     | patch | A view gets the value of a `component` field (the new `core`)                                                           |
 | `@thrashplay/wishem-renderer-godot`    | patch | A view gets the value of a `component` field (the new `core`)                                                           |
 
-The packages `construct-manager`, `update`, `renderer-pixi`, `renderer-godot`, and `docs-check` change only tests and READMEs. Each of them except `docs-check` reads a model or the props of a model with the new `core`, so it gets the patch of changeset 21. `docs-check`, `hub`, `clock`, and the others read no `component` value, and get no bump.
+The packages `construct-manager`, `update`, `renderer-pixi`, and `renderer-godot` change only tests and READMEs. Each of them reads a model or the props of a model with the new `core`, so it gets the patch of changeset 21. `docs-check`, `hub`, `clock`, and the others (`docs-check` has no changed file) read no `component` value, and get no bump.
 
 The changesets, one for each distinct change:
 
@@ -709,7 +715,7 @@ A screenshot baseline is a binary file, and git cannot merge it as text. The sec
 
 The lead agent does each reconcile before the apply or before the merge. No task of this change does it.
 
-For each of #896 and #845: the second change to merge makes the baselines `product-light.png`, `product-dark.png`, `components-light.png`, and `components-dark.png` again with `test:ui:update`, one project in each command, and looks at each one in light and dark.
+For each of #896 and #845: the second change to merge makes the baselines `product-light.png`, `product-dark.png`, `components-light.png`, `components-dark.png`, and the baselines of the project `run` (`run-paused-light.png`, `run-paused-dark.png`, and `run-narrow-dark.png`, which show the select `Model`) again with `test:ui:update`, one project in each command, and looks at each one in light and dark.
 
 ### #896 (byte storage)
 
@@ -749,7 +755,10 @@ When this change merges first, #550 needs no edit: this change adds no package a
 
 ## Issues of the same files
 
-One open issue of the type `Bug` has the label `app:wishem` (checked on 2026-11-29): #919, "The diagrams spec has two scenarios that disagree about the product scripts folder". It is in `openspec/specs/wishem/architecture/diagrams/spec.md`, the file of the delta of Tasks 2 and 7, in the requirement of the container diagram. This change does not fix it: the delta modifies only the entity diagram of the model folder and the component diagram of the page.
+The issue #919, "The diagrams spec has two scenarios that disagree about the product scripts folder", is closed. Two open issues of the type `Bug` have the label `app:wishem` (checked on 2026-11-29). This change does not fix either one:
+
+- #943: not done. It is about the label of the container diagram in `render.mjs`, a different diagram.
+- #947: not done. It is a test of #845 in `workbench-app/src/start.scripts.child.test.ts`.
 
 These open issues of other types touch the same files or behavior:
 
@@ -775,7 +784,7 @@ Setup:
 
 ```bash
 pnpm install
-pnpm build --filter "@thrashplay/wishem-*"
+pnpm build --filter "@thrashplay/wishem*"
 G=$(mktemp -d)
 cp -r nodejs/wishem/workbench/model "$G/model"
 cp -r nodejs/wishem/sample-product/model "$G/product"
@@ -787,7 +796,7 @@ SET='{"type":"store/set-field","payload":{"component":"c_4d5e6f7a-8b9c-4d0e-9f1a
 TARGET='node -e "const s=JSON.parse(require(\"fs\").readFileSync(process.argv[1],\"utf8\"));console.log(s.entities[1].components[0].fields[\"fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f\"] ?? \"no value\")"'
 ```
 
-1. On `main`, terminal 1: `node nodejs/wishem/command/dist/cli.js start "$G/model" --product "$G/product"`. Result on `main`: `wishem: problem in definitions/generator.json: Field "target" of Component type "Generator" has the type "component", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset"`, then `wishem: the model is not correct, so the hub did not start`, exit code 1.
+1. On `main`, terminal 1: `node nodejs/wishem/command/dist/cli.js start "$G/model" --product "$G/product"`. Result on `main`: `wishem: problem in definitions/generator.json: Field "target" of Component type "Generator" has the type "component", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset"`, then `wishem: problem in state.json: Entity e_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b has a component of the type "Generator" with the key fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f, which is not a field of the type`, then `wishem: the model is not correct, so the hub did not start`, exit code 1.
 2. After the change, the same command. Result: `wishem: model <G>/model`, `wishem: product <G>/product`, `wishem: 2 component types, 2 entities`, `wishem: product: 4 component types, 1 entity, 1 asset`, `wishem: link at ws://127.0.0.1:4747/link`, and no `warning` line: the reference into the product is valid.
 3. Terminal 2: `node $RAW --once --send "${SET/VALUE/c_00000000-0000-4000-8000-000000000000}" | grep '"result"'`. Result: `"ok":true`. `eval $TARGET "$G/model/state.json"` prints `c_00000000-0000-4000-8000-000000000000`. Note the `seq` of the result as `S`.
 4. Undo: `node $REWIND --seq <S-1>`. Result: `"ok":true`. `eval $TARGET "$G/model/state.json"` prints `c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a`: the restored value differs from the value of step 3.
@@ -804,8 +813,8 @@ TARGET='node -e "const s=JSON.parse(require(\"fs\").readFileSync(process.argv[1]
 
 The automated tests of the guide:
 
-- `command/src/cli.refs.guide.test.ts` (new, Task 8) does steps 2 to 6 with real processes: the command `dist/cli.js start` with `--port 0` on a `mkdtemp` copy of the fixture, and a link client of the hub library. The time from the spawn to the line `link at` is about 0.1 second. Each wait for a line or a state has its own limit of 10 seconds (the function `until` of `cli.constructs.guide.test.ts`), at least 3 times the measured time. The test has 5 waits, and its timeout is 110 seconds, more than the sum of the waits (50 seconds). Thus a failure ends before the limit of 140 seconds of `heavy.mjs`. The file stays in one piece because the measured time is less than 3 seconds. `afterEach` closes each link client, sends `SIGKILL` to each command that did not end, waits for its exit, and checks that no process of the command stays. The test starts no product construct. Step 6 writes `state.json` in one step (a temporary file and a rename) while no construct runs. The undo of step 4 restores a value that differs from the current value.
-- `workbench-app/tests/refs.guide.spec.ts` (new, Task 8) does steps 7 to 14 in Playwright, in the project `refs` on the new server `scripts/e2e-server.ts --refs` (port 4192, folders `.e2e-refs-model/` and `.e2e-refs-product/`). The test writes each file in one step (a temporary file in `.e2e-refs-write/` and a rename), and waits for the result of the watch of the storage subsystem in the page: the reason line, or its end. The remove and the two rewinds go through a link client of the hub library, which the test closes in `afterEach`. The rewind of step 14 uses the `seq` of the `applied` event of the `store/clear-field` of step 13, minus 1, as `tests/product.spec.ts` does. Each `expect` has a limit of 8 seconds; a read of a changed folder takes less than 1 second (`tests/product.spec.ts` shows a hand edit in 0.5 second). The test has 10 waits, and its timeout is 110 seconds, more than their sum (80 seconds). Thus a failure ends before the limit of 140 seconds of `heavy.mjs`. The file stays in one piece because the measured time is less than 2.5 seconds. Each test restores the fixture files in `afterEach` and waits for the row with no reason line. Run it as one project: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project refs`.
+- `command/src/cli.refs.guide.test.ts` (new, Task 8) does steps 2 to 6 with real processes: the command `dist/cli.js start` with `--port 0` on a `mkdtemp` copy of the fixture, and a link client of the hub library. The time from the spawn to the line `link at` is about 0.1 second. Each wait for a line or a state has its own limit of 10 seconds (the function `until` of `cli.constructs.guide.test.ts`), at least 3 times the measured time. The three `submit` calls, the `connect`, and the two waits for an exit each have the own limit of 5 seconds (the function `within`, which names the wait in its error). The test has 5 `until` waits (50 seconds) and 6 such waits (30 seconds), and its timeout is 110 seconds, more than the sum (80 seconds). Thus a failure ends before the limit of 140 seconds of `heavy.mjs`. The file stays in one piece because the measured time is less than 3 seconds. `afterEach` closes each link client, sends `SIGKILL` to each command that did not end, waits for its exit, and checks that no process of the command stays. The test starts no product construct. Step 6 writes `state.json` in one step (a temporary file and a rename) while no construct runs. The undo of step 4 restores a value that differs from the current value.
+- `workbench-app/tests/refs.guide.spec.ts` (new, Task 8) does steps 7 to 14 in Playwright, in the project `refs` on the new server `scripts/e2e-server.ts --refs` (port 4192, folders `.e2e-refs-model/` and `.e2e-refs-product/`). The test writes each file in one step (a temporary file in `.e2e-refs-write/` and a rename), and waits for the result of the watch of the storage subsystem in the page: the reason line, or its end. The remove and the two rewinds go through a link client of the hub library, which the test closes in `afterEach`. The rewind of step 14 uses the `seq` of the `applied` event of the `store/clear-field` of step 13, minus 1, as `tests/product.spec.ts` does. Each `expect` has a limit of 8 seconds; a read of a changed folder takes less than 1 second (`tests/product.spec.ts` shows a hand edit in 0.5 second). The test has 13 waits (9 `settled`, 3 `within`, and the `restore` of `afterEach`), each with a limit of 8 seconds, and its timeout is 110 seconds, more than their sum (104 seconds). Thus a failure ends before the limit of 140 seconds of `heavy.mjs`. The file stays in one piece because the measured time is less than 2.5 seconds. Each test restores the fixture files in `afterEach` and waits for the row with no reason line. Run it as one project: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project refs`.
 - `core` tests each rewind of an input that changes a reference with a history in which the restored value differs from the current value: `C1` against `C2`, and an asset that exists against one that is removed.
 - `host-nodejs` tests a read of the workbench folder with the product model with the waits of `model-folder-storage.test.ts` (each one at least 3 times the expected time, and less than the test timeout), and writes each file in one step.
 - No test of this change sends a signal or an event during a start: each test waits for the line `link at`, or for the page, before its first input. Thus no hold point is necessary.
