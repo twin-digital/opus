@@ -1537,7 +1537,9 @@ describe('the start script of the workbench', () => {
     it('prints the line of the product views after the line of the product scripts', { timeout: 30000 }, async () => {
       const { run } = await startProduct()
 
-      expect(run.output()).toContain(`wishem: product scripts ${SAMPLE_SCRIPTS}\nwishem: product views ${productViews}\n`)
+      expect(run.output()).toContain(
+        `wishem: product scripts ${SAMPLE_SCRIPTS}\nwishem: product views ${productViews}\n`,
+      )
     })
 
     it('resolves a relative --product-views against INIT_CWD', { timeout: 30000 }, async () => {

@@ -61,7 +61,6 @@ wishem: start the workbench with: cd my-game && wishem workbench
 $ cd my-game && wishem workbench
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: product /home/ana/games/my-game/product/model
-wishem: product code /home/ana/games/my-game/product/behaviors.mjs
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: product: 0 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
@@ -70,7 +69,7 @@ wishem: workbench at http://127.0.0.1:5173/
 
 `newProject` writes into `<folder>.new-<hex>` and renames it to `<folder>`. A folder that is not empty gives `wishem: <path> exists and is not empty`, and a path that is a file (or below a file) gives `wishem: <path> is not a folder, or a part of its path is a file`. Both end with exit code 1. An empty folder is replaced. After a fault, `newProject` removes the staging folder and the parent folders that it made.
 
-`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productCode` `<project>/product/behaviors.mjs` (when the file exists), `productViews` `<project>/product/views/react`, `viewTypes: false`, `cacheDir` `<project>/.wishem/vite`, and `serveFolders` the folder of the installed workbench and the project. An unknown option or a bad port gives the error line, the four usage lines, and exit code 2. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
+`wishem workbench [<folder>] [--port <number>] [--hub-port <number>]` gives `runWorkbench` these options: `model` `<project>/workbench/model`, `product` `<project>/product/model`, `productScripts` `<project>/product/scripts` (when the folder exists), `productViews` `<project>/product/views/react`, `viewTypes: false`, `cacheDir` `<project>/.wishem/vite`, and `serveFolders` the folder of the installed workbench and the project. An unknown option or a bad port gives the error line, the four usage lines, and exit code 2. A folder with no `workbench/model/` or no `product/model/` gives `wishem: <path> is not a Wishem project: <missing folder> does not exist. Make one with: wishem new <folder>` and exit code 1, before a process starts.
 
 ## Tests
 

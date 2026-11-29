@@ -179,9 +179,7 @@ describe('the test guide: each product construct runs in a process of its own', 
     expect(loadedIds()).toHaveLength(1)
     expect(loadedIds()).not.toContain(scriptPid)
     expect(alive(loadedIds()[0] ?? 0)).toBe(false)
-    expect(run.output()).toMatch(
-      /wishem: check: guide: loaded in \d+\n(?:.*\n)*wishem: workbench at/,
-    )
+    expect(run.output()).toMatch(/wishem: check: guide: loaded in \d+\n(?:.*\n)*wishem: workbench at/)
     expect(run.output()).toContain(`wishem: check: guide: loaded in ${String(loadedIds()[0])}\n`)
     const address = /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/.exec(run.output())?.[1] ?? ''
     const page = /wishem: workbench at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(run.output())?.[1] ?? ''

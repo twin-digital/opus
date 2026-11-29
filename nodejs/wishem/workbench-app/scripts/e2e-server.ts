@@ -58,10 +58,7 @@ if (withList) {
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
 }
 if (withRun) {
-  await cp(resolve(root, '..', 'sample-product', 'scripts'), scriptsCopy, {
-    recursive: true,
-    filter: (source) => !/\.test\.ts$/.test(source),
-  })
+  await cp(resolve(root, '..', 'sample-product', 'scripts'), scriptsCopy, { recursive: true })
   // The views need the `node_modules` of the package, so the copy stays here. It holds no test file.
   await cp(resolve(root, '..', 'sample-product', 'views', 'react'), viewsCopy, {
     recursive: true,

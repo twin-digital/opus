@@ -15,16 +15,16 @@ The script starts one construct and the page server in one Node.js process. It p
 
 The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket at `/link` of the page address to the server of the construct, with the `Origin` header of the page. The Vite proxy passes no other path. The path `/constructs/<id>/link` has its own passage (see "Product constructs"). The page uses the client of the hub (`connectHub`) to open its link at `/link` on the origin of the page. The link has two subsystems: the output subsystem `page-<hex>` and the input subsystem `page-<hex>-input`. The client makes `<hex>` one time, and uses it for each link of the page load. It makes a new `<hex>` only after the hub refuses a link with `id-in-use`. The source of each input of the page is the ID of the input subsystem, so it is the same for the whole load. After each `welcome`, the client gives the two remote ports of the new link to `onPorts({ output, input })`. The page draws from `output`, and the views send inputs through `input`.
 
-| Option            | Default                                            | Meaning                                         |
-| ----------------- | -------------------------------------------------- | ----------------------------------------------- |
-| `--model`         | the model folder of `@thrashplay/wishem-workbench` | The model folder.                               |
-| `--product`       | none                                               | The folder of a product model to mount.         |
-| `--product-code`  | none                                               | The module with the rules of the product.       |
-| `--product-views` | none                                               | The folder of the React views of the product.   |
-| `--port`          | `5173`                                             | The port of the page. `0`: the system selects.  |
-| `--hub-port`      | `4747`                                             | The port of the hub. `0`: the system selects.   |
-| `--views`         | `src/views/` of the package                        | The folder of the sidecars and generated files. |
-| `--no-view-types` | off                                                | Do not keep the generated files current.        |
+| Option              | Default                                            | Meaning                                         |
+| ------------------- | -------------------------------------------------- | ----------------------------------------------- |
+| `--model`           | the model folder of `@thrashplay/wishem-workbench` | The model folder.                               |
+| `--product`         | none                                               | The folder of a product model to mount.         |
+| `--product-scripts` | none                                               | The folder of the scripts of the product.       |
+| `--product-views`   | none                                               | The folder of the React views of the product.   |
+| `--port`            | `5173`                                             | The port of the page. `0`: the system selects.  |
+| `--hub-port`        | `4747`                                             | The port of the hub. `0`: the system selects.   |
+| `--views`           | `src/views/` of the package                        | The folder of the sidecars and generated files. |
+| `--no-view-types`   | off                                                | Do not keep the generated files current.        |
 
 For example: `pnpm --filter @thrashplay/wishem-workbench-app start --model ./my-model --port 0`. A relative `--model` or `--product` path starts from the folder where you run the command, not from the package folder.
 
@@ -53,12 +53,12 @@ await runWorkbench({ port: 0, hubPort: 0, cacheDir: '/project/.wishem/vite', ser
 
 With `--product`, the script adds the construct list (the model subsystem `constructs`) to the construct of the workbench and attaches the construct manager. The `welcome` message of the link then has the parts `store`, `product`, and `constructs`. A client of the link starts a product construct with the input `constructs/start`. Each product construct runs in a product construct process, a child process of the script, with its own link on a port that the system selects. The script prints `wishem: construct <id> runs in the process <pid>` and then `wishem: construct <id> runs, link at <address>`. The script prints each line that the child writes to its output as `wishem: construct <id>: <line>`. A product construct process that ends or does not answer gives the status `failed` and the line `wishem: construct <id> failed: <message>`. When the script ends, each product construct process ends. The construct manager gives the product construct each later change of the product model. When the script stops, it stops the product constructs first.
 
-The option `--product-code <module>` names the product code. The module exports `behaviors`, the list of the native behaviors of the product. Each product construct process loads the module and runs the behaviors in each tick. A new start of a product construct loads the current file. Before the workbench starts, the script checks the module in a child process: the script process never loads it. The script stops with exit code 1 and a message when the module cannot be loaded, when `behaviors` is not a correct list, or when the check does not end in 5 seconds. The value is a package name, or a path that starts with `.` or `/`. A relative path starts from the folder where you run the command. The script prints `wishem: product code <value>` after the product line. The option needs `--product`. With no option, a product construct has no behaviors.
+The option `--product-scripts <folder>` names the folder of the scripts of the product. Each product construct process loads the scripts and runs them in its update subsystem. A new start of a product construct loads the current files. Before the workbench starts, the script checks the folder in a child process: the script process never loads a script. The script prints each line that the child process writes as `wishem: check: <line>`. The script stops with exit code 1 and a message when the folder does not exist, when the scripts are not correct, when a script cannot be loaded, or when the check does not end in 5 seconds. A relative path starts from the folder where you run the command. The script prints `wishem: product scripts <absolute path>` after the product line. The option needs `--product`. With no option, a product construct has no script.
 
-To start the workbench with the sample product and its behaviors, from the root of the repository:
+To start the workbench with the sample product and its scripts, from the root of the repository:
 
 ```
-pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-code @thrashplay/wishem-sample-product
+pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-scripts nodejs/wishem/sample-product/scripts
 ```
 
 Then start a product construct and read its address. In a second terminal, from the root of the repository:
@@ -74,10 +74,10 @@ The last command prints the state of the product construct. The count of the sam
 
 The page address also carries the link of each product construct that runs. The WebSocket at `/constructs/<id>/link` of the page address reaches the link of the product construct `<id>`. The page server writes the request with the path `/link` to the port of the construct and pipes the two connections. For an ID with no running product construct, the page server answers with the status 404. The connection ends when the product construct stops. The path `/link` still reaches the workbench.
 
-The option `--product-views <folder>` names a folder of React views of the product. Each view is a pair of a file `<name>.view.json` and a file `<name>.tsx`. A file `*.test.tsx` is not a view. A relative path starts from the folder where you run the command. The script prints `wishem: product views <absolute path>` after the line of the product code, or after the line of the product. The option needs `--product`, and the folder must exist. Otherwise the script prints the reason and stops with exit code 1. The page server answers `GET /@wishem/product-views.json` with the pairs of the folder, as `{ "views": [{ "sidecar": "/@fs/...", "view": "/@fs/..." }] }`. With no option, the answer is `{ "views": [] }`. When a person adds or removes a sidecar or a view file, the page loads again. To start the workbench with the views of the sample product, from the root of the repository:
+The option `--product-views <folder>` names a folder of React views of the product. Each view is a pair of a file `<name>.view.json` and a file `<name>.tsx`. A file `*.test.tsx` is not a view. A relative path starts from the folder where you run the command. The script prints `wishem: product views <absolute path>` after the line of the product scripts, or after the line of the product. The option needs `--product`, and the folder must exist. Otherwise the script prints the reason and stops with exit code 1. The page server answers `GET /@wishem/product-views.json` with the pairs of the folder, as `{ "views": [{ "sidecar": "/@fs/...", "view": "/@fs/..." }] }`. With no option, the answer is `{ "views": [] }`. When a person adds or removes a sidecar or a view file, the page loads again. To start the workbench with the views of the sample product, from the root of the repository:
 
 ```
-pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-code @thrashplay/wishem-sample-product --product-views nodejs/wishem/sample-product/views/react
+pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model --product-scripts nodejs/wishem/sample-product/scripts --product-views nodejs/wishem/sample-product/views/react
 ```
 
 While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. A change to `state.json` does not run the generator. A sidecar with no prop map gets its map from the current labels. The script prints one line for each file that it wrote, changed, or removed. The line of a new or changed prop map names the new props. A new label changes only the comment of a generated file, so its line names no prop. It prints each error of the generator and continues to serve the page. With `--no-view-types`, the script writes no generated file.
@@ -219,7 +219,7 @@ With the part `product` in the joined state of the link, the page shows the prod
 - A hand edit of the `state.json` of the product folder shows in the panel with no reload. A rewind of the hub restores the value in the panel and in the file.
 - When a hand edit removes the selected entity, the panel clears the selection. If the focus was in the inspector, the focus moves to the list.
 
-The browser tests of the panel are in the Playwright project `product` (`tests/product.spec.ts`). `scripts/e2e-server.ts --product` starts a second workbench on port 4184. It mounts a copy of the sample product from `.e2e-product/` and uses the model folder copy `.e2e-product-model/`. Both folders are git-ignored. It loads no product code.
+The browser tests of the panel are in the Playwright project `product` (`tests/product.spec.ts`). `scripts/e2e-server.ts --product` starts a second workbench on port 4184. It mounts a copy of the sample product from `.e2e-product/` and uses the model folder copy `.e2e-product-model/`. Both folders are git-ignored. It loads no product scripts.
 
 ## Start the style guide
 
@@ -264,7 +264,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench at `127.0.0.1:4180`.
 - `product` runs `tests/product.spec.ts`. The browser opens the page of the workbench with the sample product at `127.0.0.1:4184`.
 - `list` runs `tests/product-list.spec.ts`. The browser opens the page of the workbench with the fixture product `tests/fixtures/list-product/` (a deck of cards) at `127.0.0.1:4188` (`scripts/e2e-server.ts --list`, with the folders `.e2e-list-model/` and `.e2e-list-product/`). Each test restores the `state.json` of the fixture first.
-- `run` runs `tests/run.guide.spec.ts`. The browser opens the page of the workbench with the sample product, its code, and its views at `127.0.0.1:4186` (`scripts/e2e-server.ts --run`, with the folders `.e2e-run-model/`, `.e2e-run-product/`, and `.e2e-run-views/`; the last holds the view files of the sample product with no test file, and ESLint ignores each `.e2e-*` folder). The tests run, pause, step, and step back `play`.
+- `run` runs `tests/run.guide.spec.ts`. The browser opens the page of the workbench with the sample product, its scripts, and its views at `127.0.0.1:4186` (`scripts/e2e-server.ts --run`, with the folders `.e2e-run-model/`, `.e2e-run-product/`, `.e2e-run-scripts/`, and `.e2e-run-views/`; `.e2e-run-scripts/` holds the scripts of the sample product, `.e2e-run-views/` holds the view files of the sample product with no test file, and ESLint ignores each `.e2e-*` folder). The tests run, pause, step, and step back `play`.
 - `order` runs `tests/order-enabled.guide.spec.ts` on the same server `--run` (`127.0.0.1:4186`). The tests write a `state.json` with a second `Color` component, and check the order of the pictures of the stage (`data-wishem-component`), a disabled component, a disabled entity, a hand edit of the flag of the entity, a stop and a start of `play`, and a rewind of the workbench before the change of a flag. Each test restores the original `state.json` and stops `play`.
 
 The `webServer` option of the config runs `scripts/e2e-server.ts` (and `scripts/e2e-server.ts --product`) on the computer of the test runner. The script copies the model folder of the base workbench to `.e2e-model/` (git-ignored). It overwrites files and deletes nothing. Then it calls `startWorkbench`, the function of the `start` script, with that folder, hub port 0, page port 4180, and the generator off. The tests then change no file in `src/views/`.
