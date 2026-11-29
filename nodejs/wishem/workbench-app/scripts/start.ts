@@ -7,6 +7,7 @@ import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { startToolServer, type ToolServer } from '@thrashplay/wishem-agent'
 import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
@@ -36,6 +37,8 @@ export interface WorkbenchOptions {
   port?: number
   /** Default 4747. Use 0 to let the system select a port. */
   hubPort?: number
+  /** The port of the tool server. Default 0: the system selects a port. Only a test sets it. */
+  toolPort?: number
   /** The folder whose generated files follow the model. Default: `src/views` of the package. */
   views?: string
   /** Default `true`. */
@@ -53,6 +56,8 @@ export interface Workbench {
   pageUrl: string
   /** For example `ws://127.0.0.1:4747/link`. */
   linkUrl: string
+  /** The tool server of the agent. */
+  tools: ToolServer
   close(): Promise<void>
 }
 
@@ -202,6 +207,8 @@ const passProductLinks = (server: ViteDevServer, manager: ConstructManager | und
   }
 }
 
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
 const isPortInUse = (error: unknown) =>
   error instanceof Error &&
   ((error as { code?: string }).code === 'EADDRINUSE' || error.message.includes('already in use'))
@@ -325,6 +332,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     productViews,
     port = DEFAULT_PAGE_PORT,
     hubPort = DEFAULT_HUB_PORT,
+    toolPort = 0,
     views = resolve(packageRoot, 'src', 'views'),
     viewTypes = true,
     cacheDir,
@@ -409,6 +417,30 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  let tools: ToolServer
+  try {
+    tools = await startToolServer({
+      hub: construct.hub,
+      port: toolPort,
+      folders: {
+        workbench: { views },
+        ...(product === undefined ?
+          {}
+        : {
+            product: {
+              ...(productViews === undefined ? {} : { views: productViews }),
+              ...(productScripts === undefined ? {} : { scripts: productScripts }),
+            },
+          }),
+      },
+    })
+  } catch (error) {
+    await manager?.close().catch(() => undefined)
+    await construct.close()
+    log(`wishem: the tool server cannot start on 127.0.0.1:${String(toolPort)}: ${errorMessage(error)}`)
+    throw new StartError('the tool server cannot start')
+  }
+
   const allowedFolders =
     productViews === undefined && serveFolders.length === 0 ?
       undefined
@@ -441,6 +473,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   } catch (error) {
     // Each part closes. The start error below is the one to report.
     await server?.close().catch(() => undefined)
+    await tools.close().catch(() => undefined)
     await manager?.close().catch(() => undefined)
     await construct.close()
     if (isPortInUse(error)) {
@@ -452,6 +485,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
 
   const pageUrl = `http://${PAGE_ADDRESS}:${String((server.httpServer?.address() as AddressInfo).port)}/`
   log(`wishem: link at ${construct.linkUrl}`)
+  log(`wishem: tool server at ${tools.url}`)
   log(`wishem: workbench at ${pageUrl}`)
 
   const keeper = viewTypes ? keepViewTypesCurrent({ hub: construct.hub, server, views, log }) : undefined
@@ -459,12 +493,17 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   return {
     pageUrl,
     linkUrl: construct.linkUrl,
+    tools,
     close: async () => {
       try {
         try {
           await keeper?.stop()
         } finally {
-          await manager?.close()
+          try {
+            await tools.close()
+          } finally {
+            await manager?.close()
+          }
         }
       } finally {
         try {

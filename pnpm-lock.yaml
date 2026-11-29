@@ -4616,6 +4616,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.4(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.44.1)(tsx@4.23.13)(yaml@2.9.1))
+      '@thrashplay/wishem-agent':
+        specifier: workspace:*
+        version: link:../agent
       '@thrashplay/wishem-clock':
         specifier: workspace:*
         version: link:../clock
@@ -4668,6 +4671,9 @@ importers:
       '@eslint/js':
         specifier: 'catalog:'
         version: 10.0.1(eslint@10.9.1(jiti@2.7.0)(supports-color@8.1.1))
+      '@modelcontextprotocol/client':
+        specifier: 'catalog:'
+        version: 2.4.0
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.1
