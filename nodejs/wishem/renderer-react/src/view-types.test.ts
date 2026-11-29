@@ -126,12 +126,18 @@ describe('renderViewTypes', () => {
       expect(text).not.toContain("from 'react'")
     })
 
-    it('gives the same members as the field types give in a mix', () => {
+    it('gives a string for each bytes and asset member next to a ReactNode for a reference member', () => {
       const mixed = pictureOf()
       mixed.fields.push({ id: 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091021324', label: 'Next', type: 'reference' })
-      expect(renderViewTypes('Picture.view.json', APP_BAR, COMMAND, mixed)).toContain(
-        "import type { ReactNode } from 'react'\n",
-      )
+      const text = renderViewTypes('Picture.view.json', APP_BAR, COMMAND, mixed)
+      const [values, props] = text.split('export interface Props')
+      expect(text).toContain("import type { ReactNode } from 'react'\n")
+      expect(values).toContain('readonly bytes: string\n')
+      expect(values).toContain('readonly image: string\n')
+      expect(values).toContain('readonly next: string\n')
+      expect(props).toContain('readonly bytes: string | undefined\n')
+      expect(props).toContain('readonly image: string | undefined\n')
+      expect(props).toContain('readonly next: ReactNode\n')
     })
   })
 

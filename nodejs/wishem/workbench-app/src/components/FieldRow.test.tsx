@@ -447,6 +447,16 @@ describe('FieldRow', () => {
       expect(onChange).toHaveBeenCalledWith(` ${value} `)
     })
 
+    it('commits the text of a bytes field with mixed case unchanged', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: bytes, value: undefined, onChange })
+      type('Sha256-ABC')
+      press('Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenCalledWith('Sha256-ABC')
+    })
+
     it.each([
       ['asset', image, ASSET, 'No asset has that ID.'],
       ['bytes', bytes, HASH, 'The hash is not correct.'],

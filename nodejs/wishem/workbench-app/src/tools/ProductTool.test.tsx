@@ -5,7 +5,7 @@ import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   PRODUCT_ADD_REFERENCE,
   PRODUCT_CLEAR_FIELD,
@@ -392,10 +392,13 @@ describe('ProductTool', () => {
 
     it('shows the problem of the store for an asset that does not exist', async () => {
       const { hub, output, input } = setupMedia()
+      const submit = vi.spyOn(input, 'submit')
       draw(output, input)
       select(0)
       type(textbox('image'), MISSING)
       await enter(textbox('image'))
+      expect(submit).toHaveBeenCalledTimes(1)
+      expect(submit).toHaveBeenCalledWith(expect.objectContaining({ type: PRODUCT_SET_FIELD }))
       expect(hub.record()).toHaveLength(0)
       expect(alertText()).toMatch(/^The value is not saved\. /)
       expect(alertText()).toContain(MISSING)
