@@ -1,12 +1,18 @@
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { createStore, ModelError, validateModel } from '@thrashplay/wishem-core'
+import { createByteIndex, createStore, ModelError, validateModel } from '@thrashplay/wishem-core'
 import type { Model, Problem } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
+import { createByteStore } from './byte-store.js'
+import type { StoredBytes } from './byte-store.js'
+import { contentHash } from './describe-bytes.js'
 import { formatProblem } from './format.js'
 import { LINK_PATH } from './link-server.js'
+import { readModelBytes } from './model-bytes.js'
+import type { ModelBytes } from './model-bytes.js'
 import { attachModelFolderStorage } from './model-folder-storage.js'
-import type { ModelFolderStorage } from './model-folder-storage.js'
+import type { AssetScan, AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
 import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
 import { serveHub } from './serve-hub.js'
 import type { HubServer } from './serve-hub.js'
@@ -16,6 +22,8 @@ export { LINK_PATH }
 export const PRODUCT_ID = 'product'
 export const PRODUCT_FILES_ID = 'product-files'
 export const PRODUCT_FILES_WRITER_ID = 'product-files-writer'
+export const BYTES_ID = 'bytes'
+export const PRODUCT_BYTES_ID = 'product-bytes'
 
 export interface ConstructOptions {
   folder: string
@@ -29,6 +37,17 @@ export interface ConstructOptions {
   log?: (line: string) => void
   /** Called when the watch of the model folder fails. */
   onWatchError?: (error: Error) => void
+  /** For tests: called when each scan of the asset files ends. `store` is `store` or `product`. */
+  onAssetScan?: (store: string, scan: AssetScan) => void
+  /** For tests: called when each run of the write job of the asset files ends. `store` is `store` or `product`. */
+  onAssetWrite?: (store: string, write: AssetWrite) => void
+  /** Replaces the store `store`. The last subsystem of the list has the ID `store`. */
+  wrapStore?: (store: ModelSubsystem<Model>) => readonly ModelSubsystem[]
+  /**
+   * Runs in the task of `hub.start()`. When it is given, the link serves and the watch of each storage subsystem
+   * start only after it ends. A rejection stops the start.
+   */
+  onStart?: (hub: Hub) => void | Promise<void>
 }
 
 export interface Construct {
@@ -38,11 +57,32 @@ export interface Construct {
   linkUrl: string
   /** The hub of the construct. Its store `store` holds the model. With `product`, its store `product` holds the product model. */
   hub: Hub
+  /** The bytes API of each store: `store`, and `product` when a product is mounted. */
+  readonly bytes: Readonly<Record<string, StoredBytes>>
   /** Stops the hub, waits for a running read or write, and closes the servers and the watch. Gives the same promise on each call. */
   close(): Promise<void>
 }
 
 export const DEFAULT_PORT = 4747
+
+const STORE_ID = 'store'
+
+/** The path of an asset file for a line: absolute for a product, else relative to the model folder. */
+const displayPath = (folder: string, file: string, absolute: boolean) => (absolute ? path.resolve(folder, file) : file)
+
+/** Writes to the hidden store the bytes of each asset file that is the file of a value, and that it does not have. */
+const keepFiles = async (folder: string, bytes: ModelBytes) => {
+  const hidden = createByteStore({ folder })
+  for (const [file, hash] of bytes.files) {
+    if (bytes.edits.some((edit) => edit.path === file)) {
+      continue
+    }
+    const data = new Uint8Array(await readFile(path.join(folder, file)))
+    if (contentHash(data) === hash) {
+      await hidden.write(data)
+    }
+  }
+}
 
 /**
  * Rejects with a `ModelError` when a model is not correct at the start. A problem of the product names the
@@ -74,8 +114,25 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
         warnings: [],
       }
     }
-    return { model: checked.model, problems: [], warnings: named(withSource(checked.warnings, read)) }
+    const bytes = await readModelBytes(target, checked.model)
+    return {
+      model: checked.model,
+      bytes,
+      problems: named(bytes.problems),
+      warnings: named([...withSource(checked.warnings, read), ...bytes.warnings]),
+    }
   }
+
+  /** The line for each asset file that changed or is missing at the start. */
+  const fileLines = (target: string, bytes: ModelBytes, absolute: boolean) => [
+    ...bytes.edits.map(
+      (edit) => `${displayPath(target, edit.path, absolute)} changed while no construct ran, so its new bytes are sent`,
+    ),
+    ...bytes.restores.map(
+      (entry) =>
+        `${displayPath(target, entry.path, absolute)} does not exist, so it is written again from the hidden store`,
+    ),
+  ]
 
   const productInitial = options.product === undefined ? undefined : await readValid(options.product, true)
   const initial = await readValid(
@@ -95,11 +152,30 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   productInitial?.warnings.forEach((warning) => {
     log(nameProduct(formatProblem(warning)))
   })
+  fileLines(folder, initial.bytes, false).forEach((line) => {
+    log(`wishem: ${line}`)
+  })
+  if (options.product !== undefined && productInitial?.bytes !== undefined) {
+    fileLines(options.product, productInitial.bytes, true).forEach((line) => {
+      log(`wishem: ${line}`)
+    })
+  }
+  await keepFiles(folder, initial.bytes)
+  if (options.product !== undefined && productInitial?.bytes !== undefined) {
+    await keepFiles(options.product, productInitial.bytes)
+  }
 
+  const store = createStore({ model: first, byteIndex: BYTES_ID })
   const hub = createHub({
     subsystems: [
-      createStore({ model: first }),
-      ...(productFirst === undefined ? [] : [createStore({ id: PRODUCT_ID, model: productFirst })]),
+      createByteIndex({ id: BYTES_ID, entries: initial.bytes.entries }),
+      ...(options.wrapStore?.(store) ?? [store]),
+      ...(productFirst === undefined || productInitial?.bytes === undefined ?
+        []
+      : [
+          createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }),
+          createStore({ id: PRODUCT_ID, model: productFirst, byteIndex: PRODUCT_BYTES_ID }),
+        ]),
       ...(options.subsystems ?? []),
     ],
     onError: (error) => {
@@ -114,10 +190,14 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
       log,
       onWatchError: options.onWatchError,
       targets: options.product === undefined ? undefined : () => [hub.read()[PRODUCT_ID] as Model],
+      byteIndex: BYTES_ID,
+      firstBytes: initial.bytes,
+      onAssetScan: (scan) => options.onAssetScan?.(STORE_ID, scan),
+      onAssetWrite: (write) => options.onAssetWrite?.(STORE_ID, write),
     }),
   ]
   const closeStorages = () => Promise.all(storages.map((storage) => storage.close()))
-  if (options.product !== undefined && productFirst !== undefined) {
+  if (options.product !== undefined && productFirst !== undefined && productInitial?.bytes !== undefined) {
     try {
       storages.push(
         attachModelFolderStorage({
@@ -131,6 +211,10 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
           storeId: PRODUCT_ID,
           subsystemIds: { input: PRODUCT_FILES_ID, output: PRODUCT_FILES_WRITER_ID },
           absoluteSources: true,
+          byteIndex: PRODUCT_BYTES_ID,
+          firstBytes: productInitial.bytes,
+          onAssetScan: (scan) => options.onAssetScan?.(PRODUCT_ID, scan),
+          onAssetWrite: (write) => options.onAssetWrite?.(PRODUCT_ID, write),
         }),
       )
     } catch (error) {
@@ -139,21 +223,39 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }
   }
 
-  let server: HubServer
-  try {
-    server = await serveHub(hub, { port })
-  } catch (error) {
-    await closeStorages()
-    throw error
+  const stopHub = () => {
+    if (hub.status === 'running') {
+      hub.stop()
+    }
   }
 
-  hub.start()
+  let server: HubServer
+  if (options.onStart === undefined) {
+    try {
+      server = await serveHub(hub, { port })
+    } catch (error) {
+      await closeStorages()
+      throw error
+    }
+    hub.start()
+  } else {
+    hub.start()
+    try {
+      await options.onStart(hub)
+      server = await serveHub(hub, { port })
+    } catch (error) {
+      stopHub()
+      await closeStorages()
+      throw error
+    }
+  }
+
   try {
     storages.forEach((storage) => {
       storage.watch()
     })
   } catch (error) {
-    hub.stop()
+    stopHub()
     await closeStorages()
     await server.close()
     throw error
@@ -165,6 +267,11 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     url: server.url,
     linkUrl: server.linkUrl,
     hub,
+    bytes: Object.fromEntries(
+      storages.flatMap((storage, index) =>
+        storage.bytes === undefined ? [] : [[index === 0 ? STORE_ID : PRODUCT_ID, storage.bytes] as const],
+      ),
+    ),
     close: () => {
       closing ??= (async () => {
         const storagesClosed = closeStorages()

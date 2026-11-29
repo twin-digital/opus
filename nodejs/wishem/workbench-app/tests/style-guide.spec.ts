@@ -273,6 +273,112 @@ test.describe('components section', () => {
       )
     })
 
+    test(`${id}: the specimens of the workbench script show the button, the line, and the callout`, async ({
+      page,
+    }) => {
+      const reset = specimen(page, id, 'App bar, reset title')
+      await expect(reset.getByRole('button', { name: 'Reset title' })).toBeVisible()
+      await expect(
+        specimen(page, id, 'App bar, reset title saving').getByRole('button', { name: 'Reset title' }),
+      ).toHaveAttribute('aria-busy', 'true')
+      await expect(specimen(page, id, 'App bar, reset title not reset').getByRole('alert')).toHaveText(
+        'The title is not reset. A fault of the script AppBar holds the construct.',
+      )
+      const fault = specimen(page, id, 'Workbench script fault')
+      await expect(fault.getByRole('alert')).toContainText(
+        'The script AppBar failed at the event changed: boom. Correct the script, then press Resume.',
+      )
+      await expect(fault.getByText('AppBar C_5D1F8A3E')).toBeVisible()
+      await expect(fault.getByRole('button', { name: 'Resume' })).toBeVisible()
+      await expect(
+        specimen(page, id, 'Workbench script fault, resuming').getByRole('button', { name: 'Resume' }),
+      ).toHaveAttribute('aria-busy', 'true')
+      const stopped = specimen(page, id, 'Workbench script fault, script process stopped')
+      await expect(stopped.getByRole('alert')).toContainText('The workbench scripts stopped:')
+      await expect(stopped.getByRole('button')).toHaveCount(0)
+    })
+
+    test(`${id}: the Reset title button on the night bar is readable at rest, on hover, and on press`, async ({
+      page,
+    }) => {
+      const colorsOf = (locator: Locator) =>
+        locator.evaluate((element) => {
+          const toRgb = (value: string) => {
+            const context = document.createElement('canvas').getContext('2d')
+            if (!context) {
+              throw new Error('no canvas')
+            }
+            context.fillStyle = '#000'
+            context.fillRect(0, 0, 1, 1)
+            context.fillStyle = value
+            context.fillRect(0, 0, 1, 1)
+            return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))
+          }
+          const { color, backgroundColor } = getComputedStyle(element)
+          return { color: toRgb(color), background: toRgb(backgroundColor) }
+        })
+      const luminance = (rgb: number[]) => {
+        const [r = 0, g = 0, b = 0] = rgb.map((v) => {
+          const c = v / 255
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const ratio = (a: number[], b: number[]) => {
+        const hi = Math.max(luminance(a), luminance(b))
+        const lo = Math.min(luminance(a), luminance(b))
+        return (hi + 0.05) / (lo + 0.05)
+      }
+      const button = (label: string) => specimen(page, id, label).getByRole('button', { name: 'Reset title' })
+      const rest = await colorsOf(button('App bar, reset title'))
+      const hover = await colorsOf(button('App bar, reset title, hover'))
+      const pressed = await colorsOf(button('App bar, reset title, pressed'))
+      expect(hover.background).not.toEqual(rest.background)
+      expect(pressed.background).not.toEqual(hover.background)
+      for (const [state, look] of [
+        ['rest', rest],
+        ['hover', hover],
+        ['pressed', pressed],
+      ] as const) {
+        expect(ratio(look.color, look.background), state).toBeGreaterThanOrEqual(4.5)
+      }
+      const real = button('App bar, reset title')
+      await real.hover()
+      expect(await colorsOf(real)).toEqual(hover)
+    })
+
+    test(`${id}: at 390 pixels the app bar and the callout of the workbench script need no horizontal scroll`, async ({
+      page,
+    }) => {
+      const labels: Record<string, string> = {
+        'app-bar-reset-narrow': 'App bar, reset title, narrow',
+        'app-bar-reset-saving-narrow': 'App bar, reset title saving, narrow',
+        'app-bar-reset-not-reset-narrow': 'App bar, reset title not reset, narrow',
+        'workbench-fault-narrow': 'Workbench script fault, narrow',
+        'workbench-fault-resuming-narrow': 'Workbench script fault, resuming, narrow',
+        'workbench-fault-stopped-narrow': 'Workbench script fault, script process stopped, narrow',
+      }
+      for (const [testId, label] of Object.entries(labels)) {
+        const sizes = await specimen(page, id, label)
+          .getByTestId(testId)
+          .evaluate((e) => {
+            const limit = e.getBoundingClientRect().right + 0.5
+            return {
+              scrolls: e.scrollWidth > e.clientWidth,
+              wider: Array.from(e.querySelectorAll('*'))
+                .filter((child) => !child.closest('.truncate') && child.getBoundingClientRect().right > limit)
+                .map((child) => `${child.tagName} ${child.className}`),
+            }
+          })
+        expect({ label, ...sizes }).toEqual({ label, scrolls: false, wider: [] })
+      }
+      const button = specimen(page, id, 'App bar, reset title, narrow').getByRole('button', { name: 'Reset title' })
+      expect((await button.boundingBox())?.height ?? 0).toBeLessThan(40)
+      const wrapped = specimen(page, id, 'Workbench script fault, narrow')
+      const text = (await wrapped.locator('p').first().boundingBox())?.y ?? 0
+      expect((await wrapped.getByRole('button', { name: 'Resume' }).boundingBox())?.y ?? 0).toBeGreaterThan(text)
+    })
+
     test(`${id}: at 390 pixels the callout and the line of the fault wrap and the page needs no horizontal scroll`, async ({
       page,
     }) => {

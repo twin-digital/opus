@@ -55,6 +55,93 @@ const updateOf = (construct: ProductConstruct) => construct.hub.read().update as
 const timeOf = (construct: ProductConstruct) => construct.hub.read()[TIME_ID] as TimePart
 const typesOf = (construct: ProductConstruct) => construct.hub.record().map((input) => input.type)
 
+describe('a product construct with scripts and a byte index', () => {
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const RING = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+  const IMAGE = 'ct_11111111-1111-4111-8111-111111111111'
+  const READER = 'ct_22222222-2222-4222-8222-222222222222'
+  const PICTURE = 'fld_11111111-1111-4111-8111-111111111111'
+  const WIDTH = 'fld_22222222-2222-4222-8222-222222222222'
+  const E1 = 'e_11111111-1111-4111-8111-111111111111'
+  const C_IMAGE = 'c_11111111-1111-4111-8111-111111111111'
+  const C_READER = 'c_22222222-2222-4222-8222-222222222222'
+
+  const imageModel: Model = {
+    assets: [],
+    definitions: [
+      { id: IMAGE, label: 'Image', fields: [{ id: PICTURE, label: 'picture', type: 'bytes', accept: ['image/*'] }] },
+      { id: READER, label: 'Reader', fields: [{ id: WIDTH, label: 'width', type: 'number' }] },
+    ],
+    entities: [
+      {
+        id: E1,
+        enabled: true,
+        components: [
+          { id: C_IMAGE, type: IMAGE, enabled: true, fields: { [PICTURE]: H1 } },
+          { id: C_READER, type: READER, enabled: true, fields: {} },
+        ],
+      },
+    ],
+  }
+
+  const reader: LoadedScript = {
+    name: 'Reader',
+    componentType: READER,
+    props: { width: WIDTH },
+    handlers: {
+      start: (_props, context) => {
+        const image = context.components(context.self.entity, IMAGE)[0]?.props?.picture
+        return { width: typeof image === 'string' ? context.bytes(image)?.width : undefined }
+      },
+    },
+  }
+
+  const imageScript: LoadedScript = { name: 'Image', componentType: IMAGE, props: { picture: PICTURE }, handlers: {} }
+
+  const widthOf = (construct: ProductConstruct) =>
+    (construct.hub.read().store as Model).entities[0]?.components.find((component) => component.id === C_READER)
+      ?.fields[WIDTH]
+
+  const started: ProductConstruct[] = []
+
+  afterEach(async () => {
+    for (const construct of started.splice(0)) {
+      await construct.close()
+    }
+  })
+
+  const begin = async (bytes: Record<string, typeof RING> | undefined) => {
+    const clock = makeClock()
+    const construct = await startProductConstruct({
+      id: 'play',
+      model: imageModel,
+      running: false,
+      scripts: [reader, imageScript],
+      timer: clock.timer,
+      now: clock.now,
+      ...(bytes === undefined ? {} : { bytes }),
+    })
+    started.push(construct)
+    return construct
+  }
+
+  it('gives the size of an image to a handler of start with context.bytes', async () => {
+    const construct = await begin({ [H1]: RING })
+    await vi.waitFor(() => {
+      expect(updateOf(construct).begun).toBe(true)
+    })
+    expect(widthOf(construct)).toBe(2)
+  })
+
+  it('gives no value to context.bytes with no bytes option', async () => {
+    const construct = await begin(undefined)
+    await vi.waitFor(() => {
+      expect(updateOf(construct).begun).toBe(true)
+    })
+    expect(widthOf(construct)).toBeUndefined()
+  })
+})
+
 describe('a product construct with scripts', () => {
   const constructs: ProductConstruct[] = []
 

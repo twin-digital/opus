@@ -1,0 +1,52 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { architectureFolder } from './index.js'
+
+const wishemFolder = join(architectureFolder, '..', '..')
+const LAUNCHER = '@thrashplay/wishem'
+const DOCS_CHECK = '@thrashplay/wishem-docs-check'
+
+interface Manifest {
+  name: string
+  dependencies?: Record<string, string>
+}
+
+const readManifest = (folder: string) =>
+  JSON.parse(readFileSync(join(wishemFolder, folder, 'package.json'), 'utf8')) as Manifest
+
+const manifests = readdirSync(wishemFolder, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .flatMap((entry) => {
+    try {
+      return [readManifest(entry.name)]
+    } catch {
+      return []
+    }
+  })
+
+const launcher = manifests.find((manifest) => manifest.name === LAUNCHER)
+const dependencies = launcher?.dependencies ?? {}
+
+describe('the dependencies of @thrashplay/wishem', () => {
+  it('@thrashplay/wishem depends on each Wishem package except docs-check', () => {
+    expect(launcher, `${LAUNCHER} has no package.json`).toBeDefined()
+    const missing = manifests
+      .map((manifest) => manifest.name)
+      .filter((name) => name !== LAUNCHER && name !== DOCS_CHECK && !(name in dependencies))
+      .sort()
+    expect(missing, `${LAUNCHER} does not depend on: ${missing.join(', ')}`).toEqual([])
+  })
+
+  it('each entry has the range workspace:*', () => {
+    const wrong = Object.entries(dependencies)
+      .filter(([name]) => name.startsWith('@thrashplay/wishem'))
+      .filter(([, range]) => range !== 'workspace:*')
+      .map(([name, range]) => `${name} (${range})`)
+    expect(wrong, `the range is not workspace:*: ${wrong.join(', ')}`).toEqual([])
+  })
+
+  it('the dependencies do not name docs-check', () => {
+    expect(Object.keys(dependencies)).not.toContain(DOCS_CHECK)
+  })
+})

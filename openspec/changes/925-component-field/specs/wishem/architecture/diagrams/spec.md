@@ -68,7 +68,12 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 #### Scenario: A field value refers to an asset
 
 - **WHEN** a field of the type `asset` holds the ID of an asset
-- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or one" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash and refers to no record of the model folder
+- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or one" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash, that a `bytes` value of an asset has an asset file, and that the bytes of each hash are in the hidden byte store
+
+#### Scenario: An asset file holds the current bytes of a value
+
+- **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and values with the same hash share one file
+- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "one or more" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties a file to each value, and that the start compares the hash of its bytes with the value in `state.json`
 
 #### Scenario: A field value names a component
 

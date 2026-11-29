@@ -7,7 +7,7 @@ The product build of Wishem. The builder reads `src/` of its own package, so it 
 A product build has two processes.
 
 - `run.mjs` is the product process (`src/run/main.ts`). It checks the version of Node.js and the options, starts the construct process, and starts the Godot application with `--godot`. It loads no script and no module of the hub.
-- `construct.mjs` is the construct process (`src/run/construct.ts`). It reads `product.json` and `model/` of the build folder. It starts the product construct (a hub with the parts `time`, `update`, and `store`, the scripts of the build, a clock, and the link at `/link`). It serves the files of `page/` on the same port, and listens only on `127.0.0.1`. It writes its lines to the terminal of `run.mjs`. When it serves the link, it sends the IPC message `{ type: 'listening', linkUrl }`.
+- `construct.mjs` is the construct process (`src/run/construct.ts`). It reads `product.json`, `model/`, and `bytes.json` (when it exists) of the build folder. It starts the product construct (a hub with the parts `time`, `update`, and `store`, and the part `bytes` when the build holds `bytes.json`, the scripts of the build, a clock, and the link at `/link`). It serves the files of `page/` on the same port, and listens only on `127.0.0.1`. It writes its lines to the terminal of `run.mjs`. When it serves the link, it sends the IPC message `{ type: 'listening', linkUrl }`.
 
 ```
 $ node run.mjs
@@ -60,7 +60,7 @@ The tests set two variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOA
 
 ## The product page
 
-The product page is a React application. The product process serves its files from `page/` of the build. The page opens one link at `/link` of its own address, with one output subsystem and one input subsystem. It draws the part `store` with the React renderer and the React views of the product. It gives the views the input port.
+The product page is a React application. The product process serves its files from `page/` of the build. The page opens one link at `/link` of its own address, with one output subsystem and one input subsystem. It draws the part `store` with the React renderer and the React views of the product. It gives the views the input port. A view can call `wishem.send(name)`. The page then submits `update/send` for the component of the view, and the handler of the custom name in the script runs. While the part `update` holds a fault, the hub refuses the input.
 
 | State      | Status text                      |
 | ---------- | -------------------------------- |
@@ -74,21 +74,23 @@ After a loss of the link, the page keeps the last picture and opens the link aga
 
 ## The builder
 
-`buildProduct(options)` (`src/build/build-product.ts`) writes the product build and its archive. It checks the output paths, the model, the product scripts (`checkProductScripts`), and the views before it writes a file. It then makes three bundles with Vite (the page, `run.mjs`, and `construct.mjs`) and writes the other files. It rejects with a `BuildError`. Its `reason` is one of `exists`, `model`, `product-scripts`, `views`, `workbench-module`, `notice`, and `godot`. Its `lines` hold the lines for the terminal.
+`buildProduct(options)` (`src/build/build-product.ts`) writes the product build and its archive. It checks the output paths, the model, the bytes of the model (`readModelBytes`), the product scripts (`checkProductScripts`), and the views before it writes a file. It then makes three bundles with Vite (the page, `run.mjs`, and `construct.mjs`) and writes the other files. It rejects with a `BuildError`. Its `reason` is one of `exists`, `model`, `product-scripts`, `views`, `workbench-module`, `notice`, and `godot`. Its `lines` hold the lines for the terminal.
 
-| File                      | Content                                                                     |
-| ------------------------- | --------------------------------------------------------------------------- |
-| `run.mjs`                 | The product process in one file. It holds no script and no hub.             |
-| `construct.mjs`           | The construct process in one file, with each dependency and the scripts.    |
-| `model/`                  | A copy of the model folder.                                                 |
-| `product.json`            | `name`, `stepMs`, `page`, and `godot`.                                      |
-| `README.txt`              | How to run the build (`src/build/readme.txt`).                              |
-| `NOTICE.txt`              | The notice of the build, with the line `All rights reserved.`.              |
-| `THIRD-PARTY-NOTICES.txt` | The name, the version, and the licence text of each third-party package.    |
-| `page/`                   | The product page, with `--product-views`.                                   |
-| `godot/product.pck`       | The Godot pack, with `--godot-views`. `exportGodotPack` makes it in Docker. |
+| File                      | Content                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------ |
+| `run.mjs`                 | The product process in one file. It holds no script and no hub.                |
+| `construct.mjs`           | The construct process in one file, with each dependency and the scripts.       |
+| `model/`                  | A copy of the model folder, with no `.wishem/` folder.                         |
+| `bytes.json`              | The entry of each hash of the model (only when the model has a `bytes` value). |
+| `product.json`            | `name`, `stepMs`, `page`, and `godot`.                                         |
+| `README.txt`              | How to run the build (`src/build/readme.txt`).                                 |
+| `NOTICE.txt`              | The notice of the build, with the line `All rights reserved.`.                 |
+| `THIRD-PARTY-NOTICES.txt` | The name, the version, and the licence text of each third-party package.       |
+| `page/`                   | The product page, with `--product-views`.                                      |
+| `godot/product.pck`       | The Godot pack, with `--godot-views`. `exportGodotPack` makes it in Docker.    |
 
 - The page bundle uses `pageConfig`. The bundles of `run.mjs` and `construct.mjs` use `runConfig` (`src/build/run-config.ts`) with `entry: 'run'` or `entry: 'construct'`. Each one is an SSR build with `ssr.noExternal: true`, of `src/run/main.ts` or `src/run/construct.ts`. In `construct.mjs`, the module `virtual:wishem-product-scripts` replaces `src/run/product-scripts.ts` with the code file and the sidecar of each script of `--product-scripts`, or with an empty list. `construct.ts` checks them with `checkScripts`. `run.mjs` holds no script.
+- The bytes of the model: an asset file that holds bytes that `state.json` does not name, a missing asset file, and a hash with no bytes stop the build with a problem that names the file or the hash. The bundles of `run.mjs` and `construct.mjs` hold no module of `image-size`: the construct process reads `bytes.json` and does not describe bytes.
 - `findWorkbenchModule` (`src/build/module-check.ts`) checks the modules of the three bundles. A module of `workbench`, `workbench-app`, `command`, `vite`, or of `construct-manager` other than `product-construct.ts` and `ids.ts` refuses the build before the archive.
 - `writeNotices` (`src/build/notices.ts`) reads the licence file of each third-party package. A package with no licence file stops the build. A package with a name that starts with `@thrashplay/wishem-` is not a third party and gets no entry. The option `notice` of `NoticeOptions` gives the text of `NOTICE.txt`. The default is the notice of a product build.
 - `writeArchive` (`src/build/archive.ts`) writes the `.tar.gz` archive with the folder under its own name. `tar` extracts it on Linux, macOS, and Windows 10 or later.
@@ -118,32 +120,14 @@ The construct process cannot run from source under the permission model. Each te
 | `main.stop.test.ts`             | 1      | The stop on a signal, the hold points, the kill of a construct process that does not stop              |
 | `main.end.test.ts`              | 3      | `SIGKILL` of `run.mjs`, the start limit, the port in use, the end of the construct process, Godot      |
 | `main.godot.test.ts`            | 1      | The arguments of Godot, a Godot that does not start, the stop of Godot, a Godot that ignores `SIGTERM` |
+| `construct-send.test.ts`        | 2      | `update/send` of a custom name through the link, and its refusal while a fault is held                 |
 | `construct-permissions.test.ts` | 4      | A read, a write, a child process, and an environment variable of a script; the flags                   |
 
 ## Release steps
 
-A release of a product build is a GitHub prerelease. The lead agent makes it by hand with `gh release create` after the merge. No file in `.github/workflows/` makes it. The steps:
+The sample product build is a file (`sample-product.tar.gz`) of the release `@thrashplay/wishem@<version>`. The script `release-assets` of `@thrashplay/wishem` writes it, and the CI job `release-assets` uploads it. The release steps are in [`workbench-archive/README.md`](../workbench-archive/README.md#release-steps).
 
-1. Check out `main`, and run `pnpm install` and `pnpm build`.
-2. Build the sample product with the page and the Godot pack. Docker must run.
-
-   ```
-   pnpm --filter @thrashplay/wishem-workbench exec wishem build \
-     --product "$PWD/nodejs/wishem/sample-product/model" \
-     --product-scripts "$PWD/nodejs/wishem/sample-product/scripts" \
-     --product-views "$PWD/nodejs/wishem/sample-product/views/react" \
-     --godot-views "$PWD/nodejs/wishem/renderer-godot/godot/views" \
-     --name sample-product --step-ms 500 --out /tmp/w/sample-product
-   ```
-
-3. Extract the archive in an empty folder outside the repository, and run `node run.mjs --port 0`. Make sure that the page opens.
-4. Make the prerelease with the archive as its file:
-
-   ```
-   gh release create wishem-sample-product-v0.1.0 --prerelease --title "Wishem sample product 0.1.0" /tmp/w/sample-product.tar.gz
-   ```
-
-Each archive has the notice "All rights reserved." Wishem has no licence. Each npm package of Wishem stays private, and nothing is published to npm. A CI workflow that makes the release is a plan only (#550).
+Each archive has the notice "All rights reserved." Wishem has no licence. Each npm package of Wishem stays private, and nothing is published to npm.
 
 ## Code
 

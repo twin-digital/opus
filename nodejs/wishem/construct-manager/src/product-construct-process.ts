@@ -2,11 +2,11 @@
  * The entry of a product construct process. The launcher `childProcessLauncher` forks this file.
  * The messages on the IPC channel are in `launchers.ts`.
  */
-import { serveHub } from '@thrashplay/wishem-host-nodejs'
-import type { HubServer } from '@thrashplay/wishem-host-nodejs'
+import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
+import type { HubServer } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { serveLink } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
-import type { Model } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { loadScripts, loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
@@ -20,6 +20,7 @@ interface StartMessage {
   id: string
   model: Model
   running: boolean
+  bytes?: ByteIndexPart
   stepMs?: number
   productScripts?: string
 }
@@ -78,6 +79,7 @@ const onStart = async (message: StartMessage): Promise<void> => {
       model: message.model,
       ...(library === undefined ? {} : { library }),
       running: message.running,
+      ...(message.bytes === undefined ? {} : { bytes: message.bytes }),
       ...(stepMs === undefined ? {} : { stepMs }),
       onError: (error) => {
         console.error(messageOf(error))

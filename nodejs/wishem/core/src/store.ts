@@ -1,5 +1,7 @@
 import { InputRefusedError } from '@thrashplay/wishem-hub'
-import type { InputProblem, Input, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
+import type { ApplyContext, InputProblem, Input, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
+import { bytesProblems } from './byte-index.js'
+import type { ByteIndexPart } from './byte-index.js'
 import { ModelError } from './errors.js'
 import { deepFreeze, isEqual } from './equality.js'
 import type {
@@ -19,6 +21,8 @@ export interface StoreOptions {
   id?: string
   /** The first model. Default: a model with no definitions and no entities. */
   model?: unknown
+  /** The ID of a byte index that is earlier in the hub. The store refuses a `bytes` value that the index does not accept. */
+  byteIndex?: string
 }
 
 export interface ReplaceModelPayload {
@@ -715,6 +719,18 @@ const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unkno
   'remove-component': removeComponent,
 }
 
+/** Throws `InputRefusedError` when a `bytes` value has no entry in the byte index, or has a media type that its field does not accept. */
+const checkBytes = (model: Model, context: ApplyContext, indexId: string, storeId: string): void => {
+  const joined = context.read()
+  if (!Object.hasOwn(joined, indexId)) {
+    return refuse(`The byte index "${indexId}" of the store "${storeId}" is not a part of the joined state`, [])
+  }
+  const problems = bytesProblems(model, joined[indexId] as ByteIndexPart, indexId)
+  if (problems.length > 0) {
+    throw new InputRefusedError(toInputProblems(problems))
+  }
+}
+
 /** Throws a `ModelError` when the first model is not correct. */
 export const createStore = (options: StoreOptions = {}): ModelSubsystem<Model> => {
   const id = options.id ?? 'store'
@@ -728,12 +744,16 @@ export const createStore = (options: StoreOptions = {}): ModelSubsystem<Model> =
     id,
     inputs: types,
     initial: deepFreeze(first.model),
-    apply: (part: Model, input: RecordedInput): Model => {
+    apply: (part: Model, input: RecordedInput, context: ApplyContext): Model => {
       const operation = OPERATIONS.find((name) => `${id}/${name}` === input.type)
       if (operation === undefined) {
         return refuse(`The store "${id}" does not apply the input type "${input.type}"`, ['type'])
       }
-      return handlers[operation](part, input.payload)
+      const next = handlers[operation](part, input.payload)
+      if (options.byteIndex !== undefined) {
+        checkBytes(next, context, options.byteIndex, id)
+      }
+      return next
     },
   }
 }

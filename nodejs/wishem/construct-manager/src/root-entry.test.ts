@@ -53,12 +53,14 @@ it('exports these names from the root entry', () => {
 it('exports these names from the node entry', () => {
   expect(Object.keys(node).sort()).toEqual([
     'attachConstructManager',
+    'attachScriptHost',
     'checkProductScripts',
     'childProcessLauncher',
     'inProcessLauncher',
     'scriptProcessOptions',
     'startProductConstruct',
     'startReaper',
+    'startScriptHost',
     'watchProductScripts',
   ])
 })

@@ -9,7 +9,7 @@ const KEPT_FIELDS = ['name', 'version', 'type', 'exports', 'bin', 'engines', 'pr
 
 /** The files and folders that a package reads at run time, besides `package.json`, `dist/`, and `src/`. */
 const RUNTIME_FILES: Readonly<Record<string, readonly string[]>> = {
-  '@thrashplay/wishem-workbench': ['model'],
+  '@thrashplay/wishem-workbench': ['model', 'scripts'],
   '@thrashplay/wishem-renderer-godot': ['godot', 'docker'],
   '@thrashplay/wishem-agent': ['guide', 'prompt'],
   '@thrashplay/wishem-workbench-app': ['index.html', 'vite.config.ts', 'vite.config.d'],

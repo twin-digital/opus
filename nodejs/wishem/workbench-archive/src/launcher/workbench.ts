@@ -9,6 +9,8 @@ export interface ProjectWorkbenchOptions {
   product: string
   productScripts?: string
   productViews: string
+  /** The folder of the scripts of the workbench construct. Absent: no script runs. */
+  scripts?: string
   port: number
   hubPort: number
   viewTypes: false
@@ -60,6 +62,7 @@ export const workbenchOptions = (
   product: project.productModel,
   ...(project.productScripts === undefined ? {} : { productScripts: project.productScripts }),
   productViews: project.productViews,
+  ...(project.workbenchScripts === undefined ? {} : { scripts: project.workbenchScripts }),
   port: ports.port,
   hubPort: ports.hubPort,
   viewTypes: false,

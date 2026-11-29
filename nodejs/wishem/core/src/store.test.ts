@@ -1,6 +1,8 @@
-import { InputRefusedError } from '@thrashplay/wishem-hub'
+import { createHub, InputRefusedError } from '@thrashplay/wishem-hub'
 import type { ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
+import { byteIndexInputs, createByteIndex } from './byte-index.js'
+import type { ByteEntry } from './byte-index.js'
 import { ModelError } from './errors.js'
 import type { Model } from './model.js'
 import { createStore, storeInputs } from './store.js'
@@ -2464,5 +2466,190 @@ describe('the inputs that change a component reference', () => {
       expect(next.definitions[1]?.fields).toEqual([])
       expect(value(next)).toBe(SPRITE_C)
     })
+  })
+})
+
+describe('createStore with a byte index', () => {
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+  const H3 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  const NONE = `sha256-${'0'.repeat(64)}`
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const NAME = 'fld_77777777-8888-4999-8aaa-bbbbbbbbbbbb'
+  const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const ASSET2 = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const CA = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CE = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const CNEW = 'c_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+  const RING = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+  const RING2 = { mediaType: 'image/png', size: 70, width: 3, height: 1 }
+  const WAV = { mediaType: 'audio/wav', size: 10 }
+
+  const image = (id: string, hash: string) => ({ id, type: IMG, enabled: true, fields: { [BYTES]: hash } })
+  const imageDefinitions = () => [
+    {
+      id: IMG,
+      label: 'Image',
+      fields: [
+        { id: BYTES, label: 'bytes', type: 'bytes' as const, accept: ['image/*'] },
+        { id: NAME, label: 'name', type: 'string' as const },
+      ],
+    },
+  ]
+  const asset = (id: string, component: string, hash: string) => ({
+    id,
+    enabled: true,
+    components: [image(component, hash)],
+  })
+  /** An asset and an entity that hold `H1`. */
+  const firstModel = (): Model => ({
+    definitions: imageDefinitions(),
+    entities: [{ id: ENT, enabled: true, components: [image(CE, H1)] }],
+    assets: [asset(ASSET, CA, H1)],
+  })
+
+  const start = (options: { byteIndex?: string; entries?: Record<string, ByteEntry>; index?: boolean } = {}) => {
+    const entries = options.entries ?? { [H1]: RING, [H2]: RING2, [H3]: WAV }
+    const subsystems: ModelSubsystem[] = [
+      ...(options.index === false ? [] : [createByteIndex({ id: 'bytes', entries })]),
+      createStore({
+        model: firstModel(),
+        ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
+      }),
+    ]
+    const hub = createHub({ subsystems })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const gated = () => start({ byteIndex: 'bytes' })
+  const onlyH1 = () => start({ byteIndex: 'bytes', entries: { [H1]: RING } })
+  const store = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+
+  const missing = (owner: string, hash: string) =>
+    `${owner} has the value "${hash}" for the field "bytes" of "Image", and the byte index "bytes" has no bytes with that hash`
+
+  const problemsOf = (result: {
+    ok: boolean
+    problems?: { message: string; path?: readonly (string | number)[] }[]
+  }) => {
+    expect(result.ok).toBe(false)
+    return result.problems ?? []
+  }
+
+  it('accepts a hash with no entry when the store has no byte index', async () => {
+    const { form } = start()
+    const result = await form.submit(storeInputs().setField({ component: CA, field: BYTES, value: NONE }))
+    expect(result).toMatchObject({ ok: true })
+  })
+
+  it('accepts a set-field to a hash with an entry', async () => {
+    const { hub, form } = gated()
+    expect(await form.submit(storeInputs().setField({ component: CA, field: BYTES, value: H2 }))).toMatchObject({
+      ok: true,
+    })
+    expect(store(hub).assets[0]?.components[0]?.fields[BYTES]).toBe(H2)
+  })
+
+  it('refuses a set-field of an asset to a hash with no entry', async () => {
+    const { hub, form } = gated()
+    const before = store(hub)
+    const result = await form.submit(storeInputs().setField({ component: CA, field: BYTES, value: NONE }))
+    expect(result).toEqual({
+      ok: false,
+      reason: 'invalid',
+      problems: [
+        {
+          message: missing(`Asset ${ASSET}`, NONE),
+          path: ['assets', 0, 'components', 0, 'fields', BYTES],
+        },
+      ],
+    })
+    expect(store(hub)).toBe(before)
+  })
+
+  it('accepts an add of the entry and then the set-field, in this order', async () => {
+    const { hub, form } = onlyH1()
+    expect(await form.submit(byteIndexInputs('bytes').add({ hash: H2, ...RING2 }))).toMatchObject({ ok: true })
+    expect(await form.submit(storeInputs().setField({ component: CA, field: BYTES, value: H2 }))).toMatchObject({
+      ok: true,
+    })
+    expect(store(hub).assets[0]?.components[0]?.fields[BYTES]).toBe(H2)
+  })
+
+  it('refuses a set-field of an entity to a hash with no entry', async () => {
+    const { form } = onlyH1()
+    const problems = problemsOf(await form.submit(storeInputs().setField({ component: CE, field: BYTES, value: H2 })))
+    expect(problems).toEqual([
+      { message: missing(`Entity ${ENT}`, H2), path: ['entities', 0, 'components', 0, 'fields', BYTES] },
+    ])
+  })
+
+  it('refuses a replace-model with a hash that has no entry', async () => {
+    const { form } = onlyH1()
+    const model = firstModel()
+    model.entities[0] = { id: ENT, enabled: true, components: [image(CE, H2)] }
+    const problems = problemsOf(await form.submit(storeInputs().replaceModel(model)))
+    expect(problems[0]?.message).toBe(missing(`Entity ${ENT}`, H2))
+    expect(problems[0]?.path?.[0]).toBe('entities')
+  })
+
+  it('accepts a replace-model with hashes that have entries', async () => {
+    const { form } = gated()
+    const model = firstModel()
+    model.entities[0] = { id: ENT, enabled: true, components: [image(CE, H2)] }
+    expect(await form.submit(storeInputs().replaceModel(model))).toMatchObject({ ok: true })
+  })
+
+  it('refuses an add-asset with a hash that has no entry', async () => {
+    const { form } = onlyH1()
+    const problems = problemsOf(await form.submit(storeInputs().addAsset(asset(ASSET2, CNEW, H2))))
+    expect(problems).toEqual([
+      { message: missing(`Asset ${ASSET2}`, H2), path: ['assets', 1, 'components', 0, 'fields', BYTES] },
+    ])
+  })
+
+  it('refuses an add-component with a hash that has no entry', async () => {
+    const { form } = onlyH1()
+    const problems = problemsOf(
+      await form.submit(storeInputs().addComponent({ entity: ENT, component: image(CNEW, H2) })),
+    )
+    expect(problems[0]?.message).toBe(missing(`Entity ${ENT}`, H2))
+    expect(problems[0]?.path).toEqual(['entities', 0, 'components', 1, 'fields', BYTES])
+  })
+
+  it('refuses an add-entity with a hash that has no entry', async () => {
+    const { form } = onlyH1()
+    const problems = problemsOf(await form.submit(storeInputs().addEntity({ id: ENT2, components: [image(CNEW, H2)] })))
+    expect(problems).toEqual([
+      { message: missing(`Entity ${ENT2}`, H2), path: ['entities', 1, 'components', 0, 'fields', BYTES] },
+    ])
+  })
+
+  it('accepts a set-field of a string field', async () => {
+    const { hub, form } = gated()
+    expect(await form.submit(storeInputs().setField({ component: CE, field: NAME, value: 'ring' }))).toMatchObject({
+      ok: true,
+    })
+    expect(store(hub).entities[0]?.components[0]?.fields[NAME]).toBe('ring')
+  })
+
+  it('refuses a media type that the field does not accept', async () => {
+    const { hub, form } = gated()
+    const before = store(hub)
+    const problems = problemsOf(await form.submit(storeInputs().setField({ component: CA, field: BYTES, value: H3 })))
+    expect(problems[0]?.message).toBe(
+      `Asset ${ASSET} has the value "${H3}" for the field "bytes" of "Image", which is bytes of the media type "audio/wav", and the field accepts only "image/*"`,
+    )
+    expect(store(hub)).toBe(before)
+  })
+
+  it('refuses each input when the joined state has no part with the ID of the byte index', async () => {
+    const { form } = start({ byteIndex: 'bytes', index: false })
+    const problems = problemsOf(
+      await form.submit(storeInputs().setField({ component: CE, field: NAME, value: 'ring' })),
+    )
+    expect(problems[0]?.message).toBe('The byte index "bytes" of the store "store" is not a part of the joined state')
   })
 })

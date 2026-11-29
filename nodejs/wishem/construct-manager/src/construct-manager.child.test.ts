@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TIME_ID } from '@thrashplay/wishem-clock'
 import type { TimePart } from '@thrashplay/wishem-clock'
-import { createStore } from '@thrashplay/wishem-core'
-import type { Entity, Model } from '@thrashplay/wishem-core'
-import { readModelFolder, serveHub } from '@thrashplay/wishem-host-nodejs'
+import { byteIndexInputs, createByteIndex, createStore } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Entity, Model } from '@thrashplay/wishem-core'
+import { PRODUCT_BYTES_ID, readModelFolder, serveHub } from '@thrashplay/wishem-host-nodejs'
 import type { HubServer } from '@thrashplay/wishem-host-nodejs'
 import { createHub, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port, RecordedInput, RemoteLink } from '@thrashplay/wishem-hub'
@@ -123,13 +123,24 @@ describe('attachConstructManager with product construct processes', () => {
   let workbench: HubServer | undefined
   let folder = ''
 
-  const setup = (options: ChildProcessLauncherOptions = { productScripts: SAMPLE_SCRIPTS }) => {
+  const setup = (
+    options: ChildProcessLauncherOptions = { productScripts: SAMPLE_SCRIPTS },
+    bytes?: { model: Model; entries: ByteIndexPart },
+  ) => {
     lines = []
     pids = []
     links = []
     sockets = []
     hub = createHub({
-      subsystems: [createStore(), createStore({ id: 'product', model }), createConstructList()],
+      subsystems:
+        bytes === undefined ?
+          [createStore(), createStore({ id: 'product', model }), createConstructList()]
+        : [
+            createStore(),
+            createByteIndex({ id: PRODUCT_BYTES_ID, entries: bytes.entries }),
+            createStore({ id: 'product', model: bytes.model, byteIndex: PRODUCT_BYTES_ID }),
+            createConstructList(),
+          ],
     })
     hub.start()
     tester = hub.attach({ id: 'tester', kind: 'input' })
@@ -237,6 +248,50 @@ describe('attachConstructManager with product construct processes', () => {
     })
     return applied
   }
+
+  it(
+    'gives play the byte index at its start, and a new version as bytes/add and store/set-field',
+    { timeout: 45000 },
+    async () => {
+      const hash1 = `sha256-${'e3b0c442'.padEnd(64, '0')}`
+      const hash2 = `sha256-${'ba7816bf'.padEnd(64, '0')}`
+      const component = 'c_44444444-4444-4444-8444-444444444444'
+      const type = 'ct_ffffffff-ffff-4fff-8fff-ffffffffffff'
+      const field = 'fld_ffffffff-ffff-4fff-8fff-ffffffffffff'
+      const picture = { mediaType: 'image/png', size: 100, width: 4, height: 4 }
+      const withAsset: Model = {
+        ...structuredClone(model),
+        definitions: [
+          ...structuredClone(model.definitions),
+          { id: type, label: 'Bytes', fields: [{ id: field, label: 'hash', type: 'bytes', accept: ['image/*'] }] },
+        ],
+        assets: [
+          {
+            id: 'a_44444444-4444-4444-8444-444444444444',
+            enabled: true,
+            components: [{ id: component, type, enabled: true, fields: { [field]: hash1 } }],
+          },
+        ],
+      }
+      const hashOfLink = (state: State) => (state.store as Model).assets[0]?.components[0]?.fields[field]
+      setup({ productScripts: SAMPLE_SCRIPTS }, { model: withAsset, entries: { [hash1]: picture } })
+      await start('play', false)
+      const viewer = await open(entry('play')?.link ?? '')
+      // Wait 1: the part bytes of the link of play.
+      await eventually(() => Object.hasOwn(viewer.read(), 'bytes'), 10000)
+      expect(viewer.read().bytes).toEqual({ [hash1]: picture })
+      // Wait 2: the bytes/add of the workbench is accepted.
+      const added = await tester.submit(byteIndexInputs(PRODUCT_BYTES_ID).add({ hash: hash2, ...picture }))
+      expect(added.ok).toBe(true)
+      await tester.submit({
+        type: 'product/set-field',
+        payload: { component, field, value: hash2 },
+      })
+      // Wait 3: the part of the link of play with the new hash.
+      await eventually(() => hashOfLink(viewer.read()) === hash2, 10000)
+      expect((viewer.read().bytes as ByteIndexPart)[hash2]).toEqual(picture)
+    },
+  )
 
   it(
     'reports running with a link that gives welcome, and logs the process before the link',

@@ -84,7 +84,8 @@ describe('the storage subsystem for files', () => {
   const setTitle = (value: string) => client.submit(inputs.setField({ component: cid(E, CT), field: FLD, value }))
   const definitionsFolder = () => path.join(folder, 'definitions')
   const definitionFile = (id = CT) => path.join(definitionsFolder(), `${id}.json`)
-  const definitionNames = async () => (await readdir(definitionsFolder())).sort()
+  const definitionNames = async () =>
+    (await readdir(definitionsFolder())).filter((name) => name.endsWith('.json') && !name.startsWith('.')).sort()
   const readDefinition = async (id = CT) => JSON.parse(await readFile(definitionFile(id), 'utf8')) as unknown
   const locked: string[] = []
   /** Makes a folder that cannot be written. The test skips when the user is root. */

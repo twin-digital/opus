@@ -126,6 +126,9 @@ catalogs:
     globals:
       specifier: ^17.0.0
       version: 17.12.0
+    image-size:
+      specifier: 2.0.2
+      version: 2.0.2
     lodash-es:
       specifier: ^4.17.22
       version: 4.18.1
@@ -3595,6 +3598,9 @@ importers:
       '@eslint/js':
         specifier: 'catalog:'
         version: 10.0.1(eslint@10.9.1(jiti@2.7.0)(supports-color@8.1.1))
+      '@thrashplay/wishem':
+        specifier: workspace:*
+        version: link:../workbench-archive
       '@thrashplay/wishem-agent':
         specifier: workspace:*
         version: link:../agent
@@ -3652,9 +3658,6 @@ importers:
       '@thrashplay/wishem-workbench-app':
         specifier: workspace:*
         version: link:../workbench-app
-      '@thrashplay/wishem-workbench-archive':
-        specifier: workspace:*
-        version: link:../workbench-archive
       '@twin-digital/eslint-config':
         specifier: workspace:*
         version: link:../../devtools/eslint-config
@@ -3706,6 +3709,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      image-size:
+        specifier: 'catalog:'
+        version: 2.0.2
       ws:
         specifier: 'catalog:'
         version: 8.21.2
@@ -4148,6 +4154,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-scripts':
+        specifier: workspace:*
+        version: link:../scripts
     devDependencies:
       '@eslint/js':
         specifier: 'catalog:'
@@ -4546,6 +4555,9 @@ importers:
       '@thrashplay/wishem-core':
         specifier: workspace:*
         version: link:../core
+      '@thrashplay/wishem-scripts':
+        specifier: workspace:*
+        version: link:../scripts
     devDependencies:
       '@eslint/js':
         specifier: 'catalog:'
@@ -4556,6 +4568,9 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-update':
+        specifier: workspace:*
+        version: link:../update
       '@twin-digital/eslint-config':
         specifier: workspace:*
         version: link:../../devtools/eslint-config
@@ -4740,12 +4755,57 @@ importers:
 
   nodejs/wishem/workbench-archive:
     dependencies:
+      '@thrashplay/wishem-agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@thrashplay/wishem-browser-server':
+        specifier: workspace:*
+        version: link:../browser-server
+      '@thrashplay/wishem-clock':
+        specifier: workspace:*
+        version: link:../clock
       '@thrashplay/wishem-command':
         specifier: workspace:*
         version: link:../command
+      '@thrashplay/wishem-construct-manager':
+        specifier: workspace:*
+        version: link:../construct-manager
+      '@thrashplay/wishem-core':
+        specifier: workspace:*
+        version: link:../core
+      '@thrashplay/wishem-host-nodejs':
+        specifier: workspace:*
+        version: link:../host-nodejs
+      '@thrashplay/wishem-hub':
+        specifier: workspace:*
+        version: link:../hub
+      '@thrashplay/wishem-pixi-page':
+        specifier: workspace:*
+        version: link:../pixi-page
       '@thrashplay/wishem-product-build':
         specifier: workspace:*
         version: link:../product-build
+      '@thrashplay/wishem-renderer-godot':
+        specifier: workspace:*
+        version: link:../renderer-godot
+      '@thrashplay/wishem-renderer-pixi':
+        specifier: workspace:*
+        version: link:../renderer-pixi
+      '@thrashplay/wishem-renderer-react':
+        specifier: workspace:*
+        version: link:../renderer-react
+      '@thrashplay/wishem-sample-product':
+        specifier: workspace:*
+        version: link:../sample-product
+      '@thrashplay/wishem-scripts':
+        specifier: workspace:*
+        version: link:../scripts
+      '@thrashplay/wishem-three-renderers':
+        specifier: workspace:*
+        version: link:../three-renderers
+      '@thrashplay/wishem-update':
+        specifier: workspace:*
+        version: link:../update
       '@thrashplay/wishem-workbench':
         specifier: workspace:*
         version: link:../workbench
@@ -10073,6 +10133,12 @@ packages:
   ignore@7.0.6:
     resolution: {integrity: sha512-BAg6QkE8W+TuQLrrw0Ugr7HegXduRuuj8/ti2kSOc+jz1dmx8/WNcjr6XGnq5YpDWxFwwaavqD0+jIUOKelTsw==}
     engines: {node: '>= 4'}
+
+  image-size@2.0.2:
+    resolution: {integrity: sha512-IRqXKlaXwgSMAMtpNzZa1ZAe8m+Sa1770Dhk8VkSsP9LS+iHD62Zd8FQKs8fbPiagBE7BzoFX23cxFnwshpV6w==}
+    engines: {node: '>=16.x'}
+    deprecated: Use latest 2.x please
+    hasBin: true
 
   imapflow@1.7.6:
     resolution: {integrity: sha512-xah3HpJKHzNbO780jy+v/Gjmly9WBgPH2dl5/nNs+Q5ofjpn4bUTz0PR2kcrHGlBRsjGFOC7NTYkStakGN8Fyg==}
@@ -19063,6 +19129,8 @@ snapshots:
   ignore@5.3.2: {}
 
   ignore@7.0.6: {}
+
+  image-size@2.0.2: {}
 
   imapflow@1.7.6:
     dependencies:

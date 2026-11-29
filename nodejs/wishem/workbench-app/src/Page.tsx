@@ -3,6 +3,7 @@ import { Renderer, type InputPort, type PortReader, type ViewTable } from '@thra
 import { ZeroState } from './components/ZeroState.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
+import { ScriptFault } from './tools/ScriptFault.js'
 import { RunTool } from './tools/RunTool.js'
 import { usePart } from './tools/use-part.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
@@ -72,6 +73,7 @@ const Content = ({ port, input, productViews }: ContentProps) => {
 export const Page = ({ port, input, views, productViews }: PageProps) => (
   <div className='flex h-screen flex-col'>
     {port && <Renderer port={port} input={input} views={views} />}
+    {port && <ScriptFault port={port} input={input} />}
     {port ?
       <Content port={port} input={input} productViews={productViews} />
     : <main className='min-h-0 flex-1 overflow-y-auto'>

@@ -38,11 +38,15 @@ Terms in each group are in alphabetical order.
 
 **Stage** (**Proposed**): The area of the workbench page that draws the product construct `play` with the React renderer and the React views of the product. The stage reads the product construct through a link of its own, and it sends no input to it.
 
-**Workbench**: The part of a project that the designer uses to make the product. The workbench shows and changes the product. It holds the tools. A workbench is a model that is made with Wishem. It is not a game. The workbench runs as its own construct, and that construct does not hold the subsystems of the product.
+**Workbench**: The part of a project that the designer uses to make the product. The workbench shows and changes the product. It holds the tools. A workbench is a model that is made with Wishem. It is not a game. The workbench runs as its own construct, and that construct does not hold the subsystems of the product. The workbench construct can have scripts of its own.
 
 ## The model
 
 **Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` names it, and a renderer draws that use. An asset can be imported or made by the agent. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
+
+**Asset file**: The file in `assets/` of a model folder that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash.
+
+**Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each asset file to the asset, the component, and the field of each value that it holds. It holds no hash. Git holds it.
 
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
@@ -56,6 +60,8 @@ Terms in each group are in alphabetical order.
 
 **Content hash**: `sha256-` and 64 hexadecimal digits in lowercase. The value of a `bytes` field. It names bytes that do not change.
 
+**Custom event** (**Proposed**): An event of a script with a custom name. A custom name has lowercase letters, digits, and hyphens, and it is not the name of an event of a construct. A view sends it with `wishem.send(name)`. The input `update/send` carries it. The update subsystem runs the handler of that name for the component of the view only.
+
 **Definitions**: The declared kinds in a model: component types, entity definitions, and relations. They say what can exist. The registry reports them.
 
 **Enabled**: The flag of an entity, of an asset, and of a component, `true` or `false`, with the default `true`. A component takes part in a construct only when the component and its entity are both enabled. A change of the flag is an input.
@@ -64,7 +70,7 @@ Terms in each group are in alphabetical order.
 
 **Entity definition** (**Proposed**): The declaration of a kind of entity, such as "goat": its name and its component types.
 
-**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, `changed`, and `reload` for a component. A construct can make a bookmark at an event. An event is not a hub event.
+**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, `changed`, and `reload` for a component. It also gets a custom event (see **Custom event**). A construct can make a bookmark at an event. An event is not a hub event.
 
 **Field**: One declared value in a component. A field has one of eight types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, or `component`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have. The value of a `component` field is the ID of a component. A `component` field can have `requires`, a list of requirements.
 
@@ -110,7 +116,7 @@ Terms in each group are in alphabetical order.
 
 **Rewind**: To return a construct to an earlier point in its record. A rewind is the input `hub/rewind` with the target sequence number, and its hub event is `applied`. The hub restores the last checkpoint at or before the target and applies the record from there (**Proposed**).
 
-**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes.
+**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
 
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 
@@ -158,6 +164,8 @@ Terms in each group are in alphabetical order.
 
 **Adapter**: The code that connects a library to a subsystem.
 
+**Byte index**: The model subsystem that holds, for each content hash, the media type, the size, and, for an image, the width and the height of the bytes. It holds no address and no path. A handler reads it with `context.bytes(hash)`.
+
 **Built-in subsystem**: A subsystem that Wishem provides. It is in every product.
 
 **Construct**: One hub and all its subsystems. A construct runs in one process or in more than one. Each running copy of a product is one construct, and the workbench runs as its own construct. The hub code is the same for each construct. This is an internal term. With the designer, say the word for the kind of product, such as "the game".
@@ -168,7 +176,7 @@ Terms in each group are in alphabetical order.
 
 **Product construct process** (**Proposed**): The Node.js child process of the workbench process or of the Wishem command process that runs one product construct. It loads the product scripts, serves the link of the construct, and ends when its parent process ends.
 
-**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
+**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/` (with the asset files and no hidden byte store), `bytes.json` (when the model has a `bytes` value), `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
 
 **Workbench archive** (**Proposed**): The `.tgz` file of an npm package (`@thrashplay/wishem`) that holds the Wishem packages that the workbench needs. The archive writer makes it. A designer installs it with `npm install --global`.
 
@@ -176,11 +184,13 @@ Terms in each group are in alphabetical order.
 
 **Archive writer** (**Proposed**): The script `scripts/write-archive.ts` of `workbench-archive`. It writes a workbench archive.
 
-**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes its cache in `.wishem/` of the folder. A project folder is the files of a project.
+**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes its cache in `.wishem/` of the folder and of each model folder (the hidden store). A project folder is the files of a project.
 
 **Product process** (**Proposed**): The Node.js process that an end user starts with `node run.mjs` in a product build. It holds no hub and no script. It starts the construct process (`construct.mjs`), which holds the hub, the subsystems, the clock, and the scripts of the product construct, serves the link at `/link`, and serves the files of `page/` on the same port of `127.0.0.1` (default 4770). With `--godot <path>`, the product process starts the Godot application of the build. It writes no file.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
+
+**Hidden store**: The folder `.wishem/blobs/` of a model folder, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`.
 
 **Hub**: The part of a construct that connects the subsystems. Each subsystem communicates only with the hub. The hub joins the model data that the model subsystems hold, and gives that data to each subsystem that asks. The hub carries hub events, and it keeps the ordered record of inputs that rewind and replay use. A job belongs in the hub only if a subsystem cannot do it.
 
@@ -220,9 +230,11 @@ Terms in each group are in alphabetical order.
 
 **Renderer contract**: The four things a renderer must do.
 
+**Script host** (**Proposed**): The code of the workbench process that starts the workbench script process and calls it. It gives the workbench construct an update subsystem (a proxy) that makes one call to the workbench script process for each input. `startScriptHost` and `attachScriptHost` of `construct-manager` provide it.
+
 **Sidecar** (**Agreed**): A data file beside a view or a script. It holds the kind of the view (a view only), the ID of its component type, and the prop map.
 
-**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files.
+**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files. It also keeps the bytes of the assets: the asset files, the asset file map, and the hidden store.
 
 **Store** (**Proposed**): The built-in model subsystem that holds the definitions and the entities. A write is an input to the store. The store holds the list of entities.
 
@@ -231,6 +243,8 @@ Terms in each group are in alphabetical order.
 **Update subsystem** (**Agreed**): The model subsystem that runs the handlers of the scripts of a product. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. For one input, it gives each started component at most one event, in the order of the model (a clear that holds a reload gives `reload` and then `changed` to one component), and runs the handler of the script of its component type. Each write goes through the store ([#843](https://github.com/twin-digital/opus/issues/843)).
 
 **View** (**Agreed**): Code that a renderer runs to draw a component type. A view is content of the product, and it is not part of the renderer. Each renderer has its own kind of view. A view is a pure function of its props. A sidecar attaches a view to its component type.
+
+**Workbench script process** (**Proposed**): The Node.js child process of the workbench process that runs the scripts of the workbench construct. It runs with the permission model, and it has no link. The script host starts it, calls it, and ends it. The script host never starts it again after a failure.
 
 ## Tools
 

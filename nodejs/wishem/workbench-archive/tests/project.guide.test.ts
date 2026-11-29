@@ -1,7 +1,7 @@
 // Steps 4 to 9, 13, and 14 of the test guide of the change 544-distribute-workbench, with the installed workbench.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
-import { cp, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -16,16 +16,28 @@ const START_MS = 30_000
 const CRAWL_MS = 30_000
 const STOP_MS = 20_000
 const POLL_MS = 15_000
+// Measured: the save of an asset file to the new hash in the part, less than 0.1 s.
+const BYTES_MS = 30_000
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
 const WORKBENCH_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE_FIELD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const SAMPLE_ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
+const IMAGE_TYPE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
+const IMAGE_BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+const ASSET_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+// The PNG files RING and RING2 of the design of the change 896, with their hashes.
+const RING = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC'
+const RING2 = 'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAIAAACUgoPjAAAADUlEQVR42mPQCDgBQQAQ6gPBPg3YTwAAAABJRU5ErkJggg=='
+const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
 
 interface Port {
   read(): Record<string, unknown>
   submit(input: unknown): Promise<{ ok: boolean }>
+  subscribe(listener: () => void): () => void
 }
 interface Link {
   ports: Record<string, Port>
@@ -96,6 +108,29 @@ const connect = async (address: string): Promise<Link> => {
 
 /** The link client of an address: the first port of the link. */
 const port = (link: Link): Port => Object.values(link.ports)[0]
+
+/** Resolves when `check` is true: now, and after each event of the port. Fails after `ms`. */
+const partWhen = (reader: Port, check: () => boolean, what: string, ms: number) =>
+  new Promise<void>((resolve, reject) => {
+    if (check()) {
+      resolve()
+      return
+    }
+    const timer = setTimeout(() => {
+      off()
+      reject(new Error(`timeout: ${what}`))
+    }, ms)
+    const off = reader.subscribe(() => {
+      if (check()) {
+        clearTimeout(timer)
+        off()
+        resolve()
+      }
+    })
+  })
+
+/** The line of the workbench script process, with its process ID. */
+const PROCESS_LINE = /^wishem: workbench scripts run in the process \d+$/
 
 const lineWith = (proc: Proc, prefix: string) => () => proc.lines.find((line) => line.startsWith(prefix))
 
@@ -222,12 +257,18 @@ await test('the project of the installed workbench', async (t) => {
       const { page, ws } = await addressesOf(first)
       const expected = [
         `wishem: model ${join(project, 'workbench', 'model')}`,
+        `wishem: scripts ${join(project, 'workbench', 'scripts')}`,
         `wishem: product ${join(project, 'product', 'model')}`,
         `wishem: product scripts ${join(project, 'product', 'scripts')}`,
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
         'wishem: product: 0 component types, 0 entities',
       ]
-      assert.deepEqual(first.lines.slice(0, 5), expected)
+      const head = first.lines.slice(0, 7)
+      assert.equal(head.filter((line) => PROCESS_LINE.test(line)).length, 1)
+      assert.deepEqual(
+        head.filter((line) => !PROCESS_LINE.test(line)),
+        expected,
+      )
       assert.match(
         first.lines.find((line) => line.startsWith('wishem: link at ')) ?? '',
         /^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/,
@@ -245,7 +286,14 @@ await test('the project of the installed workbench', async (t) => {
       // Step 5: a link client through the address of the page.
       const link = await connect(`${ws}link`)
       const reader = port(link)
-      assert.deepEqual(Object.keys(reader.read()).sort(), ['constructs', 'product', 'store'])
+      assert.deepEqual(Object.keys(reader.read()).sort(), [
+        'bytes',
+        'constructs',
+        'product',
+        'product-bytes',
+        'store',
+        'update',
+      ])
       assert.match(JSON.stringify(reader.read().store), /"Wishem"/)
       assert.match(JSON.stringify(reader.read().product), /"entities":\[\]/)
 
@@ -401,6 +449,64 @@ await test('the project of the installed workbench', async (t) => {
       const newer = await run('find', 'find', [root, '-newer', marker], COMMAND_MS)
       assert.deepEqual(newer.lines, [])
       assert.ok((await readdir(join(project, '.wishem'))).includes('vite'))
+    },
+  )
+
+  await t.test(
+    'step 10: a save of an asset file reaches the part product of the installed workbench',
+    { timeout: 110_000 },
+    async () => {
+      // The project of `wishem new` gets the type Image, the asset with the hash of RING, and the file with the bytes of RING.
+      const model = join(project, 'product', 'model')
+      await writeFile(
+        join(model, 'definitions', 'image.json'),
+        JSON.stringify({
+          id: IMAGE_TYPE,
+          label: 'Image',
+          fields: [{ id: IMAGE_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
+        }),
+      )
+      const stateFile = join(model, 'state.json')
+      const state = JSON.parse(await readFile(stateFile, 'utf8')) as { assets?: unknown[] }
+      state.assets = [
+        {
+          id: ASSET,
+          enabled: true,
+          components: [{ id: ASSET_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES]: H1 } }],
+        },
+      ]
+      await writeFile(stateFile, JSON.stringify(state, null, 2))
+      await mkdir(join(model, 'assets'), { recursive: true })
+      await writeFile(join(model, 'assets', 'ring.png'), Buffer.from(RING, 'base64'))
+
+      const proc = startWorkbench(project)
+      const { ws } = await addressesOf(proc)
+      const link = await connect(`${ws}link`)
+      const reader = port(link)
+      assert.deepEqual(reader.read()['product-bytes'], {
+        [H1]: { mediaType: 'image/png', size: 75, width: 2, height: 2 },
+      })
+
+      // One step: a temporary file and a rename.
+      await writeFile(join(model, 'assets', '.ring.png.save'), Buffer.from(RING2, 'base64'))
+      await rename(join(model, 'assets', '.ring.png.save'), join(model, 'assets', 'ring.png'))
+      await within(
+        'the new hash in the part product',
+        partWhen(reader, () => JSON.stringify(reader.read().product).includes(H2), 'no new hash', BYTES_MS),
+        BYTES_MS + 5_000,
+      )
+      assert.deepEqual(reader.read()['product-bytes'], {
+        [H1]: { mediaType: 'image/png', size: 75, width: 2, height: 2 },
+        [H2]: { mediaType: 'image/png', size: 70, width: 3, height: 1 },
+      })
+
+      // The hidden store holds the new bytes, the map holds the asset file, and the install holds the image reader.
+      assert.ok(readdirSync(join(model, '.wishem', 'blobs')).includes(H2))
+      assert.match(await readFile(join(model, 'asset-files.json'), 'utf8'), /"path": "assets\/ring\.png"/)
+      assert.ok(existsSync(join(root, 'node_modules', 'image-size')))
+      link.close()
+      await stop(proc)
+      await rm(join(model, 'assets'), { recursive: true, force: true })
     },
   )
 

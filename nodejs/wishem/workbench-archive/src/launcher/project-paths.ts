@@ -8,6 +8,8 @@ export interface ProjectPaths {
   productViews: string
   /** The folder `product/scripts`. Absent when it does not exist. */
   productScripts?: string
+  /** The folder `workbench/scripts`. Absent when it does not exist. */
+  workbenchScripts?: string
 }
 
 export type ProjectErrorReason = 'exists' | 'not-a-project'
@@ -36,11 +38,13 @@ export const projectPaths = (folder: string): ProjectPaths => {
     }
   }
   const productScripts = join(root, 'product', 'scripts')
+  const workbenchScripts = join(root, 'workbench', 'scripts')
   return {
     root,
     workbenchModel: join(root, 'workbench', 'model'),
     productModel: join(root, 'product', 'model'),
     productViews: join(root, 'product', 'views', 'react'),
     ...(isFolder(productScripts) ? { productScripts } : {}),
+    ...(isFolder(workbenchScripts) ? { workbenchScripts } : {}),
   }
 }

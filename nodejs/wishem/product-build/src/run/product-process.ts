@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ModelError, validateModel } from '@thrashplay/wishem-core'
-import type { Model, Problem } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Model, Problem } from '@thrashplay/wishem-core'
 import { startProductConstruct } from '@thrashplay/wishem-construct-manager/product-construct'
-import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs'
+import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs/read-model-folder'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { createStaticFiles } from './static-files.js'
@@ -28,7 +28,7 @@ export interface ProductProcess {
   close(): Promise<void>
 }
 
-export type ProductProcessErrorReason = 'manifest'
+export type ProductProcessErrorReason = 'manifest' | 'bytes'
 
 /** An error with a message for the end user. */
 export class ProductProcessError extends Error {
@@ -71,6 +71,24 @@ const readManifest = async (root: string): Promise<ProductManifest> => {
   return manifest as unknown as ProductManifest
 }
 
+/** The entries of `bytes.json`, or `undefined` when the build has no such file. */
+const readBytes = async (root: string): Promise<ByteIndexPart | undefined> => {
+  let text: string
+  try {
+    text = await readFile(join(root, 'bytes.json'), 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return undefined
+    }
+    throw new ProductProcessError('bytes', `bytes.json cannot be read: ${(error as Error).message}`)
+  }
+  try {
+    return JSON.parse(text) as ByteIndexPart
+  } catch {
+    throw new ProductProcessError('bytes', 'bytes.json is not correct')
+  }
+}
+
 const readModel = async (root: string, log: (line: string) => void): Promise<Model> => {
   const folder = join(root, 'model')
   const read = await readModelFolder(folder)
@@ -99,6 +117,7 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
     })
   const manifest = await readManifest(root)
   const model = await readModel(root, log)
+  const bytes = await readBytes(root)
 
   log(`wishem: product ${manifest.name}`)
   log(`wishem: ${describeCounts(model)}`)
@@ -111,6 +130,7 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
   const construct = await startProductConstruct({
     id: 'product',
     model,
+    ...(bytes === undefined ? {} : { bytes }),
     scripts: options.scripts ?? [],
     onFaultLine: (line) => {
       log(`wishem: ${line}`)

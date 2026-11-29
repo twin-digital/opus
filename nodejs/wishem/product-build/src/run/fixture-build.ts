@@ -1,7 +1,8 @@
 // Makes a build folder for tests: `model/`, `product.json`, and optionally `page/` and a fake Godot program.
-import { chmod, cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { RING, RING_HASH, writeAssetProduct } from './asset-product.js'
 
 const SAMPLE_MODEL = join(import.meta.dirname, '..', '..', '..', 'sample-product', 'model')
 
@@ -9,13 +10,22 @@ export interface FixtureOptions {
   page?: boolean
   godot?: boolean
   stepMs?: number
+  /** The model holds an asset of `RING`, and the build holds `bytes.json` with its entry. */
+  asset?: boolean
 }
 
 /** Gives the path of a new build folder. The caller removes it. */
 export const makeFixtureBuild = async (options: FixtureOptions = {}): Promise<string> => {
   const root = await mkdtemp(join(tmpdir(), 'wishem-build-'))
-  const { page = true, godot = false, stepMs = 50 } = options
-  await cp(SAMPLE_MODEL, join(root, 'model'), { recursive: true })
+  const { page = true, godot = false, stepMs = 50, asset = false } = options
+  if (asset) {
+    await writeAssetProduct(join(root, 'model'))
+    await rm(join(root, 'model', '.wishem'), { recursive: true })
+    const entry = { mediaType: 'image/png', size: RING.length, width: 2, height: 2 }
+    await writeFile(join(root, 'bytes.json'), JSON.stringify({ [RING_HASH]: entry }))
+  } else {
+    await cp(SAMPLE_MODEL, join(root, 'model'), { recursive: true })
+  }
   await writeFile(join(root, 'product.json'), JSON.stringify({ name: 'fixture', stepMs, page, godot }))
   if (page) {
     await mkdir(join(root, 'page'))

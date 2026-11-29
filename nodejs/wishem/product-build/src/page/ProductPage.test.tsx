@@ -85,6 +85,27 @@ const Count = ({ count, wishem }: CountProps) => (
   </button>
 )
 
+/** A view with a button that sends a custom event. */
+const Generate = ({ wishem }: { count: number; wishem: ViewTools }) => (
+  <button
+    type='button'
+    onClick={() => {
+      void wishem.send('generate')
+    }}
+  >
+    Generate
+  </button>
+)
+
+const sendViews = collectViews(
+  {
+    './Generate.view.json': {
+      default: { kind: 'react', componentType: typeId, props: { count: 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705' } },
+    },
+  },
+  { './Generate.tsx': { default: Generate } },
+)
+
 const views = collectViews(
   {
     './Count.view.json': {
@@ -113,13 +134,13 @@ describe('ProductPage', () => {
     container.remove()
   })
 
-  const draw = async () => {
+  const draw = async (table = views) => {
     await act(async () => {
       root.render(
         <ProductPage
           url='ws://example.test/link'
           createSocket={(address) => new FakeWebSocket(address)}
-          views={views}
+          views={table}
           firstDelayMs={1}
           maxDelayMs={1}
         />,
@@ -224,6 +245,22 @@ describe('ProductPage', () => {
     expect(submits[0]?.input?.type).toBe('store/set-field')
     expect(submits[0]?.input?.payload.component).toBe(componentId)
     expect(submits[0]?.input?.payload.value).toBe(4)
+  })
+
+  it('submits update/send with the component and the name when a view calls wishem.send', async () => {
+    await draw(sendViews)
+    await welcome(0, 3)
+
+    await act(async () => {
+      button()?.click()
+      await Promise.resolve()
+    })
+
+    const submits = socket(0)
+      .sent.map((text) => JSON.parse(text) as { t: string; input?: { type: string; payload: unknown } })
+      .filter(({ t }) => t === 'submit')
+    expect(submits).toHaveLength(1)
+    expect(submits[0]?.input).toEqual({ type: 'update/send', payload: { component: componentId, name: 'generate' } })
   })
 
   it('draws the picture of a new welcome after a loss, with no reload', async () => {

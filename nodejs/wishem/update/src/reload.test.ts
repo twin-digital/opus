@@ -99,12 +99,14 @@ describe('the subsystems of the update', () => {
     const [update, wrapped] = createUpdate({ store: createStore({ model: model(), id: 'product' }) })
     expect(update.id).toBe('update')
     expect(wrapped.id).toBe('product')
-    expect(update.inputs.slice(-5)).toEqual([
+    expect(update.inputs.slice(-7)).toEqual([
       'time/advance',
       'time/set-running',
       'update/start',
       'update/reload',
       'update/reload-failed',
+      'update/send',
+      'update/resume',
     ])
     expect(update.inputs).toEqual(wrapped.inputs)
   })

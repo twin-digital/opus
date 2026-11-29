@@ -4,7 +4,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 // The README example imports from '@thrashplay/wishem-scripts' and '@thrashplay/wishem-scripts/node'.
-import { changedScripts, checkScripts, createLookups, createRandom, type Script } from './index.js'
+import {
+  changedScripts,
+  checkScripts,
+  createLookups,
+  createRandom,
+  isCustomEventName,
+  SEND_INPUT,
+  type Script,
+  type SendPayload,
+} from './index.js'
 import { loadScriptSet } from './node.js'
 
 it('runs the example of the digests and loads of the README', async () => {
@@ -63,4 +72,30 @@ it('runs the example of the README', () => {
   expect(result.count).toBeGreaterThanOrEqual(5)
   expect(result.count).toBeLessThanOrEqual(7)
   expect(run()).toEqual(result)
+})
+
+it('runs the example of the custom names of the README', () => {
+  const script: Script<{ title: string | undefined }, 'reset-title'> = {
+    'reset-title': () => ({ title: 'Wishem' }),
+  }
+
+  expect(isCustomEventName('reset-title')).toBe(true)
+  expect(SEND_INPUT).toBe('update/send')
+  const payload: SendPayload = { component: 'c_1', name: 'reset-title' }
+
+  const [loaded] = checkScripts([
+    { name: 'AppBar', sidecar: { componentType: COUNTER, props: { title: COUNT } }, code: { default: script } },
+  ])
+  expect(Object.keys(loaded.handlers)).toEqual(['reset-title'])
+  const lookups = createLookups({ assets: [], definitions: [], entities: [] }, () => undefined)
+  const result = script[payload.name as 'reset-title']?.(
+    { title: 'Other' },
+    {
+      ...lookups,
+      event: { type: 'reset-title' },
+      self: { component: 'c_1', entity: 'e_1', componentType: COUNTER },
+      random: createRandom(1, 'c_1'),
+    },
+  )
+  expect(result).toEqual({ title: 'Wishem' })
 })

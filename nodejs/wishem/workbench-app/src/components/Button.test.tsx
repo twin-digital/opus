@@ -17,6 +17,7 @@ describe('Button', () => {
   it.each([
     ['maker', 'bg-maker'],
     ['quiet', 'text-fg-muted'],
+    ['night', 'text-on-night'],
     ['danger', 'bg-danger'],
   ] as const)('draws the %s variant', (variant, expected) => {
     view.draw(<Button variant={variant}>Go</Button>)

@@ -244,12 +244,31 @@ const main = async () => {
     return
   }
 
+  const testEvents = process.env.WISHEM_TEST_ASSET_EVENTS === '1'
   try {
     const started = await startConstruct({
       folder,
       product,
       port,
       log: say,
+      onAssetScan:
+        testEvents ?
+          (store, scan) => {
+            say(
+              `wishem: test: asset scan of ${store}: read ${String(scan.read.length)}, sent ${String(scan.submitted.length)}`,
+            )
+          }
+        : undefined,
+      onAssetWrite:
+        testEvents ?
+          (store, write) => {
+            say(
+              write.held ?
+                `wishem: test: asset write of ${store}: held`
+              : `wishem: test: asset write of ${store}: wrote ${String(write.written.length)}, removed ${String(write.removed.length)}`,
+            )
+          }
+        : undefined,
       subsystems: product === undefined ? undefined : [createConstructList()],
       onWatchError: () => {
         if (construct === undefined) {

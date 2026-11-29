@@ -1,6 +1,6 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
-//   [--product-views <folder>] [--views <folder>] [--no-view-types]
+//   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
@@ -13,14 +13,19 @@ import {
   attachConstructManager,
   checkProductScripts,
   childProcessLauncher,
+  attachScriptHost,
+  startScriptHost,
+  type AttachedScriptHost,
   type ConstructManager,
+  type ScriptHost,
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import { ModelError, type Model } from '@thrashplay/wishem-core'
 import { PRODUCT_ID, startConstruct } from '@thrashplay/wishem-host-nodejs'
+import { createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { Hub } from '@thrashplay/wishem-hub'
-import { modelFolder } from '@thrashplay/wishem-workbench'
+import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
 import { viewTypesLines } from './view-types-report.ts'
 
@@ -31,6 +36,19 @@ export interface WorkbenchOptions {
   product?: string
   /** The folder of the scripts of the product. Needs `product`. Default: no script. */
   productScripts?: string
+  /**
+   * The folder of the scripts of the workbench construct. Default: the scripts of the base workbench when `model` is
+   * not given, and no script when it is.
+   */
+  scripts?: string
+  /** Runs no workbench script. Cannot be used with `scripts`. */
+  noScripts?: boolean
+  /** The limit of a call to the script process. Default 5000. Only a test sets it. */
+  callTimeoutMs?: number
+  /** The limit of the start of the script process. Default 20000. Only a test sets it. */
+  startTimeoutMs?: number
+  /** The start of the first script input waits for this promise. Only a test sets it. */
+  holdScriptsStart?: Promise<void>
   /** The folder of the React views and sidecars of the product. Needs `product`. Default: no views. */
   productViews?: string
   /** Default 5173. Use 0 to let the system select a port. */
@@ -295,6 +313,7 @@ const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
 }
 
 const HELD_LINE = 'wishem: the start is held'
+const SCRIPT_HOST_HELD_LINE = 'wishem: the script host start is held'
 
 /** With `WISHEM_TEST_HOLD_START=1`, holds the start until SIGINT or SIGTERM arrives. Only the tests set it. */
 const holdForTest = async (log: (line: string) => void) => {
@@ -310,6 +329,28 @@ const holdForTest = async (log: (line: string) => void) => {
   })
   log(HELD_LINE)
   await arrived
+}
+
+/** With `WISHEM_TEST_HOLD_SCRIPT_HOST=1`, gives a promise that settles at SIGINT or SIGTERM. Only the tests set it. */
+const scriptHostHold = (log: (line: string) => void): Promise<void> | undefined => {
+  if (process.env.WISHEM_TEST_HOLD_SCRIPT_HOST !== '1') {
+    return undefined
+  }
+  const arrived = new Promise<void>((resolve) => {
+    const release = () => {
+      resolve()
+    }
+    process.once('SIGTERM', release)
+    process.once('SIGINT', release)
+  })
+  log(SCRIPT_HOST_HELD_LINE)
+  return arrived
+}
+
+/** The limit of the start of the script process, from `WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS`. Only the tests set it. */
+const scriptHostStartLimit = (): number | undefined => {
+  const value = Number(process.env.WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS)
+  return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
 /** Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once. */
@@ -330,6 +371,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     product,
     productScripts,
     productViews,
+    noScripts = false,
     port = DEFAULT_PAGE_PORT,
     hubPort = DEFAULT_HUB_PORT,
     toolPort = 0,
@@ -344,6 +386,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       console.log(line)
     })
 
+  if (options.scripts !== undefined && noScripts) {
+    log('wishem: --scripts and --no-scripts cannot be used together')
+    throw new StartError('--scripts and --no-scripts cannot be used together')
+  }
+
   if (productScripts !== undefined && product === undefined) {
     log('wishem: --product-scripts needs --product')
     throw new StartError('--product-scripts needs --product')
@@ -354,7 +401,16 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw new StartError('--product-views needs --product')
   }
 
+  const scripts = noScripts ? undefined : (options.scripts ?? (options.model === undefined ? scriptsFolder : undefined))
+
   log(`wishem: model ${model}`)
+  if (scripts !== undefined) {
+    if (!existsSync(scripts) || !statSync(scripts).isDirectory()) {
+      log(`wishem: the scripts folder ${scripts} does not exist`)
+      throw new StartError('the scripts folder does not exist')
+    }
+    log(`wishem: scripts ${scripts}`)
+  }
   if (product !== undefined) {
     log(`wishem: product ${product}`)
   }
@@ -374,6 +430,33 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     log(`wishem: product views ${productViews}`)
   }
 
+  let host: ScriptHost | undefined
+  if (scripts !== undefined) {
+    const startTimeoutMs = options.startTimeoutMs ?? scriptHostStartLimit()
+    try {
+      host = await startScriptHost({
+        folder: resolve(scripts),
+        byteIndex: 'bytes',
+        ...(options.callTimeoutMs === undefined ? {} : { callTimeoutMs: options.callTimeoutMs }),
+        ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
+        onLine: (text) => {
+          log(`wishem: scripts: ${text}`)
+        },
+        holdStart: scriptHostHold(log),
+      })
+    } catch (error) {
+      log(`wishem: the workbench scripts are not correct: ${errorMessage(error)}`)
+      throw new StartError('the workbench scripts are not correct')
+    }
+    log(`wishem: workbench scripts run in the process ${String(host.pid)}`)
+  }
+  const scriptHost = host
+  let attached: AttachedScriptHost | undefined
+  const closeScripts = async () => {
+    attached?.close()
+    await scriptHost?.close()
+  }
+
   let construct
   try {
     construct = await startConstruct({
@@ -382,8 +465,20 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       port: hubPort,
       log,
       subsystems: product === undefined ? undefined : [createConstructList()],
+      ...(scriptHost === undefined ?
+        {}
+      : {
+          wrapStore: (store) => [scriptHost.update, createWritesStore(store)],
+          onStart: async (hub: Hub) => {
+            attached = await attachScriptHost(hub, scriptHost, {
+              onLine: log,
+              ...(options.holdScriptsStart === undefined ? {} : { holdScriptsStart: options.holdScriptsStart }),
+            })
+          },
+        }),
     })
   } catch (error) {
+    await closeScripts().catch(() => undefined)
     if (error instanceof ModelError) {
       error.problems.forEach((problem) => {
         log(formatProblem(problem))
@@ -414,6 +509,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       )
   } catch (error) {
     await construct.close()
+    await closeScripts().catch(() => undefined)
     throw error
   }
 
@@ -437,6 +533,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   } catch (error) {
     await manager?.close().catch(() => undefined)
     await construct.close()
+    await closeScripts().catch(() => undefined)
     log(
       `wishem: the tool server cannot start${toolPort === 0 ? '' : ` on 127.0.0.1:${String(toolPort)}`}: ${errorMessage(error)}`,
     )
@@ -478,6 +575,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await tools.close().catch(() => undefined)
     await manager?.close().catch(() => undefined)
     await construct.close()
+    await closeScripts().catch(() => undefined)
     if (isPortInUse(error)) {
       log(`wishem: port ${port} is in use`)
       throw new StartError('the port of the page is in use')
@@ -512,7 +610,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           links.close()
           await server.close()
         } finally {
-          await construct.close()
+          try {
+            await construct.close()
+          } finally {
+            await closeScripts()
+          }
         }
       }
     },
@@ -598,23 +700,25 @@ export const OPTION_SPEC = {
   'hub-port': { type: 'string' },
   views: { type: 'string' },
   'no-view-types': { type: 'boolean' },
+  scripts: { type: 'string' },
+  'no-scripts': { type: 'boolean' },
 } as const
 
 type OptionValues = Partial<Record<keyof typeof OPTION_SPEC, string | boolean>>
 
 /** Turns parsed command-line values into options. Throws an `Error` for a value that is not correct. */
 export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
-  const text = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views') => {
+  const text = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views' | 'scripts') => {
     const value = values[name]
     return typeof value === 'string' ? value : undefined
   }
-  for (const name of ['product', 'product-views', 'product-scripts'] as const) {
+  for (const name of ['product', 'product-views', 'product-scripts', 'scripts'] as const) {
     if (text(name) === '') {
       throw new Error(`--${name} must be a folder`)
     }
   }
   const base = process.env.INIT_CWD ?? process.cwd()
-  const path = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views') => {
+  const path = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views' | 'scripts') => {
     const value = text(name)
     // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
     return value === undefined ? undefined : resolve(base, value)
@@ -632,6 +736,8 @@ export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
     hubPort: parsePort('--hub-port', portText('hub-port'), DEFAULT_HUB_PORT),
     views: path('views'),
     viewTypes: values['no-view-types'] !== true,
+    scripts: path('scripts'),
+    noScripts: values['no-scripts'] === true,
   }
 }
 

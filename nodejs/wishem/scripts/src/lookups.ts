@@ -1,11 +1,18 @@
-import type { Component, Entity, Id, Model, PropMap } from '@thrashplay/wishem-core'
+import type { ByteEntry, ByteIndexPart, Component, Entity, Id, Model, PropMap } from '@thrashplay/wishem-core'
 import type { ComponentInfo, EntityInfo, Lookups, PropValue } from './types.js'
 
 const freezeValue = (value: unknown): PropValue =>
   Array.isArray(value) ? Object.freeze([...(value as string[])]) : (value as PropValue)
 
-/** The lookups of a model. `propMapOf` gives the prop map of a component type, or no value when it has no script. */
-export const createLookups = (model: Model, propMapOf: (componentType: Id) => PropMap | undefined): Lookups => {
+/**
+ * The lookups of a model. `propMapOf` gives the prop map of a component type, or no value when it has no script.
+ * `byteIndex` is the part of a byte index for the lookup `bytes`.
+ */
+export const createLookups = (
+  model: Model,
+  propMapOf: (componentType: Id) => PropMap | undefined,
+  byteIndex?: ByteIndexPart,
+): Lookups => {
   const entityById = new Map<Id, Entity>()
   const componentById = new Map<Id, { entity: Entity; component: Component }>()
   for (const entity of model.entities) {
@@ -55,7 +62,13 @@ export const createLookups = (model: Model, propMapOf: (componentType: Id) => Pr
     return info
   }
 
+  const entryOf = (hash: string): ByteEntry | undefined => {
+    const entry = byteIndex !== undefined && Object.hasOwn(byteIndex, hash) ? byteIndex[hash] : undefined
+    return entry && (Object.isFrozen(entry) ? entry : Object.freeze({ ...entry }))
+  }
+
   return {
+    bytes: entryOf,
     entity: (id) => {
       const entity = entityById.get(id)
       return entity && infoOfEntity(entity)

@@ -105,7 +105,12 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 #### Scenario: A field value refers to an asset
 
 - **WHEN** a field of the type `asset` holds the ID of an asset
-- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or one" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash and refers to no record of the model folder
+- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or one" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash, that a `bytes` value of an asset has an asset file, and that the bytes of each hash are in the hidden byte store
+
+#### Scenario: An asset file holds the current bytes of a value
+
+- **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and values with the same hash share one file
+- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "one or more" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties a file to each value, and that the start compares the hash of its bytes with the value in `state.json`
 
 ### Requirement: Each diagram is written by the render script
 
@@ -168,7 +173,7 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: The workbench process mounts a product
 
 - **WHEN** the workbench process keeps the model of a mounted product in a product folder
-- **THEN** the container diagram shows the product model folder as a store of JSON files, a relationship from the workbench process to it with the label "Reads, watches, and writes [file system]", and a relationship from the designer to it with the label "Edits files [text editor]"
+- **THEN** the container diagram shows the product model folder as a store of JSON files and asset files, a relationship from the workbench process to it with the label "Reads, watches, and writes [file system]", and a relationship from the designer to it with the label "Edits files [text editor, image editor]"
 
 #### Scenario: A product construct serves its link from the workbench process
 
@@ -217,8 +222,13 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: The archive writer writes the workbench archive
 
-- **WHEN** a person runs the archive writer of `@thrashplay/wishem-workbench-archive`, and the designer installs the archive
+- **WHEN** a person runs the archive writer of `@thrashplay/wishem`, and the designer installs the archive
 - **THEN** the container diagram shows the archive writer as a Node.js container, the workbench archive as a store of files, a relationship from the archive writer to the workbench archive with the label "Writes [file system]", and a relationship from the designer to the workbench archive with the label "Installs [npm]"
+
+#### Scenario: The release-assets script builds the sample product
+
+- **WHEN** the `release-assets` script of `@thrashplay/wishem` writes the workbench archive and runs `wishem build` for the sample product build
+- **THEN** the container diagram shows a relationship from the archive writer to the Wishem command process with the label "Starts [child process]", and the row of the archive writer in the table names `scripts/write-archive.ts`, `scripts/release-assets.ts`, and the job `release-assets` of the CI run of `main`
 
 #### Scenario: The designer starts the workbench of a project
 
@@ -228,7 +238,22 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: A product construct process watches the product scripts
 
 - **WHEN** each product construct process loads the scripts of the product scripts folder at its start and again when a file of a script changes, the check process loads the folder before a start, `wishem build` reads the folder to bundle the scripts, and the designer edits the scripts
-- **THEN** the container diagram shows the product scripts folder as a store of `.ts` and JSON files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the check process to it with the label "Reads [file system]", and a relationship from the Wishem command process to it with the label "Reads [file system]", and no relationship from the workbench process to it
+- **THEN** the container diagram shows the product scripts folder as a store of `.ts` and JSON files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the check process to it with the label "Reads [file system]", a relationship from the Wishem command process to it with the label "Reads [file system]", and a relationship from the workbench process to it with the label "Reads [file system]"
+
+#### Scenario: The workbench process starts a workbench script process
+
+- **WHEN** the `start` script of `workbench-app` starts the workbench script process as a Node.js child process of the workbench process, and the process loads the scripts folder of the workbench
+- **THEN** the container diagram shows the workbench script process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and calls the handlers [child process, IPC]", the workbench scripts folder as a store of `.ts` and JSON files, a relationship from the workbench script process to it with the label "Reads and watches [file system]", a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the reaper to the workbench script process with the label "Kills [SIGKILL]", and the table row of the workbench process says that it never loads a workbench script
+
+#### Scenario: The workbench script process has no link
+
+- **WHEN** a person reads the container diagram for the workbench script process
+- **THEN** the diagram shows no relationship from a page or a renderer to the workbench script process, and the table row says that the process serves no link and runs with the permission model of Node.js
+
+#### Scenario: The storage subsystems keep the hidden byte stores
+
+- **WHEN** the storage subsystem of each model folder keeps the bytes of each hash in `.wishem/blobs/`, a local cache
+- **THEN** the container diagram shows the hidden byte stores as a store of files by content hash and a local cache, a relationship from the workbench process to it with the label "Reads and writes [file system]", a relationship from the Wishem command process to it with the same label, and no relationship from the designer to it, the rows of the model folder and of the product model folder name `assets/`, the row of the product build says that it holds `model/assets/` and `bytes.json` and no `.wishem/`, and no relationship from a product construct process, the check process, a reaper, or the construct process of a build to it
 
 ### Requirement: The package dependency view
 
@@ -242,7 +267,7 @@ The architecture document SHALL hold a package dependency view (not C4) of Wishe
 #### Scenario: Each runtime dependency has an arrow
 
 - **WHEN** a person compares the arrows of the view with the `package.json` files of `nodejs/wishem/`
-- **THEN** each Wishem package in the `dependencies` or `peerDependencies` of a package has exactly one arrow from that package, and the view has no other arrow
+- **THEN** each Wishem package in the `dependencies` or `peerDependencies` of a package of the view has exactly one arrow from that package, and the view has no other arrow
 
 #### Scenario: A development dependency
 
@@ -262,7 +287,7 @@ The architecture document SHALL hold a package dependency view (not C4) of Wishe
 #### Scenario: The table of the packages
 
 - **WHEN** a person reads the section of the package dependency view in the architecture document
-- **THEN** a table has one row for each package, with its name, its layer, and its responsibility
+- **THEN** a table has one row for each package of the view, with its name, its layer, and its responsibility
 
 ### Requirement: The routes of the arrows
 
@@ -379,6 +404,21 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 - **WHEN** a change adds a part with its own purpose to the workbench process, or removes one
 - **THEN** the component diagram shows the parts and their relationships after the change
 
+#### Scenario: The script host runs the workbench scripts
+
+- **WHEN** the start script starts the workbench script process through the script host, and the workbench construct holds the update proxy that calls it through the script bridge
+- **THEN** the component diagram shows the script host and the script bridge inside the process boundary, a relationship from the start script to the script host, a relationship from the workbench construct to the script bridge with the label "Calls once for each input [synchronous]", a relationship from the script host to the workbench script process outside the boundary with the label "Starts, stops, and calls the handlers [child process, IPC]", and the table of the components says that the workbench process never loads a workbench script
+
+#### Scenario: The scripts port feeds the construct
+
+- **WHEN** the start script attaches the scripts port to the hub of the workbench construct
+- **THEN** the component diagram shows a relationship from the script host to the workbench construct with the label "Sends the start and reload inputs"
+
+#### Scenario: The storage subsystems keep the bytes
+
+- **WHEN** each storage subsystem writes the bytes of its model folder to its hidden byte store and gives `put` and `read` through `Construct.bytes`
+- **THEN** the component diagram shows the hidden byte stores outside the process boundary, a relationship from the storage subsystems to them with the label "Reads and writes [file system]", and the row of the workbench construct names the byte indexes `bytes` and `product-bytes`
+
 ### Requirement: The diagrams show the run controls and the stage
 
 The component diagram of the page SHALL show the run controls and the stage as components, the link of the stage to the product construct, and the views of the product. The container diagram SHALL show that the page connects to the product constructs through the workbench process, and that the page draws with the React views of the sample product.
@@ -411,3 +451,45 @@ The component diagram of the workbench process SHALL show the tool server as a c
 
 - **WHEN** a person runs `render.mjs` after the package `agent` is added
 - **THEN** the view shows `agent` in the layer "Hosts, renderers, and products", with arrows to `core`, `hub`, and `scripts`, and an arrow from `workbench-app` to `agent`
+
+### Requirement: The package dependency view leaves out a package for the version only
+
+The package dependency view SHALL not show a package that depends on the other packages of Wishem only for its version. Such a package SHALL have no card and no arrows. The architecture document SHALL name it below the table of the packages. `@thrashplay/wishem` is such a package.
+
+#### Scenario: The package @thrashplay/wishem
+
+- **WHEN** `@thrashplay/wishem` (the folder `workbench-archive`) has each other Wishem package except `docs-check` in `dependencies` for its version only, and `docs-check` has `@thrashplay/wishem` in `devDependencies`
+- **THEN** the view has no card of `workbench-archive` and no arrow from it, the table of the packages has no row of it, a sentence below the table names it, the card of `docs-check` keeps the line "Tests with: each other package", and `render.mjs --check` ends with exit code 0
+
+### Requirement: The names of the packages of Wishem
+
+The name of each package of `nodejs/wishem/` SHALL be `@thrashplay/wishem-<folder>`, except the package in the folder `workbench-archive`, whose name SHALL be `@thrashplay/wishem`. The architecture document SHALL use the folder name of each package as its short name, also for `@thrashplay/wishem` in the container diagram.
+
+#### Scenario: A different name for a folder
+
+- **WHEN** the package in the folder `clock` has the name `@thrashplay/wishem`
+- **THEN** the script writes no file, prints `render: the folder clock holds the package @thrashplay/wishem`, and ends with exit code 1
+
+#### Scenario: The short name of @thrashplay/wishem
+
+- **WHEN** a person reads the container diagram
+- **THEN** the cards of the archive writer and the workbench archive have the line "Package: workbench-archive"
+
+### Requirement: The entity diagram of the hidden byte store
+
+The architecture document SHALL hold an entity diagram of the hidden byte store, in `nodejs/wishem/docs/architecture/entities-byte-store-light.svg` and `entities-byte-store-dark.svg`. The diagram SHALL show each entity of the hidden byte store, its keys, and each relationship with its cardinality. It SHALL apply to the hidden byte store of each model folder.
+
+#### Scenario: The bytes
+
+- **WHEN** the hidden byte store holds the files `blobs/<hash>`
+- **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value names one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it
+
+#### Scenario: A change adds an entity to the hidden byte store
+
+- **WHEN** a change adds a kind of record to the hidden byte store
+- **THEN** the entity diagram of the hidden byte store shows the new entity, its keys, and its relationships
+
+#### Scenario: The byte index is not in the diagram
+
+- **WHEN** the byte index is a part of the joined state, and no file holds it
+- **THEN** the entity diagram of the hidden byte store shows no entity for the byte index
