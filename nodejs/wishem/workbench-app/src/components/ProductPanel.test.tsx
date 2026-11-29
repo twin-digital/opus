@@ -265,4 +265,82 @@ describe('ProductPanel', () => {
     draw({ selected: SAMPLE_ENTITY })
     expect(container.querySelector<HTMLInputElement>('input[type="text"]')?.disabled).toBe(true)
   })
+
+  describe('a script fault', () => {
+    const colorComponent = cid(SAMPLE_ENTITY, COLOR_TYPE)
+    const fault = {
+      entity: SAMPLE_ENTITY,
+      component: colorComponent,
+      text: 'The script Color failed at the event start: boom',
+    }
+
+    it('marks the item of the entity of the fault, and shows the callout in the group of its component', () => {
+      draw({ selected: SAMPLE_ENTITY, fault })
+      expect(items().map((item) => item.textContent)).toEqual([
+        'Color, CounterScript errore_99969ed3',
+        'Switche_5f0c1d2e',
+      ])
+      const callouts = container.querySelectorAll('[data-slot="title"]')
+      expect(callouts).toHaveLength(1)
+      expect(callouts[0].parentElement?.textContent).toBe(
+        'Script errorThe script Color failed at the event start: boom',
+      )
+      expect(callouts[0].closest('fieldset')?.querySelector('legend')?.textContent).toContain('Color')
+    })
+
+    it('marks the item with no entity selected, and shows no callout', () => {
+      draw({ fault })
+      expect(items()[0].textContent).toContain('Script error')
+      expect(container.querySelector('[data-slot="title"]')).toBeNull()
+    })
+
+    it('shows no badge and no callout with no fault', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      expect(container.textContent).not.toContain('Script error')
+    })
+
+    it('shows no badge and no callout for a fault with no entity', () => {
+      draw({ selected: SAMPLE_ENTITY, fault: { entity: '', component: '', text: 'The script update failed' } })
+      expect(container.textContent).not.toContain('Script error')
+    })
+  })
+
+  describe('a script fault', () => {
+    const colorComponent = cid(SAMPLE_ENTITY, COLOR_TYPE)
+    const fault = {
+      entity: SAMPLE_ENTITY,
+      component: colorComponent,
+      text: 'The script Color failed at the event start: boom',
+    }
+
+    it('marks the item of the entity of the fault, and shows the callout in the group of its component', () => {
+      draw({ selected: SAMPLE_ENTITY, fault })
+      expect(items().map((item) => item.textContent)).toEqual([
+        'Color, CounterScript errore_99969ed3',
+        'Switche_5f0c1d2e',
+      ])
+      const callouts = container.querySelectorAll('[data-slot="title"]')
+      expect(callouts).toHaveLength(1)
+      expect(callouts[0].parentElement?.textContent).toBe(
+        'Script errorThe script Color failed at the event start: boom',
+      )
+      expect(callouts[0].closest('fieldset')?.querySelector('legend')?.textContent).toContain('Color')
+    })
+
+    it('marks the item with no entity selected, and shows no callout', () => {
+      draw({ fault })
+      expect(items()[0].textContent).toContain('Script error')
+      expect(container.querySelector('[data-slot="title"]')).toBeNull()
+    })
+
+    it('shows no badge and no callout with no fault', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      expect(container.textContent).not.toContain('Script error')
+    })
+
+    it('shows no badge and no callout for a fault with no entity', () => {
+      draw({ selected: SAMPLE_ENTITY, fault: { entity: '', component: '', text: 'The script update failed' } })
+      expect(container.textContent).not.toContain('Script error')
+    })
+  })
 })

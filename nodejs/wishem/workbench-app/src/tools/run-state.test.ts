@@ -95,4 +95,20 @@ describe('runState', () => {
   it('keeps the status when no input port exists', () => {
     expect(runState({ entry: entry(), canSend: false }).status).toBe('Running')
   })
+
+  it('disables Step and keeps Stop, Resume, and Step back while a fault is held', () => {
+    const state = runState({ entry: entry({ time: 'paused' }), time: time(3, false), canSend: true, fault: true })
+    expect(state.status).toBe('Paused')
+    expect(state.enabled).toEqual(enabled('stop', 'resume', 'back'))
+  })
+
+  it('keeps Step while no fault is held', () => {
+    const state = runState({ entry: entry({ time: 'paused' }), time: time(3, false), canSend: true, fault: false })
+    expect(state.enabled).toEqual(enabled('stop', 'resume', 'step', 'back'))
+  })
+
+  it('disables each control with a fault and no input port', () => {
+    const state = runState({ entry: entry({ time: 'paused' }), time: time(3, false), canSend: false, fault: true })
+    expect(state.enabled.size).toBe(0)
+  })
 })

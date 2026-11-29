@@ -8,6 +8,8 @@ export interface EntityListItem {
   shortId: string
   /** With `false`, the item shows the badge `Disabled`. */
   enabled: boolean
+  /** With `true`, the item shows the badge `Script error`. */
+  scriptError?: boolean
 }
 
 export interface EntityListProps {
@@ -48,6 +50,7 @@ export const EntityList = ({ items, selected, onSelect }: EntityListProps) => (
                       {item.name}
                     </span>
                     {!item.enabled && <Badge>Disabled</Badge>}
+                    {item.scriptError === true && <Badge variant='danger'>Script error</Badge>}
                   </span>
                   <span className={label}>{item.shortId}</span>
                 </button>

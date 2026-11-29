@@ -4,6 +4,7 @@ import {
   CONSTRUCT_MANAGER_ID,
   constructInputs,
   createConstructList,
+  type ConstructList,
   type ReportPayload,
 } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Input, type Port, type SubmitResult } from '@thrashplay/wishem-hub'
@@ -14,6 +15,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductViews } from './product-views.js'
 import { RunTool } from './RunTool.js'
 import { comp } from '../test/components.js'
+import { colorFault, connected, fakeStagePort, updatePart } from '../test/stage.js'
+import { usePart } from './use-part.js'
+import { useStageLink, type StageState } from './use-stage-link.js'
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = []
@@ -76,6 +80,21 @@ const time = (ticks: number, running: boolean, stepMs?: number) => ({
   ...(stepMs === undefined ? {} : { stepMs }),
 })
 
+interface HarnessProps {
+  port: Port
+  input: InputPort | undefined
+  productViews: ProductViews | undefined
+  /** With a value, the harness gives this stage to the tool and not the stage link. */
+  stage: StageState | undefined
+}
+
+/** Opens the stage link as the page does, and gives it to the tool. */
+const Harness = ({ port, input, productViews, stage }: HarnessProps) => {
+  const constructs = usePart(port, 'constructs') as ConstructList | undefined
+  const link = useStageLink('play', constructs?.constructs.play)
+  return <RunTool port={port} input={input} productViews={productViews} stage={stage ?? link} />
+}
+
 describe('RunTool', () => {
   let container: HTMLDivElement
   let root: Root
@@ -109,9 +128,15 @@ describe('RunTool', () => {
     vi.restoreAllMocks()
   })
 
-  const draw = (inputPort: InputPort | null = input, productViews: ProductViews | null = withViews) => {
+  const draw = (
+    inputPort: InputPort | null = input,
+    productViews: ProductViews | null = withViews,
+    stage?: StageState,
+  ) => {
     act(() => {
-      root.render(<RunTool port={output} input={inputPort ?? undefined} productViews={productViews ?? undefined} />)
+      root.render(
+        <Harness port={output} input={inputPort ?? undefined} productViews={productViews ?? undefined} stage={stage} />,
+      )
     })
   }
   const settle = async () => {
@@ -367,5 +392,84 @@ describe('RunTool', () => {
     await press('Pause')
     await press('Step')
     expect(submit).not.toHaveBeenCalled()
+  })
+
+  describe('the fault of a script', () => {
+    const LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.'
+    const lines = () => Array.from(container.querySelectorAll('[role="alert"]')).map((line) => line.textContent)
+
+    /** Runs `play` paused at the tick 3, with a stage that a test makes. */
+    const faulted = async (held = true) => {
+      draw()
+      await running('paused')
+      const stagePort = fakeStagePort({ time: time(3, false), update: updatePart(held ? colorFault() : null) })
+      draw(input, withViews, connected(stagePort))
+      return stagePort
+    }
+
+    it('shows the status Paused and the line of the fault', async () => {
+      await faulted()
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Paused')
+      expect(lines()).toEqual([LINE])
+    })
+
+    it('disables Step, and keeps Resume, Stop, and Step back enabled', async () => {
+      await faulted()
+      expect(button('Step').getAttribute('aria-disabled')).toBe('true')
+      for (const name of ['Resume', 'Stop', 'Step back']) {
+        expect(button(name).getAttribute('aria-disabled')).toBeNull()
+      }
+    })
+
+    it('shows only the line of the fault when Step is pressed while the fault is held', async () => {
+      await faulted()
+      const before = lastInputs().length
+      await press('Step')
+      expect(lastInputs()).toHaveLength(before)
+      expect(lines()).toEqual([LINE])
+    })
+
+    it('shows no line with no fault, and Step is enabled', async () => {
+      await faulted(false)
+      expect(lines()).toEqual([])
+      expect(button('Step').getAttribute('aria-disabled')).toBeNull()
+    })
+
+    it('removes the line when the fault goes, and shows it again when a fault comes', async () => {
+      const stagePort = await faulted()
+      act(() => {
+        stagePort.set({ time: time(3, false), update: updatePart(null) })
+      })
+      expect(lines()).toEqual([])
+      expect(button('Step').getAttribute('aria-disabled')).toBeNull()
+      act(() => {
+        stagePort.set({ time: time(4, false), update: updatePart(colorFault({ script: 'Count', message: 'bang' })) })
+      })
+      expect(lines()).toEqual([
+        'The script Count failed at the event time/advance: bang. Correct the script, then press Stop and Run.',
+      ])
+    })
+
+    it('sends time/set-running true for Resume while the fault is held', async () => {
+      await faulted()
+      await press('Resume')
+      expect(lastInputs().at(-1)).toMatchObject({
+        payload: { construct: 'play', input: { type: 'time/set-running', payload: { running: true } } },
+      })
+    })
+
+    it('shows no line when the stage link is off', async () => {
+      draw()
+      await running('paused')
+      expect(lines()).toEqual([])
+    })
+
+    it('shows the line while the link is down, from the last part', async () => {
+      draw()
+      await running('paused')
+      const stagePort = fakeStagePort({ time: time(3, false), update: updatePart(colorFault()) })
+      draw(input, withViews, { state: 'down', port: stagePort })
+      expect(lines()).toEqual([LINE])
+    })
   })
 })
