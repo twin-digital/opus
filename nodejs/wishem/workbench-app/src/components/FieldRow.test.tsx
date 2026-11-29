@@ -1066,17 +1066,22 @@ describe('FieldRow', () => {
       expect(alert()).toBeNull()
     })
 
-    it('shows the alert line of a rejected change below the reason line', async () => {
+    it('shows the alert line of a rejected clear below the reason line', async () => {
       draw({
         field: component,
         value: OTHER,
         groups,
         reference: { text: OTHER_TEXT, problem: REASON },
-        onChange: () => Promise.resolve(rejected('The workbench does not run.')),
+        onChange: accept,
+        onClear: () => Promise.resolve(rejected('The workbench does not run.')),
       })
-      choose(SPRITE)
+      act(() => {
+        Array.from(container.querySelectorAll('button'))
+          .find((button) => button.textContent === 'Clear')
+          ?.click()
+      })
       await flush()
-      expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
+      expect(alert()?.textContent).toBe('The value is not cleared. The workbench does not run.')
       expect(reasonLine()?.textContent).toBe(REASON)
       expect(reasonLine()?.compareDocumentPosition(alert() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
@@ -1100,7 +1105,7 @@ describe('FieldRow', () => {
       expect(container.textContent).not.toContain(REASON)
     })
 
-    it('shows the state of the stored value again after a rejected repair', async () => {
+    it('keeps the option of the designer after a rejected repair', async () => {
       draw({
         field: component,
         value: OTHER,
@@ -1111,10 +1116,25 @@ describe('FieldRow', () => {
       choose(SPRITE)
       await flush()
       expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
-      expect(selectedText()).toBe(`${OTHER_TEXT} (not valid)`)
-      expect(select()?.selectedOptions[0]?.disabled).toBe(true)
-      expect(select()?.getAttribute('aria-invalid')).toBe('true')
-      expect(reasonLine()?.textContent).toBe(REASON)
+      expect(selectedText()).toBe(SPRITE_TEXT)
+      expect(select()?.selectedOptions[0]?.disabled).toBe(false)
+      expect(select()?.getAttribute('aria-invalid')).toBeNull()
+      expect(select()?.getAttribute('aria-describedby')).toBeNull()
+      expect(container.textContent).not.toContain(REASON)
+    })
+
+    it('keeps the option of the designer after a rejected change of a valid value', async () => {
+      draw({
+        field: component,
+        value: SPRITE,
+        groups,
+        reference: { text: SPRITE_TEXT },
+        onChange: () => Promise.resolve(rejected('The workbench does not run.')),
+      })
+      choose(OTHER)
+      await flush()
+      expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
+      expect(selectedText()).toBe(OTHER_TEXT)
     })
 
     it('commits one value for a selection, also from the error state', async () => {
