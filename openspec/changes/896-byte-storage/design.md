@@ -279,7 +279,7 @@ A view on the stage reads `play`, and a script of #843 runs in a product constru
 
 ### D14. The test guide of #895 uses real bytes
 
-`command/src/cli.assets.guide.test.ts` of #895 uses hashes with no bytes (the hash of empty bytes and of `abc`). With D9 and D2, `wishem start` refuses those hashes. The test writes two PNG files to `.wishem/blobs/` of its product folder before the start, and uses their hashes in place of `H1` and `H2`. The steps and the lines of the test stay the same, with the new hashes.
+`command/src/cli.assets.guide.test.ts` of #895 uses hashes with no bytes (the hash of empty bytes and of `abc`). With D9 and D2, `wishem start` refuses those hashes. The test writes two PNG files to `.wishem/blobs/` of its product folder before the start, and uses their hashes in place of `H1` and `H2`. The steps and the lines of the test stay the same, with the new hashes. Step 5 sends `product-bytes/add` for `H2` before `addAsset`. D2 makes the store refuse an `addAsset` with a hash that has no entry in the byte index.
 
 ### D15. The Proposed items of #894 that this change settles
 
