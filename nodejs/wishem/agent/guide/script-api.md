@@ -1,0 +1,142 @@
+# The script API
+
+A script is code that runs in a running product. A script has handlers. A handler runs for an event of a component, reads the props of the component, and returns the props that it changes. This topic gives the files of a script, the handlers, the context, the events, and the fault.
+
+## The files of a script
+
+A script is two files in the folder of the scripts of the product:
+
+- `<Name>.ts`: the code file. Its default export is an object of handlers.
+- `<Name>.script.json`: the sidecar. It holds the `componentType` (the ID of one component type) and the prop map `props`.
+
+A component type has one script or none. Use `readScript` to read both files of a script. Use `query` to see which component types have a script.
+
+The sidecar maps the name of each prop to the ID of a field:
+
+```json
+{
+  "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+  "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }
+}
+```
+
+## The handlers
+
+The default export has one handler for each event that the script uses. A handler is a function with two arguments:
+
+- `props`: one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A `reference` field gives the ID of an entity. A `reference-list` field gives a list of IDs.
+- `context`: the event, the component, `random`, and the lookups. See "The context".
+
+A handler returns an object with the props that it changes, or `undefined`. A key that the prop map does not have is an error. A value of `undefined` clears the field.
+
+This script adds 1 to `count` at each tick:
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+interface Props {
+  readonly count: number | undefined
+}
+
+const script: Script<Props> = {
+  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 1 } : undefined),
+}
+
+export default script
+```
+
+The props and the context are frozen. A handler never changes them.
+
+## The rules of a script
+
+- A handler is a pure function. Use only the props, the context, and constants.
+- Use `random()` of the context. Never use `Math.random` or `Date.now`. A replay and a rewind must give the same result.
+- Keep no state at module level. Keep state in a field of the component.
+- A code file uses only TypeScript syntax that Node.js can strip. It imports types with `import type`.
+- A code file imports no package, except the types of `@thrashplay/wishem-scripts`.
+- A script cannot read or write a file, start a process, or use a secret. Each attempt is a fault with the text `ERR_ACCESS_DENIED`.
+
+## The events
+
+A script handles these events. A component gets at most one event for each input.
+
+| Event          | The handler runs when                                                                                            | `event`                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `time/advance` | A tick of the clock passes. The handler runs for each started live component.                                    | `{ type, ms, ticks, now }`                        |
+| `start`        | The component and its entity are enabled, and the component did not get `start` before.                          | `{ type }`                                        |
+| `enable`       | A started component was not live and is live.                                                                    | `{ type }`                                        |
+| `disable`      | A started component was live and is not live, and it is still in the model.                                      | `{ type }`                                        |
+| `changed`      | An input other than a tick changed a mapped prop of a started live component. The write of a handler is not one. | `{ type, props }`: the names of the changed props |
+
+A component is live when the component and its entity are enabled. A handler runs only for a component that has a script. No handler runs before the input `update/start`. The product construct sends `update/start` when it starts, so each live component gets `start` then.
+
+The handlers run after the change, for each entity in the order of the entities, and for one entity for each component in its order. A handler gets the props after the writes of the handlers before it.
+
+A key of the default export that is not the name of an event is kept, and the product never calls it.
+
+## The context
+
+The context has `event`, `self`, `random`, and four lookups.
+
+- `self`: `{ component, entity, componentType }` of the component of the handler.
+- `random()`: a number from 0 to less than 1. The sequence depends on the input and on the component, so a replay gives the same values.
+- `entity(id)`: the entity with its flag `enabled` and its components, or `undefined`.
+- `component(id)`: the component with its `props`, or `undefined`. A component of a type with no script has `props: undefined`.
+- `components(entity, componentType)`: the components of one type of an entity, in order.
+- `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
+
+The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
+
+This script counts the components of a type and starts with a random value:
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+const ITEM = 'ct_22222222-2222-4222-8222-222222222222'
+
+interface Props {
+  readonly total: number | undefined
+  readonly seed: number | undefined
+}
+
+const script: Script<Props> = {
+  start: (_props, { random }) => ({ seed: Math.floor(random() * 100) }),
+  'time/advance': (_props, { entitiesWith }) => ({ total: entitiesWith(ITEM).length }),
+}
+
+export default script
+```
+
+## The events that a change tool causes
+
+A change of the target `product` goes to the running product construct. The construct gives these events:
+
+- `addEntity` and `addComponent`: `start` for each new component that is live. A new component that is disabled gets `start` when it is live the first time.
+- `addComponentType` and `addField`: no event for a component. The product construct gets the new definitions. A kept component gets `changed` only for a mapped prop whose value changed.
+- `removeEntity` and `removeComponent`: no event for a removed component.
+- `removeField`: the prop that a sidecar maps to the removed field has no value after the change. The sidecar stays. The tool gives a warning for each sidecar that maps a prop to the removed field.
+- `setField` and `clearField`: `changed` for a mapped prop, for a started live component. A field that no sidecar maps causes no event.
+- `setEnabled`: `enable` or `disable` for a started component, or `start` for a component that is live the first time.
+- A component of an asset gets no event. An asset is not live.
+
+A component that keeps its ID and gets a different type is a removal and an addition. The script of the new type gets `start`, and the script of the old type gets no more events. No change tool does this.
+
+A product that does not run gets no event. The product construct sends `start` for each live component when it starts.
+
+## A fault
+
+A handler faults when it throws, returns a value that is not an object, returns a prop that the prop map does not have, or returns a value that the store refuses. Then:
+
+- The change that caused the event applies to the model. No write of a handler of that change applies.
+- The product records the fault: the script, the event, the entity, the component, and the message.
+- No handler runs while the fault is held. The changes of the store still apply.
+- The clock pauses. The product construct sends `time/set-running` with `running` set to `false`. A tick is refused with `A fault of the script <name> holds the construct.`
+- The product construct prints the line `the script <name> failed at the event <event>: <message>`. The workbench shows the callout `Script error` with the same text.
+
+The designer corrects the script and presses Resume. Resume sends `time/set-running` with `running` set to `true`. It clears the fault and sends the events that the fault held back.
+
+A handler of `start` can fault in `update/start`. Resume then clears the fault, and the product construct sends `update/start` again.
+
+A refused `update/start` shows as a fault too. The hub refuses `update/start` while a fault is held. The fault then has the event `update/start`, the script `update`, no entity, no component, and the text of the refusal as the message.
+
+Say a fault to the designer in plain words. Give the name of the script and the text of the message.

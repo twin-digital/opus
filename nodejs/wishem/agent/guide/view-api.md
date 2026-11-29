@@ -1,0 +1,131 @@
+# The view API
+
+A React view draws one component. It is a React component in a `.tsx` file. This topic gives the props of a view, the prop `wishem`, and the views of a nested entity.
+
+## The files of a view
+
+A view is two files in the folder of the React views of the product:
+
+- `<name>.tsx`: the code file. Its default export is the React component.
+- `<name>.view.json`: the sidecar. It holds `kind` (`react`), the `componentType`, and the prop map `props`. See the topic `sidecars`.
+
+The renderer draws one picture for each enabled component of the component type. It draws the pictures in the order of the entities, and for one entity in the order of its components. It draws nothing for a disabled component or a disabled entity. A file that ends with `.test.tsx` is not a view. Use `readView` to read both files of a view.
+
+## The props
+
+A view gets one prop for each name of the prop map, in the order of the map. The value is the value of the field. A field with no value gives a prop with no value, so declare each prop with `| undefined`. A field that the map does not name gives no prop.
+
+The type of a prop follows the type of its field:
+
+| Field type       | Type of the prop                    |
+| ---------------- | ----------------------------------- |
+| `string`         | `string \| undefined`               |
+| `number`         | `number \| undefined`               |
+| `boolean`        | `boolean \| undefined`              |
+| `reference`      | `ReactNode`                         |
+| `reference-list` | `readonly ReactNode[] \| undefined` |
+| `bytes`          | `string \| undefined`               |
+| `asset`          | `string \| undefined`               |
+
+The value of a `bytes` prop is the content hash. The value of an `asset` prop is the ID of the asset. The renderer draws no asset.
+
+Each view declares its own `Props` type. The generator writes the types in `<name>.view.gen.ts`: `Values` (the type of each value that `setField` takes) and `Props`.
+
+This view draws a title:
+
+```tsx
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+interface Values {
+  title: string
+}
+
+interface Props {
+  title: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const TitleView = ({ title }: Props) => <h1>{title}</h1>
+
+export default TitleView
+```
+
+## The prop wishem
+
+Each view gets the prop `wishem` with two functions:
+
+- `wishem.setField(name, value)` sends one change for the field that the prop map gives for that name, in the component of the view. The view gives no ID. A name that the map does not have gives the outcome `invalid`, and sends nothing.
+- `wishem.submit(input)` sends an input as it is.
+
+Each call gives a promise that never rejects. The promise has an outcome:
+
+- `{ ok: true, seq }`: the hub accepted the input.
+- `{ ok: false, reason, problems }`: the hub refused the input. The reason is `not-permitted`, `not-running`, `unknown-type`, or `invalid`.
+- `reason: 'unknown'`: the link ended before the result. The renderer does not send the input again.
+- `reason: 'failed'`: the hub failed to apply the input.
+
+This view changes its title when the person presses the button:
+
+```tsx
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+interface Values {
+  title: string
+}
+
+interface Props {
+  title: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const EditableTitle = ({ title, wishem }: Props) => (
+  <button
+    type='button'
+    onClick={() => {
+      void wishem.setField('title', 'Wishem studio').then((outcome) => {
+        if (!outcome.ok) {
+          console.warn(`The title is not saved: ${outcome.reason}`)
+        }
+      })
+    }}
+  >
+    {title}
+  </button>
+)
+
+export default EditableTitle
+```
+
+A renderer with no input port gives `not-permitted` for each call. The stage of the workbench gives the views of the product no input port, so a view of the product sends no change there.
+
+## A nested entity
+
+The prop of a `reference` field is the picture of the entity that the field names. The view decides where it puts the picture. The prop of a `reference-list` field is a list with one picture for each ID of the value, in the order of the value.
+
+An entity that a reference names is drawn only in the picture of its holder, and not at the top level. A cycle of references draws each entity one time on its path.
+
+```tsx
+import type { ReactNode } from 'react'
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+interface Props {
+  items: readonly ReactNode[] | undefined
+  wishem: ViewTools<Record<string, never>>
+}
+
+const List = ({ items }: Props) => (
+  <ul>
+    {items?.map((item, index) => (
+      <li key={index}>{item}</li>
+    ))}
+  </ul>
+)
+
+export default List
+```
+
+## The rules of a view
+
+- A view draws from its props. The model holds the data of the product, not the view.
+- The names `wishem` and `key` are reserved. A prop map cannot use them.
+- Never write the type of a view prop by hand when the generator can write it. Run the generator after a change of the model or of a prop map.
