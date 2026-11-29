@@ -391,6 +391,8 @@ export interface ScriptHost {
   /** The message of the failure, when `state` is `down`. */
   readonly failure: string | undefined
   onScan(listener: (scan: HostScanMessage) => void): () => void
+  /** Gets each line of the watch of the script process. With no listener, the lines go to `onLine`. */
+  onWatchLine(listener: (line: string) => void): () => void
   /** Runs when a call fails, and at once when the script process ends, with no call. */
   onDown(listener: (message: string) => void): () => void
   /** Gives the script process the result of the submit of the scan `scan`. */
@@ -438,6 +440,8 @@ interface Bridge<Request, Reply> {
   callSync(request: Request, limitMs: number): CallResult<Reply>
   /** Gets each message of the child that is not the answer of a call (`ready`, `scan`, `line`, `watch-line`). */
   onMessage(listener: (message: Reply) => void): () => void
+  /** Gets the end of the child, once, as soon as the worker reports it, also when no call is pending. */
+  onEnded(listener: (ended: { code: number | null; signal: string | null }) => void): () => void
   /** Sends a message to the child that is not a call (`scanned`, `close`). */
   post(message: Request): void
   /** Sends a `close` message to the child, then `SIGKILL` after 5 seconds, then ends the worker thread. Gives the same promise on each call. */
@@ -957,22 +961,23 @@ The plan has its own empty changeset.
 
 ## Issues of the same files
 
-The open issues of the type `Bug` with the label `app:wishem` (checked on 2026-11-29): none. The open issues of the label `app:wishem` have the types `Feature`, `Task`, `Question`, and `Review` only.
+The open issues of the type `Bug` with the label `app:wishem` (checked on 2026-11-29): #919. The other open issues of the label `app:wishem` have the types `Feature`, `Task`, `Question`, and `Review`.
 
 Other open issues of the same files or behavior:
 
-| Issue            | What this change does                                                                                                                                                                               |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #843, #844, #895 | Merged. This change builds on them (see "What this change takes from #843, #844, and #895").                                                                                                        |
-| #885             | Not changed. The script process has no network on Node.js 25 or later and an open network on Node.js 24 (D11). The finisher adds a comment to #885 with this difference from the product construct. |
-| #761             | Partly: the stage sends `update/send` only (D14). The general inputs of the stage stay open. The finisher adds a comment to #761.                                                                   |
-| #711             | Not done. The record and `scriptWrites` give the script as the source (D9); the authored state holds no source. The finisher adds a comment to #711.                                                |
-| #875             | Not done. A restart of the script process and the code in the state belong to it (D4). The finisher adds a comment to #875.                                                                         |
-| #870, #874       | Not done. The agent and its tool server use `update/send`, `update/resume`, and `scriptWrites`. The finisher adds a comment to #870.                                                                |
-| New              | `wishem.send` in PixiJS views and in Godot views (Non-Goals). The finisher makes a `Feature` issue with the label `app:wishem` and links it to #613 (an input subsystem in the Godot application).  |
-| #613             | Not done. A Godot view has no input subsystem, so it cannot send `update/send`. The new issue above depends on it.                                                                                  |
-| #859             | Not done. The generator of the workbench runs by hand for the workbench scripts (`generate --scripts`).                                                                                             |
-| #822, #716       | Not done. The panels stay as they are; the callout is not a part of the product panel.                                                                                                              |
+| Issue            | What this change does                                                                                                                                                                                                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #919             | Fixed by the archive of this change, not closed here. The delta of the requirement "The container diagram of the runtime units" has the relationship "Reads [file system]" from the workbench process to the product scripts folder (#874), and not the clause that denies it. The finisher closes #919 after the archive. |
+| #843, #844, #895 | Merged. This change builds on them (see "What this change takes from #843, #844, and #895").                                                                                                                                                                                                                               |
+| #885             | Not changed. The script process has no network on Node.js 25 or later and an open network on Node.js 24 (D11). The finisher adds a comment to #885 with this difference from the product construct.                                                                                                                        |
+| #761             | Partly: the stage sends `update/send` only (D14). The general inputs of the stage stay open. The finisher adds a comment to #761.                                                                                                                                                                                          |
+| #711             | Not done. The record and `scriptWrites` give the script as the source (D9); the authored state holds no source. The finisher adds a comment to #711.                                                                                                                                                                       |
+| #875             | Not done. A restart of the script process and the code in the state belong to it (D4). The finisher adds a comment to #875.                                                                                                                                                                                                |
+| #870, #874       | Not done. The agent and its tool server use `update/send`, `update/resume`, and `scriptWrites`. The finisher adds a comment to #870.                                                                                                                                                                                       |
+| New              | `wishem.send` in PixiJS views and in Godot views (Non-Goals). The finisher makes a `Feature` issue with the label `app:wishem` and links it to #613 (an input subsystem in the Godot application).                                                                                                                         |
+| #613             | Not done. A Godot view has no input subsystem, so it cannot send `update/send`. The new issue above depends on it.                                                                                                                                                                                                         |
+| #859             | Not done. The generator of the workbench runs by hand for the workbench scripts (`generate --scripts`).                                                                                                                                                                                                                    |
+| #822, #716       | Not done. The panels stay as they are; the callout is not a part of the product panel.                                                                                                                                                                                                                                     |
 
 ## The test guide
 

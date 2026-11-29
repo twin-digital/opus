@@ -1296,7 +1296,7 @@ const containers = {
         right(cScriptProcess, cScriptProcess.y + LY.wk.en),
       ],
       'Kills\n[SIGKILL]',
-      [560, cScriptProcess.y + LY.wk.en],
+      [645, cScriptProcess.y + LY.wk.en],
     ),
     stacked('quiet', cScriptProcess, cWorkbenchScripts, 100, 'Reads and watches [file system]'),
     rel(

@@ -74,6 +74,7 @@ wishem: product views /home/ana/games/my-game/product/views/react
 wishem: workbench scripts run in the process 4242
 wishem: product: 0 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
+wishem: tool server at http://127.0.0.1:43111/mcp
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
