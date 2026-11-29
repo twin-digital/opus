@@ -176,6 +176,11 @@ The update subsystem SHALL send `start` to a component the first time that the c
 - **WHEN** the scripts started, and an input `store/add-entity` adds an entity with an enabled `Counter` component
 - **THEN** the handler of `start` runs for that component in that input, and for no other component
 
+#### Scenario: A component that gets a different type
+
+- **WHEN** the scripts started, and an input `store/replace-model` keeps the ID of a live component and changes its component type to one with a script
+- **THEN** the handler of `start` of the script of the new type runs for that component in that input, and no handler of the old type runs
+
 #### Scenario: A component that is disabled at the start
 
 - **WHEN** a `Counter` component has `enabled: false` at `update/start`, and a later input sets its `enabled` to `true`

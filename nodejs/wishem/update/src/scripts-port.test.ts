@@ -1,0 +1,219 @@
+import { createStore, type Model } from '@thrashplay/wishem-core'
+import { TIME_ID, createTime, startClock, timeInputs, type ClockTimer, type TimePart } from '@thrashplay/wishem-clock'
+import { createHub, hubInputs, type Hub } from '@thrashplay/wishem-hub'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import { describe, expect, it } from 'vitest'
+import type { ScriptFault, UpdatePart } from './part.js'
+import { attachScripts } from './scripts-port.js'
+import { UPDATE_ID, UPDATE_START, createUpdate } from './update.js'
+
+const THING = 'ct_11111111-1111-4111-8111-111111111111'
+const COUNT = 'fld_11111111-1111-4111-8111-111111111111'
+const E1 = 'e_11111111-1111-4111-8111-111111111111'
+const C1 = 'c_11111111-1111-4111-8111-111111111111'
+
+const model: Model = {
+  definitions: [{ id: THING, label: 'Thing', fields: [{ id: COUNT, label: 'count', type: 'number' }] }],
+  entities: [
+    {
+      id: E1,
+      enabled: true,
+      components: [{ id: C1, type: THING, enabled: true, fields: { [COUNT]: 0 } }],
+    },
+  ],
+}
+
+/** Lets the queued inputs of the ports run. */
+const flush = async () => {
+  for (let i = 0; i < 10; i++) {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+  }
+}
+
+const build = (handlers: LoadedScript['handlers']) => {
+  const script: LoadedScript = { name: 'Thing', componentType: THING, props: { count: COUNT }, handlers }
+  const hub = createHub({
+    subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), scripts: [script] })],
+    checkpointInterval: 1000,
+  })
+  const controls = hub.attach({ id: 'controls', kind: 'input' })
+  hub.start()
+  return { hub, controls }
+}
+
+const update = (hub: Hub) => hub.read()[UPDATE_ID] as UpdatePart
+const time = (hub: Hub) => hub.read()[TIME_ID] as TimePart
+const types = (hub: Hub) => hub.record().map((input) => `${input.source}:${input.type}`)
+
+const failingAt = (ticks: number) => {
+  let seen = 0
+  const state = { broken: true }
+  const handlers: LoadedScript['handlers'] = {
+    'time/advance': () => {
+      seen += 1
+      if (state.broken && seen >= ticks) {
+        throw new Error('boom')
+      }
+      return undefined
+    },
+  }
+  return { handlers, state }
+}
+
+describe('attachScripts', () => {
+  it('sends update/start from the source scripts as the first input', async () => {
+    const { hub } = build({})
+    attachScripts(hub)
+    await flush()
+    expect(types(hub)).toEqual(['scripts:update/start'])
+    expect(update(hub).begun).toBe(true)
+  })
+
+  it('pauses the time after a new fault', async () => {
+    const { handlers } = failingAt(3)
+    const { hub, controls } = build(handlers)
+    attachScripts(hub)
+    await controls.submit(timeInputs.setRunning(true))
+    for (let i = 0; i < 3; i++) {
+      await controls.submit(timeInputs.advance(50))
+    }
+    await flush()
+    expect(types(hub)).toEqual([
+      'scripts:update/start',
+      'controls:time/set-running',
+      'controls:time/advance',
+      'controls:time/advance',
+      'controls:time/advance',
+      'scripts:time/set-running',
+    ])
+    expect(time(hub)).toMatchObject({ ticks: 3, running: false })
+    expect(update(hub).fault).not.toBeNull()
+  })
+
+  it('sends one pause for the five ticks of one call of the clock', async () => {
+    const { handlers } = failingAt(1)
+    const { hub, controls } = build(handlers)
+    attachScripts(hub)
+    await flush()
+    let tick = (): void => undefined
+    let clockNow = 0
+    const timer: ClockTimer = {
+      start: (callback) => {
+        tick = callback
+        return () => undefined
+      },
+    }
+    const clock = startClock(controls, { timer, now: () => clockNow })
+    await controls.submit(timeInputs.setRunning(true))
+    clockNow = 250
+    tick()
+    await flush()
+    clock.stop()
+    expect(types(hub).filter((entry) => entry.endsWith('time/advance'))).toHaveLength(1)
+    expect(types(hub).filter((entry) => entry === 'scripts:time/set-running')).toHaveLength(1)
+    expect(time(hub).running).toBe(false)
+  })
+
+  it('pauses after a rewind to a held fault with running true, and calls onFault no more', async () => {
+    const { handlers } = failingAt(1)
+    const { hub, controls } = build(handlers)
+    const scripts = attachScripts(hub)
+    const faults: ScriptFault[] = []
+    scripts.onFault((fault) => faults.push(fault))
+    await controls.submit(timeInputs.setRunning(true))
+    await controls.submit(timeInputs.advance(50))
+    await flush()
+    const seq = update(hub).fault?.seq as number
+    expect(faults).toHaveLength(1)
+    expect(time(hub).running).toBe(false)
+    await controls.submit(hubInputs.rewind(seq))
+    await flush()
+    expect(types(hub).slice(-2)).toEqual(['controls:hub/rewind', 'scripts:time/set-running'])
+    expect(update(hub).fault?.seq).toBe(seq)
+    expect(time(hub).running).toBe(false)
+    expect(faults).toHaveLength(1)
+  })
+
+  it('sends no pause after Resume', async () => {
+    const { handlers, state } = failingAt(1)
+    const { hub, controls } = build(handlers)
+    attachScripts(hub)
+    await controls.submit(timeInputs.advance(50))
+    await flush()
+    state.broken = false
+    await controls.submit(timeInputs.setRunning(true))
+    await flush()
+    expect(update(hub).fault).toBeNull()
+    expect(time(hub).running).toBe(true)
+    expect(types(hub).at(-1)).toBe('controls:time/set-running')
+  })
+
+  it('sends update/start again when a fault of update/start clears', async () => {
+    const calls: string[] = []
+    const state = { broken: true }
+    const { hub, controls } = build({
+      start: (_props, { self }) => {
+        calls.push(self.component)
+        if (state.broken) {
+          throw new Error('boom')
+        }
+        return undefined
+      },
+    })
+    attachScripts(hub)
+    await flush()
+    expect(update(hub)).toMatchObject({ begun: false })
+    expect(update(hub).fault?.event).toBe('start')
+    state.broken = false
+    await controls.submit(timeInputs.setRunning(true))
+    await flush()
+    expect(types(hub).filter((entry) => entry === `scripts:${UPDATE_START}`)).toHaveLength(2)
+    expect(update(hub)).toMatchObject({ begun: true, fault: null, started: [C1] })
+    expect(calls).toEqual([C1, C1])
+  })
+
+  it('calls onFault one time for each new fault', async () => {
+    const { handlers } = failingAt(1)
+    const { hub, controls } = build(handlers)
+    const scripts = attachScripts(hub)
+    const faults: ScriptFault[] = []
+    const stop = scripts.onFault((fault) => faults.push(fault))
+    await controls.submit(timeInputs.advance(50))
+    await controls.submit(timeInputs.advance(50))
+    await flush()
+    expect(faults.map((fault) => fault.message)).toEqual(['boom'])
+    await controls.submit(timeInputs.setRunning(true))
+    await controls.submit(timeInputs.advance(50))
+    await flush()
+    expect(faults).toHaveLength(2)
+    expect(faults[1]?.seq).toBeGreaterThan(faults[0]?.seq)
+    stop()
+    await controls.submit(timeInputs.setRunning(true))
+    await controls.submit(timeInputs.advance(50))
+    await flush()
+    expect(faults).toHaveLength(2)
+  })
+
+  it('calls onFault when the hub refuses update/start', async () => {
+    const { handlers } = failingAt(1)
+    const { hub, controls } = build(handlers)
+    const first = attachScripts(hub)
+    await controls.submit(timeInputs.advance(50))
+    await flush()
+    first.close()
+    const second = attachScripts(hub)
+    const faults: ScriptFault[] = []
+    second.onFault((fault) => faults.push(fault))
+    await flush()
+    expect(faults).toHaveLength(1)
+    expect(faults[0]).toMatchObject({ event: UPDATE_START })
+    expect(faults[0]?.message).toContain('A fault of the script Thing holds the construct.')
+  })
+
+  it('throws when the hub is not running', () => {
+    const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store: createStore({ model }) })] })
+    expect(() => attachScripts(hub)).toThrow('The hub is not running.')
+  })
+})

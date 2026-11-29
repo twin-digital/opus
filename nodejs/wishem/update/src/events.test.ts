@@ -1,6 +1,6 @@
 import type { Model, PropMap } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { changedProps, eventsOf, liveComponents, type EventRuleInput } from './events.js'
+import { changedProps, eventsOf, liveComponents, retypedComponents, type EventRuleInput } from './events.js'
 
 const TYPE = 'ct_11111111-1111-4111-8111-111111111111'
 const PLAIN = 'ct_22222222-2222-4222-8222-222222222222'
@@ -169,6 +169,48 @@ describe('eventsOf', () => {
       { event: 'changed', entity: E2, component: A, componentType: TYPE, props: ['first'] },
     ])
     expect(result.started).toEqual([A, B])
+  })
+})
+
+describe('a component that keeps its ID and gets a different type', () => {
+  const retyped = model([
+    { entity: E1, components: [{ id: A, type: PLAIN }, { id: B }] },
+    { entity: E2, components: [{ id: C, type: PLAIN }] },
+  ])
+
+  it('names the retyped components', () => {
+    expect([...retypedComponents(plain, retyped)]).toEqual([A])
+  })
+
+  it('gives start to the new type, and no event to the old type', () => {
+    const result = eventsOf(
+      input({ model: retyped, started: [A, B, C], live: new Set([A, B, C]), retyped: new Set([A]) }),
+    )
+    expect(names(result)).toEqual([`start:${A}`])
+    expect(result.events[0]).toMatchObject({ componentType: PLAIN })
+    expect(result.started).toEqual([A, B, C])
+  })
+
+  it('gives start in place of changed and time/advance', () => {
+    const result = eventsOf(
+      input({
+        model: retyped,
+        started: [A, B, C],
+        live: new Set([A, B, C]),
+        retyped: new Set([A]),
+        changed: { [A]: ['first'] },
+        tick: true,
+      }),
+    )
+    expect(names(result)).toEqual([`start:${A}`, `time/advance:${B}`, `time/advance:${C}`])
+  })
+
+  it('gives no start to a retyped component that is not live', () => {
+    const result = eventsOf(
+      input({ model: disable(retyped, E1, A), started: [A, B, C], live: new Set([A, B, C]), retyped: new Set([A]) }),
+    )
+    expect(result.events).toEqual([])
+    expect(result.started).toEqual([B, C])
   })
 })
 

@@ -27,7 +27,7 @@ For one input, the update subsystem compares the model before and after the inpu
 | `changed`      | An input other than `time/advance` changed a mapped prop of a started live component. |
 | `time/advance` | A tick, for each started live component.                                              |
 
-A component is live when the component and its entity are enabled. A component that leaves the model gets no event. Before `update/start`, no handler runs. A write of a handler does not send `changed`.
+A component is live when the component and its entity are enabled. A component that leaves the model gets no event. A component that keeps its ID and gets a different component type is a removal and an addition: the script of the new type gets `start`, and the old type gets no more events. Before `update/start`, no handler runs. A write of a handler does not send `changed`.
 
 ## The order
 
@@ -47,22 +47,53 @@ When no handler changes a field, the wrapped store returns the same part object,
 
 - `begun` is `true` after `update/start`.
 - `started` holds the components of the model that got `start`, in the model order. It also holds a component of a type with no script.
-- `fault` and `missed` are `null`.
+- `fault` is the fault of a handler, or `null`. `missed` is the state of the held events while a fault is held, or `null`. See "The fault of a handler".
 - `writes` holds the writes of the handlers of the last input.
 
 ## update/start
 
 `attachScripts(hub)` attaches the input subsystem `scripts` to a running hub and sends `update/start`. The input is in the record, so a rewind and a replay run the `start` handlers again at the same position. `random()` in a handler gives the same values in a replay, because its seed is the sequence number of the input and the component ID.
 
+## The fault of a handler
+
+A handler faults when it throws, returns a value that is not an object, returns a prop that the map does not hold, or returns a value that the store refuses. The update subsystem then stops the handlers of that input and accepts the input:
+
+- The input of the store applies. No write of a handler of that input applies.
+- `fault` holds `script`, `event`, `entity`, `component`, `message` (`errorText` of the error), and `seq` (the sequence number of the input).
+- `begun` and `started` keep their values from before the input. For a tick, the part `time` has one more tick.
+- `missed.live` holds the started components that were live before the input, in the model order. `missed.changed` holds, for each of them, the names of the mapped props that the input of the store changed. For a fault in the input of a clear, `missed` keeps its earlier value.
+
+A fault of a native behavior still refuses the input.
+
+## The held fault
+
+While `fault` is not `null`:
+
+- No handler runs.
+- The wrapped store applies each input of the store. `missed.changed` gets the names of the props that the input changed.
+- `time/advance` and `update/start` are refused with `A fault of the script <name> holds the construct.`.
+- `time/set-running` with `running` `false` keeps the fault.
+
+`time/set-running` with `running` `true` clears `fault` and `missed`. In that input, the update subsystem sends the events that the fault held back, with the rule of the events: the components of `missed.live` are the components that were live before the input, and `missed.changed` gives the changed props. A component gets at most one event, in the model order. A component that was disabled and enabled again gets no event. When `begun` is `false`, the clear sends no event. The writes of these handlers apply in the input of the clear. A handler that faults at the clear gives a new fault, and `missed` stays.
+
+## The scripts port
+
+`attachScripts(hub)` gives a `ScriptsPort`:
+
+- It sends `update/start` after the attach, and again when a fault of `update/start` clears.
+- After each applied input, when `fault` is not `null` and `running` of the part `time` is `true`, it sends `time/set-running` with `running` `false`. It sends one pause for the ticks of one call of the clock, and one after a rewind to a held fault. It does not pause after Resume.
+- `onFault(listener)` calls the listener one time for each fault with a `seq` that the port has not seen. A rewind to a held fault gives no call. A refusal of `update/start` gives a call with the event `update/start`. It returns a function that removes the listener.
+- `close()` detaches the port.
+
 ## The refusal of an input
 
 The update subsystem refuses the input in these cases:
 
-- A handler throws an error, or returns a value that is not correct.
-- The store refuses a value that a handler or a behavior returns.
+- A native behavior throws an error, or the store refuses a value that a behavior returns.
+- A fault is held and the input is `time/advance` or `update/start`.
 - The joined state has no part `time` with the numbers `ticks` and `now`, for a tick.
 
-The hub then refuses the input with the reason `invalid`, and no part changes. The message of a problem of a handler starts with `The script "<name>" at the event "<event>" for the component "<component>": `.
+The hub then refuses the input with the reason `invalid`, and no part changes. A fault of a handler is not a refusal: see "The fault of a handler".
 
 ## A native behavior (`behaviors`)
 

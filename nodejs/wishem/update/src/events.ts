@@ -23,6 +23,8 @@ export interface EventRuleInput {
   readonly changed: Readonly<Record<Id, readonly string[]>>
   /** `true` for `time/advance`. */
   readonly tick: boolean
+  /** The components that kept their ID and got a different type. Each one is removed and added. Default: none. */
+  readonly retyped?: ReadonlySet<Id>
 }
 
 export interface EventRuleResult {
@@ -35,6 +37,16 @@ export interface EventRuleResult {
 /** The IDs of the enabled components of the enabled entities. */
 export const liveComponents = (model: Model): Set<Id> =>
   new Set(model.entities.flatMap((entity) => enabledComponents(entity).map((component) => component.id)))
+
+/** The IDs of the components that are in both models with a different type. */
+export const retypedComponents = (before: Model, after: Model): Set<Id> => {
+  const old = new Map(before.entities.flatMap((entity) => entity.components.map((c) => [c.id, c.type] as const)))
+  return new Set(
+    after.entities.flatMap((entity) =>
+      entity.components.filter((c) => old.has(c.id) && old.get(c.id) !== c.type).map((c) => c.id),
+    ),
+  )
+}
 
 /** For each component in both models: the names of the mapped props whose value changed, in the order of the map. */
 export const changedProps = (
@@ -67,7 +79,8 @@ export const eventsOf = (input: EventRuleInput): EventRuleResult => {
   if (!input.begun) {
     return { events: [], started: input.started }
   }
-  const startedBefore = new Set(input.started)
+  const retyped = input.retyped ?? new Set<Id>()
+  const startedBefore = new Set(input.started.filter((id) => !retyped.has(id)))
   const events: ComponentEvent[] = []
   const started: Id[] = []
   for (const entity of input.model.entities) {
@@ -83,7 +96,7 @@ export const eventsOf = (input: EventRuleInput): EventRuleResult => {
         continue
       }
       started.push(component.id)
-      const wasLive = input.live.has(component.id)
+      const wasLive = input.live.has(component.id) && !retyped.has(component.id)
       if (isLive && !wasLive) {
         events.push({ event: 'enable', ...target })
       } else if (!isLive && wasLive) {

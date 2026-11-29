@@ -25,8 +25,8 @@ import {
   type ScriptEvent,
 } from '@thrashplay/wishem-scripts'
 import { checkBehaviors } from './check-behaviors.js'
-import { changedProps, eventsOf, liveComponents, type ComponentEvent } from './events.js'
-import type { StoreWrite, UpdatePart } from './part.js'
+import { changedProps, eventsOf, liveComponents, retypedComponents, type ComponentEvent } from './events.js'
+import type { MissedEvents, ScriptFault, StoreWrite, UpdatePart } from './part.js'
 
 export const UPDATE_ID = 'update'
 export const UPDATE_START = 'update/start'
@@ -172,14 +172,14 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     return part
   }
 
-  /** Runs the handlers of the events of one input. Gives the model after the writes and the writes. */
+  /** Runs the handlers of the events of one input. Gives the model and the writes, or the first fault. */
   const runHandlers = (
     events: readonly ComponentEvent[],
     start: Model,
     input: RecordedInput,
     context: ApplyContext,
     tick: Tick | undefined,
-  ): { model: Model; writes: StoreWrite[] } => {
+  ): { model: Model; writes: StoreWrite[]; fault?: Omit<ScriptFault, 'seq'> } => {
     let model = start
     const writes: StoreWrite[] = []
     let lookups: Lookups | undefined
@@ -200,8 +200,6 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
         }),
         random: createRandom(input.seq, event.component),
       })
-      const prefix = `The script "${script.name}" at the event "${event.event}" for the component "${event.component}": `
-      const path = ['scripts', script.name, event.entity, event.component]
       try {
         const result = handler(lookups.component(event.component)?.props ?? Object.freeze({}), scriptContext)
         if (result === undefined) {
@@ -235,13 +233,76 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
           lookups = undefined
         }
       } catch (error) {
-        if (error instanceof InputRefusedError) {
-          return refuse(prefix, path, error.problems)
+        return {
+          model: start,
+          writes: [],
+          fault: {
+            script: script.name,
+            event: event.event,
+            entity: event.entity,
+            component: event.component,
+            message: errorText(error),
+          },
         }
-        return refuse(prefix, path, [{ message: errorText(error) }])
       }
     }
     return { model, writes }
+  }
+
+  const holdMessage = (fault: ScriptFault) => `A fault of the script ${fault.script} holds the construct.`
+
+  /** The input of the store while a fault is held: no handler, and `missed` keeps the change. */
+  const hold = (part: UpdatePart, fault: ScriptFault, input: RecordedInput, context: ApplyContext): UpdatePart => {
+    if (!storeTypes.has(input.type)) {
+      throw new InputRefusedError([{ message: holdMessage(fault) }])
+    }
+    const before = context.read()[store.id] as Model
+    const after = store.apply(before, input, context)
+    const missed = part.missed ?? { live: [], changed: {} }
+    const types = new Map(after.entities.flatMap((entity) => entity.components.map((c) => [c.id, c.type] as const)))
+    const retyped = retypedComponents(before, after)
+    const kept = (id: Id) => types.has(id) && !retyped.has(id)
+    const live = missed.live.filter(kept)
+    const started = part.started.filter(kept)
+    const changed: Record<Id, readonly string[]> = {}
+    const found = changedProps(before, after, propMapOf)
+    for (const id of live) {
+      const old = missed.changed[id] as readonly string[] | undefined
+      const added = found[id] as readonly string[] | undefined
+      const map = propMapOf(types.get(id) as Id)
+      const names =
+        old === undefined && added === undefined ?
+          []
+        : Object.keys(map ?? {}).filter((name) => old?.includes(name) === true || added?.includes(name) === true)
+      if (names.length > 0) {
+        changed[id] = names
+      }
+    }
+    const next: MissedEvents = { live, changed }
+    if (sameList(live, missed.live) && sameList(started, part.started) && isEqual(changed, missed.changed)) {
+      return part
+    }
+    return { ...part, started, missed: next, writes: [] }
+  }
+
+  /** `time/set-running` with `running: true` while a fault is held: sends the held events. */
+  const clear = (part: UpdatePart, input: RecordedInput, context: ApplyContext): UpdatePart => {
+    const model = context.read()[store.id] as Model
+    const missed = part.missed ?? { live: [], changed: {} }
+    const result = eventsOf({
+      begun: part.begun,
+      started: part.started,
+      live: new Set(missed.live),
+      model,
+      changed: missed.changed,
+      tick: false,
+    })
+    const handled = runHandlers(result.events, model, input, context, undefined)
+    if (handled.fault) {
+      return { ...part, fault: { ...handled.fault, seq: input.seq }, missed, writes: [] }
+    }
+    const started = sameList(result.started, part.started) ? part.started : result.started
+    return { ...part, started, fault: null, missed: null, writes: handled.writes }
   }
 
   const update: ModelSubsystem<UpdatePart> = {
@@ -249,23 +310,53 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     inputs: types,
     initial: { begun: false, started: [], fault: null, missed: null, writes: [] },
     apply: (part, input, context) => {
+      const held = part.fault
       if (input.type === SET_RUNNING) {
+        if (held !== null && isRecord(input.payload) && input.payload.running === true) {
+          return clear(part, input, context)
+        }
         return part.writes.length === 0 ? part : { ...part, writes: [] }
+      }
+      if (held !== null) {
+        return hold(part, held, input, context)
       }
       const tick = input.type === TICK ? readTick(input, context) : undefined
       const before = context.read()[store.id] as Model
       const isStoreInput = storeTypes.has(input.type)
       const after = isStoreInput ? store.apply(before, input, context) : before
       const begun = part.begun || input.type === UPDATE_START
+      const retyped = retypedComponents(before, after)
+      const live = liveComponents(before)
+      const changed = isStoreInput ? changedProps(before, after, propMapOf) : {}
       const result = eventsOf({
         begun,
         started: part.started,
-        live: liveComponents(before),
+        live,
         model: after,
-        changed: isStoreInput ? changedProps(before, after, propMapOf) : {},
+        changed,
         tick: tick !== undefined,
+        retyped,
       })
       const handled = runHandlers(result.events, after, input, context, tick)
+      if (handled.fault) {
+        const liveIds = after.entities
+          .flatMap((entity) => entity.components)
+          .map((component) => component.id)
+          .filter((id) => part.started.includes(id) && live.has(id) && !retyped.has(id))
+        const missedChanged: Record<Id, readonly string[]> = {}
+        for (const id of liveIds) {
+          const names = changed[id] as readonly string[] | undefined
+          if (names !== undefined) {
+            missedChanged[id] = names
+          }
+        }
+        return {
+          ...part,
+          fault: { ...handled.fault, seq: input.seq },
+          missed: { live: liveIds, changed: missedChanged },
+          writes: [],
+        }
+      }
       let model = handled.model
       const writes = handled.writes
       if (tick) {

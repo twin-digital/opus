@@ -1052,8 +1052,8 @@ describe('createUpdate: scripts', () => {
       })
     })
 
-    it('refuses the input when a handler throws', async () => {
-      const { tick, part } = await begin([
+    it('accepts the input and records a fault when a handler throws', async () => {
+      const { tick, part, update } = await begin([
         counterScript({
           'time/advance': () => {
             throw new Error('boom')
@@ -1062,15 +1062,18 @@ describe('createUpdate: scripts', () => {
       ])
       const before = part()
       const result = await tick()
-      expect(result).toMatchObject({ ok: false, reason: 'invalid' })
+      expect(result.ok).toBe(true)
       expect(part()).toBe(before)
+      expect(update().fault?.message).toBe('boom')
     })
 
-    it('refuses the input when a handler writes a value of the wrong type', async () => {
-      const { tick } = await begin([counterScript({ 'time/advance': () => ({ count: 'x' as unknown as number }) })])
+    it('records a fault when a handler writes a value of the wrong type', async () => {
+      const { tick, update } = await begin([
+        counterScript({ 'time/advance': () => ({ count: 'x' as unknown as number }) }),
+      ])
       const result = await tick()
-      expect(result).toMatchObject({ ok: false, reason: 'invalid' })
-      expect(JSON.stringify(result.ok ? [] : result.problems)).toContain(COUNT)
+      expect(result.ok).toBe(true)
+      expect(update().fault?.message).toContain('number')
     })
   })
 })
