@@ -18,7 +18,9 @@ const sidecar = parseSidecar(JSON.parse(readFileSync(resolve(import.meta.dirname
 
 const markup = (title: string | undefined) => {
   const container = document.createElement('div')
-  container.innerHTML = renderToStaticMarkup(createElement(view, { title, wishem: stubViewTools<Values>().tools }))
+  container.innerHTML = renderToStaticMarkup(
+    createElement(view, { title, renames: undefined, wishem: stubViewTools<Values>().tools }),
+  )
   return container
 }
 
@@ -29,7 +31,7 @@ const edit = async (outcome: Parameters<typeof stubViewTools<Values>>[0], text: 
   document.body.append(container)
   const root = createRoot(container)
   act(() => {
-    root.render(createElement(view, { title: 'Wishem', wishem: tools }))
+    root.render(createElement(view, { title: 'Wishem', renames: undefined, wishem: tools }))
   })
   act(() => {
     container.querySelector('button')?.click()

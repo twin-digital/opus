@@ -8,7 +8,7 @@ import { createStageInput, lastSendOf, reasonOf, waitForSend } from './stage-inp
 const listWith = (lastSend?: { seq: number; result: unknown }): Record<string, unknown> => ({
   constructs: {
     constructs: { play: { want: 'running', status: 'running', ...(lastSend ? { lastSend } : {}) } },
-  } satisfies { constructs: Record<string, unknown> } as unknown as ConstructList,
+  } satisfies { constructs: Record<string, unknown> },
 })
 
 const SEND: Input = { type: 'update/send', payload: { component: 'c_1', name: 'reset' } }

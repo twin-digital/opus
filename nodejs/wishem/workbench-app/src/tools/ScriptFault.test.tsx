@@ -9,6 +9,7 @@ import { ScriptFault } from './ScriptFault.js'
 
 const COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const model: Model = {
+  assets: [],
   definitions: [{ id: 'ct_1', label: 'AppBar', fields: [] }],
   entities: [
     {

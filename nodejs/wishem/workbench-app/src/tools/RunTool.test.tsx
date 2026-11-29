@@ -403,7 +403,7 @@ describe('RunTool', () => {
           componentType: TYPE,
           props: { color: FIELD },
           view: ((props: ViewProps) => {
-            captured.tools = props.wishem as ViewTools<{ color: string }>
+            captured.tools = props.wishem
             return Capture(props)
           }) as never,
         },
