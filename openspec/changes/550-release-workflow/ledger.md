@@ -18,3 +18,6 @@ Task 1: review (sonnet) Spec ok, Needs fixes, 0 C / 1 I / 2 M. I1 docs-check lin
 Task 2: dispatched (implementer: sonnet), base 8e60c169
 Task 2: implementer DONE, commit 0fc6f524 (finish-check ok; bump check: patch). Concerns: install guide test needs a build of dist; new assertion has no failing run; no lint/typecheck run. Review dispatched (sonnet).
 Task 2: review (sonnet) Spec ok, Approved, 0 C / 0 I / 2 M (to the final review). Task 2: complete (commit 0fc6f524).
+Task 3: dispatched (implementer: sonnet), base 32457c76
+Task 3: implementer DONE_WITH_CONCERNS, commits c1823a81, 165eef1b (finish-check ok; guide test 3/3 in 5.5 s). Concerns: extra docs-check changeset; subtests to avoid ECONNREFUSED (cause unknown); realpathSync for the permission model; diagram card 92 px, long lane; 97 crossings = main; no lint/typecheck. Review dispatched (sonnet).
+Task 3: review (sonnet) Spec ok, Approved, 0 C / 0 I / 4 M (to the final review: lane 6 px from its neighbour; arrowhead spacing; npm cache on a cold runner; no comment on the parent test form). ECONNREFUSED cause found: the root after() of node:test runs after the first awaited test. Task 3: complete (commits c1823a81, 165eef1b).
