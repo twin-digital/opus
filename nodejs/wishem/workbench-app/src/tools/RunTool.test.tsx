@@ -600,6 +600,27 @@ describe('RunTool', () => {
       expect(button('Resume').getAttribute('aria-disabled')).toBeNull()
     })
 
+    describe('a fault of a write through a reference', () => {
+      const REFERENCE_MESSAGE =
+        'The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a.'
+      const referenceFault = () => colorFault({ script: 'Painter', message: REFERENCE_MESSAGE, reference: 'target' })
+
+      it('shows the line with the second sentence of a reference', async () => {
+        await stageOf(updatePart(referenceFault()))
+        expect(lines()).toEqual([
+          'The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a. Select a different component, or repair the target, then press Resume.',
+        ])
+      })
+
+      it('shows the line of the new code when a reload held the script of the fault', async () => {
+        const missed = { live: [], changed: {}, reloaded: ['Painter'], corrected: ['Painter'] }
+        await stageOf(updatePart(referenceFault(), { missed, version: 2 }))
+        expect(lines()).toEqual([
+          `The script Painter failed at the event time/advance: ${REFERENCE_MESSAGE} The construct has the new code. Press Resume to continue.`,
+        ])
+      })
+    })
+
     it('shows the line of Resume when the reload held a different script', async () => {
       const missed = { live: [], changed: {}, reloaded: ['Count'], corrected: ['Count'] }
       await stageOf(updatePart(colorFault(), { missed, version: 2 }))

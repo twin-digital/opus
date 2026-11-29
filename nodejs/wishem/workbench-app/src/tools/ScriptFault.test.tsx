@@ -72,6 +72,20 @@ describe('ScriptFault', () => {
     expect(resume()).toBeDefined()
   })
 
+  it('shows the second sentence of a reference at the start', () => {
+    const fault = {
+      ...appBarFault,
+      script: 'Generator',
+      event: 'start',
+      message: 'The reference "target" is not valid: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b.',
+      reference: 'target',
+    }
+    draw({ store: model, update: updatePart(fault) })
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      'The script Generator failed at the event start: The reference "target" is not valid: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b. Select a different component, or repair the target, then press Resume.',
+    )
+  })
+
   it('tells that the construct has the new code when a reload corrected the script', () => {
     const missed = { live: [], changed: {}, reloaded: [], corrected: ['AppBar'] }
     draw({ store: model, update: updatePart(appBarFault, { missed }) })
