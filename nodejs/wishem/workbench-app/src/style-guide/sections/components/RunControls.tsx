@@ -23,9 +23,17 @@ const runBarStates = {
     enabled: controls('stop', 'resume', 'step'),
     readout: { ticks: 0, seconds: '0.00' },
   },
+  pausedWithFault: {
+    status: 'Paused',
+    enabled: controls('stop', 'resume', 'back'),
+    readout: { ticks: 3, seconds: '0.15' },
+  },
   failed: { status: 'Failed', enabled: controls('run') },
   noLink: { status: 'Not running', enabled: controls() },
 } satisfies Record<string, RunState>
+
+const FAULT_LINE =
+  'The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.'
 
 /**
  * The button of the run bar, the run bar, and the stage frame.
@@ -83,6 +91,11 @@ export const RunControls = () => (
           state={runBarStates.pausedAtStart}
           alert='Step back was not done. The construct has no tick to step back.'
         />
+      </div>
+    </Specimen>
+    <Specimen label='Run bar, script fault'>
+      <div className='p-4'>
+        <RunBar state={runBarStates.pausedWithFault} alert={FAULT_LINE} />
       </div>
     </Specimen>
     <Specimen label='Run bar, no link'>
