@@ -6,6 +6,8 @@ import type { LoadedScript, ScriptSet } from './types.js'
 export { readScriptDigests, readScriptSources }
 export type { ReadScriptSourcesOptions } from './read-sources.js'
 export type { ScriptDigests } from './digests.js'
+export { watchScripts } from './watch.js'
+export type { ScriptsWatch, WatchScriptsOptions } from './watch.js'
 
 /** Takes the next token of the load counter, also when it fails. Rejects with a `ScriptError`. */
 export const loadScriptSet = async (folder: string): Promise<ScriptSet> => {

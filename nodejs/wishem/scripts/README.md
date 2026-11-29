@@ -129,6 +129,16 @@ const second = await loadScriptSet('./scripts')
 changedScripts(first, second) // ['Count']
 ```
 
+### The watch
+
+`watchScripts(folder, { onChange, onError, quietMs })` watches one folder with `fs.watch`. It does not watch a sub-folder. It returns `{ close() }`.
+
+- `onChange(files)` runs one time for each burst of events, after `quietMs` (default 50) with no event. `files` holds the names of the files of the burst, with no repeat.
+- The watch reports a code file, a sidecar, and a helper file. It ignores a file that ends with `.script.gen.ts` or `.test.ts`.
+- `onError(error)` runs one time when the watch fails or the folder is removed. The message names the folder. The watch then closes.
+
+The watch reports a name. It does not read a file. Use `readScriptDigests` to find out what changed.
+
 ## The generator of the types
 
 The entry `@thrashplay/wishem-scripts/script-types` writes the types of the props.
