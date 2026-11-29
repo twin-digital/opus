@@ -157,6 +157,46 @@ describe('findHolds', () => {
     expect([...findHolds(withView, text).held]).toEqual([])
   })
 
+  it('holds no entity for an asset field that has the ID of an entity', () => {
+    const asset: Model = {
+      assets: [],
+      definitions: [{ id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'asset' }] }],
+      entities: [
+        { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
+        { id: B, enabled: true, components: [comp(B, CT_LIST)] },
+      ],
+    }
+    const { held, cycles } = findHolds(withView, asset)
+    expect([...held]).toEqual([])
+    expect(cycles).toEqual([])
+  })
+
+  it('holds no entity for a bytes field', () => {
+    const bytes: Model = {
+      assets: [],
+      definitions: [{ id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'bytes' }] }],
+      entities: [{ id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] }],
+    }
+    expect([...findHolds(withView, bytes).held]).toEqual([])
+  })
+
+  it('holds no entity for a reference of a component of an asset', () => {
+    const base = model({ [A]: undefined, [B]: undefined })
+    const withAsset: Model = {
+      ...base,
+      assets: [
+        {
+          id: 'a_11111111-1111-4111-8111-111111111111',
+          enabled: true,
+          components: [comp('x', CT_LIST, { [FLD_FIRST]: B })],
+        },
+      ],
+    }
+    const { held, cycles } = findHolds(withView, withAsset)
+    expect([...held]).toEqual([])
+    expect(cycles).toEqual([])
+  })
+
   it('gives one cycle when two paths reach the same cycle', () => {
     const FLD_SECOND = 'fld_aaaaaaaa-0000-4000-8000-000000000013'
     const D = 'e_aaaaaaaa-0000-4000-8000-000000000024'

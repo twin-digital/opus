@@ -1604,4 +1604,87 @@ describe('Renderer', () => {
       })
     })
   })
+
+  describe('an asset', () => {
+    const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+    const FLD_IMAGE = 'fld_ffffffff-0000-4000-8000-000000000041'
+    const FLD_BYTES = 'fld_ffffffff-0000-4000-8000-000000000042'
+    const CT_MEDIA = 'ct_ffffffff-0000-4000-8000-000000000043'
+    const assetComponent = comp(ASSET, CT_A, { [FLD_TITLE]: 'Asset' })
+    const withAsset = (): Model => ({
+      ...baseModel(),
+      assets: [{ id: ASSET, enabled: true, components: [assetComponent] }],
+    })
+
+    it('draws one picture of the view for the entity and none for the asset', () => {
+      draw(startWorld({ ...withAsset(), entities: [baseModel().entities[0] as Entity] }).output)
+      expect(wrappers().map((wrapper) => wrapper.dataset.wishemComponent)).toEqual([cid(E1, CT_A)])
+      expect(container.textContent).not.toContain('Asset')
+    })
+
+    it('keeps the pictures of the entities and reports no error when an input adds an asset', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const { input, output } = startWorld(baseModel())
+      draw(output)
+      const before = container.innerHTML
+      await act(async () => {
+        const result = await input.submit(
+          inputs.addAsset({
+            id: ASSET,
+            components: [{ id: assetComponent.id, type: CT_A, fields: { [FLD_TITLE]: 'Asset' } }],
+          }),
+        )
+        expect(result.ok).toBe(true)
+      })
+      expect(container.innerHTML).toBe(before)
+      expect(warn).not.toHaveBeenCalled()
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    const mediaModel = (fields: Component['fields']): Model => ({
+      assets: [{ id: ASSET, enabled: true, components: [] }],
+      definitions: [
+        {
+          id: CT_MEDIA,
+          label: 'Media',
+          fields: [
+            { id: FLD_IMAGE, label: 'image', type: 'asset' },
+            { id: FLD_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+          ],
+        },
+      ],
+      entities: [{ id: E1, enabled: true, components: [comp(E1, CT_MEDIA, fields)] }],
+    })
+    const mediaView = (received: ViewProps[]): ViewSource => ({
+      name: 'Media',
+      componentType: CT_MEDIA,
+      props: { image: FLD_IMAGE, bytes: FLD_BYTES },
+      view: (props) => {
+        received.push(props)
+        return null
+      },
+    })
+
+    it('gives a view the ID of the asset and the hash as strings', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(mediaModel({ [FLD_IMAGE]: ASSET, [FLD_BYTES]: HASH })).output, tableOf(mediaView(received)))
+      expect(received.at(-1)).toMatchObject({ image: ASSET, bytes: HASH })
+    })
+
+    it('gives a view no value for a field with no value', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(mediaModel({})).output, tableOf(mediaView(received)))
+      expect(received.at(-1)?.image).toBeUndefined()
+      expect(received.at(-1)?.bytes).toBeUndefined()
+    })
+
+    it('does not draw the asset that an asset field names', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(mediaModel({ [FLD_IMAGE]: ASSET })).output, tableOf(mediaView(received), sourceA))
+      expect(container.querySelectorAll('[data-wishem-entity]')).toHaveLength(1)
+      expect(container.querySelector(`[data-wishem-entity="${ASSET}"]`)).toBeNull()
+    })
+  })
 })
