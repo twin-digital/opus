@@ -2,11 +2,12 @@
 import { createServer } from 'node:net'
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { TIME_ID } from '@thrashplay/wishem-clock'
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { ModelError } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import type { HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeFixtureBuild, writeFakeGodot } from './fixture-build.js'
@@ -296,7 +297,7 @@ describe('the manifest and the model of the product process', () => {
   })
 })
 
-describe('the clock and the behaviors of the product process', () => {
+describe('the clock and the scripts of the product process', () => {
   const SAMPLE = resolve(import.meta.dirname, '..', '..', '..', 'sample-product')
   const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 
@@ -309,11 +310,9 @@ describe('the clock and the behaviors of the product process', () => {
     ]
   }
 
-  it('runs the behaviors that it gets at each tick', { timeout: TEST_MS }, async () => {
-    const { behaviors } = (await import(pathToFileURL(join(SAMPLE, 'dist', 'index.js')).href)) as {
-      behaviors: Parameters<typeof startProductProcess>[0]['behaviors']
-    }
-    const { product } = await start(await build(), { behaviors })
+  it('runs the scripts that it gets at each tick', { timeout: TEST_MS }, async () => {
+    const scripts = await loadScripts(join(SAMPLE, 'scripts'))
+    const { product } = await start(await build(), { scripts })
     const link = await connect(product)
 
     await until(
@@ -322,7 +321,38 @@ describe('the clock and the behaviors of the product process', () => {
     )
   })
 
-  it('runs no behavior when it gets none', { timeout: TEST_MS }, async () => {
+  it('gives a client the parts time, update, and store in welcome', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build(), { scripts: await loadScripts(join(SAMPLE, 'scripts')) })
+    const link = await connect(product)
+
+    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+  })
+
+  it('prints the fault line and pauses the time when a handler throws', { timeout: TEST_MS }, async () => {
+    const [count] = await loadScripts(join(SAMPLE, 'scripts'))
+    const failing: LoadedScript = {
+      ...count,
+      name: 'Boom',
+      handlers: {
+        'time/advance': () => {
+          throw new Error('boom')
+        },
+      },
+    }
+    const { product, lines } = await start(await build(), { scripts: [failing] })
+    const link = await connect(product)
+
+    await until(
+      () => lines.includes('wishem: the script Boom failed at the event time/advance: boom'),
+      () => lines.join('\n'),
+    )
+    await until(
+      () => !(link.ports.viewer.read()[TIME_ID] as TimePart).running,
+      () => JSON.stringify(link.ports.viewer.read()[TIME_ID]),
+    )
+  })
+
+  it('runs no script when it gets none', { timeout: TEST_MS }, async () => {
     const { product } = await start(await build())
     const link = await connect(product)
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProductCodeCheck } from '@thrashplay/wishem-construct-manager/node'
+import type { ProductScriptsCheck } from '@thrashplay/wishem-construct-manager/node'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
 
 vi.mock('@thrashplay/wishem-host-nodejs', () => ({
@@ -10,7 +10,7 @@ vi.mock('@thrashplay/wishem-host-nodejs', () => ({
 vi.mock('@thrashplay/wishem-construct-manager', () => ({ createConstructList: vi.fn(() => ({ id: 'constructs' })) }))
 vi.mock('@thrashplay/wishem-construct-manager/node', () => ({
   attachConstructManager: vi.fn(),
-  checkProductCode: vi.fn(),
+  checkProductScripts: vi.fn(),
   childProcessLauncher: vi.fn(() => 'launcher'),
 }))
 
@@ -29,7 +29,7 @@ describe('the stop signal during the start of the wishem command', { timeout: TE
   let fail: (error: Error) => void
   let started: Promise<Construct>
   let running: Promise<unknown> | undefined
-  let endCheck: ((result: ProductCodeCheck) => void) | undefined
+  let endCheck: ((result: ProductScriptsCheck) => void) | undefined
   const argv = process.argv
 
   const load = (extra: string[] = []) => {
@@ -224,18 +224,18 @@ describe('the stop signal during the start of the wishem command', { timeout: TE
       expect(options?.log).toBeTypeOf('function')
     })
 
-    it('exits with code 0 and starts no construct after a stop signal during the check of the product code', async () => {
-      const { checkProductCode } = await import('@thrashplay/wishem-construct-manager/node')
-      vi.mocked(checkProductCode).mockReturnValue(
-        new Promise<ProductCodeCheck>((resolve) => {
+    it('exits with code 0 and starts no construct after a stop signal during the check of the product scripts', async () => {
+      const { checkProductScripts } = await import('@thrashplay/wishem-construct-manager/node')
+      vi.mocked(checkProductScripts).mockReturnValue(
+        new Promise<ProductScriptsCheck>((resolve) => {
           endCheck = resolve
         }),
       )
       const { startConstruct } = await import('@thrashplay/wishem-host-nodejs')
       vi.mocked(startConstruct).mockClear()
-      const loaded = load(['--product', '/product', '--product-code', '/code.mjs'])
+      const loaded = load(['--product', '/product', '--product-scripts', import.meta.dirname])
       await vi.waitFor(() => {
-        expect(vi.mocked(checkProductCode)).toHaveBeenCalled()
+        expect(vi.mocked(checkProductScripts)).toHaveBeenCalled()
       }, WAIT)
       expect(handlers.get('SIGINT')).toBeDefined()
       expect(handlers.get('SIGTERM')).toBeDefined()
@@ -247,18 +247,18 @@ describe('the stop signal during the start of the wishem command', { timeout: TE
     })
 
     it('exits with code 0 after a stop signal during a check that does not end', async () => {
-      const { checkProductCode } = await import('@thrashplay/wishem-construct-manager/node')
-      vi.mocked(checkProductCode).mockReturnValue(
-        new Promise<ProductCodeCheck>((resolve) => {
+      const { checkProductScripts } = await import('@thrashplay/wishem-construct-manager/node')
+      vi.mocked(checkProductScripts).mockReturnValue(
+        new Promise<ProductScriptsCheck>((resolve) => {
           endCheck = resolve
         }),
       )
       const { startConstruct } = await import('@thrashplay/wishem-host-nodejs')
       vi.mocked(startConstruct).mockClear()
-      vi.mocked(checkProductCode).mockClear()
-      const loaded = load(['--product', '/product', '--product-code', '/code.mjs'])
+      vi.mocked(checkProductScripts).mockClear()
+      const loaded = load(['--product', '/product', '--product-scripts', import.meta.dirname])
       await vi.waitFor(() => {
-        expect(vi.mocked(checkProductCode)).toHaveBeenCalled()
+        expect(vi.mocked(checkProductScripts)).toHaveBeenCalled()
       }, WAIT)
       handlers.get('SIGINT')?.()
       endCheck?.({ ok: false, reason: 'load', message: 'The check did not end in 5 seconds.' })

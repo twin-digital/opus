@@ -11,7 +11,7 @@ import { reapWhenParentDies } from '../src/run/reap.ts'
 export const WISHEM = join(import.meta.dirname, '..', '..', 'command', 'dist', 'cli.js')
 export const SAMPLE = join(import.meta.dirname, '..', '..', 'sample-product')
 export const GODOT_VIEWS = join(import.meta.dirname, '..', '..', 'renderer-godot', 'godot', 'views')
-export const CODE = '@thrashplay/wishem-sample-product'
+export const SCRIPTS = join(SAMPLE, 'scripts')
 
 export const BLUE = '#1d4ed8'
 export const RED = '#b91c1c'
@@ -145,8 +145,8 @@ export const buildSample = async (
     'build',
     '--product',
     join(SAMPLE, 'model'),
-    '--product-code',
-    CODE,
+    '--product-scripts',
+    SCRIPTS,
     ...options,
     '--step-ms',
     '500',

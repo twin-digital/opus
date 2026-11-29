@@ -5,14 +5,14 @@ The `wishem` command of Wishem. It starts a construct for a model folder with `s
 ## The command
 
 ```
-wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]
+wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]
 ```
 
 The command reads the model folder, starts one construct, and prints the address of the link. It runs until it gets an interrupt signal (Ctrl+C). Then it stops the construct and the server and stops with exit code 0.
 
 - The default port is 4747. Use `--port` to select a different port.
 - Use `--product` to mount the model of a product folder as the store `product`. See [The product folder](../host-nodejs/README.md#the-product-folder).
-- Use `--product-code` to name the product code. It needs `--product`. See [The product code](#the-product-code).
+- Use `--product-scripts` to name the folder of the product scripts. It needs `--product`. See [The product scripts](#the-product-scripts).
 - The server listens only on `127.0.0.1`.
 - If you give no folder, the command prints how to use it and stops with a non-zero exit code.
 
@@ -35,38 +35,38 @@ wishem: link at ws://127.0.0.1:4747/link
 ## The command `build`
 
 ```
-wishem build --product <folder> --out <folder> [--product-code <module>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]
+wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]
 ```
 
 The command makes a product build of the model folder `--product`: the folder `--out` and the archive `<out>.tar.gz`. The code is in [`@thrashplay/wishem-product-build`](../product-build/README.md). The command needs `--product-views` or `--godot-views`.
 
-- `--product-code` follows the rules of [The product code](#the-product-code).
+- `--product-scripts` is the folder of the product scripts. The command resolves it from the folder of the command process, and the builder checks it with `checkProductScripts` and puts the scripts into `run.mjs`.
 - `--product-views` is a folder of React views with sidecars. `--godot-views` is a folder of Godot views. The second option needs Docker.
 - `--name` is the name of the product. The default is the base name of `--out`.
 - `--step-ms` is the step of the clock in milliseconds. The default is 50.
 
 ```
 wishem: product /path/to/model
-wishem: product code @thrashplay/wishem-sample-product
+wishem: product scripts /path/to/scripts
 wishem: views /path/to/views/react
 wishem: 2 component types, 1 entity
 wishem: build at /tmp/w/sample-product
 wishem: archive at /tmp/w/sample-product.tar.gz
 ```
 
-| Case                                        | Line                                                               | Exit code |
-| ------------------------------------------- | ------------------------------------------------------------------ | --------- |
-| No `--product-views` and no `--godot-views` | `wishem: a build needs --product-views or --godot-views` and usage | 2         |
-| A subcommand that is not known              | The usage lines                                                    | 2         |
-| `--out` or `<out>.tar.gz` exists            | `wishem: <path> exists`                                            | 1         |
-| A model, product code, or views that fail   | The lines of the problems, and no file                             | 1         |
-| A module of the workbench in a bundle       | `wishem: the build holds <module>, which is not part of a product` | 1         |
+| Case                                         | Line                                                               | Exit code |
+| -------------------------------------------- | ------------------------------------------------------------------ | --------- |
+| No `--product-views` and no `--godot-views`  | `wishem: a build needs --product-views or --godot-views` and usage | 2         |
+| A subcommand that is not known               | The usage lines                                                    | 2         |
+| `--out` or `<out>.tar.gz` exists             | `wishem: <path> exists`                                            | 1         |
+| A model, product scripts, or views that fail | The lines of the problems, and no file                             | 1         |
+| A module of the workbench in a bundle        | `wishem: the build holds <module>, which is not part of a product` | 1         |
 
 ## Product constructs
 
-With `--product`, the construct of the command holds the construct list as the part `constructs`. The command attaches the construct manager of [`@thrashplay/wishem-construct-manager`](../construct-manager/README.md) to its hub with `childProcessLauncher({ productCode })`. `productCode` is the module of `--product-code`, and it is absent when the option is not given. Each product construct runs in a product construct process, a child process of the command. With no `--product`, the command has no part `constructs` and no construct manager.
+With `--product`, the construct of the command holds the construct list as the part `constructs`. The command attaches the construct manager of [`@thrashplay/wishem-construct-manager`](../construct-manager/README.md) to its hub with `childProcessLauncher({ productScripts })`. `productScripts` is the absolute path of `--product-scripts`, and it is absent when the option is not given. Each product construct runs in a product construct process, a child process of the command. With no `--product`, the command has no part `constructs` and no construct manager.
 
-A client of the link of the command sends these inputs: `constructs/start`, `constructs/stop`, `constructs/send`, and `constructs/rewind`. With `--product-code`, each product construct runs the behaviors of the product code. With no `--product-code`, a product construct has no behaviors.
+A client of the link of the command sends these inputs: `constructs/start`, `constructs/stop`, `constructs/send`, and `constructs/rewind`. With `--product-scripts`, each product construct runs the scripts of the folder. With no `--product-scripts`, a product construct runs no script.
 
 The command prints each line of the construct manager:
 
@@ -80,27 +80,22 @@ The command passes no link. The entry of the construct in the part `constructs` 
 
 The command stops each product construct before it stops the construct. This happens after an interrupt signal (Ctrl+C), after `SIGTERM`, and after an error of the file watcher. If a stop signal comes before the start ends, the command attaches no construct manager. If `SIGKILL` ends the command, each product construct process ends by itself, because its channel to the command closes.
 
-## The product code
+## The product scripts
 
-`--product-code <module>` names the module with the export `behaviors`. Each product construct process loads the module at its start. The command process does not load it. The value follows two rules:
+`--product-scripts <folder>` names the folder of the scripts of the product. Each product construct process loads the scripts at its start. The command process does not load them. The command resolves a relative path from the folder of the command process, as it does for `<folder>` and `--product`.
 
-- A value that starts with `.` or `/` is a path. The command resolves it from the folder of the command process, as it does for `<folder>` and `--product`.
-- Each other value is a package name. The command resolves it from its own package, with `import.meta.resolve`.
-
-The command prints `wishem: product code <value>` after the line of the product folder. Before the start, it checks the module in a child process. The check fails when the child gives no answer in 5 seconds. A new version of the module runs after a stop and a start of the product construct.
+The command prints `wishem: product scripts <absolute path>` after the line of the product folder. Before the start, it checks the folder with `checkProductScripts` in a child process, and prints each line that the child writes after `wishem: check: `. The check fails when the child gives no answer in 5 seconds. A new version of a script runs after a stop and a start of the product construct.
 
 ```
-wishem start ./model --product ./product --product-code @thrashplay/wishem-sample-product
+wishem start ./model --product ./product --product-scripts ./scripts
 ```
 
-The package name must resolve from the command package, so it must be a dependency or a devDependency of `@thrashplay/wishem-command` in this workspace. A production install has no devDependencies. In this repository, only `@thrashplay/wishem-sample-product` resolves, as a devDependency. For each other module, use a path.
+If the scripts cannot be used, the command prints the reason, starts no server, and stops:
 
-If the code cannot be used, the command prints the reason, starts no server, and stops:
-
-| Case                                    | Line                                                                                     | Exit code |
-| --------------------------------------- | ---------------------------------------------------------------------------------------- | --------- |
-| `--product-code` with no `--product`    | `wishem: --product-code needs --product` and the usage line                              | 2         |
-| An empty value                          | The usage line                                                                           | 2         |
-| A module that cannot be loaded          | `wishem: the product code <value> cannot be loaded: <reason>`                            | 1         |
-| `behaviors` is not a correct list       | `wishem: the product code has no correct list behaviors: <reason>`                       | 1         |
-| A module that does not end in 5 seconds | `wishem: the product code <value> cannot be loaded: The check did not end in 5 seconds.` | 1         |
+| Case                                    | Line                                                                                       | Exit code |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ | --------- |
+| `--product-scripts` with no `--product` | `wishem: --product-scripts needs --product` and the usage line                             | 2         |
+| An empty value                          | The usage line                                                                             | 2         |
+| A folder that does not exist            | `wishem: the product scripts folder <path> does not exist`                                 | 1         |
+| Scripts that are not correct            | `wishem: the product scripts are not correct: <reason>`                                    | 1         |
+| A script that does not end in 5 seconds | `wishem: the product scripts <path> cannot be loaded: The check did not end in 5 seconds.` | 1         |

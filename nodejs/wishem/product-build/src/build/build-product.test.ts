@@ -6,9 +6,10 @@ import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'no
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { pathToFileURL } from 'node:url'
 import { DOCKER_REQUIRED_MESSAGE } from '@thrashplay/wishem-renderer-godot'
 import { extract } from 'tar'
+import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
+import type { RemoteLink } from '@thrashplay/wishem-hub'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { BuildError } from './build-error.js'
 import { buildProduct } from './build-product.js'
@@ -18,12 +19,12 @@ import { reapWhenParentDies } from '../run/reap.js'
 const SAMPLE = resolve(import.meta.dirname, '..', '..', '..', 'sample-product')
 const MODEL = join(SAMPLE, 'model')
 const VIEWS = join(SAMPLE, 'views', 'react')
-// The product code runs in plain Node.js, so it needs the built files.
-const CODE = pathToFileURL(join(SAMPLE, 'dist', 'index.js')).href
+const SCRIPTS = join(SAMPLE, 'scripts')
+const WORKBENCH_MODULE = join(SAMPLE, '..', 'workbench-app', 'src', 'outcome-text.ts')
 const README_SOURCE = join(import.meta.dirname, 'readme.txt')
-const MANAGER_INDEX = resolve(SAMPLE, '..', 'construct-manager', 'dist', 'index.js')
 const BUILD_MS = 120_000
 const RUN_MS = 30_000
+const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 
 const exists = (path: string) =>
   access(path).then(
@@ -41,6 +42,7 @@ describe('buildProduct', () => {
   let root: string
   let build: ProductBuild
   let lines: string[]
+  let scriptsCopy: string
   const base = (name: string, extra: Partial<BuildProductOptions> = {}): BuildProductOptions => ({
     product: MODEL,
     name,
@@ -49,6 +51,14 @@ describe('buildProduct', () => {
     log: (line) => lines.push(line),
     ...extra,
   })
+  /** Writes a folder of scripts in the test folder for the component type of the count. */
+  const scriptsFolder = async (name: string, code: string, sidecar?: string) => {
+    const folder = join(root, name)
+    await mkdir(folder)
+    await writeFile(join(folder, 'Count.script.json'), sidecar ?? (await readFile(join(SCRIPTS, 'Count.script.json'))))
+    await writeFile(join(folder, 'Count.ts'), code)
+    return folder
+  }
   const refused = async (options: BuildProductOptions) => {
     const error = await buildProduct(options).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(BuildError)
@@ -58,9 +68,12 @@ describe('buildProduct', () => {
   beforeAll(async () => {
     root = await mkdtemp(join(tmpdir(), 'wishem-build-product-'))
     lines = []
+    // The build holds the scripts, so a copy that a test removes after the build must still run.
+    scriptsCopy = join(root, 'sample-scripts')
+    await cp(SCRIPTS, scriptsCopy, { recursive: true })
     build = await buildProduct(
       base('sample-product', {
-        productCodeUrl: CODE,
+        productScripts: scriptsCopy,
         productViews: VIEWS,
         stepMs: 500,
         out: join(root, 'sample-product'),
@@ -115,7 +128,12 @@ describe('buildProduct', () => {
     expect(all.filter((id) => /\/(?:workbench|workbench-app|command)\//.test(id))).toEqual([])
     expect(build.modules.page.some((id) => id.endsWith('/hub/src/hub.ts'))).toBe(false)
     expect(build.modules.run.some((id) => id.endsWith('/product-construct.ts'))).toBe(true)
-    expect(build.modules.run.some((id) => id.includes('/sample-product/'))).toBe(true)
+    expect(build.modules.run.some((id) => id.endsWith('/sample-scripts/Count.ts'))).toBe(true)
+    const manager = build.modules.run
+      .filter((id) => /\/construct-manager\/(?:src|dist)\//.test(id))
+      .map((id) => id.replace(/^.*\/construct-manager\/(?:src|dist)\//, ''))
+      .sort()
+    expect(manager).toEqual(['ids.ts', 'product-construct.ts'])
   })
 
   it('names react, react-dom, and ws in the third-party notices', async () => {
@@ -199,21 +217,151 @@ describe('buildProduct', () => {
   })
 
   it(
-    'refuses product code that cannot be loaded, and writes no file',
+    'refuses scripts that cannot be loaded, and writes no file',
     async () => {
-      const options = base('no-code', {
-        productViews: VIEWS,
-        productCodeUrl: 'file:///does/not/exist.js',
-        productCodeName: './missing.js',
-      })
+      const folder = join(root, 'no-code-scripts')
+      await mkdir(folder)
+      await writeFile(join(folder, 'Count.script.json'), '{}')
+      const options = base('no-code', { productViews: VIEWS, productScripts: folder })
 
       const error = await refused(options)
 
-      expect(error.reason).toBe('product-code')
-      expect(error.lines[0]).toMatch(/^wishem: the product code \.\/missing\.js cannot be loaded: /)
+      expect(error.reason).toBe('product-scripts')
+      expect(error.lines).toEqual([
+        'wishem: the product scripts are not correct: Count.script.json: the script has no code file Count.ts',
+      ])
       expect(await exists(options.out)).toBe(false)
     },
     RUN_MS,
+  )
+
+  it(
+    'refuses a script that Node.js cannot strip, with an enum that Vite accepts, and writes no file',
+    async () => {
+      const folder = await scriptsFolder(
+        'enum-scripts',
+        'enum Step { One = 1 }\nexport default { start: () => Step.One }\n',
+      )
+      const options = base('enum', { productViews: VIEWS, productScripts: folder })
+      // The environment of the test can give Node.js the flag that makes an enum work.
+      vi.stubEnv('NODE_OPTIONS', '')
+
+      try {
+        const error = await refused(options)
+
+        expect(error.reason).toBe('product-scripts')
+        expect(error.lines[0]).toMatch(
+          /^wishem: the product scripts are not correct: Count\.ts: the code file cannot be loaded: /,
+        )
+        expect(await exists(options.out)).toBe(false)
+        expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    },
+    RUN_MS,
+  )
+
+  /** Runs `node run.mjs` of a build until it prints the link line, calls `use`, and ends the process group. */
+  const running = async (
+    folder: string,
+    inspect: (link: RemoteLink, lines: string[]) => Promise<void>,
+  ): Promise<void> => {
+    const child: ChildProcess = spawn(process.execPath, ['run.mjs', '--port', '0'], {
+      cwd: folder,
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    if (child.pid !== undefined) {
+      reapWhenParentDies(child.pid)
+    }
+    const exited = new Promise<void>((done) =>
+      child.once('close', () => {
+        done()
+      }),
+    )
+    const output: string[] = []
+    try {
+      const linkUrl = await new Promise<string>((done, fail) => {
+        const timer = setTimeout(() => {
+          fail(new Error(`no link line:\n${output.join('\n')}`))
+        }, RUN_MS / 2)
+        for (const stream of [child.stdout, child.stderr]) {
+          createInterface({ input: stream as Readable }).on('line', (line) => {
+            output.push(line)
+            const match = /^wishem: link at (\S+)$/.exec(line)
+            if (match?.[1] !== undefined) {
+              clearTimeout(timer)
+              done(match[1])
+            }
+          })
+        }
+      })
+      const link = await openLink(await webSocketChannel(new WebSocket(linkUrl)), [{ id: 'viewer', kind: 'output' }])
+      try {
+        await inspect(link, output)
+      } finally {
+        link.close()
+      }
+    } finally {
+      if (child.pid !== undefined) {
+        try {
+          process.kill(-child.pid, 'SIGKILL')
+        } catch {
+          // The group has ended.
+        }
+      }
+      await exited
+    }
+  }
+
+  const eventually = async (what: string, check: () => boolean) => {
+    const deadline = Date.now() + RUN_MS / 2
+    while (!check()) {
+      if (Date.now() > deadline) {
+        throw new Error(`Timeout while waiting for: ${what}`)
+      }
+      await new Promise((done) => setTimeout(done, 50))
+    }
+  }
+
+  it(
+    'holds the scripts in run.mjs, with no scripts folder, and runs them from the build',
+    { timeout: RUN_MS },
+    async () => {
+      const files = await names(build.folder)
+      const run = await readFile(join(build.folder, 'run.mjs'), 'utf8')
+      await rm(scriptsCopy, { recursive: true, force: true })
+
+      expect(files.some((file) => file.startsWith('scripts/'))).toBe(false)
+      expect(run).toContain('time/advance')
+
+      await running(build.folder, async (link) => {
+        const count = () =>
+          Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(link.ports.viewer.read().store))?.[1] ?? 0)
+        await eventually('the count grows', () => count() > 0)
+      })
+    },
+  )
+
+  it(
+    'prints the fault line and pauses the time when a handler of the build throws',
+    { timeout: RUN_MS * 2 },
+    async () => {
+      const folder = await scriptsFolder(
+        'throwing-scripts',
+        "export default { 'time/advance': () => { throw new Error('boom') } }\n",
+      )
+      const built = await buildProduct(base('throwing', { productScripts: folder }))
+
+      await running(built.folder, async (link, output) => {
+        await eventually('the fault line', () =>
+          output.includes('wishem: the script Count failed at the event time/advance: boom'),
+        )
+        await eventually('the paused time', () => !(link.ports.viewer.read().time as { running: boolean }).running)
+        expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+      })
+    },
   )
 
   it('bundles each package into run.mjs, so that it imports no package', async () => {
@@ -235,18 +383,6 @@ describe('buildProduct', () => {
     expect(error.lines).toEqual([`wishem: the folder ${missing} does not exist`])
     expect(await exists(options.out)).toBe(false)
     expect(await exists(`${options.out}.tar.gz`)).toBe(false)
-  })
-
-  it('refuses product code that has no list behaviors, and writes no file', async () => {
-    const code = join(root, 'no-behaviors-code.js')
-    await writeFile(code, 'export const behaviors = 5\n')
-    const options = base('no-behaviors', { productViews: VIEWS, productCodeUrl: `file://${code}` })
-
-    const error = await refused(options)
-
-    expect(error.reason).toBe('product-code')
-    expect(error.lines[0]).toMatch(/^wishem: the product code has no correct list behaviors: /)
-    expect(await exists(options.out)).toBe(false)
   })
 
   it('refuses a views folder with no React view, and writes no file', async () => {
@@ -286,21 +422,19 @@ describe('buildProduct', () => {
   })
 
   it(
-    'writes no archive when the product code holds a module of the workbench',
+    'writes no archive when a handler imports a module of the workbench',
     async () => {
-      const code = join(root, 'workbench-code.js')
-      await writeFile(
-        code,
-        `import { createConstructList } from ${JSON.stringify(MANAGER_INDEX)}\nexport const behaviors = (createConstructList.name, [])\n`,
+      const folder = await scriptsFolder(
+        'workbench-scripts',
+        `export default { start: async () => (await import(${JSON.stringify(WORKBENCH_MODULE)})).default }\n`,
       )
-      const options = base('with-workbench', { productViews: VIEWS, productCodeUrl: `file://${code}` })
+      const options = base('with-workbench', { productViews: VIEWS, productScripts: folder })
 
       const error = await refused(options)
 
       expect(error.reason).toBe('workbench-module')
-      expect(error.lines[0]).toMatch(
-        /^wishem: the build holds \S*construct-manager\/\S+, which is not part of a product$/,
-      )
+      expect(error.lines[0]).toContain(WORKBENCH_MODULE)
+      expect(error.lines[0]).toMatch(/^wishem: the build holds \S+, which is not part of a product$/)
       expect(await exists(`${options.out}.tar.gz`)).toBe(false)
     },
     BUILD_MS,
@@ -512,20 +646,6 @@ describe('buildProduct', () => {
       expect(first.lines).toEqual([`wishem: the folder ${missing} does not exist`])
       expect(second.lines).toEqual([`wishem: the folder ${file} does not exist`])
     })
-
-    it(
-      'names product code that has no correct list of behaviors',
-      async () => {
-        const code = join(root, 'no-behaviors.js')
-        await writeFile(code, 'export const behaviors = "no"\n')
-
-        const error = await refused(base('no-behaviors', { productCodeUrl: `file://${code}` }))
-
-        expect(error.reason).toBe('product-code')
-        expect(error.lines[0]).toMatch(/^wishem: the product code has no correct list behaviors: /)
-      },
-      RUN_MS,
-    )
   })
 
   describe('the Godot pack of a build', () => {

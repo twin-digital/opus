@@ -1,13 +1,14 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type { Plugin } from 'vite'
-import { describe, expect, it } from 'vitest'
-import { PRODUCT_CODE_MODULE_ID, runConfig } from './run-config.js'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { PRODUCT_SCRIPTS_MODULE_ID, runConfig } from './run-config.js'
 
-const RESOLVED = `\0${PRODUCT_CODE_MODULE_ID}`
+const RESOLVED = `\0${PRODUCT_SCRIPTS_MODULE_ID}`
 
-const codePlugin = (productCodeUrl?: string): Plugin => {
-  const found = runConfig({ outDir: '/out', productCodeUrl })
+const scriptsPlugin = (productScripts?: string): Plugin => {
+  const found = runConfig({ outDir: '/out', productScripts })
     .plugins?.flat()
     .find((plugin): plugin is Plugin => typeof plugin === 'object' && plugin !== null && 'name' in plugin)
   if (!found) {
@@ -44,27 +45,49 @@ describe('runConfig', () => {
     expect(config.ssr?.resolve?.conditions?.[0]).toBe('source')
   })
 
-  it('gives an empty list of behaviors with no product code', () => {
-    const plugin = codePlugin()
+  describe('the module of the product scripts', () => {
+    let folder: string
 
-    expect(call(plugin.resolveId, PRODUCT_CODE_MODULE_ID)).toBe(RESOLVED)
-    expect(call(plugin.load, RESOLVED)).toBe('export const behaviors = []')
-    expect(call(plugin.load, 'other')).toBeUndefined()
-  })
+    beforeEach(async () => {
+      folder = await mkdtemp(join(tmpdir(), 'wishem-run-config-'))
+    })
 
-  it('re-exports the behaviors of the product code', () => {
-    const file = join('/p', 'code.js')
+    afterEach(async () => {
+      await rm(folder, { recursive: true, force: true })
+    })
 
-    expect(call(codePlugin(pathToFileURL(file).href).load, RESOLVED)).toBe(
-      `export { behaviors } from ${JSON.stringify(file)}`,
-    )
-  })
+    it('gives an empty list of sources with no product scripts', () => {
+      const plugin = scriptsPlugin()
 
-  it('replaces the stub module of the product process', () => {
-    const plugin = codePlugin()
-    const importer = join(import.meta.dirname, '..', 'run', 'main.ts')
+      expect(call(plugin.resolveId, PRODUCT_SCRIPTS_MODULE_ID)).toBe(RESOLVED)
+      expect(call(plugin.load, RESOLVED)).toBe('export const sources = []')
+      expect(call(plugin.load, 'other')).toBeUndefined()
+    })
 
-    expect(call(plugin.resolveId, './product-code.js', importer)).toBe(RESOLVED)
-    expect(call(plugin.resolveId, './product-code.js', '/other.ts')).toBeUndefined()
+    it('imports each code file and each sidecar of the folder, in the order of the names', async () => {
+      await writeFile(join(folder, 'B.script.json'), JSON.stringify({ componentType: 'ct_b' }))
+      await writeFile(join(folder, 'B.ts'), 'export default {}')
+      await writeFile(join(folder, 'A.script.json'), JSON.stringify({ componentType: 'ct_a' }))
+      await writeFile(join(folder, 'A.ts'), 'export default {}')
+      await writeFile(join(folder, 'A.script.gen.ts'), 'export type X = 1')
+      await mkdir(join(folder, 'sub'))
+
+      const text = String(call(scriptsPlugin(folder).load, RESOLVED))
+
+      expect(text).toContain(`import * as code0 from ${JSON.stringify(join(folder, 'A.ts'))}`)
+      expect(text).toContain(`import * as code1 from ${JSON.stringify(join(folder, 'B.ts'))}`)
+      expect(text).not.toContain('gen')
+      expect(text.indexOf('"A"')).toBeLessThan(text.indexOf('"B"'))
+      expect(text).toContain('"sidecar":{"componentType":"ct_a"}')
+      expect(text).toContain('code: code0')
+    })
+
+    it('replaces the stub module of the product process', () => {
+      const plugin = scriptsPlugin()
+      const importer = join(import.meta.dirname, '..', 'run', 'main.ts')
+
+      expect(call(plugin.resolveId, './product-scripts.js', importer)).toBe(RESOLVED)
+      expect(call(plugin.resolveId, './product-scripts.js', '/other.ts')).toBeUndefined()
+    })
   })
 })

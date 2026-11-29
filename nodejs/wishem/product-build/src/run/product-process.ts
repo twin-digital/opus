@@ -8,7 +8,7 @@ import type { Model, Problem } from '@thrashplay/wishem-core'
 import { startProductConstruct } from '@thrashplay/wishem-construct-manager/product-construct'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
-import type { NativeBehavior } from '@thrashplay/wishem-update'
+import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { createStaticFiles } from './static-files.js'
 
 export const DEFAULT_PORT = 4770
@@ -22,8 +22,8 @@ export interface ProductProcessOptions {
   paused?: boolean
   /** The program and the arguments before `--` of the application. */
   godot?: { command: string; args: readonly string[] }
-  /** The native behaviors of the product. Default: none. */
-  behaviors?: readonly NativeBehavior[]
+  /** The scripts of the product. Default: none. */
+  scripts?: readonly LoadedScript[]
   /** The time in milliseconds between SIGTERM and SIGKILL for the Godot application. Default 5000. */
   killAfterMs?: number
   log?: (line: string) => void
@@ -181,7 +181,10 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
   const construct = await startProductConstruct({
     id: 'product',
     model,
-    behaviors: options.behaviors ?? [],
+    scripts: options.scripts ?? [],
+    onFaultLine: (line) => {
+      log(`wishem: ${line}`)
+    },
     running: !paused,
     port: options.port ?? DEFAULT_PORT,
     stepMs: manifest.stepMs,

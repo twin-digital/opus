@@ -94,16 +94,28 @@ const main = async () => {
   }
 
   const { startProductProcess, ProductProcessError } = await import('./product-process.js')
-  const { behaviors } = await import('./product-code.js')
+  const { sources } = await import('./product-scripts.js')
+  const { checkScripts, ScriptError } = await import('@thrashplay/wishem-scripts')
   const { ModelError } = await import('@thrashplay/wishem-core')
   const { formatProblem } = await import('@thrashplay/wishem-host-nodejs/format')
+
+  let scripts
+  try {
+    scripts = checkScripts(sources)
+  } catch (error) {
+    if (!(error instanceof ScriptError)) {
+      throw error
+    }
+    complain(`wishem: the product scripts are not correct: ${error.message}`)
+    return process.exit(1)
+  }
 
   try {
     const started = await startProductProcess({
       root: values.root ?? import.meta.dirname,
       ...(port === undefined ? {} : { port }),
       paused: values.paused === true,
-      behaviors,
+      scripts,
       ...(values.godot === undefined ? {} : { godot: { command: values.godot, args: godotArgs } }),
       log: say,
     })

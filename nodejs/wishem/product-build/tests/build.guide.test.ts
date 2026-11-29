@@ -51,7 +51,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     assert.equal(built.code, 0, built.stderr.join('\n'))
     assert.deepEqual(built.lines, [
       `wishem: product ${join(import.meta.dirname, '..', '..', 'sample-product', 'model')}`,
-      'wishem: product code @thrashplay/wishem-sample-product',
+      `wishem: product scripts ${join(import.meta.dirname, '..', '..', 'sample-product', 'scripts')}`,
       `wishem: views ${join(import.meta.dirname, '..', '..', 'sample-product', 'views', 'react')}`,
       'wishem: 2 component types, 1 entity',
       `wishem: build at ${out}`,
