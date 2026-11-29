@@ -13,6 +13,8 @@ Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`:
 
 `scripts` is the list of checked scripts (`LoadedScript` of `@thrashplay/wishem-scripts`). The default is an empty list. It makes a library with one version and the digest `""`. See that package for the files and the handlers of a script. `library` is a script library (see "The library and the reload"). Give `scripts` or `library`, not both.
 
+`byteIndex` is the ID of a byte index that is earlier in the order of the hub, for example `createUpdate({ store, scripts, byteIndex: 'bytes' })`. For each input, the update subsystem reads that part of the same input and gives it to the lookup `bytes` of each handler, also after a write of an earlier handler. With no `byteIndex`, `context.bytes(hash)` gives `undefined`.
+
 ## The events
 
 For one input, the update subsystem compares the model before and after the input of the store. It gives each component at most one event. The exception is a clear that holds a reload: the component gets `reload` and then `changed`.

@@ -1,6 +1,8 @@
 import { createChannelPair, createHub, hubInputs, LINK_PROTOCOL_VERSION, serveLink } from '@thrashplay/wishem-hub'
+import type { HubRecord } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
 import type { Model } from './model.js'
+import { byteIndexInputs, createByteIndex } from './byte-index.js'
 import { createStore, storeInputs } from './store.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
@@ -677,5 +679,73 @@ describe('the inputs of the component types, fields, and components in a hub', (
       record: { start: { seq: 0, state: { store: sample } }, inputs: record },
     })
     expect(partOf(replay)).toEqual(partOf(hub))
+  })
+})
+
+describe('a store with a byte index in a hub', () => {
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const RING_ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const CRING = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const RING = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+  const RING2 = { mediaType: 'image/png', size: 70, width: 3, height: 1 }
+
+  const first: Model = {
+    definitions: [
+      { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+    ],
+    entities: [],
+    assets: [
+      {
+        id: RING_ASSET,
+        enabled: true,
+        components: [{ id: CRING, type: IMG, enabled: true, fields: { [BYTES]: H1 } }],
+      },
+    ],
+  }
+
+  /** The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint. */
+  const startBytes = (record?: HubRecord) => {
+    const hub = createHub({
+      subsystems: [
+        createByteIndex({ id: 'bytes', entries: { [H1]: RING } }),
+        createStore({ model: first, byteIndex: 'bytes' }),
+      ],
+      checkpointInterval: 50,
+      recordLimit: 100,
+      ...(record === undefined ? {} : { record }),
+    })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const hashOf = (hub: { read: () => Record<string, unknown> }) =>
+    (hub.read().store as Model).assets[0]?.components[0]?.fields[BYTES]
+
+  it('keeps the store and the byte index together in a rewind to the add', async () => {
+    const { hub, form } = startBytes()
+    expect(await form.submit(byteIndexInputs('bytes').add({ hash: H2, ...RING2 }))).toEqual({ ok: true, seq: 1 })
+    expect(await form.submit(storeInputs().setField({ component: CRING, field: BYTES, value: H2 }))).toEqual({
+      ok: true,
+      seq: 2,
+    })
+    expect(hashOf(hub)).toBe(H2)
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(hashOf(hub)).toBe(H1)
+    expect(Object.keys(hub.read().bytes as object)).toEqual([H1, H2])
+  })
+
+  it('gives equal parts in a second hub that replays the record', async () => {
+    const one = startBytes()
+    await one.form.submit(byteIndexInputs('bytes').add({ hash: H2, ...RING2 }))
+    await one.form.submit(storeInputs().setField({ component: CRING, field: BYTES, value: H2 }))
+    const record = { start: one.hub.recordStart(), inputs: one.hub.record() }
+    expect(record.inputs).toHaveLength(2)
+    const two = startBytes(record)
+    expect(hashOf(two.hub)).toBe(H2)
+    expect(two.hub.read().store).toEqual(one.hub.read().store)
+    expect(two.hub.read().bytes).toEqual(one.hub.read().bytes)
   })
 })

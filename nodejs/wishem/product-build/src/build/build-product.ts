@@ -1,9 +1,11 @@
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { checkProductScripts } from '@thrashplay/wishem-construct-manager/node'
 import { validateModel } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
+import { readModelBytes } from '@thrashplay/wishem-host-nodejs/model-bytes'
 import { createDockerCli, DOCKER_REQUIRED_MESSAGE, exportGodotPack } from '@thrashplay/wishem-renderer-godot'
 import type { ExportGodotPackOptions } from '@thrashplay/wishem-renderer-godot'
 import { build } from 'vite'
@@ -64,7 +66,7 @@ const checkOutput = async (folder: string, archive: string): Promise<void> => {
   }
 }
 
-const checkModel = async (folder: string, log: (line: string) => void): Promise<string> => {
+const checkModel = async (folder: string, log: (line: string) => void): Promise<Model> => {
   const read = await readModelFolder(folder)
   const checked = read.data === undefined ? undefined : validateModel(read.data)
   if (checked?.ok !== true) {
@@ -78,7 +80,30 @@ const checkModel = async (folder: string, log: (line: string) => void): Promise<
   withSource(checked.warnings, read).forEach((warning) => {
     log(formatProblem(warning))
   })
-  return describeCounts(checked.model)
+  return checked.model
+}
+
+/** Reads the entries of the hashes of the model. Gives none when the model has no `bytes` value. */
+const checkBytes = async (folder: string, model: Model, log: (line: string) => void): Promise<ByteIndexPart> => {
+  const read = await readModelBytes(folder, model)
+  read.warnings.forEach((warning) => {
+    log(formatProblem(warning))
+  })
+  const lines = [
+    ...read.edits.map(
+      (edit) =>
+        `wishem: problem in ${edit.path}: the asset file holds bytes that state.json does not name; start a construct for the product folder to send the edit`,
+    ),
+    ...read.restores.map(
+      (entry) =>
+        `wishem: problem in ${entry.path}: the asset file does not exist; start a construct for the product folder to write it`,
+    ),
+    ...read.problems.map(formatProblem),
+  ]
+  if (lines.length > 0) {
+    throw new BuildError('model', ...lines, 'wishem: the bytes of the model are not correct, so nothing was built')
+  }
+  return read.entries
 }
 
 const checkScripts = async (folder: string): Promise<void> => {
@@ -138,7 +163,8 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
   const archive = `${folder}.tar.gz`
 
   await checkOutput(folder, archive)
-  const counts = await checkModel(options.product, log)
+  const model = await checkModel(options.product, log)
+  const bytes = await checkBytes(options.product, model, log)
   if (options.productScripts !== undefined) {
     await checkScripts(options.productScripts)
   }
@@ -149,7 +175,7 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
     await checkViews(options.godotViews, false)
     checkDocker(options)
   }
-  log(`wishem: ${counts}`)
+  log(`wishem: ${describeCounts(model)}`)
 
   // `checkOutput` made sure that the folder is missing or empty.
   const hadFolder = await stat(folder).then(
@@ -158,7 +184,7 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
   )
   await mkdir(folder, { recursive: true })
   try {
-    return await writeBuild(options, folder, archive, log)
+    return await writeBuild(options, folder, archive, bytes, log)
   } catch (error) {
     await rm(archive, { force: true })
     if (hadFolder) {
@@ -176,6 +202,7 @@ const writeBuild = async (
   options: BuildProductOptions,
   folder: string,
   archive: string,
+  bytes: ByteIndexPart,
   log: (line: string) => void,
 ): Promise<ProductBuild> => {
   let pageModules: string[] = []
@@ -207,7 +234,13 @@ const writeBuild = async (
     log(`wishem: Godot pack at ${pack}`)
   }
 
-  await cp(options.product, join(folder, 'model'), { recursive: true })
+  await cp(options.product, join(folder, 'model'), {
+    recursive: true,
+    filter: (source) => !(basename(source) === '.wishem' && dirname(resolve(source)) === resolve(options.product)),
+  })
+  if (Object.keys(bytes).length > 0) {
+    await writeFile(join(folder, 'bytes.json'), `${JSON.stringify(bytes, null, 2)}\n`)
+  }
   await writeFile(
     join(folder, 'product.json'),
     `${JSON.stringify({

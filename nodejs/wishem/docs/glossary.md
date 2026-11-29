@@ -44,6 +44,10 @@ Terms in each group are in alphabetical order.
 
 **Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` names it, and a renderer draws that use. An asset can be imported or made by the agent. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
 
+**Asset file**: The file in `assets/` of a model folder that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash.
+
+**Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each asset file to the asset, the component, and the field of each value that it holds. It holds no hash. Git holds it.
+
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
 **Behavior**: Something a component does during play. A behavior has a prompt, code, fields, checks, and a history.
@@ -154,6 +158,8 @@ Terms in each group are in alphabetical order.
 
 **Adapter**: The code that connects a library to a subsystem.
 
+**Byte index**: The model subsystem that holds, for each content hash, the media type, the size, and, for an image, the width and the height of the bytes. It holds no address and no path. A handler reads it with `context.bytes(hash)`.
+
 **Built-in subsystem**: A subsystem that Wishem provides. It is in every product.
 
 **Construct**: One hub and all its subsystems. A construct runs in one process or in more than one. Each running copy of a product is one construct, and the workbench runs as its own construct. The hub code is the same for each construct. This is an internal term. With the designer, say the word for the kind of product, such as "the game".
@@ -164,7 +170,7 @@ Terms in each group are in alphabetical order.
 
 **Product construct process** (**Proposed**): The Node.js child process of the workbench process or of the Wishem command process that runs one product construct. It loads the product scripts, serves the link of the construct, and ends when its parent process ends.
 
-**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
+**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/` (with the asset files and no hidden byte store), `bytes.json` (when the model has a `bytes` value), `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
 
 **Workbench archive** (**Proposed**): The `.tgz` file of an npm package (`@thrashplay/wishem`) that holds the Wishem packages that the workbench needs. The archive writer makes it. A designer installs it with `npm install --global`.
 
@@ -172,11 +178,13 @@ Terms in each group are in alphabetical order.
 
 **Archive writer** (**Proposed**): The script `scripts/write-archive.ts` of `workbench-archive`. It writes a workbench archive.
 
-**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes its cache in `.wishem/` of the folder. A project folder is the files of a project.
+**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes its cache in `.wishem/` of the folder and of each model folder (the hidden store). A project folder is the files of a project.
 
 **Product process** (**Proposed**): The Node.js process that an end user starts with `node run.mjs` in a product build. It holds no hub and no script. It starts the construct process (`construct.mjs`), which holds the hub, the subsystems, the clock, and the scripts of the product construct, serves the link at `/link`, and serves the files of `page/` on the same port of `127.0.0.1` (default 4770). With `--godot <path>`, the product process starts the Godot application of the build. It writes no file.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
+
+**Hidden store**: The folder `.wishem/blobs/` of a model folder, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`.
 
 **Hub**: The part of a construct that connects the subsystems. Each subsystem communicates only with the hub. The hub joins the model data that the model subsystems hold, and gives that data to each subsystem that asks. The hub carries hub events, and it keeps the ordered record of inputs that rewind and replay use. A job belongs in the hub only if a subsystem cannot do it.
 
@@ -220,7 +228,7 @@ Terms in each group are in alphabetical order.
 
 **Sidecar** (**Agreed**): A data file beside a view or a script. It holds the kind of the view (a view only), the ID of its component type, and the prop map.
 
-**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files.
+**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files. It also keeps the bytes of the assets: the asset files, the asset file map, and the hidden store.
 
 **Store** (**Proposed**): The built-in model subsystem that holds the definitions and the entities. A write is an input to the store. The store holds the list of entities.
 

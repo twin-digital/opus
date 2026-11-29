@@ -48,7 +48,7 @@ const input = (seq: number, type = 'store/set-field'): RecordedInput => ({ seq, 
 const context = (joined: Record<string, unknown>): ApplyContext => ({ read: () => joined })
 
 describe('the proxy of the update subsystem', () => {
-  const make = (answer: (request: ApplyRequest) => CallResult<HostReply>) => {
+  const make = (answer: (request: ApplyRequest) => CallResult<HostReply>, byteIndex?: string) => {
     const requests: ApplyRequest[] = []
     const limits: number[] = []
     const downs: string[] = []
@@ -56,6 +56,7 @@ describe('the proxy of the update subsystem', () => {
       initial,
       inputs: INPUTS,
       callTimeoutMs: 1000,
+      ...(byteIndex === undefined ? {} : { byteIndex }),
       call: (request, limit) => {
         requests.push(request)
         limits.push(limit)
@@ -91,6 +92,19 @@ describe('the proxy of the update subsystem', () => {
   it('sends no part time when the joined state has none', () => {
     const { proxy, requests } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } }))
     proxy.update.apply(initial, input(2), context({ store: model, product: {} }))
+    expect(Object.keys(requests[0]?.state ?? {})).toEqual(['store'])
+  })
+
+  it('sends the part of the byte index when the proxy has byteIndex', () => {
+    const { proxy, requests } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } }), 'bytes')
+    const bytes = { entries: {} }
+    proxy.update.apply(initial, input(2), context({ bytes, store: model, other: {} }))
+    expect(requests[0]?.state).toEqual({ store: model, bytes })
+  })
+
+  it('sends no part of the byte index with no byteIndex', () => {
+    const { proxy, requests } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } }))
+    proxy.update.apply(initial, input(2), context({ bytes: { entries: {} }, store: model }))
     expect(Object.keys(requests[0]?.state ?? {})).toEqual(['store'])
   })
 

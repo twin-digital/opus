@@ -517,12 +517,12 @@ describe('startConstruct with more model subsystems', () => {
 
   it('puts the parts store and extra in this order', async () => {
     const started = await start({ subsystems: [extra] })
-    expect(Object.keys(started.hub.read())).toEqual(['store', 'extra'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra'])
   })
 
   it('puts the parts store, product, and extra in this order', async () => {
     const started = await start({ subsystems: [extra], product: productFolder })
-    expect(Object.keys(started.hub.read())).toEqual(['store', 'product', 'extra'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'product-bytes', 'product', 'extra'])
   })
 
   it('applies an input of a type that the subsystem declares', async () => {
@@ -547,7 +547,7 @@ describe('startConstruct with more model subsystems', () => {
   it('puts the parts of two subsystems in the order of the list', async () => {
     const second: ModelSubsystem<{ n: number }> = { ...extra, id: 'second', inputs: ['second/add'] }
     const started = await start({ subsystems: [extra, second] })
-    expect(Object.keys(started.hub.read())).toEqual(['store', 'extra', 'second'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra', 'second'])
   })
 
   it('applies the inputs of each subsystem of the list', async () => {
@@ -562,7 +562,7 @@ describe('startConstruct with more model subsystems', () => {
 
   it('gives the same joined state as before with no option', async () => {
     const started = await start()
-    expect(Object.keys(started.hub.read())).toEqual(['store'])
+    expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store'])
   })
 })
 
@@ -1200,7 +1200,7 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
   describe('wrapStore', () => {
     it('gives the hub the subsystems of the list in place of the store', async () => {
       const started = await start({ wrapStore: (store) => [marker, store], subsystems: [extra] })
-      expect(Object.keys(started.hub.read())).toEqual(['marker', 'store', 'extra'])
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'marker', 'store', 'extra'])
     })
 
     it('writes the part store with the storage subsystem', async () => {
@@ -1213,7 +1213,7 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
       })
     })
 
-    it('gives the store first, and serves the link before the hub starts, with no option', async () => {
+    it('gives the byte index and the store first, and serves the link before the hub starts, with no option', async () => {
       let statusAtServe: string | undefined
       const actual = await vi.importActual<typeof import('./serve-hub.js')>('./serve-hub.js')
       vi.mocked(serveHub).mockImplementationOnce((hub, serveOptions) => {
@@ -1221,7 +1221,7 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
         return actual.serveHub(hub, serveOptions)
       })
       const started = await start({ subsystems: [extra] })
-      expect(Object.keys(started.hub.read())).toEqual(['store', 'extra'])
+      expect(Object.keys(started.hub.read())).toEqual(['bytes', 'store', 'extra'])
       expect(statusAtServe).toBe('created')
     })
   })

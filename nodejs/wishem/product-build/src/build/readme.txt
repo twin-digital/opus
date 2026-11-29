@@ -21,6 +21,7 @@ Files:
   run.mjs                    The product process. It starts construct.mjs and the Godot application.
   construct.mjs              The construct process. It runs the product and its scripts, and serves the page and the link.
   model/                     The model of the product.
+  bytes.json                 The description of each file of bytes of the product (present when the product has bytes).
   product.json               The name and the step of the clock.
   page/                      The page of the product (present when the build has a page).
   godot/product.pck          The Godot pack (present when the build has Godot views).

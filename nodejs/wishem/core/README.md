@@ -81,6 +81,22 @@ Options:
 
 - `id`: the ID of the store. The default is `store`. Each input type starts with the ID and a slash.
 - `model`: the first model. The default is a model with no definitions, no entities, and no assets.
+- `byteIndex`: the ID of a byte index (see "The byte index"). The default is none. A store with no `byteIndex` does not check a hash.
+
+With `byteIndex`, the store checks the new model after each input with `bytesProblems`. It refuses the input, and the part does not change, in these cases:
+
+- A `bytes` value of an entity or of an asset names a hash that the byte index does not hold.
+- A `bytes` value names bytes whose media type the `accept` list of its field does not accept.
+
+The check covers each input type, also `replace-model` and a write of the update subsystem. When the joined state has no part with the ID `byteIndex`, the store refuses each input.
+
+The code that makes the hub puts the byte index earlier than the store. The store then reads the new part of the byte index of the same input, through `context.read()`. The hub does not check this order. A rewind returns the store and the byte index to the same target.
+
+```ts
+const hub = createHub({
+  subsystems: [createByteIndex({ id: 'bytes' }), createStore({ byteIndex: 'bytes', model })],
+})
+```
 
 The store applies eighteen inputs.
 
@@ -133,12 +149,39 @@ const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-40
 // { ok: false, reason: 'invalid', problems: [{ message: 'No entity has the ID "e_00000000-0000-4000-8000-000000000000"', path: ['payload', 'entity'] }] }
 ```
 
+## The byte index
+
+The byte index is a model subsystem. Its part holds one entry for each content hash. It holds no address, no path, and no bytes. A script, a view, and the agent read it in the joined state.
+
+An entry has the keys `mediaType` (`<type>/<subtype>` in lowercase with no parameters) and `size` (an integer of 0 or more). For bytes with a known picture size, it also has `width` and `height` (positive integers). An entry has no other key.
+
+`createByteIndex({ id, entries? })` makes the subsystem. It throws a `ModelError` when a first entry is not correct. The one input is `<id>/add`, with `{ hash, mediaType, size, width?, height? }`. `byteIndexInputs(id).add(payload)` makes it.
+
+- A new hash adds an entry. Each other entry stays the same object.
+- The same hash with an equal entry gives the same part.
+- The same hash with a different entry is refused, because the bytes of a hash do not change.
+- An input that is not correct is refused with the reason `invalid`. Each problem has the path of its key in the payload.
+
+`normalizeMediaType(text)` removes each parameter, removes the spaces at the two ends, and changes the text to lowercase. It gives `undefined` when the result is not `<type>/<subtype>`. Each writer of an entry normalizes the media type before the `add` input.
+
+`bytesProblems(model, index, indexId)` gives the problems of each `bytes` value of the entities and the assets whose hash has no entry in `index`, or whose media type the `accept` list of its field does not accept.
+
+```ts
+const hub = createHub({
+  subsystems: [
+    createByteIndex({ id: 'bytes', entries: { [hash]: { mediaType: 'image/png', size: 75, width: 2, height: 2 } } }),
+  ],
+})
+normalizeMediaType('Image/PNG; x=1') // 'image/png'
+```
+
 ## API
 
 - `validateModel(data)`: checks data against the rules of the model. Returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`.
 - `ModelError`: the error with the list `problems`. `createStore` throws it for a first model that is not correct.
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
+- `createByteIndex(options)`, `byteIndexInputs(id)`, `normalizeMediaType(text)`, and `bytesProblems(model, index, indexId)`: the byte index. See "The byte index".
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
 - `isBytesHash(value)`: tells whether a value is a content hash.

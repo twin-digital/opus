@@ -103,6 +103,10 @@ The two field types: (**Agreed**)
 
 The store refuses a value that names no asset, and an asset that has no component of that type. A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. A change of a flag does not make the model incorrect.
 
+The bytes are in two places. The **asset file** is a file in `assets/` of the model folder, with a name that a person can read. It holds the current bytes of the `bytes` values of assets with one hash. The **hidden store** is a local cache in `.wishem/blobs/<hash>`: it holds each earlier version, and the bytes of a `bytes` value of an entity. The **byte index** is a model subsystem. It holds the media type, the size, and, for an image, the width and the height of each hash. Each store has one (`bytes`, `product-bytes`). The store refuses a `bytes` value whose hash the byte index does not have, and a value whose media type the field does not accept.
+
+The file `asset-files.json` ties each asset file to the asset, the component, and the field of its values. At a start, `state.json` is the truth: the start reads the file of each entry, and a file with a hash that differs from `state.json` is a new version that the first scan sends. A person can save an asset file while no construct runs. A start needs only `state.json`, `definitions/`, `assets/`, and `asset-files.json`. The hidden store is not necessary for a start, but it is the source of a missing asset file.
+
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 
 ### References (**Open**)
@@ -404,6 +408,7 @@ These items are **Proposed**:
 - The **store** is the built-in model subsystem that holds the definitions and the entities. A write is an input to the store. The package `core` holds the code of the store. `core` is a current name in the code.
 - The authored state is the state of the stores of the workbench construct. A storage subsystem keeps each store.
 - A **storage subsystem** keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. Only the storage subsystem knows that the authored state is in files.
+- The storage subsystem also keeps the bytes of the assets: the asset files in `assets/`, the map `asset-files.json`, and the hidden store `.wishem/blobs/`. A save of an asset file in an image editor is a new version of the asset.
 - The live state is the joined state of a product construct. The store of that construct starts from the authored model that the workbench gives to the construct.
 - The live state is in memory. Its durable form is a checkpoint and the record.
 

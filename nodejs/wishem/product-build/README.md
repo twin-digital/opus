@@ -7,7 +7,7 @@ The product build of Wishem. The builder reads `src/` of its own package, so it 
 A product build has two processes.
 
 - `run.mjs` is the product process (`src/run/main.ts`). It checks the version of Node.js and the options, starts the construct process, and starts the Godot application with `--godot`. It loads no script and no module of the hub.
-- `construct.mjs` is the construct process (`src/run/construct.ts`). It reads `product.json` and `model/` of the build folder. It starts the product construct (a hub with the parts `time`, `update`, and `store`, the scripts of the build, a clock, and the link at `/link`). It serves the files of `page/` on the same port, and listens only on `127.0.0.1`. It writes its lines to the terminal of `run.mjs`. When it serves the link, it sends the IPC message `{ type: 'listening', linkUrl }`.
+- `construct.mjs` is the construct process (`src/run/construct.ts`). It reads `product.json`, `model/`, and `bytes.json` (when it exists) of the build folder. It starts the product construct (a hub with the parts `time`, `update`, and `store`, and the part `bytes` when the build holds `bytes.json`, the scripts of the build, a clock, and the link at `/link`). It serves the files of `page/` on the same port, and listens only on `127.0.0.1`. It writes its lines to the terminal of `run.mjs`. When it serves the link, it sends the IPC message `{ type: 'listening', linkUrl }`.
 
 ```
 $ node run.mjs
@@ -74,21 +74,23 @@ After a loss of the link, the page keeps the last picture and opens the link aga
 
 ## The builder
 
-`buildProduct(options)` (`src/build/build-product.ts`) writes the product build and its archive. It checks the output paths, the model, the product scripts (`checkProductScripts`), and the views before it writes a file. It then makes three bundles with Vite (the page, `run.mjs`, and `construct.mjs`) and writes the other files. It rejects with a `BuildError`. Its `reason` is one of `exists`, `model`, `product-scripts`, `views`, `workbench-module`, `notice`, and `godot`. Its `lines` hold the lines for the terminal.
+`buildProduct(options)` (`src/build/build-product.ts`) writes the product build and its archive. It checks the output paths, the model, the bytes of the model (`readModelBytes`), the product scripts (`checkProductScripts`), and the views before it writes a file. It then makes three bundles with Vite (the page, `run.mjs`, and `construct.mjs`) and writes the other files. It rejects with a `BuildError`. Its `reason` is one of `exists`, `model`, `product-scripts`, `views`, `workbench-module`, `notice`, and `godot`. Its `lines` hold the lines for the terminal.
 
-| File                      | Content                                                                     |
-| ------------------------- | --------------------------------------------------------------------------- |
-| `run.mjs`                 | The product process in one file. It holds no script and no hub.             |
-| `construct.mjs`           | The construct process in one file, with each dependency and the scripts.    |
-| `model/`                  | A copy of the model folder.                                                 |
-| `product.json`            | `name`, `stepMs`, `page`, and `godot`.                                      |
-| `README.txt`              | How to run the build (`src/build/readme.txt`).                              |
-| `NOTICE.txt`              | The notice of the build, with the line `All rights reserved.`.              |
-| `THIRD-PARTY-NOTICES.txt` | The name, the version, and the licence text of each third-party package.    |
-| `page/`                   | The product page, with `--product-views`.                                   |
-| `godot/product.pck`       | The Godot pack, with `--godot-views`. `exportGodotPack` makes it in Docker. |
+| File                      | Content                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------ |
+| `run.mjs`                 | The product process in one file. It holds no script and no hub.                |
+| `construct.mjs`           | The construct process in one file, with each dependency and the scripts.       |
+| `model/`                  | A copy of the model folder, with no `.wishem/` folder.                         |
+| `bytes.json`              | The entry of each hash of the model (only when the model has a `bytes` value). |
+| `product.json`            | `name`, `stepMs`, `page`, and `godot`.                                         |
+| `README.txt`              | How to run the build (`src/build/readme.txt`).                                 |
+| `NOTICE.txt`              | The notice of the build, with the line `All rights reserved.`.                 |
+| `THIRD-PARTY-NOTICES.txt` | The name, the version, and the licence text of each third-party package.       |
+| `page/`                   | The product page, with `--product-views`.                                      |
+| `godot/product.pck`       | The Godot pack, with `--godot-views`. `exportGodotPack` makes it in Docker.    |
 
 - The page bundle uses `pageConfig`. The bundles of `run.mjs` and `construct.mjs` use `runConfig` (`src/build/run-config.ts`) with `entry: 'run'` or `entry: 'construct'`. Each one is an SSR build with `ssr.noExternal: true`, of `src/run/main.ts` or `src/run/construct.ts`. In `construct.mjs`, the module `virtual:wishem-product-scripts` replaces `src/run/product-scripts.ts` with the code file and the sidecar of each script of `--product-scripts`, or with an empty list. `construct.ts` checks them with `checkScripts`. `run.mjs` holds no script.
+- The bytes of the model: an asset file that holds bytes that `state.json` does not name, a missing asset file, and a hash with no bytes stop the build with a problem that names the file or the hash. The bundles of `run.mjs` and `construct.mjs` hold no module of `image-size`: the construct process reads `bytes.json` and does not describe bytes.
 - `findWorkbenchModule` (`src/build/module-check.ts`) checks the modules of the three bundles. A module of `workbench`, `workbench-app`, `command`, `vite`, or of `construct-manager` other than `product-construct.ts` and `ids.ts` refuses the build before the archive.
 - `writeNotices` (`src/build/notices.ts`) reads the licence file of each third-party package. A package with no licence file stops the build. A package with a name that starts with `@thrashplay/wishem-` is not a third party and gets no entry. The option `notice` of `NoticeOptions` gives the text of `NOTICE.txt`. The default is the notice of a product build.
 - `writeArchive` (`src/build/archive.ts`) writes the `.tar.gz` archive with the folder under its own name. `tar` extracts it on Linux, macOS, and Windows 10 or later.

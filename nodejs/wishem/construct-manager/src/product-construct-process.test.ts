@@ -9,7 +9,7 @@ import { timeInputs } from '@thrashplay/wishem-clock'
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { storeInputs } from '@thrashplay/wishem-core'
-import type { FieldValue, Model } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, FieldValue, Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
@@ -76,6 +76,8 @@ const alive = (pid: number): boolean => {
     return false
   }
 }
+
+const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 
 const portOf = (linkUrl: string) => Number(new URL(linkUrl).port)
 
@@ -202,9 +204,10 @@ describe('the product construct process', () => {
     options: Parameters<typeof childProcessLauncher>[0] = {},
     hooks: Parameters<ReturnType<typeof childProcessLauncher>>[1] = {},
     running = true,
+    bytes?: ByteIndexPart,
   ) => {
     const construct = await childProcessLauncher({ productScripts: SAMPLE_SCRIPTS, ...options })(
-      { id: 'play', model, running },
+      { id: 'play', model, running, ...(bytes === undefined ? {} : { bytes }) },
       hooks,
     )
     launched.push(construct)
@@ -272,6 +275,27 @@ describe('the product construct process', () => {
     expect(Object.keys(port.read())).toEqual(['time', 'update', 'store'])
     expect((port.read().time as TimePart).stepMs).toBe(50)
   })
+
+  it(
+    'gives the part bytes with the entries of the start message, and the parts of main with no entries',
+    { timeout: 30000 },
+    async () => {
+      await setup()
+      const entries: ByteIndexPart = { [H1]: { mediaType: 'image/png', size: 75, width: 2, height: 2 } }
+      // The launch waits for `ready` and `serving`, each with the limit `startMs` (10 seconds).
+      const withBytes = await launch({}, {}, true, entries)
+      const port = await connect(withBytes, { id: 'probe', kind: 'output' })
+      expect(Object.keys(withBytes.reader.read())).toEqual(['time', 'bytes', 'update', 'store'])
+      expect(Object.keys(port.read())).toEqual(['time', 'bytes', 'update', 'store'])
+      expect(port.read().bytes).toEqual(entries)
+      const without = await launch()
+      expect(Object.keys(without.reader.read())).toEqual(['time', 'update', 'store'])
+      await withBytes.close()
+      await without.close()
+      expect(alive(withBytes.pid)).toBe(false)
+      expect(alive(without.pid)).toBe(false)
+    },
+  )
 
   it('gives a pid that is not this process, and onProcess gets it before the launch resolves', async () => {
     await setup()

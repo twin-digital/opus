@@ -77,7 +77,7 @@ A key of the default export that is not the name of an event is kept, and the pr
 
 ## The context
 
-The context has `event`, `self`, `random`, and four lookups.
+The context has `event`, `self`, `random`, and five lookups.
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends on the input and on the component, so a replay gives the same values.
@@ -85,6 +85,7 @@ The context has `event`, `self`, `random`, and four lookups.
 - `component(id)`: the component with its `props`, or `undefined`. A component of a type with no script has `props: undefined`.
 - `components(entity, componentType)`: the components of one type of an entity, in order.
 - `entitiesWith(componentType)`: the entities that have a component of that type, in the model order.
+- `bytes(hash)`: the entry of the bytes of a content hash, or `undefined` when there is no entry. An entry has `mediaType`, `size`, and for an image `width` and `height`. For example, `context.bytes(props.image)?.width`.
 
 The lookups give disabled entities and disabled components with their flag `enabled`. Each result is frozen.
 

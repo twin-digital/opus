@@ -48,7 +48,7 @@ A field has one of seven types. The type of the field decides which values the f
 
 A `reference-list` value of `[]` is a correct value. It is different from a field with no value.
 
-A `bytes` field must have `accept`. The value of `accept` is a list of one media type or more, for example `["image/*"]`. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. The model holds the hash, never the bytes. Only a `bytes` field has `accept`.
+A `bytes` field must have `accept`. The value of `accept` is a list of one media type or more, for example `["image/*"]`. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. The model holds the hash, never the bytes. Only a `bytes` field has `accept`. The store refuses a `bytes` value whose hash has no entry in the byte index, and a value whose media type `accept` does not accept.
 
 An `asset` field can have `requires`. The value of `requires` is the ID of a component type. The asset that the field names must then have a component of that type. Only an `asset` field has `requires`.
 
@@ -65,6 +65,7 @@ The store applies a change only when the model after the change is correct. Othe
 - A `removeComponentType` of a type that a component has.
 - A `setField` with a value of a different type than the field.
 - An `addField` of a `bytes` field with no `accept`.
+- A `setField` of a `bytes` field with a hash that has no entry in the byte index.
 - A `reference` that names an entity that does not exist.
 
 Read the problem, correct the change, and call the tool again.

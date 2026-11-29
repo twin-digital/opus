@@ -127,6 +127,7 @@ The construct manager attaches the input port `construct-manager` and the output
 A product construct (`startProductConstruct`, or a product construct process) holds:
 
 - a hub with the parts `time`, `update`, and `store`. The update subsystem runs the `scripts`. The part `time` holds `stepMs`, the step length of the clock (default 50 milliseconds)
+- the option `bytes` (`ByteIndexPart`, the entries of the byte index). With `bytes`, the hub has the parts `time`, `bytes`, `update`, and `store`, in this order. The store checks each hash of a `bytes` value against the part `bytes`, and `context.bytes(hash)` of a handler reads it. A script that loads again (`update/reload`) leaves the part `bytes` unchanged. With no `bytes`, the product construct has no byte index, and its store does not check a hash. The construct holds the entries only. It reads no file of the hidden store.
 - a link server on the port of the option `port` (`linkUrl`, for example `ws://127.0.0.1:41377/link`). The default is 0: the system selects a free port. A port in use rejects `startProductConstruct` with `EADDRINUSE`, and then no timer and no open port stay.
 - the option `handleRequest(request, response)`. The link server gives it each HTTP request that does not open a WebSocket. `url` is the HTTP address of the link server (for example `http://127.0.0.1:41377`). The construct manager gives no handler: `GET /` gets status 404. When the handler throws or rejects, the link server answers status 500, or ends the response if the handler sent the headers. The link keeps running.
 - a clock on the port `clock`
@@ -151,6 +152,8 @@ When a product construct process ends and no stop was requested, the manager rep
 
 The construct manager gives each product construct the changes of the model `product` as inputs. It reports `running`, `stopped`, or `failed` for each construct with `constructs/report`. A `failed` construct stays `failed` until a client sends `constructs/stop` and then `constructs/start`.
 
+When the workbench hub has the part `product-bytes`, the manager gives each product construct its entries as `bytes` at the start. Before it sends the inputs of a change of the product, after the `hub/rewind` of a step back, and after an input that changes only `product-bytes`, it sends `bytes/add` for each entry that the part `bytes` of the construct does not hold. The source is `construct-manager`. In a step back, the `bytes/add` inputs come before the replayed store inputs, in the same turn. A rewind of the workbench removes no entry from a product construct.
+
 A `constructs/stop` and a `constructs/start` always give a new product construct: a new link address and a time that starts from 0. This is also true when the hub applies both inputs in one pass.
 
 The construct manager writes these log lines:
@@ -168,7 +171,7 @@ The construct manager writes these log lines:
 
 The order of the start:
 
-1. The launcher forks the process and sends `start`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScriptSet`), checks them, makes the hub with a script library, starts the hub, and sends `update/start` when it has product scripts. Then it starts the watch of the folder (`watchProductScripts`) and answers `ready`.
+1. The launcher forks the process and sends `start`. The message holds `id`, `model`, `running`, and, when `ProductConstructStart` has them, `bytes`, `stepMs`, and `productScripts`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScriptSet`), checks them, makes the hub with a script library, starts the hub, and sends `update/start` when it has product scripts. Then it starts the watch of the folder (`watchProductScripts`) and answers `ready`.
 2. The child answers `ready`. The launcher opens a link on the IPC channel with the IDs `construct-manager` (input) and `construct-manager-reader` (output).
 3. The launcher sends `serve`. The child serves the WebSocket link on a port that the system selects, starts the clock, and answers `serving` with the address.
 

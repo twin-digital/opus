@@ -131,4 +131,24 @@ describe('createLookups', () => {
     expect(Object.isFrozen(value)).toBe(true)
     expect(Object.isFrozen(list)).toBe(false)
   })
+
+  describe('bytes', () => {
+    const HASH = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+    const OTHER_HASH = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+    const index = { [HASH]: { mediaType: 'image/png', size: 75, width: 2, height: 2 } }
+
+    it('gives the entry of a hash, frozen', () => {
+      const entry = createLookups(model, (type) => maps[type], index).bytes(HASH)
+      expect(entry).toEqual({ mediaType: 'image/png', size: 75, width: 2, height: 2 })
+      expect(Object.isFrozen(entry)).toBe(true)
+    })
+
+    it('gives no value for a hash with no entry', () => {
+      expect(createLookups(model, (type) => maps[type], index).bytes(OTHER_HASH)).toBeUndefined()
+    })
+
+    it('gives no value when there is no byte index', () => {
+      expect(lookups.bytes(HASH)).toBeUndefined()
+    })
+  })
 })

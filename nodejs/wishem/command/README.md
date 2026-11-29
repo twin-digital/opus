@@ -34,6 +34,22 @@ wishem: link at ws://127.0.0.1:4747/link
 
 When a model has one asset or more, its count line ends with the number of the assets, for example `wishem: product: 4 component types, 1 entity, 1 asset`. A model with no asset gives the line with no asset count.
 
+## The folders of a model folder
+
+A model folder can hold these folders and files for the bytes of its assets:
+
+- `assets/` holds one asset file for each hash of a `bytes` value of an asset, with a name that a person can read, for example `assets/image-5f0e1d2c.png`. A person can edit an asset file. The command sends the new bytes as a new version. The command also sends the new bytes of a file that a person saved while the command did not run.
+- `asset-files.json` ties each asset file to the asset, the component, and the field of its values. Git holds it.
+- `.wishem/` is the cache of the workbench. `.wishem/blobs/<hash>` holds the bytes of each hash, also of earlier versions. The `.gitignore` of a project of `wishem new` has the line `.wishem/`.
+
+A start with a hash that has no bytes in `assets/` and in `.wishem/blobs/` fails. The command prints the problem and stops with exit code 1:
+
+```
+wishem: problem in /path/to/product/state.json: Asset a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f has the value "sha256-e10544b4…" in the component c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a for the field "bytes" of "Image", and no asset file and no file of the hidden store holds bytes with that hash
+```
+
+When an asset file does not exist and `.wishem/blobs/` holds its bytes, the command prints one line and writes the file again. When an asset file changed while the command did not run, the command prints one line and sends the new bytes.
+
 ## The command `build`
 
 ```
