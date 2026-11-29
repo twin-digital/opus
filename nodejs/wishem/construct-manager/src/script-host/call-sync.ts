@@ -17,9 +17,7 @@ export type FromWorker =
 
 /** What the thread that starts the bridge sends to the bridge worker. */
 export type ToWorker =
-  | { kind: 'call'; id: number; request: unknown }
-  | { kind: 'post'; message: unknown }
-  | { kind: 'close' }
+  { kind: 'call'; id: number; request: unknown } | { kind: 'post'; message: unknown } | { kind: 'close' }
 
 /** The data that the bridge worker gets at its start. */
 export interface WorkerInput {
