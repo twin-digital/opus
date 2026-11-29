@@ -83,6 +83,11 @@ describe('ensureImage', () => {
     expect(() => ensureImage(docker, dir, () => undefined)).toThrow('The build of the image failed.')
   })
 
+  it('says in the error of a failed build that the build can stop at the limit of 15 minutes', () => {
+    const { docker } = fakeDocker((args) => (args[0] === 'info' ? '' : undefined))
+    expect(() => ensureImage(docker, dir, () => undefined)).toThrow(/15 minutes/)
+  })
+
   it('throws the message of the spec when docker info fails', () => {
     const { docker, calls } = fakeDocker(() => undefined)
 
@@ -107,11 +112,11 @@ describe('createDockerCli', () => {
     )
   })
 
-  it('limits each command to 30 s, except a build', () => {
+  it('limits each command to 30 s, and a build to 15 min', () => {
     createDockerCli().run(['cp', 'a', 'b'])
     createDockerCli().run(['build', '--tag', 't', 'dir'])
     expect(child.execFileSync.mock.calls[0][2]).toMatchObject({ timeout: 30_000 })
-    expect((child.execFileSync.mock.calls[1][2] as { timeout?: number }).timeout).toBeUndefined()
+    expect(child.execFileSync.mock.calls[1][2]).toMatchObject({ timeout: 900_000 })
   })
 
   it('shows the error output of a build only', () => {

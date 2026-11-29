@@ -1,5 +1,5 @@
 import type { FieldValue } from '@thrashplay/wishem-core'
-import { COLORS } from './color-behavior.js'
+import { COLORS } from './colors.js'
 
 /** The color that a view of the sample product draws for no value and for a value that is not `#rrggbb`. */
 export const FALLBACK_COLOR = '#ff00ff'

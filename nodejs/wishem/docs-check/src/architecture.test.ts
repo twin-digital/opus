@@ -123,9 +123,24 @@ describe('the container diagram', () => {
   })
 
   it('shows the end user and the units of a product build', () => {
-    for (const name of ['End user', 'Product build', 'Product page', 'Product process', 'Godot app of a build']) {
+    for (const name of [
+      'End user',
+      'Product build',
+      'Product page',
+      'Construct process',
+      'Product process',
+      'Godot app of a build',
+    ]) {
       expect(svg).toContain(name)
     }
+  })
+
+  it('shows the reapers, the check process, and the product scripts folder', () => {
+    for (const name of ['Reaper', 'Reaper of a build', 'Check process', 'Product scripts folder']) {
+      expect(svg).toContain(`>${name}</text>`)
+    }
+    expect(svg).toContain('Kills')
+    expect(svg).toContain('detached')
   })
 
   it('shows the Godot export container and the command process that exports', () => {
@@ -137,10 +152,15 @@ describe('the container diagram', () => {
     const lines = svg.match(/(?:Package|Example): [a-z-]+/g) ?? []
     expect(lines.sort()).toEqual([
       'Example: sample-product',
+      'Example: sample-product',
       'Package: command',
+      'Package: construct-manager',
+      'Package: construct-manager',
+      'Package: construct-manager',
       'Package: construct-manager',
       'Package: pixi-page',
       'Package: pixi-page',
+      'Package: product-build',
       'Package: product-build',
       'Package: product-build',
       'Package: product-build',

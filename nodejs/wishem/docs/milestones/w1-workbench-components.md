@@ -47,7 +47,7 @@ Terminal 1. This command starts the workbench with the sample product. The same 
 
 ```sh
 cp -r nodejs/wishem/sample-product/model /tmp/w1-product
-pnpm --filter @thrashplay/wishem-workbench-app start --product /tmp/w1-product --product-code @thrashplay/wishem-sample-product --product-views nodejs/wishem/sample-product/views/react
+pnpm --filter @thrashplay/wishem-workbench-app start --product /tmp/w1-product --product-scripts nodejs/wishem/sample-product/scripts --product-views nodejs/wishem/sample-product/views/react
 ```
 
 Result:
@@ -55,7 +55,7 @@ Result:
 ```text
 wishem: model /.../nodejs/wishem/workbench/model
 wishem: product /tmp/w1-product
-wishem: product code @thrashplay/wishem-sample-product
+wishem: product scripts /.../nodejs/wishem/sample-product/scripts
 wishem: product views /.../nodejs/wishem/sample-product/views/react
 wishem: product: 2 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link

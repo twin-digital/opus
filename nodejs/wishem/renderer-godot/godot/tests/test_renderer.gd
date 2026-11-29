@@ -572,3 +572,18 @@ func test_warns_for_a_sidecar_with_no_definition_and_draws_the_other_views() -> 
 	assert_equal(_children(host).size(), 2)
 	renderer.stop()
 	host.free()
+
+
+func test_an_asset_with_a_component_that_has_a_view_makes_no_node() -> void:
+	var host := _host()
+	var view := RectView.new()
+	var store := _store([_entity("e1", {CT: {COLOR: "#111111"}})])
+	store["assets"] = [{"id": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f", "enabled": true, "components": [_rect("c_asset", "#222222")]}]
+	var port := FakePort.new({"store": store})
+	var renderer := Renderer.new(port, _table(view), host, _size)
+	assert_equal(_children(host).size(), 1)
+	assert_equal(view.creates, 1)
+	assert_equal(view.updates[0]["props"], {"color": "#111111"})
+	assert_equal(renderer.errors.size(), 0)
+	renderer.stop()
+	host.free()

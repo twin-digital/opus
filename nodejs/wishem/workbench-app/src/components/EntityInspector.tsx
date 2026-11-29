@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
+import { Callout } from './Callout.js'
 import { Checkbox } from './Checkbox.js'
 import { shortId } from './entity-name.js'
 import { FieldRow, type ChangeOutcome, type ListChange, type ReferenceOption } from './FieldRow.js'
@@ -28,6 +29,8 @@ export interface EntityInspectorProps {
   initialFlag?: InitialFlag
   onChange?: (component: Id, field: Id, change: FieldChange) => Promise<ChangeOutcome>
   onClear?: (component: Id, field: Id) => Promise<ChangeOutcome>
+  /** The fault of a script: the component of the fault and the text of the callout in its group. */
+  fault?: { component: Id; text: string }
 }
 
 /** The first state of the check box of the entity, for the style guide. */
@@ -134,6 +137,7 @@ export const EntityInspector = ({
   onSetEntityEnabled,
   onSetComponentEnabled,
   initialFlag,
+  fault,
 }: EntityInspectorProps) => {
   if (!entity) {
     return (
@@ -160,6 +164,13 @@ export const EntityInspector = ({
             checked={enabled}
             onSet={onSetComponentEnabled && ((next) => onSetComponentEnabled(id, next))}
           />
+          {fault?.component === id && (
+            <div className='px-4 py-1'>
+              <Callout variant='danger' title='Script error'>
+                {fault.text}
+              </Callout>
+            </div>
+          )}
           {definition.fields.map((field) => (
             <FieldRow
               key={field.id}

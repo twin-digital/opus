@@ -50,7 +50,7 @@ my-game/
   product/model/definitions/  the component types of your product (empty)
   product/model/state.json    the entities of your product (none)
   product/views/react/        the React views of your product (empty)
-  product/behaviors.mjs       the product code: export const behaviors = []
+  product/scripts/            the scripts of your product (empty)
 ```
 
 The project needs no `npm install`. The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes its cache to `.wishem/`.
@@ -67,7 +67,7 @@ wishem workbench
 ```
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: product /home/ana/games/my-game/product/model
-wishem: product code /home/ana/games/my-game/product/behaviors.mjs
+wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: product: 0 component types, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
@@ -92,10 +92,10 @@ The app bar shows the title `Wishem`. Select the title to change it. The new tit
 | ----------------------------- | --------------------------------------------------------------------------- |
 | Component types               | `product/model/definitions/*.json`                                          |
 | Entities                      | `product/model/state.json`                                                  |
-| Behaviors (product code)      | `product/behaviors.mjs`, with the export `behaviors`                        |
+| Scripts                       | `product/scripts/<Name>.ts` and `product/scripts/<Name>.script.json`        |
 | React views and their sidecar | `product/views/react/<Name>.tsx` and `product/views/react/<Name>.view.json` |
 
-You can add these files while the workbench runs. The product panel and the list of views change with no restart. The product code loads when a product construct starts, so stop and start the construct after a change.
+You can add these files while the workbench runs. The product panel and the list of views change with no restart. The product scripts load when a product construct starts, so stop and start the construct after a change.
 
 A view of a project has no generated types for its props (issue #733). Write the types of the props by hand.
 
@@ -111,25 +111,29 @@ The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the
 
 The installed `wishem` command has no generator for the map. Write the map by hand until issue #733.
 
+## What a script can reach
+
+A script runs in a Node.js process with the permission model. A script reads the files of its own folder and the code of Wishem. In the checkout of Wishem, it also reads the packages that the links of pnpm reach, for example `sample-product` with its `model/state.json`. It keeps an open channel to the workbench, and it can send a message on it. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the run bar shows it. The network is not limited. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
+
 ## Build your product
 
 `wishem build` writes a folder and an archive that you can give to a player. Run it in the project:
 
 ```bash
-wishem build --product product/model --product-code ./product/behaviors.mjs \
+wishem build --product product/model --product-scripts ./product/scripts \
   --product-views product/views/react --name my-game --out build/my-game
 ```
 
 ```
 wishem: product /home/ana/games/my-game/product/model
-wishem: product code ./product/behaviors.mjs
+wishem: product scripts ./product/scripts
 wishem: views /home/ana/games/my-game/product/views/react
 wishem: 2 component types, 1 entity
 wishem: build at /home/ana/games/my-game/build/my-game
 wishem: archive at /home/ana/games/my-game/build/my-game.tar.gz
 ```
 
-The build holds `run.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build and holds their licences.
+The build holds `run.mjs`, `construct.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build and holds their licences.
 
 If the folder of the views holds no React view, the command prints `wishem: the folder <path> holds no React view`, writes no file, and ends with exit code 1. A new project has no view, so add a view first.
 
@@ -157,7 +161,7 @@ Open the address after `page at` in a web browser. Use `--port <number>` to sele
 A Godot build needs Docker. Put the Godot views of your product in a folder, for example `product/views/godot`, and add `--godot-views`:
 
 ```bash
-wishem build --product product/model --product-code ./product/behaviors.mjs \
+wishem build --product product/model --product-scripts ./product/scripts \
   --godot-views product/views/godot --name my-game-godot --out build/my-game-godot
 ```
 

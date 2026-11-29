@@ -30,6 +30,19 @@ describe('writeNotices', () => {
     return join(dir, folder, 'index.js')
   }
 
+  it('writes the text of each licence file of a package', async () => {
+    const a = await pkg('dual', 'dual', '1.0.0', 'LICENSE TEXT')
+    await writeFile(join(root, 'node_modules', 'dual', 'LICENSE-APACHE'), 'APACHE TEXT')
+    await writeFile(join(root, 'node_modules', 'dual', 'README.md'), 'README TEXT')
+
+    await writeNotices(out, [a])
+
+    const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
+    expect(text).toContain('LICENSE TEXT')
+    expect(text).toContain('APACHE TEXT')
+    expect(text).not.toContain('README TEXT')
+  })
+
   it('writes NOTICE.txt with the line All rights reserved. and the name Wishem', async () => {
     await writeNotices(out, [])
 

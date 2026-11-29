@@ -87,7 +87,7 @@ await test('the three renderers draw the state of the hub', async () => {
       () => godotLines.find((l) => l.includes('connected (link 1)')),
       START_MS,
     )
-    await waitFor('shot 1 seq 0', () => shotsOf(godotLines).find((shot) => shot.seq === 0), START_MS)
+    await waitFor('shot 1 seq 1', () => shotsOf(godotLines).find((shot) => shot.seq === 1), START_MS)
 
     const lastShot = () => {
       const shots = shotsOf(godotLines)

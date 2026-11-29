@@ -97,6 +97,16 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 - **WHEN** a component of an entity has an ID with the prefix `c_`, a component type, the flag `enabled`, and a position in the list of its entity, and an entity can have more than one component of one type
 - **THEN** the entity diagram shows `Component` with the primary key `id`, the foreign keys `Entity.id` and `ComponentTypeDefinition.id`, and `FieldValue` with the keys `Component.id` and `FieldDefinition.id`, and the text of the document gives the order and the flag `enabled` of an entity and of a component
 
+#### Scenario: An asset has components
+
+- **WHEN** the model folder holds assets, and each component is in the list of one entity or of one asset
+- **THEN** the entity diagram shows `Asset` with the primary key `id`, a relationship from `Asset` to `Component` with the mark "zero or one" at `Asset` and "zero or more" at `Component`, the same marks for the relationship from `Entity` to `Component`, and the foreign key `Asset.id` of `Component`
+
+#### Scenario: A field value refers to an asset
+
+- **WHEN** a field of the type `asset` holds the ID of an asset
+- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or one" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash and refers to no record of the model folder
+
 ### Requirement: Each diagram is written by the render script
 
 Each diagram of the architecture document SHALL be written by `nodejs/wishem/docs/architecture/render.mjs` from one description, with one file for the light theme and one file for the dark theme. A second run of the script SHALL change no file. With the option `--check`, the script SHALL write no file, and SHALL end with exit code 1 when a file differs from its output.
@@ -202,8 +212,8 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: The wishem command builds a product
 
-- **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build
-- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process as a Node.js container with a relationship to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the product process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the product process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
+- **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build, which starts the construct process `construct.mjs`
+- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process (`run.mjs`) and the construct process (`construct.mjs`) as Node.js containers, a relationship from the product process to the construct process with the label "Starts and stops [child process, IPC]", a relationship from the construct process to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the construct process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the construct process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
 
 #### Scenario: The archive writer writes the workbench archive
 
@@ -336,7 +346,7 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 
 #### Scenario: The parts of the workbench process
 
-- **WHEN** the `start` script of `@thrashplay/wishem-workbench-app` starts the workbench process with `--product` and `--product-code`
+- **WHEN** the `start` script of `@thrashplay/wishem-workbench-app` starts the workbench process with `--product` and `--product-scripts`
 - **THEN** the component diagram shows the start script, the workbench construct, the storage subsystems, the construct manager, the launcher of the product construct processes, the Vite development server, and the generator of the view types inside the process boundary, and the product construct process outside it
 
 #### Scenario: The construct manager runs the product constructs
@@ -346,13 +356,13 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 
 #### Scenario: A product construct runs the behaviors
 
-- **WHEN** each product construct process loads the product code and runs its native behaviors in its update subsystem
-- **THEN** the component diagram shows no update subsystem and no product code inside the process boundary, and the table of the components says that the product construct process loads the product code
+- **WHEN** each product construct process loads the product scripts and runs their handlers in its update subsystem
+- **THEN** the component diagram shows no update subsystem and no script inside the process boundary, and the table of the components says that the product construct process loads the product scripts
 
 #### Scenario: The start script checks the product code
 
-- **WHEN** the start script checks the product code in a child process before the workbench construct starts
-- **THEN** the component diagram shows a relationship from the start script to the launcher with the label "Checks the product code"
+- **WHEN** the start script checks the product scripts in a child process before the workbench construct starts
+- **THEN** the component diagram shows a relationship from the start script to the launcher with the label "Checks the product scripts"
 
 #### Scenario: The page connects through the Vite development server
 

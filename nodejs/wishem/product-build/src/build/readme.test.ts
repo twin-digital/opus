@@ -20,6 +20,7 @@ describe('the readme of a product build', () => {
   it('names each file of a build', () => {
     for (const file of [
       'run.mjs',
+      'construct.mjs',
       'model/',
       'product.json',
       'page/',
@@ -28,6 +29,30 @@ describe('the readme of a product build', () => {
       'THIRD-PARTY-NOTICES.txt',
     ]) {
       expect(text).toContain(file)
+    }
+  })
+
+  it('says how the product stops and the limits of the start and the stop', () => {
+    for (const phrase of [
+      'Ctrl+C',
+      'does not end in 5 seconds',
+      'does not start in 20 seconds',
+      'construct.mjs ends too',
+    ]) {
+      expect(text).toContain(phrase)
+    }
+  })
+
+  it('says what a script can reach', () => {
+    for (const phrase of [
+      '--permission',
+      '--allow-fs-read',
+      'Node.js 25 or later',
+      '--allow-net',
+      'The network is not limited.',
+      'A script is trusted code.',
+    ]) {
+      expect(text).toContain(phrase)
     }
   })
 })

@@ -33,7 +33,7 @@
     "lint:fix": "lint_fix",
     "run-in-godot-image": "node scripts/run-in-godot-image.ts",
     "test": "opus-test",
-    "test:ui": "node --test tests/build.guide.test.ts tests/godot.ui.test.ts && node scripts/browser-server.ts playwright test",
+    "test:ui": "node --test --test-concurrency=1 tests/build.guide.test.ts tests/godot.ui.test.ts && node scripts/browser-server.ts playwright test",
     "test:watch": "opus-test-watch",
     "typecheck": "tsc --noEmit"
   },
@@ -44,6 +44,7 @@
     "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-renderer-godot": "workspace:*",
     "@thrashplay/wishem-renderer-react": "workspace:*",
+    "@thrashplay/wishem-scripts": "workspace:*",
     "@vitejs/plugin-react": "^6.0.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

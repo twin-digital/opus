@@ -3,7 +3,7 @@ import { startProductConstruct } from '@thrashplay/wishem-construct-manager/node
 import type { Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import type { Hub } from '@thrashplay/wishem-hub'
-import { behaviors } from '@thrashplay/wishem-sample-product'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
 
 /** The default port of the link of the sample construct. */
 export const DEFAULT_HUB_PORT = 4750
@@ -12,6 +12,7 @@ export const DEFAULT_HUB_PORT = 4750
 export const SAMPLE_STEP_MS = 500
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
+const SCRIPTS_FOLDER = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 
 export interface SampleConstructOptions {
   /** Default 4750. Use 0 to let the system select a port. */
@@ -39,7 +40,7 @@ export const startSampleConstruct = async (options: SampleConstructOptions = {})
   const construct = await startProductConstruct({
     id: 'sample',
     model: data as Model,
-    behaviors,
+    scripts: await loadScripts(SCRIPTS_FOLDER),
     running: !paused,
     stepMs: SAMPLE_STEP_MS,
     port,

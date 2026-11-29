@@ -9,7 +9,8 @@ import { StageFrame } from '../components/StageFrame.js'
 import { outcomeText } from '../outcome-text.js'
 import type { ProductViews } from './product-views.js'
 import { runState } from './run-state.js'
-import { useStageLink } from './use-stage-link.js'
+import { faultText, NO_PORT, stagePortOf, useScriptFault } from './script-fault.js'
+import type { StageState } from './use-stage-link.js'
 import { usePart } from './use-part.js'
 
 export interface RunToolProps {
@@ -18,6 +19,8 @@ export interface RunToolProps {
   input: InputPort | undefined
   /** With no value, the views are not loaded yet. */
   productViews: ProductViews | undefined
+  /** The stage link of `play`, which the page opens. */
+  stage: StageState
 }
 
 const CONSTRUCT = 'play'
@@ -32,8 +35,6 @@ const LABELS: Record<RunControl, string> = {
   step: 'Step',
   back: 'Step back',
 }
-
-const NO_PORT: PortReader = { read: () => ({}), subscribe: () => () => undefined }
 
 const lastSendOf = (port: PortReader) =>
   (port.read().constructs as ConstructList | undefined)?.constructs[CONSTRUCT]?.lastSend
@@ -74,16 +75,16 @@ const reasonOf = (result: NonNullable<ReturnType<typeof lastSendOf>>['result']):
 }
 
 /** The run controls and the stage of the product construct `play`. */
-export const RunTool = ({ port, input, productViews }: RunToolProps): ReactNode => {
+export const RunTool = ({ port, input, productViews, stage }: RunToolProps): ReactNode => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const entry = constructs?.constructs[CONSTRUCT]
-  const stage = useStageLink(CONSTRUCT, entry)
-  const stagePort = stage.state === 'connected' || stage.state === 'down' ? stage.port : undefined
+  const stagePort = stagePortOf(stage)
+  const fault = useScriptFault(stage)
   const time = usePart(stagePort ?? NO_PORT, 'time') as TimePart | undefined
   const [busy, setBusy] = useState<RunControl>()
   const [line, setLine] = useState<string>()
 
-  const state = runState({ entry, time, canSend: input !== undefined })
+  const state = runState({ entry, time, canSend: input !== undefined, fault: fault !== undefined })
   const shown = busy === undefined ? state : { ...state, enabled: new Set<RunControl>() }
 
   const send = async (control: RunControl, message: Input): Promise<boolean> => {
@@ -172,7 +173,8 @@ export const RunTool = ({ port, input, productViews }: RunToolProps): ReactNode 
     )
   })()
 
-  const alert = line ?? (state.status === 'Failed' ? state.message : undefined)
+  const faultLine = fault && `${faultText(fault).replace(/\.$/, '')}. Correct the script, then press Stop and Run.`
+  const alert = faultLine ?? line ?? (state.status === 'Failed' ? state.message : undefined)
 
   return (
     <div className='grid gap-4'>

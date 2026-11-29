@@ -8,7 +8,7 @@ Defines the data of a Wishem model, how its things are identified, and which rul
 
 ### Requirement: A model is definitions and authored state
 
-A model SHALL be data with two parts: `definitions`, a list of component types, and `entities`, the authored state as a list of entities. A model with no component types and no entities SHALL be correct. Data that does not have this shape SHALL NOT be a correct model.
+A model SHALL be data with three parts: `definitions`, a list of component types, `entities`, the authored state as a list of entities, and `assets`, a list of assets. Model data MAY omit `assets`. A model with no component types, no entities, and no assets SHALL be correct. Data that does not have this shape SHALL NOT be a correct model.
 
 #### Scenario: A model with one component type and one entity
 
@@ -25,9 +25,14 @@ A model SHALL be data with two parts: `definitions`, a list of component types, 
 - **WHEN** `entities` is not a list
 - **THEN** the model is not correct, and the problem names `entities`
 
+#### Scenario: A model with an asset
+
+- **WHEN** the data holds one component type in `definitions`, no entity, and one asset in `assets` that uses it
+- **THEN** the model is correct
+
 ### Requirement: Definitions are data
 
-A component type SHALL be declared as data with an `id`, a `label`, and a list of `fields`. Each field SHALL have an `id`, a `label`, and a `type`. The field types SHALL be `string`, `number`, `boolean`, `reference`, and `reference-list`. A definition SHALL NOT need program code.
+A component type SHALL be declared as data with an `id`, a `label`, and a list of `fields`. Each field SHALL have an `id`, a `label`, and a `type`. The field types SHALL be `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, and `asset`. A `bytes` field SHALL also have `accept`, and an `asset` field MAY also have `requires`. A definition SHALL NOT need program code.
 
 #### Scenario: A component type with one field
 
@@ -36,17 +41,17 @@ A component type SHALL be declared as data with an `id`, a `label`, and a list o
 
 #### Scenario: A component type with each field type
 
-- **WHEN** a component type has five fields with the types `string`, `number`, `boolean`, `reference`, and `reference-list`
+- **WHEN** a component type has seven fields with the types `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, and `asset`
 - **THEN** the model is correct, and each field has its type
 
 #### Scenario: A field type that is not known
 
 - **WHEN** a field has the type `date`
-- **THEN** the model is not correct, and the problem names the component type, the field, and the five field types
+- **THEN** the model is not correct, and the problem names the component type, the field, and the seven field types
 
 ### Requirement: IDs do not change and labels can change
 
-Each component type, field, entity, and component SHALL have an ID with three parts: a prefix for the kind of thing, an underscore, and a UUID in lowercase. The prefix SHALL be `ct` for a component type, `fld` for a field, `e` for an entity, and `c` for a component. Each component type and each field SHALL have a label that is a string with one character or more. The authored state SHALL refer to a component type and to a field only by ID.
+Each component type, field, entity, asset, and component SHALL have an ID with three parts: a prefix for the kind of thing, an underscore, and a UUID in lowercase. The prefix SHALL be `ct` for a component type, `fld` for a field, `e` for an entity, `a` for an asset, and `c` for a component. Each component type and each field SHALL have a label that is a string with one character or more. The authored state SHALL refer to a component type and to a field only by ID.
 
 #### Scenario: A label changes
 
@@ -70,7 +75,7 @@ Each component type, field, entity, and component SHALL have an ID with three pa
 
 #### Scenario: Two things with one ID
 
-- **WHEN** two component types, two fields of one component type, two entities, or two components have the same ID
+- **WHEN** two component types, two fields of one component type, two entities, two assets, or two components have the same ID
 - **THEN** the model is not correct, and the problem names the ID
 
 #### Scenario: A component with the ID of an entity
@@ -82,6 +87,11 @@ Each component type, field, entity, and component SHALL have an ID with three pa
 
 - **WHEN** a field has the label `""`
 - **THEN** the model is not correct, and the problem names the field
+
+#### Scenario: An asset with the ID of an entity
+
+- **WHEN** an asset has the ID `e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2`
+- **THEN** the model is not correct, and the problem names the asset and the prefix `a_`
 
 ### Requirement: Authored state agrees with the definitions
 
@@ -230,7 +240,7 @@ The order of the entities and the order of the components of an entity SHALL be 
 
 ### Requirement: An entity and a component have the flag enabled
 
-The value of `enabled` of an entity and of a component SHALL be `true` or `false`. When an entity or a component has no `enabled`, the value SHALL be `true`. The model that the validation gives SHALL hold `enabled` for each entity and for each component.
+The value of `enabled` of an entity, of an asset, and of a component SHALL be `true` or `false`. When an entity, an asset, or a component has no `enabled`, the value SHALL be `true`. The model that the validation gives SHALL hold `enabled` for each entity, for each asset, and for each component.
 
 #### Scenario: No flag
 
@@ -247,9 +257,14 @@ The value of `enabled` of an entity and of a component SHALL be `true` or `false
 - **WHEN** an entity has `enabled: "no"`
 - **THEN** the model is not correct, and the problem names the entity and `enabled`
 
+#### Scenario: A disabled asset
+
+- **WHEN** an asset has `enabled: false`
+- **THEN** the model is correct, and the validated model holds `enabled: false` for that asset
+
 ### Requirement: A component is enabled only when its entity is enabled
 
-A component SHALL take part in the construct only when the component and its entity both have `enabled: true`. The core package SHALL give one function that gives the components of an entity that take part, in their order, so that each consumer applies the same rule.
+A component of an entity SHALL take part in the construct only when the component and its entity both have `enabled: true`. The core package SHALL give one function that gives the components of an entity that take part, in their order, so that each consumer applies the same rule. The function SHALL apply the same rule to the components of an asset.
 
 #### Scenario: A disabled entity
 
@@ -261,11 +276,203 @@ A component SHALL take part in the construct only when the component and its ent
 - **WHEN** an enabled entity has the components `a`, `b`, and `c`, and `b` has `enabled: false`
 - **THEN** the function gives `a` and then `c`
 
+#### Scenario: A disabled asset
+
+- **WHEN** an asset has `enabled: false`, and each of its components has `enabled: true`
+- **THEN** the function gives no component for that asset
+
 ### Requirement: The ID of a component is unique in the model
 
-The ID of a component SHALL be unique in the model, not only in its entity. An input addresses a component by this ID alone.
+The ID of a component SHALL be unique in the model, not only in its entity or its asset. A component of an entity and a component of an asset SHALL NOT have the same ID. An input addresses a component by this ID alone.
 
 #### Scenario: Two components of different entities with one ID
 
 - **WHEN** a component of the first entity and a component of the second entity have the same ID
 - **THEN** the model is not correct, and the problem names the second entity and the ID
+
+#### Scenario: A component of an entity and a component of an asset with one ID
+
+- **WHEN** a component of an entity and a component of an asset have the same ID
+- **THEN** the model is not correct, and the problem names the asset and the ID
+
+### Requirement: An asset has an ID and an ordered list of components
+
+The `assets` of a model SHALL be a list of assets. An asset SHALL have the form of an entity: an `id`, an optional `enabled`, and a `components` list. Each component of an asset SHALL follow the rules of a component of an entity. When model data has no `assets` key, the model SHALL have no asset, and the validated model SHALL hold `assets: []`. The order of the assets SHALL be part of the model.
+
+#### Scenario: An asset with one component
+
+- **WHEN** `assets` holds `{ "id": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f", "components": [{ "id": "c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a", "type": "<ID of Image>", "fields": {} }] }`
+- **THEN** the model is correct, and the validated asset holds `enabled: true` and the component with `enabled: true`
+
+#### Scenario: No assets key
+
+- **WHEN** model data holds `definitions` and `entities` and no `assets`
+- **THEN** the model is correct, and the validated model holds `assets: []`
+
+#### Scenario: Assets that are not a list
+
+- **WHEN** `assets` is an object
+- **THEN** the model is not correct, and the problem names `assets`
+
+#### Scenario: A component of an asset of a type that is not defined
+
+- **WHEN** a component of an asset has a `type` that is not the ID of a component type of the model
+- **THEN** the model is not correct, and the problem names the asset, the component, and the `type`, at a path that starts with `assets` and the index of the asset
+
+#### Scenario: Two models with the assets in a different order
+
+- **WHEN** two models are the same, except that their two assets are in the other order
+- **THEN** `isEqual` gives `false` for the two models
+
+#### Scenario: Two assets with one ID
+
+- **WHEN** two assets have the same ID
+- **THEN** the model is not correct, and the problem names the second asset and the ID
+
+### Requirement: A value of a bytes field is a content hash
+
+A value of a `bytes` field SHALL be a string: `sha256-` and 64 hexadecimal digits in lowercase. The value SHALL NOT be the bytes. The validation SHALL NOT check that bytes with that hash exist. The core package SHALL give one function that tells whether a value has this form.
+
+#### Scenario: A content hash
+
+- **WHEN** a `bytes` field holds `sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+- **THEN** the model is correct
+
+#### Scenario: A hash in uppercase
+
+- **WHEN** a `bytes` field holds `sha256-E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855`
+- **THEN** the model is not correct, and the problem names the entity or the asset, the field, and the form `sha256-`
+
+#### Scenario: A value that is not a string
+
+- **WHEN** a `bytes` field holds `42`
+- **THEN** the model is not correct, and the problem names the field and the type `bytes`
+
+#### Scenario: A hash of a different length
+
+- **WHEN** a `bytes` field holds `sha256-e3b0c442`
+- **THEN** the model is not correct
+
+### Requirement: A bytes field has a list of the media types that it accepts
+
+The definition of a `bytes` field SHALL have `accept`, a list of one media type or more. Each media type SHALL be `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. The core package SHALL give one function that tells whether a list `accept` accepts one media type, so that each consumer applies the same rule.
+
+#### Scenario: A field that accepts each image
+
+- **WHEN** a `bytes` field has `accept: ["image/*"]`
+- **THEN** the model is correct, the function gives `true` for `image/png`, and `false` for `audio/ogg`
+
+#### Scenario: Each media type
+
+- **WHEN** a list `accept` is `["*/*"]`
+- **THEN** the function gives `true` for `image/png` and for `audio/ogg`
+
+#### Scenario: One media type
+
+- **WHEN** a list `accept` is `["image/png"]`
+- **THEN** the function gives `true` for `image/png` and `false` for `image/jpeg`
+
+#### Scenario: No list accept
+
+- **WHEN** a `bytes` field has no `accept`, or `accept: []`
+- **THEN** the model is not correct, and the problem names the field and `accept`
+
+#### Scenario: A media type of the wrong form
+
+- **WHEN** a `bytes` field has `accept: ["image"]`, `["*/png"]`, or `["Image/PNG"]`
+- **THEN** the model is not correct, and the problem names the field and the index of the media type in `accept`
+
+### Requirement: A value of an asset field is the ID of an asset
+
+A value of an `asset` field SHALL be the ID of an asset of the same model. An `asset` field SHALL be able to be a field of a component of an entity or of an asset. The asset that a value names MAY be the asset that holds the value.
+
+#### Scenario: An entity that uses an asset
+
+- **WHEN** an `asset` field of a component of an entity holds the ID of an asset of the model
+- **THEN** the model is correct
+
+#### Scenario: An ID that no asset has
+
+- **WHEN** an `asset` field holds `a_00000000-0000-4000-8000-000000000000`, and no asset has that ID
+- **THEN** the model is not correct, and the problem names the entity, the field, and the ID
+
+#### Scenario: The ID of an entity
+
+- **WHEN** an `asset` field holds the ID of an entity
+- **THEN** the model is not correct, and the problem names the field and the prefix `a_`
+
+#### Scenario: An asset that names an asset
+
+- **WHEN** an `asset` field of a component of the asset `sheet` holds the ID of the asset `palette`
+- **THEN** the model is correct
+
+### Requirement: An asset field can require a component type
+
+The definition of an `asset` field MAY have `requires`, the ID of a component type of the model. When it has `requires`, the asset that a value names SHALL have a component of that type. The flag `enabled` of that component and of the asset SHALL NOT change this rule.
+
+#### Scenario: An asset with an image
+
+- **WHEN** an `asset` field requires the component type `Image`, and its value names an asset that has an `Image` component
+- **THEN** the model is correct
+
+#### Scenario: An asset with no image
+
+- **WHEN** an `asset` field requires the component type `Image`, and its value names an asset that has no `Image` component
+- **THEN** the model is not correct, and the problem names the entity, the field, the asset, and the label `Image`
+
+#### Scenario: A disabled image
+
+- **WHEN** an `asset` field requires the component type `Image`, and the `Image` component of the asset that it names has `enabled: false`
+- **THEN** the model is correct
+
+#### Scenario: A component type that is not defined
+
+- **WHEN** an `asset` field has `requires` with an ID that is not the ID of a component type of the model
+- **THEN** the model is not correct, and the problem names the field and `requires`
+
+### Requirement: The keys accept and requires belong to their field types
+
+Only a `bytes` field SHALL have `accept`, and only an `asset` field SHALL have `requires`. A different field with one of these keys SHALL make the model incorrect. The validated model SHALL hold `accept` and `requires` for their fields.
+
+#### Scenario: A string field with accept
+
+- **WHEN** a `string` field has `accept: ["image/*"]`
+- **THEN** the model is not correct, and the problem names the field, `accept`, and the type `bytes`
+
+#### Scenario: A reference field with requires
+
+- **WHEN** a `reference` field has `requires`
+- **THEN** the model is not correct, and the problem names the field, `requires`, and the type `asset`
+
+### Requirement: A use of an asset reads its enabled components
+
+The core package SHALL give one function that gets a model, the ID of an asset, and the ID of a component type, and gives the first component of that type that takes part. A component of an asset SHALL take part only when the component and its asset have `enabled: true`. When the asset does not exist, is disabled, or has no such component that takes part, the function SHALL give no component.
+
+#### Scenario: An enabled image
+
+- **WHEN** an enabled asset has an enabled `Image` component
+- **THEN** the function gives that component
+
+#### Scenario: A disabled asset
+
+- **WHEN** an asset with an enabled `Image` component has `enabled: false`
+- **THEN** the function gives no component
+
+#### Scenario: Two images, the first one disabled
+
+- **WHEN** an enabled asset has two `Image` components, and the first one has `enabled: false`
+- **THEN** the function gives the second component
+
+### Requirement: An asset gets no event and takes no place in a construct
+
+An asset SHALL get no event, SHALL have no place in the model order, and no renderer SHALL draw it. The model order SHALL be the order of the entities only. A component of an asset SHALL take part in a construct only through a field that names its asset.
+
+#### Scenario: A handler for the type of a component of an asset
+
+- **WHEN** a script has a handler for the component type `Counter`, and only an asset has a `Counter` component
+- **THEN** the hub applies a tick, no handler gets an event, and the part of the store is the same object as before
+
+#### Scenario: A view for the type of a component of an asset
+
+- **WHEN** a renderer has a view for the component type `Image`, and only an asset has an `Image` component
+- **THEN** the renderer draws nothing for that component

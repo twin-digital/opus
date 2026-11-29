@@ -11,10 +11,9 @@ import {
   BLUE,
   cleanup,
   extract,
-  GREEN,
+  EDIT_COLOR,
   openClient,
   RED,
-  sleep,
   start,
   tempFolder,
   waitFor,
@@ -52,7 +51,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     assert.equal(built.code, 0, built.stderr.join('\n'))
     assert.deepEqual(built.lines, [
       `wishem: product ${join(import.meta.dirname, '..', '..', 'sample-product', 'model')}`,
-      'wishem: product code @thrashplay/wishem-sample-product',
+      `wishem: product scripts ${join(import.meta.dirname, '..', '..', 'sample-product', 'scripts')}`,
       `wishem: views ${join(import.meta.dirname, '..', '..', 'sample-product', 'views', 'react')}`,
       'wishem: 2 component types, 1 entity',
       `wishem: build at ${out}`,
@@ -62,6 +61,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
       'NOTICE.txt',
       'README.txt',
       'THIRD-PARTY-NOTICES.txt',
+      'construct.mjs',
       'model',
       'page',
       'product.json',
@@ -74,7 +74,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     assert.equal(again.code, 1)
     assert.deepEqual(again.stderr, [`wishem: ${out}.tar.gz exists`])
     assert.equal(await hashOf(join(out, 'run.mjs')), before, 'run.mjs does not change')
-    assert.deepEqual((await readdir(out)).sort().length, 7)
+    assert.deepEqual((await readdir(out)).sort().length, 8)
 
     // Step 3: the archive, extracted outside the repository, runs.
     const run = await tempFolder()
@@ -99,9 +99,13 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     assert.notEqual(script, undefined, 'the page has a script')
     const pageBundle = await readFile(join(root, 'page', 'assets', script ?? ''), 'utf8')
     const processBundle = await readFile(join(root, 'run.mjs'), 'utf8')
-    assert.equal(processBundle.includes('hub/src/hub.ts'), true, 'the process bundle holds the hub module')
+    const constructBundle = await readFile(join(root, 'construct.mjs'), 'utf8')
+    assert.equal(processBundle.includes('hub/src/hub.ts'), false, 'run.mjs holds no hub module')
+    assert.equal(processBundle.includes('time/advance'), false, 'run.mjs holds no script')
+    assert.equal(constructBundle.includes('hub/src/hub.ts'), true, 'construct.mjs holds the hub module')
+    assert.equal(constructBundle.includes('time/advance'), true, 'construct.mjs holds the scripts')
     assert.equal(pageBundle.includes('hub/src/hub.ts'), false, 'the page bundle holds no hub module')
-    assert.equal(processBundle.includes('is reserved for the hub.'), true, 'the process bundle holds the hub code')
+    assert.equal(constructBundle.includes('is reserved for the hub.'), true, 'construct.mjs holds the hub code')
     assert.equal(pageBundle.includes('is reserved for the hub.'), false, 'the page bundle holds no hub code')
 
     // Step 5: a second process on the same port.
@@ -148,7 +152,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     }
     for (const { fields } of state.entities[0].components) {
       if (COLOR_ID in fields) {
-        fields[COLOR_ID] = GREEN
+        fields[COLOR_ID] = EDIT_COLOR
       }
     }
     await writeFile(statePath, JSON.stringify(state))
@@ -164,12 +168,13 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     clients.push(editedClient)
     assert.deepEqual(
       { color: editedClient.picture().color, count: editedClient.picture().count },
-      { color: GREEN, count: 0 },
+      { color: EDIT_COLOR, count: 0 },
     )
-    await sleep(2000)
+    // The input is ordered after each tick that the product made before it: one tick in total means no tick ran alone.
+    assert.equal(await editedClient.advance(500), true)
     assert.deepEqual(
-      { color: editedClient.picture().color, count: editedClient.picture().count, ticks: editedClient.picture().ticks },
-      { color: GREEN, count: 0, ticks: 0 },
+      { count: editedClient.picture().count, ticks: editedClient.picture().ticks },
+      { count: 1, ticks: 1 },
     )
     editedClient.close()
     clients.length = 0

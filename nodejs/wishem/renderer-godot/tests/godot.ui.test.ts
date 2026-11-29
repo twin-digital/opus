@@ -72,7 +72,7 @@ await test('the Godot application draws the construct through the link', async (
     // Step 2: the first picture.
     run = await runGodot({ hubPort, shotsDir: SHOTS_DIR, log: (line) => lines.push(line) })
     await waitFor('connected (link 1)', () => lines.find((line) => line.includes('connected (link 1)')))
-    const first = await waitFor('shot seq 0', () => shotsAfter(lines, 0).find((shot) => shot.seq === 0))
+    const first = await waitFor('shot seq 1', () => shotsAfter(lines, 0).find((shot) => shot.seq === 1))
     assertAllPixels(first.file, BLUE)
 
     // Step 3: one tick changes the picture.
@@ -80,7 +80,7 @@ await test('the Godot application draws the construct through the link', async (
     client = await openLink(channel, [{ id: 'test-steps', kind: 'input' }])
     const result = await client.ports['test-steps'].submit(timeInputs.advance(500))
     assert.equal(result.ok, true, 'the tick is applied')
-    const second = await waitFor('shot seq 1', () => shotsAfter(lines, 0).find((shot) => shot.seq === 1))
+    const second = await waitFor('shot seq 2', () => shotsAfter(lines, 0).find((shot) => shot.seq === 2))
     assertAllPixels(second.file, RED)
     assert.notDeepEqual(readFileSync(second.file), readFileSync(first.file), 'the files differ')
 
@@ -101,7 +101,7 @@ await test('the Godot application draws the construct through the link', async (
     const from = lines.length
     construct = await startSampleConstruct({ port, paused: true })
     await waitFor('connected (link 2)', () => lines.slice(from).find((line) => line.includes('connected (link 2)')))
-    const again = await waitFor('shot seq 0 after link 2', () => shotsAfter(lines, from).find((shot) => shot.seq === 0))
+    const again = await waitFor('shot seq 1 after link 2', () => shotsAfter(lines, from).find((shot) => shot.seq === 1))
     assertAllPixels(again.file, BLUE)
 
     // Step 7: the container is gone after close.
@@ -162,6 +162,7 @@ await test('the Godot application writes the view warnings', async () => {
     construct = await startSampleConstruct({
       paused: true,
       edit: (model) => ({
+        assets: model.assets,
         definitions: model.definitions.filter((definition) => definition.id !== COLOR_TYPE),
         entities: model.entities.map((entity) => ({
           ...entity,
@@ -172,13 +173,13 @@ await test('the Godot application writes the view warnings', async () => {
     const hubPort = Number(new URL(construct.linkUrl).port)
     run = await runGodot({ hubPort, shotsDir: WARNING_SHOTS_DIR, log: (line) => lines.push(line) })
     await waitFor('connected (link 1)', () => lines.find((line) => line.includes('connected (link 1)')))
-    await waitFor('shot seq 0 (link 1)', () => shotsAfter(lines, 0).find((shot) => shot.seq === 0))
+    await waitFor('shot seq 1 (link 1)', () => shotsAfter(lines, 0).find((shot) => shot.seq === 1))
     await waitForWarnings(lines, 0, [notDefinedLine])
     assert.deepEqual(warningLines(lines, 0), [notDefinedLine])
     const tick1 = lines.length
     await advance(construct.linkUrl)
     // The shot of the tick proves that the renderer handled the tick.
-    await waitFor('shot seq 1 (link 1)', () => shotsAfter(lines, tick1).find((shot) => shot.seq === 1))
+    await waitFor('shot seq 2 (link 1)', () => shotsAfter(lines, tick1).find((shot) => shot.seq === 2))
     assert.deepEqual(warningLines(lines, tick1), [], 'the tick writes no warning')
     closeClient()
 
@@ -191,6 +192,7 @@ await test('the Godot application writes the view warnings', async () => {
       port: hubPort,
       paused: true,
       edit: (model) => ({
+        assets: model.assets,
         definitions: model.definitions.map((definition) =>
           definition.id === COLOR_TYPE ?
             { ...definition, fields: definition.fields.filter((field) => field.id !== COLOR_FIELD) }
@@ -210,7 +212,7 @@ await test('the Godot application writes the view warnings', async () => {
       }),
     })
     await waitFor('connected (link 2)', () => lines.slice(from).find((line) => line.includes('connected (link 2)')))
-    const second = await waitFor('shot seq 0 (link 2)', () => shotsAfter(lines, from).find((shot) => shot.seq === 0))
+    const second = await waitFor('shot seq 1 (link 2)', () => shotsAfter(lines, from).find((shot) => shot.seq === 1))
     assertAllPixels(second.file, MAGENTA)
     await waitForWarnings(lines, from, [fieldNotDefinedLine])
     assert.deepEqual(warningLines(lines, from), [fieldNotDefinedLine])
@@ -241,11 +243,11 @@ await test('the Godot application writes the view warnings', async () => {
       }),
     })
     await waitFor('connected (link 3)', () => lines.slice(from).find((line) => line.includes('connected (link 3)')))
-    const third = await waitFor('shot seq 0 (link 3)', () => shotsAfter(lines, from).find((shot) => shot.seq === 0))
+    const third = await waitFor('shot seq 1 (link 3)', () => shotsAfter(lines, from).find((shot) => shot.seq === 1))
     assertAllPixels(third.file, BLUE)
     const tick2 = lines.length
     await advance(construct.linkUrl)
-    const ticked = await waitFor('shot seq 1 (link 3)', () => shotsAfter(lines, tick2).find((shot) => shot.seq === 1))
+    const ticked = await waitFor('shot seq 2 (link 3)', () => shotsAfter(lines, tick2).find((shot) => shot.seq === 2))
     assertAllPixels(ticked.file, RED)
     // The shot of the tick proves that the renderer handled the tick.
     assert.deepEqual(warningLines(lines, from), [], 'new labels write no warning')
@@ -258,12 +260,12 @@ await test('the Godot application writes the view warnings', async () => {
     from = lines.length
     construct = await startSampleConstruct({ port: hubPort, paused: true })
     await waitFor('connected (link 4)', () => lines.slice(from).find((line) => line.includes('connected (link 4)')))
-    const fourth = await waitFor('shot seq 0 (link 4)', () => shotsAfter(lines, from).find((shot) => shot.seq === 0))
+    const fourth = await waitFor('shot seq 1 (link 4)', () => shotsAfter(lines, from).find((shot) => shot.seq === 1))
     assertAllPixels(fourth.file, BLUE)
     const tick3 = lines.length
     await advance(construct.linkUrl)
     // The shot of the tick proves that the renderer handled the model.
-    await waitFor('shot seq 1 (link 4)', () => shotsAfter(lines, tick3).find((shot) => shot.seq === 1))
+    await waitFor('shot seq 2 (link 4)', () => shotsAfter(lines, tick3).find((shot) => shot.seq === 2))
     assert.deepEqual(warningLines(lines, from), [], 'a plain model gives no warning')
 
     // The container is gone after close.

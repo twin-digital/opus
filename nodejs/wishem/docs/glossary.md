@@ -28,7 +28,7 @@ Terms in each group are in alphabetical order.
 
 **Product**: The part of a project that the designer ships. A product is a model. This is an internal term. With the designer, say the word for the kind of product, such as "the game".
 
-**Product code** (**Proposed**): The module that holds the rules of a product in code. It exports the list `behaviors`, which holds the native behaviors of the product. Each product construct process loads the product code, and the update subsystem of the product construct runs the behaviors. The designer names it with the option `--product-code` of the `wishem` command and of the `start` script. Before the start, the command checks the code in a child process.
+**Product scripts** (**Proposed**): The folder of the scripts of a product. A script is a file with a handler for each event of a component type, a sidecar with the prop map, and a generated file with the types of the props. Each product construct process loads the product scripts, and the update subsystem of the product construct runs the handlers. The designer names the folder with the option `--product-scripts` of the `wishem` command and of the `start` script. Before the start, the command checks the scripts in a child process.
 
 **Product panel** (**Proposed**): The tool of the workbench page that lists the entities of the mounted product and changes and clears their field values. It is derived from the definitions of the product. It reads the part `product` and sends `product/set-field` and `product/clear-field`.
 
@@ -42,27 +42,31 @@ Terms in each group are in alphabetical order.
 
 ## The model
 
+**Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` names it, and a renderer draws that use. An asset can be imported or made by the agent. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
+
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
 **Behavior**: Something a component does during play. A behavior has a prompt, code, fields, checks, and a history.
 
-**Component**: A declared set of fields with optional behavior, attached to an entity. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity. An entity can have more than one component of one component type.
+**Component**: A declared set of fields with optional behavior, attached to an entity or to an asset. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity or its asset. An entity can have more than one component of one component type.
 
 **Component type**: The declaration of a component: its label and its fields. The declaration is data (JSON), not code. A component type can have behaviors. A component type that only one entity uses is normal.
 
+**Content hash**: `sha256-` and 64 hexadecimal digits in lowercase. The value of a `bytes` field. It names bytes that do not change.
+
 **Definitions**: The declared kinds in a model: component types, entity definitions, and relations. They say what can exist. The registry reports them.
 
-**Enabled**: The flag of an entity and of a component, `true` or `false`, with the default `true`. A component takes part in a construct only when the component and its entity are both enabled. A change of the flag is an input.
+**Enabled**: The flag of an entity, of an asset, and of a component, `true` or `false`, with the default `true`. A component takes part in a construct only when the component and its entity are both enabled. A change of the flag is an input.
 
-**Entity**: A thing in a model. An entity is the ordered list of its components, and it has the flag **enabled**. The entities of a model are in an order. The components of one entity can be in different subsystems.
+**Entity**: A live thing in a model. An entity and an asset are both made of components, and the form has no term of its own. An entity is the ordered list of its components, and it has the flag **enabled**. The entities of a model are in an order. The components of one entity can be in different subsystems.
 
 **Entity definition** (**Proposed**): The declaration of a kind of entity, such as "goat": its name and its component types.
 
-**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A construct can make a bookmark at an event. An event is not a hub event.
+**Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, and `changed` for a component. A construct can make a bookmark at an event. An event is not a hub event.
 
-**Field**: One declared value in a component. A field has one of five types: `string`, `number`, `boolean`, `reference`, or `reference-list`.
+**Field**: One declared value in a component. A field has one of seven types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, or `asset`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have.
 
-**ID** (**Agreed** for a component type, a field, and an entity): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity.
+**ID** (**Agreed** for a component type, a field, an entity, and an asset): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity, `a_` for an asset, `c_` for a component.
 
 **Label** (**Agreed** for a component type and a field): The name of a registered thing that the designer sees. The designer can change it. A change of a label does not change the name of a prop.
 
@@ -70,7 +74,7 @@ Terms in each group are in alphabetical order.
 
 **Model**: The definitions, the behaviors, and the authored state of a product or of a workbench. The model subsystems of a construct hold the model. The hub does not hold it.
 
-**Native behavior**: A behavior whose current version a person wrote by hand. It stays native until the designer gives it a new prompt. The count behavior (**Proposed**) and the color behavior (**Proposed**) of the sample product, are native behaviors in a first form. The update subsystem runs them. It stands in for the behavior feature (issue #481).
+**Native behavior**: A behavior whose current version a person wrote by hand. It stays native until the designer gives it a new prompt. The scripts of the sample product are the first form of it. The update subsystem runs them. They stand in for the behavior feature (issue #481).
 
 **Sample construct** (**Proposed**): The product construct of the sample product, in a Node.js process of its own, with a clock of 500 milliseconds. It serves its link at `ws://127.0.0.1:4750/link`. The renderers draw it. The command `pnpm --filter @thrashplay/wishem-three-renderers construct` starts it.
 
@@ -79,6 +83,8 @@ Terms in each group are in alphabetical order.
 **Relation**: A declared field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. Examples: a room contains an entity, and a held item is attached to the hero.
 
 **State**: The authored state and the live state together.
+
+**Use**: A component of an entity or of an asset with an `asset` field that names an asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
 
 ## Time
 
@@ -96,19 +102,21 @@ Terms in each group are in alphabetical order.
 
 **Rewind**: To return a construct to an earlier point in its record. A rewind is the input `hub/rewind` with the target sequence number, and its hub event is `applied`. The hub restores the last checkpoint at or before the target and applies the record from there (**Proposed**).
 
+**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes.
+
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 
 **Step** (**Proposed**): One `time/advance` input that is sent while the clock is paused.
 
 **Step back** (**Proposed**): The input `constructs/rewind` with a construct and a count of ticks. The construct manager rewinds the product construct to the state before the tick that is that many ticks back. The product construct keeps its `running` value and the changes of the authored state that were made after that tick.
 
-**Tick** (**Agreed**): The input `time/advance`. A listener sees a tick as the hub event for an applied input. The type `Tick` (**Proposed**) of the package `update` holds the facts of one tick that a behavior gets: `ms`, `ticks`, and `now`.
+**Tick** (**Agreed**): The input `time/advance`. A listener sees a tick as the hub event for an applied input. A handler of a script for `time/advance` gets the facts of one tick in its event: `ms`, `ticks`, and `now`.
 
 **Time** (**Proposed**): The `time` subsystem. It is a model subsystem. Its state is the time of the construct, the count of ticks, `running`, and optionally `stepMs`, the step length of the clock in milliseconds. It declares the input types `time/advance` and `time/set-running`.
 
 ## Directives
 
-**Asset prompt**: A prompt with a one-time effect that produces an asset.
+**Asset prompt**: A prompt with a one-time effect that produces an asset or content of the world, such as a room layout.
 
 **Behavior prompt**: The designer's description of a behavior. It is the source of the behavior.
 
@@ -117,8 +125,6 @@ Terms in each group are in alphabetical order.
 **Expectation**: Natural-language text from the designer that states something that must stay true. It is stored with the thing it describes. Example: "cannot cross the gap without the grapple".
 
 ## Generated things
-
-**Asset**: A generated or imported thing that the product uses: a sprite, a room layout, a sound.
 
 **Hand edit**: A direct change by the designer to a generated thing, such as a drag.
 
@@ -152,9 +158,9 @@ Terms in each group are in alphabetical order.
 
 **Construct manager** (**Proposed**): The I/O part of the construct of the workbench process or of the Wishem command process that reads the construct list, starts each product construct in a product construct process, and gives it the product model. It reaches each product construct through a link on the IPC channel of its process. It sends each later change of the product model as inputs, passes inputs from a client to a product construct, and reports the status of each product construct. It has one job, and it attaches two subsystems: an output subsystem and an input subsystem. To a product construct, the construct manager is also an output subsystem and an input subsystem. Only the construct manager can rewind a product construct.
 
-**Product construct process** (**Proposed**): The Node.js child process of the workbench process or of the Wishem command process that runs one product construct. It loads the product code, serves the link of the construct, and ends when its parent process ends.
+**Product construct process** (**Proposed**): The Node.js child process of the workbench process or of the Wishem command process that runs one product construct. It loads the product scripts, serves the link of the construct, and ends when its parent process ends.
 
-**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `model/`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
+**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
 
 **Workbench archive** (**Proposed**): The `.tgz` file of an npm package (`@thrashplay/wishem`) that holds the Wishem packages that the workbench needs. The archive writer makes it. A designer installs it with `npm install --global`.
 
@@ -164,7 +170,7 @@ Terms in each group are in alphabetical order.
 
 **Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes its cache in `.wishem/` of the folder. A project folder is the files of a project.
 
-**Product process** (**Proposed**): The Node.js process that an end user starts with `node run.mjs` in a product build. It holds the hub, the subsystems, and the clock of the product construct, serves the link at `/link`, and serves the files of `page/` on the same port of `127.0.0.1` (default 4770). With `--godot <path>`, it starts the Godot application of the build. It writes no file.
+**Product process** (**Proposed**): The Node.js process that an end user starts with `node run.mjs` in a product build. It holds no hub and no script. It starts the construct process (`construct.mjs`), which holds the hub, the subsystems, the clock, and the scripts of the product construct, serves the link at `/link`, and serves the files of `page/` on the same port of `127.0.0.1` (default 4770). With `--godot <path>`, the product process starts the Godot application of the build. It writes no file.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
 
@@ -196,7 +202,7 @@ Terms in each group are in alphabetical order.
 
 **Process**: A running thing that holds subsystems. Inside one process, a subsystem and a hub use direct calls. Between two processes, they use a link. A process has one language. A process holds zero or more hubs (**Proposed**).
 
-**Prop map** (**Agreed**, #839): The entry `props` of a sidecar. It maps the name of each prop to the ID of a field. The generator writes it from the labels when the sidecar has none, and does not change it after that. The code of a view uses only its names.
+**Prop map** (**Agreed**, #839): The entry `props` of a sidecar of a view or of a script. It maps the name of each prop to the ID of a field. The generator writes it from the labels when the sidecar has none, and does not change it after that. The code of a view uses only its names.
 
 **React view** (**Agreed**): The kind of view that the HTML renderer runs: a React component. A React view that has no sidecar is not attached to a component type.
 
@@ -206,7 +212,7 @@ Terms in each group are in alphabetical order.
 
 **Renderer contract**: The four things a renderer must do.
 
-**Sidecar** (**Agreed**): A data file beside a view. It holds the kind of the view, the ID of its component type, and the prop map.
+**Sidecar** (**Agreed**): A data file beside a view or a script. It holds the kind of the view (a view only), the ID of its component type, and the prop map.
 
 **Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files.
 
@@ -214,7 +220,7 @@ Terms in each group are in alphabetical order.
 
 **Subsystem**: A part of a construct that has one job. Wishem provides it, or a library provides it through an adapter. A subsystem has one kind, and the hub knows the kind (**Proposed**).
 
-**Update subsystem** (**Agreed**): The model subsystem that runs the behaviors at each tick. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. At each tick, it runs the first behavior of its list for each entity that has the component type of the behavior, then the second behavior, and so on. Each write goes through the store. The first form runs native behaviors ([#617](https://github.com/twin-digital/opus/issues/617)).
+**Update subsystem** (**Agreed**): The model subsystem that runs the handlers of the scripts of a product. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. For one input, it gives each started component at most one event, in the order of the model, and runs the handler of the script of its component type. Each write goes through the store ([#843](https://github.com/twin-digital/opus/issues/843)).
 
 **View** (**Agreed**): Code that a renderer runs to draw a component type. A view is content of the product, and it is not part of the renderer. Each renderer has its own kind of view. A view is a pure function of its props. A sidecar attaches a view to its component type.
 
@@ -254,7 +260,6 @@ Terms in each group are in alphabetical order.
 | Rerun                                                       | Replay                                                                                                           | One word for the concept.                                                                                                                                        |
 | Runtime, cell, island, for the thing that holds subsystems  | Process                                                                                                          | One word for the concept.                                                                                                                                        |
 | Scene graph                                                 | Model, or the renderer's objects                                                                                 | Use "model" for entities and components. Use "the renderer's objects" for the display side.                                                                      |
-| Script                                                      | Behavior                                                                                                         | The prompt is the source, not a script.                                                                                                                          |
 | Simulation, sim                                             | Construct                                                                                                        | An agent helps the designer make a simulation as a product, so the word has a second meaning.                                                                    |
 | Slot                                                        | Subsystem                                                                                                        | Games use "slot" for equipment and saved games.                                                                                                                  |
 | Stored words                                                | Directive                                                                                                        | Internal term for the three kinds together.                                                                                                                      |

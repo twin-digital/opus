@@ -17,7 +17,7 @@ const readme = (root: string, name: string) =>
     '',
     'Build the product:',
     `  cd ${quote(root)}`,
-    `  wishem build --product product/model --product-code ./product/behaviors.mjs --product-views product/views/react --name ${name} --out build/${name}`,
+    `  wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name ${name} --out build/${name}`,
     '',
   ].join('\n')
 
@@ -25,11 +25,11 @@ const readme = (root: string, name: string) =>
 export const writeLayout = async (staging: string, root: string) => {
   await mkdir(join(staging, 'product', 'model', 'definitions'), { recursive: true })
   await mkdir(join(staging, 'product', 'views', 'react'), { recursive: true })
+  await mkdir(join(staging, 'product', 'scripts'), { recursive: true })
   await cp(modelFolder, join(staging, 'workbench', 'model'), { recursive: true })
   await writeFile(join(staging, 'product', 'model', 'state.json'), '{ "entities": [] }\n')
   await writeFile(join(staging, '.gitignore'), '.wishem/\nbuild/\n')
   await writeFile(join(staging, 'README.txt'), readme(root, basename(root)))
-  await writeFile(join(staging, 'product', 'behaviors.mjs'), 'export const behaviors = []\n')
 }
 
 const errorCode = (error: unknown) => (error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined)

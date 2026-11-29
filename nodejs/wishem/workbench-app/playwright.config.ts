@@ -94,6 +94,15 @@ export default defineConfig({
       },
     },
     {
+      name: 'scripts',
+      testMatch: 'scripts.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: RUN_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'order',
       testMatch: 'order-enabled.guide.spec.ts',
       use: {

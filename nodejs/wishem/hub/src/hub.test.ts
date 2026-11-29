@@ -262,6 +262,25 @@ describe('submit', () => {
     expect(hub.read().physics).toEqual({ sawNow: 3 })
   })
 
+  it('lets an earlier subsystem read the part of a later one from before the input', async () => {
+    const seen: unknown[] = []
+    const update: ModelSubsystem<number> = {
+      id: 'update',
+      inputs: ['store/set-field'],
+      initial: 0,
+      apply: (part, _input, context) => {
+        seen.push((context.read().store as { fields: unknown }).fields)
+        return part + 1
+      },
+    }
+    const { hub, keyboard } = running([update, store])
+    await keyboard.submit({ type: 'store/set-field', payload: { name: 'a', value: '1' } })
+    await keyboard.submit({ type: 'store/set-field', payload: { name: 'b', value: '2' } })
+    expect(seen).toEqual([{}, { a: '1' }])
+    expect(hub.read().update).toBe(2)
+    expect(hub.read().store).toEqual({ fields: { a: '1', b: '2' } })
+  })
+
   it('rejects as invalid when the second subsystem refuses, and changes no part', async () => {
     const refuser: ModelSubsystem<number> = {
       id: 'guard',

@@ -125,6 +125,8 @@ With no part `store`, the renderer writes no warning. The renderer writes the wa
 
 A view gets one prop for each name of the prop map of its sidecar. `Views.props(map, definition, component)` gives the props: the value of the field that the name maps to. A field that the map does not name gives no prop. A field with no value gives no prop. Two names can map to one field. A label never changes a name. A `reference` field gives the ID, and a `reference-list` field gives an `Array` of IDs in the order of the value. The renderer holds no entity, and draws each entity that a field names at the top level.
 
+A `bytes` field gives the string of the value (the content hash). An `asset` field gives the string of the value (the ID of the asset). The renderer makes no node for a component of an asset, also when the component type has a view.
+
 A name of the map whose field the definition does not have gives a warning. The renderer writes it with `push_warning`, and the view does not get that prop: `wishem: the sidecar <sidecar>: the prop "<name>" names the field <field ID>, which the component type <component type ID> does not have. The prop has no value.` `Views.map_problems(map, definition)` gives these problems.
 
 ### Use
@@ -219,7 +221,7 @@ The limit: one connection at a time. For a short time between two connections, n
 - The container has the label `wishem-godot-pack=<8 hex digits>`. The function removes the container after a pass and after a failure.
 - When the export fails, the function rejects with the output of Godot.
 - To run a pack, use Godot 4.7.2: `godot --main-pack <file>.pck -- --link <url>`. The application shows the picture lines and writes no file.
-- `tests/pack.ui.test.ts` exports a pack, runs it in the image through the relay, and checks the line `picture 1 seq 0 color #1d4ed8`.
+- `tests/pack.ui.test.ts` exports a pack, runs it in the image through the relay, and checks the line `picture 1 seq 1 color #1d4ed8`.
 
 ## The screenshot test
 
@@ -227,7 +229,7 @@ The limit: one connection at a time. For a short time between two connections, n
 
 ### Run
 
-The test needs Docker, because the application runs in the image. It needs no running construct: the test starts its own sample construct with `startSampleConstruct` of `tests/sample-construct.ts`, with the time paused.
+The test needs Docker, because the application runs in the image. It needs no running construct: the test starts its own sample construct with `startSampleConstruct` of `tests/sample-construct.ts`, with the time paused. The sample construct runs the scripts of `sample-product/scripts`, so `update/start` is the first input and the first picture has `seq 1`.
 
 ```
 pnpm --filter @thrashplay/wishem-renderer-godot test:godot
@@ -245,11 +247,11 @@ pnpm --filter @thrashplay/wishem-renderer-godot test:ui
 ### Steps
 
 1. Start the sample construct.
-2. Start the application. Wait for `connected (link 1)` and a shot with `seq 0`. Each pixel is `#1d4ed8`.
-3. A link client of the test sends `time/advance` of 500. Wait for a shot with `seq 1`. Each pixel is `#b91c1c`, and the file differs from the first one.
+2. Start the application. Wait for `connected (link 1)` and a shot with `seq 1`. Each pixel is `#1d4ed8`.
+3. A link client of the test sends `time/advance` of 500. Wait for a shot with `seq 2`. Each pixel is `#b91c1c`, and the file differs from the first one.
 4. Wait 1500 milliseconds. No new shot comes.
 5. Close the construct. Wait for the line of the loss of the link.
-6. Start a construct on the same port. Wait for `connected (link 2)` and a new shot with `seq 0`. Each pixel is `#1d4ed8`.
+6. Start a construct on the same port. Wait for `connected (link 2)` and a new shot with `seq 1`. Each pixel is `#1d4ed8`.
 7. Close the runner. `docker ps -a` shows no container of the run.
 
 ### What the test proves

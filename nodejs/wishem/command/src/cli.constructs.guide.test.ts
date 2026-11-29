@@ -197,7 +197,7 @@ describe('the test guide: the command runs the product constructs', () => {
     )
     expect(runningOf(play)).toBe(false)
 
-    // Without product code, the count does not change.
+    // Without product scripts, the count does not change.
     const count = countOf(play)
     await wait(300)
     expect(countOf(play)).toBe(count)

@@ -48,16 +48,17 @@ await client.submit(constructInputs.stop('play'))
 `productChanges(before, after, storeId?)` returns the inputs that change a store from the model `before` to the model `after`. The default `storeId` is `store`.
 
 - Equal models give no input.
-- When the definitions are equal, the entities that both models hold are in the same order, and each of them has the same component IDs and component types in the same order, the result has no `replace-model`. It has four phases:
-  1. One `<storeId>/add-entity` for each added entity, in the order of `after`. The payload has an `index`, unless the entity goes last. The first entity of `after` gets the `index` 0. Each other entity gets the position after the entity before it in `after`.
-  2. For each entity that both models hold, one `<storeId>/set-field` for each changed value. Then one `<storeId>/clear-field` for each removed value. Then one `set-field` for each value that phase 1 left out.
-  3. One `<storeId>/set-entity-enabled` for each changed flag `enabled` of an entity, and one `<storeId>/set-component-enabled` for each changed flag of a component. Each input holds the new value of the flag, so a flag that goes back to `true` gives `enabled: true`.
-  4. One `<storeId>/clear-field` for each `reference` or `reference-list` value of a removed entity that names a different removed entity. Then one `<storeId>/remove-entity` for each removed entity.
-- A `reference` value or a `reference-list` value that names an entity that a later `add-entity` adds waits for a `set-field` of phase 2. A changed list goes as one `set-field` with the full list. A list of an entity that both models hold, and that names a removed entity, changes in phase 2 before the removal.
+- When the definitions are equal, the entities that both models hold are in the same order, the assets that both models hold are in the same order, each of them has the same component IDs and component types in the same order, and no added entity or asset holds the component ID of a removed entity or asset, the result has no `replace-model`. It has these phases:
+  1. One `<storeId>/add-asset` for each added asset, then one `<storeId>/add-entity` for each added entity, in the order of `after`. The payload has an `index`, unless the owner goes last. The first owner of its list in `after` gets the `index` 0. Each other owner gets the position after the owner before it in `after`.
+  2. For each entity that both models hold, then for each asset that both models hold, one `<storeId>/set-field` for each changed value. Then one `<storeId>/clear-field` for each removed value. Then one `set-field` for each value that phase 1 left out.
+  3. One `<storeId>/set-entity-enabled` or `<storeId>/set-asset-enabled` for each changed flag `enabled` of an entity or an asset, and one `<storeId>/set-component-enabled` for each changed flag of a component. Each input holds the new value of the flag, so a flag that goes back to `true` gives `enabled: true`.
+  4. One `<storeId>/clear-field` for each value of a removed entity that names a different removed entity, and for each value of a removed asset that names a different removed entity or asset. Then one `<storeId>/remove-entity` for each removed entity, then one `<storeId>/remove-asset` for each removed asset.
+- The assets come first in an addition and last in a removal, because an entity uses an asset, and an asset names an entity less often.
+- A `reference` value, a `reference-list` value, or an `asset` value that names an entity or an asset that a later input adds waits for a `set-field` of phase 2. A cycle between a new asset and a new entity goes through this `set-field`. A changed list goes as one `set-field` with the full list. A value of an entity or an asset that both models hold, and that names a removed entity or asset, changes in phase 2 before the removal.
 - A running product construct keeps the live values of each other entity after these inputs. An added entity has its authored values.
 - Each field input holds the ID of its component.
-- An added entity keeps its flags in `add-entity`.
-- Each other change gives one `<storeId>/replace-model` with `after`: a changed definition, a new order of the entities that both models hold, a new order of the components of an entity, an added or removed component, a component with a new ID, and an added entity that holds the component ID of a removed entity.
+- An added entity or asset keeps its flags in `add-entity` or `add-asset`.
+- Each other change gives one `<storeId>/replace-model` with `after`: a changed definition, a new order of the entities or of the assets that both models hold, a new order of the components of an entity or an asset, an added or removed component, a component with a new ID, and an added entity or asset that holds the component ID of a removed entity or asset.
 
 ```ts
 import { productChanges } from '@thrashplay/wishem-construct-manager'
@@ -74,7 +75,7 @@ The option `launch` is a `ProductConstructLauncher`. It starts one product const
 ```ts
 import { childProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
 
-const launch = childProcessLauncher({ productCode: new URL('./product.js', import.meta.url).href })
+const launch = childProcessLauncher({ productScripts: '/path/to/product/scripts' })
 ```
 
 The example below uses `inProcessLauncher`, which runs each product construct in the process of the caller.
@@ -85,7 +86,7 @@ import { createStore } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub } from '@thrashplay/wishem-hub'
-import { behaviors } from '@thrashplay/wishem-sample-product'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { constructInputs, createConstructList } from '@thrashplay/wishem-construct-manager'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { attachConstructManager, inProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
@@ -98,13 +99,14 @@ const eventually = async (check: () => boolean) => {
 
 const folder = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 const model = (await readModelFolder(folder)).data as Model
+const scripts = await loadScripts(fileURLToPath(new URL('../../sample-product/scripts', import.meta.url)))
 const hub = createHub({
   subsystems: [createStore(), createStore({ id: 'product', model }), createConstructList()],
 })
 hub.start()
 const manager = attachConstructManager({
   hub,
-  launch: inProcessLauncher({ behaviors }),
+  launch: inProcessLauncher({ scripts }),
   log: (line) => console.log(line),
 })
 const client = hub.attach({ id: 'client', kind: 'input' })
@@ -124,10 +126,12 @@ The construct manager attaches the input port `construct-manager` and the output
 
 A product construct (`startProductConstruct`, or a product construct process) holds:
 
-- a hub with the parts `time` and `store`, and the update subsystem, which runs the `behaviors`. The part `time` holds `stepMs`, the step length of the clock (default 50 milliseconds)
+- a hub with the parts `time`, `update`, and `store`. The update subsystem runs the `scripts`. The part `time` holds `stepMs`, the step length of the clock (default 50 milliseconds)
 - a link server on the port of the option `port` (`linkUrl`, for example `ws://127.0.0.1:41377/link`). The default is 0: the system selects a free port. A port in use rejects `startProductConstruct` with `EADDRINUSE`, and then no timer and no open port stay.
 - the option `handleRequest(request, response)`. The link server gives it each HTTP request that does not open a WebSocket. `url` is the HTTP address of the link server (for example `http://127.0.0.1:41377`). The construct manager gives no handler: `GET /` gets status 404. When the handler throws or rejects, the link server answers status 500, or ends the response if the handler sent the headers. The link keeps running.
 - a clock on the port `clock`
+
+With the option `scripts` (a list of `LoadedScript`), `startProductConstruct` attaches the input subsystem `scripts` (`attachScripts` of `update`). It sends `update/start` after the hub starts and before the clock starts, so `update/start` is the first input. A fault of a script gives one line to `onFaultLine` (default `console.error`): `the script <name> failed at the event <event>: <message>`. The time pauses while the fault is held. The test option `holdScriptsStart` is a promise that the start waits for before `update/start` and the clock. `startProductConstruct` resolves before the hold ends, so a test can send an input at that point.
 
 Only the source `construct-manager` can rewind the hub of a product construct. The construct manager rewinds it when a client sends the input `hub/rewind` with `constructs/send`.
 
@@ -162,7 +166,7 @@ The construct manager writes these log lines:
 
 The order of the start:
 
-1. The launcher forks the process and sends `start`. The child loads the product code (`productCode`, a file URL), checks it, makes the hub, and starts the hub.
+1. The launcher forks the process and sends `start`. The child loads the product scripts (`productScripts`, the absolute path of a folder, loaded with `loadScripts`), checks them, makes the hub, starts the hub, and sends `update/start` when it has product scripts.
 2. The child answers `ready`. The launcher opens a link on the IPC channel with the IDs `construct-manager` (input) and `construct-manager-reader` (output).
 3. The launcher sends `serve`. The child serves the WebSocket link on a port that the system selects, starts the clock, and answers `serving` with the address.
 
@@ -172,7 +176,30 @@ The launcher gives each line of the standard output and the standard error of th
 
 `close()` sends `stop`. The child sends `stopping` on each WebSocket link, frees its port, and ends. The launcher sends `SIGKILL` after `stopMs` (default 2000). Each call gives the same promise.
 
-The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. A watchdog thread of the child checks the parent each 500 ms, so a child with a blocked event loop also ends within 0.5 s. The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
+The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. The launcher also starts a reaper for each product construct process and each check. The reaper is a small detached Node.js process with no permission model. It checks the parent and the child each 500 ms, kills the child with `SIGKILL` when the parent is gone, and ends when the child is gone. So a child with a blocked event loop also ends within about 1 s after a `SIGKILL` of the parent. The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
+
+### The trust model of a process that loads product scripts
+
+`scriptProcessOptions(folder, { link })` (entry `node`) makes the `execArgv` and the `env` of each product construct process (`link: true`) and each check (`link: false`). The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path. A product construct process gets `--allow-net` on Node.js 25 or later. A check never gets it. Node.js 24 has no network permission, so the network is not limited there. The `env` is empty (on Windows, only `SystemRoot`).
+
+The read paths are computed at each call:
+
+- The real folder of `@thrashplay/wishem-construct-manager`, and the real folder of each package of the closure of its `dependencies`. The walk follows `dependencies` only.
+- The folder of the product scripts.
+- For a package in the closure that is in a `node_modules` folder and has no `dependencies` field in its `package.json`, the nearest enclosing `node_modules` folder. In the installed workbench, this is the `node_modules` folder of the installed workbench, which holds only the code of the workbench. In the checkout, this is the folder `node_modules/.pnpm/<package>/node_modules` of a third-party package with no dependencies (for example `ws`).
+
+The model folder, the home folder, and the root of the repository are no read paths. A script cannot write a file, start a process, or start a worker thread. Each attempt gives `ERR_ACCESS_DENIED: <message>`.
+
+The list is not the full reach:
+
+- In the checkout, Node.js follows the links of pnpm in a granted `node_modules` folder. A script reads other package folders through them: `sample-product` with `model/state.json`, `eslint`, `vitest`, and the other packages that `construct-manager` links.
+- In the installed workbench, a script reads the whole enclosing `node_modules` folder.
+- The IPC channel to the parent process stays open for the script. A script can send a message on it, also a message that looks like a message of the protocol.
+- The network is not limited on Node.js 24.
+
+The permission model is not a boundary against code that is written to attack. A script is trusted code.
+
+The reaper has no permission model, and it runs no script code. `startReaper` (`src/reaper.ts`, subpath `@thrashplay/wishem-construct-manager/reaper`) starts it for a child process. The product process `run.mjs` of a product build uses it for the construct process.
 
 ### The faults of a product construct process
 
@@ -186,10 +213,12 @@ Each fault gives `ended` a message, and the manager reports `failed`. The launch
 | No result of a `submit` in `answerMs`                                                  | The `submit` of `input` rejects with the same message. The launcher kills the process.                |
 | The process does not end in `stopMs` after `close()`                                   | The launcher sends `SIGKILL`.                                                                         |
 
-A new process loads the current product code file. A running construct keeps the code that it loaded.
-
-## The check of the product code
-
-`checkProductCode(url, { answerMs })` imports the product code in a short child process and checks the behaviors. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message }`. `reason` is `load` (the import failed, or the check did not end in `answerMs`, default 5000) or `behaviors` (the message of `checkBehaviors`). The process ends in each case.
+A new process loads the current product scripts. A running construct keeps the scripts that it loaded. The process writes the fault line of a script to its standard error, so the construct manager prints `wishem: construct <id>: the script <name> failed at the event <event>: <message>`. A script that cannot be loaded rejects the launch with a message that names its file.
 
 `inProcessLauncher(options)` runs the construct in this process with `startProductConstruct`, for tests with a fake clock. Its `LaunchedConstruct` also has `hub`.
+
+## The check of the product scripts
+
+`checkProductScripts(folder, { onLine, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message }`. `reason` is `scripts` (the message of an error of the loader) or `load` (the child failed, or the check did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
+
+`inProcessLauncher({ scripts })` gives the scripts to the construct. The fault line of a construct goes to `onLine` of the hooks of the launch.

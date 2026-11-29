@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { createStore, type Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub } from '@thrashplay/wishem-hub'
-import { behaviors } from '@thrashplay/wishem-sample-product'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { expect, it } from 'vitest'
 import { constructInputs, createConstructList } from './index.js'
 import type { ConstructList } from './index.js'
@@ -22,6 +22,7 @@ const eventually = async (check: () => boolean, ms = 2000) => {
 it('runs the example of the README', async () => {
   const folder = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
   const model = (await readModelFolder(folder)).data as Model
+  const scripts = await loadScripts(fileURLToPath(new URL('../../sample-product/scripts', import.meta.url)))
   const lines: string[] = []
 
   const hub = createHub({
@@ -30,7 +31,7 @@ it('runs the example of the README', async () => {
   hub.start()
   const manager = attachConstructManager({
     hub,
-    launch: inProcessLauncher({ behaviors }),
+    launch: inProcessLauncher({ scripts }),
     log: (line) => lines.push(line),
   })
   const client = hub.attach({ id: 'client', kind: 'input' })

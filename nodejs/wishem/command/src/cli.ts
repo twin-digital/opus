@@ -1,11 +1,11 @@
 #!/usr/bin/env node
+import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   attachConstructManager,
-  checkProductCode,
+  checkProductScripts,
   childProcessLauncher,
 } from '@thrashplay/wishem-construct-manager/node'
 import type { ConstructManager } from '@thrashplay/wishem-construct-manager/node'
@@ -16,11 +16,9 @@ import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 
 const USAGE = [
-  'usage: wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]',
-  '       wishem build --product <folder> --out <folder> [--product-code <module>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]',
+  'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
+  '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]',
 ].join('\n')
-
-const isPathValue = (value: string) => value.startsWith('.') || value.startsWith('/')
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -39,7 +37,7 @@ const usageError = (message?: string): never => {
 const OPTIONS = {
   port: { type: 'string' },
   product: { type: 'string' },
-  'product-code': { type: 'string' },
+  'product-scripts': { type: 'string' },
   'product-views': { type: 'string' },
   'godot-views': { type: 'string' },
   name: { type: 'string' },
@@ -47,17 +45,33 @@ const OPTIONS = {
   out: { type: 'string' },
 } as const
 
-type Values = ReturnType<typeof parseArgs<{ allowPositionals: true; options: typeof OPTIONS }>>['values']
+const START_OPTIONS: readonly string[] = ['port', 'product', 'product-scripts']
+const BUILD_OPTIONS: readonly string[] = [
+  'product',
+  'product-scripts',
+  'product-views',
+  'godot-views',
+  'name',
+  'step-ms',
+  'out',
+]
 
-/** Resolves the value of `--product-code`: a path, or a package name from the command package. */
-const resolveProductCode = (productCode: string): string =>
-  isPathValue(productCode) ? pathToFileURL(path.resolve(productCode)).href : import.meta.resolve(productCode)
+/** Exits with a usage error for the first option that the subcommand does not accept. */
+const checkOptions = (command: 'start' | 'build', values: object): void => {
+  const accepted = command === 'start' ? START_OPTIONS : BUILD_OPTIONS
+  const foreign = Object.keys(values).find((name) => !accepted.includes(name))
+  if (foreign !== undefined) {
+    usageError(`--${foreign} is not an option of wishem ${command}`)
+  }
+}
+
+type Values = ReturnType<typeof parseArgs<{ allowPositionals: true; options: typeof OPTIONS }>>['values']
 
 const DEFAULT_STEP_MS = 50
 
 const build = async (values: Values, positionals: string[]): Promise<void> => {
   const { product, out } = values
-  const productCode = values['product-code']
+  const productScripts = values['product-scripts']
   const productViews = values['product-views']
   const godotViews = values['godot-views']
   if (positionals.length !== 1) {
@@ -66,7 +80,7 @@ const build = async (values: Values, positionals: string[]): Promise<void> => {
   if (product === undefined || out === undefined) {
     return usageError('a build needs --product and --out')
   }
-  if ([product, out, productCode, productViews, godotViews, values.name].includes('')) {
+  if ([product, out, productScripts, productViews, godotViews, values.name].includes('')) {
     return usageError()
   }
   if (productViews === undefined && godotViews === undefined) {
@@ -82,15 +96,8 @@ const build = async (values: Values, positionals: string[]): Promise<void> => {
   }
 
   say(`wishem: product ${path.resolve(product)}`)
-  let productCodeUrl: string | undefined
-  if (productCode !== undefined) {
-    say(`wishem: product code ${productCode}`)
-    try {
-      productCodeUrl = resolveProductCode(productCode)
-    } catch (error) {
-      console.error(`wishem: the product code ${productCode} cannot be loaded: ${errorText(error)}`)
-      process.exit(1)
-    }
+  if (productScripts !== undefined) {
+    say(`wishem: product scripts ${path.resolve(productScripts)}`)
   }
   if (productViews !== undefined) {
     say(`wishem: views ${path.resolve(productViews)}`)
@@ -103,8 +110,7 @@ const build = async (values: Values, positionals: string[]): Promise<void> => {
   try {
     const result = await buildProduct({
       product: path.resolve(product),
-      productCodeUrl,
-      productCodeName: productCode,
+      productScripts: productScripts === undefined ? undefined : path.resolve(productScripts),
       productViews: productViews === undefined ? undefined : path.resolve(productViews),
       godotViews: godotViews === undefined ? undefined : path.resolve(godotViews),
       name: values.name ?? path.basename(path.resolve(out)),
@@ -135,6 +141,9 @@ const main = async () => {
   }
 
   const [command, folder] = parsed.positionals
+  if (command === 'build' || command === 'start') {
+    checkOptions(command, parsed.values)
+  }
   if (command === 'build') {
     return build(parsed.values, parsed.positionals)
   }
@@ -147,12 +156,12 @@ const main = async () => {
     return usageError()
   }
 
-  const productCode = parsed.values['product-code']
-  if (productCode === '') {
+  const productScripts = parsed.values['product-scripts']
+  if (productScripts === '') {
     return usageError()
   }
-  if (productCode !== undefined && product === undefined) {
-    return usageError('--product-code needs --product')
+  if (productScripts !== undefined && product === undefined) {
+    return usageError('--product-scripts needs --product')
   }
 
   const portText = parsed.values.port
@@ -205,25 +214,27 @@ const main = async () => {
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
 
-  let productCodeUrl: string | undefined
-  if (productCode !== undefined) {
-    say(`wishem: product code ${productCode}`)
-    try {
-      productCodeUrl = resolveProductCode(productCode)
-    } catch (error) {
-      console.error(`wishem: the product code ${productCode} cannot be loaded: ${errorText(error)}`)
+  const scriptsFolder = productScripts === undefined ? undefined : path.resolve(productScripts)
+  if (scriptsFolder !== undefined) {
+    if (!existsSync(scriptsFolder) || !statSync(scriptsFolder).isDirectory()) {
+      console.error(`wishem: the product scripts folder ${scriptsFolder} does not exist`)
       process.exit(1)
     }
-    const check = await checkProductCode(productCodeUrl)
+    say(`wishem: product scripts ${scriptsFolder}`)
+    const check = await checkProductScripts(scriptsFolder, {
+      onLine: (line) => {
+        say(`wishem: check: ${line}`)
+      },
+    })
     if (stopRequested()) {
       process.exit(0)
       return
     }
     if (!check.ok) {
       console.error(
-        check.reason === 'behaviors' ?
-          `wishem: the product code has no correct list behaviors: ${check.message}`
-        : `wishem: the product code ${productCode} cannot be loaded: ${check.message}`,
+        check.reason === 'scripts' ?
+          `wishem: the product scripts are not correct: ${check.message}`
+        : `wishem: the product scripts ${scriptsFolder} cannot be loaded: ${check.message}`,
       )
       process.exit(1)
     }
@@ -257,7 +268,7 @@ const main = async () => {
       try {
         manager = attachConstructManager({
           hub: started.hub,
-          launch: childProcessLauncher({ productCode: productCodeUrl }),
+          launch: childProcessLauncher({ productScripts: scriptsFolder }),
           log: say,
         })
       } catch (error) {

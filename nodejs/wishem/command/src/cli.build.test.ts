@@ -3,16 +3,17 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { reapWhenParentDies } from '../test-support/reap.ts'
 
 const packageRoot = path.resolve(import.meta.dirname, '..')
 const cli = path.join(packageRoot, 'dist', 'cli.js')
 const sample = path.join(packageRoot, '..', 'sample-product')
 const MODEL = path.join(sample, 'model')
 const VIEWS = path.join(sample, 'views', 'react')
-const CODE = '@thrashplay/wishem-sample-product'
-const START = 'usage: wishem start <folder> [--product <folder>] [--product-code <module>] [--port <number>]'
+const SCRIPTS = path.join(sample, 'scripts')
+const START = 'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]'
 const BUILD =
-  '       wishem build --product <folder> --out <folder> [--product-code <module>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]'
+  '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]'
 const RUN_MS = 90_000
 // A refusal ends in less than 1 s.
 const QUICK_MS = 15_000
@@ -35,6 +36,7 @@ describe('wishem build (the real command)', () => {
     })
     if (child.pid !== undefined) {
       groups.push(child.pid)
+      reapWhenParentDies(child.pid)
     }
     let out = ''
     let err = ''
@@ -83,8 +85,8 @@ describe('wishem build (the real command)', () => {
         'build',
         '--product',
         MODEL,
-        '--product-code',
-        CODE,
+        '--product-scripts',
+        SCRIPTS,
         '--product-views',
         VIEWS,
         '--name',
@@ -98,7 +100,7 @@ describe('wishem build (the real command)', () => {
       expect(result.stderr).toEqual([])
       expect(result.stdout).toEqual([
         `wishem: product ${MODEL}`,
-        `wishem: product code ${CODE}`,
+        `wishem: product scripts ${SCRIPTS}`,
         `wishem: views ${VIEWS}`,
         'wishem: 2 component types, 1 entity',
         `wishem: build at ${out}`,
@@ -143,6 +145,35 @@ describe('wishem build (the real command)', () => {
   )
 
   it(
+    'refuses an option of start for build, with exit code 2',
+    async () => {
+      const out = path.join(root, 'with-port')
+
+      const result = await run(
+        ['build', '--product', MODEL, '--product-views', VIEWS, '--out', out, '--port', '4000'],
+        QUICK_MS,
+      )
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual(['wishem: --port is not an option of wishem build', START, BUILD])
+      expect(result.stdout).toEqual([])
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it(
+    'refuses an option of build for start, with exit code 2',
+    async () => {
+      const result = await run(['start', root, '--out', path.join(root, 'x')], QUICK_MS)
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toEqual(['wishem: --out is not an option of wishem start', START, BUILD])
+      expect(result.stdout).toEqual([])
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it(
     'prints the usage with start and build and exits with 2 for a subcommand that is not known',
     async () => {
       const result = await run(['make'], QUICK_MS)
@@ -170,7 +201,7 @@ describe('wishem build (the real command)', () => {
   )
 
   it(
-    'prints the line of the spec for product code that does not exist',
+    'prints the reason for a folder of product scripts that does not exist',
     async () => {
       const result = await run(
         [
@@ -179,8 +210,8 @@ describe('wishem build (the real command)', () => {
           MODEL,
           '--product-views',
           VIEWS,
-          '--product-code',
-          './missing.js',
+          '--product-scripts',
+          './missing',
           '--out',
           path.join(root, 'x'),
         ],
@@ -188,7 +219,9 @@ describe('wishem build (the real command)', () => {
       )
 
       expect(result.code).toBe(1)
-      expect(result.stderr[0]).toMatch(/^wishem: the product code \.\/missing\.js cannot be loaded: /)
+      expect(result.stderr[0]).toMatch(
+        /^wishem: the product scripts are not correct: .*missing: the folder of the scripts cannot be read/,
+      )
     },
     QUICK_MS + 5_000,
   )
@@ -264,7 +297,7 @@ describe('wishem build (the real command)', () => {
   )
 
   it(
-    'exits with 1 and names the product code that no package provides',
+    'prints the absolute path of the product scripts, and exits with 1 for a folder that no path names',
     async () => {
       const result = await run(
         [
@@ -273,8 +306,8 @@ describe('wishem build (the real command)', () => {
           MODEL,
           '--product-views',
           VIEWS,
-          '--product-code',
-          '@nope/nothing',
+          '--product-scripts',
+          './nothing',
           '--out',
           path.join(root, 'x'),
         ],
@@ -282,9 +315,12 @@ describe('wishem build (the real command)', () => {
       )
 
       expect(result.code).toBe(1)
-      expect(result.stdout).toEqual([`wishem: product ${MODEL}`, 'wishem: product code @nope/nothing'])
+      expect(result.stdout.slice(0, 2)).toEqual([
+        `wishem: product ${MODEL}`,
+        `wishem: product scripts ${path.resolve('./nothing')}`,
+      ])
       expect(result.stderr).toHaveLength(1)
-      expect(result.stderr[0]).toMatch(/^wishem: the product code @nope\/nothing cannot be loaded: /)
+      expect(result.stderr[0]).toMatch(/^wishem: the product scripts are not correct: /)
     },
     QUICK_MS + 5_000,
   )
@@ -317,7 +353,7 @@ describe('wishem build (the real command)', () => {
     QUICK_MS + 5_000,
   )
 
-  it.each(['--product', '--out', '--product-code', '--product-views', '--godot-views', '--name'])(
+  it.each(['--product', '--out', '--product-scripts', '--product-views', '--godot-views', '--name'])(
     'prints the usage and exits with 2 for an empty value of %s',
     async (option) => {
       const args = new Map([

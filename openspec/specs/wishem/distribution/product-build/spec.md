@@ -8,11 +8,11 @@ Defines the command `wishem build`, which makes a product build that an end user
 
 ### Requirement: One command builds a product
 
-The command `wishem build --product <folder> --out <folder>` SHALL read and check the model folder of the product and write one folder, the product build, at `--out`. It SHALL also write the archive `<out>.tar.gz`, which holds the folder under its own name. The options `--product-code`, `--product-views`, `--godot-views`, `--name`, and `--step-ms` SHALL be optional. The command SHALL print the path of the build and of the archive, and end with exit code 0.
+The command `wishem build --product <folder> --out <folder>` SHALL read and check the model folder of the product and write one folder, the product build, at `--out`. It SHALL also write the archive `<out>.tar.gz`, which holds the folder under its own name. The options `--product-scripts`, `--product-views`, `--godot-views`, `--name`, and `--step-ms` SHALL be optional. The command SHALL print the path of the build and of the archive, and end with exit code 0.
 
 #### Scenario: The sample product
 
-- **WHEN** the designer runs `wishem build --product <sample model> --product-code @thrashplay/wishem-sample-product --product-views <sample views/react> --name sample-product --step-ms 500 --out <dir>/sample-product`
+- **WHEN** the designer runs `wishem build --product <sample model> --product-scripts <sample scripts> --product-views <sample views/react> --name sample-product --step-ms 500 --out <dir>/sample-product`
 - **THEN** the terminal shows `wishem: build at <dir>/sample-product` and `wishem: archive at <dir>/sample-product.tar.gz`, and the command ends with exit code 0
 
 #### Scenario: The archive holds the folder
@@ -22,12 +22,12 @@ The command `wishem build --product <folder> --out <folder>` SHALL read and chec
 
 ### Requirement: The product build holds the parts of a product
 
-The product build SHALL hold `run.mjs` (the product process, with the hub, the subsystems, the clock, and the product code), `model/` (a copy of the model folder of the product), `product.json` (the name and the step of the clock), `README.txt` (how to run it), `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. With `--product-views`, it SHALL hold `page/`. With `--godot-views`, it SHALL hold `godot/product.pck`.
+The product build SHALL hold `run.mjs` (the product process), `construct.mjs` (the construct process, with the hub, the subsystems, the clock, and the scripts), `model/` (a copy of the model folder of the product), `product.json` (the name and the step of the clock), `README.txt` (how to run it), `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. With `--product-views`, it SHALL hold `page/`. With `--godot-views`, it SHALL hold `godot/product.pck`.
 
 #### Scenario: A build with a page
 
 - **WHEN** the designer builds the sample product with `--product-views`
-- **THEN** the build holds `run.mjs`, `model/definitions/`, `model/state.json`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and `page/index.html`, and it holds no `godot/` folder
+- **THEN** the build holds `run.mjs`, `construct.mjs`, `model/definitions/`, `model/state.json`, `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and `page/index.html`, and it holds no `godot/` folder
 
 #### Scenario: The name and the step
 
@@ -39,9 +39,14 @@ The product build SHALL hold `run.mjs` (the product process, with the hub, the s
 - **WHEN** the designer gives no `--name` and no `--step-ms`, and `--out` is `<dir>/game`
 - **THEN** `product.json` holds the name `game` and the step 50
 
+#### Scenario: The scripts are in construct.mjs
+
+- **WHEN** the designer builds the sample product with `--product-scripts`, and a person removes the folder `scripts/` of the sample product after the build
+- **THEN** `node run.mjs` of the build runs the scripts `Color` and `Count`, the build holds no `scripts/` folder, `construct.mjs` holds the code of the scripts, and `run.mjs` holds no code of a script
+
 ### Requirement: The product build runs with no other file
 
-The product build SHALL run on a computer with Node.js 24 with no `node_modules` folder, no package manager, and no checkout of the repository. Each module that `run.mjs` and the page need SHALL be in the build.
+The product build SHALL run on a computer with Node.js 24 or later with no `node_modules` folder, no package manager, and no checkout of the repository. Each module that `run.mjs`, `construct.mjs`, and the page need SHALL be in the build.
 
 #### Scenario: A build outside the repository
 
@@ -59,7 +64,7 @@ The command SHALL refuse a build in which a bundle holds a module of the workben
 
 #### Scenario: A module of the workbench gets into the build
 
-- **WHEN** the product code imports a module of `@thrashplay/wishem-workbench-app`
+- **WHEN** a handler of a script of the product imports a module of `@thrashplay/wishem-workbench-app` with a dynamic `import()`, so that the check of the scripts loads the code file and the bundle holds the module
 - **THEN** the command prints the line with that module, writes no archive, and ends with exit code 1
 
 ### Requirement: Each archive has the notices
@@ -78,7 +83,7 @@ The command SHALL refuse a build in which a bundle holds a module of the workben
 
 ### Requirement: The command does not build a product that is not correct
 
-The command SHALL check the model, the product code, and the views before it writes a file. When a check fails, it SHALL print the reason, write no file, and end with exit code 1. A usage error SHALL end with exit code 2.
+The command SHALL check the model, the product scripts, and the views before it writes a file. It SHALL check the product scripts with the loader of the workbench (`checkProductScripts`), so that a script that the bundle accepts and Node.js cannot load is an error of the build. When a check fails, it SHALL print the reason, write no file, and end with exit code 1. A usage error SHALL end with exit code 2.
 
 #### Scenario: A model that is not correct
 
@@ -87,8 +92,13 @@ The command SHALL check the model, the product code, and the views before it wri
 
 #### Scenario: Product code that cannot be loaded
 
-- **WHEN** `--product-code` names a module that does not exist
-- **THEN** the command prints `wishem: the product code <value> cannot be loaded: <reason>`, writes no file, and ends with exit code 1
+- **WHEN** `--product-scripts` names a folder in which a sidecar has no code file
+- **THEN** the command prints `wishem: the product scripts are not correct: <reason>`, writes no file, and ends with exit code 1
+
+#### Scenario: A script that Node.js cannot strip
+
+- **WHEN** `--product-scripts` names a folder in which `Count.ts` declares an `enum`
+- **THEN** the command prints `wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded:` and the reason of Node.js, writes no file, and ends with exit code 1
 
 #### Scenario: A views folder with no view
 
@@ -125,7 +135,7 @@ The `wishem build` of an installed workbench SHALL build a product of a project 
 
 #### Scenario: A product of a project
 
-- **WHEN** the designer adds the component types, the entity, and the React views of the sample product to a new project, and runs `wishem build --product product/model --product-code ./product/behaviors.mjs --product-views product/views/react --name my-game --out build/my-game` in the project
+- **WHEN** the designer adds the component types, the entity, the React views, and the scripts of the sample product to a new project, and runs `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name my-game --out build/my-game` in the project
 - **THEN** the command prints `wishem: build at <project>/build/my-game` and `wishem: archive at <project>/build/my-game.tar.gz`, and ends with exit code 0
 
 #### Scenario: The build runs

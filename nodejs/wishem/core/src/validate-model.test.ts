@@ -12,6 +12,8 @@ const ENT2 = 'e_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 const FLD3 = 'fld_22222222-3333-4444-8555-666666666666'
 const FLD4 = 'fld_33333333-4444-4555-8666-777777777777'
 const FLD5 = 'fld_44444444-5555-4666-8777-888888888888'
+const FLD6 = 'fld_55555555-6666-4777-8888-000000000006'
+const FLD7 = 'fld_55555555-6666-4777-8888-000000000007'
 const ENT3 = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
 const MISSING = 'e_00000000-0000-4000-8000-000000000000'
 const CT3 = 'ct_55555555-6666-4777-8888-999999999999'
@@ -66,7 +68,7 @@ describe('validateModel', () => {
 
     it('accepts an empty model', () => {
       const result = validateModel({ definitions: [], entities: [] })
-      expect(result.ok && result.model).toEqual({ definitions: [], entities: [] })
+      expect(result.ok && result.model).toEqual({ definitions: [], entities: [], assets: [] })
       expect(result.ok && result.warnings).toEqual([])
     })
 
@@ -112,9 +114,9 @@ describe('validateModel', () => {
       expect(problems[0]?.message).toContain('AppBar')
       expect(problems[0]?.message).toContain('title')
       expect(problems[0]?.message).toContain('has the type "date"')
-      for (const type of ['string', 'number', 'boolean', 'reference', 'reference-list']) {
-        expect(problems[0]?.message).toContain(`"${type}"`)
-      }
+      expect(problems[0]?.message).toBe(
+        'Field "title" of Component type "AppBar" has the type "date", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset"',
+      )
     })
 
     it('accepts a component type with a field of each type and keeps each type', () => {
@@ -124,8 +126,11 @@ describe('validateModel', () => {
         { id: FLD3, label: 'c', type: 'boolean' },
         { id: FLD4, label: 'd', type: 'reference' },
         { id: FLD5, label: 'e', type: 'reference-list' },
+        { id: FLD6, label: 'f', type: 'bytes', accept: ['image/*'] },
+        { id: FLD7, label: 'g', type: 'asset' },
       ]
       const result = validateModel(model([appBar({ fields })], []))
+      expect(FIELD_TYPES).toHaveLength(7)
       expect(result.ok && result.model.definitions[0]?.fields.map((field) => field.type)).toEqual(
         FIELD_TYPES as unknown as string[],
       )
@@ -894,6 +899,459 @@ describe('validateModel: the order, the IDs, and the flag enabled of components'
       const a = validateModel(model([type], [entity([one])]))
       const b = validateModel(model([type], [entity([two])]))
       expect(a.ok && b.ok && isEqual(a.model, b.model)).toBe(true)
+    })
+  })
+})
+
+describe('validateModel: assets', () => {
+  const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const ASSET2 = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const CA = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CB = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const CE = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+  const REF = 'fld_55555555-6666-4777-8888-999999999999'
+
+  const asset = (components: unknown = [component({ [FLD]: 'ring' }, CT, { id: CA })], id = ASSET, extra = {}) => ({
+    id,
+    components,
+    ...extra,
+  })
+
+  const withAssets = (assets: unknown, entities: unknown[] = []) => ({
+    definitions: [appBar()],
+    entities,
+    assets,
+  })
+
+  describe('an asset has an ID and an ordered list of components', () => {
+    it('accepts one asset with one component and fills the flags', () => {
+      const result = validateModel(withAssets([asset()]))
+      expect(result.ok).toBe(true)
+      if (result.ok) {
+        expect(result.model.assets).toEqual([
+          { id: ASSET, enabled: true, components: [{ id: CA, type: CT, enabled: true, fields: { [FLD]: 'ring' } }] },
+        ])
+      }
+    })
+
+    it('gives assets: [] when the data has no assets key', () => {
+      const result = validateModel(model())
+      expect(result.ok && result.model.assets).toEqual([])
+      const empty = validateModel({ definitions: [], entities: [] })
+      expect(empty.ok && empty.model).toEqual({ definitions: [], entities: [], assets: [] })
+    })
+
+    it('accepts a model with an asset and no entity', () => {
+      expect(validateModel(withAssets([asset()])).ok).toBe(true)
+    })
+
+    it('names `assets` when it is an object', () => {
+      const problems = errors(withAssets({}))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets'])
+      expect(problems[0]?.message).toBe('The model has an `assets` key that is not a list')
+    })
+
+    it('names the asset, the component, and the type for a type that is not defined', () => {
+      const bad = component({}, CT2, { id: CA })
+      const problems = errors(withAssets([asset([bad])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'type'])
+      expect(problems[0]?.message).toBe(`Component ${CA} of Asset ${ASSET} has the type "${CT2}", which is not defined`)
+    })
+
+    it('gives false for isEqual when the two assets are in the other order', () => {
+      const one = asset([component({ [FLD]: 'a' }, CT, { id: CA })], ASSET)
+      const two = asset([component({ [FLD]: 'b' }, CT, { id: CB })], ASSET2)
+      const a = validateModel(withAssets([one, two]))
+      const b = validateModel(withAssets([two, one]))
+      expect(a.ok && b.ok && isEqual(a.model, b.model)).toBe(false)
+    })
+
+    it('names the second asset and the ID for two assets with one ID', () => {
+      const one = asset([component({ [FLD]: 'a' }, CT, { id: CA })], ASSET)
+      const two = asset([component({ [FLD]: 'b' }, CT, { id: CB })], ASSET)
+      const problems = errors(withAssets([one, two]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 1, 'id'])
+      expect(problems[0]?.message).toBe(`Asset ${ASSET} has an ID that another asset has`)
+    })
+
+    it('does not share an array with the input', () => {
+      const input = withAssets([asset()])
+      const result = validateModel(input)
+      expect(result.ok && result.model.assets).not.toBe(input.assets)
+    })
+  })
+
+  describe('IDs', () => {
+    it('names the asset and the prefix a_ for an asset with the ID of an entity', () => {
+      const problems = errors(withAssets([asset([], ENT)]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'id'])
+      expect(problems[0]?.message).toBe(
+        `Asset ${ENT} has the ID "${ENT}" with the prefix "e_", but the prefix "a_" is necessary`,
+      )
+    })
+
+    it('names the prefix e_ for an entity with the ID of an asset', () => {
+      const problems = errors({ definitions: [appBar()], entities: [entity([], ASSET)] })
+      expect(problems[0]?.message).toContain('the prefix "e_" is necessary')
+    })
+
+    it('names the asset and the ID for a component of an entity and a component of an asset with one ID', () => {
+      const problems = errors(
+        withAssets(
+          [asset([component({ [FLD]: 'a' }, CT, { id: CE })])],
+          [entity([component({ [FLD]: 'b' }, CT, { id: CE })])],
+        ),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'id'])
+      expect(problems[0]?.message).toBe(
+        `Component ${CE} of Asset ${ASSET} has the ID "${CE}", which another component of the model has`,
+      )
+    })
+  })
+
+  describe('the flag enabled', () => {
+    it('keeps enabled: false for a disabled asset and gives true to its components', () => {
+      const result = validateModel(withAssets([asset(undefined, ASSET, { enabled: false })]))
+      expect(result.ok && result.model.assets[0]?.enabled).toBe(false)
+      expect(result.ok && result.model.assets[0]?.components[0]?.enabled).toBe(true)
+    })
+
+    it('names the asset and `enabled` for a flag that is not a boolean', () => {
+      const problems = errors(withAssets([asset(undefined, ASSET, { enabled: 'no' })]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'enabled'])
+      expect(problems[0]?.message).toContain(`Asset ${ASSET}`)
+    })
+  })
+
+  describe('references from an asset', () => {
+    const refType = {
+      id: CT2,
+      label: 'Link',
+      fields: [{ id: REF, label: 'target', type: 'reference' }],
+    }
+    const link = (target: string) => component({ [REF]: target }, CT2, { id: CA })
+
+    it('accepts a reference field of an asset that names an entity', () => {
+      const result = validateModel({
+        definitions: [appBar(), refType],
+        entities: [entity()],
+        assets: [asset([link(ENT)])],
+      })
+      expect(result.ok).toBe(true)
+    })
+
+    it('names the asset for a reference to an entity that does not exist', () => {
+      const problems = errors({ definitions: [appBar(), refType], entities: [entity()], assets: [asset([link(ENT2)])] })
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', REF])
+      expect(problems[0]?.message).toBe(
+        `Asset ${ASSET} has the field "target" of "Link", which refers to the entity "${ENT2}", and no entity has that ID`,
+      )
+    })
+  })
+})
+
+describe('validateModel: bytes and asset fields', () => {
+  const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const ASSET2 = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const CA = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CB = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const CC = 'c_1f0e9d8c-7b6a-4f5e-8d4c-3b2a1f0e9d8c'
+  const IMAGE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
+  const PICTURE = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+  const USE = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
+  const bytesField = (extra: Record<string, unknown> = { accept: ['image/*'] }) => ({
+    id: BYTES,
+    label: 'bytes',
+    type: 'bytes',
+    ...extra,
+  })
+  const imageType = (extra?: Record<string, unknown>) => ({ id: IMAGE, label: 'Image', fields: [bytesField(extra)] })
+  const pictureType = (extra: Record<string, unknown> = { requires: IMAGE }) => ({
+    id: PICTURE,
+    label: 'Picture',
+    fields: [{ id: USE, label: 'image', type: 'asset', ...extra }],
+  })
+  const image = (value: unknown, id = CA, extra: Record<string, unknown> = {}) => ({
+    id,
+    type: IMAGE,
+    fields: { [BYTES]: value },
+    ...extra,
+  })
+  const picture = (value: unknown, id = CB) => ({ id, type: PICTURE, fields: { [USE]: value } })
+  const assetOf = (components: unknown[], id = ASSET) => ({ id, components })
+  const data = (definitions: unknown[], entities: unknown[], assets: unknown[]) => ({
+    definitions,
+    entities,
+    assets,
+  })
+
+  describe('a value of a bytes field is a content hash', () => {
+    it('accepts a content hash in an asset and in an entity', () => {
+      const result = validateModel(
+        data([imageType()], [{ id: ENT, components: [image(HASH, CC)] }], [assetOf([image(HASH)])]),
+      )
+      expect(result.ok).toBe(true)
+      if (result.ok) {
+        expect(result.model.assets[0]?.components[0]?.fields).toEqual({ [BYTES]: HASH })
+        expect(result.model.entities[0]?.components[0]?.fields).toEqual({ [BYTES]: HASH })
+      }
+    })
+
+    it('names the asset, the field, and the form for a hash in uppercase', () => {
+      const value = `sha256-${HASH.slice(7).toUpperCase()}`
+      const problems = errors(data([imageType()], [], [assetOf([image(value)])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', BYTES])
+      expect(problems[0]?.message).toBe(
+        `Asset ${ASSET} has the value "${value}" for the field "bytes" of "Image", which is not "sha256-" and 64 hexadecimal digits in lowercase`,
+      )
+    })
+
+    it('names the entity for a hash in uppercase in a component of an entity', () => {
+      const problems = errors(data([imageType()], [{ id: ENT, components: [image(HASH.toUpperCase())] }], []))
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', BYTES])
+      expect(problems[0]?.message).toContain(`Entity ${ENT} has the value`)
+    })
+
+    it('names the field and the type bytes for a number', () => {
+      const problems = errors(data([imageType()], [], [assetOf([image(42)])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', BYTES])
+      expect(problems[0]?.message).toBe(
+        `Asset ${ASSET} has the value 42 for the field "bytes" of "Image", but the type of the field is "bytes"`,
+      )
+    })
+
+    it('refuses a hash of 8 digits', () => {
+      const problems = errors(data([imageType()], [], [assetOf([image('sha256-e3b0c442')])]))
+      expect(problems).toHaveLength(1)
+    })
+
+    it('does not check that bytes with the hash exist', () => {
+      const other = `sha256-${'0'.repeat(64)}`
+      expect(validateModel(data([imageType()], [], [assetOf([image(other)])])).ok).toBe(true)
+    })
+  })
+
+  describe('a bytes field has a list of the media types that it accepts', () => {
+    it('keeps accept in the validated model', () => {
+      const result = validateModel(data([imageType({ accept: ['image/*', 'audio/ogg'] })], [], []))
+      expect(result.ok && result.model.definitions[0]?.fields[0]).toEqual({
+        id: BYTES,
+        label: 'bytes',
+        type: 'bytes',
+        accept: ['image/*', 'audio/ogg'],
+      })
+    })
+
+    it('names the field and accept when accept is missing', () => {
+      const problems = errors(data([imageType({})], [], []))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'accept'])
+      expect(problems[0]?.message).toBe(
+        'Field "bytes" of Component type "Image" has the type "bytes" and no `accept` list with one media type or more',
+      )
+    })
+
+    it('names the field and accept when accept is empty', () => {
+      const problems = errors(data([imageType({ accept: [] })], [], []))
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'accept'])
+      expect(problems[0]?.message).toContain('no `accept` list with one media type or more')
+    })
+
+    it('names the field and accept when accept is not a list', () => {
+      const problems = errors(data([imageType({ accept: 'image/*' })], [], []))
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'accept'])
+    })
+
+    it.each([['image'], ['*/png'], ['Image/PNG']])('names the index of the media type %s', (bad) => {
+      const problems = errors(data([imageType({ accept: ['image/png', bad] })], [], []))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'accept', 1])
+      expect(problems[0]?.message).toBe(
+        `Field "bytes" of Component type "Image" has the media type "${bad}" in \`accept\`, which is not "<type>/<subtype>", "<type>/*", or "*/*" in lowercase`,
+      )
+    })
+
+    it('names a media type that is not a string', () => {
+      const problems = errors(data([imageType({ accept: [7] })], [], []))
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'accept', 0])
+      expect(problems[0]?.message).toContain('has the media type 7 in `accept`')
+    })
+  })
+
+  describe('a value of an asset field is the ID of an asset', () => {
+    const types = [imageType(), pictureType()]
+
+    it('accepts an entity that uses an asset', () => {
+      const result = validateModel(data(types, [{ id: ENT, components: [picture(ASSET)] }], [assetOf([image(HASH)])]))
+      expect(result.ok).toBe(true)
+      expect(result.ok && result.model.entities[0]?.components[0]?.fields).toEqual({ [USE]: ASSET })
+    })
+
+    it('names the entity, the field, and the ID for an ID that no asset has', () => {
+      const missing = 'a_00000000-0000-4000-8000-000000000000'
+      const problems = errors(data(types, [{ id: ENT, components: [picture(missing)] }], [assetOf([image(HASH)])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', USE])
+      expect(problems[0]?.message).toBe(
+        `Entity ${ENT} has the field "image" of "Picture", which refers to the asset "${missing}", and no asset has that ID`,
+      )
+    })
+
+    it('names the field and the prefix a_ for the ID of an entity', () => {
+      const problems = errors(data(types, [{ id: ENT, components: [picture(ENT)] }], [assetOf([image(HASH)])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', USE])
+      expect(problems[0]?.message).toBe(
+        `Entity ${ENT} has the field "image" of "Picture", which has the ID "${ENT}" with the prefix "e_", but the prefix "a_" is necessary`,
+      )
+    })
+
+    it('names the ID that is not an ID', () => {
+      const problems = errors(data(types, [{ id: ENT, components: [picture('ring')] }], [assetOf([image(HASH)])]))
+      expect(problems[0]?.message).toBe(
+        `Entity ${ENT} has the field "image" of "Picture", which has the ID "ring", which is not "a_" and a UUID in lowercase`,
+      )
+    })
+
+    it('accepts an asset that names another asset', () => {
+      const result = validateModel(
+        data(types, [], [assetOf([image(HASH)], ASSET2), assetOf([picture(ASSET2, CC)], ASSET)]),
+      )
+      expect(result.ok).toBe(true)
+    })
+
+    it('accepts an asset that names itself', () => {
+      const result = validateModel(data([pictureType({})], [], [assetOf([picture(ASSET)])]))
+      expect(result.ok).toBe(true)
+    })
+
+    it('names the asset for an asset that names no asset', () => {
+      const missing = 'a_00000000-0000-4000-8000-000000000000'
+      const problems = errors(data([pictureType({})], [], [assetOf([picture(missing)])]))
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', USE])
+      expect(problems[0]?.message).toContain(`Asset ${ASSET} has the field "image" of "Picture", which refers to`)
+    })
+  })
+
+  describe('an asset field can require a component type', () => {
+    it('accepts an asset with the required component and keeps requires', () => {
+      const result = validateModel(
+        data([imageType(), pictureType()], [{ id: ENT, components: [picture(ASSET)] }], [assetOf([image(HASH)])]),
+      )
+      expect(result.ok && result.model.definitions[1]?.fields[0]).toEqual({
+        id: USE,
+        label: 'image',
+        type: 'asset',
+        requires: IMAGE,
+      })
+    })
+
+    it('names the entity, the field, the asset, and the label for an asset with no such component', () => {
+      const problems = errors(
+        data(
+          [imageType(), pictureType(), appBar()],
+          [{ id: ENT, components: [picture(ASSET)] }],
+          [assetOf([component({ [FLD]: 'x' }, CT, { id: CC })])],
+        ),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', USE])
+      expect(problems[0]?.message).toBe(
+        `Entity ${ENT} has the field "image" of "Picture", which refers to the asset "${ASSET}", which has no component of the type "Image"`,
+      )
+    })
+
+    it('accepts a disabled component and a disabled asset', () => {
+      const result = validateModel(
+        data(
+          [imageType(), pictureType()],
+          [{ id: ENT, components: [picture(ASSET)] }],
+          [{ id: ASSET, enabled: false, components: [image(HASH, CA, { enabled: false })] }],
+        ),
+      )
+      expect(result.ok).toBe(true)
+    })
+
+    it('names the field and requires for a component type that is not defined', () => {
+      const missing = 'ct_00000000-0000-4000-8000-000000000000'
+      const problems = errors(data([pictureType({ requires: missing })], [], []))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'requires'])
+      expect(problems[0]?.message).toBe(
+        `Field "image" of Component type "Picture" requires the component type "${missing}", which is not defined`,
+      )
+    })
+
+    it('accepts requires for a component type that the definitions list later', () => {
+      expect(validateModel(data([pictureType(), imageType()], [], [])).ok).toBe(true)
+    })
+
+    it('names requires when it is not a string', () => {
+      const problems = errors(data([pictureType({ requires: 5 })], [], []))
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'requires'])
+    })
+  })
+
+  describe('the keys accept and requires belong to their field types', () => {
+    it('names the field, accept, and the type bytes for a string field with accept', () => {
+      const bad = {
+        id: CT,
+        label: 'AppBar',
+        fields: [{ id: FLD, label: 'title', type: 'string', accept: ['image/*'] }],
+      }
+      const problems = errors(data([bad], [], []))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'accept'])
+      expect(problems[0]?.message).toBe(
+        'Field "title" of Component type "AppBar" has `accept`, but only a field of the type "bytes" has it',
+      )
+    })
+
+    it('names the field, requires, and the type asset for a reference field with requires', () => {
+      const bad = { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'owner', type: 'reference', requires: IMAGE }] }
+      const problems = errors(data([bad], [], []))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'requires'])
+      expect(problems[0]?.message).toBe(
+        'Field "owner" of Component type "AppBar" has `requires`, but only a field of the type "asset" has it',
+      )
+    })
+
+    it('refuses accept on an asset field and requires on a bytes field', () => {
+      const a = errors(data([pictureType({ accept: ['image/*'] })], [], []))
+      expect(a[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'accept'])
+      const b = errors(data([imageType({ accept: ['image/*'], requires: IMAGE })], [], []))
+      expect(b[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'requires'])
+    })
+
+    it('leaves accept and requires out of the other fields', () => {
+      const result = validateModel(data([appBar()], [], []))
+      expect(result.ok && result.model.definitions[0]?.fields[0]).toEqual({ id: FLD, label: 'title', type: 'string' })
+      expect(result.ok && 'accept' in (result.model.definitions[0]?.fields[0] ?? {})).toBe(false)
+    })
+
+    it('leaves requires out of an asset field that has none', () => {
+      const result = validateModel(data([pictureType({})], [], []))
+      expect(result.ok && 'requires' in (result.model.definitions[0]?.fields[0] ?? {})).toBe(false)
+    })
+
+    it('does not share the accept array with the input', () => {
+      const accept = ['image/*']
+      const result = validateModel(data([imageType({ accept })], [], []))
+      accept.push('audio/*')
+      expect(result.ok && result.model.definitions[0]?.fields[0]?.accept).toEqual(['image/*'])
     })
   })
 })

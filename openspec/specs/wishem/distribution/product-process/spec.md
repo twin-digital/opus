@@ -8,7 +8,7 @@ Defines the product process: the command `node run.mjs` of a product build, whic
 
 ### Requirement: One command runs the product
 
-The command `node run.mjs` in a product build SHALL read and check `model/`, start the product construct with the product code and a clock with the step of `product.json`, and serve the link at `/link`. With a page, it SHALL serve the files of `page/` on the same port. It SHALL print the name of the product, the counts of the model, the address of the page (with a page), and the address of the link. The time SHALL run from the start.
+The command `node run.mjs` in a product build SHALL read and check `model/`, start the product construct with the scripts of the build and a clock with the step of `product.json`, and serve the link at `/link`. With a page, it SHALL serve the files of `page/` on the same port. It SHALL print the name of the product, the counts of the model, the address of the page (with a page), and the address of the link. The time SHALL run from the start.
 
 #### Scenario: The sample product
 
@@ -29,14 +29,14 @@ With `--paused`, the part `time` SHALL start with `running` false, and the proce
 - **WHEN** the end user runs `node run.mjs --paused` and no input arrives for 1500 milliseconds
 - **THEN** the part `time` holds 0 ticks
 
-### Requirement: The hub of the product runs in the product process
+### Requirement: The hub of the product runs in the construct process
 
-The hub, the subsystems, and the clock of the product construct SHALL run in the product process. Each renderer SHALL reach the hub through the link. A client of the link SHALL get `welcome` with the parts `time` and `store`.
+The hub, the subsystems, the clock, and the scripts of the product construct SHALL run in the construct process `construct.mjs`, a child process of the product process `run.mjs`. Each renderer SHALL reach the hub through the link. A client of the link SHALL get `welcome` with the parts `time`, `update`, and `store`.
 
 #### Scenario: A client of the link
 
 - **WHEN** a client opens the link of a running product process with one output subsystem
-- **THEN** it gets `welcome` with the parts `time` and `store`, and an `applied` event after each tick
+- **THEN** it gets `welcome` with the parts `time`, `update`, and `store`, and an `applied` event after each tick
 
 ### Requirement: The product process is local and has one port
 
@@ -82,21 +82,31 @@ The product process SHALL read `model/` at its start and SHALL write no file. Wh
 
 ### Requirement: The product process stops cleanly
 
-On `SIGINT` or `SIGTERM`, also when the signal arrives during the start, the product process SHALL stop the Godot application that it started, stop the clock and the hub, close each link, release the port, and end with exit code 0.
+On `SIGINT` or `SIGTERM` to `run.mjs`, also when the signal arrives during the start, the product process SHALL send `SIGTERM` to the construct process, stop the Godot application that it started, and end with exit code 0 when the construct process ends, with each exit code or signal of the construct process. The exception is a construct process that does not end in 5 seconds (see the requirement of the kill): `run.mjs` then ends with exit code 1.
 
 #### Scenario: Ctrl+C
 
 - **WHEN** the product process runs with an open link and the end user presses Ctrl+C
-- **THEN** the client gets the `stopping` event, the process ends with exit code 0, and the port is free
+- **THEN** the client gets the `stopping` event, `run.mjs` ends with exit code 0, no process of the build stays, and the port is free
 
 #### Scenario: A signal during the start
 
-- **WHEN** the process gets `SIGTERM` before its first line of the link
-- **THEN** the process ends with exit code 0 and leaves no listening port
+- **WHEN** `run.mjs` gets `SIGTERM` before its first line of the link
+- **THEN** `run.mjs` ends with exit code 0, no process of the build stays, and no port listens
+
+#### Scenario: A signal before the listeners of the construct process
+
+- **WHEN** a preload with a top-level `await` holds `construct.mjs` before its listeners, and the process group gets `SIGINT`
+- **THEN** the construct process ends, `run.mjs` ends with exit code 0, no process of the build stays, and no port listens
+
+#### Scenario: A signal to run.mjs only
+
+- **WHEN** a different process sends `SIGTERM` to `run.mjs` only, while the product process runs
+- **THEN** the construct process ends, `run.mjs` ends with exit code 0, and the port is free
 
 ### Requirement: The product process can start the Godot application
 
-With `--godot <path>`, the product process SHALL start the program at `<path>` with the pack `godot/product.pck` and the address of its link, and SHALL pass each argument after `--` to it. It SHALL show each line of the application. When the application ends, the product process SHALL stop and end with exit code 0. A build with no pack SHALL refuse `--godot` with exit code 2.
+With `--godot <path>`, the product process SHALL start the program at `<path>` with the pack `godot/product.pck` and the address of its link, after the construct process serves the link, and SHALL pass each argument after `--` to it. It SHALL show each line of the application. When the application ends, the product process SHALL stop the construct process and end with exit code 0. A build with no pack SHALL refuse `--godot` with exit code 2.
 
 #### Scenario: Godot draws the sample product
 
@@ -111,7 +121,7 @@ With `--godot <path>`, the product process SHALL start the program at `<path>` w
 #### Scenario: The end user closes Godot
 
 - **WHEN** the Godot application ends while the product process runs
-- **THEN** the terminal shows `wishem: the Godot application ended (exit code <code>)`, and the product process stops and ends with exit code 0
+- **THEN** the terminal shows `wishem: the Godot application ended (exit code <code>)`, the construct process ends, `run.mjs` ends with exit code 0, and the port is free
 
 ### Requirement: The product process needs Node.js 24
 
@@ -121,3 +131,110 @@ When the version of Node.js is lower than 24, `run.mjs` SHALL print `wishem: thi
 
 - **WHEN** the end user runs `node run.mjs` with Node.js 22
 - **THEN** the terminal shows `wishem: this product needs Node.js 24 or later`, and the process ends with exit code 1
+
+### Requirement: A fault of a script pauses the construct process
+
+When a handler of a script of the build throws, the construct process SHALL record the fault in the part `update`, pause the time, print `wishem: the script <name> failed at the event <event>: <message>`, and continue to serve the link. The construct process SHALL write its lines to the terminal of `run.mjs`.
+
+#### Scenario: A handler throws
+
+- **WHEN** a build has a script whose handler of `time/advance` throws `Error('boom')`, and the end user runs `node run.mjs`
+- **THEN** the terminal shows `wishem: the script <name> failed at the event time/advance: boom`, the part `time` has `running` `false`, and a client of the link gets `welcome`
+
+### Requirement: The construct process of a product build runs with the permission model
+
+`run.mjs` SHALL start `construct.mjs` with `--permission`, one `--allow-fs-read` for the folder of the build, `--allow-net` when the major version of Node.js is 25 or more, no other `--allow-*` flag, and an environment with no variable of the shell of the end user, except `SystemRoot` on Windows. A script that reads a file outside the build, writes a file, starts a child process or a worker thread, or reads an environment variable of the shell SHALL get the error `ERR_ACCESS_DENIED` or no value.
+
+#### Scenario: A script reads a file of the end user
+
+- **WHEN** a build has a script whose handler of `start` reads a file in a temporary folder outside the build, and the end user runs `node run.mjs`
+- **THEN** the terminal shows `wishem: the script <name> failed at the event start:` and a message that holds `ERR_ACCESS_DENIED`
+
+#### Scenario: A script writes a file
+
+- **WHEN** a build has a script whose handler of `start` writes a file in the folder of the build, and the end user runs `node run.mjs`
+- **THEN** the terminal shows `wishem: the script <name> failed at the event start:` and a message that holds `ERR_ACCESS_DENIED`, and the file does not exist
+
+#### Scenario: A script starts a child process
+
+- **WHEN** a build has a script whose handler of `start` calls `spawnSync('node', ['--version'])`, and the end user runs `node run.mjs --godot <path>`
+- **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`, and the Godot application starts
+
+#### Scenario: A script reads a variable of the shell
+
+- **WHEN** the shell has the environment variable `WISHEM_TEST_SECRET`, and a script of the build writes `process.env.WISHEM_TEST_SECRET ?? 'none'` into a text field at `start`
+- **THEN** a client of the link gets the field with `none`
+
+#### Scenario: The flags for each version of Node.js
+
+- **WHEN** `run.mjs` makes the flags of the construct process for Node.js `24.16.0` and for Node.js `26.1.0`
+- **THEN** both hold `--permission` and `--allow-fs-read=<build folder>`, only the flags for `26.1.0` hold `--allow-net`, and neither holds a different `--allow-*` flag
+
+#### Scenario: The environment on Windows
+
+- **WHEN** `run.mjs` makes the environment of the construct process on Windows, and the shell has `SystemRoot` and `WISHEM_TEST_SECRET`
+- **THEN** the environment holds only `SystemRoot`, and on Linux it holds no variable
+
+### Requirement: The product process runs the construct in a child process
+
+The product construct, the scripts, the page server, and the link SHALL run in the construct process. `run.mjs` SHALL load no script and no module of the hub. `run.mjs` SHALL start the construct process with an IPC channel, and the construct process SHALL send `{ type: 'listening', linkUrl }` when it serves the link.
+
+#### Scenario: Two processes
+
+- **WHEN** the end user runs `node run.mjs` in a build of the sample product
+- **THEN** the hub runs in a child process of `run.mjs`, and `run.mjs` loads no script
+
+### Requirement: The product process ends when the construct process ends
+
+When the construct process ends after the start for a different reason than a stop of `run.mjs`, `run.mjs` SHALL stop the Godot application and end with the exit code of the construct process (1 for a signal).
+
+#### Scenario: The construct process ends
+
+- **WHEN** a handler of a script calls `process.exit(3)` while `node run.mjs --godot <path>` runs
+- **THEN** the Godot application stops, and `run.mjs` ends with exit code 3
+
+### Requirement: The product process ends when the construct process does not start
+
+When the construct process ends before it sends `listening` for a different reason than a stop of `run.mjs`, `run.mjs` SHALL end with the exit code of the construct process (1 for a signal). When the construct process does not send `listening` before the limit of the start (20 seconds; only a test sets a smaller limit), `run.mjs` SHALL send `SIGKILL` to it, print `wishem: the construct process did not start in <n> seconds`, and end with exit code 1.
+
+#### Scenario: A construct process that ends at the start
+
+- **WHEN** a different program listens on port 4770 and the end user runs `node run.mjs`
+- **THEN** the terminal shows `wishem: port 4770 is in use`, and `run.mjs` ends with exit code 1
+
+#### Scenario: A construct process that does not start
+
+- **WHEN** the construct process sends no `listening` before the limit of the start
+- **THEN** `run.mjs` sends `SIGKILL` to it, prints `wishem: the construct process did not start in <n> seconds`, and ends with exit code 1, and no process of the build stays
+
+### Requirement: The construct process stops on a signal
+
+The construct process SHALL register its listeners of `SIGINT` and `SIGTERM` before it reads the model and before it listens. On a signal, the construct process SHALL stop the clock and the hub, close each link, release the port, and end.
+
+#### Scenario: Ctrl+C at the start of the construct process
+
+- **WHEN** the end user presses Ctrl+C while the construct process holds its start before it listens
+- **THEN** the construct process ends, `run.mjs` ends with exit code 0, and no port listens
+
+### Requirement: The product process kills a construct process that does not stop
+
+When the construct process does not end in 5 seconds after `run.mjs` sends it a signal, `run.mjs` SHALL send `SIGKILL` to it, print `wishem: the construct process did not stop in 5 seconds`, and end with exit code 1.
+
+#### Scenario: A construct process that does not stop
+
+- **WHEN** the construct process does not end after the signal
+- **THEN** after 5 seconds `run.mjs` sends `SIGKILL` to it, prints `wishem: the construct process did not stop in 5 seconds`, and ends with exit code 1, and the port is free
+
+### Requirement: The construct process ends when run.mjs ends
+
+When the IPC channel to `run.mjs` closes, the construct process SHALL stop the clock and the hub, close each link, release the port, and end, so that no process of the build holds the port after `run.mjs` ends. A reaper process that `run.mjs` starts ends a construct process that a handler blocks.
+
+#### Scenario: run.mjs is killed
+
+- **WHEN** a different process sends `SIGKILL` to `run.mjs` only, while the product process runs
+- **THEN** the construct process ends, and the port is free
+
+#### Scenario: A handler that blocks
+
+- **WHEN** a handler of a script of the build runs `for (;;) {}`, and a different process sends `SIGKILL` to `run.mjs`
+- **THEN** the construct process ends, and the port is free
