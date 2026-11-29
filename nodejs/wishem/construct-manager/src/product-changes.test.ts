@@ -832,4 +832,39 @@ describe('productChanges', () => {
       ])
     })
   })
+
+  describe('a component field', () => {
+    const CT_LINK = 'ct_dddd0000-dddd-4ddd-8ddd-dddddddd0000'
+    const F_TARGET = 'fld_dddd0000-dddd-4ddd-8ddd-dddddddd0000'
+    const A_NEW = 'a_44444444-4444-4444-8444-444444444444'
+
+    const modelOf = (entities: Entity[], assets: Entity[]): Model => ({
+      definitions: [
+        { id: CT_A, label: 'A', fields: [{ id: F_A, label: 'a', type: 'string' }] },
+        { id: CT_LINK, label: 'Link', fields: [{ id: F_TARGET, label: 'target', type: 'component' }] },
+      ],
+      entities,
+      assets,
+    })
+
+    it('gives part inputs for a new entity whose value names a component of a new asset', async () => {
+      const newAsset: Entity = { id: A_NEW, enabled: true, components: [component(A_NEW, CT_A, { [F_A]: 'x' })] }
+      const link: Entity = {
+        id: E_3,
+        enabled: true,
+        components: [component(E_3, CT_LINK, { [F_TARGET]: cid(A_NEW, CT_A) })],
+      }
+      const before = modelOf([], [])
+      const after = modelOf([link], [newAsset])
+      const inputs = productChanges(before, after)
+      expect(inputs.map((input) => input.type)).toEqual(['store/add-asset', 'store/add-entity'])
+      const hub = createHub({ subsystems: [createStore({ model: before })] })
+      const port = hub.attach({ id: 'tester', kind: 'input' })
+      hub.start()
+      for (const input of inputs) {
+        expect((await port.submit(input)).ok).toBe(true)
+      }
+      expect(isEqual(hub.read().store as Model, after)).toBe(true)
+    })
+  })
 })

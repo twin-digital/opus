@@ -76,6 +76,16 @@ func test_props_gives_the_string_of_an_asset_field_and_of_a_bytes_field() -> voi
 	assert_true(props["image"] is String, "a String")
 
 
+func test_props_gives_the_string_of_a_component_field() -> void:
+	var definition := {"id": CT1, "label": "Link", "fields": [
+		{"id": "fld_target", "label": "Target", "type": "component"},
+	]}
+	var target := "c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a"
+	var props := Views.props({"target": "fld_target"}, definition, {"fld_target": target})
+	assert_equal(props, {"target": target})
+	assert_true(props["target"] is String, "a String")
+
+
 func test_props_gives_no_prop_for_a_field_that_the_map_does_not_name() -> void:
 	var props := Views.props({"title": "fld_1"}, _definition(["Max health", "title"]), {"fld_0": "10", "fld_1": "x"})
 	assert_equal(props, {"title": "x"})

@@ -1718,7 +1718,7 @@ const pPanel = el(
   P_ROW(4),
   'Product panel',
   '[Component: React]',
-  'Lists the entities of the product and changes a field value or a flag.',
+  'Lists the entities of a model and changes a field value or a flag.',
 )
 const pRun = el(
   'component',
@@ -1757,7 +1757,7 @@ const componentsPage = {
   name: 'components-page',
   title: 'Component diagram: the page of the workbench',
   description:
-    'The page has ten components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product and sends product/set-field, product/clear-field, product/add-reference, product/remove-reference, product/set-entity-enabled, and product/set-component-enabled. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The views, the product panel, the run controls, and the stage draw with the catalog.',
+    'The page has ten components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The views, the product panel, the run controls, and the stage draw with the catalog.',
   width: WIDTH_PX,
   height: P_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1802,7 +1802,7 @@ const componentsPage = {
     rel(
       'quiet',
       [left(pPanel), [P_LANE.panel, P_MID(4)], [P_LANE.panel, P_PANEL_Y], [620, P_PANEL_Y], top(pClient, 620)],
-      'Reads part product and sends the field and enabled inputs [ports]',
+      'Reads part product or store, as the select Model gives\nSends the field and enabled inputs to that store\n[ports]',
       [380, P_PANEL_Y],
     ),
     rel('quiet', [right(pPanel), left(pCatalog, P_MID(4))], 'Draws with', [478, P_MID(4)]),
@@ -2286,7 +2286,7 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has seven entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file.',
+    'The model folder has seven entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file.',
   width: ENTITY_WIDTH,
   height: 792,
   items: [
@@ -2302,6 +2302,10 @@ const entitiesModelFolder = {
     link(top(eEntity, 140), 'zero-or-one', bottom(eComponent, 140), 'many'),
     link(right(eComponent, 350), 'many', left(eAsset, 640), 'zero-or-one'),
     link(right(eComponent, ROW_2 + 42), 'one', left(eValue, ROW_2 + 42), 'many'),
+    link(left(eValue, ROW_2 + 16), 'many', right(eComponent, ROW_2 + 16), 'zero-or-one', {
+      line: 'Names',
+      at: [440, ROW_2 + 16],
+    }),
     link(bottom(eField), 'one', top(eValue), 'many'),
     link(bottom(eValue, 590), 'many', right(eEntity, 504), 'many', { line: 'Refers to', at: [527, 378] }),
     link(bottom(eValue, 790), 'many', top(eAsset, 790), 'zero-or-one', { line: 'Uses', at: [790, 470] }),

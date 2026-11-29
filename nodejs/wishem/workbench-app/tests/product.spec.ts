@@ -313,6 +313,16 @@ test('a rewind of the workbench is an undo of a change of a flag', async ({ page
   }
 })
 
+test('the select Model shows Product above the list, in a viewport 1280 and 390 pixels wide', async ({ page }) => {
+  const model = page.getByRole('combobox', { name: 'Model' })
+  await expect(model).toHaveText('Product')
+  const list = page.getByRole('navigation', { name: 'Entities' })
+  expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
+  expect((await model.boundingBox())?.width ?? 0).toBeGreaterThan(300)
+})
+
 test('a viewport 390 pixels wide has no horizontal scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await selectSample(page)

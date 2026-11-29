@@ -1338,6 +1338,75 @@ describe('attachConstructManager', () => {
     expect(construct('play').hub.record()).toHaveLength(length)
   })
 
+  describe('a component field of the product model', () => {
+    const LINK_TYPE = 'ct_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    const TARGET_FIELD = 'fld_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    const LINK_COMPONENT = 'c_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    const LINK_ENTITY = 'e_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+
+    /** The sample model with an entity that has a component of the type Link, and no value. */
+    const linkedModel = (target?: string): Model => ({
+      ...structuredClone(model),
+      definitions: [
+        ...structuredClone(model.definitions),
+        { id: LINK_TYPE, label: 'Link', fields: [{ id: TARGET_FIELD, label: 'target', type: 'component' }] },
+      ],
+      entities: [
+        ...structuredClone(model.entities),
+        {
+          id: LINK_ENTITY,
+          enabled: true,
+          components: [
+            {
+              id: LINK_COMPONENT,
+              type: LINK_TYPE,
+              enabled: true,
+              fields: target === undefined ? {} : { [TARGET_FIELD]: target },
+            },
+          ],
+        },
+      ],
+    })
+
+    it('sends one set-field and no replace-model for a value of a component field', async () => {
+      setup({}, linkedModel())
+      await start('play', false)
+      await tester.submit({
+        type: 'product/set-field',
+        payload: { component: LINK_COMPONENT, field: TARGET_FIELD, value: COLOR_COMPONENT },
+      })
+      await eventually(() =>
+        construct('play')
+          .hub.record()
+          .some((input) => input.type === 'store/set-field' && input.source === CONSTRUCT_MANAGER_ID),
+      )
+      const record = construct('play').hub.record()
+      const sets = record.filter((input) => input.type === 'store/set-field' && input.source === CONSTRUCT_MANAGER_ID)
+      expect(sets).toHaveLength(1)
+      expect(sets[0]?.payload).toEqual({ component: LINK_COMPONENT, field: TARGET_FIELD, value: COLOR_COMPONENT })
+      expect(record.some((input) => input.type === 'store/replace-model')).toBe(false)
+    })
+
+    it('sends one add-entity with the value and no set-field for an added entity', async () => {
+      setup({}, linkedModel())
+      await start('play', false)
+      const added = structuredClone(linkedModel(COLOR_COMPONENT).entities.at(-1) as Entity)
+      added.id = 'e_ffffffff-ffff-4fff-8fff-ffffffffffff'
+      added.components[0].id = 'c_ffffffff-ffff-4fff-8fff-ffffffffffff'
+      await tester.submit(addEntity(added))
+      await eventually(() =>
+        construct('play')
+          .hub.record()
+          .some((input) => input.type === 'store/add-entity' && input.source === CONSTRUCT_MANAGER_ID),
+      )
+      await settle()
+      const record = construct('play').hub.record()
+      const fromManager = record.filter((input) => input.source === CONSTRUCT_MANAGER_ID).map((input) => input.type)
+      expect(fromManager).toEqual(['store/add-entity'])
+      expect(record.some((input) => input.type === 'store/replace-model')).toBe(false)
+    })
+  })
+
   describe('a step back', () => {
     const tickSeqs = () =>
       construct('play')

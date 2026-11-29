@@ -1,4 +1,7 @@
 .e2e-run-write/
+.e2e-refs-model/
+.e2e-refs-product/
+.e2e-refs-write/
 .e2e-scripts-model/
 .e2e-scripts/
 .e2e-stage-model/

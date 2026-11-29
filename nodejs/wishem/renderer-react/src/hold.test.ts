@@ -171,6 +171,20 @@ describe('findHolds', () => {
     expect(cycles).toEqual([])
   })
 
+  it('holds no entity for a component field', () => {
+    const target: Model = {
+      assets: [],
+      definitions: [{ id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'component' }] }],
+      entities: [
+        { id: A, enabled: true, components: [comp(A, CT_LIST, { [FLD_FIRST]: B })] },
+        { id: B, enabled: true, components: [comp(B, CT_LIST)] },
+      ],
+    }
+    const { held, cycles } = findHolds(withView, target)
+    expect([...held]).toEqual([])
+    expect(cycles).toEqual([])
+  })
+
   it('holds no entity for a bytes field', () => {
     const bytes: Model = {
       assets: [],

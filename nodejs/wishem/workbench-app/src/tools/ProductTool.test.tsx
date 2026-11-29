@@ -1,6 +1,6 @@
 import type { Model } from '@thrashplay/wishem-core'
 import { createStore, storeInputs } from '@thrashplay/wishem-core'
-import { createHub, LinkClosedError, type Hub, type Port } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, LinkClosedError, type Hub, type Port } from '@thrashplay/wishem-hub'
 import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { act } from 'react'
@@ -16,6 +16,7 @@ import {
   ProductTool,
 } from './ProductTool.js'
 import { cid, comp } from '../test/components.js'
+import { pressElement } from '../test/press.js'
 import { colorFault, connected, fakeStagePort, STAGE_OFF, updatePart } from '../test/stage.js'
 import type { StageState } from './use-stage-link.js'
 
@@ -558,7 +559,7 @@ describe('ProductTool', () => {
     expect(document.activeElement).toBe(items()[0])
   })
 
-  it('reads no part other than product', () => {
+  it('reads no part other than product and store', () => {
     const { output, input } = setup()
     const accessed: string[] = []
     const proxy = new Proxy(output.read(), {
@@ -570,7 +571,8 @@ describe('ProductTool', () => {
     draw({ read: () => proxy, subscribe: (listener) => output.subscribe(listener) }, input)
     select(0)
     expect(accessed.length).toBeGreaterThan(0)
-    expect(new Set(accessed)).toEqual(new Set(['product']))
+    expect([...new Set(accessed)].filter((key) => key !== 'product' && key !== 'store')).toEqual([])
+    expect(accessed).toContain('product')
   })
 
   describe('a script fault of the stage link', () => {
@@ -625,6 +627,341 @@ describe('ProductTool', () => {
       draw(output, undefined, connected(fakeStagePort({})))
       select(0)
       expect(container.textContent).not.toContain('Script error')
+    })
+  })
+
+  describe('the select Model and the model Workbench', () => {
+    const SPRITE_TYPE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+    const ICON_TYPE = 'ct_9e3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c'
+    const IMAGE_FIELD = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+    const ICON_FIELD = 'fld_0f4b5c6d-7e8f-4a9b-8c0d-2e3f4a5b6c7d'
+    const GENERATOR_TYPE = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+    const TARGET = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
+    const NOTE = 'fld_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f80'
+    const FRIENDS = 'fld_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a91'
+    const GENERATOR_ENTITY = 'e_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b'
+    const OTHER_ENTITY = 'e_6a7b8c9d-0e1f-4a2b-9c3d-5e6f7a8b9c0d'
+    const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const C1 = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const C2 = 'c_7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918'
+    const GENERATOR_COMPONENT = cid(GENERATOR_ENTITY, GENERATOR_TYPE)
+    const REASON_RENAMED =
+      'The reference is not valid: Sprite · c_9d8c7b6a has no field "image" of the type "bytes" that accepts "image/*". Select a different component.'
+
+    const workbenchModel: Model = {
+      assets: [],
+      definitions: [
+        {
+          id: GENERATOR_TYPE,
+          label: 'Generator',
+          fields: [
+            {
+              id: TARGET,
+              label: 'target',
+              type: 'component',
+              requires: [{ name: 'image', type: 'bytes', accept: 'image/*' }],
+            },
+            { id: NOTE, label: 'note', type: 'string' },
+            { id: FRIENDS, label: 'friends', type: 'reference-list' },
+          ],
+        },
+      ],
+      entities: [
+        {
+          id: GENERATOR_ENTITY,
+          enabled: true,
+          components: [
+            comp(GENERATOR_ENTITY, GENERATOR_TYPE, { [TARGET]: C1, [NOTE]: 'a', [FRIENDS]: [OTHER_ENTITY] }),
+          ],
+        },
+        { id: OTHER_ENTITY, enabled: true, components: [comp(OTHER_ENTITY, GENERATOR_TYPE)] },
+      ],
+    }
+    const imageField = (id: string, label: string) => ({
+      id,
+      label,
+      type: 'bytes' as const,
+      accept: ['image/*'],
+    })
+    /** The product: `Sprite` has the field `spriteLabel`, and `Icon` has the field `image`. */
+    const productWith = (spriteLabel: string, withAsset = true): Model => ({
+      ...productModel,
+      assets:
+        withAsset ?
+          [
+            {
+              id: ASSET,
+              enabled: true,
+              components: [
+                { id: C1, type: SPRITE_TYPE, enabled: true, fields: {} },
+                { id: C2, type: ICON_TYPE, enabled: true, fields: {} },
+              ],
+            },
+          ]
+        : [],
+      definitions: [
+        ...productModel.definitions,
+        { id: SPRITE_TYPE, label: 'Sprite', fields: [imageField(IMAGE_FIELD, spriteLabel)] },
+        { id: ICON_TYPE, label: 'Icon', fields: [imageField(ICON_FIELD, 'image')] },
+      ],
+    })
+    const setupWorkbench = () => {
+      const hub: Hub = createHub({
+        subsystems: [
+          createStore({ model: workbenchModel }),
+          createStore({ id: 'product', model: productWith('image') }),
+        ],
+      })
+      hub.start()
+      return {
+        hub,
+        output: hub.attach({ id: 'screen', kind: 'output' }),
+        input: hub.attach({ id: 'screen-input', kind: 'input' }),
+      }
+    }
+    const modelTrigger = () => {
+      const label = Array.from(container.querySelectorAll('label')).find(
+        (candidate) => candidate.textContent === 'Model',
+      )
+      return label?.control as HTMLButtonElement
+    }
+    const chooseModel = (name: string) => {
+      pressElement(modelTrigger())
+      pressElement(
+        Array.from(document.querySelectorAll('[role="option"]')).find(
+          (option) => option.textContent === name,
+        ) as Element,
+      )
+    }
+    const targetSelect = () => textbox('target') as unknown as HTMLSelectElement
+    const choose = async (control: HTMLSelectElement, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(control, value)
+        control.dispatchEvent(new Event('change', { bubbles: true }))
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+    const submit = async (input: Port, change: Parameters<Port['submit']>[0]) => {
+      await act(async () => {
+        await input.submit(change)
+      })
+    }
+    const press = async (selector: string) => {
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>(selector)?.click()
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+    const workbenchPart = (output: Port) => output.read().store as Model
+    const targetOf = (output: Port) => workbenchPart(output).entities[0]?.components[0]?.fields[TARGET]
+    const spriteLabel = (output: Port) =>
+      (output.read().product as Model).definitions.find((definition) => definition.id === SPRITE_TYPE)?.fields[0]?.label
+    const openWorkbench = (output: Port, input: InputPort | undefined) => {
+      draw(output, input)
+      chooseModel('Workbench')
+      select(0)
+    }
+    const alertText = () => container.querySelector('[role="alert"]')?.textContent
+    const types = (hub: Hub) => hub.record().map((entry) => entry.type)
+
+    it('shows the select Model at Product and the entities of the part product', () => {
+      const { output, input } = setupWorkbench()
+      draw(output, input)
+      expect(modelTrigger().textContent).toBe('Product')
+      expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3', 'Countere_5f0c1d2e'])
+    })
+
+    it('shows the entities of the part store with Workbench, and clears the selection', () => {
+      const { output, input } = setupWorkbench()
+      draw(output, input)
+      select(0)
+      chooseModel('Workbench')
+      expect(modelTrigger().textContent).toBe('Workbench')
+      expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b', 'Generatore_6a7b8c9d'])
+      expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
+      expect(container.textContent).toContain('Select an entity to change it.')
+    })
+
+    it('shows the entities of the part product again and no selection after Product', () => {
+      const { output, input } = setupWorkbench()
+      draw(output, input)
+      chooseModel('Workbench')
+      select(0)
+      chooseModel('Product')
+      expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3', 'Countere_5f0c1d2e'])
+      expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
+      expect(container.textContent).toContain('Select an entity to change it.')
+    })
+
+    it('shows no script fault callout with Workbench', () => {
+      const { output, input } = setupWorkbench()
+      const fault = colorFault({ entity: SAMPLE_ENTITY, component: cid(SAMPLE_ENTITY, COLOR_TYPE) })
+      draw(output, input, connected(fakeStagePort({ update: updatePart(fault) })))
+      expect(items()[0]?.textContent).toContain('Script error')
+      chooseModel('Workbench')
+      expect(container.textContent).not.toContain('Script error')
+    })
+
+    it('shows the options of the field target and its value, with no error line', () => {
+      const { output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      const options = Array.from(targetSelect().querySelectorAll('option')).map((option) => option.textContent)
+      expect(options).toEqual(['Sprite · c_9d8c7b6a in asset a_5f0e1d2c', 'Icon · c_7e6d5c4b in asset a_5f0e1d2c'])
+      expect(targetSelect().value).toBe(C1)
+      expect(container.textContent).not.toContain('The reference is not valid')
+    })
+
+    it('sends one store/set-field and no product/set-field for a commit, and shows the part store', async () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      type(textbox('note'), 'b')
+      await enter(textbox('note'))
+      expect(types(hub)).toEqual(['store/set-field'])
+      expect(hub.record()[0]).toMatchObject({
+        source: 'screen-input',
+        payload: { component: GENERATOR_COMPONENT, field: NOTE, value: 'b' },
+      })
+      expect(workbenchPart(output).entities[0]?.components[0]?.fields[NOTE]).toBe('b')
+      expect(textbox('note').value).toBe('b')
+    })
+
+    it('sends one store/set-field for a selection of the field target', async () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      await choose(targetSelect(), C2)
+      expect(types(hub)).toEqual(['store/set-field'])
+      expect(hub.record()[0]).toMatchObject({ payload: { component: GENERATOR_COMPONENT, field: TARGET, value: C2 } })
+      expect(targetOf(output)).toBe(C2)
+    })
+
+    it('shows the state of a rejected change of the workbench model', async () => {
+      const { output } = setupWorkbench()
+      const input: InputPort = { submit: () => Promise.resolve({ ok: false, reason: 'not-running', problems: [] }) }
+      openWorkbench(output, input)
+      type(textbox('note'), 'b')
+      await enter(textbox('note'))
+      expect(alertText()).toBe('The value is not saved. The workbench does not run. Start it, and try again.')
+      expect(textbox('note').value).toBe('b')
+    })
+
+    it('restores the value of the part store with Escape and sends no input', () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      type(textbox('note'), '99')
+      act(() => {
+        textbox('note').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      })
+      expect(textbox('note').value).toBe('a')
+      expect(hub.record()).toHaveLength(0)
+    })
+
+    it('sends one store/clear-field for the button Clear, and no product/clear-field', async () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      await press('button[aria-label="Clear note"]')
+      expect(types(hub)).toEqual(['store/clear-field'])
+      expect(hub.record()[0]).toMatchObject({ payload: { component: GENERATOR_COMPONENT, field: NOTE } })
+      expect(textbox('note').value).toBe('')
+    })
+
+    it('sends store/add-reference and store/remove-reference for the list control', async () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      await press('[role="group"] button:not([aria-label])')
+      await press('button[aria-label^="Remove "]')
+      expect(types(hub)).toEqual(['store/add-reference', 'store/remove-reference'])
+      expect(hub.record()[0]).toMatchObject({
+        payload: { component: GENERATOR_COMPONENT, field: FRIENDS, reference: GENERATOR_ENTITY },
+      })
+    })
+
+    it('sends store/set-entity-enabled and store/set-component-enabled for the flags', async () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      const click = async (name: string) => {
+        await act(async () => {
+          container.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)?.click()
+          await new Promise((done) => setTimeout(done, 0))
+        })
+      }
+      await click('Entity enabled')
+      await click(`Generator ${GENERATOR_COMPONENT.slice(0, 10)} enabled`)
+      expect(types(hub)).toEqual(['store/set-entity-enabled', 'store/set-component-enabled'])
+      expect(hub.record()[0]).toMatchObject({ payload: { entity: GENERATOR_ENTITY, enabled: false } })
+      expect(hub.record()[1]).toMatchObject({ payload: { component: GENERATOR_COMPONENT, enabled: false } })
+    })
+
+    it('restores C1 after a rewind of a change of the field target from C1 to C2', async () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      const before = hub.seq
+      await choose(targetSelect(), C2)
+      expect(targetSelect().value).toBe(C2)
+      await submit(input, hubInputs.rewind(before))
+      expect(targetOf(output)).toBe(C1)
+      expect(targetSelect().value).toBe(C1)
+    })
+
+    it('restores C1 after a rewind of a clear of the field target', async () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      const before = hub.seq
+      await press('button[aria-label="Clear target"]')
+      expect(targetOf(output)).toBeUndefined()
+      expect(targetSelect().selectedOptions[0].textContent).toBe('No value')
+      await submit(input, hubInputs.rewind(before))
+      expect(targetOf(output)).toBe(C1)
+      expect(targetSelect().value).toBe(C1)
+    })
+
+    it('shows the error state after a rename of the field image, and leaves it after the rename back', async () => {
+      const { output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      await submit(input, storeInputs('product').replaceModel(productWith('picture')))
+      expect(container.textContent).toContain(REASON_RENAMED)
+      expect(targetSelect().getAttribute('aria-invalid')).toBe('true')
+      expect(targetSelect().value).toBe(C1)
+      await submit(input, storeInputs('product').replaceModel(productWith('image')))
+      expect(container.textContent).not.toContain('The reference is not valid')
+      expect(targetSelect().hasAttribute('aria-invalid')).toBe(false)
+    })
+
+    it('shows the error state when the asset of the target goes, and keeps the value', async () => {
+      const { output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      await submit(input, storeInputs('product').replaceModel(productWith('image', false)))
+      expect(container.textContent).toContain(
+        `The reference is not valid: no component has the ID ${C1}. Select a different component.`,
+      )
+      expect(targetSelect().getAttribute('aria-invalid')).toBe('true')
+      expect(targetOf(output)).toBe(C1)
+    })
+
+    it('repairs the error state by a selection of a different component', async () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      await submit(input, storeInputs('product').replaceModel(productWith('picture')))
+      expect(targetSelect().getAttribute('aria-invalid')).toBe('true')
+      await choose(targetSelect(), C2)
+      expect(hub.record().at(-1)).toMatchObject({ type: 'store/set-field', payload: { value: C2 } })
+      expect(container.textContent).not.toContain('The reference is not valid')
+      expect(targetSelect().hasAttribute('aria-invalid')).toBe(false)
+      expect(targetSelect().value).toBe(C2)
+    })
+
+    it('leaves the error state after a rewind of the rename, with the label image and the same value', async () => {
+      const { hub, output, input } = setupWorkbench()
+      openWorkbench(output, input)
+      const before = hub.seq
+      await submit(input, storeInputs('product').replaceModel(productWith('picture')))
+      expect(container.textContent).toContain(REASON_RENAMED)
+      expect(spriteLabel(output)).toBe('picture')
+      await submit(input, hubInputs.rewind(before))
+      expect(container.textContent).not.toContain('The reference is not valid')
+      expect(targetSelect().hasAttribute('aria-invalid')).toBe(false)
+      expect(targetSelect().value).toBe(C1)
+      expect(targetOf(output)).toBe(C1)
+      expect(spriteLabel(output)).toBe('image')
     })
   })
 })

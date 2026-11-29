@@ -1,9 +1,11 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --scripts | --stage-send] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --scripts | --stage-send] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
 // `.e2e-list-product/`, and its model is in `.e2e-list-model/`.
+// With `--refs`, the workbench model is the base model with the fixture `tests/fixtures/refs/model` in `.e2e-refs-model/`,
+// and the product is the sample product with the fixture `tests/fixtures/refs/product` in `.e2e-refs-product/`.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -23,6 +25,7 @@ const { values } = parseArgs({
     product: { type: 'boolean' },
     run: { type: 'boolean' },
     list: { type: 'boolean' },
+    refs: { type: 'boolean' },
     scripts: { type: 'boolean' },
     'stage-send': { type: 'boolean' },
     port: { type: 'string' },
@@ -32,8 +35,9 @@ const { values } = parseArgs({
 const withStageSend = values['stage-send'] === true
 const withRun = values.run === true || withStageSend
 const withList = values.list === true
+const withRefs = values.refs === true
 const withScripts = values.scripts === true
-const withProduct = values.product === true || withRun || withList
+const withProduct = values.product === true || withRun || withList || withRefs
 
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
@@ -41,6 +45,7 @@ const PAGE_PORT =
   : withStageSend ? 4191
   : withScripts ? 4189
   : withList ? 4188
+  : withRefs ? 4192
   : withRun ? 4186
   : withProduct ? 4184
   : 4180
@@ -51,6 +56,7 @@ const copy = resolve(
   : withStageSend ? '.e2e-stage-model'
   : withScripts ? '.e2e-scripts-model'
   : withList ? '.e2e-list-model'
+  : withRefs ? '.e2e-refs-model'
   : withRun ? '.e2e-run-model'
   : withProduct ? '.e2e-product-model'
   : '.e2e-model',
@@ -58,6 +64,7 @@ const copy = resolve(
 const productCopy = resolve(
   root,
   withList ? '.e2e-list-product'
+  : withRefs ? '.e2e-refs-product'
   : withStageSend ? '.e2e-stage-product'
   : withRun ? '.e2e-run-product'
   : '.e2e-product',
@@ -68,7 +75,11 @@ const workbenchScriptsCopy = resolve(root, '.e2e-scripts')
 
 // Overwrites files. Deletes nothing.
 await cp(modelFolder, copy, { recursive: true })
-if (withList) {
+if (withRefs) {
+  await cp(resolve(root, 'tests', 'fixtures', 'refs', 'model'), copy, { recursive: true })
+  await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
+  await cp(resolve(root, 'tests', 'fixtures', 'refs', 'product'), productCopy, { recursive: true })
+} else if (withList) {
   await cp(resolve(root, 'tests', 'fixtures', 'list-product'), productCopy, { recursive: true })
 } else if (withProduct) {
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })

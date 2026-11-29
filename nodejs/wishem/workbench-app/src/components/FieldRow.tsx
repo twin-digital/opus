@@ -10,6 +10,26 @@ export interface ReferenceOption {
   text: string
 }
 
+export interface ComponentOption {
+  id: Id
+  /** For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`. */
+  text: string
+}
+
+export interface ComponentOptionGroup {
+  /** No label for a field of the product. */
+  label?: 'Workbench' | 'Product'
+  options: readonly ComponentOption[]
+}
+
+/** The state of the value of a `component` field. */
+export interface ReferenceState {
+  /** The text of the selected option. */
+  text: string
+  /** The reason line. No value: the reference is valid. */
+  problem?: string
+}
+
 /** A change of a `reference-list` field. */
 export interface ListChange {
   operation: 'add-reference' | 'remove-reference'
@@ -21,6 +41,10 @@ export interface FieldRowProps {
   value: FieldValue | undefined
   /** The options of a `reference` field, and the entities that a `reference-list` field can name. */
   options?: readonly ReferenceOption[]
+  /** The options of a `component` field. */
+  groups?: readonly ComponentOptionGroup[]
+  /** The state of the value of a `component` field. */
+  reference?: ReferenceState
   /** With no value, the control is disabled. */
   onChange?: (value: FieldValue) => Promise<ChangeOutcome>
   /** The changes of a `reference-list` field. With no value, the list control is disabled. */
@@ -50,7 +74,17 @@ const splitText = (text: string) => {
 }
 
 /** One field of a component: its label, its type, and the control that changes its value. */
-export const FieldRow = ({ field, value, options = [], onChange, onListChange, onClear, initial }: FieldRowProps) => {
+export const FieldRow = ({
+  field,
+  value,
+  options = [],
+  groups = [],
+  reference,
+  onChange,
+  onListChange,
+  onClear,
+  initial,
+}: FieldRowProps) => {
   const id = useId()
   const [phase, setPhase] = useState<Phase>(
     initial?.state === 'not-cleared' ? 'not-saved'
@@ -176,6 +210,7 @@ export const FieldRow = ({ field, value, options = [], onChange, onListChange, o
   }
 
   const saving = phase === 'saving'
+  const holdsDraft = saving || phase === 'not-saved'
   const busy = saving ? true : undefined
   const disabled = !onChange || saving
   const items = Array.isArray(value) ? (value as readonly Id[]) : []
@@ -355,6 +390,53 @@ export const FieldRow = ({ field, value, options = [], onChange, onListChange, o
         </div>
       </div>
     )
+  } else if (field.type === 'component') {
+    // The state of the reference describes the stored value, not a draft that is saved or not saved.
+    const known =
+      holdsDraft && typeof draft === 'string' ? draft
+      : typeof value === 'string' ? value
+      : ''
+    const listed = groups.some(({ options: items }) => items.some((option) => option.id === known))
+    const invalid = reference?.problem !== undefined && known === value
+    const selected = known !== '' && (listed || reference !== undefined) ? known : ''
+    control = (
+      <select
+        id={id}
+        value={selected}
+        disabled={disabled}
+        aria-busy={busy}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={invalid ? `${id}-problem` : undefined}
+        onChange={(event) => {
+          commitChoice(event.target.value)
+        }}
+        className={`${controlClass} w-full aria-invalid:border-danger-text`}
+      >
+        {selected === '' && (
+          <option value='' disabled>
+            No value
+          </option>
+        )}
+        {invalid && selected !== '' && !listed && (
+          <option value={selected} disabled>
+            {reference.text} (not valid)
+          </option>
+        )}
+        {groups.map(({ label, options: items }) => {
+          const entries = items.map((option) => (
+            <option key={option.id} value={option.id} disabled={invalid && option.id === selected}>
+              {option.text}
+              {invalid && option.id === selected ? ' (not valid)' : ''}
+            </option>
+          ))
+          return label === undefined ? entries : (
+              <optgroup key={label} label={label}>
+                {entries}
+              </optgroup>
+            )
+        })}
+      </select>
+    )
   } else if (field.type === 'reference') {
     const known =
       typeof draft === 'string' ? draft
@@ -435,6 +517,11 @@ export const FieldRow = ({ field, value, options = [], onChange, onListChange, o
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
+        {reference?.problem !== undefined && (!holdsDraft || typeof draft !== 'string' || draft === value) && (
+          <p id={`${id}-problem`} className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'>
+            {reference.problem}
+          </p>
+        )}
         {phase === 'not-saved' && (
           <p role='alert' className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'>
             The value is not {failed === 'clear' ? 'cleared' : 'saved'}. {reason}

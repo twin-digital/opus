@@ -1742,4 +1742,36 @@ describe('Renderer', () => {
       expect(container.querySelector(`[data-wishem-entity="${ASSET}"]`)).toBeNull()
     })
   })
+
+  describe('a component field', () => {
+    const FLD_TARGET = 'fld_ffffffff-0000-4000-8000-000000000051'
+    const CT_LINK = 'ct_ffffffff-0000-4000-8000-000000000052'
+    const TARGET = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const linkModel = (fields: Component['fields']): Model => ({
+      assets: [],
+      definitions: [{ id: CT_LINK, label: 'Link', fields: [{ id: FLD_TARGET, label: 'target', type: 'component' }] }],
+      entities: [{ id: E1, enabled: true, components: [comp(E1, CT_LINK, fields)] }],
+    })
+    const linkView = (received: ViewProps[]): ViewSource => ({
+      name: 'Link',
+      componentType: CT_LINK,
+      props: { target: FLD_TARGET },
+      view: (props) => {
+        received.push(props)
+        return null
+      },
+    })
+
+    it('gives a view the ID of the component as a string', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(linkModel({ [FLD_TARGET]: TARGET })).output, tableOf(linkView(received)))
+      expect(received.at(-1)?.target).toBe(TARGET)
+    })
+
+    it('gives a view no value for a field with no value', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(linkModel({})).output, tableOf(linkView(received)))
+      expect(received.at(-1)?.target).toBeUndefined()
+    })
+  })
 })

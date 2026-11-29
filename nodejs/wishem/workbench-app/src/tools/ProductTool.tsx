@@ -2,7 +2,7 @@ import type { Id, Model } from '@thrashplay/wishem-core'
 import { sendInput, type InputPort, type PortReader } from '@thrashplay/wishem-renderer-react'
 import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
-import { ProductPanel } from '../components/ProductPanel.js'
+import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { outcomeText } from '../outcome-text.js'
 import { faultText, useScriptFault } from './script-fault.js'
 import { usePart } from './use-part.js'
@@ -16,13 +16,7 @@ export const PRODUCT_REMOVE_REFERENCE = 'product/remove-reference'
 export const PRODUCT_SET_ENTITY_ENABLED = 'product/set-entity-enabled'
 export const PRODUCT_SET_COMPONENT_ENABLED = 'product/set-component-enabled'
 
-const INPUT_TYPES = {
-  'set-field': PRODUCT_SET_FIELD,
-  'add-reference': PRODUCT_ADD_REFERENCE,
-  'remove-reference': PRODUCT_REMOVE_REFERENCE,
-  'set-entity-enabled': PRODUCT_SET_ENTITY_ENABLED,
-  'set-component-enabled': PRODUCT_SET_COMPONENT_ENABLED,
-} as const
+const EMPTY_MODEL: Model = { assets: [], definitions: [], entities: [] }
 
 export interface ProductToolProps {
   port: PortReader
@@ -37,9 +31,14 @@ const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the
 
 /** Draws nothing when the port reads no part `product`. */
 export const ProductTool = ({ port, input, stage }: ProductToolProps): ReactNode => {
-  const model = usePart(port, 'product') as Model | undefined
-  const fault = useScriptFault(stage)
+  const product = usePart(port, 'product') as Model | undefined
+  const workbench = usePart(port, 'store') as Model | undefined
+  const rawFault = useScriptFault(stage)
   const [selected, setSelected] = useState<Id>()
+  const [source, setSource] = useState<PanelModel>('product')
+  const store = source === 'product' ? 'product' : 'store'
+  const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
+  const fault = source === 'product' ? rawFault : undefined
   const wrapper = useRef<HTMLDivElement>(null)
   const focusInInspector = useRef(false)
 
@@ -56,7 +55,7 @@ export const ProductTool = ({ port, input, stage }: ProductToolProps): ReactNode
     }
   }, [selected])
 
-  if (!model) {
+  if (!product || !model) {
     return null
   }
 
@@ -81,20 +80,33 @@ export const ProductTool = ({ port, input, stage }: ProductToolProps): ReactNode
     >
       <ProductPanel
         model={model}
+        scope={
+          source === 'product' ?
+            [{ store: 'product', model: product }]
+          : [
+              { store: 'store', model },
+              { store: 'product', model: product },
+            ]
+        }
+        source={source}
+        onSource={(next) => {
+          setSource(next)
+          setSelected(undefined)
+        }}
         selected={exists ? selected : undefined}
         fault={fault && { entity: fault.entity, component: fault.component, text: faultText(fault) }}
         onSelect={setSelected}
         onChange={
           input &&
           (async (change) => {
-            const outcome = await sendInput(input, { type: INPUT_TYPES[change.operation], payload: change.payload })
+            const outcome = await sendInput(input, { type: `${store}/${change.operation}`, payload: change.payload })
             return toChange(outcome, change.operation.endsWith('-enabled') ? 'the flag' : 'the value')
           })
         }
         onClear={
           input &&
           (async (change) => {
-            const outcome = await sendInput(input, { type: PRODUCT_CLEAR_FIELD, payload: change })
+            const outcome = await sendInput(input, { type: `${store}/clear-field`, payload: change })
             return toChange(outcome)
           })
         }

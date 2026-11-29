@@ -40,6 +40,8 @@ export interface ModelFolderStorageOptions {
   subsystemIds?: { input: string; output: string }
   /** When `true`, the source of each problem is the absolute path of its file. Default `false`. */
   absoluteSources?: boolean
+  /** The models that a `component` value can name besides the model of the folder. Each read calls it. Default: none. */
+  targets?: () => readonly Model[]
   /** The ID of the byte index of the store. With it, the storage subsystem keeps the bytes of the assets. */
   byteIndex?: string
   /** The result of the read of the asset files for `first`. Necessary with `byteIndex`. */
@@ -340,7 +342,8 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     const version = jobVersion
     try {
       const result = await readModelFolder(folder)
-      const validation = result.data === undefined ? undefined : validateModel(result.data)
+      const validation =
+        result.data === undefined ? undefined : validateModel(result.data, { targets: options.targets?.() })
       const overlapped = job !== undefined || jobVersion !== version
       if (overlapped && validation?.ok === true && job?.known.some((known) => sameSnapshot(known, validation.model))) {
         return

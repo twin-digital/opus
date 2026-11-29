@@ -5,6 +5,7 @@ import type { Model } from '@thrashplay/wishem-core'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { ProductPanel, type ProductPanelProps } from './ProductPanel.js'
 import { cid, comp } from '../test/components.js'
+import { pressElement } from '../test/press.js'
 
 const SWITCH_TYPE = 'ct_switch'
 const TARGET_FIELD = 'fld_target'
@@ -54,7 +55,16 @@ describe('ProductPanel', () => {
 
   const draw = (props: Partial<ProductPanelProps> = {}) => {
     act(() => {
-      root.render(<ProductPanel model={model} onSelect={() => undefined} {...props} />)
+      root.render(
+        <ProductPanel
+          model={model}
+          scope={[{ store: 'product', model }]}
+          source='product'
+          onSource={() => undefined}
+          onSelect={() => undefined}
+          {...props}
+        />,
+      )
     })
   }
   const items = () => Array.from(container.querySelectorAll('nav button'))
@@ -215,7 +225,17 @@ describe('ProductPanel', () => {
     }
     const drawDeck = (onChange: ProductPanelProps['onChange']) => {
       act(() => {
-        root.render(<ProductPanel model={deckModel} selected={DECK} onSelect={() => undefined} onChange={onChange} />)
+        root.render(
+          <ProductPanel
+            model={deckModel}
+            scope={[{ store: 'product', model: deckModel }]}
+            source='product'
+            onSource={() => undefined}
+            selected={DECK}
+            onSelect={() => undefined}
+            onChange={onChange}
+          />,
+        )
       })
     }
     const press = async (selector: string) => {
@@ -343,6 +363,208 @@ describe('ProductPanel', () => {
     it('shows no badge and no callout for a fault with no entity', () => {
       draw({ selected: SAMPLE_ENTITY, fault: { entity: '', component: '', text: 'The script update failed' } })
       expect(container.textContent).not.toContain('Script error')
+    })
+  })
+
+  describe('the select Model and the workbench model', () => {
+    const SPRITE_TYPE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+    const IMAGE_FIELD = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+    const CAPTION_TYPE = 'ct_9e3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c'
+    const CAPTION_FIELD = 'fld_0f4b5c6d-7e8f-4a9b-8c0d-2e3f4a5b6c7d'
+    const GENERATOR_TYPE = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+    const TARGET = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
+    const GENERATOR_ENTITY = 'e_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b'
+    const GENERATOR_COMPONENT = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
+    const SPRITE_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+    const CAPTION_COMPONENT = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+    const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+
+    type Requires = { name: string; type: 'bytes' | 'string'; accept?: string }[]
+    const generatorType = (requires: Requires) => ({
+      id: GENERATOR_TYPE,
+      label: 'Generator',
+      fields: [{ id: TARGET, label: 'target', type: 'component' as const, requires }],
+    })
+    const workbench = (requires: Requires, value?: string): Model => ({
+      assets: [],
+      definitions: [generatorType(requires)],
+      entities: [
+        {
+          id: GENERATOR_ENTITY,
+          enabled: true,
+          components: [
+            {
+              id: GENERATOR_COMPONENT,
+              type: GENERATOR_TYPE,
+              enabled: true,
+              fields: value === undefined ? {} : { [TARGET]: value },
+            },
+          ],
+        },
+      ],
+    })
+    const product: Model = {
+      assets: [
+        {
+          id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+          enabled: true,
+          components: [{ id: SPRITE_COMPONENT, type: SPRITE_TYPE, enabled: true, fields: {} }],
+        },
+      ],
+      definitions: [
+        {
+          id: SPRITE_TYPE,
+          label: 'Sprite',
+          fields: [{ id: IMAGE_FIELD, label: 'image', type: 'bytes', accept: ['image/*'] }],
+        },
+        { id: CAPTION_TYPE, label: 'Caption', fields: [{ id: CAPTION_FIELD, label: 'image', type: 'string' }] },
+        { id: COLOR_TYPE, label: 'Color', fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }] },
+        { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
+      ],
+      entities: [
+        {
+          id: SAMPLE_ENTITY,
+          enabled: true,
+          components: [
+            comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 }),
+            comp(SAMPLE_ENTITY, COLOR_TYPE, { [COLOR_FIELD]: '#1d4ed8' }),
+            { id: CAPTION_COMPONENT, type: CAPTION_TYPE, enabled: true, fields: { [CAPTION_FIELD]: 'hero' } },
+          ],
+        },
+      ],
+    }
+    const IMAGE: Requires = [{ name: 'image', type: 'bytes', accept: 'image/*' }]
+
+    const drawWorkbench = (wb: Model, props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: wb,
+        scope: [
+          { store: 'store', model: wb },
+          { store: 'product', model: product },
+        ],
+        source: 'workbench',
+        selected: GENERATOR_ENTITY,
+        ...props,
+      })
+    }
+    const labelled = (name: string) =>
+      Array.from(container.querySelectorAll('label')).find((candidate) => candidate.textContent === name)?.control
+    const modelTrigger = () => labelled('Model') as HTMLButtonElement | null | undefined
+    const targetSelect = () => labelled('target') as HTMLSelectElement
+    const groups = (select: HTMLSelectElement) =>
+      Array.from(select.querySelectorAll('optgroup')).map((group) => ({
+        label: group.label,
+        options: Array.from(group.querySelectorAll('option')).map((option) => option.textContent),
+      }))
+
+    it('shows the select Model with the accessible name Model, at Product, above the list', () => {
+      draw()
+      const trigger = modelTrigger()
+      expect(trigger?.getAttribute('role')).toBe('combobox')
+      expect(trigger?.textContent).toBe('Product')
+      const list = container.querySelector('nav')
+      expect(list?.parentElement?.contains(trigger ?? null)).toBe(true)
+      expect(trigger?.compareDocumentPosition(list as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('offers Product and Workbench, and reports the selection with onSource', () => {
+      const onSource = vi.fn()
+      draw({ onSource })
+      pressElement(modelTrigger() as HTMLButtonElement)
+      const choices = Array.from(document.querySelectorAll('[role="option"]'))
+      expect(choices.map((option) => option.textContent)).toEqual(['Product', 'Workbench'])
+      pressElement(choices[1])
+      expect(onSource).toHaveBeenCalledExactlyOnceWith('workbench')
+    })
+
+    it('shows Workbench and the entities of the model of the panel when the source is workbench', () => {
+      drawWorkbench(workbench(IMAGE))
+      expect(modelTrigger()?.textContent).toBe('Workbench')
+      expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b'])
+    })
+
+    it('shows the zero state of the inspector with no selection of the workbench model', () => {
+      drawWorkbench(workbench(IMAGE), { selected: undefined })
+      expect(container.textContent).toContain('Select an entity to change it.')
+    })
+
+    it('gives a field of the workbench the group Product with only the Sprite option', () => {
+      drawWorkbench(workbench(IMAGE))
+      expect(groups(targetSelect())).toEqual([{ label: 'Product', options: [SPRITE_TEXT] }])
+    })
+
+    it('gives the option of a component of an entity the name and the short ID of the entity', () => {
+      drawWorkbench(workbench([{ name: 'image', type: 'string' }]))
+      expect(groups(targetSelect())).toEqual([
+        { label: 'Product', options: ['Caption · c_1a2b3c4d in Counter, Color, Caption · e_99969ed3'] },
+      ])
+    })
+
+    it('shows the value of a component field as the selected option, with no error', () => {
+      drawWorkbench(workbench(IMAGE, SPRITE_COMPONENT))
+      const select = targetSelect()
+      expect(select.value).toBe(SPRITE_COMPONENT)
+      expect(select.hasAttribute('aria-invalid')).toBe(false)
+    })
+
+    it('shows the option No value for a component field with no value', () => {
+      drawWorkbench(workbench(IMAGE))
+      expect(targetSelect().selectedOptions[0].textContent).toBe('No value')
+      expect(container.textContent).toContain('no value')
+    })
+
+    it('shows the error state for a value that names no component', () => {
+      drawWorkbench(workbench(IMAGE, 'c_00000000-0000-4000-8000-000000000000'))
+      expect(targetSelect().getAttribute('aria-invalid')).toBe('true')
+      expect(container.textContent).toContain(
+        'The reference is not valid: no component has the ID c_00000000-0000-4000-8000-000000000000. Select a different component.',
+      )
+    })
+
+    it('shows the error state for a target that does not meet the requirement', () => {
+      drawWorkbench(workbench([{ name: 'picture', type: 'bytes', accept: 'image/*' }], SPRITE_COMPONENT))
+      expect(targetSelect().getAttribute('aria-invalid')).toBe('true')
+      expect(container.textContent).toContain(
+        'The reference is not valid: Sprite · c_9d8c7b6a has no field "picture" of the type "bytes" that accepts "image/*". Select a different component.',
+      )
+    })
+
+    it('gives a field of the product no group label and only the components of the product', () => {
+      const own: Model = {
+        ...product,
+        definitions: [...product.definitions, generatorType(IMAGE)],
+        entities: [
+          {
+            id: GENERATOR_ENTITY,
+            enabled: true,
+            components: [{ id: GENERATOR_COMPONENT, type: GENERATOR_TYPE, enabled: true, fields: {} }],
+          },
+        ],
+      }
+      draw({ model: own, scope: [{ store: 'product', model: own }], source: 'product', selected: GENERATOR_ENTITY })
+      expect(groups(targetSelect())).toEqual([])
+      expect(Array.from(targetSelect().options).map((option) => option.textContent)).toEqual(['No value', SPRITE_TEXT])
+    })
+
+    it('builds the component fields of each component from its own value', () => {
+      const wb = workbench(IMAGE, SPRITE_COMPONENT)
+      const twice: Model = {
+        ...wb,
+        entities: [
+          {
+            ...wb.entities[0],
+            components: [
+              ...wb.entities[0].components,
+              { id: 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f99', type: GENERATOR_TYPE, enabled: true, fields: {} },
+            ],
+          },
+        ],
+      }
+      drawWorkbench(twice)
+      expect(Array.from(container.querySelectorAll('select')).map((select) => select.value)).toEqual([
+        SPRITE_COMPONENT,
+        '',
+      ])
     })
   })
 })
