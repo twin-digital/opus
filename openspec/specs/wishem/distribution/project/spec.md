@@ -8,7 +8,7 @@ Defines the project of a designer on disk: the command `wishem new` that makes a
 
 ### Requirement: One command makes a new project
 
-The command `wishem new <folder>` SHALL make the folder of a new project and print its absolute path. The folder SHALL hold `README.txt`, `.gitignore`, `workbench/model/` (a copy of the model folder of the base workbench), `product/model/definitions/`, `product/model/state.json`, `product/views/react/`, and `product/behaviors.mjs`. The command SHALL end with exit code 0.
+The command `wishem new <folder>` SHALL make the folder of a new project and print its absolute path. The folder SHALL hold `README.txt`, `.gitignore`, `workbench/model/` (a copy of the model folder of the base workbench), `product/model/definitions/`, `product/model/state.json`, `product/views/react/`, and `product/scripts/`. The command SHALL end with exit code 0.
 
 #### Scenario: A new project
 
@@ -18,11 +18,11 @@ The command `wishem new <folder>` SHALL make the folder of a new project and pri
 #### Scenario: The README of the project
 
 - **WHEN** the designer reads `README.txt` of a new project
-- **THEN** it gives the commands `wishem workbench` and `wishem build` with the paths of the project
+- **THEN** it gives the commands `wishem workbench` and `wishem build` with the paths of the project, and the `wishem build` command names `--product-scripts product/scripts`
 
 ### Requirement: A new project has an empty product
 
-The product of a new project SHALL have no component type and no entity: `product/model/definitions/` is empty, and `product/model/state.json` holds `{ "entities": [] }`. `product/views/react/` SHALL be empty. `product/behaviors.mjs` SHALL export an empty list `behaviors`.
+The product of a new project SHALL have no component type and no entity: `product/model/definitions/` is empty, and `product/model/state.json` holds `{ "entities": [] }`. `product/views/react/` and `product/scripts/` SHALL be empty.
 
 #### Scenario: The empty product in the workbench
 
@@ -50,12 +50,12 @@ The product of a new project SHALL have no component type and no entity: `produc
 
 ### Requirement: One command starts the workbench for a project
 
-The command `wishem workbench [<folder>]` SHALL start the workbench for the project in `<folder>`, or in the current folder with no `<folder>`. It SHALL mount `product/model` as the product, use `workbench/model` as the model of the workbench, `product/views/react` as the product views, and `product/behaviors.mjs` as the product code when the file exists. It SHALL print the lines of the `start` script of `workbench-app`, with the address of the page.
+The command `wishem workbench [<folder>]` SHALL start the workbench for the project in `<folder>`, or in the current folder with no `<folder>`. It SHALL mount `product/model` as the product, use `workbench/model` as the model of the workbench, `product/views/react` as the product views, and `product/scripts` as the product scripts when the folder exists. It SHALL print the lines of the `start` script of `workbench-app`, with the address of the page.
 
 #### Scenario: Start the workbench of a new project
 
 - **WHEN** the designer runs `wishem workbench --port 0 --hub-port 0` in a new project
-- **THEN** the terminal shows the model folder, the product folder, the product code, the product views, and the address of the page, and a link through the address of the page gets the parts `store`, `product`, and `constructs`
+- **THEN** the terminal shows the model folder, the product folder, the product scripts, the product views, and the address of the page, and a link through the address of the page gets the parts `store`, `product`, and `constructs`
 
 #### Scenario: Each module of the page loads
 
@@ -69,8 +69,13 @@ The command `wishem workbench [<folder>]` SHALL start the workbench for the proj
 
 #### Scenario: A product view and product code that the designer adds
 
-- **WHEN** the designer adds the component types, the entity, and the React views of the sample product to the project, and product code with a behavior that adds 1 to the count, while the workbench runs, and then starts the product construct `play`
+- **WHEN** the designer adds the component types, the entity, and the React views of the sample product to the project, and the script `Count` of the sample product to `product/scripts/`, while the workbench runs, and then starts the product construct `play`
 - **THEN** the product panel shows the entity with no restart, `/@wishem/product-views.json` lists the views, and the count of `play` goes up at each tick
+
+#### Scenario: A project of an earlier version
+
+- **WHEN** the designer runs `wishem workbench` in a project that has `product/behaviors.mjs` and no `product/scripts/`
+- **THEN** the workbench starts with no product scripts, and the terminal shows no line of the product scripts
 
 ### Requirement: The workbench of a project writes nothing in the installed workbench
 

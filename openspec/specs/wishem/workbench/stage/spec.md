@@ -12,7 +12,7 @@ While `play` has the status `running` and an address of a link, the page SHALL o
 
 #### Scenario: The sample product on the stage
 
-- **WHEN** the workbench runs with the sample product, its product code, and `--product-views nodejs/wishem/sample-product/views/react`, and the designer presses `Run`
+- **WHEN** the workbench runs with the sample product, its scripts, and `--product-views nodejs/wishem/sample-product/views/react`, and the designer presses `Run`
 - **THEN** the stage shows a box in the color of the `Color` component and the text of the count, and the count increases while `play` runs
 
 #### Scenario: A stop and a run
