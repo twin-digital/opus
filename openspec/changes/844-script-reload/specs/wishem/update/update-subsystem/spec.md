@@ -250,6 +250,15 @@ A replay whose record holds a version that the new hub does not have, or a versi
 - **WHEN** a new hub has the same version 1 and a version 2 whose digest differs from the digest of the `update/reload` of the record, and replays the record
 - **THEN** the hub is not made, and the error names the sequence number of that `update/reload` and says `The version 2 of the scripts in this process is not the version of the record.`
 
+### Requirement: A removed script stops
+
+A reload of a version whose set lacks a script of the earlier version SHALL drop the handlers of that script. The components of that script SHALL get no more events, and no `reload` event. The other scripts SHALL keep their state.
+
+#### Scenario: A removed script stops
+
+- **WHEN** a version 2 has the script `Color` and lacks the script `Count`, and the construct reloads to it after two ticks of version 1
+- **THEN** the count stays `2` at the next ticks, the color goes on, and the handler `reload` of `Count` does not run
+
 ### Requirement: A held fault holds the reload event
 
 While a fault is held, `update/reload` SHALL set `version` and `digest`, SHALL keep the fault, and SHALL run no handler. `missed` SHALL get `reloaded`, the names of the scripts that changed while the fault was held. At the clear, in the model order, a component of `live` of `missed` that is live after the clear, whose script is in `reloaded`, and that gets no `start`, `enable`, or `disable` SHALL get `reload` and then the event of the rule, before the next component.

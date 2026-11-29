@@ -115,7 +115,7 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 
 `loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing.
 
-`changedScripts(previous, next)` (root entry) gives the names of the scripts of `next` that are new or whose digest differs from `previous`, in the order of the names. A set with no digests (`digests` is `{}`) has each script changed.
+`changedScripts(previous, next)` (root entry) gives the names of the scripts of `next` that are new or whose digest differs from `previous`, and the names of the scripts of `previous` that `next` lacks, in the order of the names. A set with no digests (`digests` is `{}`) has each script changed.
 
 Each load takes the next number of a load counter of the process, also a load that fails. The load imports each code file at the address `<file URL>?load=<number>`. A resolve hook, which the first load registers with `module.registerHooks`, gives the same query to each file that a code file imports from its own folder. Thus a load runs the files as they are at the time of the load, and never gives a module or an error of an earlier load. The scripts of an earlier load keep their code. Node.js cannot unload a module, so each load stays in memory until the process ends.
 

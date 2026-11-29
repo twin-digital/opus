@@ -297,6 +297,17 @@ describe('a product construct that loads a changed script again', () => {
       },
     )
 
+    it('records update/reload-failed when the watch of the folder fails', { timeout: TEST_TIMEOUT }, async () => {
+      const { hub } = await launch()
+      await scanned(1)
+      await rm(scripts, { recursive: true, force: true })
+      const scan = await applied(2)
+      expect(scan.error).toMatch(new RegExp(`^The watch of the folder ${scripts} failed: `))
+      expect(updateOf(hub).reloadError?.message).toBe(scan.error)
+      expect(typesOf(hub)).toContain('update/reload-failed')
+      expect(updateOf(hub).version).toBe(1)
+    })
+
     it('loads a second change that comes while the first load runs', { timeout: TEST_TIMEOUT }, async () => {
       const { hub } = await launch()
       await scanned(1)

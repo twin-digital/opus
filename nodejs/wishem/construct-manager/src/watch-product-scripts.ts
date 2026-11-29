@@ -151,7 +151,14 @@ export const watchProductScripts = (
       }
     },
     onError: (error) => {
-      logError(`the scripts cannot be watched: ${errorText(error)}`)
+      if (flags.closed) {
+        return
+      }
+      const message = `The watch of the folder ${folder} failed: ${errorText(error)}`
+      const submitted = port.reloadFailed(message)
+      options.onScan?.({ changed: [], error: message, submitted })
+      logError(`the scripts cannot be watched: ${message}`)
+      void done(submitted)
     },
   })
   void run()

@@ -92,6 +92,16 @@ describe('the reload of the scripts port', () => {
     expect(hub.record().at(-1)?.payload).toEqual({ version: 1, digest: 'd1' })
   })
 
+  it('makes a set without a script a new version that lists the removed script', async () => {
+    const thing = { name: 'Thing', componentType: THING, props: { count: COUNT }, handlers: {} }
+    const other = { name: 'Other', componentType: 'ct_99999999-9999-4999-8999-999999999999', props: {}, handlers: {} }
+    const { hub, library } = build({ scripts: [thing, other], digests: { Other: 'o', Thing: 't' }, digest: 'd1' })
+    const port = attachScripts(hub, { library })
+    const result = await port.reload({ scripts: [thing], digests: { Thing: 't' }, digest: 'd2' })
+    expect(result).toEqual({ ok: true, version: 2, changed: ['Other'] })
+    expect(update(hub)).toMatchObject({ version: 2, digest: 'd2' })
+  })
+
   it('refuses a reload of a port with no library', async () => {
     const { hub } = build(setOf('d1'))
     const port = attachScripts(hub)

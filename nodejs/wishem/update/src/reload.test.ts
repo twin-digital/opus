@@ -209,6 +209,54 @@ describe('update/reload', () => {
   })
 })
 
+describe('a removed script', () => {
+  it('runs no handler of the script after the reload, and keeps the state of the other scripts', async () => {
+    const calls: string[] = []
+    const first = setOf(
+      'd1',
+      countScript({ ...addTo(1), reload: () => void calls.push('count') }),
+      colorScript({ 'time/advance': () => ({ color: '#111111' }) }),
+    )
+    const { start, tick, reload, counts, color, update } = open(first)
+    await start()
+    await tick()
+    await tick()
+    expect(counts()).toEqual([2, 2, 2])
+    const next = setOf('d2', colorScript({ 'time/advance': () => ({ color: '#222222' }) }))
+    expect((await reload(next)).ok).toBe(true)
+    expect(update()).toMatchObject({ version: 2, digest: 'd2' })
+    await tick()
+    await tick()
+    expect(counts()).toEqual([2, 2, 2])
+    expect(color(C3)).toBe('#222222')
+    expect(calls).toEqual([])
+  })
+})
+
+describe('a removed script', () => {
+  it('runs no handler of the script after the reload, and keeps the state of the other scripts', async () => {
+    const calls: string[] = []
+    const first = setOf(
+      'd1',
+      countScript({ ...addTo(1), reload: () => void calls.push('count') }),
+      colorScript({ 'time/advance': () => ({ color: '#111111' }) }),
+    )
+    const { start, tick, reload, counts, color, update } = open(first)
+    await start()
+    await tick()
+    await tick()
+    expect(counts()).toEqual([2, 2, 2])
+    const next = setOf('d2', colorScript({ 'time/advance': () => ({ color: '#222222' }) }))
+    expect((await reload(next)).ok).toBe(true)
+    expect(update()).toMatchObject({ version: 2, digest: 'd2' })
+    await tick()
+    await tick()
+    expect(counts()).toEqual([2, 2, 2])
+    expect(color(C3)).toBe('#222222')
+    expect(calls).toEqual([])
+  })
+})
+
 describe('the event reload', () => {
   const reloading = (name: string, calls: string[]): Handlers => ({
     reload: (_props, { self }) => void calls.push(`${name}:${self.component}`),

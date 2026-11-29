@@ -154,7 +154,7 @@ The reload does not clear the fault. The fault came from a handler, and only the
 
 `attachScripts(hub, { onFault, library })` keeps the state of the last load: the last version, or the message of the last failed load. The option `library` joins the option `onFault` of #843. The port gets two methods:
 
-- `reload(set)` adds the set to the library and sends `update/reload` with the new version and its digest. When no script of the set changed from the last version (`changedScripts`), it adds no version and sends `update/reload` with the last version, which clears `reloadError`.
+- `reload(set)` adds the set to the library and sends `update/reload` with the new version and its digest. When no script of the set changed or was removed from the last version (`changedScripts`), it adds no version and sends `update/reload` with the last version, which clears `reloadError`.
 - `reloadFailed(message)` sends `update/reload-failed`.
 
 `attachScripts` submits `update/start` before it returns the port (#843), and the hub applies the submits of one port in their order. Thus each `update/reload` and `update/reload-failed` of the port comes after `update/start` in the record, with no wait. The watch starts only after the port exists (D13). After each rewind, the port compares the part `update` with the state of the last load:
@@ -183,14 +183,14 @@ The first part has `version: 1`, `digest` of the first set (`""` for a set with 
 
 ### D9. The watch of a product construct
 
-`watchScripts(folder, { onChange, onError, quietMs })` of `scripts/node` watches the folder with `fs.watch` (not recursive: the scripts of #843 are in one folder). It calls `onChange(files)` one time for each burst of events, after a quiet time of 50 milliseconds with no event, with the names of the files of the burst. It ignores `.script.gen.ts` and `.test.ts` files. It calls `onError` when the watch fails (for example, the folder is removed).
+`watchScripts(folder, { onChange, onError, quietMs })` of `scripts/node` watches the folder with `fs.watch` (not recursive: the scripts of #843 are in one folder). It calls `onChange(files)` one time for each burst of events, after a quiet time of 50 milliseconds with no event, with the names of the files of the burst. It ignores `.script.gen.ts` and `.test.ts` files. It calls `onError` when the watch fails (for example, the folder is removed). `watchProductScripts` then calls `port.reloadFailed` with `The watch of the folder <folder> failed: <message>`.
 
 `watchProductScripts(folder, port, current, options)` of `construct-manager/node` (`src/watch-product-scripts.ts`) joins the watch and the port. The caller starts it after `attachScripts`, when the port exists (D13). A scan does these steps, in this order:
 
 1. It reads and hashes the files with `readScriptDigests(folder)`. It imports nothing.
 2. When the digest of the set equals the digest of the current set and the last load succeeded, the scan ends. It sends nothing and prints no line.
 3. Otherwise it calls `loadScriptSet(folder)`. Each call has its own import token (D3), so the scan never gets a module or an error of an earlier import.
-4. When the load succeeds and a digest differs or a script is added or removed, it calls `port.reload(set)`, which adds a version.
+4. When the load succeeds and a digest differs or a script is added or removed, it calls `port.reload(set)`, which adds a version. A removal of a script (its code file or its sidecar) is a new version without that script. `update/reload` of that version drops the handlers of the removed script. Its components get no more events, and no `reload` event. The other scripts keep their state.
 5. When the load succeeds, no script changed, and the last load failed, it calls `port.reload(set)`, which then sends `update/reload` with the current version to clear `reloadError` and adds no version.
 6. When the load fails, it calls `port.reloadFailed(message)`. The last load is then failed, so the next scan loads again, also when the digest of the files equals the digest of the failed load.
 

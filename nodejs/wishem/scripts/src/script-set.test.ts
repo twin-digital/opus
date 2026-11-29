@@ -23,8 +23,12 @@ describe('changedScripts', () => {
     expect(changedScripts(set({ Count: 'b' }), set({ Color: 'a', Count: 'b' }))).toEqual(['Color'])
   })
 
-  it('does not give a removed script', () => {
-    expect(changedScripts(set({ Color: 'a', Count: 'b' }), set({ Count: 'b' }))).toEqual([])
+  it('gives a removed script', () => {
+    expect(changedScripts(set({ Color: 'a', Count: 'b' }), set({ Count: 'b' }))).toEqual(['Color'])
+  })
+
+  it('gives a removed script and a changed script in the order of the names', () => {
+    expect(changedScripts(set({ A: 'a', C: 'c', Z: 'z' }), set({ B: 'b', C: 'x', Z: 'z' }))).toEqual(['A', 'B', 'C'])
   })
 
   it('gives each script when the earlier set has no digests', () => {
