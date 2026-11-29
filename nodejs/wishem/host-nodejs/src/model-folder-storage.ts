@@ -7,10 +7,11 @@ import { byteIndexInputs, isEqual, storeInputs, validateModel } from '@thrashpla
 import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/wishem-core'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
 import { ASSETS_FOLDER, assetValues, createFileTable } from './asset-files.js'
-import type { AssetPlan, AssetValue, ModelBytes } from './asset-files.js'
+import type { AssetPlan, AssetValue } from './asset-files.js'
 import { createByteStore } from './byte-store.js'
 import { contentHash, describeBytes } from './describe-bytes.js'
 import { describeCounts, formatProblem } from './format.js'
+import type { ModelBytes } from './model-bytes.js'
 import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
 
 export const FILES_ID = 'files'

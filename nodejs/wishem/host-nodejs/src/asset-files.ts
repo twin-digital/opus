@@ -1,37 +1,5 @@
-import type { ByteIndexPart, Id, Model, Problem } from '@thrashplay/wishem-core'
-
-/** The entry of the map `asset-files.json` for one `bytes` value of an asset. */
-export interface AssetFileEntry {
-  path: string
-  asset: string
-  component: string
-  field: string
-}
-
-/** An asset file that changed while no construct ran. */
-export interface AssetFileEdit {
-  path: string
-  /** The hash of the new bytes of the file. */
-  hash: string
-}
-
-/** The result of the read of the asset files for a first model. */
-export interface ModelBytes {
-  /** The entry of each hash of the model that has bytes. */
-  entries: ByteIndexPart
-  /** The hash of each path of `assets/` that is the file of a value. For an edit, the hash of `state.json`. */
-  files: ReadonlyMap<string, string>
-  /** The entries of `asset-files.json` that name a `bytes` value of the model. */
-  map: AssetFileEntry[]
-  /** The asset files that changed while no construct ran. */
-  edits: AssetFileEdit[]
-  /** The entries whose file does not exist and whose bytes are in the hidden store. */
-  restores: AssetFileEntry[]
-  /** The missing asset files whose bytes are nowhere, and the hashes with no bytes. */
-  problems: Problem[]
-  /** The files of the hidden store that do not agree with their name. */
-  warnings: Problem[]
-}
+import type { Id, Model } from '@thrashplay/wishem-core'
+import type { AssetFileEntry } from './model-bytes.js'
 
 /** A `bytes` value of a component of an asset. */
 export interface AssetValue {
