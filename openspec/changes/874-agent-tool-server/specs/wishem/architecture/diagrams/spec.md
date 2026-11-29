@@ -4,7 +4,7 @@
 
 ### Requirement: The diagrams show the tool server
 
-The component diagram of the workbench process SHALL show the tool server as a component inside the process boundary, its relationships to the workbench construct, to the folders of the views and the scripts, and to the guide and the system prompt, and an MCP client outside the boundary. The container diagram SHALL say that the workbench process serves the tool server on `127.0.0.1`. The package dependency view SHALL show the package `agent`.
+The component diagram of the workbench process SHALL show the tool server as a component inside the process boundary, its relationships to the workbench construct, to the folders of the views and the scripts, and to the guide and the system prompt, and an MCP client outside the boundary. The container diagram SHALL say that the workbench process serves the tool server on `127.0.0.1`, and that it reads the product scripts folder. The package dependency view SHALL show the package `agent`.
 
 #### Scenario: The component diagram
 
@@ -14,7 +14,7 @@ The component diagram of the workbench process SHALL show the tool server as a c
 #### Scenario: The container diagram
 
 - **WHEN** a person reads the element of the workbench process in the container diagram and its text
-- **THEN** the text says that the process serves the tool server of the agent on `127.0.0.1`, and the table of the containers names the package `agent`
+- **THEN** the text says that the process serves the tool server of the agent on `127.0.0.1`, the table of the containers names the package `agent`, and the diagram shows a relationship from the workbench process to the product scripts folder with the label "Reads [file system]"
 
 #### Scenario: The package dependency view
 

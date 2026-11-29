@@ -140,6 +140,11 @@ The tools `addComponentType`, `addField`, `addEntity`, and `addComponent` SHALL 
 - **WHEN** a client calls `addComponentType` with the label `Flicker` and the fields `rate` of type `number` and `on` of type `boolean`
 - **THEN** the result gives an ID with the prefix `ct_` and two field IDs with the prefix `fld_`, and the part of the target holds the new component type with the fields in that order
 
+#### Scenario: A bytes field and an asset field
+
+- **WHEN** a client calls `addField` with the label `picture`, the type `bytes`, and `accept: ["image/*"]`, and then `addField` with the label `sheet`, the type `asset`, and `requires` with the ID of a component type
+- **THEN** each result gives a field ID with the prefix `fld_`, and the definition holds `picture` with its `accept` and `sheet` with its `requires`
+
 #### Scenario: A new component
 
 - **WHEN** a client calls `addComponent` with an entity and a component type
@@ -161,7 +166,7 @@ Each change tool SHALL send the store input of the same name: `addComponentType`
 
 #### Scenario: setEnabled of a different ID
 
-- **WHEN** a client calls `setEnabled` with an ID that starts with `ct_`
+- **WHEN** a client calls `setEnabled` with an ID that starts with `ct_` or `a_`
 - **THEN** the result is an error result that names the argument `id`, and no input is sent
 
 #### Scenario: A removal of a component type that a component has
@@ -180,7 +185,7 @@ When `removeComponentType` or `removeField` is accepted, and a script sidecar or
 
 ### Requirement: The tool query gives the model of the target
 
-The tool `query` SHALL give one JSON object with `componentTypes` (each with its ID, label, fields, scripts, views, and number of components) and `entities` (in the model order, each with its components in their order and their field values). The optional argument `componentType` SHALL limit the result to that component type, to the entities that have a component of it, and to their components of it. design.md, "The result of query", gives the form.
+The tool `query` SHALL give one JSON object with `componentTypes` (each with its ID, label, fields, scripts, views, and number of components) and `entities` (in the model order, each with its components and their field values). The optional argument `componentType` SHALL limit the result to that component type, to the entities that have a component of it, and to their components of it. design.md, "The result of query", gives the form.
 
 #### Scenario: The product
 
@@ -196,6 +201,20 @@ The tool `query` SHALL give one JSON object with `componentTypes` (each with its
 
 - **WHEN** a client calls `query` with a `componentType` that no component type of the target has
 - **THEN** the result is an error result that names the ID
+
+### Requirement: The tool query gives the keys of each field and no asset
+
+Each field in the result of `query` SHALL have its ID, its label, its type, and its key `accept` or `requires` when the field has one. The result SHALL hold no asset, and the number of components of a component type SHALL count the components of the entities.
+
+#### Scenario: A bytes field
+
+- **WHEN** the component type `Image` of the target has the field `bytes` of type `bytes` with `accept: ["image/*"]`, and a client calls `query`
+- **THEN** the field `bytes` of `Image` in the result holds `accept: ["image/*"]`
+
+#### Scenario: A model with an asset
+
+- **WHEN** the target holds one entity with no `Image` component and one asset with an `Image` component, and a client calls `query`
+- **THEN** the result holds the entity and no asset, and the number of components of `Image` is 0
 
 ### Requirement: The tools readScript and readView give the code and the sidecar
 

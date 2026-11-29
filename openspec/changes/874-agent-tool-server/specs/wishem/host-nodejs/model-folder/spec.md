@@ -4,7 +4,7 @@
 
 ### Requirement: A change of the definitions is written to the definitions folder
 
-When the hub applies an input after which the definitions of the store differ from the definitions that were last read from or written to the `definitions` folder, the storage subsystem SHALL write the changed and the added definitions, SHALL remove the file of each removed definition, and SHALL write `state.json` when the entities differ. A rewind SHALL be such an input. The storage subsystem SHALL make the `definitions` folder when it does not exist.
+When the hub applies an input after which the definitions of the store differ from the definitions that were last read from or written to the `definitions` folder, the storage subsystem SHALL write the changed and the added definitions, SHALL remove the file of each removed definition, and SHALL write `state.json` when the entities or the assets differ. A rewind SHALL be such an input. The storage subsystem SHALL make the `definitions` folder when it does not exist.
 
 #### Scenario: A new component type and an entity that uses it
 
@@ -33,7 +33,7 @@ When the hub applies an input after which the definitions of the store differ fr
 
 ### Requirement: The storage subsystem writes in an order that keeps the model folder correct
 
-The storage subsystem SHALL write the files of a job in this order: the files of the added definitions and of the changed definitions that remove no field; then `state.json` when the entities differ; then the files of the changed definitions that remove a field, and the removal of the file of each removed definition. The model folder SHALL give a correct model after each write. A read of the model folder between two writes of the same job SHALL send no input and SHALL cause no problem line.
+The storage subsystem SHALL write the files of a job in this order: the added definitions and the changed definitions that remove no field; then `state.json` when the entities or the assets differ; then the changed definitions that remove a field, and the removal of each removed definition file. The model folder SHALL give a correct model after each write. A read of the model folder between two writes of the same job SHALL send no input and SHALL cause no problem line.
 
 #### Scenario: A field that is removed with its values
 

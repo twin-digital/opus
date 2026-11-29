@@ -50,12 +50,22 @@ The tool `guide` with `topic` SHALL give the full text of the file of that topic
 
 ### Requirement: The first guide topics
 
-The guide SHALL hold the topics `model-contract` (the model, the IDs, and the field types), `script-api` (a script, its handlers, its context, and a table of each event with its payload and when it is sent), `view-api` (a React view and its prop `wishem`), `sidecars` (the sidecars and the map of prop names), `renderers` (React, PixiJS, and Godot), and `workbench-and-product` (the two targets).
+The guide SHALL hold the topics `model-contract` (the model, the assets, the IDs, and the field types), `script-api` (a script, its handlers, its context, a table of the events, and a fault), `view-api` (a React view and its prop `wishem`), `sidecars` (the sidecars and the map of prop names), `renderers` (React, PixiJS, and Godot), and `workbench-and-product` (the two targets).
 
 #### Scenario: The event table
 
-- **WHEN** a person compares the event table of `script-api` with the events of the script contract `wishem/scripts/script-contract`
+- **WHEN** a person compares the event table of `script-api` with `SCRIPT_EVENTS` of `@thrashplay/wishem-scripts`
 - **THEN** the table has one row for each event that a script can listen for, and no other row
+
+#### Scenario: The field types
+
+- **WHEN** a person compares `model-contract` with `FIELD_TYPES` of `@thrashplay/wishem-core`
+- **THEN** the topic names each field type, says that a `bytes` field has `accept` and that an `asset` field can have `requires`, and says that an asset is not live, so that no script gets an event for a component of an asset
+
+#### Scenario: The events of a change
+
+- **WHEN** an agent reads `script-api`
+- **THEN** the topic gives the events that each change tool causes in a running product construct, the rule for a component that gets a different type, and what a fault of a script does
 
 #### Scenario: The targets
 

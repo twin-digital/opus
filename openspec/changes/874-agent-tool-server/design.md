@@ -4,13 +4,16 @@
 
 See `proposal.md` for the reason. The marker issue #870 gives the decisions of the owner (**Agreed**) and the proposed tools (**Proposed**). The issue #874 gives the scope of this change.
 
-These are the facts of `main` (commit `f9d40ec8`) that shape the design.
+These are the facts of `main` (commit `95ac7504`, with #843 and #895) that shape the design.
 
-- `core/src/store.ts`: the store applies nine inputs: `replace-model`, `add-entity`, `remove-entity`, `set-field`, `clear-field`, `add-reference`, `remove-reference`, `set-entity-enabled`, and `set-component-enabled`. No input adds a component type, a field, or a component. A change of the definitions is possible only with `replace-model`. Each refusal is an `InputRefusedError` with problems that have a `message` and a `path`. The messages of `validateModel` (`core/src/validate-model.ts`) give the label of the component type and of the field, for example `… has the value "ten" for the field "count" of "Counter", but the type of the field is "number"`.
+- `core/src/store.ts`: the store applies twelve inputs: `replace-model`, `add-entity`, `remove-entity`, `set-field`, `clear-field`, `add-reference`, `remove-reference`, `set-entity-enabled`, `set-component-enabled`, `add-asset`, `remove-asset`, and `set-asset-enabled`. No input adds a component type, a field, or a component. A change of the definitions is possible only with `replace-model`. Each refusal is an `InputRefusedError` with problems that have a `message` and a `path`. The messages of `validateModel` (`core/src/validate-model.ts`) give the kind and the ID of the owner (`Entity <ID>` or `Asset <ID>`) and the label of the component type and of the field, for example `Entity e_… has the value "ten" for the field "count" of "Counter", but the type of the field is "number"`.
+- `core/src/model.ts` (#895): a `Model` has `definitions`, `entities`, and `assets`. An entity and an asset have the form `ComponentOwner`. An asset is not live: no handler gets an event for a component of an asset (`wishem/update/update-subsystem`). The seven field types are `FIELD_TYPES`: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, and `asset`. A `bytes` field must have `accept`, a list of media types. An `asset` field can have `requires`, the ID of a component type. The inputs `set-field`, `clear-field`, `add-reference`, `remove-reference`, and `set-component-enabled` find a component in the entities and in the assets (D7 of #895). `NewComponentOwner` is the form of a new entity and of a new asset in an input. Each model literal of a test needs `assets: []`.
 - `hub/src/types.ts`: `RecordedInput.source` is the ID of the input port that sent the input. An ID matches `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$` (`hub/src/names.ts`). `Hub.attach` refuses an ID that is in use, and `Port.close` frees it. `SubmitResult` is `{ ok: true, seq }` or `{ ok: false, reason, problems }`.
-- `host-nodejs/src/model-folder-storage.ts`: the storage subsystem writes only `state.json`. While the definitions of the store differ from the files in `definitions`, it does not write `state.json` and prints `wishem: the definitions of the store differ from the files in definitions, so state.json is not written` (the hold of #570). The spec requirement "The storage subsystem writes no definition file" forbids a write in `definitions`. `sameDefinitionList` compares the definitions in their order. `readModelFolder` reads the definition files in the order of their names (`read-model-folder.ts`, `.sort()`), so the order of the definitions in the model is the order of the file names. #577 asks for the write of the definition files before an agent changes a definition through the hub.
-- `workbench-app/scripts/start.ts`: `startWorkbench` starts the construct with `startConstruct` (stores `store` and `product`), attaches the construct manager, starts the Vite development server on `127.0.0.1`, and runs the generator of the view types. The views folder of the workbench is `src/views` (option `views`). `--product-views` gives the folder of the React views of the product. The link server accepts only an `Origin` of the loopback address (`host-nodejs/src/link-server.ts`, `isAllowedOrigin`). `WISHEM_TEST_HOLD_START=1` is the hold point of a start.
-- `construct-manager/src/product-changes.ts`: a change of the definitions of the part `product`, or of the IDs, the types, or the order of the components of a common entity, gives one `replace-model` to each running product construct. Thus the new inputs of the store need no change in the construct manager.
+- `host-nodejs/src/model-folder-storage.ts`: the storage subsystem writes only `state.json`, as `{ "entities": [...] }` when the store has no asset, and as `{ "entities": [...], "assets": [...] }` when it has one (D10 of #895). It compares the entities and the assets with the last read or write. While the definitions of the store differ from the files in `definitions`, it does not write `state.json` and prints `wishem: the definitions of the store differ from the files in definitions, so state.json is not written` (the hold of #570). The spec requirement "The storage subsystem writes no definition file" forbids a write in `definitions`. `sameDefinitionList` compares the definitions in their order. `readModelFolder` reads the definition files in the order of their names (`read-model-folder.ts`, `.sort()`), so the order of the definitions in the model is the order of the file names. #577 asks for the write of the definition files before an agent changes a definition through the hub.
+- `workbench-app/scripts/start.ts`: `startWorkbench` prints `wishem: model <folder>`, `wishem: product <folder>`, `wishem: product scripts <folder>`, and `wishem: product views <folder>`, checks the product scripts in a child process (`checkProductScripts`, with a reaper next to it, #843) before the construct starts, starts the construct with `startConstruct` (stores `store` and `product`), attaches the construct manager with `childProcessLauncher({ productScripts })`, starts the Vite development server on `127.0.0.1`, and runs the generator of the view types. The views folder of the workbench is `src/views` (option `views`). `--product-views` gives the folder of the React views of the product. The link server accepts only an `Origin` of the loopback address (`host-nodejs/src/link-server.ts`, `isAllowedOrigin`). `WISHEM_TEST_HOLD_START=1` is the hold point of a start.
+- `construct-manager/src/product-changes.ts`: a change of the definitions of the part `product`, or of the IDs, the types, or the order of the components of a common entity or asset, gives one `replace-model` to each running product construct. Else it gives part inputs, also for the assets (D12 of #895). Thus the new inputs of the store need no change in the construct manager. In a product construct, the update subsystem gives the events of the scripts by the rule of D7 of #843: a component that a `replace-model` adds gets `start` when it is live, a removed component gets no event, and a kept component gets `changed` for each mapped prop whose value changed.
+- `update/src/update.ts`: the wrapped store declares the input types of `store.inputs` of the store (`createStore` of `core`). Thus each new input of `core` reaches the wrapped store of a product construct with no change in `update`.
+- Each product construct process and each check process of #843 runs under the permission model with an empty environment, and a reaper (`startReaper` of `construct-manager/src/reaper.ts`) next to it. The reaper is a detached process: it kills its child when the parent ends, and it ends when its child ends (D18 of #843).
 - `workbench-archive/src/archive/copy-rules.ts`: the archive copies `package.json`, `dist/`, `src/`, and the run-time files of the table `RUNTIME_FILES` of each Wishem package.
 - The repository has no MCP package. The catalog has `zod` `^4.4.3` and `typescript` `^6.0.0`.
 
@@ -42,23 +45,46 @@ The MCP facts. They come from the documentation of the SDK (`ts.sdk.modelcontext
 - The wish box and the component type panel (#877, #878).
 - The controls of the product panel that add and remove an entity or a component (#713).
 - A change of a label or of the type of a field. The issue names no tool for it.
+- The tools for the assets, and the assets in the result of `query` (#901). The asset support of the inputs `add-component`, `remove-component`, `remove-field`, and `remove-component-type` (#906, blocked by this change). See "What this change takes from #895".
+- A tool server in a product build. `run.mjs` and `construct.mjs` of a product build do not import `agent`.
 
 ## What this change takes from #843
 
-#843 is in apply on the branch `worktree-843-scripts-product-construct`, and is not on `main`. Its design is settled. The plan consumes these interfaces of #843 (from `openspec/changes/843-scripts-product-construct/design.md` and its specs on that branch). When #843 merges, the lead agent compares each row with the merged code before Task 4.
+#843 is on `main` (commit `95ac7504`, archived in `openspec/changes/archive/2026-11-29-843-scripts-product-construct/`). The reconcile of the plan compared each row with the code of `main` on 2026-11-29. The decisions D1 to D19 in this table are the decisions of #843.
 
-| Interface of #843                                                                                                                                | Use in this change                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| The files of a script: `<Name>.ts` and `<Name>.script.json` in a scripts folder; the sidecar `{ componentType, props }` (D1 of #843)             | `readScript` reads the two files; `query` lists the scripts of each component type                               |
-| `parseScriptSidecar(file, value): ScriptSidecar` and `ScriptSidecar` of `@thrashplay/wishem-scripts`                                             | `query` and the warnings of a removal read the script sidecars                                                   |
-| `Script<P>`, `ScriptContext`, `ScriptEvent`, `Handler`, and `SCRIPT_EVENTS` of `@thrashplay/wishem-scripts`; the event table of D5 of #843       | The topic `script-api`, its code examples, and the test that the event table names each event of `SCRIPT_EVENTS` |
-| `PropMap` of `@thrashplay/wishem-core` (D3 of #843)                                                                                              | The type of a prop map in the results                                                                            |
-| `WorkbenchOptions.productScripts` and `--product-scripts <folder>` of `workbench-app/scripts/start.ts` (D12 of #843)                             | The scripts folder of the target `product`                                                                       |
-| The scripts `Count` and `Color` of the sample product, in `sample-product/scripts/` (D14 of #843)                                                | The tests of `query` and `readScript`, and the test guide                                                        |
-| The update subsystem declares each input type of the store that it wraps (D15 of #843)                                                           | The new store inputs reach the wrapped store of a product construct with no change in `update`                   |
-| The requirements of `wishem/architecture/diagrams` that #843 modifies (the container diagram and the component diagram of the workbench process) | This change adds a requirement and modifies none, so the deltas do not overlap                                   |
+| Interface of #843                                                                                                                                                                                                                                                                                                                | Use in this change                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The files of a script: `<Name>.ts` and `<Name>.script.json` in a scripts folder; the sidecar `{ componentType, props }` (D1). The generator also writes `<Name>.script.gen.ts`                                                                                                                                                   | `readScript` reads the two files; `query` lists the scripts of each component type. The name rule of D9 does not match `<Name>.script.gen.ts`                                                                                        |
+| `parseScriptSidecar(file, value): ScriptSidecar` and `ScriptSidecar` of `@thrashplay/wishem-scripts`                                                                                                                                                                                                                             | `query` and the warnings of a removal read the script sidecars                                                                                                                                                                       |
+| `Script<P>`, `ScriptContext`, `ScriptEvent`, `Handler`, and `SCRIPT_EVENTS` (`time/advance`, `start`, `enable`, `disable`, `changed`) of `@thrashplay/wishem-scripts`; the event table of D5                                                                                                                                     | The topic `script-api`, its code examples, and the test that the event table names each event of `SCRIPT_EVENTS`                                                                                                                     |
+| The rules of the events (D7): one event at most for each component and input; a component that keeps its ID and gets a different type is a removal and an addition (the retype rule)                                                                                                                                             | The topic `script-api` gives the events that the change tools cause in a running product construct (D19 of this change)                                                                                                              |
+| A fault (D10): `attachScripts(hub, { onFault })` registers the listener before `update/start`; `ScriptsPort.onFault`; a refused `update/start` gives a `ScriptFault` with the script `update`; the line `the script <name> failed at the event <event>: <message>`                                                               | The topic `script-api` says what a fault does and which line it prints. No code of this change calls `attachScripts`                                                                                                                 |
+| `PropMap` of `@thrashplay/wishem-core` (D3)                                                                                                                                                                                                                                                                                      | The type of a prop map in the results                                                                                                                                                                                                |
+| `WorkbenchOptions.productScripts` and `--product-scripts <folder>` of `workbench-app/scripts/start.ts` (D12); the check of the product scripts in a child process before the construct starts                                                                                                                                    | The scripts folder of the target `product`. A start of a test with `--product-scripts` also runs the check process                                                                                                                   |
+| The scripts `Count` and `Color` of the sample product, in `sample-product/scripts/` (D14)                                                                                                                                                                                                                                        | The tests of `query` and `readScript`, and the test guide                                                                                                                                                                            |
+| The update subsystem declares each input type of the store that it wraps (D15; `store.inputs` in `update/src/update.ts`)                                                                                                                                                                                                         | The new store inputs reach the wrapped store of a product construct with no change in `update`                                                                                                                                       |
+| The reaper `startReaper` (`construct-manager/src/reaper.ts`, D18): a detached process for each product construct process and each check process                                                                                                                                                                                  | A test of this change that starts the workbench with a product kills its own process group. Each reaper then ends by itself when its child ends (Task 7)                                                                             |
+| The permission model and the empty environment of the product construct processes, of the check process, and of `construct.mjs` of a product build with `constructProcessOptions` (D18, D19); the read paths of D18, also the installed layout (the enclosing `node_modules` folder of a bundled package with no `dependencies`) | The token of a wish session stays in the memory of the workbench process. No variable and no file gives it to a script (D2). `agent` is not in the closure of the read paths of a checkout, and a product build holds no tool server |
+| The requirements of `wishem/architecture/diagrams` that #843 modified (the container diagram with the reapers, the check process, and the product scripts folder; the component diagram of the workbench process)                                                                                                                | This change adds a requirement and modifies none. Task 7 adds the relationship from the workbench process to the product scripts folder to the container diagram                                                                     |
 
-Tasks 1, 2, and 3 do not need #843. Tasks 4 to 7 need it. When #843 is not on the branch, the implementer of Task 4 stops and reports it, so that the lead agent merges `main` first.
+## What this change takes from #895
+
+#895 (the assets) is on `main` (archived in `openspec/changes/archive/2026-11-29-895-assets-collection/`). Its design gives the list "When this change merges first, #874 needs these edits" (section "What to reconcile"). This change does each item of it:
+
+- Each model literal of a test or a fixture of this change has `assets: []`.
+- The write job of D8 writes `state.json` with the entities and then the assets (D10 of #895), and compares the entities and the assets together. `sameDefinitions` compares only `definitions`, by ID with no order (D8).
+- The schema of a field of `addField` and of `addComponentType` has the seven field types, the key `accept` (a list of strings) for `bytes`, and the key `requires` (a component type ID) for `asset` (D11). The store checks the keys (D6 of #895).
+- The topic `model-contract` gives the seven field types, `accept`, `requires`, and the collection `assets`, and says that an asset is not live and gets no event of a script. Its code examples pass the check of D14.
+- The four inputs of #906 (`add-component`, `remove-component`, `remove-field`, and `remove-component-type`) do not handle an asset in this change (D6). #906 holds that work and turns each of the four requirements of `wishem/core/store` into a MODIFIED requirement. The requirement names and the payload keys of this change are the names that #906 uses: "An input adds a component to an entity", "An input removes a component", "An input removes a field from a component type", "An input removes a component type", and `AddComponentPayload` with `entity` (#906 adds `asset`).
+- `query` gives no asset, and `setEnabled` takes no asset ID. #901 adds the tools for the assets.
+
+## What this change shares with #896
+
+#896 (the byte storage) is fully planned on the branch `worktree-896-byte-storage` and is not on `main`. The change that merges second merges `main` first, and reconciles with this list and with "What to reconcile" of the design of #896.
+
+- Shared files: `host-nodejs/src/model-folder-storage.ts` (the write job: D8 of this change, and the steps of the asset files of D7 of #896), `host-nodejs/src/model-folder-storage.test.ts`, `host-nodejs/src/model-folder-storage.controlled.test.ts`, `host-nodejs/src/start-construct.test.ts`, `host-nodejs/README.md`; `core/src/store.ts`, `core/src/store.test.ts`, `core/src/store.hub.test.ts`, `core/src/index.ts`, `core/README.md`; `nodejs/wishem/docs/architecture/render.mjs` and `README.md` (the text of the storage subsystems in the container diagram and in the component diagram of the workbench process); `nodejs/wishem/CLAUDE.md`.
+- Shared requirements: `wishem/host-nodejs/model-folder` (this change modifies "A change of the entities is written to state.json", "A write of the model folder does not come back as a change", and the requirements of the hold, adds "A change of the definitions is written to the definitions folder" and "The storage subsystem writes in an order that keeps the model folder correct", and removes "The storage subsystem writes no definition file"; #896 modifies "The store follows the model files" and adds "The asset files and the hidden store are not model data"); `wishem/core/store` (this change adds six inputs; #896 checks each hash of an input against a byte index, so `add-component` with a `bytes` value needs an entry); `wishem/architecture/diagrams` (this change adds "The diagrams show the tool server"; #896 modifies the container diagram and the component diagram of the workbench process).
+- The write order: the steps of #896 go into the order of D8. The asset files are written before `state.json`, and the removal of an asset file comes after it, with the removals of D8. The write job knows the paths of the asset files of each step, so a read of an intermediate step sends no input.
 
 ## Approaches
 
@@ -90,7 +116,7 @@ The tool server applies these checks before the MCP handler, in this order:
 
 A token is 32 random bytes of `randomBytes`, as base64url text. The workbench gives it only to the caller of `openSession`, in the process. The tool server prints no token and writes it to no file. The token is valid while the session is open. A refused request reaches no tool, so it sends no input.
 
-These checks stop a web page of a different site (it cannot send the token, and its `Origin` is refused), a page that uses DNS rebinding (its `Host` is refused), a program on a different computer (the server listens only on `127.0.0.1`), and a local program that does not know the token. The token protects only the tool server. The link server of the workbench (`ws://127.0.0.1:4747/link` and `/link` of the page server) accepts each local client, with no `Origin` and no token, and a client of the link can send each store input. Thus the link stays the weaker way in, and a local program can change the model through the link with no token. The token also does not stop a program of the same user that can read the memory of the workbench process or the model folder. An issue for a token on the link is recorded in "Follow-up".
+These checks stop a web page of a different site (it cannot send the token, and its `Origin` is refused), a page that uses DNS rebinding (its `Host` is refused), a program on a different computer (the server listens only on `127.0.0.1`), and a local program that does not know the token. The token protects only the tool server. The link server of the workbench (`ws://127.0.0.1:4747/link` and `/link` of the page server) accepts each local client, with no `Origin` and no token, and a client of the link can send each store input. Thus the link stays the weaker way in, and a local program can change the model through the link with no token. The token also does not stop a program of the same user that can read the memory of the workbench process or the model folder. A script cannot get the token: each process that loads scripts has an empty environment and runs under the permission model (D18 of #843), and the token is in no variable and no file. An issue for a token on the link is recorded in "Follow-up".
 
 - Alternative: no token, because the server is local. Rejected: each local program and each web page with DNS rebinding could change the project. The specification says that a server SHOULD authenticate each connection.
 - Alternative: one token for the workbench. Rejected: the token then does not give the wish, and a token of an ended wish stays valid.
@@ -119,6 +145,7 @@ The store gets `add-component-type`, `remove-component-type`, `add-field`, `remo
 - `remove-field` removes the values of the field from each component of the type in the same input. A removal that leaves values is not a correct model, so the agent would need one `clearField` for each component first, and the undo would have many steps.
 - `remove-component-type` is refused while a component has the type, with one problem for each such component. A removal of the components with the type would hide a large change in one call. The agent removes the components first, and each removal is visible in its reply.
 - The definitions keep their order in the store: `add-component-type` and `add-field` add at the end, or at `index`.
+- The assets (#895, reconciled after the plan): `add-component` and `remove-component` act only on the components of the entities, `remove-field` removes the values only from the components of the entities, and `remove-component-type` gives its problems only for the components of the entities. An asset component ID gives the refusal of a component that does not exist: `No entity has a component with the ID "<ID>"`. When the model after one of the four inputs is not correct because of an asset (an asset component holds a value of the removed field, or has the removed type), the store refuses the input with the problems of `validateModel`, which name the asset. A removal of a component type that a field `requires` is refused in the same way. Thus no input of this change makes a model with an asset incorrect, and #906 adds the asset support with the same names. Each entity and each asset that the input does not change stays the same object, and so does the list of the assets. Reason: #895 moved this work to #906, which is blocked by this change, and a refusal is easy to change into an action in #906.
 - Alternative: the tools send `replace-model` with a changed model. Rejected: the record then holds a full model for each change, and a change of a different source between the read and the write is lost.
 
 ### D7. The tool server makes each new ID
@@ -132,12 +159,13 @@ The add tools make each ID with `randomUUID()` and the prefix of its kind (`ct_`
 When the definitions of the store differ from the definitions that were last read from or written to the folder, the write job of the storage subsystem writes the files in an order that keeps the model folder correct after each write. A model folder is correct when `validateModel` accepts the model that it holds. The order is:
 
 1. Write each added definition, and each changed definition that removes no field.
-2. Write `state.json`, when the entities differ.
+2. Write `state.json`, when the entities or the assets differ. The file holds the entities, and then the assets when the store has one (D10 of #895).
 3. Write each changed definition that removes a field, and remove the file of each removed definition.
 
 Thus an addition (a new component type, a new field, a new component) writes the definition files first, and then `state.json`. A removal (a removed field with its values, a removed component type with its components) writes `state.json` first, and then the definition files. A change that adds and removes uses the order of the removal for the removed parts and the order of the addition for the added parts. After step 1 the folder holds the old entities and definitions that are a superset of the old definitions. After step 2 the folder holds the new entities and definitions that are a superset of the new definitions. Each folder is correct, so a stop or a crash between two writes leaves a folder that starts, and a read of the watch between two writes gives no problem line.
 
 - The write job knows the folders of its own steps. A read that equals the old folder, a folder of an intermediate step, or the new folder of the job in progress sends no input. The file watch is not held.
+- The byte storage of #896 adds the steps of the asset files to this order. See "What this change shares with #896".
 - A `replace-model` that changes the type of a field has no order that keeps each folder correct (see Open Questions). No tool of this change sends it.
 
 - A definition that has a file keeps its file name (the storage subsystem keeps the map from ID to file name of its last read, from `definitionFiles` of `readModelFolder`). A new definition gets `definitions/<ID>.json`. A removed definition loses its file. Each write uses a temporary file and a rename, as the write of `state.json` does. The storage subsystem makes the `definitions` folder when it does not exist.
@@ -152,6 +180,8 @@ Thus an addition (a new component type, a new field, a new component) writes the
 ### D9. The read tools read the joined state and the files of the folders
 
 `query` reads the part of the target through the port of the session. The scripts and the views of a component type come from the sidecars of the folders of the target: the product views folder (`--product-views`) and the product scripts folder (`--product-scripts`, #843) for `product`, and the views folder of the workbench (`src/views` of `workbench-app`) for `workbench`. The target `workbench` has no scripts folder until #845, so its scripts list is empty and `readScript` gives `The workbench has no scripts folder.` A sidecar that does not parse is not in the list, and the result holds a warning that names its file.
+
+The result gives each field with its ID, its label, and its type, and with `accept` or `requires` when the field has the key (#895). Reason: the agent reads the definitions that `addField` writes, and a `bytes` field has no meaning with no `accept`. The result gives the entities and no asset, and the number of components of a component type counts the components of the entities. #901 adds the assets to `query`.
 
 `readScript` and `readView` read `<name>.ts` with `<name>.script.json`, and `<name>.tsx` with `<name>.view.json`, at each call. A name must match `^[A-Za-z][A-Za-z0-9]*$`, and the real path of each file must be in the real path of the folder, so a symbolic link out of the folder gives an error result. #875 moves the source of the code into the state of the workbench construct; then these two tools read the state.
 
@@ -219,6 +249,13 @@ A string in the `arguments` of a call can refer to the result of an earlier call
 
 After an accepted `removeComponentType` or `removeField`, the tool reads the sidecars of the folders of the target, and gives one warning for each sidecar that names the removed component type, or that maps a prop to the removed field: `The script Color names the removed component type.`, `The view Count maps the prop count to the removed field.` The removal does not change a sidecar. #875 adds the tools that write code.
 
+In a running product construct, a change of the part `product` gives the events of D7 of #843. The topic `script-api` gives these effects from the code of `update` and the spec `wishem/update/update-subsystem`, so that the agent can say them in its reply:
+
+- `addEntity` and `addComponent`: `start` for each new live component. `addComponentType`, `addField`, and `addComponent` give a `replace-model` in the product construct (`productChanges`); a kept component gets `changed` only for a mapped prop whose value changed.
+- `removeEntity` and `removeComponent`: no event for a removed component. `removeField`: the prop that a sidecar maps to the removed field has no value after it (D17 of #843).
+- `setField` and `clearField`: `changed` for a mapped prop. `setEnabled`: `enable` or `disable`, or `start` for a component that is live the first time.
+- A component of an asset gets no event.
+
 ## Interfaces
 
 `@thrashplay/wishem-core` (`src/store.ts`):
@@ -255,7 +292,7 @@ export interface RemoveComponentPayload {
 }
 
 export interface StoreInputs {
-  // … the nine functions of `main`
+  // … the twelve functions of `main`
   addComponentType(payload: AddComponentTypePayload): Input
   removeComponentType(payload: RemoveComponentTypePayload): Input
   addField(payload: AddFieldPayload): Input
@@ -265,7 +302,7 @@ export interface StoreInputs {
 }
 ```
 
-`NewEntity.components` uses `NewComponent`, with no change of its form.
+`NewComponentOwner.components` (the form of `NewEntity` and `NewAsset`) uses `NewComponent`, with no change of its form. `AddComponentPayload` has the key `entity`; #906 adds the key `asset`.
 
 `@thrashplay/wishem-host-nodejs`: no change of the API. `attachModelFolderStorage` writes the definition files (D8).
 
@@ -361,16 +398,18 @@ export type Tool<A> = (context: ToolContext, args: A) => Promise<ToolResult>
 The arguments of the tools (Zod schemas in `src/tools/schemas.ts`):
 
 ```ts
-type FieldType = 'string' | 'number' | 'boolean' | 'reference' | 'reference-list'
+type FieldType = 'string' | 'number' | 'boolean' | 'reference' | 'reference-list' | 'bytes' | 'asset' // FIELD_TYPES of core
+/** `accept` only with `bytes`, `requires` only with `asset`. The store checks the keys (D6 of #895). */
+type NewField = { label: string; type: FieldType; accept?: string[]; requires?: Id }
 type Value = string | number | boolean | string[]
 
 guide: { topic?: string }
 query: { target: Target; componentType?: Id }
 readScript: { target: Target; name: string }
 readView: { target: Target; name: string }
-addComponentType: { target: Target; label: string; fields?: { label: string; type: FieldType }[]; index?: number }
+addComponentType: { target: Target; label: string; fields?: NewField[]; index?: number }
 removeComponentType: { target: Target; componentType: Id }
-addField: { target: Target; componentType: Id; label: string; type: FieldType; index?: number }
+addField: { target: Target; componentType: Id; index?: number } & NewField
 removeField: { target: Target; componentType: Id; field: Id }
 addEntity: {
   target: Target
@@ -503,7 +542,7 @@ sequenceDiagram
 
 ## The C4 container level after the change
 
-This change adds no container. The workbench process gets the tool server, a new part with its own port. The client of the tool server in this change is `call-tools.ts`, which runs in a workbench process. The agent of #876 is a later container. The text and the table of the workbench process change; no other element and no other relationship change.
+This change adds no container. The workbench process gets the tool server, a new part with its own port. The client of the tool server in this change is `call-tools.ts`, which runs in a workbench process. The agent of #876 is a later container. The text and the table row of the workbench process change, and the workbench process gets one new relationship: it reads the product scripts folder, because `query` and `readScript` read the script files and their sidecars. The relationships from the workbench process to the two model folders keep their labels ("Reads, watches, and writes"), which now also cover the definition files (D8). The elements of #843 (the reapers, the check process, the product scripts folder, and the construct process of a product build) do not change. The diagram below shows the elements of `render.mjs` on `main` (commit `95ac7504`) and the changes of this change. It leaves out the Godot export, the Godot runner, and the PixiJS and React sample containers, which do not change.
 
 ```mermaid
 flowchart TB
@@ -511,51 +550,50 @@ flowchart TB
   enduser([End user])
   subgraph wishem [Wishem]
     page[Page: React, web browser]
-    wbp[Workbench process: Node.js. Holds the construct, the Vite server, and the tool server on 127.0.0.1]
+    wbp[Workbench process: Node.js. Runs the constructs, serves the page, and serves the tool server of the agent on 127.0.0.1]
     pcp[Product construct process: Node.js]
+    reaper[Reaper: Node.js]
+    check[Check process: Node.js]
     cmd[Wishem command process: Node.js]
     model[(Model folder)]
     pmodel[(Product model folder)]
-    rserver[React page server: Node.js]
-    rpage[React page: React, web browser]
-    sample[Sample construct process: Node.js]
-    pixiproc[PixiJS process: Node.js]
-    pixipage[PixiJS page: PixiJS, web browser]
-    runner[Godot runner: Node.js]
-    godot[Godot application: GDScript, Docker]
-    export[Godot export: Godot, Docker]
+    pscripts[(Product scripts folder)]
     build[(Product build)]
-    pproc[Product process: Node.js]
     ppage[Product page: React, web browser]
-    gbuild[Godot app of a build: GDScript, Godot]
+    cproc[Construct process: Node.js]
+    breaper[Reaper of a build: Node.js]
+    pproc[Product process: Node.js]
     writer[Archive writer: Node.js]
     archive[(Workbench archive)]
   end
-  designer -->|Starts, edits, looks at| wbp
-  designer -->|Edits| model
-  designer -->|Edits| pmodel
+  designer -->|Starts and stops| wbp
+  designer -->|Edits files| model
+  designer -->|Edits files| pmodel
   designer -->|Looks at| page
-  page -->|Gets page code, links to the hub and to each product construct| wbp
-  wbp -->|Reads, watches, writes the definition files and state.json| model
-  wbp -->|Reads, watches, writes the definition files and state.json| pmodel
-  wbp -->|Starts, stops, reaches the hub: child process, link over IPC| pcp
+  page -->|Gets page code, connects to the hub and to each product construct| wbp
+  wbp -->|Reads, watches, and writes| model
+  wbp -->|Reads, watches, and writes| pmodel
+  wbp -->|Reads: new, the tool server| pscripts
+  wbp -->|Starts, stops, and reaches the hub: child process, link over IPC| pcp
+  wbp -->|Starts: child process, detached| reaper
+  wbp -->|Starts: child process| check
+  reaper -->|Kills| pcp
+  reaper -->|Kills| check
+  pcp -->|Reads| pscripts
+  check -->|Reads| pscripts
   cmd -->|Starts| pcp
-  cmd -->|Writes| build
-  cmd -->|Starts| export
-  rpage -->|Gets page code, link| rserver
-  rserver -->|Passes the link| sample
-  pixipage -->|Gets page code, link| pixiproc
-  pixiproc -->|Passes the link| sample
-  runner -->|Starts, carries the link| godot
-  runner -->|Connects over TCP| sample
+  cmd -->|Starts| check
+  cmd -->|Reads| pscripts
   enduser -->|Runs| pproc
-  pproc -->|Reads| build
-  ppage -->|Page code, link| pproc
-  pproc -->|Starts| gbuild
+  pproc -->|Starts| cproc
+  pproc -->|Starts| breaper
+  breaper -->|Kills| cproc
+  cproc -->|Reads| build
+  ppage -->|Page code, link| cproc
   writer -->|Writes| archive
 ```
 
-The relationships from the workbench process to the two model folders now also write the definition files (D8). #843 adds the construct process of a product build; whichever change archives second adds the elements of the other change to this view.
+The relationship from the workbench process to the product scripts folder is the only new relationship. Task 7 adds it to `render.mjs` with the label "Reads [file system]", and checks that no relationship line crosses a label that the base (`origin/main`) does not cross.
 
 ## Examples
 
@@ -636,6 +674,8 @@ A session of `call-tools.ts` (after the change):
 $ pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts --product /tmp/try/model --product-views /tmp/try/views/react --product-scripts /tmp/try/scripts --calls tests/fixtures/guide-calls.json
 wishem: model /…/workbench/model
 wishem: product /tmp/try/model
+wishem: product scripts /tmp/try/scripts
+wishem: product views /tmp/try/views/react
 wishem: product: 2 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link
 wishem: tool server at http://127.0.0.1:40123/mcp
@@ -647,7 +687,7 @@ wishem: call 3 setField: error: The store refused the change.
 wishem: the calls are done
 ```
 
-The exact counts line comes from `describeCounts` of `main`. Task 7 copies the real lines into the README of `workbench-app`.
+The exact counts line comes from `describeCounts` of `main`. The lines of the product scripts and the product views come from `startWorkbench` of `main`; the check process of the product scripts prints a line `wishem: check: …` only for an output line of the check. Task 7 copies the real lines into the README of `workbench-app`.
 
 ## UI
 
@@ -691,7 +731,7 @@ The changesets (one for each distinct change, `~/.claude/rules/changesets.md`):
 - The plan: an empty changeset (this commit).
 - `core`: the inputs that add and remove a component type; the inputs that add and remove a field; the inputs that add and remove a component (three changesets).
 - `host-nodejs`: the storage subsystem writes the definition files (one changeset).
-- `agent`: the new package with the tool server and its access rules; the read tools; the change tools; the guide and its first topics; the system prompt (five changesets).
+- `agent`: the new package with the tool server and its access rules; the read tools; the change tools; the field types `bytes` and `asset` with `accept` and `requires` in `addField` and `addComponentType` (#895); the guide and its first topics; the system prompt (six changesets).
 - `workbench-app`: the `start` script serves the tool server; the dev script `call-tools.ts` (two changesets).
 - `workbench-archive`: the archive holds the guide and the system prompt (one changeset).
 - `docs-check`: the check covers the package `agent` (one changeset).
@@ -699,7 +739,12 @@ The changesets (one for each distinct change, `~/.claude/rules/changesets.md`):
 
 ## Issues of the same files
 
-No open issue of the type `Bug` with the label `app:wishem` exists (checked on 2026-11-28 with `gh api repos/twin-digital/opus/issues?labels=app:wishem`). These open issues touch the same files or behavior:
+No open issue of the type `Bug` with the label `app:wishem` exists (checked again on 2026-11-29 with `gh api repos/twin-digital/opus/issues?labels=app:wishem`). These open issues touch the same files or behavior:
+
+- #896 (the byte storage): see "What this change shares with #896".
+- #906 (the asset support of four inputs of this change): blocked by this change. See "What this change takes from #895".
+- #901 (the tools of the agent for assets): it adds the assets to `query` and the tools for the assets, and a guide topic `assets`.
+- #886 (the Minor findings of the review of #841): its items are in `core/src/validate-model.ts` and `core/src/store.ts`. An implementer of this change does not fix them.
 
 - #577 (the model folder writes the definition files): this change does it (D8). The pull request closes #577.
 - #713 (add and remove an entity or a component in the product panel): this change adds the inputs `add-component` and `remove-component`. #713 keeps the controls of the panel. The finisher writes a comment on #713.
@@ -722,7 +767,7 @@ Prepare: copy `nodejs/wishem/sample-product/model`, `views/react`, and `scripts`
 7. Stop with Ctrl+C. Expected: exit code 0, and `curl` to the address of the tool server gives a refused connection. Start the `start` script with `--product /tmp/try/model`. Expected: the model holds `Flicker` and `alpha`, and the start has no problem.
 8. Make `/tmp/try/model/definitions` read-only (`chmod a-w`), run `call-tools.ts` with a calls file that holds one `addField`. Expected: a line that names the definition file and the reason, and the line `wishem: product: the definitions of the store differ from the files in definitions, so state.json is not written`. Make the folder writable again.
 
-The automated test of the guide is `workbench-app/src/call-tools.guide.test.ts` (Task 7). It runs steps 1, 2, 4, 5, and 7 with a real child process of `call-tools.ts`, ports 0 for the page, the hub, and the tool server, and a folder of `mkdtemp`. Its margins: the test timeout is 90 seconds; the wait for `wishem: the calls are done` has a limit of 45 seconds (a start and eleven calls take an estimated 6 seconds on the development computer; the start also runs the check of the product scripts of #843 and the Vite server; Task 7.3 measures the time of the run and sets each limit to at least 3 times the measured time); the wait for the exit after `SIGTERM` has a limit of 15 seconds (about 1 second expected); each wait is below the test timeout. The test starts the child in its own process group, and `afterEach` kills the group with `SIGKILL` when it still runs, and removes the folder, on a pass and on a failure. The test waits for printed lines, not for a delay or a poll. The test sends no signal during the start, so it needs no hold point; the existing `WISHEM_TEST_HOLD_START=1` stays the hold point of each test of a signal during the start. The rewind tests of Task 1 and Task 2 use restored values that differ from the current values (a field `color` with `#1d4ed8` before and no value after, a label `Color` before and `Tint` after).
+The automated test of the guide is `workbench-app/src/call-tools.guide.test.ts` (Task 7). It runs steps 1, 2, 4, 5, and 7 with a real child process of `call-tools.ts`, ports 0 for the page, the hub, and the tool server, and a folder of `mkdtemp`. Its margins: the test timeout is 90 seconds; the wait for `wishem: the calls are done` has a limit of 45 seconds (a start and eleven calls take an estimated 6 seconds on the development computer; the start also runs the check of the product scripts of #843 and the Vite server; Task 7.3 measures the time of the run and sets each limit to at least 3 times the measured time); the wait for the `401` of the test process has a limit of 5 seconds; the wait for the exit after `SIGTERM` has a limit of 15 seconds (about 1 second expected); the sum of the waits (65 seconds) is below the test timeout. The file has only this test, so the file ends in less than 150 seconds. The test starts the child in its own process group, and `afterEach` kills the group with `SIGKILL` when it still runs, and removes the folder, on a pass and on a failure. The reaper of the check process of #843 is a detached process in its own group: it checks its child about each 500 ms and ends by itself when its child ends (D18 of #843), so the kill of the group leaves no process. The test waits for printed lines, not for a delay or a poll. The test sends no signal during the start, so it needs no hold point; the existing `WISHEM_TEST_HOLD_START=1` stays the hold point of each test of a signal during the start. The rewind tests of Task 1 and Task 2 use restored values that differ from the current values (a field `color` with `#1d4ed8` before and no value after, a label `Color` before and `Tint` after).
 
 ## Risks / Trade-offs
 
@@ -733,7 +778,8 @@ The automated test of the guide is `workbench-app/src/call-tools.guide.test.ts` 
 - [The token is in the memory of the workbench process and of the agent process] → A program of the same user can read it. That program can also edit the model folder (D2).
 - [The link server accepts each local client with no token] → The token protects only the tool server (D2). The follow-up issue adds a token to the link.
 - [The revision of the MCP client of the Claude command is not known] → The handler serves both eras (D16). #876 verifies the command.
-- [#843 changes before it merges] → "What this change takes from #843" lists each interface. Task 4 stops when #843 is not on the branch.
+- [#896 or #906 merges first and changes the same files] → "What this change shares with #896" and "What this change takes from #895" name each shared file and requirement. The change that merges second reconciles.
+- [An input of this change meets an asset] → The store refuses the input with the problems of `validateModel` (D6), so no model with an asset becomes incorrect. #906 adds the asset support.
 
 ## Migration Plan
 
