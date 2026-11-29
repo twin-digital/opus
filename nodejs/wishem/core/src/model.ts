@@ -1,18 +1,33 @@
-/** An ID has a prefix for its kind (`ct_`, `fld_`, `e_`, or `c_`) and a UUID in lowercase. */
+/** An ID has a prefix for its kind (`ct_`, `fld_`, `e_`, `a_`, or `c_`) and a UUID in lowercase. */
 export type Id = string
 
-export type FieldType = 'string' | 'number' | 'boolean' | 'reference' | 'reference-list'
+export type FieldType = 'string' | 'number' | 'boolean' | 'reference' | 'reference-list' | 'bytes' | 'asset'
 
 /** The field types, in the order of the specification. */
-export const FIELD_TYPES: readonly FieldType[] = ['string', 'number', 'boolean', 'reference', 'reference-list']
+export const FIELD_TYPES: readonly FieldType[] = [
+  'string',
+  'number',
+  'boolean',
+  'reference',
+  'reference-list',
+  'bytes',
+  'asset',
+]
 
-/** A reference is the ID of an entity. A reference list is a list of distinct entity IDs. */
+/**
+ * A reference is the ID of an entity. A reference list is a list of distinct entity IDs.
+ * A `bytes` value is a content hash. An `asset` value is the ID of an asset.
+ */
 export type FieldValue = string | number | boolean | readonly Id[]
 
 export interface FieldDefinition {
   id: Id
   label: string
   type: FieldType
+  /** Only on a `bytes` field: one media type or more, such as `image/*`. */
+  accept?: string[]
+  /** Only on an `asset` field: the ID of a component type that the asset must have. */
+  requires?: Id
 }
 
 export interface ComponentTypeDefinition {
@@ -30,16 +45,24 @@ export interface Component {
   fields: Record<Id, FieldValue>
 }
 
-export interface Entity {
+/** The form of an entity and of an asset. */
+export interface ComponentOwner {
   id: Id
   enabled: boolean
   /** In their order. */
   components: Component[]
 }
 
+/** A live thing. */
+export type Entity = ComponentOwner
+
+/** A thing that is not live. */
+export type Asset = ComponentOwner
+
 export interface Model {
   definitions: ComponentTypeDefinition[]
   entities: Entity[]
+  assets: Asset[]
 }
 
 /** A snapshot has the same shape as a model. */

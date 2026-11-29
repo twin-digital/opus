@@ -11,6 +11,7 @@ const TARGET_FIELD = 'fld_target'
 const SWITCH_ENTITY = 'e_5f0c1d2e-bbbb-cccc'
 
 const model: Model = {
+  assets: [],
   definitions: [
     { id: COLOR_TYPE, label: 'Color', fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }] },
     { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
@@ -202,6 +203,7 @@ describe('ProductPanel', () => {
     const DECK = 'e_deck'
     const CARD = 'e_card'
     const deckModel: Model = {
+      assets: [],
       definitions: [
         { id: LIST_TYPE, label: 'Deck', fields: [{ id: CARDS_FIELD, label: 'Cards', type: 'reference-list' }] },
         { id: COLOR_TYPE, label: 'Color', fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }] },

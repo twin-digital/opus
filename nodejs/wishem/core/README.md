@@ -6,18 +6,24 @@ The package uses no Node.js API. It runs in a web browser and in Node.js.
 
 ## The model
 
-A model is data with two parts.
+A model is data with three parts.
 
-- `definitions`: a list of component types. Each component type has an `id`, a `label`, and a list of `fields`. Each field has an `id`, a `label`, and a `type`. The types are `string`, `number`, `boolean`, `reference`, and `reference-list`. A value of a `reference` field is the ID of an entity of the model. A value of a `reference-list` field is a list of entity IDs of the model. The list holds no ID two times, and its order is part of the value. `[]` is a correct value and is different from an omitted field.
-- `entities`: a list of entities. Each entity has an `id`, the flag `enabled`, and a `components` list.
+- `definitions`: a list of component types. Each component type has an `id`, a `label`, and a list of `fields`. Each field has an `id`, a `label`, and a `type`. The types are `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, and `asset`. A value of a `reference` field is the ID of an entity of the model. A value of a `reference-list` field is a list of entity IDs of the model. The list holds no ID two times, and its order is part of the value. `[]` is a correct value and is different from an omitted field.
+
+A value of a `bytes` field is a content hash: `sha256-` and 64 hexadecimal digits in lowercase. The model never holds the bytes. A `bytes` field must have `accept`, a list of one media type or more. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. A value of an `asset` field is the ID of an asset of the model. An `asset` field can have `requires`, the ID of a component type: the asset must then have a component of that type. Only a `bytes` field has `accept`, and only an `asset` field has `requires`. The validation does not check that bytes with a hash exist. It does not read the flag `enabled` for `requires`.
+
+A use is a component with an `asset` field that names an asset. A use reads only the enabled components of an enabled asset: `assetComponent(model, asset, componentType)` gives the first enabled component of that type, or `undefined`.
+
+- `entities`: a list of entities. Each entity has an `id`, the flag `enabled`, and a `components` list. An entity is live.
+- `assets`: a list of assets. An asset has the form of an entity: an `id`, the flag `enabled`, and a `components` list. An asset is not live: it gets no event, it has no place in the model order, and no renderer draws it. Model data can omit `assets`. The file `state.json` of a model folder holds `assets` (see [`host-nodejs`](../host-nodejs/README.md)). The model that `validateModel` gives always holds `assets`, as `[]` when the data has none.
 
 Each component in the `components` list has an `id`, a `type`, the flag `enabled`, and a `fields` record. The `type` is the ID of a component type. The `fields` record maps the ID of a field to a value. A component can omit a field.
 
-The order of the entities and the order of the components of an entity are part of the model. An entity can have more than one component of one component type. Each such component has its own ID and its own fields.
+The order of the entities, the order of the assets, and the order of the components of an entity or of an asset are part of the model. An entity can have more than one component of one component type. Each such component has its own ID and its own fields.
 
-The flag `enabled` is `true` or `false`. A file or an input can omit it. The default is `true`. The model that `validateModel` gives always holds `enabled` for each entity and for each component. A component takes part in the construct only when the component and its entity both have `enabled: true`. `enabledComponents(entity)` gives the components that take part, in their order. It gives no component for a disabled entity.
+The flag `enabled` is `true` or `false`. A file or an input can omit it. The default is `true`. The model that `validateModel` gives always holds `enabled` for each entity, for each asset, and for each component. A component takes part in the construct only when the component and its entity both have `enabled: true`. `enabledComponents(owner)` gives the components that take part, in their order. It gives no component for a disabled entity or a disabled asset. The type `ComponentOwner` is the form of an entity and of an asset. The types `Entity` and `Asset` name it.
 
-Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The prefix is `ct` for a component type, `fld` for a field, `e` for an entity, and `c` for a component. The ID of a component is unique in the model, not only in its entity.
+Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The prefix is `ct` for a component type, `fld` for a field, `e` for an entity, `a` for an asset, and `c` for a component. The ID of a component is unique in the model, not only in its entity or its asset. An asset can hold a `reference` or a `reference-list` field. The value names an entity of the model.
 
 ```json
 {
@@ -41,6 +47,20 @@ Each ID has a prefix for its kind, an underscore, and a UUID in lowercase. The p
         }
       ]
     }
+  ],
+  "assets": [
+    {
+      "id": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "type": "ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34",
+          "enabled": true,
+          "fields": { "fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62": "ring" }
+        }
+      ]
+    }
   ]
 }
 ```
@@ -49,7 +69,7 @@ Two component types with the same label cause a warning. The model stays correct
 
 ## Validation
 
-`validateModel(data)` checks data against the rules of the model. It returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`. Each problem has a `severity`, a `message`, and a `path`. The path of a problem in a component starts with `entities`, the index of the entity, `components`, and the index of the component. For example: `['entities', 0, 'components', 1, 'fields', 'fld_…']` or `['entities', 0, 'components', 1, 'type']`.
+`validateModel(data)` checks data against the rules of the model. It returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`. Each problem has a `severity`, a `message`, and a `path`. The path of a problem in a component starts with `entities` (or `assets`), the index of the entity (or of the asset), `components`, and the index of the component. For example: `['entities', 0, 'components', 1, 'fields', 'fld_…']` or `['entities', 0, 'components', 1, 'type']`.
 
 `ModelError` is the error that `createStore` throws when the first model is not correct. The error has the list `problems`.
 
@@ -60,9 +80,9 @@ The store is a model subsystem of a hub (`@thrashplay/wishem-hub`). Its part of 
 Options:
 
 - `id`: the ID of the store. The default is `store`. Each input type starts with the ID and a slash.
-- `model`: the first model. The default is a model with no definitions and no entities.
+- `model`: the first model. The default is a model with no definitions, no entities, and no assets.
 
-The store applies nine inputs.
+The store applies twelve inputs.
 
 | Input type                    | Payload                            | Effect                                                                                                                 |
 | ----------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -75,14 +95,17 @@ The store applies nine inputs.
 | `store/remove-reference`      | `{ component, field, reference }`  | Removes the ID `reference` from the list. Keeps the order of the other items. Leaves `[]` after the last item.         |
 | `store/set-entity-enabled`    | `{ entity, enabled }`              | Sets the flag `enabled` of the entity. The flags of its components do not change.                                      |
 | `store/set-component-enabled` | `{ component, enabled }`           | Sets the flag `enabled` of the component. Each other component is the same object as before.                           |
+| `store/add-asset`             | `{ asset, index? }`                | Adds the asset at `index`, or at the end with no `index`. The IDs of the asset and its components must be new.         |
+| `store/remove-asset`          | `{ asset }`                        | Removes the asset. The input is refused when an `asset` field of an entity or of a different asset names the asset.    |
+| `store/set-asset-enabled`     | `{ asset, enabled }`               | Sets the flag `enabled` of the asset. The flags of its components do not change.                                       |
 
-A field input addresses a component by its ID. A payload with the keys `entity` and `componentType` and no key `component` is refused with a problem at `payload`, `component`. In `add-entity`, an entity or a component with no `enabled` is added with `enabled: true`.
+A field input and `set-component-enabled` address a component by its ID. The store finds the component in the entities, and then in the assets. A payload with the keys `entity` and `componentType` and no key `component` is refused with a problem at `payload`, `component`. In `add-entity`, an entity or a component with no `enabled` is added with `enabled: true`.
 
 The key `reference` is the ID of an entity. `add-reference` refuses an ID that no entity has. An input that changes nothing keeps the same part object. This applies to an `add-reference` of an ID that the list holds, to a `remove-reference` of an ID that the list does not hold, and to a flag input with the value that the flag has. Both inputs refuse a field that does not have the type `reference-list`.
 
-`storeInputs(id)` gives the functions that make these inputs: `replaceModel`, `addEntity(entity, index?)`, `removeEntity`, `setField`, `clearField`, `addReference`, `removeReference`, `setEntityEnabled`, and `setComponentEnabled`.
+`storeInputs(id)` gives the functions that make these inputs: `replaceModel`, `addEntity(entity, index?)`, `removeEntity`, `setField`, `clearField`, `addReference`, `removeReference`, `setEntityEnabled`, `setComponentEnabled`, `addAsset(asset, index?)`, `removeAsset`, and `setAssetEnabled`.
 
-The store applies an input only when the model after the input is correct. Otherwise, the store refuses the input with problems. Each problem has a `message` and a `path`. The part and the record of the hub do not change. An input that changes nothing keeps the same part object. Each part is frozen. An entity that an input does not change is the same object in the new part.
+The store applies an input only when the model after the input is correct. Otherwise, the store refuses the input with problems. Each problem has a `message` and a `path`. The part and the record of the hub do not change. An input that changes nothing keeps the same part object. Each part is frozen. An entity or an asset that an input does not change is the same object in the new part. In `add-asset`, an asset or a component with no `enabled` is added with `enabled: true`.
 
 ```ts
 const hub = createHub({ subsystems: [createStore({ model })] })
@@ -108,7 +131,11 @@ const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-40
 - `ModelError`: the error with the list `problems`. `createStore` throws it for a first model that is not correct.
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
-- `enabledComponents(entity)`: gives the enabled components of an enabled entity, in their order.
+- `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
+- `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
+- `isBytesHash(value)`: tells whether a value is a content hash.
+- `isMediaTypePattern(value)`: tells whether a value is `<type>/<subtype>`, `<type>/*`, or `*/*` in lowercase.
+- `acceptsMediaType(accept, mediaType)`: tells whether one item of the list `accept` matches a media type.
 - `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
 
 ## Migration of a model folder of the earlier form

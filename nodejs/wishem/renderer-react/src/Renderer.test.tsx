@@ -51,6 +51,7 @@ const comp = (entity: string, type: string, fields: Component['fields'] = {}): C
 })
 
 const baseModel = (titleOne: string | null = 'One'): Model => ({
+  assets: [],
   definitions: [
     { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: 'title', type: 'string' }] },
     { id: CT_B, label: 'B', fields: [{ id: FLD_OTHER, label: 'other', type: 'string' }] },
@@ -495,6 +496,7 @@ describe('Renderer', () => {
     it('gives a view one prop for each name of the map, in the order of the map, and no prop for a field that the map does not name', () => {
       const received: ViewProps[] = []
       const model: Model = {
+        assets: [],
         definitions: [
           {
             id: CT_A,
@@ -637,6 +639,7 @@ describe('Renderer', () => {
     it('writes no warning for two labels that give the same name, and gives the prop of the map', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
       const model: Model = {
+        assets: [],
         definitions: [
           {
             id: CT_A,
@@ -1031,6 +1034,7 @@ describe('Renderer', () => {
       { id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'reference' as const }] },
     ]
     const twoColors = (enabled = true): Model => ({
+      assets: [],
       definitions,
       entities: [
         {
@@ -1052,6 +1056,7 @@ describe('Renderer', () => {
 
     it('draws the components of an entity in their order, not in the order of the definitions', () => {
       const model: Model = {
+        assets: [],
         definitions,
         entities: [
           {
@@ -1133,20 +1138,20 @@ describe('Renderer', () => {
       const views = () => tableOf(sourceA, listSource)
 
       it('draws a disabled held entity nowhere', () => {
-        draw(startWorld({ definitions, entities: [task(false), holder(true)] }).output, views())
+        draw(startWorld({ assets: [], definitions, entities: [task(false), holder(true)] }).output, views())
         expect(topLevel()).toEqual([E2])
         expect(container.querySelector('.list')?.innerHTML).toBe('')
       })
 
       it('draws a held entity of a disabled holder nowhere', () => {
-        draw(startWorld({ definitions, entities: [task(true), holder(false)] }).output, views())
+        draw(startWorld({ assets: [], definitions, entities: [task(true), holder(false)] }).output, views())
         expect(wrappers()).toEqual([])
       })
 
       it('draws the pictures of a held entity in the order of its components', () => {
         const components = [part(C1, CT_B, { [FLD_OTHER]: 'b' }), part(C2, CT_A, { [FLD_TITLE]: 'a' })]
         draw(
-          startWorld({ definitions, entities: [task(true, components), holder(true)] }).output,
+          startWorld({ assets: [], definitions, entities: [task(true, components), holder(true)] }).output,
           tableOf(sourceA, sourceB, listSource),
         )
         const inner = Array.from(container.querySelectorAll('.list [data-wishem-component]'))
@@ -1154,7 +1159,7 @@ describe('Renderer', () => {
       })
 
       it('holds the entity of a disabled holder, so that it does not move to the top level', async () => {
-        const { input, output } = startWorld({ definitions, entities: [task(true), holder(true)] })
+        const { input, output } = startWorld({ assets: [], definitions, entities: [task(true), holder(true)] })
         draw(output, views())
         await act(async () => {
           await input.submit(inputs.setEntityEnabled({ entity: E2, enabled: false }))
@@ -1231,6 +1236,7 @@ describe('Renderer', () => {
     const listSource: ViewSource = { name: 'List', componentType: CT_LIST, view: listView }
 
     const nested = (entities: Model['entities']): Model => ({
+      assets: [],
       definitions: [
         { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: 'title', type: 'string' }] },
         { id: CT_LIST, label: 'List', fields: [{ id: FLD_FIRST, label: 'first', type: 'reference' }] },
@@ -1291,6 +1297,7 @@ describe('Renderer', () => {
 
     it('draws one picture for each component of the held entity that has a view, in the order of its components', () => {
       const model: Model = {
+        assets: [],
         definitions: [
           { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: 'title', type: 'string' }] },
           { id: CT_B, label: 'B', fields: [{ id: FLD_OTHER, label: 'other', type: 'string' }] },
@@ -1424,6 +1431,7 @@ describe('Renderer', () => {
         cards: string[] | undefined,
         others: Entity[] = [task(E1, 'goat'), task(E3, 'owl')],
       ): Model => ({
+        assets: [],
         definitions: [
           { id: CT_A, label: 'A', fields: [{ id: FLD_TITLE, label: 'title', type: 'string' }] },
           { id: CT_DECK, label: 'Deck', fields: [{ id: FLD_CARDS, label: 'cards', type: 'reference-list' }] },
@@ -1594,6 +1602,89 @@ describe('Renderer', () => {
         expect(warn).toHaveBeenCalledTimes(1)
         expect(entityTexts(container)).toContain(`${E4}:title:y`)
       })
+    })
+  })
+
+  describe('an asset', () => {
+    const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+    const FLD_IMAGE = 'fld_ffffffff-0000-4000-8000-000000000041'
+    const FLD_BYTES = 'fld_ffffffff-0000-4000-8000-000000000042'
+    const CT_MEDIA = 'ct_ffffffff-0000-4000-8000-000000000043'
+    const assetComponent = comp(ASSET, CT_A, { [FLD_TITLE]: 'Asset' })
+    const withAsset = (): Model => ({
+      ...baseModel(),
+      assets: [{ id: ASSET, enabled: true, components: [assetComponent] }],
+    })
+
+    it('draws one picture of the view for the entity and none for the asset', () => {
+      draw(startWorld({ ...withAsset(), entities: [baseModel().entities[0]] }).output)
+      expect(wrappers().map((wrapper) => wrapper.dataset.wishemComponent)).toEqual([cid(E1, CT_A)])
+      expect(container.textContent).not.toContain('Asset')
+    })
+
+    it('keeps the pictures of the entities and reports no error when an input adds an asset', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const { input, output } = startWorld(baseModel())
+      draw(output)
+      const before = container.innerHTML
+      await act(async () => {
+        const result = await input.submit(
+          inputs.addAsset({
+            id: ASSET,
+            components: [{ id: assetComponent.id, type: CT_A, fields: { [FLD_TITLE]: 'Asset' } }],
+          }),
+        )
+        expect(result.ok).toBe(true)
+      })
+      expect(container.innerHTML).toBe(before)
+      expect(warn).not.toHaveBeenCalled()
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    const mediaModel = (fields: Component['fields']): Model => ({
+      assets: [{ id: ASSET, enabled: true, components: [] }],
+      definitions: [
+        {
+          id: CT_MEDIA,
+          label: 'Media',
+          fields: [
+            { id: FLD_IMAGE, label: 'image', type: 'asset' },
+            { id: FLD_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+          ],
+        },
+      ],
+      entities: [{ id: E1, enabled: true, components: [comp(E1, CT_MEDIA, fields)] }],
+    })
+    const mediaView = (received: ViewProps[]): ViewSource => ({
+      name: 'Media',
+      componentType: CT_MEDIA,
+      props: { image: FLD_IMAGE, bytes: FLD_BYTES },
+      view: (props) => {
+        received.push(props)
+        return null
+      },
+    })
+
+    it('gives a view the ID of the asset and the hash as strings', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(mediaModel({ [FLD_IMAGE]: ASSET, [FLD_BYTES]: HASH })).output, tableOf(mediaView(received)))
+      expect(received.at(-1)).toMatchObject({ image: ASSET, bytes: HASH })
+    })
+
+    it('gives a view no value for a field with no value', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(mediaModel({})).output, tableOf(mediaView(received)))
+      expect(received.at(-1)?.image).toBeUndefined()
+      expect(received.at(-1)?.bytes).toBeUndefined()
+    })
+
+    it('does not draw the asset that an asset field names', () => {
+      const received: ViewProps[] = []
+      draw(startWorld(mediaModel({ [FLD_IMAGE]: ASSET })).output, tableOf(mediaView(received), sourceA))
+      expect(container.querySelectorAll('[data-wishem-entity]')).toHaveLength(1)
+      expect(container.querySelector(`[data-wishem-entity="${ASSET}"]`)).toBeNull()
     })
   })
 })

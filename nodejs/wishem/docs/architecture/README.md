@@ -254,32 +254,33 @@ node nodejs/wishem/docs/architecture/render.mjs --check
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="entities-model-folder-dark.svg">
-  <img alt="Entity diagram of the model folder. A component type has zero or more fields. An entity has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference-list refers to zero or more entities." src="entities-model-folder-light.svg">
+  <img alt="Entity diagram of the model folder. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset." src="entities-model-folder-light.svg">
 </picture>
 
 The diagram applies to each model folder: the model folder of the workbench and the product model folder have the same entities. The sidecars are source files of `workbench-app`, so the diagram shows no entity for them.
 
-The schema has the names `ComponentTypeDefinition`, `FieldDefinition`, `Entity`, `Component`, and `FieldValue`. A component is one item in the `components` list of an entity. It has its own `id` and the key `type`, the ID of its component type. A field value is one entry of the `fields` record of a component, and the ID of its field is the key of the entry. The diagram uses the name `FieldValue` for it.
+The schema has the names `ComponentTypeDefinition`, `FieldDefinition`, `Entity`, `Asset`, `Component`, and `FieldValue`. A component is one item in the `components` list of an entity or of an asset. It has its own `id` and the key `type`, the ID of its component type. A field value is one entry of the `fields` record of a component, and the ID of its field is the key of the entry. The diagram uses the name `FieldValue` for it.
 
-The keys of a `FieldDefinition`, a `Component`, and a `FieldValue` include the IDs of their parents. A `FieldDefinition` has the ID of its component type and its own `id`. The `id` of a `FieldDefinition` is unique in its component type only. A `Component` has its own `id`, which is unique in the model. It also has the ID of its entity and the ID of its component type. A `FieldValue` has the ID of its component and the ID of its field.
+The keys of a `FieldDefinition`, a `Component`, and a `FieldValue` include the IDs of their parents. A `FieldDefinition` has the ID of its component type and its own `id`. The `id` of a `FieldDefinition` is unique in its component type only. A `Component` has its own `id`, which is unique in the model. It also has the ID of its entity or the ID of its asset (one of the two) and the ID of its component type. The marks "zero or one" at `Entity` and at `Asset` show this. A `FieldValue` has the ID of its component and the ID of its field.
 
 The diagram does not show these fields:
 
 - `ComponentTypeDefinition` has a `label` and a list of `fields`.
-- `FieldDefinition` has a `label` and a `type`. The `type` is `string`, `number`, `boolean`, `reference`, or `reference-list`.
-- `Entity` and `Component` have the flag `enabled`, `true` or `false`. A component takes part in the construct only when the component and its entity are enabled.
+- `FieldDefinition` has a `label` and a `type`. The `type` is `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, or `asset`. A `bytes` field has `accept`, a list of media types. An `asset` field can have `requires`, the ID of a component type.
+- `Entity`, `Asset`, and `Component` have the flag `enabled`, `true` or `false`. A component takes part in the construct only when the component and its entity are enabled. The flag `enabled` of an asset limits the use of the asset by an `asset` field.
 
-The model has these rules, and the diagram does not show them. The field of a `FieldValue` must be a field of the component type of its `Component`. A value agrees with the type of its field: a string, a finite number, a boolean, the ID of an entity of the model for a `reference`, or a list of IDs of entities of the model for a `reference-list`, with no ID two times. The entity can be the entity of the value. The line "Refers to" shows this rule: a `FieldValue` of the type `reference` or `reference-list` names zero or more `Entity` records, and an `Entity` can be named by zero or more `FieldValue` records. The components of an entity are in a list, and the order is part of the model. An entity can have more than one component of one component type. A component can have no value for a field.
+The model has these rules, and the diagram does not show them. The field of a `FieldValue` must be a field of the component type of its `Component`. A value agrees with the type of its field: a string, a finite number, a boolean, the ID of an entity of the model for a `reference`, a list of IDs of entities of the model for a `reference-list`, with no ID two times, a content hash for `bytes`, or the ID of an asset of the model for an `asset`. A `bytes` value is a content hash and refers to no record of the model folder. An `asset` value names one asset. The entity can be the entity of the value. The line "Refers to" shows this rule: a `FieldValue` of the type `reference` or `reference-list` names zero or more `Entity` records, and an `Entity` can be named by zero or more `FieldValue` records. The line "Uses" shows the rule for an `asset` field: a `FieldValue` of the type `asset` names zero or one `Asset` record, and an `Asset` can be named by zero or more `FieldValue` records. The components of an entity are in a list, and the order is part of the model. An entity or an asset can have more than one component of one component type. A component can have no value for a field.
 
-| Entity                    | Purpose                                                                  | Schema                                                                   |
-| ------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `ComponentTypeDefinition` | Declares a component type: its ID, its label, and its fields.            | [`model.ts`](../../core/src/model.ts) (`ComponentTypeDefinition`)        |
-| `FieldDefinition`         | Declares one field of a component type: its ID, its label, and its type. | [`model.ts`](../../core/src/model.ts) (`FieldDefinition`)                |
-| `Entity`                  | A thing in the model. It holds its components in a list.                 | [`model.ts`](../../core/src/model.ts) (`Entity`)                         |
-| `Component`               | One component of one entity, with its own ID and the type of its data.   | [`model.ts`](../../core/src/model.ts) (`Component`)                      |
-| `FieldValue`              | The value of one field in one component.                                 | [`model.ts`](../../core/src/model.ts) (`FieldValue`, `Component.fields`) |
+| Entity                    | Purpose                                                                         | Schema                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `ComponentTypeDefinition` | Declares a component type: its ID, its label, and its fields.                   | [`model.ts`](../../core/src/model.ts) (`ComponentTypeDefinition`)        |
+| `FieldDefinition`         | Declares one field of a component type: its ID, its label, and its type.        | [`model.ts`](../../core/src/model.ts) (`FieldDefinition`)                |
+| `Entity`                  | A live thing in the model. It holds its components in a list.                   | [`model.ts`](../../core/src/model.ts) (`Entity`)                         |
+| `Asset`                   | A thing in the model that is not live. It holds its components in a list.       | [`model.ts`](../../core/src/model.ts) (`Asset`)                          |
+| `Component`               | One component of one entity or asset, with its own ID and the type of its data. | [`model.ts`](../../core/src/model.ts) (`Component`)                      |
+| `FieldValue`              | The value of one field in one component.                                        | [`model.ts`](../../core/src/model.ts) (`FieldValue`, `Component.fields`) |
 
-The files of the model folder are `definitions/*.json` for the component types and `state.json` for the entities. [`validate-model.ts`](../../core/src/validate-model.ts) checks the relationships.
+The files of the model folder are `definitions/*.json` for the component types and `state.json` for the entities and the assets. [`validate-model.ts`](../../core/src/validate-model.ts) checks the relationships.
 
 ## The specifications
 

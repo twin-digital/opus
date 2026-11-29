@@ -2,12 +2,14 @@
 import { expect, it } from 'vitest'
 import { stubViewTools, type ViewTools } from './view-tools.js'
 
-/** The form of a generated file for a component type with a string, a boolean, and a number field. */
+/** The form of a generated file for a component type with a string, a boolean, a number, a bytes, and an asset field. */
 interface Values {
   readonly title: string
   readonly done: boolean
   readonly points: number
   readonly steps: readonly string[]
+  readonly bytes: string
+  readonly image: string
 }
 
 interface Props extends Readonly<Partial<Values>> {
@@ -15,6 +17,7 @@ interface Props extends Readonly<Partial<Values>> {
 }
 
 const takesText = (_text: string) => undefined
+const takesNumber = (_number: number) => undefined
 
 /** Never called. The type check reads it. */
 export const typeChecks = (props: Props) => {
@@ -23,6 +26,15 @@ export const typeChecks = (props: Props) => {
   void props.wishem.setField('points', 3)
 
   void props.wishem.setField('steps', ['e_00000000-0000-4000-8000-000000000000'])
+
+  void props.wishem.setField('bytes', 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
+  void props.wishem.setField('image', 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f')
+
+  // @ts-expect-error The field `image` takes the ID of an asset as text.
+  void props.wishem.setField('image', 7)
+
+  // @ts-expect-error The field `bytes` takes a hash as text.
+  void props.wishem.setField('bytes', true)
 
   // @ts-expect-error The field `steps` takes a list of IDs.
   void props.wishem.setField('steps', 'e_00000000-0000-4000-8000-000000000000')
@@ -35,6 +47,9 @@ export const typeChecks = (props: Props) => {
 
   // @ts-expect-error A number prop is not text.
   takesText(props.points)
+
+  // @ts-expect-error An asset prop is not a number.
+  takesNumber(props.image)
 
   // @ts-expect-error A view reads only the props that the type has.
   void props.colour

@@ -117,6 +117,31 @@ describe('readModelFolder', () => {
     }
   })
 
+  it('reads the assets of state.json into the data', async () => {
+    const A = 'a_11111111-2222-4333-8444-555555555555'
+    const assets = [{ id: A, enabled: true, components: [comp(A, CT, { [FLD]: 'x' })] }]
+    await write(`definitions/${CT}.json`, definition())
+    await write('state.json', { ...state, assets })
+    const result = await readModelFolder(folder)
+    expect(result.problems).toEqual([])
+    expect(result.data).toEqual({ definitions: [definition()], entities: state.entities, assets })
+  })
+
+  it('names state.json for a problem of an asset', async () => {
+    const A = 'a_11111111-2222-4333-8444-555555555555'
+    const hashDefinition = { id: CT, label: 'Image', fields: [{ id: FLD, label: 'data', type: 'bytes' }] }
+    const assets = [{ id: A, enabled: true, components: [comp(A, CT, { [FLD]: 'not a hash' })] }]
+    await write(`definitions/${CT}.json`, hashDefinition)
+    await write('state.json', { entities: [], assets })
+    const result = await readModelFolder(folder)
+    const validation = validateModel(result.data)
+    expect(validation.ok).toBe(false)
+    if (!validation.ok) {
+      const problems = withSource(validation.problems, result)
+      expect(problems.some((problem) => problem.path[0] === 'assets' && problem.source === 'state.json')).toBe(true)
+    }
+  })
+
   it('reads the definition files in the order of their names', async () => {
     const names = ['f', 'c', 'a', 'e', 'b', 'd']
     for (const name of names) {
@@ -174,6 +199,10 @@ describe('withSource', () => {
 
   it('names state.json for an entity', () => {
     expect(withSource([problem(['entities', 3])], files)[0]?.source).toBe('state.json')
+  })
+
+  it('names state.json for an asset', () => {
+    expect(withSource([problem(['assets', 0, 'id'])], files)[0]?.source).toBe('state.json')
   })
 
   it('keeps a source that is set', () => {

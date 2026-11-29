@@ -97,6 +97,16 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 - **WHEN** a component of an entity has an ID with the prefix `c_`, a component type, the flag `enabled`, and a position in the list of its entity, and an entity can have more than one component of one type
 - **THEN** the entity diagram shows `Component` with the primary key `id`, the foreign keys `Entity.id` and `ComponentTypeDefinition.id`, and `FieldValue` with the keys `Component.id` and `FieldDefinition.id`, and the text of the document gives the order and the flag `enabled` of an entity and of a component
 
+#### Scenario: An asset has components
+
+- **WHEN** the model folder holds assets, and each component is in the list of one entity or of one asset
+- **THEN** the entity diagram shows `Asset` with the primary key `id`, a relationship from `Asset` to `Component` with the mark "zero or one" at `Asset` and "zero or more" at `Component`, the same marks for the relationship from `Entity` to `Component`, and the foreign key `Asset.id` of `Component`
+
+#### Scenario: A field value refers to an asset
+
+- **WHEN** a field of the type `asset` holds the ID of an asset
+- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or one" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash and refers to no record of the model folder
+
 ### Requirement: Each diagram is written by the render script
 
 Each diagram of the architecture document SHALL be written by `nodejs/wishem/docs/architecture/render.mjs` from one description, with one file for the light theme and one file for the dark theme. A second run of the script SHALL change no file. With the option `--check`, the script SHALL write no file, and SHALL end with exit code 1 when a file differs from its output.

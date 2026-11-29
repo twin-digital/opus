@@ -41,13 +41,14 @@ A renderer draws a picture of the live state of a construct and owns none of tha
 
 ### Entities and components (**Agreed**)
 
-- An **entity** is a thing in a model: the hero, a goat, an iron ring, a door.
+- An **entity** is a live thing in a model: the hero, a goat, an iron ring, a door.
+- An **asset** is a thing in a model that is not live: an image, a palette. An asset has the form of an entity: the ordered list of its components and the flag `enabled`. An asset gets no event, it has no place in the model order, and no renderer draws it. The model holds the assets in the list `assets`, next to `entities`.
 - A **component** is a declared set of fields with optional behavior. An entity is the set of its components.
 - A **component type** is the declaration of a component: its label and its fields. The declaration is data in the model, not code. A component type can have behaviors.
 - Each component has a component type. No component exists without a type. A component type that only one entity uses is normal.
 - The entities of a model are in an order, and the components of an entity are in an order. The order is part of the model. (**Agreed**)
 - An entity can have more than one component of one component type. Each one is a separate component, with its own ID and its own fields. (**Agreed**)
-- An entity and a component each have the flag `enabled`. The default is `true`. A change of `enabled` is an input, so the record holds it. (**Agreed**)
+- An entity, an asset, and a component each have the flag `enabled`. The default is `true`. A change of `enabled` is an input, so the record holds it. (**Agreed**)
 - A component takes part in the construct only when the component and its entity are enabled. A disabled entity has no component that takes part. (**Agreed**)
 - An input addresses a component by its ID. (**Agreed**)
 
@@ -83,7 +84,26 @@ Entities relate to each other. A room contains the entities in it. An entity can
 
 A relation is a field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. The order of the list is part of the value. The store refuses the removal of an entity that a reference or a list of a different entity names. It is part of a snapshot, and the registry reports it, in the same way as any other field.
 
+A field of the type `asset` is also a relation, but it names an asset and not an entity. See "Assets".
+
 Which relations exist in every product, and which a product adds, is an open question.
+
+### Assets
+
+An asset has three layers. Each layer has its own name. (**Agreed**)
+
+- The **bytes** are the content of a file, such as a PNG. They are not in the model. A **content hash** names them.
+- The **asset** is an item of `assets`. It holds components. A component of the asset has a `bytes` field with the content hash. The ID of the asset does not change when it gets new bytes.
+- The **use** is a component of an entity or of an asset with an `asset` field. The value is the ID of the asset.
+
+The two field types: (**Agreed**)
+
+- A `bytes` field holds a content hash. The model never holds the bytes. The definition of the field has `accept`, a list of the media types that it accepts, such as `image/*`. The helper `acceptsMediaType` applies the list.
+- An `asset` field holds the ID of an asset. The definition can have `requires`, the ID of a component type that the asset must have.
+
+The store refuses a value that names no asset, and an asset that has no component of that type. A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. A change of a flag does not make the model incorrect.
+
+An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 
 ### References (**Open**)
 

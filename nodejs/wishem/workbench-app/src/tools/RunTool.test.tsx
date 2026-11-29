@@ -59,6 +59,7 @@ const LINK = 'ws://127.0.0.1:4000/link'
 const TYPE = 'ct_color'
 const FIELD = 'fld_color'
 const model: Model = {
+  assets: [],
   definitions: [{ id: TYPE, label: 'Color', fields: [{ id: FIELD, label: 'color', type: 'string' }] }],
   entities: [{ id: 'e_1', enabled: true, components: [comp('e_1', TYPE, { [FIELD]: '#1d4ed8' })] }],
 }

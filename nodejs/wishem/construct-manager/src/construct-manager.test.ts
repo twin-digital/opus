@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { TIME_ID, type ClockTimer, type TimePart } from '@thrashplay/wishem-clock'
-import { createStore, type Entity, type Model } from '@thrashplay/wishem-core'
+import { createStore, type Asset, type Entity, type Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub, hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Hub, HubEvent, Input, Port, RemoteLink } from '@thrashplay/wishem-hub'
@@ -1011,6 +1011,117 @@ describe('attachConstructManager', () => {
       expect(entry('play')?.message).toBeUndefined()
       expect(lines.filter((line) => line.includes('refused'))).toEqual([])
       expect(countOf(construct('play').hub)).toBe(25)
+    })
+  })
+
+  describe('the assets of the product model', () => {
+    const ASSET = 'a_44444444-4444-4444-8444-444444444444'
+    const ASSET_COMPONENT = 'c_44444444-4444-4444-8444-444444444444'
+    const BYTES_TYPE = 'ct_ffffffff-ffff-4fff-8fff-ffffffffffff'
+    const HASH_FIELD = 'fld_ffffffff-ffff-4fff-8fff-ffffffffffff'
+    const H1 = `sha256-${'e3b0c442'.padEnd(64, '0')}`
+    const H2 = `sha256-${'ba7816bf'.padEnd(64, '0')}`
+
+    const asset = (): Asset => ({
+      id: ASSET,
+      enabled: true,
+      components: [{ id: ASSET_COMPONENT, type: BYTES_TYPE, enabled: true, fields: { [HASH_FIELD]: H1 } }],
+    })
+
+    /** The sample model with the type Bytes, and the assets `assets`. */
+    const assetModel = (...assets: Asset[]): Model => ({
+      ...structuredClone(model),
+      definitions: [
+        ...structuredClone(model.definitions),
+        {
+          id: BYTES_TYPE,
+          label: 'Bytes',
+          fields: [{ id: HASH_FIELD, label: 'hash', type: 'bytes', accept: ['image/*'] }],
+        },
+      ],
+      assets,
+    })
+
+    const setHash = (value: string): Input => ({
+      type: 'product/set-field',
+      payload: { component: ASSET_COMPONENT, field: HASH_FIELD, value },
+    })
+
+    const assetOf = (hub: Hub) => (hub.read().store as Model).assets.find((candidate) => candidate.id === ASSET)
+
+    const hashOf = (hub: Hub) => assetOf(hub)?.components[0]?.fields[HASH_FIELD]
+
+    /** The store inputs that the construct manager sent to the construct for the product, not for a `constructs/send`. */
+    const sent = (type: string) =>
+      construct('play')
+        .hub.record()
+        .filter(
+          (recorded) =>
+            recorded.type === type &&
+            recorded.source === CONSTRUCT_MANAGER_ID &&
+            [undefined, ASSET_COMPONENT].includes((recorded.payload as { component?: string }).component),
+        )
+
+    const replaces = () =>
+      construct('play')
+        .hub.record()
+        .filter((recorded) => recorded.type === 'store/replace-model')
+
+    /** Starts a paused construct with the count 25. */
+    const startWith25 = async (productModel: Model) => {
+      setup({}, productModel)
+      await start('play', false)
+      await send(setCount('store', 25))
+    }
+
+    it('sends one set-field for a new hash, and keeps the count', async () => {
+      await startWith25(assetModel(asset()))
+      await tester.submit(setHash(H2))
+      await eventually(() => hashOf(construct('play').hub) === H2)
+      expect(sent('store/set-field')).toHaveLength(1)
+      expect(replaces()).toEqual([])
+      expect(countOf(construct('play').hub)).toBe(25)
+    })
+
+    it('sends one add-asset for an added asset, and keeps the count', async () => {
+      await startWith25(assetModel())
+      await tester.submit({ type: 'product/add-asset', payload: { asset: asset() } })
+      await eventually(() => assetOf(construct('play').hub) !== undefined)
+      expect(sent('store/add-asset')).toHaveLength(1)
+      expect(replaces()).toEqual([])
+      expect(countOf(construct('play').hub)).toBe(25)
+    })
+
+    it('sends one remove-asset for a removed asset, and keeps the count', async () => {
+      await startWith25(assetModel(asset()))
+      await tester.submit(replaceModel(assetModel()))
+      await eventually(() => assetOf(construct('play').hub) === undefined)
+      expect(sent('store/remove-asset')).toHaveLength(1)
+      expect(replaces()).toEqual([])
+      expect(countOf(construct('play').hub)).toBe(25)
+    })
+
+    it('sends one set-asset-enabled for a disabled asset, and keeps the count', async () => {
+      await startWith25(assetModel(asset()))
+      await tester.submit({ type: 'product/set-asset-enabled', payload: { asset: ASSET, enabled: false } })
+      await eventually(() => assetOf(construct('play').hub)?.enabled === false)
+      const flags = sent('store/set-asset-enabled')
+      expect(flags).toHaveLength(1)
+      expect((flags[0]?.payload as { enabled: boolean }).enabled).toBe(false)
+      expect(replaces()).toEqual([])
+      expect(countOf(construct('play').hub)).toBe(25)
+    })
+
+    it('sends set-field with the earlier hash after a rewind of the workbench', async () => {
+      setup({}, assetModel(asset()))
+      await start()
+      const before = hub.seq
+      await tester.submit(setHash(H2))
+      await eventually(() => hashOf(construct('play').hub) === H2)
+      await tester.submit(hubInputs.rewind(before))
+      await eventually(() => hashOf(construct('play').hub) === H1)
+      expect(sent('store/set-field').map((input) => (input.payload as { value: unknown }).value)).toEqual([H2, H1])
+      expect(replaces()).toEqual([])
     })
   })
 
