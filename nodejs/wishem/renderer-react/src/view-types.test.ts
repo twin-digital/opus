@@ -100,6 +100,41 @@ describe('renderViewTypes', () => {
     expect(props).toContain('readonly wishem: ViewTools<Values>\n')
   })
 
+  describe('a bytes field and an asset field', () => {
+    const IMAGE = 'fld_7a8b9c0d-1e2f-4a3b-8c4d-6e7f80910213'
+    const pictureOf = (): ComponentTypeDefinition => ({
+      id: APP_BAR,
+      label: 'Picture',
+      fields: [
+        { id: FIELD_A, label: 'Bytes', type: 'bytes', accept: ['image/*'] },
+        { id: IMAGE, label: 'Image', type: 'asset' },
+      ],
+    })
+
+    it('gives a string in Values and a string or no value in Props', () => {
+      const text = renderViewTypes('Picture.view.json', APP_BAR, COMMAND, pictureOf())
+      const [values, props] = text.split('export interface Props')
+      expect(values).toContain('readonly bytes: string\n')
+      expect(values).toContain('readonly image: string\n')
+      expect(props).toContain('readonly bytes: string | undefined\n')
+      expect(props).toContain('readonly image: string | undefined\n')
+    })
+
+    it('gives no type that is a field type name, and no import of react', () => {
+      const text = renderViewTypes('Picture.view.json', APP_BAR, COMMAND, pictureOf())
+      expect(text).not.toMatch(/: (bytes|asset)\b/)
+      expect(text).not.toContain("from 'react'")
+    })
+
+    it('gives the same members as the field types give in a mix', () => {
+      const mixed = pictureOf()
+      mixed.fields.push({ id: 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091021324', label: 'Next', type: 'reference' })
+      expect(renderViewTypes('Picture.view.json', APP_BAR, COMMAND, mixed)).toContain(
+        "import type { ReactNode } from 'react'\n",
+      )
+    })
+  })
+
   describe('a reference field', () => {
     const NEXT = 'fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102'
     const list = (): ComponentTypeDefinition => ({

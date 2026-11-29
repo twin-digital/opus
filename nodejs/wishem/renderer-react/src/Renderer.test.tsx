@@ -1618,7 +1618,7 @@ describe('Renderer', () => {
     })
 
     it('draws one picture of the view for the entity and none for the asset', () => {
-      draw(startWorld({ ...withAsset(), entities: [baseModel().entities[0] as Entity] }).output)
+      draw(startWorld({ ...withAsset(), entities: [baseModel().entities[0]] }).output)
       expect(wrappers().map((wrapper) => wrapper.dataset.wishemComponent)).toEqual([cid(E1, CT_A)])
       expect(container.textContent).not.toContain('Asset')
     })
