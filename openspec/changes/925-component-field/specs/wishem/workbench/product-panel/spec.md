@@ -335,7 +335,7 @@ A `component` field SHALL have a select with one option for each component that 
 #### Scenario: An owner that is an entity
 
 - **WHEN** a component that meets the requirement is the `Caption` component of the sample entity
-- **THEN** its option is `Caption · c_1a2b3c4d in Counter, Color · e_99969ed3`
+- **THEN** its option is `Caption · c_1a2b3c4d in Counter, Color, Caption · e_99969ed3`
 
 #### Scenario: A field with no value
 
