@@ -15,6 +15,8 @@ import { BuildError } from './build-error.js'
 import { buildProduct } from './build-product.js'
 import type { BuildProductOptions, ProductBuild } from './build-product.js'
 import { reapWhenParentDies } from '../run/reap.js'
+import { hashOf, RING, RING2, RING2_HASH, RING_HASH, writeAssetProduct } from '../run/asset-product.js'
+import type { AssetProductOptions } from '../run/asset-product.js'
 
 const SAMPLE = resolve(import.meta.dirname, '..', '..', '..', 'sample-product')
 const MODEL = join(SAMPLE, 'model')
@@ -571,6 +573,72 @@ describe('buildProduct', () => {
     },
     BUILD_MS,
   )
+
+  describe('a product with an asset', () => {
+    const assetProduct = async (name: string, options: AssetProductOptions = {}) => {
+      const folder = join(root, name)
+      await writeAssetProduct(folder, options)
+      return folder
+    }
+
+    it('holds the asset file, the map, and the entry of its hash only, and no hidden store', async () => {
+      const product = await assetProduct('asset-product')
+
+      const built = await buildProduct(base('asset-out', { product }))
+
+      const files = await names(built.folder)
+      expect(files).toEqual(
+        expect.arrayContaining(['model/assets/ring.png', 'model/asset-files.json', 'model/state.json', 'bytes.json']),
+      )
+      expect(files.some((file) => file.startsWith('model/.wishem/'))).toBe(false)
+      expect(new Uint8Array(await readFile(join(built.folder, 'model', 'assets', 'ring.png')))).toEqual(RING)
+      const entries = JSON.parse(await readFile(join(built.folder, 'bytes.json'), 'utf8')) as Record<string, unknown>
+      expect(Object.keys(entries)).toEqual([RING_HASH])
+      expect(entries[RING_HASH]).toMatchObject({ mediaType: 'image/png', size: RING.length, width: 2, height: 2 })
+      expect(Object.keys(entries)).not.toContain(RING2_HASH)
+      expect(built.modules.run.filter((id) => id.includes('/node_modules/image-size/'))).toEqual([])
+      expect(built.modules.construct.filter((id) => id.includes('/node_modules/image-size/'))).toEqual([])
+      expect(await readFile(join(built.folder, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).not.toContain('image-size')
+    })
+
+    it('refuses an asset file that holds other bytes than state.json names, and names the file', async () => {
+      const product = await assetProduct('asset-edited', { file: RING2 })
+      const options = base('asset-edited-out', { product })
+
+      const error = await refused(options)
+
+      expect(error.reason).toBe('model')
+      expect(error.lines.join('\n')).toContain('assets/ring.png')
+      expect(await exists(options.out)).toBe(false)
+      expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+    })
+
+    it('refuses a map that names a missing asset file, and names the file', async () => {
+      const product = await assetProduct('asset-missing', { file: null })
+      const options = base('asset-missing-out', { product })
+
+      const error = await refused(options)
+
+      expect(error.lines.join('\n')).toContain('assets/ring.png')
+      expect(await exists(options.out)).toBe(false)
+      expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+    })
+
+    it('refuses a hash that no file holds, and names the hash', async () => {
+      const lost = hashOf(new Uint8Array([1, 2, 3]))
+      const product = await assetProduct('asset-lost', { hash: lost, file: null, hidden: [RING2] })
+      const options = base('asset-lost-out', { product })
+
+      const error = await refused(options)
+
+      expect(error.lines.join('\n')).toContain(lost)
+      expect(await exists(options.out)).toBe(false)
+    })
+
+    it('writes no bytes.json for the sample product', async () => {
+      expect(await exists(join(build.folder, 'bytes.json'))).toBe(false)
+    })
+  })
 
   describe('the checks before the first file', () => {
     const copyModel = async (name: string, edit: (state: { entities: { components: unknown[] }[] }) => void) => {

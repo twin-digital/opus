@@ -10,6 +10,7 @@ import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import type { HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
+import { RING, RING_HASH } from './asset-product.js'
 import { makeFixtureBuild } from './fixture-build.js'
 import { startProductProcess } from './product-process.js'
 import type { ProductProcess } from './product-process.js'
@@ -119,6 +120,27 @@ describe('startProductProcess', () => {
       )
     },
   )
+
+  it(
+    'gives the parts time, bytes, update, and store, and the entry of the hash, for a build with bytes.json',
+    { timeout: TEST_MS },
+    async () => {
+      const { product } = await start(await build({ asset: true }))
+      const link = await connect(product)
+
+      const parts = link.ports.viewer.read()
+      expect(Object.keys(parts).sort()).toEqual(['bytes', 'store', 'time', 'update'])
+      expect(parts.bytes).toEqual({ [RING_HASH]: { mediaType: 'image/png', size: RING.length, width: 2, height: 2 } })
+      expect(JSON.stringify(parts.store)).toContain(RING_HASH)
+    },
+  )
+
+  it('gives no part bytes for a build with no bytes.json', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build())
+    const link = await connect(product)
+
+    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+  })
 
   it('serves no page and no page line for a build with no page', { timeout: TEST_MS }, async () => {
     const { product, lines } = await start(await build({ page: false }))
