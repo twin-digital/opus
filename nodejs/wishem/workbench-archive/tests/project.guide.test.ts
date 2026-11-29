@@ -97,6 +97,9 @@ const connect = async (address: string): Promise<Link> => {
 /** The link client of an address: the first port of the link. */
 const port = (link: Link): Port => Object.values(link.ports)[0]
 
+/** The line of the workbench script process, with its process ID. */
+const PROCESS_LINE = /^wishem: workbench scripts run in the process \d+$/
+
 const lineWith = (proc: Proc, prefix: string) => () => proc.lines.find((line) => line.startsWith(prefix))
 
 const groupGone = (pid: number) => () => {
@@ -229,9 +232,9 @@ await test('the project of the installed workbench', async (t) => {
         'wishem: product: 0 component types, 0 entities',
       ]
       const head = first.lines.slice(0, 7)
-      assert.equal(head.filter((line) => line.startsWith('wishem: workbench scripts run in the process ')).length, 1)
+      assert.equal(head.filter((line) => PROCESS_LINE.test(line)).length, 1)
       assert.deepEqual(
-        head.filter((line) => !line.startsWith('wishem: workbench scripts run in the process ')),
+        head.filter((line) => !PROCESS_LINE.test(line)),
         expected,
       )
       assert.match(

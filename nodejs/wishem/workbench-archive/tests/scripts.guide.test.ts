@@ -8,7 +8,7 @@ import { cleanup, installWorkbench, launcherEnv, run, start, waitFor, within } f
 import type { Proc } from './support.ts'
 
 // Measured: the writer 0.5 s, the install 8.4 s, `wishem new` 0.3 s, the start of the workbench 3 s, the fault 0.1 s.
-// The sum of the limits is 90 s. The test timeout is 130 s.
+// The sum of the limits is 90 s. The test timeout is 105 s.
 const WRITE_MS = 10_000
 const INSTALL_MS = 30_000
 const NEW_MS = 10_000
@@ -62,7 +62,7 @@ const stop = async (proc: Proc) => {
 await test(
   'wishem new and wishem workbench give the scripts to the workbench of an installed layout',
   {
-    timeout: 130_000,
+    timeout: 105_000,
   },
   async () => {
     const { root, wishem, work } = await installWorkbench(WRITE_MS, INSTALL_MS)
