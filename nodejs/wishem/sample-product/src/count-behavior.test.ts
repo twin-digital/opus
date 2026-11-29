@@ -16,7 +16,8 @@ import {
   COUNT_FIELD,
   SAMPLE_ENTITY,
 } from './ids.js'
-import { COLORS, colorBehavior } from './color-behavior.js'
+import { colorBehavior } from './color-behavior.js'
+import { COLORS } from './colors.js'
 import * as rootEntry from './index.js'
 import { behaviors } from './index.js'
 

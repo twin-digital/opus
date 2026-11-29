@@ -38,6 +38,7 @@
   "dependencies": {
     "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-scripts": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*"
   },
   "devDependencies": {

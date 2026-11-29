@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 import color from '../model/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.json' with { type: 'json' }
 import counter from '../model/definitions/ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d.json' with { type: 'json' }
 import state from '../model/state.json' with { type: 'json' }
-import { COLORS, colorBehavior } from './color-behavior.js'
+import { colorBehavior } from './color-behavior.js'
+import { COLORS } from './colors.js'
 import { countBehavior } from './count-behavior.js'
 import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, COUNTER_TYPE, COUNT_FIELD, SAMPLE_ENTITY } from './ids.js'
 import { behaviors } from './index.js'

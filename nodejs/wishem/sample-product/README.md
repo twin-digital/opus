@@ -1,6 +1,6 @@
 # @thrashplay/wishem-sample-product
 
-The sample product of Wishem. It is a small authored model with a color and a count, and two behaviors. Each tick of the clock adds 1 to the count and sets the next color. The workbench, the construct manager, and the renderers use it as the one product to mount, run, and draw.
+The sample product of Wishem. It is a small authored model with a color and a count, and two behaviors and two scripts. Each tick of the clock adds 1 to the count and sets the next color. The workbench, the construct manager, and the renderers use it as the one product to mount, run, and draw.
 
 The package is private. The root entry uses no Node.js API.
 
@@ -39,6 +39,25 @@ pnpm --filter @thrashplay/wishem-workbench exec wishem start "$PWD/nodejs/wishem
 The count and the color depend only on the recorded ticks. A replay or a rewind gives the same values.
 
 Put the `time` subsystem before the update subsystem in the list of subsystems.
+
+## The scripts
+
+The folder `scripts/` holds the scripts of the product: `Count` and `Color`. Each script has a code file (`Count.ts`), a sidecar with a prop map (`Count.script.json`), and a generated file with the types of the props (`Count.script.gen.ts`).
+
+| Script  | Component type | Handler of `time/advance`                                                             |
+| ------- | -------------- | ------------------------------------------------------------------------------------- |
+| `Count` | `Counter`      | Adds 1 to `count` when the value is a number. Other values stay.                      |
+| `Color` | `Color`        | Sets `color` to the color at the position `ticks` modulo 4 of the colors of `COLORS`. |
+
+The sidecar of `Count` maps `count` to the field `count`. The sidecar of `Color` maps `color` to the field `color`. The root entry imports no script. A product construct loads the folder with `loadScripts` of `@thrashplay/wishem-scripts/node`.
+
+To write the generated files again, run this command from the root of the repository:
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app generate --model nodejs/wishem/sample-product/model --scripts nodejs/wishem/sample-product/scripts
+```
+
+The test `src/scripts.test.ts` checks that the generated files are current.
 
 ## The color cases
 
