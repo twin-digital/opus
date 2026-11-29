@@ -70,6 +70,24 @@ describe('the down policy of the script host', () => {
     expect(alive(host.pid)).toBe(false)
   }, 20_000)
 
+  it('holds the scripts one time when the script process is killed during a call', async () => {
+    const { host, downs, started } = await open(9000)
+    // The main thread blocks in the call, so a separate process sends the signal.
+    const killer = spawn(process.execPath, ['-e', `setTimeout(() => process.kill(${host.pid}, 'SIGKILL'), 500)`], {
+      stdio: 'ignore',
+    })
+    programs.push(killer)
+    const begin = Date.now()
+    const part = host.update.apply(started, send('hang'), context())
+    expect(Date.now() - begin).toBeLessThan(4500)
+    expect(host.state).toBe('down')
+    expect(host.failure).toContain('SIGKILL')
+    expect(part.fault?.message).toBe(host.failure)
+    await untilDead([host.pid], 9000)
+    expect(downs).toHaveLength(1)
+    expect(downs[0]).toBe(host.failure)
+  }, 20_000)
+
   it('holds the scripts when a handler ends the process with the exit code 3', async () => {
     const { host, downs, started } = await open()
     host.update.apply(started, send('quit'), context())

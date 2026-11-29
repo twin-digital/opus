@@ -88,6 +88,7 @@ describe('a script that changes while the workbench runs', () => {
       expect(renames(client)).toBe(1)
       const scan = await change(handlers(10))
       expect(scan).toMatchObject({ version: 2, changed: ['AppBar'] })
+      expect(await scan.submitted).toEqual({ ok: true, version: 2, changed: ['AppBar'] })
       expect(reloads(hub).map((input) => input.payload)).toMatchObject([{ version: 2 }])
       await lines.until((line) => line === 'wishem: the scripts are loaded again (version 2): AppBar')
       await rename(client, 'T3')
@@ -176,10 +177,18 @@ describe('a script that changes while the workbench runs', () => {
       await change(handlers(10))
       await rename(client, 'T3')
       expect(renames(client)).toBe(11)
+      const observer = hub.attach({ id: 'observer', kind: 'output' })
+      const atRewind: number[] = []
+      observer.subscribe((event) => {
+        if (event.type === 'applied' && event.input.type === 'hub/rewind') {
+          atRewind.push((observer.read().update as UpdatePart).version)
+        }
+      })
       const result = await client.submit(hubInputs.rewind(first))
       expect(result.ok).toBe(true)
       const rewound = result.ok ? result.seq : 0
       expect(renames(client)).toBe(1)
+      expect(atRewind).toEqual([1])
       await untilApplied(hub, (input) => input.type === 'update/reload' && input.seq > rewound)
       expect(part(client).version).toBe(2)
       await rename(client, 'T4')
