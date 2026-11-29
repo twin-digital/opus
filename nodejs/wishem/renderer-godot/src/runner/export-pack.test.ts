@@ -220,6 +220,25 @@ describe('exportGodotPack', () => {
     expect(events).toContain('run rm --force old1')
   })
 
+  it('logs a line when a container is not removed', async () => {
+    const lines: string[] = []
+    const docker = fakeDocker()
+    const run = docker.run
+    docker.run = (args) => (args[0] === 'rm' ? undefined : run(args))
+    await exportGodotPack({ viewsDir, outFile, docker, log: (line) => lines.push(line) })
+    expect(lines.filter((line) => line.includes('was not removed'))).toHaveLength(2)
+    expect(lines.some((line) => line.includes('docker rm --force old1'))).toBe(true)
+    expect(lines.some((line) => /docker rm --force wishem-godot-pack-[0-9a-f]{8}$/.test(line))).toBe(true)
+  })
+
+  it('leaves no signal listener after an export', async () => {
+    const before = [process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')]
+    await exportPack()
+    exitCode = 1
+    await expect(exportPack()).rejects.toThrow('failed')
+    expect([process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')]).toEqual(before)
+  })
+
   it('removes no old container when there is none', async () => {
     psOutput = ''
     await exportPack()

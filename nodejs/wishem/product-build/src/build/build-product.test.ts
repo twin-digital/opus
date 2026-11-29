@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { BuildError } from './build-error.js'
 import { buildProduct } from './build-product.js'
 import type { BuildProductOptions, ProductBuild } from './build-product.js'
+import { reapWhenParentDies } from '../run/reap.js'
 
 const SAMPLE = resolve(import.meta.dirname, '..', '..', '..', 'sample-product')
 const MODEL = join(SAMPLE, 'model')
@@ -141,6 +142,9 @@ describe('buildProduct', () => {
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       })
+      if (child.pid !== undefined) {
+        reapWhenParentDies(child.pid)
+      }
       const exited = new Promise<void>((done) =>
         child.once('close', () => {
           done()
@@ -211,6 +215,39 @@ describe('buildProduct', () => {
     },
     RUN_MS,
   )
+
+  it('bundles each package into run.mjs, so that it imports no package', async () => {
+    const run = await readFile(join(build.folder, 'run.mjs'), 'utf8')
+    const imported = [...run.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((match) => match[1])
+
+    expect(imported.length).toBeGreaterThan(0)
+    expect(imported.filter((name) => !name.startsWith('node:'))).toEqual([])
+    expect(build.modules.run.some((id) => id.includes('/node_modules/ws/'))).toBe(true)
+  })
+
+  it('refuses a Godot views folder that does not exist, and writes no file', async () => {
+    const missing = join(root, 'no-godot-views')
+    const options = base('no-godot-views-out', { godotViews: missing })
+
+    const error = await refused(options)
+
+    expect(error.reason).toBe('views')
+    expect(error.lines).toEqual([`wishem: the folder ${missing} does not exist`])
+    expect(await exists(options.out)).toBe(false)
+    expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+  })
+
+  it('refuses product code that has no list behaviors, and writes no file', async () => {
+    const code = join(root, 'no-behaviors-code.js')
+    await writeFile(code, 'export const behaviors = 5\n')
+    const options = base('no-behaviors', { productViews: VIEWS, productCodeUrl: `file://${code}` })
+
+    const error = await refused(options)
+
+    expect(error.reason).toBe('product-code')
+    expect(error.lines[0]).toMatch(/^wishem: the product code has no correct list behaviors: /)
+    expect(await exists(options.out)).toBe(false)
+  })
 
   it('refuses a views folder with no React view, and writes no file', async () => {
     const views = join(root, 'no-views')

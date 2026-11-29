@@ -28,6 +28,7 @@
   "devDependencies": {
     "@eslint/js": "catalog:",
     "@playwright/test": "catalog:",
+    "@thrashplay/wishem-browser-server": "workspace:*",
     "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-sample-product": "workspace:*",

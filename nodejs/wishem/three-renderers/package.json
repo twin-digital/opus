@@ -53,6 +53,7 @@
   "devDependencies": {
     "@eslint/js": "catalog:",
     "@playwright/test": "catalog:",
+    "@thrashplay/wishem-browser-server": "workspace:*",
     "@thrashplay/wishem-clock": "workspace:*",
     "@thrashplay/wishem-pixi-page": "workspace:*",
     "@thrashplay/wishem-renderer-godot": "workspace:*",
