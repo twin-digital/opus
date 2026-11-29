@@ -16,7 +16,7 @@ const script = join(import.meta.dirname, '..', 'scripts', 'start.ts')
 const workbenchModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
 const sampleModel = join(import.meta.dirname, '..', '..', 'sample-product', 'model')
 const sampleViews = join(import.meta.dirname, '..', '..', 'sample-product', 'views', 'react')
-const SAMPLE_CODE = '@thrashplay/wishem-sample-product'
+const SAMPLE_SCRIPTS = join(import.meta.dirname, '..', '..', 'sample-product', 'scripts')
 
 interface Client {
   port: Port
@@ -130,8 +130,8 @@ describe('the test guide: run, pause, step, and step back through the page serve
         '--no-view-types',
         '--product',
         product,
-        '--product-code',
-        SAMPLE_CODE,
+        '--product-scripts',
+        SAMPLE_SCRIPTS,
         '--product-views',
         sampleViews,
         '--port',
@@ -169,7 +169,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
     expect(lines.slice(0, 5)).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      `wishem: product code ${SAMPLE_CODE}`,
+      `wishem: product scripts ${SAMPLE_SCRIPTS}`,
       `wishem: product views ${sampleViews}`,
       'wishem: product: 2 component types, 1 entity',
     ])
@@ -188,7 +188,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
       () => text,
     )
     const play = await connect('constructs/play/link')
-    expect(Object.keys(play.port.read()).sort()).toEqual(['store', 'time'])
+    expect(Object.keys(play.port.read()).sort()).toEqual(['store', 'time', 'update'])
     await until(
       () => timeOf(play).ticks > 10 && countOf(play) > 10,
       () => JSON.stringify(timeOf(play)),

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createStore, storeInputs } from '@thrashplay/wishem-core'
-import { createConstructList } from '@thrashplay/wishem-construct-manager'
+import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
 import type { ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
 import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Page, type PageProps } from './Page.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
+import { colorFault, updatePart } from './test/stage.js'
 
 const modelFolder = resolve(import.meta.dirname, '../../workbench/model')
 const readJson = (path: string): unknown => JSON.parse(readFileSync(resolve(modelFolder, path), 'utf8'))
@@ -223,6 +224,102 @@ describe('Page', () => {
         await new Promise((done) => setTimeout(done, 0))
       })
       expect(hub.record().map(({ type, source }) => [type, source])).toEqual([['constructs/start', 'screen-input']])
+    })
+
+    describe('the stage link', () => {
+      class FakeSocket {
+        static instances: FakeSocket[] = []
+        readonly handlers = new Map<string, ((event: { data?: unknown }) => void)[]>()
+        readyState = 0
+        readonly url: string
+        constructor(url: string) {
+          this.url = url
+          FakeSocket.instances.push(this)
+          queueMicrotask(() => {
+            this.readyState = 1
+            this.emit('open')
+          })
+        }
+        addEventListener = (type: string, handler: (event: { data?: unknown }) => void) => {
+          this.handlers.set(type, [...(this.handlers.get(type) ?? []), handler])
+        }
+        send = () => undefined
+        close = () => {
+          this.readyState = 3
+        }
+        emit = (type: string, data?: string) => {
+          this.handlers.get(type)?.forEach((handler) => {
+            handler({ data })
+          })
+        }
+      }
+      const settle = () =>
+        act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+
+      beforeEach(() => {
+        FakeSocket.instances = []
+        vi.stubGlobal('WebSocket', FakeSocket)
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      })
+
+      afterEach(() => {
+        vi.unstubAllGlobals()
+        vi.restoreAllMocks()
+      })
+
+      it('opens one link for the run controls and the product panel, and shows the fault in both', async () => {
+        const hub = constructsHub()
+        const output = hub.attach({ id: 'screen', kind: 'output' })
+        const input = hub.attach({ id: 'screen-input', kind: 'input' })
+        const manager = hub.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })
+        draw({ port: output, input, views })
+        await act(async () => {
+          await input.submit(constructInputs.start('play'))
+          await manager.submit(
+            constructInputs.report({
+              construct: 'play',
+              status: 'running',
+              link: 'ws://127.0.0.1:4000/link',
+              time: 'paused',
+            }),
+          )
+        })
+        await settle()
+        expect(FakeSocket.instances).toHaveLength(1)
+        const fault = colorFault({ entity: SAMPLE_ENTITY, component: cid(SAMPLE_ENTITY, COUNTER_TYPE) })
+        act(() => {
+          FakeSocket.instances[0].emit(
+            'message',
+            JSON.stringify({
+              t: 'welcome',
+              protocol: 1,
+              status: 'running',
+              seq: 0,
+              state: { time: { now: 150, ticks: 3, running: false }, update: updatePart(fault) },
+            }),
+          )
+        })
+        await settle()
+        expect(FakeSocket.instances).toHaveLength(1)
+        expect(container.querySelector('aside [role="alert"]')?.textContent).toBe(
+          'The script Color failed at the event time/advance: boom. Correct the script, then press Stop and Run.',
+        )
+        expect(container.querySelector('nav button')?.textContent).toContain('Script error')
+        const items = container.querySelectorAll('nav button')
+        expect(items).toHaveLength(1)
+        act(() => {
+          ;(items[0] as HTMLElement).click()
+        })
+        expect(container.querySelector('fieldset [data-slot="title"]')?.textContent).toBe('Script error')
+      })
+
+      it('opens no link with no part constructs, and the panel shows no fault', () => {
+        const hub = baseHub()
+        draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        expect(FakeSocket.instances).toHaveLength(0)
+      })
     })
 
     describe('the order of the run area', () => {

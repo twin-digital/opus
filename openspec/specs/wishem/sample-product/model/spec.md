@@ -46,11 +46,11 @@ The root entry of the package SHALL export the IDs of the two component types, o
 
 ### Requirement: A tick adds 1 to each count
 
-The package SHALL give the count behavior: a native behavior for the component type `Counter`, which the update subsystem runs. At each tick, it SHALL add 1 to the `count` value of each `Counter` component when the value is a number. It SHALL NOT change a value that is not a number. It SHALL NOT refuse a tick.
+The package SHALL give the script `Count`: `scripts/Count.ts` and `scripts/Count.script.json`, for the component type `Counter`. Its handler of `time/advance` SHALL add 1 to the `count` value of each `Counter` component when the value is a number. It SHALL NOT change a value that is not a number. It SHALL NOT refuse a tick.
 
 #### Scenario: Three ticks
 
-- **WHEN** a hub has the time subsystem first and the update subsystem of the sample store with the count behavior second, and it gets three ticks
+- **WHEN** a hub has the time subsystem first, the two subsystems of the update of the sample store with the scripts of the sample product after it, and it gets `update/start` and three ticks
 - **THEN** the count of the sample entity is the number `3`
 
 #### Scenario: A count that a person set
@@ -75,7 +75,7 @@ The package SHALL give the count behavior: a native behavior for the component t
 
 #### Scenario: An input of the store
 
-- **WHEN** the update subsystem with the count behavior gets `store/set-field` that sets the color to `#15803d`
+- **WHEN** the update subsystem with the scripts of the sample product gets `store/set-field` that sets the color to `#15803d`
 - **THEN** the part holds `#15803d`, as with the store alone
 
 ### Requirement: The count follows the record
@@ -84,7 +84,7 @@ The count SHALL depend only on the inputs of the record. A rewind and a replay S
 
 #### Scenario: A replay
 
-- **WHEN** a hub with the time subsystem and the update subsystem with the count behavior gets five ticks, and a new hub replays its record
+- **WHEN** a hub with the time subsystem and the two subsystems of the update with the scripts of the sample product gets `update/start` and five ticks, and a new hub replays its record
 - **THEN** the new hub has the same count
 
 #### Scenario: A rewind
@@ -94,7 +94,7 @@ The count SHALL depend only on the inputs of the record. A rewind and a replay S
 
 #### Scenario: The clock advances the count
 
-- **WHEN** a clock with a step length of 100 milliseconds starts on a hub with the time subsystem and the update subsystem with the count behavior, and 500 milliseconds of real time pass
+- **WHEN** a clock with a step length of 100 milliseconds starts on a hub with the time subsystem and the two subsystems of the update with the scripts of the sample product, the scripts started, and 500 milliseconds of real time pass
 - **THEN** the count is `5`
 
 ### Requirement: The sample product package uses no Node.js API
@@ -106,27 +106,13 @@ The root entry of the package SHALL use no Node.js API and SHALL compile with no
 - **WHEN** a source file of the package imports `node:path`
 - **THEN** the build of the package fails
 
-### Requirement: The root entry exports the behaviors of the product
-
-The root entry of the package SHALL export the list `behaviors`, which holds the count behavior and then the color behavior. It SHALL be the one export that a product construct needs from the code of the product. The list SHALL import nothing of the workbench.
-
-#### Scenario: The construct manager loads the behaviors
-
-- **WHEN** the workbench names `@thrashplay/wishem-sample-product` as the product code, and a product construct gets three ticks
-- **THEN** the count of the sample entity is three more than the count at the start, and the color is `#a16207`
-
-#### Scenario: The list
-
-- **WHEN** a test reads `behaviors` of the root entry
-- **THEN** the list holds two behaviors: the count behavior for the component type `Counter`, and then the color behavior for the component type `Color`
-
 ### Requirement: A tick sets each color
 
-The package SHALL give the color behavior: a native behavior for the component type `Color`, which the update subsystem runs. At each tick, it SHALL set the `color` field of each `Color` component to the color at the position `ticks` modulo 4 of the list `#1d4ed8`, `#b91c1c`, `#15803d`, `#a16207`. The first color of the list SHALL be the color of the model folder. The behavior SHALL be a pure function of the fields and the tick.
+The package SHALL give the script `Color`: `scripts/Color.ts` and `scripts/Color.script.json`, for the component type `Color`. Its handler of `time/advance` SHALL set the `color` field of each `Color` component to the color at the position `ticks` modulo 4 of the list `#1d4ed8`, `#b91c1c`, `#15803d`, `#a16207`. The first color of the list SHALL be the color of the model folder. The handler SHALL be a pure function of the props and the event.
 
 #### Scenario: One tick
 
-- **WHEN** a hub has the time subsystem first and the update subsystem of the sample store with the behaviors of the sample product second, and it gets one tick
+- **WHEN** a hub has the time subsystem first, the two subsystems of the update of the sample store with the scripts of the sample product after it, and it gets `update/start` and one tick
 - **THEN** the color of the sample entity is `#b91c1c`
 
 #### Scenario: Four ticks
@@ -190,3 +176,22 @@ Each sidecar of `views/react/` of the sample product SHALL hold a prop map. The 
 
 - **WHEN** the label of the field `count` of the component type `Counter` changes to `Total`, and the React renderer draws a `Counter` component with the value `42`
 - **THEN** the view `Count` gets the prop `count` with `42`, and it shows the text `Count 42`
+
+### Requirement: The sample product has scripts
+
+The folder `scripts/` of the sample product SHALL hold the scripts `Color` and `Count`, each with a sidecar that has a prop map, and the generated files `Color.script.gen.ts` and `Count.script.gen.ts`. The sidecar of `Color` SHALL map `color` to `fld_694d6cb2-97e8-444e-961e-aa76744837fb`. The sidecar of `Count` SHALL map `count` to `fld_ef085a2e-22ef-4409-bac4-9cd5648d0705`. The root entry SHALL NOT import a script.
+
+#### Scenario: The sidecars
+
+- **WHEN** a test reads `scripts/Color.script.json` and `scripts/Count.script.json`
+- **THEN** the first has the component type `ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512` and the prop map `{ "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" }`, and the second has the component type `ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d` and the prop map `{ "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }`
+
+#### Scenario: The generated files are current
+
+- **WHEN** a test runs the generator of the script types with `check: true` on `scripts/` and the definitions of `model/`
+- **THEN** each file has the status `current`
+
+#### Scenario: The product construct runs the scripts
+
+- **WHEN** the workbench names `nodejs/wishem/sample-product/scripts` as the product scripts, and a product construct gets three ticks
+- **THEN** the count of the sample entity is three more than the count at the start, and the color is `#a16207`

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COLORS } from './color-behavior.js'
+import { COLORS } from './colors.js'
 import { COLOR_CASES, FALLBACK_COLOR } from './color-cases.js'
 
 const COLOR_RULE = /^#[0-9a-fA-F]{6}$/

@@ -1,0 +1,124 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
+import { afterEach, describe, expect, it } from 'vitest'
+import { checkProductScripts } from './node.js'
+
+const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
+
+const SIDECAR = JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } })
+const CODE = "export default { 'time/advance': () => undefined }\n"
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Rejects when the check does not end in 21 seconds. */
+const within = async <T>(promise: Promise<T>): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('The check did not end in 21 seconds.'))
+        }, 21000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+describe('checkProductScripts', () => {
+  const folders: string[] = []
+  const pids: number[] = []
+
+  const write = async (files: Record<string, string>) => {
+    const folder = await mkdtemp(join(tmpdir(), 'wishem-check-scripts-'))
+    folders.push(folder)
+    for (const [name, text] of Object.entries(files)) {
+      await writeFile(join(folder, name), text)
+    }
+    return folder
+  }
+
+  afterEach(async () => {
+    for (const pid of pids.splice(0)) {
+      if (alive(pid)) {
+        process.kill(pid, 'SIGKILL')
+      }
+    }
+    for (const folder of folders.splice(0)) {
+      await rm(folder, { recursive: true, force: true })
+    }
+  })
+
+  it('gives ok and the count for the sample scripts', { timeout: 30000 }, async () => {
+    expect(await within(checkProductScripts(SAMPLE_SCRIPTS))).toEqual({ ok: true, count: 2 })
+  })
+
+  it('gives the reason scripts for a sidecar with no prop map', { timeout: 30000 }, async () => {
+    const folder = await write({
+      'Thing.script.json': JSON.stringify({ componentType: COUNTER_TYPE }),
+      'Thing.ts': CODE,
+    })
+    const result = await within(checkProductScripts(folder))
+    expect(result).toMatchObject({ ok: false, reason: 'scripts' })
+    expect(result.ok ? '' : result.message).toContain('Thing.script.json')
+  })
+
+  it('gives the reason scripts for a folder that does not exist', { timeout: 30000 }, async () => {
+    const folder = await write({})
+    const result = await within(checkProductScripts(join(folder, 'missing')))
+    expect(result).toMatchObject({ ok: false, reason: 'scripts' })
+  })
+
+  it(
+    'gives the reason load for a code file that does not end, in 7 seconds, and leaves no process',
+    {
+      timeout: 30000,
+    },
+    async () => {
+      const folder = await write({
+        'Thing.script.json': SIDECAR,
+        'Thing.ts': 'console.log(`pid ${process.pid}`)\nawait new Promise(() => undefined)\nexport default {}\n',
+      })
+      const lines: string[] = []
+      const began = Date.now()
+      const result = await within(checkProductScripts(folder, { onLine: (line) => lines.push(line) }))
+      expect(Date.now() - began).toBeLessThanOrEqual(7000)
+      expect(result).toMatchObject({ ok: false, reason: 'load' })
+      const pid = Number(lines.find((line) => line.startsWith('pid '))?.slice(4))
+      expect(pid).toBeGreaterThan(0)
+      pids.push(pid)
+      expect(alive(pid)).toBe(false)
+    },
+  )
+
+  it(
+    'gives each output line of the child to onLine, from a process that is not the test',
+    {
+      timeout: 30000,
+    },
+    async () => {
+      const folder = await write({
+        'Thing.script.json': SIDECAR,
+        'Thing.ts': `console.log(\`pid \${process.pid}\`)\n${CODE}`,
+      })
+      const lines: string[] = []
+      const result = await within(checkProductScripts(folder, { onLine: (line) => lines.push(line) }))
+      expect(result).toEqual({ ok: true, count: 1 })
+      const pid = Number(lines[0]?.slice(4))
+      expect(lines[0]).toMatch(/^pid \d+$/)
+      expect(pid).not.toBe(process.pid)
+    },
+  )
+})

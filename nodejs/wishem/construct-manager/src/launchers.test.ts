@@ -10,9 +10,13 @@ import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { createProductHub } from './product-construct.js'
 
-const stubs = vi.hoisted(() => ({ children: [] as unknown[], forks: [] as unknown[][] }))
+const stubs = vi.hoisted(() => ({ children: [] as unknown[], forks: [] as unknown[][], spawns: [] as unknown[][] }))
 
 vi.mock('node:child_process', () => ({
+  spawn: (...args: unknown[]) => {
+    stubs.spawns.push(args)
+    return { on: vi.fn(), unref: vi.fn() }
+  },
   fork: (...args: unknown[]) => {
     stubs.forks.push(args)
     const child = stubs.children.at(-1)
@@ -23,7 +27,7 @@ vi.mock('node:child_process', () => ({
   },
 }))
 
-const { checkProductCode, childProcessLauncher } = await import('./launchers.js')
+const { checkProductScripts, childProcessLauncher } = await import('./launchers.js')
 
 type SendCallback = (error: Error | null) => void
 
@@ -184,18 +188,32 @@ describe('childProcessLauncher on the start', () => {
   beforeEach(() => {
     stubs.children.length = 0
     stubs.forks.length = 0
+    stubs.spawns.length = 0
   })
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('forks the process file with no exec arguments, a piped output, and the JSON serialization', async () => {
+  it('forks the process file with the permission model, an empty environment, a piped output, and the JSON serialization', async () => {
     makeLiveChild()
     const launched = await childProcessLauncher()(start)
     const [file, args, options] = stubs.forks[0]
     expect(String(file)).toMatch(/product-construct-process\.js$/)
     expect(args).toEqual([])
-    expect(options).toEqual({ execArgv: [], stdio: ['ignore', 'pipe', 'pipe', 'ipc'], serialization: 'json' })
+    expect(options).toMatchObject({ env: {}, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], serialization: 'json' })
+    expect((options as { execArgv: string[] }).execArgv[0]).toBe('--permission')
+    await launched.close()
+  })
+
+  it('starts a detached reaper with no shell for the parent and the child', async () => {
+    makeLiveChild()
+    const launched = await childProcessLauncher()(start)
+    expect(stubs.spawns).toHaveLength(1)
+    const [file, args, options] = stubs.spawns[0]
+    expect(file).toBe(process.execPath)
+    expect((args as string[]).slice(2)).toEqual([String(process.pid), '4242'])
+    expect(options).toMatchObject({ detached: true, stdio: 'ignore' })
+    expect(options).not.toHaveProperty('shell')
     await launched.close()
   })
 
@@ -207,10 +225,17 @@ describe('childProcessLauncher on the start', () => {
     await launched.close()
   })
 
-  it('sends stepMs and productCode in the start message when the options are set', async () => {
+  it('sends productScripts in the start message when the option is set', async () => {
     const { sent } = makeLiveChild()
-    const launched = await childProcessLauncher({ stepMs: 20, productCode: 'file:///product.js' })(start)
-    expect(sent[0]).toMatchObject({ t: 'start', stepMs: 20, productCode: 'file:///product.js' })
+    const launched = await childProcessLauncher({ productScripts: '/product/scripts' })(start)
+    expect(sent[0]).toMatchObject({ t: 'start', productScripts: '/product/scripts' })
+    await launched.close()
+  })
+
+  it('sends stepMs in the start message when the option is set', async () => {
+    const { sent } = makeLiveChild()
+    const launched = await childProcessLauncher({ stepMs: 20 })(start)
+    expect(sent[0]).toMatchObject({ t: 'start', stepMs: 20 })
     await launched.close()
   })
 
@@ -450,47 +475,54 @@ describe('childProcessLauncher on close', () => {
   })
 })
 
-describe('checkProductCode with a stub child', () => {
+describe('checkProductScripts with a stub child', () => {
   beforeEach(() => {
     stubs.children.length = 0
     stubs.forks.length = 0
+    stubs.spawns.length = 0
   })
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('forks with no output pipe', async () => {
+  it('sends the folder, forks with a piped output, and gives the count', async () => {
+    const child = makeChild((_message, _callback, self) => {
+      queueMicrotask(() => self.emit('message', { t: 'checked', count: 2 }))
+    })
+    expect(await checkProductScripts('/product/scripts')).toEqual({ ok: true, count: 2 })
+    expect(child.send).toHaveBeenCalledWith({ t: 'check-scripts', folder: '/product/scripts' }, expect.any(Function))
+    expect(stubs.forks[0][2]).toMatchObject({ env: {}, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
+    const { execArgv } = stubs.forks[0][2] as { execArgv: string[] }
+    expect(execArgv[0]).toBe('--permission')
+    expect(execArgv).not.toContain('--allow-net')
+  })
+
+  it('starts a reaper for the child of the check', async () => {
     makeChild((_message, _callback, self) => {
       queueMicrotask(() => self.emit('message', { t: 'checked', count: 1 }))
     })
-    expect(await checkProductCode('file:///product.js')).toEqual({ ok: true, count: 1 })
-    expect(stubs.forks[0][2]).toMatchObject({ stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
+    await checkProductScripts('/product/scripts')
+    expect((stubs.spawns[0][1] as string[]).slice(2)).toEqual([String(process.pid), '4242'])
   })
 
-  it('gives load with the message of an error event', async () => {
+  it('gives scripts with the message of a refusal', async () => {
     makeChild((_message, _callback, self) => {
-      queueMicrotask(() => self.emit('error', new Error('boom')))
+      queueMicrotask(() => self.emit('message', { t: 'refused', reason: 'scripts', message: 'Count.ts: no' }))
     })
-    expect(await checkProductCode('file:///product.js')).toEqual({ ok: false, reason: 'load', message: 'boom' })
-  })
-
-  it('gives load with the exit text when the child ends with no answer', async () => {
-    makeChild((_message, _callback, self) => {
-      queueMicrotask(() => self.emit('close', 1, null))
-    })
-    expect(await checkProductCode('file:///product.js')).toEqual({
+    expect(await checkProductScripts('/product/scripts')).toEqual({
       ok: false,
-      reason: 'load',
-      message: 'The process of the construct ended with the exit code 1.',
+      reason: 'scripts',
+      message: 'Count.ts: no',
     })
   })
 
-  it('keeps no timer after the answer', async () => {
+  it('gives load when the check does not end in answerMs, and kills the child', async () => {
     vi.useFakeTimers()
-    makeChild((_message, _callback, self) => {
-      queueMicrotask(() => self.emit('message', { t: 'checked', count: 2 }))
-    })
-    expect(await checkProductCode('file:///product.js')).toEqual({ ok: true, count: 2 })
+    const child = makeChild(() => undefined)
+    const result = checkProductScripts('/product/scripts', { answerMs: 3000 })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await result).toEqual({ ok: false, reason: 'load', message: 'The check did not end in 3 seconds.' })
+    expect(child.kill).toHaveBeenCalledWith('SIGKILL')
     expect(vi.getTimerCount()).toBe(0)
   })
 })

@@ -1,0 +1,369 @@
+// @vitest-environment node
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
+import { generateScriptTypes, scriptTypesLines, type ScriptTypesResult } from './script-types.js'
+
+const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+const NEXT_FIELD = 'fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102'
+const STEPS_FIELD = 'fld_7a8b9c0d-1e2f-4a3b-8c4d-6e7f80910213'
+const COMMAND = 'pnpm --filter @thrashplay/wishem-workbench-app generate'
+
+const color = (label = 'color'): ComponentTypeDefinition => ({
+  id: COLOR,
+  label: 'Color',
+  fields: [{ id: COLOR_FIELD, label, type: 'string' }],
+})
+const counter = (label = 'count'): ComponentTypeDefinition => ({
+  id: COUNTER,
+  label: 'Counter',
+  fields: [{ id: COUNT_FIELD, label, type: 'number' }],
+})
+
+const EXPECTED_COLOR = `// Generated from Color.script.json and the definition of its component type. Do not edit.
+// To write this file again: ${COMMAND}
+
+import type { Script } from '@thrashplay/wishem-scripts'
+
+/** The props of the component type "Color" (${COLOR}). */
+export interface Props {
+  /** The field "color" (${COLOR_FIELD}). */
+  readonly color: string | undefined
+}
+
+/** The handlers of a script of the component type "Color" (${COLOR}). */
+export type Handlers = Script<Props>
+`
+
+describe('generateScriptTypes', () => {
+  let folder = ''
+
+  const sidecar = (name: string, componentType: string, props?: Record<string, string>, extra = {}) => {
+    writeFileSync(
+      join(folder, `${name}.script.json`),
+      `${JSON.stringify({ componentType, ...(props === undefined ? {} : { props }), ...extra })}\n`,
+    )
+  }
+  const text = (file: string) => readFileSync(join(folder, file), 'utf8')
+  const run = (definitions: ComponentTypeDefinition[], options: { check?: boolean } = {}) =>
+    generateScriptTypes({ definitions, scripts: folder, command: COMMAND, ...options })
+  const files = (result: ScriptTypesResult) => result.files.map(({ file, status }) => ({ file, status }))
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'wishem-script-types-'))
+  })
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true })
+  })
+
+  it('writes the text of the design for the script Color', async () => {
+    sidecar('Color', COLOR, { color: COLOR_FIELD })
+    const result = await run([color()])
+    expect(text('Color.script.gen.ts')).toBe(EXPECTED_COLOR)
+    expect(result).toEqual({
+      files: [{ file: 'Color.script.gen.ts', status: 'written', addedProps: ['color'], removedProps: [] }],
+      warnings: [],
+      errors: [],
+    })
+  })
+
+  it('gives the types of each field type, in the order of the map', async () => {
+    sidecar('Task', COUNTER, {
+      next: NEXT_FIELD,
+      steps: STEPS_FIELD,
+      count: COUNT_FIELD,
+      done: 'fld_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8091',
+    })
+    await run([
+      {
+        id: COUNTER,
+        label: 'Task',
+        fields: [
+          { id: COUNT_FIELD, label: 'count', type: 'number' },
+          { id: 'fld_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8091', label: 'done', type: 'boolean' },
+          { id: NEXT_FIELD, label: 'next', type: 'reference' },
+          { id: STEPS_FIELD, label: 'steps', type: 'reference-list' },
+        ],
+      },
+    ])
+    const members = [...text('Task.script.gen.ts').matchAll(/^ {2}readonly (.*)$/gm)].map((match) => match[1])
+    expect(members).toEqual([
+      'next: string | undefined',
+      'steps: readonly string[] | undefined',
+      'count: number | undefined',
+      'done: boolean | undefined',
+    ])
+  })
+
+  it('gives a bytes field and an asset field as a string', async () => {
+    const IMAGE_FIELD = 'fld_6f7a8b9c-0d1e-4f2a-8b3c-5d6e7f8091a2'
+    const SHEET_FIELD = 'fld_7a8b9c0d-1e2f-4a3b-8c4d-6e7f8091a2b3'
+    sidecar('Task', COUNTER, { image: IMAGE_FIELD, sheet: SHEET_FIELD })
+    await run([
+      {
+        id: COUNTER,
+        label: 'Task',
+        fields: [
+          { id: IMAGE_FIELD, label: 'image', type: 'bytes' },
+          { id: SHEET_FIELD, label: 'sheet', type: 'asset' },
+        ],
+      },
+    ])
+    const members = [...text('Task.script.gen.ts').matchAll(/^ {2}readonly (.*)$/gm)].map((match) => match[1])
+    expect(members).toEqual(['image: string | undefined', 'sheet: string | undefined'])
+  })
+
+  it('writes the command of the caller in the header', async () => {
+    sidecar('Color', COLOR, { color: COLOR_FIELD })
+    await generateScriptTypes({ definitions: [color()], scripts: folder, command: 'run it' })
+    expect(text('Color.script.gen.ts')).toContain('// To write this file again: run it\n')
+  })
+
+  it('removes a generated file that has no sidecar', async () => {
+    writeFileSync(join(folder, 'Old.script.gen.ts'), 'export interface Props {\n  readonly gone: string\n}\n')
+    const result = await run([])
+    expect(existsSync(join(folder, 'Old.script.gen.ts'))).toBe(false)
+    expect(result.files).toEqual([
+      { file: 'Old.script.gen.ts', status: 'removed', addedProps: [], removedProps: ['gone'] },
+    ])
+  })
+
+  it('writes the status current for a file that is current', async () => {
+    sidecar('Color', COLOR, { color: COLOR_FIELD })
+    await run([color()])
+    expect(files(await run([color()]))).toEqual([{ file: 'Color.script.gen.ts', status: 'current' }])
+  })
+
+  describe('with check', () => {
+    it('changes no file and gives not-current for a file that does not exist', async () => {
+      sidecar('Color', COLOR, { color: COLOR_FIELD })
+      const result = await run([color()], { check: true })
+      expect(existsSync(join(folder, 'Color.script.gen.ts'))).toBe(false)
+      expect(files(result)).toEqual([{ file: 'Color.script.gen.ts', status: 'not-current' }])
+    })
+
+    it('keeps a generated file that has no sidecar and gives not-current', async () => {
+      writeFileSync(join(folder, 'Old.script.gen.ts'), 'x\n')
+      const result = await run([], { check: true })
+      expect(existsSync(join(folder, 'Old.script.gen.ts'))).toBe(true)
+      expect(files(result)).toEqual([{ file: 'Old.script.gen.ts', status: 'not-current' }])
+    })
+
+    it('changes no sidecar that has no prop map', async () => {
+      sidecar('Count', COUNTER)
+      const before = text('Count.script.json')
+      const result = await run([counter()], { check: true })
+      expect(text('Count.script.json')).toBe(before)
+      expect(result.files).toEqual([
+        { file: 'Count.script.gen.ts', status: 'not-current', addedProps: ['count'], removedProps: [] },
+        { file: 'Count.script.json', status: 'not-current', addedProps: ['count'], removedProps: [] },
+      ])
+    })
+  })
+
+  describe('a new sidecar', () => {
+    it('gets the prop map of the labels, and keeps its other keys', async () => {
+      sidecar('Count', COUNTER, undefined, { note: 'keep' })
+      const result = await run([counter()])
+      expect(text('Count.script.json')).toBe(
+        `{\n  "componentType": "${COUNTER}",\n  "note": "keep",\n  "props": {\n    "count": "${COUNT_FIELD}"\n  }\n}\n`,
+      )
+      expect(result.files).toEqual([
+        { file: 'Count.script.gen.ts', status: 'written', addedProps: ['count'], removedProps: [] },
+        { file: 'Count.script.json', status: 'changed', addedProps: ['count'], removedProps: [] },
+      ])
+    })
+
+    it('keeps the prop map after a new label', async () => {
+      sidecar('Count', COUNTER)
+      await run([counter()])
+      const before = text('Count.script.json')
+      const result = await run([counter('Total')])
+      expect(text('Count.script.json')).toBe(before)
+      expect(text('Count.script.gen.ts')).toContain('readonly count: number | undefined')
+      expect(text('Count.script.gen.ts')).toContain('The field "Total"')
+      expect(files(result)).toEqual([{ file: 'Count.script.gen.ts', status: 'changed' }])
+    })
+
+    it('gives an error for a label with no usable name, and writes no map and no file', async () => {
+      sidecar('Count', COUNTER)
+      const before = text('Count.script.json')
+      const result = await run([counter('***')])
+      expect(result.errors).toEqual([
+        `Count.script.json: the label of the field ${COUNT_FIELD} of the component type ${COUNTER} gives an empty name`,
+      ])
+      expect(text('Count.script.json')).toBe(before)
+      expect(existsSync(join(folder, 'Count.script.gen.ts'))).toBe(false)
+      expect(result.files).toEqual([])
+    })
+
+    it('does not write the map when the sidecar changed while the generator ran', async () => {
+      sidecar('Count', COUNTER)
+      const edited = `${JSON.stringify({ componentType: COUNTER, note: 'edit' })}\n`
+      const result = await generateScriptTypes({
+        definitions: [counter()],
+        scripts: folder,
+        command: COMMAND,
+        beforeSidecarWrite: (file) => {
+          writeFileSync(join(folder, file), edited)
+        },
+      })
+      expect(text('Count.script.json')).toBe(edited)
+      expect(result.errors).toEqual([
+        'Count.script.json: the file changed while the generator ran, so the prop map is not written',
+      ])
+      expect(existsSync(join(folder, 'Count.script.gen.ts'))).toBe(false)
+      expect(result.files).toEqual([])
+    })
+  })
+
+  describe('a component type with no definition', () => {
+    it('gives a warning and writes no file and no map', async () => {
+      sidecar('Count', COUNTER)
+      sidecar('Color', COLOR, { color: COLOR_FIELD })
+      const result = await run([])
+      expect(result.warnings).toEqual([
+        `Color.script.json: the component type ${COLOR} has no definition, so the file is not written`,
+        `Count.script.json: the component type ${COUNTER} has no definition, so the file is not written`,
+      ])
+      expect(result.errors).toEqual([])
+      expect(result.files).toEqual([])
+      expect(text('Count.script.json')).toBe(`${JSON.stringify({ componentType: COUNTER })}\n`)
+      expect(existsSync(join(folder, 'Color.script.gen.ts'))).toBe(false)
+    })
+
+    it('keeps an existing generated file', async () => {
+      sidecar('Color', COLOR, { color: COLOR_FIELD })
+      await run([color()])
+      const result = await run([])
+      expect(existsSync(join(folder, 'Color.script.gen.ts'))).toBe(true)
+      expect(result.files).toEqual([])
+    })
+  })
+
+  describe('a prop map that exists', () => {
+    it('gives a warning for a name whose field the definition does not have', async () => {
+      sidecar('Color', COLOR, { color: COLOR_FIELD, gone: 'fld_00000000-0000-4000-8000-000000000000' })
+      const result = await run([color()])
+      expect(result.warnings).toEqual([
+        `Color.script.json: the prop "gone" names the field fld_00000000-0000-4000-8000-000000000000, which the component type ${COLOR} does not have, so the type Props has no member for it`,
+      ])
+      expect(text('Color.script.gen.ts')).not.toContain('gone')
+    })
+
+    it('gives a warning for a field that has no name', async () => {
+      sidecar('Color', COLOR, {})
+      const result = await run([color()])
+      expect(result.warnings).toEqual([
+        `Color.script.json: the field ${COLOR_FIELD} ("color") of the component type ${COLOR} has no name in the prop map, so the script does not get it. Add a name to "props" to give it to the script.`,
+      ])
+    })
+
+    it('gives the member names in the order of the map', async () => {
+      sidecar('Both', COUNTER, { total: COUNT_FIELD, alpha: COLOR_FIELD })
+      await run([
+        {
+          id: COUNTER,
+          label: 'Both',
+          fields: [
+            { id: COLOR_FIELD, label: 'a', type: 'string' },
+            { id: COUNT_FIELD, label: 'b', type: 'number' },
+          ],
+        },
+      ])
+      const members = [...text('Both.script.gen.ts').matchAll(/^ {2}readonly (\w+):/gm)].map((match) => match[1])
+      expect(members).toEqual(['total', 'alpha'])
+    })
+  })
+
+  describe('a sidecar that is not correct', () => {
+    it('gives an error for text that is not JSON, and writes the other files', async () => {
+      writeFileSync(join(folder, 'Broken.script.json'), '{ not json')
+      sidecar('Color', COLOR, { color: COLOR_FIELD })
+      const result = await run([color()])
+      expect(result.errors).toEqual(['Broken.script.json: the text is not valid JSON'])
+      expect(files(result)).toEqual([{ file: 'Color.script.gen.ts', status: 'written' }])
+    })
+
+    it('gives the error of the parse for a prop map with a name that is not correct', async () => {
+      sidecar('Color', COLOR, { 'max-health': COLOR_FIELD })
+      const result = await run([color()])
+      expect(result.errors).toEqual(['Color.script.json: the entry "props" is not a map from names to field IDs'])
+    })
+
+    it('gives an error for a sidecar with no component type', async () => {
+      writeFileSync(join(folder, 'Color.script.json'), '{}\n')
+      const result = await run([color()])
+      expect(result.errors).toEqual(['Color.script.json: the sidecar is not an object with a text "componentType"'])
+    })
+
+    it('keeps the generated file of a sidecar that has an error', async () => {
+      sidecar('Color', COLOR, { color: COLOR_FIELD })
+      await run([color()])
+      sidecar('Color', COLOR, { 'max-health': COLOR_FIELD })
+      await run([color()])
+      expect(existsSync(join(folder, 'Color.script.gen.ts'))).toBe(true)
+    })
+  })
+
+  it('gives an error for a folder that cannot be read', async () => {
+    const missing = join(folder, 'missing')
+    const result = await generateScriptTypes({ definitions: [], scripts: missing, command: COMMAND })
+    expect(result.files).toEqual([])
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toContain(`${missing}: the folder of the scripts cannot be read`)
+  })
+
+  it('ignores a file that is not a sidecar and not a generated file', async () => {
+    writeFileSync(join(folder, 'Color.ts'), 'export default {}\n')
+    writeFileSync(join(folder, 'colors.ts'), 'export {}\n')
+    expect(await run([color()])).toEqual({ files: [], warnings: [], errors: [] })
+  })
+})
+
+describe('scriptTypesLines', () => {
+  const file = (
+    status: ScriptTypesResult['files'][number]['status'],
+    added: string[] = [],
+    removed: string[] = [],
+  ) => ({
+    file: 'Count.script.gen.ts',
+    status,
+    addedProps: added,
+    removedProps: removed,
+  })
+
+  it('gives one line for each warning, each error, and each file that is not current', () => {
+    const lines = scriptTypesLines({
+      warnings: ['w'],
+      errors: ['e'],
+      files: [
+        file('written', ['count']),
+        file('changed', ['a'], ['b']),
+        file('removed'),
+        file('not-current', [], ['x']),
+        file('current'),
+      ],
+    })
+    expect(lines).toEqual([
+      'wishem: warning: w',
+      'wishem: error: e',
+      'wishem: wrote Count.script.gen.ts: added count',
+      'wishem: changed Count.script.gen.ts: added a, removed b',
+      'wishem: removed Count.script.gen.ts',
+      'wishem: Count.script.gen.ts is not current: removed x',
+    ])
+  })
+
+  it('gives no text after the name when no prop changed', () => {
+    expect(scriptTypesLines({ warnings: [], errors: [], files: [file('changed')] })).toEqual([
+      'wishem: changed Count.script.gen.ts',
+    ])
+  })
+})

@@ -129,4 +129,42 @@ describe('EntityList', () => {
     expect(container.querySelectorAll('button')).toHaveLength(0)
     expect(container.textContent).toContain('No entities yet.')
   })
+
+  it('shows the badge Script error after the name of an item with a script error, and in its accessible name', () => {
+    draw({ items: [{ ...items[0], scriptError: true }, items[1]] })
+    const [first, second] = buttons()
+    expect(leaves(first).map((span) => span.textContent)).toEqual(['Color, Counter', 'Script error', 'e_99969ed3'])
+    expect(first.textContent).toContain('Script error')
+    expect(leaves(first)[1].classList.contains('text-danger-text')).toBe(true)
+    expect(second.textContent).not.toContain('Script error')
+  })
+
+  it('shows the badges Disabled and Script error together', () => {
+    draw({ items: [{ ...items[0], enabled: false, scriptError: true }, items[1]] })
+    expect(leaves(buttons()[0]).map((span) => span.textContent)).toEqual([
+      'Color, Counter',
+      'Disabled',
+      'Script error',
+      'e_99969ed3',
+    ])
+  })
+
+  it('shows the badge Script error after the name of an item with a script error, and in its accessible name', () => {
+    draw({ items: [{ ...items[0], scriptError: true }, items[1]] })
+    const [first, second] = buttons()
+    expect(leaves(first).map((span) => span.textContent)).toEqual(['Color, Counter', 'Script error', 'e_99969ed3'])
+    expect(first.textContent).toContain('Script error')
+    expect(leaves(first)[1].classList.contains('text-danger-text')).toBe(true)
+    expect(second.textContent).not.toContain('Script error')
+  })
+
+  it('shows the badges Disabled and Script error together', () => {
+    draw({ items: [{ ...items[0], enabled: false, scriptError: true }, items[1]] })
+    expect(leaves(buttons()[0]).map((span) => span.textContent)).toEqual([
+      'Color, Counter',
+      'Disabled',
+      'Script error',
+      'e_99969ed3',
+    ])
+  })
 })

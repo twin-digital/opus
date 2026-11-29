@@ -329,20 +329,6 @@ The `assets` of a model SHALL be a list of assets. An asset SHALL have the form 
 - **WHEN** two assets have the same ID
 - **THEN** the model is not correct, and the problem names the second asset and the ID
 
-### Requirement: An asset is not live
-
-An asset SHALL get no event, SHALL have no place in the model order, and no renderer SHALL draw it. The model order SHALL be the order of the entities only. A component of an asset SHALL take part in a construct only through a field that names its asset.
-
-#### Scenario: A behavior for the type of a component of an asset
-
-- **WHEN** a native behavior acts on the component type `Counter`, and only an asset has a `Counter` component
-- **THEN** the hub applies a tick, and the part of the store is the same object as before
-
-#### Scenario: A view for the type of a component of an asset
-
-- **WHEN** a renderer has a view for the component type `Image`, and only an asset has an `Image` component
-- **THEN** the renderer draws nothing for that component
-
 ### Requirement: A value of a bytes field is a content hash
 
 A value of a `bytes` field SHALL be a string: `sha256-` and 64 hexadecimal digits in lowercase. The value SHALL NOT be the bytes. The validation SHALL NOT check that bytes with that hash exist. The core package SHALL give one function that tells whether a value has this form.
@@ -476,3 +462,17 @@ The core package SHALL give one function that gets a model, the ID of an asset, 
 
 - **WHEN** an enabled asset has two `Image` components, and the first one has `enabled: false`
 - **THEN** the function gives the second component
+
+### Requirement: An asset gets no event and takes no place in a construct
+
+An asset SHALL get no event, SHALL have no place in the model order, and no renderer SHALL draw it. The model order SHALL be the order of the entities only. A component of an asset SHALL take part in a construct only through a field that names its asset.
+
+#### Scenario: A handler for the type of a component of an asset
+
+- **WHEN** a script has a handler for the component type `Counter`, and only an asset has a `Counter` component
+- **THEN** the hub applies a tick, no handler gets an event, and the part of the store is the same object as before
+
+#### Scenario: A view for the type of a component of an asset
+
+- **WHEN** a renderer has a view for the component type `Image`, and only an asset has an `Image` component
+- **THEN** the renderer draws nothing for that component

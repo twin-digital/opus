@@ -3,9 +3,10 @@ import { startProductConstruct } from '@thrashplay/wishem-construct-manager/node
 import type { ProductConstruct } from '@thrashplay/wishem-construct-manager/node'
 import type { Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
-import { behaviors } from '@thrashplay/wishem-sample-product'
+import { loadScripts } from '@thrashplay/wishem-scripts/node'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
+const SCRIPTS_FOLDER = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 
 export interface SampleConstructOptions {
   /** Default 0: the system selects a port. */
@@ -26,7 +27,7 @@ export const startSampleConstruct = async (options: SampleConstructOptions = {})
   return startProductConstruct({
     id: 'sample',
     model: options.edit === undefined ? model : options.edit(model),
-    behaviors,
+    scripts: await loadScripts(SCRIPTS_FOLDER),
     running: options.paused !== true,
     stepMs: 500,
     port: options.port ?? 0,

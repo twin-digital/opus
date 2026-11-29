@@ -38,3 +38,5 @@ export type {
   StoreInputs,
   StoreOptions,
 } from './store.js'
+export { fieldName, isPropName, mappedProps, newPropMap, propNames } from './prop-names.js'
+export type { MapProblem, NameProblem, PropMap, PropNames } from './prop-names.js'

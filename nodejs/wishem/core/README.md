@@ -136,6 +136,7 @@ const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-40
 - `isBytesHash(value)`: tells whether a value is a content hash.
 - `isMediaTypePattern(value)`: tells whether a value is `<type>/<subtype>`, `<type>/*`, or `*/*` in lowercase.
 - `acceptsMediaType(accept, mediaType)`: tells whether one item of the list `accept` matches a media type.
+- `fieldName(label)`, `propNames(definition, reserved?)`, `newPropMap(definition, reserved?)`, `mappedProps(props, definition, reserved?)`, `isPropName(name)`, and the type `PropMap`: the label rule of the prop names of a sidecar. The names of a prop map come from the labels of the fields: `fieldName` joins the words of a label in camel case. `reserved` is a list of names that no field can use (default: none). A renderer and the scripts use this rule.
 - `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
 
 ## Migration of a model folder of the earlier form

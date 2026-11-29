@@ -4,8 +4,9 @@
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
 // `.e2e-list-product/`, and its model is in `.e2e-list-model/`.
-// With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the product code and
-// the view files of the sample product (no test file) copied to `.e2e-run-views/`, which ESLint ignores, and its model is in `.e2e-run-model/`.
+// With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
+// sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
+// ESLint ignores, and its model is in `.e2e-run-model/`.
 import { cp } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -47,6 +48,7 @@ const productCopy = resolve(
   : '.e2e-product',
 )
 const viewsCopy = resolve(root, '.e2e-run-views')
+const scriptsCopy = resolve(root, '.e2e-run-scripts')
 
 // Overwrites files. Deletes nothing.
 await cp(modelFolder, copy, { recursive: true })
@@ -56,6 +58,7 @@ if (withList) {
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
 }
 if (withRun) {
+  await cp(resolve(root, '..', 'sample-product', 'scripts'), scriptsCopy, { recursive: true })
   // The views need the `node_modules` of the package, so the copy stays here. It holds no test file.
   await cp(resolve(root, '..', 'sample-product', 'views', 'react'), viewsCopy, {
     recursive: true,
@@ -84,7 +87,7 @@ process.on('SIGTERM', stop)
 const workbench = await startWorkbench({
   model: copy,
   product: withProduct ? productCopy : undefined,
-  productCode: withRun ? '@thrashplay/wishem-sample-product' : undefined,
+  productScripts: withRun ? scriptsCopy : undefined,
   productViews: withRun ? viewsCopy : undefined,
   port: PAGE_PORT,
   hubPort: 0,

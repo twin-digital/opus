@@ -4,7 +4,9 @@ import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } fr
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { ProductPanel } from '../components/ProductPanel.js'
 import { outcomeText } from '../outcome-text.js'
+import { faultText, useScriptFault } from './script-fault.js'
 import { usePart } from './use-part.js'
+import type { StageState } from './use-stage-link.js'
 
 /** The input types of the store `product`. */
 export const PRODUCT_SET_FIELD = 'product/set-field'
@@ -26,14 +28,17 @@ export interface ProductToolProps {
   port: PortReader
   /** With no value, each control is disabled. */
   input: InputPort | undefined
+  /** The stage link of `play`, which the page opens. */
+  stage: StageState
 }
 
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
   outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
 
 /** Draws nothing when the port reads no part `product`. */
-export const ProductTool = ({ port, input }: ProductToolProps): ReactNode => {
+export const ProductTool = ({ port, input, stage }: ProductToolProps): ReactNode => {
   const model = usePart(port, 'product') as Model | undefined
+  const fault = useScriptFault(stage)
   const [selected, setSelected] = useState<Id>()
   const wrapper = useRef<HTMLDivElement>(null)
   const focusInInspector = useRef(false)
@@ -77,6 +82,7 @@ export const ProductTool = ({ port, input }: ProductToolProps): ReactNode => {
       <ProductPanel
         model={model}
         selected={exists ? selected : undefined}
+        fault={fault && { entity: fault.entity, component: fault.component, text: faultText(fault) }}
         onSelect={setSelected}
         onChange={
           input &&

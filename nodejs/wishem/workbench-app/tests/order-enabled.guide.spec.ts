@@ -200,7 +200,7 @@ test('steps 2, 4, 5: the panel lists the components in order, and the stage draw
   expect(await count(stage)).toBe(await tick())
 })
 
-test('steps 6, 7: a disabled component has no picture, and the color behavior does not change it', async ({ page }) => {
+test('steps 6, 7: a disabled component has no picture, and the Color script does not change it', async ({ page }) => {
   await openPaused(page)
   const { stage, marked, pictures, control, tick } = parts(page)
   await expect(pictures).toHaveCount(2, WAIT)
@@ -249,7 +249,7 @@ test('steps 8, 9: a disabled entity has no picture and no count change, and a ha
   await expect(marked).toHaveCount(0, WAIT)
   await toggle(page, ENTITY_BOX, true)
   await expect(marked).toHaveCount(3, WAIT)
-  // The count behavior did not run for the disabled entity.
+  // The Count script did not run for the disabled entity.
   await expect.poll(async () => count(stage), WAIT).toBe(pausedCount)
   await expect(disabledBadge(page)).toHaveCount(0, WAIT)
 
