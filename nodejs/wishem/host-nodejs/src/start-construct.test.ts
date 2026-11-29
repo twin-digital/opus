@@ -744,6 +744,47 @@ describe('startConstruct with a product', () => {
       expect(productWarnings[0]).toContain(`"${workbenchComponent}"`)
     })
 
+    describe('A hand edit of the product folder', () => {
+      it('gives the storage of the product no targets', async () => {
+        const workbenchComponent = cid(E, GEN)
+        await writeModel(folder, [generator], generatorState(E, SPRITE_COMPONENT))
+        await writeModel(productFolder, [generator, spriteType], {
+          entities: [{ id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, GEN, {})] }],
+          assets: spriteState.assets,
+        })
+        const started = await start()
+        expect(warnings()).toEqual([])
+        const replaced = new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            reject(new Error('no replace-model of the storage of the product'))
+          }, 2000)
+          const watcher = started.hub.attach({ id: 'watcher', kind: 'output' })
+          watcher.subscribe((event) => {
+            if (event.type === 'applied' && event.input.source === PRODUCT_FILES_ID) {
+              clearTimeout(timer)
+              watcher.close()
+              resolve()
+            }
+          })
+        })
+        await writeFile(
+          productFile(),
+          JSON.stringify({
+            entities: [
+              { id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, GEN, { [TARGET]: workbenchComponent })] },
+            ],
+            assets: spriteState.assets,
+          }),
+        )
+        await replaced
+        // One yield: the storage prints its warnings in the continuation of the `submit` await.
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(warnings()).toEqual([
+          `wishem: warning in ${productFile()}: Entity ${PRODUCT_E} has the field "target" of "Generator", which refers to the component "${workbenchComponent}", and no component has that ID`,
+        ])
+      })
+    })
+
     describe('A hand edit of the workbench folder', () => {
       const PLAIN = 'ct_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
       const PLAIN_FIELD = 'fld_1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
@@ -786,6 +827,7 @@ describe('startConstruct with a product', () => {
         const replaced = nextReplace(started)
         await writeFile(path.join(folder, 'state.json'), JSON.stringify(generatorState(E, PLAIN_COMPONENT)))
         await replaced
+        // One yield: the storage prints its warnings in the continuation of the `submit` await.
         await new Promise((resolve) => setImmediate(resolve))
         const stored = part(started, 'store').entities[0]?.components[0]?.fields[TARGET]
         expect(stored).toBe(PLAIN_COMPONENT)
