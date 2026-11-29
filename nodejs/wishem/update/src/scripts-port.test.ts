@@ -403,3 +403,99 @@ describe('a product construct with a part time', () => {
     expect(countOf(hub)).toBe(1)
   })
 })
+
+describe('reloaded', () => {
+  const setOf = (label: string): ScriptSet => ({
+    scripts: [{ name: 'Thing', componentType: THING, props: { count: COUNT }, handlers: {} }],
+    digests: { Thing: label },
+    digest: label,
+  })
+
+  /** A hub whose update subsystem has the sets d1 to d3, and a port with the library or without it. */
+  const open = (withLibrary: boolean) => {
+    const library = createScriptLibrary(setOf('d1'))
+    library.add(setOf('d2'))
+    library.add(setOf('d3'))
+    const hub = createHub({
+      subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), library })],
+      checkpointInterval: 1000,
+    })
+    const controls = hub.attach({ id: 'controls', kind: 'input' })
+    hub.start()
+    const port = attachScripts(hub, withLibrary ? { library } : {})
+    return { hub, controls, port }
+  }
+
+  it('waits for update/start and sends update/reload with the version and the digest', async () => {
+    const { hub, port } = open(false)
+    const result = await port.reloaded(2, 'd2', ['AppBar'])
+    expect(result).toEqual({ ok: true, version: 2, changed: ['AppBar'] })
+    expect(types(hub)).toEqual(['scripts:update/start', 'scripts:update/reload'])
+    expect(hub.record()[1]?.payload).toEqual({ version: 2, digest: 'd2' })
+  })
+
+  it('refuses a version that the update subsystem does not have', async () => {
+    const { port } = open(false)
+    expect(await port.reloaded(9, 'd9', [])).toMatchObject({ ok: false, reason: 'invalid' })
+  })
+
+  it('sends update/reload with the last version after a rewind, with a library', async () => {
+    const { hub, controls, port } = open(true)
+    await flush()
+    const start = hub.seq
+    await port.reloaded(2, 'd2', ['Thing'])
+    await port.reloaded(3, 'd3', ['Thing'])
+    expect(update(hub).version).toBe(3)
+    await controls.submit(hubInputs.rewind(start))
+    await flush()
+    expect(types(hub).slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/reload'])
+    expect(hub.record().at(-1)?.payload).toEqual({ version: 3, digest: 'd3' })
+    expect(update(hub)).toMatchObject({ version: 3, digest: 'd3' })
+  })
+
+  it('sends update/reload with the last load after a rewind, with no library', async () => {
+    const { hub, controls, port } = open(false)
+    await flush()
+    const start = hub.seq
+    await port.reloaded(2, 'd2', ['Thing'])
+    await controls.submit(hubInputs.rewind(start))
+    await flush()
+    expect(types(hub).slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/reload'])
+    expect(hub.record().at(-1)?.payload).toEqual({ version: 2, digest: 'd2' })
+    expect(update(hub)).toMatchObject({ version: 2, digest: 'd2' })
+  })
+
+  it('sends update/reload-failed with the message after a rewind, with no library', async () => {
+    const { hub, controls, port } = open(false)
+    await flush()
+    const start = hub.seq
+    await port.reloaded(2, 'd2', ['Thing'])
+    await port.reloadFailed('Thing.ts: broken')
+    await controls.submit(hubInputs.rewind(start))
+    await flush()
+    expect(types(hub).slice(-3)).toEqual([
+      'controls:hub/rewind',
+      'scripts:update/reload',
+      'scripts:update/reload-failed',
+    ])
+    expect(update(hub)).toMatchObject({ version: 2, reloadError: { message: 'Thing.ts: broken' } })
+  })
+
+  it('sends only update/reload-failed after a rewind when no load came before it, with no library', async () => {
+    const { hub, controls, port } = open(false)
+    await flush()
+    const start = hub.seq
+    await port.reloadFailed('Thing.ts: broken')
+    await controls.submit(hubInputs.rewind(start))
+    await flush()
+    expect(types(hub).slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/reload-failed'])
+  })
+
+  it('sends no input after a rewind with no library and no load', async () => {
+    const { hub, controls } = open(false)
+    await flush()
+    await controls.submit(hubInputs.rewind(hub.seq))
+    await flush()
+    expect(types(hub).at(-1)).toBe('controls:hub/rewind')
+  })
+})

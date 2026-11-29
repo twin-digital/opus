@@ -17,6 +17,11 @@ export interface ScriptsPort {
   reload(set: ScriptSet): Promise<ReloadResult>
   /** Sends `update/reload-failed`. It comes after `update/start` in the record. */
   reloadFailed(message: string): Promise<SubmitResult>
+  /**
+   * Sends `update/reload` for a version that a host added to its own library. It comes after `update/start` in the record.
+   * The port keeps the version and the digest as the last load. After a rewind, a port with no library uses that load.
+   */
+  reloaded(version: number, digest: string, changed: readonly string[]): Promise<ReloadResult>
   close(): void
 }
 
@@ -89,27 +94,36 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       })
   }
 
-  const sendReload = (version: number) => {
-    const digest = (library?.get(version) as ScriptSet).digest
-    return port.submit({ type: UPDATE_RELOAD, payload: { version, digest } })
-  }
+  /** The last version and digest that `reloaded` sent. */
+  let lastLoad: { readonly version: number; readonly digest: string } | undefined
+
+  const sendReload = (version: number, digest: string) =>
+    port.submit({ type: UPDATE_RELOAD, payload: { version, digest } })
+
+  /** The last load that `reloaded` kept, or the last version of the library. */
+  const latestLoad = (): { readonly version: number; readonly digest: string } | undefined =>
+    lastLoad ??
+    (library === undefined ? undefined : (
+      { version: library.latest, digest: (library.get(library.latest) as ScriptSet).digest }
+    ))
 
   /** After a rewind: sends the code of the last load again. */
   const restore = (part: UpdatePart) => {
-    if (library === undefined) {
+    const latest = latestLoad()
+    if (latest === undefined && failure === null) {
       return
     }
-    const latest = library.latest
+    const differs = latest !== undefined && part.version !== latest.version
     if (failure === null) {
-      if (part.version !== latest || part.reloadError !== null) {
-        void sendReload(latest).then(ignore, ignore)
+      if (latest !== undefined && (differs || part.reloadError !== null)) {
+        void sendReload(latest.version, latest.digest).then(ignore, ignore)
       }
       return
     }
-    if (part.version !== latest) {
-      void sendReload(latest).then(ignore, ignore)
+    if (latest !== undefined && differs) {
+      void sendReload(latest.version, latest.digest).then(ignore, ignore)
     }
-    if (part.version !== latest || part.reloadError?.message !== failure) {
+    if (differs || part.reloadError?.message !== failure) {
       void port.submit({ type: UPDATE_RELOAD_FAILED, payload: { message: failure } }).then(ignore, ignore)
     }
   }
@@ -165,6 +179,12 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     }
   })
   start()
+  const reloaded = async (version: number, digest: string, changed: readonly string[]): Promise<ReloadResult> => {
+    lastLoad = { version, digest }
+    failure = null
+    const result = await sendReload(version, digest)
+    return result.ok ? { ok: true, version, changed } : result
+  }
   return {
     onFault: (listener) => {
       listeners.add(listener)
@@ -182,10 +202,9 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       }
       const changed = changedScripts(library.get(library.latest) as ScriptSet, set)
       const version = changed.length === 0 ? library.latest : library.add(set)
-      failure = null
-      const result = await sendReload(version)
-      return result.ok ? { ok: true, version, changed } : result
+      return reloaded(version, (library.get(version) as ScriptSet).digest, changed)
     },
+    reloaded,
     reloadFailed: (message) => {
       failure = message
       return port.submit({ type: UPDATE_RELOAD_FAILED, payload: { message } })
