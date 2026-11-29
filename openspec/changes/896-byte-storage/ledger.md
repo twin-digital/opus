@@ -49,3 +49,8 @@ Task 7: dispatched (implementer: sonnet), base 5cb70c57
 - Follow-up Bug #943 (R1): the label "Starts [child process, detached]" on main crosses a group boundary. Task 9: dispatched (implementer: sonnet), base 57778934
 - Task 9: implementer DONE, commit 18280371 (finish-check ok; construct-manager 22 of 22 files pass). Concerns: construct manager does not pass bytes yet (Task 10); process test checks the link, not the raw IPC message; reload test uses inProcessLauncher. Review dispatched (sonnet).
 - Task 9: review (sonnet) Spec ok, Approved, 0 C / 0 I / 3 M (to the final review: product-construct.scripts.test.ts polls with vi.waitFor; reload test has no real-process variant; long one-line doc comments). Break: bytes removed from the IPC start message fails a test. Task 9: complete (commit 18280371).
+- Task 10: dispatched (implementer: sonnet), base 602a9ef6
+- Task 10: implementer DONE, commit 94e5eda0 (finish-check ok; bytes test 5/5, child 24/24, construct-manager.test 99/99 unchanged; start tests 2/2 and 81/81). Concerns: workbench-app start tests need a fresh construct-manager dist; a refused bytes/add is only logged; both test files poll with eventually. Review dispatched (sonnet).
+- Task 10: review (sonnet) spec ✅, Needs fixes, 0 C / 1 I / 3 M. I1: no test pins bytes/add before store/set-field in the main loop (swap survives). Minors (polls with eventually where a hub event exists, and others) go to the final review. Fix round 1 dispatched (sonnet), base 94e5eda0.
+- Task 10: fix round 1 DONE, commit 82124d14 (new one-pass order test; fails with the sends swapped). Scoped re-review dispatched (sonnet).
+- Task 10: scoped re-review (sonnet) Clean, 0 C / 0 I / 1 M (the broken run fails by timeout, not by the order assertion). Task 10 complete.
