@@ -92,9 +92,11 @@ While `fault` is not `null`:
 - No handler runs.
 - The wrapped store applies each input of the store. `missed.changed` gets the names of the props that the input changed.
 - `time/advance` and `update/start` are refused with `A fault of the script <name> holds the construct.`.
+- `update/reload` sets `version`, `digest`, and `reloadError`, and keeps the fault. `missed.reloaded` gets the names of the changed scripts, in the order of the names.
+- `update/reload-failed` sets `reloadError` and keeps the fault.
 - `time/set-running` with `running` `false` keeps the fault.
 
-`time/set-running` with `running` `true` clears `fault` and `missed`. In that input, the update subsystem sends the events that the fault held back, with the rule of the events: the components of `missed.live` are the components that were live before the input, and `missed.changed` gives the changed props. A component gets at most one event, in the model order. A component that was disabled and enabled again gets no event. When `begun` is `false`, the clear sends no event. The writes of these handlers apply in the input of the clear. A handler that faults at the clear gives a new fault, and `missed` stays.
+`time/set-running` with `running` `true` clears `fault` and `missed`. In that input, the update subsystem sends the events that the fault held back, with the rule of the events: the components of `missed.live` are the components that were live before the input, and `missed.changed` gives the changed props. The handlers are those of the current version. A component of `missed.live` that is live after the clear, whose script is in `missed.reloaded`, and that gets no `start`, `enable`, or `disable`, gets `reload` and then its event of the rule (`changed` or none), before the next component. A component that gets a different type gets `start` and no `reload`. Each other component gets at most one event, in the model order. A component that was disabled and enabled again gets no event. When `begun` is `false`, the clear sends no event. The writes of these handlers apply in the input of the clear. A handler that faults at the clear gives a new fault, and `missed` stays, with `reloaded`.
 
 ## The scripts port
 
@@ -103,13 +105,17 @@ While `fault` is not `null`:
 - It sends `update/start` after the attach, and again when a fault of `update/start` clears.
 - After each applied input, when `fault` is not `null` and `running` of the part `time` is `true`, it sends `time/set-running` with `running` `false`. It sends one pause for the ticks of one call of the clock, and one after a rewind to a held fault. It does not pause after Resume.
 - `onFault(listener)` calls the listener one time for each fault with a `seq` that the port has not seen, from the time of the call. A fault of `update/start` that the hub applies during `attachScripts` goes only to the option `onFault`. A rewind to a held fault gives no call. A refusal of `update/start` gives a call with the event `update/start`. That fault has the script `update`, empty `entity` and `component`, and the text of the refusal as `message`. It returns a function that removes the listener.
+- The option `library` is the library of `createUpdate`. Without it, `reload` is refused.
+- `reload(set)` adds the set to the library and sends `update/reload` with the new version and its digest. It gives `{ ok: true, version, changed }`, or the rejection of the hub. When no script of the set differs from the last version, it adds no version and sends `update/reload` with the last version, which clears `reloadError`.
+- `reloadFailed(message)` sends `update/reload-failed`.
+- After each rewind, the port sends the current code again. When the last load succeeded and `version` is not the last version, or `reloadError` is not `null`, it sends `update/reload` with the last version. When the last load failed, it sends `update/reload` with the last version when `version` differs, and then `update/reload-failed` with the message when `reloadError` does not hold it. These inputs come before each input of the clock after the rewind.
 - `close()` detaches the port.
 
 ## The refusal of an input
 
 The update subsystem refuses the input in these cases:
 
-- A fault is held and the input is `time/advance`, `update/start`, `update/reload`, or `update/reload-failed`.
+- A fault is held and the input is `time/advance` or `update/start`.
 - The joined state has no part `time` with the numbers `ticks` and `now`, for a tick.
 
 The hub then refuses the input with the reason `invalid`, and no part changes. A fault of a handler is not a refusal: see "The fault of a handler".

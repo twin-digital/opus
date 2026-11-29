@@ -1,13 +1,22 @@
 import { TIME_ID, timeInputs } from '@thrashplay/wishem-clock'
 import type { Hub, HubEvent, SubmitResult } from '@thrashplay/wishem-hub'
+import { changedScripts, type ScriptSet } from '@thrashplay/wishem-scripts'
+import type { ScriptLibrary } from './library.js'
 import type { ScriptFault, UpdatePart } from './part.js'
-import { UPDATE_ID, UPDATE_START } from './update.js'
+import { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_START } from './update.js'
 
 export const SCRIPTS_ID = 'scripts'
+
+export type ReloadResult =
+  { ok: true; version: number; changed: readonly string[] } | Extract<SubmitResult, { ok: false }>
 
 export interface ScriptsPort {
   /** Calls the listener for each fault with a new `seq`. Returns a function that removes the listener. */
   onFault(listener: (fault: ScriptFault) => void): () => void
+  /** Adds the set to the library and sends `update/reload`. It comes after `update/start` in the record. */
+  reload(set: ScriptSet): Promise<ReloadResult>
+  /** Sends `update/reload-failed`. It comes after `update/start` in the record. */
+  reloadFailed(message: string): Promise<SubmitResult>
   close(): void
 }
 
@@ -16,6 +25,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export interface AttachScriptsOptions {
   /** Listens from before `update/start`, so it sees a fault of the start. */
   onFault?: (fault: ScriptFault) => void
+  /** The library of `createUpdate`. Default: none, so `reload` is refused. */
+  library?: ScriptLibrary
 }
 
 const ignore = (): void => undefined
@@ -40,6 +51,9 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   const seen = new Set<number>()
   let pausing = false
   let starting = false
+  const { library } = options
+  /** The message of the last load, when it failed. */
+  let failure: string | null = null
 
   const notify = (fault: ScriptFault) => {
     for (const listener of [...listeners]) {
@@ -74,6 +88,31 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       })
   }
 
+  const sendReload = (version: number) => {
+    const digest = (library?.get(version) as ScriptSet).digest
+    return port.submit({ type: UPDATE_RELOAD, payload: { version, digest } })
+  }
+
+  /** After a rewind: sends the code of the last load again. */
+  const restore = (part: UpdatePart) => {
+    if (library === undefined) {
+      return
+    }
+    const latest = library.latest
+    if (failure === null) {
+      if (part.version !== latest || part.reloadError !== null) {
+        void sendReload(latest).then(ignore, ignore)
+      }
+      return
+    }
+    if (part.version !== latest) {
+      void sendReload(latest).then(ignore, ignore)
+    }
+    if (part.version !== latest || part.reloadError?.message !== failure) {
+      void port.submit({ type: UPDATE_RELOAD_FAILED, payload: { message: failure } }).then(ignore, ignore)
+    }
+  }
+
   const pause = () => {
     pausing = true
     port
@@ -98,6 +137,9 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     const time = state[TIME_ID]
     if (fault !== null && isRecord(time) && time.running === true && !pausing) {
       pause()
+    }
+    if (event.type === 'applied' && event.input.type === 'hub/rewind') {
+      restore(part)
     }
     if (
       event.type === 'applied' &&
@@ -127,6 +169,24 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       return () => {
         listeners.delete(listener)
       }
+    },
+    reload: async (set) => {
+      if (library === undefined) {
+        return {
+          ok: false,
+          reason: 'invalid',
+          problems: [{ message: 'The scripts port has no library.' }],
+        }
+      }
+      const changed = changedScripts(library.get(library.latest) as ScriptSet, set)
+      const version = changed.length === 0 ? library.latest : library.add(set)
+      failure = null
+      const result = await sendReload(version)
+      return result.ok ? { ok: true, version, changed } : result
+    },
+    reloadFailed: (message) => {
+      failure = message
+      return port.submit({ type: UPDATE_RELOAD_FAILED, payload: { message } })
     },
     close: () => {
       unsubscribe()
