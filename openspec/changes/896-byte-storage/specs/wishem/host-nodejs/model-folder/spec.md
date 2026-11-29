@@ -32,15 +32,15 @@ The storage subsystem SHALL watch `state.json` and the `definitions` folder. Aft
 #### Scenario: A write in the hidden store
 
 - **WHEN** the storage subsystem writes a file in `.wishem/`
-- **THEN** the storage subsystem sends no input for it
+- **THEN** the storage subsystem sends no input for it, and does not read `state.json` again
 
 ## ADDED Requirements
 
 ### Requirement: The asset files and the hidden store are not model data
 
-A model folder MAY hold the folder `assets`, with the asset files, and the folder `.wishem`, with the hidden store and the map of the asset files, as `wishem/host-nodejs/byte-storage` gives. The model data SHALL come only from `definitions` and `state.json`.
+A model folder MAY hold the folder `assets`, with the asset files, and the folder `.wishem`, the cache of the workbench with the hidden store, as `wishem/host-nodejs/byte-storage` gives. The model data SHALL come only from `definitions` and `state.json`.
 
 #### Scenario: A folder with asset files
 
-- **WHEN** a model folder holds `assets/iron-ring.png` and `.wishem/asset-files.json`
+- **WHEN** a model folder holds `assets/iron-ring.png` and `.wishem/blobs/<hash>`
 - **THEN** the model data is the model data of `definitions` and `state.json`, and `readModelFolder` gives no problem for the two folders

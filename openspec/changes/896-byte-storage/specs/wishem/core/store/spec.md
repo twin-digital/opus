@@ -2,7 +2,7 @@
 
 ### Requirement: A store can check each hash against a byte index
 
-The code that makes a store MAY give the ID of a byte index. The byte index SHALL be earlier than the store in the order of the hub. A store with a byte index SHALL read the part of that byte index of the same input. A store with no byte index SHALL NOT check that a hash has bytes.
+The code that makes a store MAY give the ID of a byte index. The code that makes the hub SHALL put the byte index earlier than the store, so that the store reads the new part of the byte index of the same input. When the joined state has no part with that ID, the store SHALL refuse each input. A store with no byte index SHALL NOT check that a hash has bytes.
 
 #### Scenario: A store with no byte index
 
