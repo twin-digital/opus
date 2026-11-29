@@ -29,6 +29,20 @@ const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
     })
   })
 
+/** Waits until a file holds a text. The store writes the files after the input applies. */
+const fileHolds = async (file: string, text: string, ms: number) => {
+  const end = Date.now() + ms
+  for (;;) {
+    if (existsSync(file) && readFileSync(file, 'utf8').includes(text)) {
+      return
+    }
+    if (Date.now() > end) {
+      throw new Error(`timeout: ${file} does not hold ${text}`)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+}
+
 const refuses = (port: number) =>
   new Promise<boolean>((resolve) => {
     const socket = connect(port, '127.0.0.1')
@@ -153,6 +167,7 @@ describe('the test guide of the tool server', () => {
     expect(tools.output()).not.toMatch(/Bearer\s+[A-Za-z0-9_-]{43}/)
 
     // Step 4
+    await fileHolds(join(folder, 'model', 'state.json'), '"enabled": false', STATUS_LIMIT_MS)
     const definitions = readdirSync(join(folder, 'model', 'definitions'))
     expect(definitions).toHaveLength(3)
     const texts = definitions.map((name) => readFileSync(join(folder, 'model', 'definitions', name), 'utf8'))
