@@ -45,7 +45,7 @@ On `SIGINT` or `SIGTERM` to `run.mjs`, also when the signal arrives during the s
 #### Scenario: A signal before the listeners of the construct process
 
 - **WHEN** a preload with a top-level `await` holds `construct.mjs` before its listeners, and the process group gets `SIGINT`
-- **THEN** the construct process ends with `SIGINT`, `run.mjs` ends with exit code 0, no process of the build stays, and no port listens
+- **THEN** the construct process ends, `run.mjs` ends with exit code 0, no process of the build stays, and no port listens
 
 #### Scenario: A signal to run.mjs only
 

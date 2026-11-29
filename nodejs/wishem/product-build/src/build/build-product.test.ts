@@ -148,7 +148,7 @@ describe('buildProduct', () => {
           id,
         ),
       ),
-    ).toEqual([])
+    ).toEqual([expect.stringMatching(/\/construct-manager\/(?:src|dist)\/reaper\.(?:ts|js)$/)])
     expect(run).not.toContain('time/advance')
   })
 

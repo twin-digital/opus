@@ -6,11 +6,11 @@ import type { ChildProcess } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { startReaper } from '@thrashplay/wishem-construct-manager/reaper'
 import { constructProcessOptions } from './construct-options.js'
 import { startGodot } from './godot.js'
 import type { GodotRun } from './godot.js'
 import { nodeVersionProblem } from './node-version.js'
-import { startReaper } from './reaper.js'
 
 const START_LIMIT_MS = 20_000
 const STOP_LIMIT_MS = 5000
@@ -35,7 +35,6 @@ const usageError = (message?: string): never => {
 
 let construct: ChildProcess | undefined
 let godot: GodotRun | undefined
-let godotStart: Promise<void> | undefined
 let stopRequested = false
 let stopping = false
 let exitCode = 0
@@ -179,7 +178,7 @@ const main = async () => {
     if (godotCommand === undefined || stopping) {
       return
     }
-    godotStart = startGodot({ command: godotCommand, args: godotArgs, root, linkUrl, log: say }).then(
+    startGodot({ command: godotCommand, args: godotArgs, root, linkUrl, log: say }).then(
       (run) => {
         godot = run
         if (stopping) {
@@ -204,8 +203,7 @@ const main = async () => {
       beginStop(code ?? 1)
     }
     const finish = () => process.exit(exitCode)
-    // A Godot application that is still starting gets stopped when its start ends.
-    void (godotStart ?? Promise.resolve()).then(() => godot?.stop()).then(finish, finish)
+    void (godot === undefined ? Promise.resolve() : godot.stop()).then(finish, finish)
   })
   child.on('error', (error) => {
     complain(`wishem: cannot start the construct process: ${error.message}`)

@@ -198,7 +198,7 @@ The list is not the full reach:
 
 The permission model is not a boundary against code that is written to attack. A script is trusted code.
 
-The reaper has no permission model, and it runs no script code.
+The reaper has no permission model, and it runs no script code. `startReaper` (`src/reaper.ts`, subpath `@thrashplay/wishem-construct-manager/reaper`) starts it for a child process. The product process `run.mjs` of a product build uses it for the construct process.
 
 ### The faults of a product construct process
 

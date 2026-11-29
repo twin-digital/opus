@@ -14,5 +14,6 @@ export type {
   ProductConstructStart,
   ProductScriptsCheck,
 } from './launchers.js'
+export { startReaper } from './reaper.js'
 export { scriptProcessOptions } from './script-process.js'
 export type { ScriptProcessContext, ScriptProcessOptions } from './script-process.js'
