@@ -23,10 +23,10 @@ export const faultText = ({ script, event, message }: ScriptFault): string =>
 
 const sentence = (text: string): string => text.replace(/\.$/, '')
 
-/** The line of the fault of a script. It tells the designer to press `Resume`, and when the construct has loaded the script again. */
+/** The line of the fault of a script. It tells the designer to press `Resume`, and when a reload changed the script while the fault is held. */
 export const faultLine = (fault: ScriptFault, update: UpdatePart): string =>
   `${sentence(faultText(fault))}. ${
-    update.missed?.reloaded.includes(fault.script) === true ?
+    update.missed?.corrected.includes(fault.script) === true ?
       'The construct has the new code. Press Resume to continue.'
     : 'Correct the script, then press Resume.'
   }`

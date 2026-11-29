@@ -21,7 +21,7 @@ While `play` is paused, the button `Step` SHALL send `constructs/send` with `pla
 
 ### Requirement: The controls show the fault of a script
 
-While the part `update` of the stage link holds a fault, the controls SHALL show the status of the time state and a line with the role `alert`: `The script <name> failed at the event <event>: <message>. Correct the script, then press Resume.` When the construct loaded that script again while the fault is held, the second sentence SHALL be `The construct has the new code. Press Resume to continue.` The line SHALL go when the fault goes. `Resume` SHALL stay enabled.
+While the part `update` of the stage link holds a fault, the controls SHALL show the status of the time state and a line with the role `alert`: `The script <name> failed at the event <event>: <message>. Correct the script, then press Resume.` When a reload changed that script while the fault is held, the second sentence SHALL be `The construct has the new code. Press Resume to continue.` The line SHALL go when the fault goes. `Resume` SHALL stay enabled.
 
 #### Scenario: A handler throws
 

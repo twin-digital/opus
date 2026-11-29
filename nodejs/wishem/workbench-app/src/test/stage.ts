@@ -37,7 +37,7 @@ export const updatePart = (fault: ScriptFault | null, patch: Partial<UpdatePart>
   begun: true,
   started: [],
   fault,
-  missed: fault ? { live: [], changed: {}, reloaded: [] } : null,
+  missed: fault ? { live: [], changed: {}, reloaded: [], corrected: [] } : null,
   writes: [],
   version: 1,
   digest: '',

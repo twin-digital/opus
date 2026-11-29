@@ -143,7 +143,7 @@ Both subsystems of the update declare both types; the wrapped store applies the 
 
 ### D6. A reload while a fault is held
 
-While the part `update` holds a fault, no handler runs (#843). `update/reload` sets `version` and `digest` and keeps the fault, and `missed.reloaded` gets the changed scripts. When a handler of `reload` throws in a live `update/reload`, the input keeps no write of a handler (#843), and `missed.reloaded` gets each changed script of that input, so each component of those scripts gets `reload` at the clear, also a component whose handler ran before the throw. On a fault in the input of a clear, `missed.reloaded` is kept, as `missed.live` and `missed.changed` are (D10 of #843), so no held event is lost. At the clear (`time/set-running` with `running: true`), for each component in the model order: a component of `missed.live` that is live after the clear, whose script is in `missed.reloaded`, and that gets no `start`, `enable`, or `disable` gets `reload`, and then that component gets the event of the rule of D7 of #843 (`changed` or none). Then the next component gets its events. Thus the **Agreed** recovery holds: the designer corrects the script, the reload loads it, and `Resume` continues the construct with the new code. A component that gets a different type while the fault is held leaves `started` and `missed.live` (D10 of #843), so it gets `start` of the script of its new type at the clear, and no `reload`. A fault of `update/start` (`begun: false`) clears with no event, and the scripts port sends `update/start` again, which runs the handlers of `start` of the version of the part (D10 of #843). A reload does not change the fault of a refused `update/start`: the part does not hold that fault, and only `onFault` gets it.
+While the part `update` holds a fault, no handler runs (#843). `update/reload` sets `version` and `digest` and keeps the fault, and `missed.reloaded` and `missed.corrected` get the changed scripts. When a handler of `reload` throws in a live `update/reload`, the input keeps no write of a handler (#843), `missed.corrected` is empty, and `missed.reloaded` gets each changed script of that input, so each component of those scripts gets `reload` at the clear, also a component whose handler ran before the throw. On a fault in the input of a clear, `missed.reloaded` is kept, as `missed.live` and `missed.changed` are (D10 of #843), so no held event is lost. `missed.corrected` is empty then. At the clear (`time/set-running` with `running: true`), for each component in the model order: a component of `missed.live` that is live after the clear, whose script is in `missed.reloaded`, and that gets no `start`, `enable`, or `disable` gets `reload`, and then that component gets the event of the rule of D7 of #843 (`changed` or none). Then the next component gets its events. Thus the **Agreed** recovery holds: the designer corrects the script, the reload loads it, and `Resume` continues the construct with the new code. A component that gets a different type while the fault is held leaves `started` and `missed.live` (D10 of #843), so it gets `start` of the script of its new type at the clear, and no `reload`. A fault of `update/start` (`begun: false`) clears with no event, and the scripts port sends `update/start` again, which runs the handlers of `start` of the version of the part (D10 of #843). A reload does not change the fault of a refused `update/start`: the part does not hold that fault, and only `onFault` gets it.
 
 The reload does not clear the fault. The fault came from a handler, and only the designer knows that the new code corrects it. `Resume` is the act of the designer.
 
@@ -179,7 +179,7 @@ The port sends these inputs from the listener of the `applied` event of the rewi
 }
 ```
 
-The first part has `version: 1`, `digest` of the first set (`""` for a set with no digests), and `reloadError: null`. `MissedEvents` gets `reloaded: readonly string[]` (the names of the scripts, in the order of the names). The part `update` of a product build (`construct.mjs`, `createUpdate({ scripts })`) also gets the three fields, with `version: 1` and `digest: ""`, and never changes them.
+The first part has `version: 1`, `digest` of the first set (`""` for a set with no digests), and `reloadError: null`. `MissedEvents` gets `reloaded: readonly string[]` (the scripts whose `reload` the clear sends, in the order of the names) and `corrected: readonly string[]` (the scripts that a reload changed while the fault was held, in the order of the names). The part `update` of a product build (`construct.mjs`, `createUpdate({ scripts })`) also gets the three fields, with `version: 1` and `digest: ""`, and never changes them.
 
 ### D9. The watch of a product construct
 
@@ -213,9 +213,9 @@ The reload loads the code in the product construct process, with the flags and t
 
 ### D11. The workbench shows the reload
 
-The run controls read `reloadError` of the part `update` of the stage link and show the line of D5 in the alert line of the run bar. The line of a fault says `Correct the script, then press Resume.` (in place of `Stop and Run` of #843), and `The construct has the new code. Press Resume to continue.` when `missed.reloaded` holds the script of the fault. The run bar holds `data-scripts-version` (the version of the part `update`), so a browser test waits for a reload with a known event. See "UI".
+The run controls read `reloadError` of the part `update` of the stage link and show the line of D5 in the alert line of the run bar. The line of a fault says `Correct the script, then press Resume.` (in place of `Stop and Run` of #843), and `The construct has the new code. Press Resume to continue.` when `missed.corrected` holds the script of the fault. The run bar holds `data-scripts-version` (the version of the part `update`), so a browser test waits for a reload with a known event. See "UI".
 
-On `main`, `RunTool.tsx` makes the line of a fault from `faultText` of `script-fault.ts`, and `RunBar` takes one line (`alert`). This change keeps that place: `script-fault.ts` reads `reloadError`, `version`, and `missed.reloaded` of the part `update` of the stage port, `RunTool.tsx` makes the two lines, and `run-state.ts` does not change. `RunBar` gets two changes: `alert` takes one line or a list of lines, which show in the order of the list in the one element with the role `alert`, and the prop `scriptsVersion` gives the attribute `data-scripts-version`.
+On `main`, `RunTool.tsx` makes the line of a fault from `faultText` of `script-fault.ts`, and `RunBar` takes one line (`alert`). This change keeps that place: `script-fault.ts` reads `reloadError`, `version`, and `missed.corrected` of the part `update` of the stage port, `RunTool.tsx` makes the two lines, and `run-state.ts` does not change. `RunBar` gets two changes: `alert` takes one line or a list of lines, which show in the order of the list in the one element with the role `alert`, and the prop `scriptsVersion` gives the attribute `data-scripts-version`.
 
 - Alternative: two elements with the role `alert`. Rejected: a screen reader then announces two alerts for one state, and the order of the two lines is not sure.
 
@@ -318,8 +318,10 @@ export interface UpdatePart {
 }
 export interface MissedEvents {
   // … the fields of #843
-  /** The scripts that changed while the fault was held, in the order of the names. */
+  /** The scripts that changed in a reload that a fault held back, in the order of the names. The clear sends `reload` for them. */
   readonly reloaded: readonly string[]
+  /** The scripts that a reload changed while the fault was held, in the order of the names. */
+  readonly corrected: readonly string[]
 }
 
 export interface ScriptLibrary {
@@ -416,7 +418,7 @@ export interface InProcessLauncherOptions {
 
 ## Data Model
 
-New: `ScriptSet`, `ScriptLibrary`, `ReloadError`. Modified: `UpdatePart` (`version`, `digest`, `reloadError`), `MissedEvents` (`reloaded`). No store of persisted data changes.
+New: `ScriptSet`, `ScriptLibrary`, `ReloadError`. Modified: `UpdatePart` (`version`, `digest`, `reloadError`), `MissedEvents` (`reloaded`, `corrected`). No store of persisted data changes.
 
 ```mermaid
 classDiagram
@@ -424,7 +426,7 @@ classDiagram
   class ScriptSet { scripts: LoadedScript[]; digests: Record~name, digest~; digest }
   class LoadedScript { name; componentType: Id; props: PropMap; handlers }
   class UpdatePart { begun; started; fault; missed; writes; version: number; digest; reloadError }
-  class MissedEvents { live: Id[]; changed; reloaded: string[] }
+  class MissedEvents { live: Id[]; changed; reloaded: string[]; corrected: string[] }
   class ReloadError { message; seq }
   ScriptLibrary "1" *-- "1..*" ScriptSet : by version
   ScriptSet "1" *-- "*" LoadedScript

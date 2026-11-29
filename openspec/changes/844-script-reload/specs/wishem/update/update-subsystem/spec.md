@@ -261,12 +261,12 @@ A reload of a version whose set lacks a script of the earlier version SHALL drop
 
 ### Requirement: A held fault holds the reload event
 
-While a fault is held, `update/reload` SHALL set `version` and `digest`, SHALL keep the fault, and SHALL run no handler. `missed` SHALL get `reloaded`, the names of the scripts that changed while the fault was held. At the clear, in the model order, a component of `live` of `missed` that is live after the clear, whose script is in `reloaded`, and that gets no `start`, `enable`, or `disable` SHALL get `reload` and then the event of the rule, before the next component.
+While a fault is held, `update/reload` SHALL set `version` and `digest`, SHALL keep the fault, and SHALL run no handler. `missed` SHALL get `reloaded` and `corrected`, the names of the scripts that changed while the fault was held. At the clear, in the model order, a component of `live` of `missed` that is live after the clear, whose script is in `reloaded`, and that gets no `start`, `enable`, or `disable` SHALL get `reload` and then the event of the rule, before the next component.
 
 #### Scenario: A correction while a fault is held
 
 - **WHEN** the handler of `time/advance` of `Color` throws at a tick, a reload loads a `Color` that does not throw and has a handler of `reload`, and then an input `time/set-running` sets `running` to `true`
-- **THEN** the fault stays after the reload, `reloaded` of `missed` holds `Color`, the handler of `reload` of the new `Color` runs in the input of the clear, and the next tick runs the new handler of `time/advance`
+- **THEN** the fault stays after the reload, `reloaded` and `corrected` of `missed` hold `Color`, the handler of `reload` of the new `Color` runs in the input of the clear, and the next tick runs the new handler of `time/advance`
 
 #### Scenario: A component disabled while a reload is held
 
@@ -275,17 +275,17 @@ While a fault is held, `update/reload` SHALL set `version` and `digest`, SHALL k
 
 ### Requirement: A fault keeps the held reload
 
-When a handler of `reload` throws in an `update/reload`, `missed.reloaded` SHALL get the names of the scripts that changed in that input. When the input that clears a fault faults again, `missed.reloaded` SHALL be kept. Thus no held `reload` event is lost.
+When a handler of `reload` throws in an `update/reload`, `missed.reloaded` SHALL get the names of the scripts that changed in that input, and `missed.corrected` SHALL be empty. When the input that clears a fault faults again, `missed.reloaded` SHALL be kept and `missed.corrected` SHALL be empty. Thus no held `reload` event is lost, and `corrected` names only the scripts that a reload changed while the fault was held.
 
 #### Scenario: A reload handler that throws holds the reload for each component
 
 - **WHEN** a reload changes `Color`, the handler of `reload` of the new `Color` throws for the second `Color` component after the first `Color` component ran it, and then the designer corrects `Color` with a second reload and an input `time/set-running` sets `running` to `true`
-- **THEN** `reloaded` of `missed` holds `Color` after the first reload, and the handler of `reload` of the corrected `Color` runs for both `Color` components in the input of the clear
+- **THEN** `reloaded` of `missed` holds `Color` and `corrected` is empty after the first reload, `corrected` holds `Color` after the second reload, and the handler of `reload` of the corrected `Color` runs for both `Color` components in the input of the clear
 
 #### Scenario: A fault in the input of a clear keeps the held reload
 
 - **WHEN** a reload of `Color` is held, and the input of the clear throws in the handler of `reload` of `Color`
-- **THEN** the fault stays, and `reloaded` of `missed` still holds `Color`
+- **THEN** the fault stays, `reloaded` of `missed` still holds `Color`, and `corrected` is empty
 
 ### Requirement: The scripts port sends the current code after a rewind
 

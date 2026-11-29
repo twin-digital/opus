@@ -518,15 +518,23 @@ describe('RunTool', () => {
       expect(lines()).toEqual([FAULT_LINE])
     })
 
+    it('shows the line of Resume when a reload of a handler of reload made the fault, and no reload corrected it', async () => {
+      const missed = { live: [], changed: {}, reloaded: ['Color'], corrected: [] }
+      await stageOf(updatePart(colorFault(), { missed, version: 2 }))
+      expect(lines()).toEqual([FAULT_LINE])
+    })
+
     it('shows the line of the new code when the reload held the script of the fault', async () => {
       const fault = colorFault()
-      await stageOf(updatePart(fault, { missed: { live: [], changed: {}, reloaded: ['Color'] }, version: 2 }))
+      const missed = { live: [], changed: {}, reloaded: ['Color'], corrected: ['Color'] }
+      await stageOf(updatePart(fault, { missed, version: 2 }))
       expect(lines()).toEqual([NEW_CODE])
       expect(button('Resume').getAttribute('aria-disabled')).toBeNull()
     })
 
     it('shows the line of Resume when the reload held a different script', async () => {
-      await stageOf(updatePart(colorFault(), { missed: { live: [], changed: {}, reloaded: ['Count'] }, version: 2 }))
+      const missed = { live: [], changed: {}, reloaded: ['Count'], corrected: ['Count'] }
+      await stageOf(updatePart(colorFault(), { missed, version: 2 }))
       expect(lines()).toEqual([FAULT_LINE])
     })
 

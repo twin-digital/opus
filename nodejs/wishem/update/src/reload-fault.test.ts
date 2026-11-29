@@ -120,6 +120,7 @@ describe('a reload while a fault is held', () => {
     expect(update()).toMatchObject({ version: 2, digest: 'v2', reloadError: null })
     expect(update().fault).toMatchObject({ script: 'Color', event: 'time/advance' })
     expect(update().missed?.reloaded).toEqual(['Color'])
+    expect(update().missed?.corrected).toEqual(['Color'])
   })
 
   it('keeps the names of two reloads in the order of the names', async () => {
@@ -127,6 +128,7 @@ describe('a reload while a fault is held', () => {
     await reload(setOf('v2', otherScript({})))
     await reload(setOf('v3', colorScript({}), otherScript({ start: () => undefined })))
     expect(update().missed?.reloaded).toEqual(['Color', 'Other'])
+    expect(update().missed?.corrected).toEqual(['Color', 'Other'])
   })
 
   it('gives reload at the clear to the components of each script that a held reload changed', async () => {
@@ -264,8 +266,10 @@ describe('a fault that keeps the held reload', () => {
     )
     expect(update().fault).toMatchObject({ script: 'Color', event: 'reload', component: B })
     expect(update().missed?.reloaded).toEqual(['Color'])
+    expect(update().missed?.corrected).toEqual([])
     await reload(watching('v3', seen))
     expect(update().fault).not.toBeNull()
+    expect(update().missed?.corrected).toEqual(['Color'])
     await resume()
     expect(seen).toEqual([`v3.reload:a:${BLUE}`, `v3.reload:b:${BLUE}`])
   })
@@ -284,5 +288,6 @@ describe('a fault that keeps the held reload', () => {
     expect(result.ok).toBe(true)
     expect(update().fault).toMatchObject({ event: 'reload' })
     expect(update().missed?.reloaded).toEqual(['Color'])
+    expect(update().missed?.corrected).toEqual([])
   })
 })

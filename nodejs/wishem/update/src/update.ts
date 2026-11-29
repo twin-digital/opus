@@ -213,7 +213,7 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     }
     const before = context.read()[store.id] as Model
     const after = store.apply(before, input, context)
-    const missed = part.missed ?? { live: [], changed: {}, reloaded: [] }
+    const missed = part.missed ?? { live: [], changed: {}, reloaded: [], corrected: [] }
     const types = new Map(after.entities.flatMap((entity) => entity.components.map((c) => [c.id, c.type] as const)))
     const retyped = retypedComponents(before, after)
     const kept = (id: Id) => types.has(id) && !retyped.has(id)
@@ -233,7 +233,7 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
         changed[id] = names
       }
     }
-    const next: MissedEvents = { live, changed, reloaded: missed.reloaded }
+    const next: MissedEvents = { live, changed, reloaded: missed.reloaded, corrected: missed.corrected }
     if (sameList(live, missed.live) && sameList(started, part.started) && isEqual(changed, missed.changed)) {
       return part
     }
@@ -243,7 +243,7 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
   /** `time/set-running` with `running: true` while a fault is held: sends the held events. */
   const clear = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
     const model = context.read()[store.id] as Model
-    const missed = part.missed ?? { live: [], changed: {}, reloaded: [] }
+    const missed = part.missed ?? { live: [], changed: {}, reloaded: [], corrected: [] }
     const result = eventsOf({
       begun: part.begun,
       started: part.started,
@@ -259,7 +259,12 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     })
     const handled = runHandlers(result.events, model, input, context, undefined, view)
     if (handled.fault) {
-      return { ...part, fault: { ...handled.fault, seq: input.seq }, missed, writes: [] }
+      return {
+        ...part,
+        fault: { ...handled.fault, seq: input.seq },
+        missed: { ...missed, corrected: [] },
+        writes: [],
+      }
     }
     const started = sameList(result.started, part.started) ? part.started : result.started
     return { ...part, started, fault: null, missed: null, writes: handled.writes }
@@ -282,17 +287,21 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
     return { version: payload.version, next, names }
   }
 
-  /** `update/reload` while a fault is held: the code changes, no handler runs, and `missed.reloaded` keeps the names. */
+  /** `update/reload` while a fault is held: the code changes, no handler runs, and `missed.reloaded` and `missed.corrected` keep the names. */
   const holdReload = (part: UpdatePart, current: ScriptSet, input: RecordedInput): UpdatePart => {
     const { version, next, names } = resolveReload(part, current, input)
-    const missed = part.missed ?? { live: [], changed: {}, reloaded: [] }
+    const missed = part.missed ?? { live: [], changed: {}, reloaded: [], corrected: [] }
     const reloaded = [...new Set([...missed.reloaded, ...names])].sort()
+    const corrected = [...new Set([...missed.corrected, ...names])].sort()
     return {
       ...part,
       version,
       digest: next.digest,
       reloadError: null,
-      missed: sameList(reloaded, missed.reloaded) ? missed : { ...missed, reloaded },
+      missed:
+        sameList(reloaded, missed.reloaded) && sameList(corrected, missed.corrected) ?
+          missed
+        : { ...missed, reloaded, corrected },
       writes: [],
     }
   }
@@ -320,7 +329,7 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
       return {
         ...base,
         fault: { ...handled.fault, seq: input.seq },
-        missed: { live: part.started.filter((id) => live.has(id)), changed: {}, reloaded: names },
+        missed: { live: part.started.filter((id) => live.has(id)), changed: {}, reloaded: names, corrected: [] },
         writes: [],
       }
     }
@@ -415,7 +424,7 @@ export const createUpdate = (options: UpdateOptions): readonly [ModelSubsystem<U
           ...part,
           started: part.started.filter((id) => !retyped.has(id)),
           fault: { ...handled.fault, seq: input.seq },
-          missed: { live: liveIds, changed: missedChanged, reloaded: [] },
+          missed: { live: liveIds, changed: missedChanged, reloaded: [], corrected: [] },
           writes: [],
         }
       }

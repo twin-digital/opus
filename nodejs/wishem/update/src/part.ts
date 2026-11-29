@@ -27,8 +27,10 @@ export interface MissedEvents {
   readonly live: readonly Id[]
   /** For each component of `live`, the names of the mapped props that an input changed, in the order of the map. */
   readonly changed: Readonly<Record<Id, readonly string[]>>
-  /** The scripts that changed while the fault was held, in the order of the names. */
+  /** The scripts that changed in a reload that a fault held back, in the order of the names. The clear sends `reload` for them. */
   readonly reloaded: readonly string[]
+  /** The scripts that a reload changed while the fault was held, in the order of the names. */
+  readonly corrected: readonly string[]
 }
 
 /** The last failed reload. */
