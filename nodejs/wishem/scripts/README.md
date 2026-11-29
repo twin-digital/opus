@@ -78,12 +78,15 @@ The lookups give disabled entities and disabled components with their flag `enab
 
 A process that loads the scripts of a product runs with the Node.js permission model (D18 of the change `843-scripts-product-construct`). This applies to each product construct process and to each check.
 
-- A script reads only the files of the folder of the scripts and the code of the Wishem packages. It reaches no model file, no home folder, and no repository file.
+- A script reads the files of the folder of the scripts and the folders of the Wishem packages that the process loads. It has no read path to the home folder and to the root of the repository.
 - A script cannot write a file, start a process, or start a worker thread. Each attempt gives a fault with the text `ERR_ACCESS_DENIED: <message>`.
 - The process has an empty environment (on Windows, only `SystemRoot`). A script reads no secret from `process.env`.
 - The network is not limited. Node.js 24 has no permission for it. On Node.js 25 or later, a product construct process gets `--allow-net` for its link, and a check gets no network permission.
 - The read paths are real paths. `scriptProcessOptions` of `construct-manager` computes them for each layout (the checkout, the installed workbench, and `wishem start`) at each start.
-- The list of read paths is not the full reach. Node.js follows symbolic links, so the links of pnpm in a granted `node_modules` folder reach other package folders.
+- The list of read paths is not the full reach. Node.js follows symbolic links.
+  - In the checkout, the links of pnpm in a granted `node_modules` folder reach other package folders. A script reads `sample-product` with `model/state.json`, `eslint`, `vitest`, and the other linked packages.
+  - In the installed workbench, a script reads the whole enclosing `node_modules` folder. It holds only the code of the workbench.
+- The IPC channel to the parent process stays open. A script can send a message on it, also a message that looks like a message of the protocol.
 - The permission model is not a boundary against code that is written to attack. A script can use an open file descriptor or follow a symbolic link out of a read path.
 
 ## The loader

@@ -10,9 +10,13 @@ import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { createProductHub } from './product-construct.js'
 
-const stubs = vi.hoisted(() => ({ children: [] as unknown[], forks: [] as unknown[][] }))
+const stubs = vi.hoisted(() => ({ children: [] as unknown[], forks: [] as unknown[][], spawns: [] as unknown[][] }))
 
 vi.mock('node:child_process', () => ({
+  spawn: (...args: unknown[]) => {
+    stubs.spawns.push(args)
+    return { on: vi.fn(), unref: vi.fn() }
+  },
   fork: (...args: unknown[]) => {
     stubs.forks.push(args)
     const child = stubs.children.at(-1)
@@ -184,6 +188,7 @@ describe('childProcessLauncher on the start', () => {
   beforeEach(() => {
     stubs.children.length = 0
     stubs.forks.length = 0
+    stubs.spawns.length = 0
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -197,6 +202,18 @@ describe('childProcessLauncher on the start', () => {
     expect(args).toEqual([])
     expect(options).toMatchObject({ env: {}, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], serialization: 'json' })
     expect((options as { execArgv: string[] }).execArgv[0]).toBe('--permission')
+    await launched.close()
+  })
+
+  it('starts a detached reaper with no shell for the parent and the child', async () => {
+    makeLiveChild()
+    const launched = await childProcessLauncher()(start)
+    expect(stubs.spawns).toHaveLength(1)
+    const [file, args, options] = stubs.spawns[0]
+    expect(file).toBe(process.execPath)
+    expect((args as string[]).slice(2)).toEqual([String(process.pid), '4242'])
+    expect(options).toMatchObject({ detached: true, stdio: 'ignore' })
+    expect(options).not.toHaveProperty('shell')
     await launched.close()
   })
 
@@ -462,6 +479,7 @@ describe('checkProductScripts with a stub child', () => {
   beforeEach(() => {
     stubs.children.length = 0
     stubs.forks.length = 0
+    stubs.spawns.length = 0
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -477,6 +495,14 @@ describe('checkProductScripts with a stub child', () => {
     const { execArgv } = stubs.forks[0][2] as { execArgv: string[] }
     expect(execArgv[0]).toBe('--permission')
     expect(execArgv).not.toContain('--allow-net')
+  })
+
+  it('starts a reaper for the child of the check', async () => {
+    makeChild((_message, _callback, self) => {
+      queueMicrotask(() => self.emit('message', { t: 'checked', count: 1 }))
+    })
+    await checkProductScripts('/product/scripts')
+    expect((stubs.spawns[0][1] as string[]).slice(2)).toEqual([String(process.pid), '4242'])
   })
 
   it('gives scripts with the message of a refusal', async () => {

@@ -58,8 +58,8 @@ const realPathOf = (path: string): string => {
 }
 
 /**
- * The real folders of this package and of each package of the closure of its `dependencies`.
- * A package in a `node_modules` folder with no `dependencies` field (the installed workbench) adds that folder.
+ * The real folders of this package and of each package of the closure of its `dependencies`. The walk ignores other dependency fields.
+ * A package in a `node_modules` folder with no `dependencies` field (the installed workbench, or a third-party package of the checkout) adds that folder.
  */
 const packageFolders = (packageJson: string | undefined): string[] => {
   const own = packageJson ?? findPackageJSON('..', import.meta.url)

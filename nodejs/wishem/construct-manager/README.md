@@ -175,7 +175,7 @@ The launcher gives each line of the standard output and the standard error of th
 
 `close()` sends `stop`. The child sends `stopping` on each WebSocket link, frees its port, and ends. The launcher sends `SIGKILL` after `stopMs` (default 2000). Each call gives the same promise.
 
-The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. A watchdog thread of the child checks the parent each 500 ms, so a child with a blocked event loop also ends within 0.5 s (a child under the permission model has no watchdog, see the trust model). The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
+The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. The launcher also starts a reaper for each product construct process and each check. The reaper is a small detached Node.js process with no permission model. It checks the parent and the child each 500 ms, kills the child with `SIGKILL` when the parent is gone, and ends when the child is gone. So a child with a blocked event loop also ends within about 1 s after a `SIGKILL` of the parent. The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
 
 ### The trust model of a process that loads product scripts
 
@@ -183,13 +183,22 @@ The child ends when its IPC channel disconnects. This happens when the parent en
 
 The read paths are computed at each call:
 
-- The real folder of `@thrashplay/wishem-construct-manager`, and the real folder of each package of the closure of its `dependencies`.
+- The real folder of `@thrashplay/wishem-construct-manager`, and the real folder of each package of the closure of its `dependencies`. The walk follows `dependencies` only.
 - The folder of the product scripts.
-- In the installed workbench, a bundled package has no `dependencies` field in its `package.json`. For such a package in a `node_modules` folder, the nearest enclosing `node_modules` folder is a read path. That folder holds only the code of the installed workbench, and no folder above it is a read path.
+- For a package in the closure that is in a `node_modules` folder and has no `dependencies` field in its `package.json`, the nearest enclosing `node_modules` folder. In the installed workbench, this is the `node_modules` folder of the installed workbench, which holds only the code of the workbench. In the checkout, this is the folder `node_modules/.pnpm/<package>/node_modules` of a third-party package with no dependencies (for example `ws`).
 
-The model folder, the home folder, and the root of the repository are no read paths. A script cannot write a file, start a process, or start a worker thread. Each attempt gives `ERR_ACCESS_DENIED: <message>`. The list is not the full reach: Node.js follows symbolic links, so the links of pnpm in a granted `node_modules` folder reach other package folders. The permission model is not a boundary against code that is written to attack.
+The model folder, the home folder, and the root of the repository are no read paths. A script cannot write a file, start a process, or start a worker thread. Each attempt gives `ERR_ACCESS_DENIED: <message>`.
 
-The watchdog thread of the product construct process starts only when the permission model grants `worker`, so a process under the permission model has no watchdog. That process ends when its IPC channel disconnects, and the launcher kills it when it does not answer a ping.
+The list is not the full reach:
+
+- In the checkout, Node.js follows the links of pnpm in a granted `node_modules` folder. A script reads other package folders through them: `sample-product` with `model/state.json`, `eslint`, `vitest`, and the other packages that `construct-manager` links.
+- In the installed workbench, a script reads the whole enclosing `node_modules` folder.
+- The IPC channel to the parent process stays open for the script. A script can send a message on it, also a message that looks like a message of the protocol.
+- The network is not limited on Node.js 24.
+
+The permission model is not a boundary against code that is written to attack. A script is trusted code.
+
+The reaper has no permission model, and it runs no script code.
 
 ### The faults of a product construct process
 

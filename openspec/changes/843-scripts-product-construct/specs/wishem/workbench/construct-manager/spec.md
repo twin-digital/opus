@@ -200,6 +200,11 @@ A product construct SHALL apply `update/start` after its hub starts and before t
 - **WHEN** `scriptProcessOptions` makes the read paths and the `package.json` of `@thrashplay/wishem-construct-manager` is in a `node_modules` folder and has no `dependencies` field
 - **THEN** the read paths hold the real path of that `node_modules` folder, and no read path is a folder above it
 
+#### Scenario: A product construct process ends when its parent is killed
+
+- **WHEN** a test runs `childProcessLauncher` in a child process with a script whose handler is `for (;;) {}`, the construct is running, and the test sends `SIGKILL` to that parent process
+- **THEN** the product construct process ends within 5 seconds
+
 ### Requirement: The network flag and the Windows variable of a process that loads product scripts
 
 On Node.js 25 or later, `scriptProcessOptions` SHALL add `--allow-net` for a product construct process, because the process serves its link, and SHALL NOT add it for a check. On Windows, the environment SHALL hold `SystemRoot` of the process that starts it, and no other variable.
