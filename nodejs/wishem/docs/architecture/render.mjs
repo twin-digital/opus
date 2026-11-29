@@ -1994,7 +1994,7 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has six entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset.',
+    'The model folder has six entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset. A field value of the type component names zero or one component.',
   width: WIDTH_PX,
   height: 652,
   items: [
@@ -2009,6 +2009,10 @@ const entitiesModelFolder = {
     link(top(eEntity, 140), 'zero-or-one', bottom(eComponent, 140), 'many'),
     link(right(eComponent, 350), 'many', left(eAsset, 502), 'zero-or-one'),
     link(right(eComponent, ROW_2 + 42), 'one', left(eValue, ROW_2 + 42), 'many'),
+    link(left(eValue, ROW_2 + 16), 'many', right(eComponent, ROW_2 + 16), 'zero-or-one', {
+      line: 'Names',
+      at: [440, ROW_2 + 16],
+    }),
     link(bottom(eField), 'one', top(eValue), 'many'),
     link(bottom(eValue, 590), 'many', right(eEntity, 504), 'many', { line: 'Refers to', at: [527, 378] }),
     link(bottom(eValue, 760), 'many', top(eAsset, 760), 'zero-or-one', { line: 'Uses', at: [760, 404] }),

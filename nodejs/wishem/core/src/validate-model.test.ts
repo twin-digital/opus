@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIELD_TYPES } from './model.js'
+import type { Model } from './model.js'
 import { isEqual } from './equality.js'
 import { validateModel } from './validate-model.js'
 
@@ -1540,6 +1541,159 @@ describe('validateModel: component fields', () => {
     it('accepts a value that names no component', () => {
       const result = validateModel(withValue(NONE))
       expect(result.ok && result.model.entities[0]?.components[0]?.fields[TARGET]).toBe(NONE)
+    })
+  })
+
+  describe('a reference that is not valid is a warning', () => {
+    const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+    const IMAGE = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+    const spriteType = (label = 'image', accept: string[] = ['image/*']) => ({
+      id: SPRITE,
+      label: 'Sprite',
+      fields: [{ id: IMAGE, label, type: 'bytes', accept }],
+    })
+    const spriteAsset = (enabled = true) => ({
+      id: OWNER_ASSET,
+      enabled,
+      components: [{ id: CASSET, type: SPRITE, enabled, fields: {} }],
+    })
+    const warnings = (data: unknown, targets?: Model[]) => {
+      const result = validateModel(data, { targets })
+      if (!result.ok) {
+        throw new Error(`expected a correct model: ${JSON.stringify(result.problems)}`)
+      }
+      return result.warnings
+    }
+    const productModel = () => {
+      const result = validateModel({ definitions: [spriteType()], entities: [], assets: [spriteAsset()] })
+      if (!result.ok) {
+        throw new Error('the product is not correct')
+      }
+      return result.model
+    }
+    const workbench = (
+      requires: unknown,
+      value: unknown = CASSET,
+      definitions: unknown[] = [generator({ requires })],
+    ) => ({
+      definitions,
+      entities: [{ id: ENT, components: [holder(value)] }],
+    })
+
+    it('warns with the entity, the field, and the ID when no component has the ID', () => {
+      const list = warnings(withValue(NONE))
+      expect(list).toEqual([
+        {
+          severity: 'warning',
+          message: `Entity ${ENT} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
+          path: ['entities', 0, 'components', 0, 'fields', TARGET],
+        },
+      ])
+    })
+
+    it('warns with the first item that the target does not meet', () => {
+      const data = {
+        definitions: [spriteType('picture'), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data)).toEqual([
+        {
+          severity: 'warning',
+          message: `Entity ${ENT} has the field "target" of "Generator", which refers to the component "${CASSET}" of the type "Sprite", which has no field "image" of the type "bytes" that accepts "image/*"`,
+          path: ['entities', 0, 'components', 0, 'fields', TARGET],
+        },
+      ])
+    })
+
+    it('names an item with no accept without the media type', () => {
+      const data = {
+        definitions: [spriteType('picture'), generator({ requires: [{ name: 'image', type: 'bytes' }] })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data)[0]?.message).toMatch(/which has no field "image" of the type "bytes"$/)
+    })
+
+    it('gives no warning for a target that meets the requirement', () => {
+      const data = {
+        definitions: [spriteType(), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data)).toEqual([])
+    })
+
+    it('gives no warning for a disabled target', () => {
+      const data = {
+        definitions: [spriteType(), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset(false)],
+      }
+      expect(warnings(data)).toEqual([])
+    })
+
+    it('warns for a reference of a component of an asset, with the path and the text of the asset', () => {
+      const data = {
+        definitions: [generator()],
+        entities: [],
+        assets: [{ id: OWNER_ASSET, components: [holder(NONE, CASSET)] }],
+      }
+      expect(warnings(data)).toEqual([
+        {
+          severity: 'warning',
+          message: `Asset ${OWNER_ASSET} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
+          path: ['assets', 0, 'components', 0, 'fields', TARGET],
+        },
+      ])
+    })
+
+    it('keeps the value and the model correct', () => {
+      const result = validateModel(withValue(NONE))
+      expect(result.ok && result.model.entities[0]?.components[0]?.fields[TARGET]).toBe(NONE)
+    })
+
+    it('gives the warnings in the order of the values, before the label warnings', () => {
+      const second = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
+      const data = {
+        definitions: [generator(), { ...generator(), id: 'ct_99999999-6f7a-4b8c-9d0e-1f2a3b4c5d6e' }],
+        entities: [
+          { id: ENT, components: [holder(NONE)] },
+          { id: second, components: [holder(NONE, 'c_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b')] },
+        ],
+      }
+      expect(warnings(data).map((warning) => warning.path)).toEqual([
+        ['entities', 0, 'components', 0, 'fields', TARGET],
+        ['entities', 1, 'components', 0, 'fields', TARGET],
+        ['definitions', 1, 'label'],
+      ])
+    })
+
+    it('finds a target in the targets', () => {
+      expect(warnings(workbench(REQ), [productModel()])).toEqual([])
+    })
+
+    it('warns with no targets', () => {
+      const list = warnings(workbench(REQ))
+      expect(list).toHaveLength(1)
+      expect(list[0]?.message).toContain(`refers to the component "${CASSET}", and no component has that ID`)
+    })
+
+    it('warns when the target in the targets does not meet the requirement', () => {
+      const result = validateModel({ definitions: [spriteType('picture')], entities: [], assets: [spriteAsset()] })
+      if (!result.ok) {
+        throw new Error('the product is not correct')
+      }
+      expect(warnings(workbench(REQ), [result.model])[0]?.message).toContain('which has no field "image"')
+    })
+
+    it('finds a target in the own model before the targets', () => {
+      const data = {
+        definitions: [spriteType('picture'), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data, [productModel()])).toHaveLength(1)
     })
   })
 })

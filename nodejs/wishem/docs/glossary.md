@@ -50,6 +50,8 @@ Terms in each group are in alphabetical order.
 
 **Component**: A declared set of fields with optional behavior, attached to an entity or to an asset. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity or its asset. An entity can have more than one component of one component type.
 
+**Component reference**: The value of a `component` field: the ID of one component of an entity or of an asset. The component can be in the model of the field or, for a field of the workbench model, in the product model. The field can have a requirement. A component reference that no component or no requirement makes valid is a **reference that is not valid**.
+
 **Component type**: The declaration of a component: its label and its fields. The declaration is data (JSON), not code. A component type can have behaviors. A component type that only one entity uses is normal.
 
 **Content hash**: `sha256-` and 64 hexadecimal digits in lowercase. The value of a `bytes` field. It names bytes that do not change.
@@ -77,6 +79,8 @@ Terms in each group are in alphabetical order.
 **Native behavior**: A behavior whose current version a person wrote by hand. It stays native until the designer gives it a new prompt. The scripts of the sample product are the first form of it. The update subsystem runs them. They stand in for the behavior feature (issue #481).
 
 **Sample construct** (**Proposed**): The product construct of the sample product, in a Node.js process of its own, with a clock of 500 milliseconds. It serves its link at `ws://127.0.0.1:4750/link`. The renderers draw it. The command `pnpm --filter @thrashplay/wishem-three-renderers construct` starts it.
+
+**Reference that is not valid**: A component reference whose ID no component of the model and of its targets has, or whose target does not meet the requirement of the field. The model stays correct, the value stays, and the validation gives a warning. The store accepts the input that makes it, and the input that removes its target.
 
 **Registry**: The part that reports the definitions. The agent queries it. The registry does not hold the things themselves. The things are in the authored state and the live state. The registry is not a job of the hub. The store holds it (**Proposed**).
 

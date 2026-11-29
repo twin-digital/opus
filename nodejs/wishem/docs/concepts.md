@@ -84,7 +84,7 @@ Entities relate to each other. A room contains the entities in it. An entity can
 
 A relation is a field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. The order of the list is part of the value. The store refuses the removal of an entity that a reference or a list of a different entity names. It is part of a snapshot, and the registry reports it, in the same way as any other field.
 
-A field of the type `asset` is also a relation, but it names an asset and not an entity. See "Assets".
+A field of the type `asset` is also a relation, but it names an asset and not an entity. See "Assets". A field of the type `component` is a relation that names a component. See "Component references".
 
 Which relations exist in every product, and which a product adds, is an open question.
 
@@ -105,6 +105,16 @@ The store refuses a value that names no asset, and an asset that has no componen
 
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 
+### Component references
+
+A field of the type `component` holds the ID of one component of an entity or of an asset. The component can be the component that holds the field. The definition of the field can have `requires`, a list of items `{ name, type, accept? }`. A component meets the requirement when, for each item, its component type has a field whose label is the `name` exactly and whose type is the `type`. For an item with `accept`, the field must accept each media type of the item: `*/*` covers each pattern, `<type>/*` covers `<type>/*` and `<type>/<subtype>`, and `<type>/<subtype>` covers only itself. A label in a different case does not meet the name. The flag `enabled` does not change this rule.
+
+The scope of a reference: a value finds its target in its own model first. In the workbench construct, the validation of the workbench model also reads the product model, so a field of the workbench can name a component of the product. The product model names only itself.
+
+A reference that is not valid is a warning and not an error. The store accepts an input that sets a value that names no component, and an input that removes the target, a required field, or the asset of the target. The value stays. A value that is not a component ID (`c_` and a UUID) is an error.
+
+`checkComponentReference(scope, field, value)` gives the target and the map `props` from each name of the requirement to the ID of a field of the target. `componentTargets(scope, field)` gives each component that meets the requirement. A script that reads or writes through a reference uses `props`.
+
 ### References (**Open**)
 
 The blueprint has several ways for one thing to point at another, and no shared terms for them. This needs a brainstorm in milestone 1.
@@ -121,7 +131,7 @@ The cases to list in the brainstorm:
 
 - a reference to a different component of the same entity
 - a reference to a different entity, in one store: a `reference` field or a `reference-list` field (settled)
-- a reference to a component of a different entity
+- a reference to a component of a different entity: a `component` field (settled; see "Component references")
 - each of these when the two components are in the same subsystem, and when they are in different subsystems
 
 A component is in one subsystem. An entity is not in a subsystem, because its components can be in different subsystems. The brainstorm must decide if names need a namespace for each subsystem.

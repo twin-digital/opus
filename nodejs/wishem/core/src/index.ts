@@ -17,10 +17,19 @@ export type {
 export { FIELD_TYPES } from './model.js'
 export { ModelError } from './errors.js'
 export { validateModel } from './validate-model.js'
-export { isFieldRequirementList } from './references.js'
+export type { ValidateOptions } from './validate-model.js'
+export {
+  checkComponentReference,
+  componentTargets,
+  describeRequirementItem,
+  findComponent,
+  isFieldRequirementList,
+  meetsRequirement,
+} from './references.js'
+export type { ComponentTarget, ReferenceCheck, ReferenceScope, RequirementResult, ScopeModel } from './references.js'
 export { isEqual } from './equality.js'
 export { assetComponent, enabledComponents } from './enabled.js'
-export { acceptsMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
+export { acceptsMediaType, coversMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
 export { createStore, storeInputs } from './store.js'
 export type {
   AddAssetPayload,

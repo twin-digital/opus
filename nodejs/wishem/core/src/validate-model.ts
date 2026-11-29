@@ -1,6 +1,8 @@
 import { isBytesHash, isMediaTypePattern } from './media-types.js'
 import { FIELD_TYPES } from './model.js'
 import { isPropName } from './prop-names.js'
+import { describeRequirementItem, findComponent, isFieldRequirementList, meetsRequirement } from './references.js'
+import type { ReferenceScope } from './references.js'
 import type {
   Asset,
   Component,
@@ -40,8 +42,13 @@ const agrees = (type: FieldType, value: unknown): boolean =>
   : type === 'reference-list' ? Array.isArray(value)
   : typeof value === 'string'
 
+export interface ValidateOptions {
+  /** The other models that a `component` value can name, after the model itself. Default: none. */
+  targets?: readonly Model[]
+}
+
 /** Validates data of an unknown shape against the rules of the `wishem/core/model` specification. */
-export const validateModel = (data: unknown): ValidationResult => {
+export const validateModel = (data: unknown, options: ValidateOptions = {}): ValidationResult => {
   const problems: Problem[] = []
   const warnings: Problem[] = []
 
@@ -288,6 +295,7 @@ export const validateModel = (data: unknown): ValidationResult => {
 
   const references: { id: string; path: Path; thing: string }[] = []
   const assetUses: { id: string; path: Path; thing: string; requires?: Id }[] = []
+  const componentUses: { id: Id; path: Path; thing: string; field: FieldDefinition }[] = []
   const entityIds = new Set<Id>()
   const assetIds = new Set<Id>()
   const componentIds = new Set<Id>()
@@ -405,6 +413,7 @@ export const validateModel = (data: unknown): ValidationResult => {
             const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
             if (checkId(value, 'c', valueThing, fieldPath)) {
               fields[fieldId] = value
+              componentUses.push({ id: value, path: fieldPath, thing: valueThing, field })
             }
           } else if (field.type === 'asset') {
             const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
@@ -461,6 +470,31 @@ export const validateModel = (data: unknown): ValidationResult => {
     return { ok: false, problems }
   }
 
+  const model: Model = { definitions, entities, assets }
+  const scope: ReferenceScope = [
+    { store: '', model },
+    ...(options.targets ?? []).map((target) => ({ store: '', model: target })),
+  ]
+  for (const { id, path, thing, field } of componentUses) {
+    const target = findComponent(scope, id)
+    if (target === undefined) {
+      warnings.push({
+        severity: 'warning',
+        message: `${thing} refers to the component "${id}", and no component has that ID`,
+        path,
+      })
+      continue
+    }
+    const result = meetsRequirement(target.definition, isFieldRequirementList(field.requires) ? field.requires : [])
+    if (!result.ok) {
+      warnings.push({
+        severity: 'warning',
+        message: `${thing} refers to the component "${id}" of the type "${target.definition.label}", which has no field ${describeRequirementItem(result.unmet)}`,
+        path,
+      })
+    }
+  }
+
   for (const [label, ids] of typeIdsByLabel) {
     const [first, ...rest] = ids
     for (const other of rest) {
@@ -472,6 +506,5 @@ export const validateModel = (data: unknown): ValidationResult => {
     }
   }
 
-  const model: Model = { definitions, entities, assets }
   return { ok: true, model, warnings }
 }

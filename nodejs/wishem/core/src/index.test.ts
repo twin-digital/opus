@@ -38,6 +38,15 @@ describe('the package exports', () => {
     expect(api.isFieldRequirementList).toBeTypeOf('function')
   })
 
+  it('gives the lookup of the target of a component reference', () => {
+    expect(api.coversMediaType).toBeTypeOf('function')
+    expect(api.meetsRequirement).toBeTypeOf('function')
+    expect(api.findComponent).toBeTypeOf('function')
+    expect(api.checkComponentReference).toBeTypeOf('function')
+    expect(api.componentTargets).toBeTypeOf('function')
+    expect(api.describeRequirementItem).toBeTypeOf('function')
+  })
+
   it('does not give createCore', () => {
     expect('createCore' in api).toBe(false)
   })
