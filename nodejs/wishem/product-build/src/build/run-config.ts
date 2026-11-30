@@ -14,20 +14,26 @@ const ENTRIES = {
 const RESOLVED = `\0${PRODUCT_SCRIPTS_MODULE_ID}`
 const SIDECAR_SUFFIX = '.script.json'
 
-/** The module text that imports each code file and each sidecar of the folder, in the order of the names. */
+/**
+ * The module text with `load(run)`. It imports each code file of the folder with its own dynamic import, one after the
+ * other in the order of the names, and gives the sources with the sidecars. `run(scope, body)` runs each import.
+ */
 const scriptSourcesModule = (folder: string): string => {
   const names = readdirSync(folder)
     .filter((name) => name.endsWith(SIDECAR_SUFFIX))
     .sort()
     .map((name) => name.slice(0, -SIDECAR_SUFFIX.length))
-  const imports = names.map(
-    (name, index) => `import * as code${String(index)} from ${JSON.stringify(join(folder, `${name}.ts`))}`,
-  )
-  const sources = names.map((name, index) => {
+  const steps = names.map((name) => {
     const sidecar = JSON.stringify(JSON.parse(readFileSync(join(folder, `${name}${SIDECAR_SUFFIX}`), 'utf8')))
-    return `  { "name": ${JSON.stringify(name)}, "sidecar":${sidecar}, code: code${String(index)} }`
+    const file = JSON.stringify(join(folder, `${name}.ts`))
+    return [
+      `  {`,
+      `    const scope = { "name": ${JSON.stringify(name)} }`,
+      `    sources.push({ "name": ${JSON.stringify(name)}, scope, "sidecar":${sidecar}, code: await run(scope, () => import(${file})) })`,
+      `  }`,
+    ].join('\n')
   })
-  return `${imports.join('\n')}\nexport const sources = [\n${sources.join(',\n')}\n]`
+  return `export const load = async (run) => {\n  const sources = []\n${steps.join('\n')}\n  return sources\n}`
 }
 
 /** The module `virtual:wishem-product-scripts`: the sources of the product scripts. It replaces `product-scripts.ts`. */
@@ -42,7 +48,7 @@ const productScriptsPlugin = (productScripts: string | undefined): Plugin => ({
     if (id !== RESOLVED) {
       return undefined
     }
-    return productScripts === undefined ? 'export const sources = []' : scriptSourcesModule(productScripts)
+    return productScripts === undefined ? 'export const load = async () => []' : scriptSourcesModule(productScripts)
   },
 })
 

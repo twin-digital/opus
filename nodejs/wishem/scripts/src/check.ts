@@ -1,4 +1,5 @@
 import { isCustomEventName } from './custom-event.js'
+import { errorText } from './error-text.js'
 import { parseScriptSidecar } from './sidecar.js'
 import {
   SCRIPT_EVENTS,
@@ -11,7 +12,7 @@ import {
 
 type AnyHandler = Handler<Record<string, PropValue>>
 
-const handlersOf = (name: string, code: unknown): Record<string, AnyHandler> => {
+const readHandlers = (name: string, code: unknown): Record<string, AnyHandler> => {
   const exported = typeof code === 'object' && code !== null ? (code as { default?: unknown }).default : undefined
   if (typeof exported !== 'object' || exported === null || Array.isArray(exported)) {
     throw new ScriptError(`${name}.ts: the default export is not an object of handlers`)
@@ -31,11 +32,36 @@ const handlersOf = (name: string, code: unknown): Record<string, AnyHandler> => 
   return handlers
 }
 
+/** Reads the default export in the scope of the script. A read that throws gives a `ScriptError`. */
+const handlersOf = (name: string, code: unknown): Record<string, AnyHandler> => {
+  try {
+    return readHandlers(name, code)
+  } catch (error) {
+    if (error instanceof ScriptError) {
+      throw error
+    }
+    throw new ScriptError(`${name}.ts: the default export cannot be read: ${errorText(error)}`)
+  }
+}
+
+export interface CheckScriptsOptions {
+  /**
+   * Runs the read of the code of a source (the default export and the text of a thrown value). Default: a direct call.
+   * A process that handles asynchronous errors of scripts gives the scope of the source.
+   */
+  inScript?: <T>(source: ScriptSource, body: () => T) => T
+}
+
 /** Checks each source, in order. Throws a `ScriptError` for the first fault. */
-export const checkScripts = (sources: readonly ScriptSource[]): readonly LoadedScript[] => {
+export const checkScripts = (
+  sources: readonly ScriptSource[],
+  options: CheckScriptsOptions = {},
+): readonly LoadedScript[] => {
+  const inScript = options.inScript ?? (<T>(_source: ScriptSource, body: () => T): T => body())
   const scripts: LoadedScript[] = []
   const nameOfType = new Map<string, string>()
-  for (const { name, sidecar, code } of sources) {
+  for (const source of sources) {
+    const { name, sidecar, code, scope } = source
     const { componentType, props } = parseScriptSidecar(`${name}.script.json`, sidecar)
     const earlier = nameOfType.get(componentType)
     if (earlier !== undefined) {
@@ -44,7 +70,8 @@ export const checkScripts = (sources: readonly ScriptSource[]): readonly LoadedS
       )
     }
     nameOfType.set(componentType, name)
-    scripts.push({ name, componentType, props, handlers: Object.freeze(handlersOf(name, code)) })
+    const handlers = Object.freeze(inScript(source, () => handlersOf(name, code)))
+    scripts.push({ name, ...(scope === undefined ? {} : { scope }), componentType, props, handlers })
   }
   return scripts
 }

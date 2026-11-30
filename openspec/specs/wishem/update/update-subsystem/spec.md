@@ -939,7 +939,7 @@ A rewind and a replay SHALL give the parts of each store after the writes throug
 
 ### Requirement: The code of a script runs in the script scope
 
-The update subsystem SHALL run the code of a script (its handler, the reads of its result, and the text of its error) in the function of the option `inScript`. The default function SHALL call the code with no scope. The option SHALL NOT change a fault, a write, or the record of an input.
+The update subsystem SHALL run the code of a script (its handler, the reads of its result, and the text of its error) in the function of the option `inScript`. The default function SHALL call the code with no scope. The option SHALL NOT change a fault, a write, or the record of an input. A process with `handleScriptErrors` SHALL pass the scope of the load of the script.
 
 #### Scenario: The construct manager
 
@@ -955,3 +955,8 @@ The update subsystem SHALL run the code of a script (its handler, the reads of i
 
 - **WHEN** the construct process of a product build runs a handler that opens a socket with no listener of the event `error`
 - **THEN** the process prints `wishem: the script <name> has an asynchronous error: <message>`, and the product runs on
+
+#### Scenario: A product build with two scripts
+
+- **WHEN** the top-level code of two scripts of a product build each start a timer that throws
+- **THEN** the process prints two lines, one with the name of each script

@@ -136,7 +136,9 @@ const hasNativeConstructor = (value: object): boolean => {
  * time, because the script can replace the globals.
  *
  * A rejection that this function does not handle is an asynchronous error of the scope of the script. With the option
- * `inScript` and `handleScriptErrors` in the process, it does not end the process.
+ * `inScript` and `handleScriptErrors` in the process, it does not end the process. Without them, a `Proxy` with a
+ * `getPrototypeOf` or `defineProperty` trap, a promise with a `constructor` that cannot be replaced, and a promise with
+ * a null prototype can still end it.
  */
 const silence = (value: unknown): void => {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {

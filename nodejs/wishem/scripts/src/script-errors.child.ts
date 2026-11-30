@@ -18,9 +18,12 @@ registerHooks({
 })
 
 const entry = './script-errors.ts'
-const { handleScriptErrors, inScript, outOfScript } = (await import(entry)) as typeof import('./script-errors.js')
+const { handleScriptErrors, inLoadedScript, inScript, outOfScript } = (await import(
+  entry
+)) as typeof import('./script-errors.js')
 
 const [, , scenario, folder] = process.argv
+const [kind] = scenario.split(':')
 
 /** An object whose traps throw. */
 const hostile = () =>
@@ -95,7 +98,112 @@ const closedPort = () =>
     })
   })
 
-switch (scenario) {
+/** The reasons whose text is hostile. `message` is a value that is not a string, or a value that throws. */
+const reasonOf = (key: string): unknown => {
+  const withMessage = (message: unknown): Error => {
+    const error = new Error('a')
+    Object.defineProperty(error, 'message', { value: message })
+    return error
+  }
+  const revocable = Proxy.revocable({}, {})
+  revocable.revoke()
+  switch (key) {
+    case 'symbol-message':
+      return withMessage(Symbol('m'))
+    case 'object-message':
+      return withMessage(Object.create(null))
+    case 'throwing-to-string':
+      return withMessage({
+        toString: () => {
+          throw new Error('to string')
+        },
+      })
+    case 'getter-message': {
+      const error = new Error('a')
+      Object.defineProperty(error, 'message', {
+        get: () => {
+          throw new Error('getter')
+        },
+      })
+      return error
+    }
+    case 'proxy':
+      return hostile()
+    case 'revoked-proxy':
+      return revocable.proxy
+    case 'hostile-name-stack': {
+      const error = new Error('named')
+      Object.defineProperty(error, 'name', {
+        get: () => {
+          throw new Error('name')
+        },
+      })
+      Object.defineProperty(error, 'stack', {
+        get: () => {
+          throw new Error('stack')
+        },
+      })
+      return error
+    }
+    case 'newline':
+      return new Error('a\nwishem: forged\u001b[31m\r\t')
+    case 'surrogate':
+      return new Error(`${'x'.repeat(499)}\u{1F600}tail`)
+    case 'lone-surrogate':
+      return new Error('a\ud800b')
+    case 'exact-limit':
+      return new Error('y'.repeat(500))
+    case 'over-limit':
+      return new Error('y'.repeat(501))
+    default:
+      throw new Error(`unknown reason ${key}`)
+  }
+}
+
+/** The channel that carries the reason out of a script. */
+const channels: Record<string, (reason: unknown) => void> = {
+  rejection: (reason) => {
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+    void Promise.reject(reason)
+  },
+  timer: (reason) => {
+    pending++
+    setTimeout(() => {
+      try {
+        throw reason
+      } finally {
+        pending--
+        tryEnd()
+      }
+    }, 0)
+  },
+}
+
+/** Writes a script file and its sidecar into `folder`. */
+const writeScript = async (name: string, code: string): Promise<void> => {
+  const { writeFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  writeFileSync(
+    join(folder, `${name}.script.json`),
+    JSON.stringify({ componentType: 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512', props: {} }),
+  )
+  writeFileSync(join(folder, `${name}.ts`), code)
+}
+
+/** Loads the folder of the case with the loader of the process. */
+const loadScriptSet = async (path: string) => (await import('./node.js')).loadScriptSet(path)
+
+const countLines = (count: number) => {
+  let received = 0
+  handleScriptErrors((line) => {
+    process.stdout.write(`LINE ${line}\n`)
+    if (++received === count) {
+      exitSoon()
+    }
+  })
+}
+
+switch (kind) {
   case 'own-rejection':
     withLines()
     void Promise.reject(new Error('own boom'))
@@ -206,6 +314,93 @@ switch (scenario) {
       })
     })
     break
+  case 'reason': {
+    // `reason:<channel>:<key>`: the scenario is split at the first colon only.
+    const [channel = '', key = ''] = scenario.split(':').slice(1)
+    withLines()
+    inScript(script('A'), () => {
+      channels[channel](reasonOf(key))
+    })
+    break
+  }
+  case 'wasm-compile': {
+    const { compile } = (globalThis as unknown as { WebAssembly: { compile: (bytes: Uint8Array) => Promise<unknown> } })
+      .WebAssembly
+    withLines()
+    inScript(script('A'), () => {
+      void compile(new Uint8Array([1, 2, 3]))
+    })
+    break
+  }
+  case 'online-throws':
+    handleScriptErrors(() => {
+      throw new Error('line boom')
+    })
+    inScript(script('A'), () => {
+      void Promise.reject(new Error('scope boom'))
+    })
+    break
+  case 'text-starts-error':
+    // The text of the reason makes a second error inside the handler, in the same scope.
+    withLines()
+    inScript(script('A'), () => {
+      const error = new Error('a')
+      Object.defineProperty(error, 'message', {
+        get: () => {
+          process.emit('uncaughtException', new Error('second'), 'uncaughtException')
+          return 'first'
+        },
+      })
+      channels.rejection(error)
+    })
+    break
+  case 'load-getter':
+    await writeScript(
+      'Top',
+      "export default { get 'time/advance'() { void Promise.reject(new Error('getter boom')); return () => undefined } }\n",
+    )
+    withLines()
+    await loadScriptSet(folder)
+    break
+  case 'load-import-text':
+    await writeScript(
+      'Bad',
+      "throw { toString() { void Promise.reject(new Error('text boom')); return 'bad text' } }\nexport default {}\n",
+    )
+    withLines()
+    try {
+      await loadScriptSet(folder)
+    } catch {
+      // The load fails with a `ScriptError`.
+    }
+    break
+  case 'load-once': {
+    // The top-level code and a handler of the same load each make an error: one line.
+    await writeScript('Top', "void Promise.reject(new Error('top boom'))\nexport default {}\n")
+    withLines()
+    const set = await loadScriptSet(folder)
+    pending++
+    const [loaded] = set.scripts
+    inLoadedScript(loaded, () => {
+      setTimeout(() => {
+        try {
+          throw new Error('handler boom')
+        } finally {
+          pending--
+          tryEnd()
+        }
+      }, 0)
+    })
+    break
+  }
+  case 'load-twice': {
+    // A reload is a new load: a new line.
+    await writeScript('Top', "void Promise.reject(new Error('top boom'))\nexport default {}\n")
+    countLines(2)
+    await loadScriptSet(folder)
+    await loadScriptSet(folder)
+    break
+  }
   case 'load-folder': {
     // The top-level code of a script file starts an error. Its scope is the name of the script.
     const loader = './node.ts'

@@ -74,6 +74,12 @@ describe('script errors in a process', () => {
       expect(result.stderr).toContain('{}')
     })
 
+    it('ends the process with code 1 and its text when the line function throws', { timeout: TEST_MS }, async () => {
+      const result = await run('online-throws')
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('line boom')
+    })
+
     it('ends the process with code 1 after an error of a script', { timeout: TEST_MS }, async () => {
       const result = await run('own-after-scope')
       expect(result.code).toBe(1)
@@ -125,8 +131,68 @@ describe('script errors in a process', () => {
       const result = await run('scope-long')
       expect(result.code).toBe(0)
       expect(result.lines).toHaveLength(1)
-      expect((result.lines[0] ?? '').length).toBeLessThan(1000)
-      expect(result.lines[0]).toMatch(/^the script A has an asynchronous error: x+/)
+      expect(result.lines[0]).toBe(`the script A has an asynchronous error: ${'x'.repeat(500)}...`)
+    })
+
+    it('gives a text of exactly 500 characters with no cut', { timeout: TEST_MS }, async () => {
+      const result = await run('reason:rejection:exact-limit')
+      expect(result.lines).toEqual([`the script A has an asynchronous error: ${'y'.repeat(500)}`])
+    })
+
+    it('cuts a text of 501 characters at 500 characters', { timeout: TEST_MS }, async () => {
+      const result = await run('reason:rejection:over-limit')
+      expect(result.lines).toEqual([`the script A has an asynchronous error: ${'y'.repeat(500)}...`])
+    })
+
+    it('makes no lone surrogate when the cut is inside a pair', { timeout: TEST_MS }, async () => {
+      const result = await run('reason:rejection:surrogate')
+      expect(result.lines).toEqual([`the script A has an asynchronous error: ${'x'.repeat(499)}...`])
+    })
+
+    it('replaces a lone surrogate of the text', { timeout: TEST_MS }, async () => {
+      const result = await run('reason:rejection:lone-surrogate')
+      expect(result.lines).toHaveLength(1)
+      expect((result.lines[0] ?? '').isWellFormed()).toBe(true)
+    })
+
+    it.each(['rejection', 'timer'])(
+      'gives one line for a text with line breaks and control characters (%s)',
+      { timeout: TEST_MS },
+      async (channel) => {
+        const result = await run(`reason:${channel}:newline`)
+        expect(result.code).toBe(0)
+        expect(result.lines).toEqual(['the script A has an asynchronous error: a\\nwishem: forged\\u001b[31m\\r\\t'])
+        expect(result.stderr).toBe('')
+      },
+    )
+
+    it.each(['rejection', 'timer'])(
+      'gives the text of a message that is a Symbol (%s)',
+      { timeout: TEST_MS },
+      async (channel) => {
+        const result = await run(`reason:${channel}:symbol-message`)
+        expect(result.code).toBe(0)
+        expect(result.lines).toEqual(['the script A has an asynchronous error: Symbol(m)'])
+      },
+    )
+
+    it.each(['object-message', 'throwing-to-string', 'getter-message', 'proxy', 'revoked-proxy', 'hostile-name-stack'])(
+      'gives a fixed text for the hostile reason %s',
+      { timeout: TEST_MS },
+      async (key) => {
+        for (const channel of ['rejection', 'timer']) {
+          const result = await run(`reason:${channel}:${key}`)
+          expect(result.code, `${channel} ${key}`).toBe(0)
+          expect(result.lines, `${channel} ${key}`).toHaveLength(1)
+          expect(result.lines[0], `${channel} ${key}`).toMatch(/^the script A has an asynchronous error: /)
+        }
+      },
+    )
+
+    it('prints no second line for a text that makes a second error in the handler', { timeout: TEST_MS }, async () => {
+      const result = await run('text-starts-error')
+      expect(result.code).toBe(0)
+      expect(result.lines).toEqual(['the script A has an asynchronous error: first'])
     })
   })
 
@@ -157,12 +223,58 @@ describe('script errors in a process', () => {
     )
   })
 
+  describe('the check and the text of a load error', () => {
+    let folder = ''
+
+    afterEach(async () => {
+      await rm(folder, { recursive: true, force: true })
+    })
+
+    it.each([
+      ['load-getter', 'getter boom'],
+      ['load-import-text', 'text boom'],
+    ])('gives one line for %s', { timeout: TEST_MS }, async (name, text) => {
+      folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
+      const result = await run(name, folder)
+      expect(result.code).toBe(0)
+      expect(result.lines).toHaveLength(1)
+      expect(result.lines[0]).toMatch(new RegExp(`^the script (Top|Bad) has an asynchronous error: ${text}$`))
+    })
+
+    it('gives one line for the top-level code and a handler of one load', { timeout: TEST_MS }, async () => {
+      folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
+      const result = await run('load-once', folder)
+      expect(result.code).toBe(0)
+      expect(result.lines).toEqual(['the script Top has an asynchronous error: top boom'])
+    })
+
+    it('gives a new line for a new load', { timeout: TEST_MS }, async () => {
+      folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
+      const result = await run('load-twice', folder)
+      expect(result.code).toBe(0)
+      expect(result.lines).toEqual([
+        'the script Top has an asynchronous error: top boom',
+        'the script Top has an asynchronous error: top boom',
+      ])
+    })
+  })
+
   describe('code of ours that a script starts', () => {
     it('ends the process for an error of the work of the line function', { timeout: TEST_MS }, async () => {
       const result = await run('log-in-scope')
       expect(result.code).toBe(1)
       expect(result.stderr).toContain('log boom')
     })
+
+    it(
+      'ends the process for a rejection of WebAssembly compile, which has no scope',
+      { timeout: TEST_MS },
+      async () => {
+        const result = await run('wasm-compile')
+        expect(result.code).toBe(1)
+        expect(result.lines).toEqual([])
+      },
+    )
 
     it('ends the process for an error of a function that leaves the scope', { timeout: TEST_MS }, async () => {
       const result = await run('out-of-scope')

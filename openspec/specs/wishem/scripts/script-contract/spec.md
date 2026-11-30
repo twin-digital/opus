@@ -221,7 +221,7 @@ A result of a handler SHALL be an object when the built-in `Object.prototype.toS
 
 ### Requirement: A handler is synchronous
 
-A result of a handler with a function `then` SHALL fail the handler with the message `The handler gives a promise.` A rejection that comes later from a native promise that a handler returns SHALL NOT end the process.
+A result of a handler with a function `then` SHALL fail the handler with the message `The handler gives a promise.` In a process with `handleScriptErrors`, a later rejection of that promise SHALL NOT end the process. A process without it can still end for a `Proxy` with a `getPrototypeOf` or `defineProperty` trap, a promise with a `constructor` that cannot be replaced, or a promise with a null prototype.
 
 #### Scenario: A promise
 
@@ -230,7 +230,7 @@ A result of a handler with a function `then` SHALL fail the handler with the mes
 
 ### Requirement: An asynchronous error of a script does not end the process
 
-An error of script code after its handler ended (an unhandled rejection, an event `error` with no listener, or a callback that throws), or in its top-level code, SHALL NOT end a process that runs scripts, and SHALL give no fault, no input, and no state change. The process SHALL print `the script <name> has an asynchronous error: <message>` one time for each script and load. An error that no script made SHALL end the process with exit code 1 and its text on the standard error.
+An asynchronous error of script code (after its handler ended, or in its top-level code) SHALL NOT end a process that runs scripts, except as the next requirement says. It SHALL give no fault, no input, and no state change. The process SHALL print `the script <name> has an asynchronous error: <message>` once for each script and load. The message SHALL be one line of at most 500 characters. An error of no script SHALL end the process with exit code 1.
 
 #### Scenario: A floating async function
 
@@ -247,10 +247,39 @@ An error of script code after its handler ended (an unhandled rejection, an even
 - **WHEN** the top-level code of a script file starts a timer whose callback throws
 - **THEN** the process prints one line with the name of the script, and the process runs on
 
+#### Scenario: The top-level code and a handler of one load
+
+- **WHEN** the top-level code of a script file and a handler of the same load each start an asynchronous error
+- **THEN** the process prints one line for that script, and a new load of the file gives a new line
+
+#### Scenario: A shared helper file
+
+- **WHEN** two scripts import one helper file whose top-level code starts a timer that throws
+- **THEN** the process prints one line with the name of the script that the loader runs first, in the order of the names
+
+#### Scenario: A read of the code of a script
+
+- **WHEN** a getter of the default export of a script, or the text of the error of a failed import, starts a rejection that nobody handles
+- **THEN** the process prints one line with the name of the script, and the process runs on
+
+#### Scenario: A message that is not a string
+
+- **WHEN** a script rejects with an error whose `message` is a `Symbol`, or whose text contains line breaks
+- **THEN** the process prints one line, and the process runs on
+
 #### Scenario: An error of our own code
 
 - **WHEN** code of the process that no script started rejects a promise that nobody handles
 - **THEN** the process ends with exit code 1 and the text of the error on the standard error
+
+### Requirement: Errors that the scope does not cover
+
+The scope SHALL NOT cover code that attacks the process (issue #911: it removes the listeners, calls `process.exit`, or replaces `console.error` or `process.send`), a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile`, and a function that a script gives to code of the process, which calls it later. An error of these cases MAY end the process with exit code 1.
+
+#### Scenario: A rejection of WebAssembly compile
+
+- **WHEN** script code starts `WebAssembly.compile` with bytes that are not a module
+- **THEN** the process ends with exit code 1
 
 ### Requirement: The root entry of the package scripts uses no Node.js API
 

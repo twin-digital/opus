@@ -124,6 +124,11 @@ const CASES: Case[] = [
     fault: 'The handler gives a promise.',
   },
   {
+    name: 'a rejection with an error message that is a Symbol',
+    body: `const error = new Error('a'); Object.defineProperty(error, 'message', { value: Symbol('m') }); void Promise.reject(error); ${step}`,
+    fault: null,
+  },
+  {
     name: 'a thrown value whose toString starts a rejection',
     body: "throw { toString() { void Promise.reject(new Error('text boom')); return 'thrown text' } }",
     fault: 'thrown text',
@@ -267,6 +272,11 @@ describe('a product construct process with an asynchronous error of a script', (
       }),
     ])
 
+  const counterLines = () =>
+    lines.filter((candidate) =>
+      candidate.startsWith('wishem: construct play: the script Counter has an asynchronous error: '),
+    )
+
   const start = async (running: boolean) => {
     expect((await tester.submit(constructInputs.start('play', { running }))).ok).toBe(true)
     await until(tester, () => entry()?.status === 'running' || entry()?.status === 'failed', 'the start', WAIT_MS)
@@ -302,18 +312,15 @@ describe('a product construct process with an asynchronous error of a script', (
       expect(line).toMatch(LINE)
       expect(updateOf(stateOf()).fault?.message ?? null).toBe(fault)
       expect(countOf(stateOf())).toBe(count ?? (fault === null ? 8 : 7))
-      // This round trip ends after the turn in which a second line would arrive.
       await send(setCount(9))
       expect(alive(pid)).toBe(true)
       expect(construct().pid).toBe(pid)
       expect(entry()?.status).toBe('running')
       expect(countOf(stateOf())).toBe(9)
-      expect(
-        lines.filter((candidate) =>
-          candidate.startsWith('wishem: construct play: the script Counter has an asynchronous error: '),
-        ),
-      ).toHaveLength(1)
       expect(pids).toEqual([pid])
+      // The process has ended after the close, so no later line is possible.
+      await manager.close()
+      expect(counterLines()).toHaveLength(1)
     },
   )
 
@@ -327,13 +334,49 @@ describe('a product construct process with an asynchronous error of a script', (
     await send(advance)
     await send(setCount(9))
     expect(countOf(stateOf())).toBe(9)
-    expect(
-      lines.filter((candidate) =>
-        candidate.startsWith('wishem: construct play: the script Counter has an asynchronous error: '),
-      ),
-    ).toHaveLength(1)
     expect(construct().pid).toBe(pid)
+    await manager.close()
+    expect(counterLines()).toHaveLength(1)
   })
+
+  it('gives one line for the top-level code and a handler of one load', { timeout: TEST_MS }, async () => {
+    await setup(
+      scriptCode(
+        `(async () => { throw new Error('float boom') })(); ${step}`,
+        "void Promise.reject(new Error('top boom'))",
+      ),
+    )
+    const seen = lineMatching(LINE)
+    seen.catch(() => undefined)
+    await start(false)
+    const { pid } = construct()
+    expect(await Promise.race([seen, construct().ended.then(() => 'ended')])).toContain('top boom')
+    await send(setCount(7))
+    await send(advance)
+    await send(setCount(9))
+    expect(countOf(stateOf())).toBe(9)
+    expect(construct().pid).toBe(pid)
+    await manager.close()
+    expect(counterLines()).toHaveLength(1)
+  })
+
+  it(
+    'gives a line for an error that a getter of the default export starts in the check',
+    { timeout: TEST_MS },
+    async () => {
+      await setup(
+        "export default { get 'time/advance'() { void Promise.reject(new Error('getter boom')); return () => undefined } }\n",
+      )
+      const seen = lineMatching(LINE)
+      seen.catch(() => undefined)
+      await start(false)
+      const { pid } = construct()
+      expect(await Promise.race([seen, construct().ended.then(() => 'ended')])).toContain('getter boom')
+      await send(setCount(9))
+      expect(alive(pid)).toBe(true)
+      expect(countOf(stateOf())).toBe(9)
+    },
+  )
 
   it('gives a new line after a reload of the script', { timeout: TEST_MS }, async () => {
     await setup(scriptCode(`(async () => { throw new Error('first boom') })(); ${step}`))

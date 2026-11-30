@@ -79,11 +79,11 @@ describe('runConfig', () => {
       const plugin = scriptsPlugin()
 
       expect(call(plugin.resolveId, PRODUCT_SCRIPTS_MODULE_ID)).toBe(RESOLVED)
-      expect(call(plugin.load, RESOLVED)).toBe('export const sources = []')
+      expect(call(plugin.load, RESOLVED)).toBe('export const load = async () => []')
       expect(call(plugin.load, 'other')).toBeUndefined()
     })
 
-    it('imports each code file and each sidecar of the folder, in the order of the names', async () => {
+    it('imports each code file with its own dynamic import and a scope, in the order of the names', async () => {
       await writeFile(join(folder, 'B.script.json'), JSON.stringify({ componentType: 'ct_b' }))
       await writeFile(join(folder, 'B.ts'), 'export default {}')
       await writeFile(join(folder, 'A.script.json'), JSON.stringify({ componentType: 'ct_a' }))
@@ -93,12 +93,13 @@ describe('runConfig', () => {
 
       const text = String(call(scriptsPlugin(folder).load, RESOLVED))
 
-      expect(text).toContain(`import * as code0 from ${JSON.stringify(join(folder, 'A.ts'))}`)
-      expect(text).toContain(`import * as code1 from ${JSON.stringify(join(folder, 'B.ts'))}`)
+      expect(text).toContain(`run(scope, () => import(${JSON.stringify(join(folder, 'A.ts'))}))`)
+      expect(text).toContain(`run(scope, () => import(${JSON.stringify(join(folder, 'B.ts'))}))`)
+      expect(text).not.toMatch(/^import /m)
       expect(text).not.toContain('gen')
       expect(text.indexOf('"A"')).toBeLessThan(text.indexOf('"B"'))
+      expect(text.match(/const scope = /g)).toHaveLength(2)
       expect(text).toContain('"sidecar":{"componentType":"ct_a"}')
-      expect(text).toContain('code: code0')
     })
 
     it('replaces the stub module of the product process', () => {

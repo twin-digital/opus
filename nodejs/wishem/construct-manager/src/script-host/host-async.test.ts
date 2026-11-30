@@ -29,13 +29,38 @@ export default {
   },
   'async-ok': async () => ({ title: 'async' }),
   reset: () => ({ title: 'reset' }),
+  hostile: () => {
+    const error = new Error('a')
+    Object.defineProperty(error, 'message', { value: Symbol('m') })
+    void Promise.reject(error)
+    return { title: 'hostile' }
+  },
+  inspect: () => {
+    console.log({
+      [Symbol.for('nodejs.util.inspect.custom')]() {
+        void Promise.reject(new Error('inspect boom'))
+        return 'inspected'
+      },
+    })
+    return { title: 'inspected' }
+  },
+}
+`
+
+const GETTER_CODE = `
+export default {
+  get reset() {
+    void Promise.reject(new Error('getter boom'))
+    return () => ({ title: 'reset' })
+  },
 }
 `
 
 const PROCESS_FILE = fileURLToPath(new URL('../../dist/script-host/process.js', import.meta.url))
 const OWN_ERROR_PRELOAD = fileURLToPath(new URL('../script-errors.own-error.preload.ts', import.meta.url))
 
-const LINE = /^the script Widget has an asynchronous error: /
+/** The text of a socket error: Node.js 25 or later gives the script process no `--allow-net`. */
+const SOCKET_TEXT = process.allowedNodeEnvironmentFlags.has('--allow-net') ? 'ERR_ACCESS_DENIED' : 'ECONNREFUSED'
 
 /** The limit of a wait for a line or for the end of the process: at least 3 times the expected time of less than 1 second. */
 const EVENT_MS = 9000
@@ -214,7 +239,7 @@ describe('an async handler in the workbench script process', () => {
 
   it.each([
     ['float', 'float boom', 'floated'],
-    ['socket', 'ECONNREFUSED', 'connected'],
+    ['socket', SOCKET_TEXT, 'connected'],
   ])(
     'gives one line for the asynchronous error of the handler %s, and the process runs',
     async (name, message, title) => {
@@ -230,13 +255,53 @@ describe('an async handler in the workbench script process', () => {
       expect(pinged.writes).toMatchObject([
         { type: 'set-field', payload: { component: C2, field: LABEL, value: 'pong' } },
       ])
-      expect(lines.filter((line) => line.startsWith('the script Widget has an asynchronous error: '))).toHaveLength(1)
       expect(host.state).toBe('running')
       expect(alive(host.pid)).toBe(true)
       expect(downs).toEqual([])
+      // The process has ended after the close, so no later line is possible.
+      await host.close()
+      expect(lines.filter((line) => line.startsWith('the script Widget has an asynchronous error: '))).toHaveLength(1)
     },
     60_000,
   )
+
+  it('gives the text of a message that is a Symbol, and the process runs', async () => {
+    const { host, downs, started } = await open()
+    const applied = host.update.apply(started, send('hostile'), context(TWO))
+    expect(applied.fault).toBeNull()
+    expect(await lineBeforeDown(host)).toContain('Symbol(m)')
+    expect(host.state).toBe('running')
+    expect(downs).toEqual([])
+    await host.close()
+    expect(lines.filter((line) => line.startsWith('the script Widget has an asynchronous error: '))).toHaveLength(1)
+  }, 60_000)
+
+  it('gives a line for an error that the format of the console starts in a script, and the process runs', async () => {
+    const { host, downs, started } = await open()
+    const applied = host.update.apply(started, send('inspect'), context(TWO))
+    expect(applied.fault).toBeNull()
+    expect(await lineBeforeDown(host)).toContain('inspect boom')
+    expect(host.state).toBe('running')
+    expect(downs).toEqual([])
+  }, 60_000)
+
+  it('gives a line for an error that a getter of the default export starts in the check', async () => {
+    const { host, downs } = await open(GETTER_CODE)
+    expect(await lineBeforeDown(host)).toContain('getter boom')
+    expect(host.state).toBe('running')
+    expect(downs).toEqual([])
+  }, 60_000)
+
+  it('gives one line for the top-level code and a handler of one load', async () => {
+    const { host, downs, started } = await open(`void Promise.reject(new Error('top boom'))\n${CODE}`)
+    expect(await lineBeforeDown(host)).toContain('top boom')
+    const applied = host.update.apply(started, send('float'), context(TWO))
+    expect(applied.fault).toBeNull()
+    expect(downs).toEqual([])
+    // The process has ended after the close, so no later line is possible.
+    await host.close()
+    expect(lines.filter((line) => line.startsWith('the script Widget has an asynchronous error: '))).toHaveLength(1)
+  }, 60_000)
 
   it('gives a line for an error of the top-level code, and the process runs', async () => {
     const { host, downs } = await open(`setTimeout(() => { throw new Error('top boom') }, 0)\n${CODE}`)

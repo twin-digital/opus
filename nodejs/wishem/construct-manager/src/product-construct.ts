@@ -8,7 +8,7 @@ import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
-import { inScript } from '@thrashplay/wishem-scripts/script-errors'
+import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
 import { attachScripts, createUpdate } from '@thrashplay/wishem-update'
 import type { ScriptFault, ScriptLibrary, ScriptsPort } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID } from './ids.js'
@@ -93,7 +93,7 @@ export const createProductHub = (options: ProductHubOptions): Hub => {
     ...(byteIndex === undefined ? {} : { byteIndex }),
     ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
     ...(options.library === undefined ? {} : { library: options.library }),
-    inScript,
+    inScript: inLoadedScript,
   })
   return createHub({
     subsystems: [

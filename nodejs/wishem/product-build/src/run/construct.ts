@@ -1,6 +1,6 @@
 // The entry of construct.mjs, the construct process. `run.mjs` starts it with the flags of the permission model.
 // It runs the hub, the subsystems, the clock, and the scripts, serves the page and the link, and sends `listening`.
-// The first lines register the signal listeners and load nothing else, so that a signal during the start is not lost.
+// The first lines register the signal listeners and load only `script-errors`, so that a signal during the start is not lost.
 import { parseArgs } from 'node:util'
 import { handleScriptErrors, inScript } from '@thrashplay/wishem-scripts/script-errors'
 import type { ProductProcess } from './product-process.js'
@@ -56,14 +56,15 @@ const main = async () => {
   const port = values.port === undefined ? undefined : Number(values.port)
 
   const { startProductProcess } = await import('./product-process.js')
-  const { sources } = await inScript({ name: 'of the product' }, () => import('./product-scripts.js'))
+  const { load } = await import('./product-scripts.js')
+  const sources = await load(inScript)
   const { checkScripts, ScriptError } = await import('@thrashplay/wishem-scripts')
   const { ModelError } = await import('@thrashplay/wishem-core')
   const { formatProblem } = await import('@thrashplay/wishem-host-nodejs/format')
 
   let scripts
   try {
-    scripts = checkScripts(sources)
+    scripts = checkScripts(sources, { inScript: (source, body) => inScript(source.scope ?? source, body) })
   } catch (error) {
     if (!(error instanceof ScriptError)) {
       throw error

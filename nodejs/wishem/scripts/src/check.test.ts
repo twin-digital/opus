@@ -115,6 +115,82 @@ describe('checkScripts', () => {
     )
   })
 
+  it('reads the default export and the text of a thrown value in the option inScript', () => {
+    let inside = false
+    let readInside = false
+    const code = {
+      default: {
+        get 'time/advance'() {
+          readInside = inside
+          return handler
+        },
+      },
+    }
+    checkScripts([source('Count', { code })], {
+      inScript: (_source, body) => {
+        inside = true
+        try {
+          return body()
+        } finally {
+          inside = false
+        }
+      },
+    })
+    expect(readInside).toBe(true)
+  })
+
+  it('reads the text of a thrown value in the option inScript', () => {
+    let inside = false
+    let textInside = false
+    const thrown = {
+      toString: () => {
+        textInside = inside
+        return 'bad text'
+      },
+    }
+    const code = {
+      default: {
+        get 'time/advance'(): never {
+          // eslint-disable-next-line @typescript-eslint/only-throw-error
+          throw thrown
+        },
+      },
+    }
+    expect(() =>
+      checkScripts([source('Count', { code })], {
+        inScript: (_source, body) => {
+          inside = true
+          try {
+            return body()
+          } finally {
+            inside = false
+          }
+        },
+      }),
+    ).toThrow('Count.ts: the default export cannot be read: bad text')
+    expect(textInside).toBe(true)
+  })
+
+  it('fails when a read of the default export throws', () => {
+    const code = {
+      default: new Proxy(
+        {},
+        {
+          ownKeys: () => {
+            throw new Error('keys')
+          },
+        },
+      ),
+    }
+    expect(message([source('Count', { code })])).toBe('Count.ts: the default export cannot be read: keys')
+  })
+
+  it('keeps the scope of the source on the loaded script', () => {
+    const scope = { name: 'Count' }
+    expect(checkScripts([source('Count', { scope })])[0]?.scope).toBe(scope)
+    expect(checkScripts([source('Count')])[0]).not.toHaveProperty('scope')
+  })
+
   it('gives an empty list for no source', () => {
     expect(checkScripts([])).toEqual([])
   })

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Three builds in beforeAll (measured: about 0.2 s each). The limits add up to 15 + 5 * 20 = 115 seconds.
+// Eight builds in beforeAll (measured: about 0.2 s each). The limits add up to 15 + 8 * 20 = 175 seconds.
 // Each test waits for at most 3 times 4 seconds, and each wait ends in less than 1 second.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { COUNT_FIELD, makeRunBuild } from './run-build.js'
@@ -26,6 +26,10 @@ let floating: RunBuild
 let socket: RunBuild
 let top: RunBuild
 let plain: RunBuild
+let hostile: RunBuild
+let getter: RunBuild
+let twoTops: RunBuild
+let topAndHandler: RunBuild
 
 beforeAll(async () => {
   floating = await makeRunBuild({ scripts: { Count: onTrigger("(async () => { throw new Error('float boom') })()") } })
@@ -38,10 +42,43 @@ beforeAll(async () => {
     scripts: { Count: `setTimeout(() => { throw new Error('top boom') }, 0)\n${onTrigger('')}` },
   })
   plain = await makeRunBuild()
+  hostile = await makeRunBuild({
+    scripts: {
+      Count: onTrigger(
+        "const error = new Error('a'); Object.defineProperty(error, 'message', { value: Symbol('m') }); void Promise.reject(error)",
+      ),
+    },
+  })
+  getter = await makeRunBuild({
+    scripts: {
+      Count:
+        "export default { get changed() { void Promise.reject(new Error('getter boom')); return () => undefined } }\n",
+    },
+  })
+  twoTops = await makeRunBuild({
+    scripts: {
+      Count: `setTimeout(() => { throw new Error('count top') }, 0)\n${onTrigger('')}`,
+      Color: "setTimeout(() => { throw new Error('color top') }, 0)\nexport default {}\n",
+    },
+  })
+  topAndHandler = await makeRunBuild({
+    scripts: {
+      Count: `void Promise.reject(new Error('top boom'))\n${onTrigger("(async () => { throw new Error('float boom') })()")}`,
+    },
+  })
 }, BUILD_MS)
 
 afterAll(async () => {
-  await Promise.all([floating.dispose(), socket.dispose(), top.dispose(), plain.dispose()])
+  await Promise.all([
+    floating.dispose(),
+    socket.dispose(),
+    top.dispose(),
+    plain.dispose(),
+    hostile.dispose(),
+    getter.dispose(),
+    twoTops.dispose(),
+    topAndHandler.dispose(),
+  ])
 })
 
 afterEach(cleanupRuns)
@@ -118,11 +155,71 @@ describe('run.mjs of a real build: an asynchronous error of a script', () => {
   it('prints one line for an error of the top-level code, and the product runs', { timeout: TEST_MS }, async () => {
     const started = runProduct(top.folder, ['--port', String(await freePort())])
     const found = await outputMatching(started, LINE)
-    expect(found[1]).toBe('of the product')
+    expect(found[1]).toBe('Count')
     expect(found[2]).toContain('top boom')
     const pid = await linkedConstruct(started)
     expect(pidAlive(pid)).toBe(true)
   })
+
+  it('prints one line for a message that is a Symbol, and the product runs', { timeout: TEST_MS }, async () => {
+    const started = runProduct(hostile.folder, ['--port', String(await freePort())])
+    const pid = await linkedConstruct(started)
+    const setCount = await countSetter(started)
+    expect((await setCount(TRIGGER)).ok).toBe(true)
+    expect((await outputMatching(started, LINE))[2]).toContain('Symbol(m)')
+    expect((await setCount(5)).ok).toBe(true)
+    expect(pidAlive(pid)).toBe(true)
+  })
+
+  it(
+    'prints one line for an error that a getter of the default export starts in the check',
+    { timeout: TEST_MS },
+    async () => {
+      const started = runProduct(getter.folder, ['--port', String(await freePort())])
+      const found = await outputMatching(started, LINE)
+      expect(found[1]).toBe('Count')
+      expect(found[2]).toContain('getter boom')
+      const pid = await linkedConstruct(started)
+      expect(pidAlive(pid)).toBe(true)
+    },
+  )
+
+  it(
+    'prints one line for each script whose top-level code has an error, with its name',
+    { timeout: TEST_MS },
+    async () => {
+      const started = runProduct(twoTops.folder, ['--port', String(await freePort())])
+      const pid = await linkedConstruct(started)
+      const setCount = await countSetter(started)
+      expect((await setCount(5)).ok).toBe(true)
+      expect(pidAlive(pid)).toBe(true)
+      // The process has ended after the stop, so no later line is possible.
+      started.child.kill('SIGTERM')
+      await started.exit
+      const found = lines(started).map((line) => LINE.exec(line))
+      expect(found.map((match) => match?.[1]).sort()).toEqual(['Color', 'Count'])
+      expect(found.find((match) => match?.[1] === 'Count')?.[2]).toContain('count top')
+      expect(found.find((match) => match?.[1] === 'Color')?.[2]).toContain('color top')
+    },
+  )
+
+  it(
+    'prints one line for an error of the top-level code and an error of a handler of one script',
+    { timeout: TEST_MS },
+    async () => {
+      const started = runProduct(topAndHandler.folder, ['--port', String(await freePort())])
+      const pid = await linkedConstruct(started)
+      const setCount = await countSetter(started)
+      expect((await setCount(TRIGGER)).ok).toBe(true)
+      expect((await setCount(5)).ok).toBe(true)
+      expect(pidAlive(pid)).toBe(true)
+      // The process has ended after the stop, so no later line is possible.
+      started.child.kill('SIGTERM')
+      await started.exit
+      expect(lines(started)).toHaveLength(1)
+      expect(LINE.exec(lines(started)[0] ?? '')?.[2]).toContain('top boom')
+    },
+  )
 
   it('ends with exit code 1 and the text for an error of our own code', { timeout: TEST_MS }, async () => {
     const started = runProduct(plain.folder, ['--port', String(await freePort())], { preload: REJECT_AT_LISTENING })
