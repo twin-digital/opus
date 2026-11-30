@@ -41,7 +41,7 @@ The first argument holds one key for each name of the prop map. The value is the
 
 A handler returns the props that it changes, or `undefined`. A key of a different name is an error. A value of `undefined` clears the field.
 
-The key `through` of the result holds the writes into the targets of the `component` props: `{ color: '#fff', through: { target: { image: 'sha256-…' } } }`. Each key of `through` is a `component` prop. Each key of its value is a name of the requirement of that field.
+The key `through` of the result holds the writes into the targets of the `component` props: `{ color: '#fff', through: { target: { image: 'sha256-…' } } }`. Each key of `through` is a `component` prop. Each key of its value is a name of the requirement of that field. A result with no write leaves the key `through` out. `through: undefined` is a fault: `The value of "through" is not an object.`
 
 A handler is a pure function (rule R4). A script keeps no state at module level and does not use `Math.random` or `Date.now`, because a replay then gives a different result. Use `random()` of the context and the fields of the component. A reload loads the module again, so state at module level is lost at each reload.
 

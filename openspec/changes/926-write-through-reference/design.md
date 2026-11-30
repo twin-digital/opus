@@ -160,9 +160,9 @@ Rejected: `changed` for a write through a reference. Two scripts that write each
 
 ### D8. An error of a write through a reference
 
-`update/src/through.ts` checks each key of `through` with `checkComponentReference`. An error is a `ReferenceWriteError` (a subclass of `Error` in `update`), with `prop` and the message `The reference "<prop>" is not valid: <reason>.`. The reasons:
+`update/src/through.ts` checks each key of `through` with `checkComponentReference`. An error is a `ReferenceWriteError` (a subclass of `Error` in `update`), with `prop`, `reason`, `detail`, and the message `The reference "<prop>" is not valid: <reason>.`. The reasons:
 
-- `the field has no value`: the `component` field has no value. Reason: a write through it has no target, so it is the case "the target does not exist" of the **Agreed** definition.
+- `the field has no value`: the `component` field has no value. Reason: a write through it has no target, so it is the case "the target does not exist" of the **Agreed** definition (`reason: 'no-value'`).
 - `no component has the ID <ID>` (`reason: 'no-target'`).
 - `the component <ID> of the type "<label>" has no field <describeRequirementItem(unmet)>` (`reason: 'requirement'`).
 
@@ -323,6 +323,10 @@ export interface ScriptFault {
 export class ReferenceWriteError extends Error {
   override name: 'ReferenceWriteError'
   readonly prop: string
+  /** The kind of the reason. */
+  readonly reason: 'no-value' | 'no-target' | 'requirement'
+  /** The text of the reason. */
+  readonly detail: string
 }
 
 export interface WritesStoreOptions {
@@ -630,12 +634,17 @@ $ node nodejs/wishem/workbench-app/scripts/e2e-server.ts --refs-write
 wishem: model …/workbench-app/.e2e-refs-write-model
 wishem: scripts …/workbench-app/.e2e-refs-write-scripts
 wishem: product …/workbench-app/.e2e-refs-write-product
+wishem: product scripts …/workbench-app/.e2e-refs-write-product-scripts
+wishem: product views …/workbench-app/.e2e-refs-write-views
 wishem: workbench scripts run in the process 41822
+wishem: product: 5 component types, 3 entities, 1 asset
 wishem: link at ws://127.0.0.1:38411/link
+wishem: tool server at http://127.0.0.1:33471/mcp
 wishem: workbench at http://127.0.0.1:4193/
 wishem: the script Generator set image of c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b in the product (input 2, store/set-field)
 wishem: scripts: target image before: no value
 wishem: The script Generator cannot write through the reference "target" of the component c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b. The input store/set-field is refused.
+wishem: scripts: target image before: no value
 ```
 
 An input through the link, and its refusal:
@@ -824,6 +833,11 @@ Done. `main` has #550, and this branch merged it. The build filter of "The test 
 
 One open issue of the type `Bug` has the label `app:wishem` (checked on 2026-11-29): #919, "The diagrams spec has two scenarios that disagree about the product scripts folder". It is in `openspec/specs/wishem/architecture/diagrams/spec.md`, in the requirement of the container diagram. This change adds a different requirement to that file and does not fix #919.
 
+Two more open issues of the type `Bug` have the label `app:wishem` (created on 2026-11-29, after the plan check):
+
+- #941, "The state of the update subsystem after a failure of the script process during a replay or a reload". This change does not fix it. Item 2 of #941 (a refused `reloaded` overwrites a good last load) is now reachable in normal use: the mode `refuse` (D9) refuses an `update/reload` for a write that is not valid, and the refused load stays the last load, so a rewind retries it.
+- #943, "The label "Starts [child process, detached]" crosses a group boundary in the container diagram". This change does not touch that label and does not fix it.
+
 A mismatch of `main` that this change does not fix: the scenario "A name that is not in the map" of `wishem/scripts/script-contract` gives the message `The handler returned the prop "colour", which the prop map of Color.script.json does not hold.`, and the code of `main` gives `The prop "colour" is not in the prop map.` (the real run of "Context" gives this form). The delta copies the scenario of `main` with no change. The implementer of Task 2 does not change the message, and reports it. The finisher makes a `Bug` issue (Follow-up).
 
 These open issues of other types touch the same files or behavior:
@@ -861,14 +875,14 @@ PROMPT='node -e "const s=JSON.parse(require(\"fs\").readFileSync(process.argv[1]
 ```
 
 0. On `main`: a handler that returns `{ through: { target: { image: <hash> } } }` at a tick gives the fault message `The prop "through" is not in the prop map.`, and the tick result `ok` (the real run of "Context").
-1. Terminal 1: `node $W/scripts/e2e-server.ts --refs-write`. Result: the lines of the terminal session of "Examples" up to `wishem: workbench at http://127.0.0.1:4193/`. Note the address of the line `wishem: link at` as `L`. Open `http://127.0.0.1:4193/`. Select `Workbench` in the select `Model`, and select `Generator`. Result: the row `target` shows `Sprite · c_8e9f0a1b in Sprite, Painter · e_7f8a9b0c` with no reason line, and the row `prompt` shows no value.
+1. Terminal 1: `node $W/scripts/e2e-server.ts --refs-write`. Result: the lines of the terminal session of "Examples", from `wishem: model` to `wishem: workbench at http://127.0.0.1:4193/`. Note the address of the line `wishem: link at` as `L`. Open `http://127.0.0.1:4193/`. Select `Workbench` in the select `Model`, and select `Generator`. Result: the row `target` shows `Sprite · c_8e9f0a1b in Sprite, Painter · e_7f8a9b0c` with no reason line, and the row `prompt` shows no value.
 2. Commit `a` in the row `prompt`. Result: the terminal shows `wishem: the script Generator set image of c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b in the product (input <n>, store/set-field)` and then `wishem: scripts: target image before: no value`. `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H1`, and `eval $PROMPT $W/.e2e-refs-write-model/state.json` prints `a`. Select `Product` in the select `Model`, and select `Sprite, Painter`. Result: the row `image` of the `Sprite` group shows `$H1`.
 3. Press `Run`. Result: the stage shows `image sha256-a3239354`. Select `Workbench` and `Generator` again, and commit `b` in the row `prompt`. Result: the terminal shows `wishem: scripts: target image before: sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae`, and the stage shows `image sha256-cfe82242`. Note the `seq` of the line of the write as `S`.
 4. Undo the write: `node $REWIND --url $L --seq <S-1>`. Result: `"ok":true`. The row `prompt` shows `a`, `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H1`, and the stage shows `image sha256-a3239354`: the restored value differs from `$H2`.
 5. Remove the target: `node $RAW --url $L --once --send '{"type":"product/remove-component","payload":{"component":"c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b"}}' | grep '"result"'`. Result: `"ok":true`. Note the `seq` as `R`. The row `target` shows `c_8e9f0a1b (not valid)` and the line `The reference is not valid: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b. Select a different component.`
-6. Commit `c` in the row `prompt`. Result: the row `prompt` shows the line `The value is not saved. The script Generator cannot write through the reference "target" of the component c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b.`, the terminal shows the refused line of "Examples", and `eval $PROMPT $W/.e2e-refs-write-model/state.json` prints `a`: the input is refused.
+6. Commit `c` in the row `prompt`. Result: the row `prompt` shows the line `The value is not saved. The script Generator cannot write through the reference "target" of the component c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b.`, the terminal shows the refused line of "Examples" and then the line `wishem: scripts: target image before: no value` (the refused handler ran), and `eval $PROMPT $W/.e2e-refs-write-model/state.json` prints `a`: the input is refused.
 7. Repair: `node $REWIND --url $L --seq <R-1>`. Result: `"ok":true`, the row `target` shows no reason line, and `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H1`. Commit `b` in the row `prompt`. Result: the row `prompt` shows no line, and `eval $IMAGE $W/.e2e-refs-write-product/state.json` prints `$H2`.
-8. A product script through a reference whose target is gone: `play` runs, and `Painter` writes through `target` at each tick. `node $RAW --url $L --once --send '{"type":"product/remove-asset","payload":{"asset":"a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f"}}' | grep '"result"'`. Result: `"ok":true` (note the `seq` as `Q`). The run bar shows `Paused` and the line `The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a. Select a different component, or repair the target, then press Resume.` Select `Product`, and select `Painter`. Result: the group `Painter C_6E7F8A9B` shows the callout `Script error` with the text `The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a.`
+8. A product script through a reference whose target is gone: `play` runs, and `Painter` writes through `target` at each tick. `node $RAW --url $L --once --send '{"type":"product/remove-asset","payload":{"asset":"a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f"}}' | grep '"result"'`. Result: `"ok":true` (note the `seq` as `Q`). The run bar shows `Paused` and the line `The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a. Select a different component, or repair the target, then press Resume.` Select `Product`, and select `Sprite, Painter`. Result: the group `Painter C_6E7F8A9B` shows the callout `Script error` with the text `The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a.`
 9. Repair and continue: `node $REWIND --url $L --seq <Q-1>`. Result: the asset is in `$W/.e2e-refs-write-product/state.json` again. Press `Resume`. Result: the line goes, the status is `Running`, and no new fault comes. Stop terminal 1 with Ctrl+C. Result: exit code 0, and no workbench script process and no product construct process stays.
 
 The automated tests of the guide:

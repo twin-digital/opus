@@ -115,7 +115,7 @@ export default script
 A `component` field of a component names a target component. A requirement of the field gives names, for example `image`. A handler reads and writes the target by the names of the requirement. It never uses the IDs of the fields of the target.
 
 - `ref('target')` gives the props of the target, for example `{ image }`. It gives `undefined` when the field has no value or the reference is not valid. It reads the model after the writes of the handlers before it. `ref` with a prop that is not a `component` field is a fault.
-- The key `through` of the result writes into the target. It holds one object for each `component` prop, with one value for each name of the requirement. A value of `undefined` clears the field of the target. A handler can write only into the target of its own `component` props, and never into a different component.
+- The key `through` of the result writes into the target. It holds one object for each `component` prop, with one value for each name of the requirement. A value of `undefined` clears the field of the target. A handler can write only into the target of its own `component` props, and never into a different component. A result with no write leaves the key `through` out. `through: undefined` is a fault: `The value of "through" is not an object.`
 - `through` is a reserved name. A prop map cannot have a prop with the name `through`.
 
 ```ts

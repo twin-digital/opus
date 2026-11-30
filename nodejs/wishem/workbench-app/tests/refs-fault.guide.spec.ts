@@ -1,5 +1,5 @@
 // Runs the steps 8 and 9 of the test guide of the change 926-write-through-reference.
-// 6 waits in the test and at most 3 in `afterEach` are 72 seconds or less. The timeout is 100 seconds.
+// 9 waits (6 s), 5 actions (1 s), and the page load (5 s) are 64 seconds or less. The timeout is 100 seconds.
 import { expect, test } from '@playwright/test'
 import { hubInputs } from '@thrashplay/wishem-hub'
 import {

@@ -26,6 +26,22 @@ import {
 const TEST_LIMIT_MS = 25_000
 const LONG_TEST_LIMIT_MS = 28_000
 const HOOK_LIMIT_MS = 6000
+const START_LIMIT_MS = 5000
+
+/** Gives a promise its own limit, so a stuck wait fails with its name. */
+const within = async <T>(promise: Promise<T>, ms: number, what: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${what} did not happen in ${String(ms)} ms.`))
+    }, ms)
+  })
+  try {
+    return await Promise.race([promise, limit])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 const ENTRY = { mediaType: 'image/png', size: 1 }
 
 describe('the workbench script process with the product', () => {
@@ -137,7 +153,7 @@ describe('the workbench script process with the product', () => {
       })
       await client.submit(storeInputs().setField({ component: C_GENERATOR, field: TARGET, value: C_SPRITE }))
       expect((await client.submit({ type: 'update/resume' })).ok).toBe(true)
-      await started
+      await within(started, START_LIMIT_MS, 'The start of the scripts after the resume')
       expect(part(hub)).toMatchObject({ begun: true, fault: null })
       expect(imageOf(product(hub))).toBe(H1)
     },

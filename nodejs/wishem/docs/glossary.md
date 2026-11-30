@@ -256,7 +256,7 @@ Terms in each group are in alphabetical order.
 
 **Tool server** (**Proposed**): The MCP server of the workbench process. It listens on `127.0.0.1` and serves the tools of the agent. A client of a wish session calls it with a bearer token. `startToolServer` of the package `agent` starts it, and the `start` script of `workbench-app` calls that function.
 
-**Write through a reference**: A write of a handler into the target of a `component` field of its own component, with the names of the requirement. The handler returns it in `through`. A write through a reference that is not valid is an error of the handler. In a construct, the error is a fault, and the scripts port pauses the time.
+**Write through a reference**: A write of a handler into the target of a `component` field of its own component, with the names of the requirement. The handler returns it in `through`. A write through a reference that is not valid pauses a product construct, and the workbench refuses its input.
 
 **Wish** (**Proposed**): A request of the designer that the agent makes into changes. Each wish has a wish ID. The wish ID is the source of each change that the agent makes for the wish.
 

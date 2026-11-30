@@ -23,6 +23,8 @@ const C_GENERATOR = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
 const C_SPRITE = 'c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b'
 const PROMPT = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
 const H1 = 'sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae'
+const C_ASSET_SPRITE = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+const TARGET = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
 
 /** The limit of the start of `startWorkbench`. */
 const START_LIMIT_MS = 10_000
@@ -31,6 +33,13 @@ const WAIT_LIMIT_MS = 10_000
 const NONE_LIMIT_MS = 5000
 
 const REFUSED = `The script Generator cannot write through the reference "target" of the component ${C_GENERATOR}: no component has the ID ${C_SPRITE}.`
+
+interface Entities {
+  entities: { components: { id: string; fields: Record<string, unknown> }[] }[]
+}
+
+const componentOf = (state: unknown, id: string) =>
+  (state as Entities).entities.flatMap((entity) => entity.components).find((component) => component.id === id)
 
 /** Rejects when the promise does not settle in `limitMs`. */
 const within = <T>(promise: Promise<T>, limitMs: number, what: string): Promise<T> => {
@@ -133,8 +142,18 @@ describe('a write through a reference that is not valid refuses the input of the
     )
     const link = await openLink(await webSocketChannel(new WebSocket(workbench.linkUrl)), [
       { id: 'page-input', kind: 'input' },
+      { id: 'reader', kind: 'output' },
     ])
     try {
+      const reader = link.ports.reader
+      const promptInPart = () => componentOf(reader.read().store, C_GENERATOR)?.fields[PROMPT]
+      const first = await within(
+        link.ports['page-input'].submit(storeInputs().setField({ component: C_GENERATOR, field: PROMPT, value: 'a' })),
+        WAIT_LIMIT_MS,
+        'the input of a',
+      )
+      expect(first.ok).toBe(true)
+      expect(promptInPart()).toBe('a')
       const removed = await within(
         link.ports['page-input'].submit(storeInputs('product').removeComponent({ component: C_SPRITE })),
         WAIT_LIMIT_MS,
@@ -144,6 +163,15 @@ describe('a write through a reference that is not valid refuses the input of the
 
       // A hand edit: the prompt changes, so the handler writes through the target that is gone.
       const stateFile = join(folder, 'model', 'state.json')
+      await within(
+        (async () => {
+          while (!readFileSync(stateFile, 'utf8').includes('"a"')) {
+            await new Promise((resolve) => setTimeout(resolve, 50))
+          }
+        })(),
+        WAIT_LIMIT_MS,
+        'the write of the file with prompt a',
+      )
       const before = readFileSync(stateFile, 'utf8')
       const edited = JSON.parse(before) as {
         entities: { components: { id: string; fields: Record<string, unknown> }[] }[]
@@ -156,23 +184,42 @@ describe('a write through a reference that is not valid refuses the input of the
       const kept = nextLine('wishem: the last correct model stays')
       writeOnce(stateFile, JSON.stringify(edited))
       await within(kept, WAIT_LIMIT_MS, 'the line of the hand edit')
-      expect(lines.some((line) => line.includes(REFUSED))).toBe(true)
+      expect(lines).toContain(`wishem: ${REFUSED} The input store/replace-model is refused.`)
       expect(readFileSync(stateFile, 'utf8')).not.toBe(before)
+      expect(promptInPart()).toBe('a')
+
+      // A reload: a handler of `reload` writes through the target that is gone.
+      const productBefore = reader.read().product
+      const updateBefore = reader.read().update
+      const script = join(folder, 'scripts', 'Generator.ts')
+      const reloaded = nextLine('The input update/reload is refused.')
+      writeOnce(
+        script,
+        readFileSync(script, 'utf8').replace(
+          'export default {',
+          `export default {\n  reload: () => ({ through: { target: { image: '${H1}' } } }),`,
+        ),
+      )
+      await within(reloaded, WAIT_LIMIT_MS, 'the line of the reload')
+      expect(lines).toContain(`wishem: ${REFUSED} The input update/reload is refused.`)
+
+      // The next input runs the earlier code: the reload handler made no write.
+      const next = await within(
+        link.ports['page-input'].submit(
+          storeInputs().setField({ component: C_GENERATOR, field: TARGET, value: C_ASSET_SPRITE }),
+        ),
+        WAIT_LIMIT_MS,
+        'the repair of the target',
+      )
+      expect(next).toMatchObject({ ok: true })
+      expect(reader.read().product).toEqual(productBefore)
+      expect(promptInPart()).toBe('a')
+      expect(reader.read().update).toMatchObject({
+        version: (updateBefore as { version: unknown }).version,
+        digest: (updateBefore as { digest: unknown }).digest,
+      })
     } finally {
       link.close()
     }
-
-    // A reload: a handler of `reload` writes through the target that is gone.
-    const script = join(folder, 'scripts', 'Generator.ts')
-    const reloaded = nextLine('The input update/reload is refused.')
-    writeOnce(
-      script,
-      readFileSync(script, 'utf8').replace(
-        'export default {',
-        `export default {\n  reload: () => ({ through: { target: { image: '${H1}' } } }),`,
-      ),
-    )
-    await within(reloaded, WAIT_LIMIT_MS, 'the line of the reload')
-    expect(lines).toContain(`wishem: ${REFUSED} The input update/reload is refused.`)
   })
 })
