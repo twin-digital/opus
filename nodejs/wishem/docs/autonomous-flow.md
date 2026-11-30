@@ -152,6 +152,8 @@ Each feature has an OpenSpec change and a specification. The `CLAUDE.md` of the 
 - The folder [`flow-scripts`](flow-scripts/) holds the scripts for these steps. [`flow/scripts.md`](flow/scripts.md) describes each one. Run each script with `node`, as its own command, with no pipe: a pipe gives the exit code of the last command of the pipe.
 - Use each skill that the workflow names, as the skill is written. A brief does not replace a skill. See [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
 - When the lead agent does a step in a lighter form than the workflow gives, it tells the owner in the same message, with the reason.
+- The lead agent sends the owner one message for each finished step.
+- When the context of the lead agent passes about 200k tokens, the next step message says so.
 - A change that a person can use or see has a section "The test guide" in its design, and each step of it that a program can do is also an automated test. The rules for these steps, and for the brief of each planner and reviewer, are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
 
 ## The scope of a task
