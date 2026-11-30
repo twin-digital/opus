@@ -1,14 +1,36 @@
 import { Container } from 'pixi.js'
-import { enabledComponents } from '@thrashplay/wishem-core'
+import { assetComponent, enabledComponents, isBytesHash } from '@thrashplay/wishem-core'
 import type { Component, ComponentTypeDefinition, Id, Model } from '@thrashplay/wishem-core'
+import { createImageLoader } from './image-loader.js'
+import type { ImageLoader } from './image-loader.js'
 import { mappedProps } from './sidecar.js'
-import type { DrawnComponent, PixiRenderer, RendererOptions, ViewProps } from './types.js'
+import { createTextureCache } from './texture-cache.js'
+import type { DrawnComponent, PixiRenderer, PixiViewTools, RendererOptions, TextureState, ViewProps } from './types.js'
 import { describeWarning, viewWarnings } from './view-warnings.js'
 
 interface Drawn extends DrawnComponent {
   display: Container
   /** True after a failed update hid the object. */
   failed: boolean
+  /**
+   * The hashes that the last update asked for, or the asks of the last good update and of the last update.
+   */
+  asked: ReadonlySet<string>
+  /**
+   * The asks of the last update that did not throw.
+   */
+  goodAsked: ReadonlySet<string>
+  /**
+   * Hashes that were ready before the last update, kept while a hash of `asked` loads.
+   */
+  kept: ReadonlySet<string>
+}
+
+/**
+ * Internal parts of a renderer that a test replaces.
+ */
+export interface RendererInternals {
+  load: ImageLoader
 }
 
 const NOT_READ = Symbol('not read')
@@ -26,8 +48,16 @@ const destroy = (display: Container): void => {
   }
 }
 
+const FAILED: TextureState = { status: 'failed' }
+
 /** Draws at once from `port.read()`, then after each event of the port. */
-export const startRenderer = (options: RendererOptions): PixiRenderer => {
+export const startRenderer = (options: RendererOptions): PixiRenderer =>
+  startRendererWith(options, { load: createImageLoader() })
+
+/**
+ * `startRenderer` with the loader of the images replaced. Not exported by the package.
+ */
+export const startRendererWith = (options: RendererOptions, internals: RendererInternals): PixiRenderer => {
   const { port, views, stage, viewport } = options
   const onError =
     options.onError ??
@@ -66,16 +96,72 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
     }
   }
 
-  const sync = (): void => {
+  const cache = createTextureCache({
+    load: internals.load,
+    bytesUrl: () => {
+      const { bytesUrl } = port
+      return typeof bytesUrl === 'function' ? (hash) => bytesUrl.call(port, hash) : undefined
+    },
+    index: () => port.read().bytes,
+    onChange: () => {
+      sync(true)
+    },
+    onError,
+  })
+
+  const setOf = (items: Iterable<string>): ReadonlySet<string> => new Set(items)
+
+  /**
+   * Calls `update` with fresh tools, and records the asks of the call.
+   */
+  const runUpdate = (item: Drawn, part: Model | undefined, run: (tools: PixiViewTools) => void): boolean => {
+    const before = new Set([...item.asked, ...item.kept])
+    const readyBefore = [...before].filter((hash) => cache.get(hash).status === 'ready')
+    const thisAsked = new Set<string>()
+    const progress = { loading: false }
+    let ended = false
+    const tools: PixiViewTools = {
+      assetComponent: (asset, componentType) =>
+        typeof asset === 'string' ? assetComponent({ assets: part?.assets ?? [] }, asset, componentType) : undefined,
+      texture: (hash) => {
+        if (ended) {
+          throw new Error('wishem: texture was called after the update ended')
+        }
+        if (!isBytesHash(hash)) {
+          return FAILED
+        }
+        thisAsked.add(hash)
+        const state = cache.get(hash)
+        progress.loading ||= state.status === 'loading'
+        return state
+      },
+    }
+    const result = attempt(() => {
+      run(tools)
+    })
+    ended = true
+    if (result) {
+      item.asked = thisAsked
+      item.goodAsked = thisAsked
+      item.kept = progress.loading ? setOf(readyBefore.filter((hash) => !thisAsked.has(hash))) : setOf([])
+    } else {
+      item.asked = setOf([...item.goodAsked, ...thisAsked])
+    }
+    return result !== undefined
+  }
+
+  const sync = (force = false): void => {
     if (stopped || root.destroyed) {
       return
     }
     const part = port.read().store as Model | undefined
-    if (part === lastPart) {
+    if (!force && part === lastPart) {
       return
     }
     lastPart = part
-    warn(part?.definitions)
+    if (!force) {
+      warn(part?.definitions)
+    }
 
     const next: Drawn[] = []
     const wanted = new Set<string>()
@@ -91,6 +177,9 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
         wanted.add(key)
 
         let item = drawn.get(key)
+        if (!item && force) {
+          continue
+        }
         if (!item) {
           const created = attempt(() => entry.view.create())
           if (!created) {
@@ -102,6 +191,9 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
             componentType: component.type,
             display: created.value,
             failed: false,
+            asked: new Set(),
+            goodAsked: new Set(),
+            kept: new Set(),
           }
           drawn.set(key, item)
           root.addChild(created.value)
@@ -113,9 +205,10 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
           // The view decides the visibility again.
           target.display.visible = true
         }
+        const props = propsOf(entry.props, definition, component.fields)
         if (
-          attempt(() => {
-            entry.view.update(target.display, propsOf(entry.props, definition, component.fields), viewport)
+          runUpdate(target, part, (tools) => {
+            entry.view.update(target.display, props, viewport, tools)
           })
         ) {
           target.failed = false
@@ -141,6 +234,14 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
       }
     })
     order = next
+
+    const asked = new Set<string>()
+    const kept = new Set<string>()
+    for (const item of drawn.values()) {
+      item.asked.forEach((hash) => asked.add(hash))
+      item.kept.forEach((hash) => kept.add(hash))
+    }
+    cache.retain(asked, kept)
   }
 
   const unsubscribe = port.subscribe((event) => {
@@ -169,6 +270,7 @@ export const startRenderer = (options: RendererOptions): PixiRenderer => {
       }
       stopped = true
       unsubscribe()
+      cache.stop()
       drawn.clear()
       order = []
       root.removeFromParent()

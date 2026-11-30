@@ -6,17 +6,23 @@ The package is private. The root entry uses no Node.js API.
 
 ## The model
 
-The folder `model/` is a model folder. It holds two files in `definitions/` and `state.json`.
+The folder `model/` is a model folder. It holds four files in `definitions/` and `state.json`.
 
-| Name                    | ID                                         | Constant            |
-| ----------------------- | ------------------------------------------ | ------------------- |
-| `Color`                 | `ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512`  | `COLOR_TYPE`        |
-| `color`                 | `fld_694d6cb2-97e8-444e-961e-aa76744837fb` | `COLOR_FIELD`       |
-| `Counter`               | `ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d`  | `COUNTER_TYPE`      |
-| `count`                 | `fld_ef085a2e-22ef-4409-bac4-9cd5648d0705` | `COUNT_FIELD`       |
-| The entity              | `e_99969ed3-f499-4dbb-bf6d-958db4542884`   | `SAMPLE_ENTITY`     |
-| The `Counter` component | `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`   | `COUNTER_COMPONENT` |
-| The `Color` component   | `c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94`   | `COLOR_COMPONENT`   |
+| Name                    | ID                                         | Constant             |
+| ----------------------- | ------------------------------------------ | -------------------- |
+| `Color`                 | `ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512`  | `COLOR_TYPE`         |
+| `color`                 | `fld_694d6cb2-97e8-444e-961e-aa76744837fb` | `COLOR_FIELD`        |
+| `Counter`               | `ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d`  | `COUNTER_TYPE`       |
+| `count`                 | `fld_ef085a2e-22ef-4409-bac4-9cd5648d0705` | `COUNT_FIELD`        |
+| `Image`                 | `ct_2835dcbe-2648-4881-90d5-75a8893d41c2`  | `IMAGE_TYPE`         |
+| `bytes`                 | `fld_88820135-b958-4773-8066-73a2691fafa5` | `IMAGE_BYTES_FIELD`  |
+| `Sprite`                | `ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93`  | `SPRITE_TYPE`        |
+| `image`                 | `fld_f2d89e57-4d4d-40a1-83b6-872b605cb182` | `SPRITE_IMAGE_FIELD` |
+| The entity              | `e_99969ed3-f499-4dbb-bf6d-958db4542884`   | `SAMPLE_ENTITY`      |
+| The `Counter` component | `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`   | `COUNTER_COMPONENT`  |
+| The `Color` component   | `c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94`   | `COLOR_COMPONENT`    |
+
+`Image` has the field `bytes` of the type `bytes`, which accepts `image/*`. `Sprite` has the field `image` of the type `asset`, which requires `Image`. The model has no asset and no `Sprite` component, so `Image` and `Sprite` change nothing at the start. A product that adds an asset with an `Image` component uses these two types, and defines no type with the label `Image` or `Sprite`.
 
 The one entity has the color `#1d4ed8` and the count `0` at the start. The color is a string. The count is a number. The `components` list of the entity holds the `Counter` component first and the `Color` component second, the order of the definitions. Each component and the entity have `"enabled": true`.
 
@@ -81,16 +87,21 @@ await controls.submit(timeInputs.advance(100))
 
 ## The React views
 
-The folder `views/react/` holds two React views with their sidecars. The root entry does not import them. The build of the package does not include them.
+The folder `views/react/` holds three React views with their sidecars. The root entry does not import them. The build of the package does not include them.
 
 | View         | Component type | Props                                             | Draws                                                                                           |
 | ------------ | -------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `ClearColor` | `Color`        | `color: string \| undefined`, `wishem: ViewTools` | An element with `role="img"`, the name `Color <value>`, and a 320 by 180 pixel box of the color |
 | `Count`      | `Counter`      | `count: number \| undefined`, `wishem: ViewTools` | A paragraph with the text `Count <value>`                                                       |
+| `Sprite`     | `Sprite`       | `image: string \| undefined`, `wishem: ViewTools` | An `img` of the image of the asset, at most as wide as its container, or nothing                |
 
 A view with no value draws nothing.
 
-Each sidecar holds a prop map. `ClearColor.view.json` maps `color` to the field `color`, and `Count.view.json` maps `count` to the field `count`. A new label of a field does not change the props of a view.
+The folder `views/pixi/` holds one PixiJS view with its sidecar: `Sprite` for the component type `Sprite`. It draws the image of the asset that its prop `image` names at the point (0, 0) of the viewport, with its own size, smaller in proportion when it does not fit. It keeps its picture while a new texture loads, and draws nothing for a texture that failed. PixiJS draws no SVG image. The view uses the IDs of `Image` as literals, and imports only PixiJS and types. The package has `renderer-pixi` and `pixi.js` as development dependencies, for the types and the tests. Only the PixiJS page loads this folder.
+
+The React view `Sprite` (`views/react/`) reads the `Image` component of the asset that its prop `image` names, with `wishem.assetComponent`. It gets the URL of the bytes with `wishem.bytesUrl`. It draws nothing for a URL that failed to load. It draws the image of a different URL, and of each URL of a new link. It uses the IDs of `Image` as literals, and imports only React and types.
+
+Each sidecar holds a prop map. `ClearColor.view.json` maps `color` to the field `color`. `Count.view.json` maps `count` to the field `count`. Each `Sprite.view.json` maps `image` to the field `image` of `Sprite`. A new label of a field does not change the props of a view.
 
 The workbench loads the views with the option `--product-views`. Give it the path of the folder:
 

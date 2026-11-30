@@ -171,7 +171,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
       `wishem: product ${product}`,
       `wishem: product scripts ${SAMPLE_SCRIPTS}`,
       `wishem: product views ${sampleViews}`,
-      'wishem: product: 2 component types, 1 entity',
+      'wishem: product: 4 component types, 1 entity',
     ])
     expect(lines[5]).toMatch(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/)
     expect(lines[6]).toMatch(/^wishem: tool server at http:\/\/127\.0\.0\.1:\d+\/mcp$/)

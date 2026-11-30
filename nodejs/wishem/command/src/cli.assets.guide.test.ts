@@ -8,18 +8,20 @@ import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
 import { byteIndexInputs, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
-import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
+import {
+  COUNT_FIELD,
+  IMAGE_BYTES_FIELD,
+  IMAGE_TYPE,
+  SPRITE_IMAGE_FIELD,
+  SPRITE_TYPE,
+} from '@thrashplay/wishem-sample-product'
 
 const packageRoot = path.resolve(import.meta.dirname, '..')
 const cli = path.join(packageRoot, 'dist', 'cli.js')
 const workbenchModel = path.join(packageRoot, '..', 'workbench', 'model')
 const sampleModel = path.join(packageRoot, '..', 'sample-product', 'model')
 
-const IMAGE_TYPE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
-const IMAGE_BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
-const PICTURE_TYPE = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
-const PICTURE_IMAGE = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
-const PICTURE_COMPONENT = 'c_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b'
+const SPRITE_COMPONENT = 'c_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b'
 const ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
 const ASSET_1 = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const ASSET_1_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
@@ -158,32 +160,21 @@ describe('the test guide: the command with the assets of a product', () => {
     return client
   }
 
-  // Step 1: the two component types, the asset, and the use.
+  // Step 1: the asset and the use.
   const writeProduct = () => {
-    const definitions = path.join(product, 'definitions')
-    writeJson(path.join(definitions, 'image.json'), {
-      id: IMAGE_TYPE,
-      label: 'Image',
-      fields: [{ id: IMAGE_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
-    })
-    writeJson(path.join(definitions, 'picture.json'), {
-      id: PICTURE_TYPE,
-      label: 'Picture',
-      fields: [{ id: PICTURE_IMAGE, label: 'image', type: 'asset', requires: IMAGE_TYPE }],
-    })
     const stateFile = path.join(product, 'state.json')
     const state = readJson<StateFile & { entities: { components: unknown[] }[] }>(stateFile)
     state.entities[0].components.push({
-      id: PICTURE_COMPONENT,
-      type: PICTURE_TYPE,
+      id: SPRITE_COMPONENT,
+      type: SPRITE_TYPE,
       enabled: true,
-      fields: { [PICTURE_IMAGE]: ASSET_1 },
+      fields: { [SPRITE_IMAGE_FIELD]: ASSET_1 },
     })
     state.assets = [
       {
         id: ASSET_1,
         enabled: true,
-        components: [{ id: ASSET_1_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES]: H1 } }],
+        components: [{ id: ASSET_1_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES_FIELD]: H1 } }],
       },
     ]
     writeJson(stateFile, state)
@@ -242,9 +233,7 @@ describe('the test guide: the command with the assets of a product', () => {
   }, HOOK_TIMEOUT_MS)
 
   it('does the steps 1 to 11', { timeout: 80000 }, async () => {
-    expect(readdirSync(path.join(product, 'definitions'))).toEqual(
-      expect.arrayContaining(['image.json', 'picture.json']),
-    )
+    expect(readdirSync(path.join(product, 'definitions'))).toHaveLength(4)
 
     // Step 2: the lines of the start.
     const run = start()
@@ -275,7 +264,7 @@ describe('the test guide: the command with the assets of a product', () => {
     const refused = await send(storeInputs('product').removeAsset(ASSET_1))
     expect(refused).toMatchObject({ ok: false, reason: 'invalid' })
     expect(JSON.stringify(refused)).toContain(
-      `Entity ${ENTITY} has the field \\"image\\" of \\"Picture\\", which refers to the asset \\"${ASSET_1}\\", and no asset has that ID`,
+      `Entity ${ENTITY} has the field \\"image\\" of \\"Sprite\\", which refers to the asset \\"${ASSET_1}\\", and no asset has that ID`,
     )
     expect(assetIds(productModel())).toEqual([ASSET_1])
 
@@ -289,12 +278,12 @@ describe('the test guide: the command with the assets of a product', () => {
       storeInputs('product').addAsset({
         id: ASSET_2,
         enabled: true,
-        components: [{ id: ASSET_2_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES]: H2 } }],
+        components: [{ id: ASSET_2_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES_FIELD]: H2 } }],
       }),
     )
     expect(added).toMatchObject({ ok: true })
     const used = await send(
-      storeInputs('product').setField({ component: PICTURE_COMPONENT, field: PICTURE_IMAGE, value: ASSET_2 }),
+      storeInputs('product').setField({ component: SPRITE_COMPONENT, field: SPRITE_IMAGE_FIELD, value: ASSET_2 }),
     )
     expect(used).toMatchObject({ ok: true })
     const seq = (used as { seq: number }).seq
@@ -344,7 +333,7 @@ describe('the test guide: the command with the assets of a product', () => {
     // Step 8: a new hash reaches play, and the count stays.
     expect(hashOf(playModel(), ASSET_1)).toContain(H1)
     const changed = await send(
-      storeInputs('product').setField({ component: ASSET_1_COMPONENT, field: IMAGE_BYTES, value: H2 }),
+      storeInputs('product').setField({ component: ASSET_1_COMPONENT, field: IMAGE_BYTES_FIELD, value: H2 }),
     )
     expect(changed).toMatchObject({ ok: true })
     await until(
@@ -354,7 +343,7 @@ describe('the test guide: the command with the assets of a product', () => {
     expect(hashOf(playModel(), ASSET_2)).toContain(H2)
     expect(countOf(playModel())).toBe(25)
     await until(
-      () => readJson<StateFile>(stateFile).assets?.[0].components[0].fields[IMAGE_BYTES] === H2,
+      () => readJson<StateFile>(stateFile).assets?.[0].components[0].fields[IMAGE_BYTES_FIELD] === H2,
       () => readFileSync(stateFile, 'utf8'),
     )
 
@@ -362,7 +351,7 @@ describe('the test guide: the command with the assets of a product', () => {
     const upper = readJson<StateFile>(stateFile)
     const first = upper.assets?.[0].components[0]
     if (first) {
-      first.fields[IMAGE_BYTES] = H2_UPPER
+      first.fields[IMAGE_BYTES_FIELD] = H2_UPPER
     }
     writeJson(stateFile, upper)
     await until(
@@ -377,7 +366,7 @@ describe('the test guide: the command with the assets of a product', () => {
     const linesBefore = outputLines.length
 
     if (first) {
-      first.fields[IMAGE_BYTES] = H2
+      first.fields[IMAGE_BYTES_FIELD] = H2
     }
     writeJson(stateFile, upper)
     const recovered = 'wishem: product: the model is correct: 4 component types, 1 entity, 2 assets'

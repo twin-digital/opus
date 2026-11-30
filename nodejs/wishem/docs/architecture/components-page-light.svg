@@ -73,19 +73,19 @@
 <rect x="642" y="548" width="130" height="40" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
 <text x="707" y="565" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Reads and sends</text>
 <text x="707" y="580" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#9e5b0c" text-anchor="middle">[ports]</text>
-<path d="M740 720 L740 758 Q740 768 730 768 L336 768 Q326 768 326 778 L326 806" fill="none" stroke="#9e5b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M740 720 L740 768 Q740 778 730 778 L336 778 Q326 778 326 788 L326 806" fill="none" stroke="#9e5b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="326,816 320.5,805 331.5,805" fill="#9e5b0c" stroke="#9e5b0c" stroke-width="1" stroke-linejoin="round"/>
-<rect x="460.8" y="756" width="144.4" height="24" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
-<text x="533" y="772.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Mounts with props</text>
+<rect x="460.8" y="766" width="144.4" height="24" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
+<text x="533" y="782.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Mounts with props</text>
 <path d="M374 868 L572 868" fill="none" stroke="#9e5b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="582,868 571,873.5 571,862.5" fill="#9e5b0c" stroke="#9e5b0c" stroke-width="1" stroke-linejoin="round"/>
 <rect x="434.6" y="856" width="86.8" height="24" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
 <text x="478" y="872.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Draw with</text>
 <path d="M276 816 L276 748 Q276 738 286 738 L616 738 Q620 738 620 734 L620 730" fill="none" stroke="#9e5b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="620,720 625.5,731 614.5,731" fill="#9e5b0c" stroke="#9e5b0c" stroke-width="1" stroke-linejoin="round"/>
-<rect x="334.4" y="718" width="101.2" height="40" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
-<text x="385" y="735" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Send inputs</text>
-<text x="385" y="750" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#9e5b0c" text-anchor="middle">[wishem]</text>
+<rect x="382.6" y="718" width="194.8" height="40" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
+<text x="480" y="735" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Send inputs, read assets</text>
+<text x="480" y="750" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#9e5b0c" text-anchor="middle">[wishem]</text>
 <path d="M124 1068 L104 1068 Q94 1068 94 1058 L94 372 Q94 362 104 362 L610 362 Q620 362 620 372 L620 406" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="620,416 614.5,405 625.5,405" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
 <rect x="174.6" y="334.5" width="410.8" height="55" rx="12" fill="#ffffff" stroke="#85859a"/>

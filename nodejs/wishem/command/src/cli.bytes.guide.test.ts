@@ -52,6 +52,7 @@ describe('the test guide: the command with the bytes of an asset file', () => {
 
     // Step 2: the five lines of the start, the asset file, the map, and the hidden store.
     const { run, address } = await started(runs, folders)
+    expect(run.output()).not.toContain('wishem: warning')
     const lines = run.output().split('\n')
     expect(lines.slice(0, 5)).toEqual([
       `wishem: model ${model}`,

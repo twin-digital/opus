@@ -6,6 +6,7 @@ import { connect as connectTcp } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { IMAGE_BYTES_FIELD, IMAGE_TYPE, SPRITE_IMAGE_FIELD, SPRITE_TYPE } from '@thrashplay/wishem-sample-product'
 
 const packageRoot = path.resolve(import.meta.dirname, '..', '..')
 const cli = path.join(packageRoot, 'dist', 'cli.js')
@@ -28,13 +29,11 @@ export const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab
 export const ENTRY_1 = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
 export const ENTRY_2 = { mediaType: 'image/png', size: 70, width: 3, height: 1 }
 
-const IMAGE_TYPE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
-const IMAGE_BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
-const PICTURE_TYPE = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
-const PICTURE_IMAGE = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
-const PICTURE_COMPONENT = 'c_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b'
+const SPRITE_COMPONENT = 'c_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b'
 export const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 export const ASSET_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+export const ASSET_2 = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+const ASSET_2_COMPONENT = 'c_0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d'
 
 export const bytesOf = (base64: string) => Buffer.from(base64, 'base64')
 
@@ -70,40 +69,28 @@ export const save = (file: string, bytes: Buffer | string) => {
 
 export const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as unknown
 
-/** Step 1 of the guide: the types `Image` and `Picture`, the asset with the value `value`, and the use. */
-export const writeProduct = (product: string, value: string) => {
-  const definitions = path.join(product, 'definitions')
-  save(
-    path.join(definitions, 'image.json'),
-    JSON.stringify({
-      id: IMAGE_TYPE,
-      label: 'Image',
-      fields: [{ id: IMAGE_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
-    }),
-  )
-  save(
-    path.join(definitions, 'picture.json'),
-    JSON.stringify({
-      id: PICTURE_TYPE,
-      label: 'Picture',
-      fields: [{ id: PICTURE_IMAGE, label: 'image', type: 'asset', requires: IMAGE_TYPE }],
-    }),
-  )
+/**
+ * Step 1 of the guide: the asset with the value `value`, and a `Sprite` component that uses it. With `second`, the
+ * product also has the asset `ASSET_2` with that value, and no use.
+ */
+export const writeProduct = (product: string, value: string, second?: string) => {
   const stateFile = path.join(product, 'state.json')
   const state = readJson(stateFile) as { entities: { components: unknown[] }[]; assets?: unknown[] }
   state.entities[0].components.push({
-    id: PICTURE_COMPONENT,
-    type: PICTURE_TYPE,
+    id: SPRITE_COMPONENT,
+    type: SPRITE_TYPE,
     enabled: true,
-    fields: { [PICTURE_IMAGE]: ASSET },
+    fields: { [SPRITE_IMAGE_FIELD]: ASSET },
   })
-  state.assets = [
-    {
-      id: ASSET,
-      enabled: true,
-      components: [{ id: ASSET_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES]: value } }],
-    },
-  ]
+  const assetOf = (id: string, component: string, hash: string) => ({
+    id,
+    enabled: true,
+    components: [{ id: component, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES_FIELD]: hash } }],
+  })
+  state.assets = [assetOf(ASSET, ASSET_COMPONENT, value)]
+  if (second !== undefined) {
+    state.assets.push(assetOf(ASSET_2, ASSET_2_COMPONENT, second))
+  }
   save(stateFile, JSON.stringify(state, null, 2))
 }
 
@@ -112,7 +99,7 @@ export const writeMap = (product: string) => {
   save(
     path.join(product, 'asset-files.json'),
     JSON.stringify({
-      files: [{ path: 'assets/ring.png', asset: ASSET, component: ASSET_COMPONENT, field: IMAGE_BYTES }],
+      files: [{ path: 'assets/ring.png', asset: ASSET, component: ASSET_COMPONENT, field: IMAGE_BYTES_FIELD }],
     }),
   )
 }

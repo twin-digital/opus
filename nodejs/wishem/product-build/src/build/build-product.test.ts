@@ -107,7 +107,7 @@ describe('buildProduct', () => {
     expect(files.some((file) => file.startsWith('model/definitions/'))).toBe(true)
     expect(files.some((file) => file.startsWith('godot/'))).toBe(false)
     expect(build.archive).toBe(`${build.folder}.tar.gz`)
-    expect(lines).toContain('wishem: 2 component types, 1 entity')
+    expect(lines).toContain('wishem: 4 component types, 1 entity')
   })
 
   it('writes product.json with the name and the step', async () => {
@@ -722,7 +722,7 @@ describe('buildProduct', () => {
         }),
       )
 
-      expect(log).toHaveLength(1)
+      expect(log).toHaveLength(3)
       expect(log[0]).toMatch(/^wishem: warning in definitions\/ct_[^:]+\.json: .*same label "Same"/)
     })
 

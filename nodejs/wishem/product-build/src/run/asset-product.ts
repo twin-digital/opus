@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { IMAGE_BYTES_FIELD, IMAGE_TYPE } from '@thrashplay/wishem-sample-product'
 
 const SAMPLE_MODEL = join(import.meta.dirname, '..', '..', '..', 'sample-product', 'model')
 
@@ -19,8 +20,6 @@ export const hashOf = (data: Uint8Array) => `sha256-${createHash('sha256').updat
 export const RING_HASH = hashOf(RING)
 export const RING2_HASH = hashOf(RING2)
 
-const IMAGE_TYPE = 'ct_8a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
-const IMAGE_FIELD = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
 const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const COMPONENT = 'c_00000000-0000-4000-8000-0000000000a1'
 const ENTITY = 'e_6b1f0c2a-9d3e-4f58-a7b4-1c2d3e4f5a6b'
@@ -37,17 +36,11 @@ export interface AssetProductOptions {
   entityHash?: string
 }
 
-/** Writes the sample model with one asset into `folder`: a definition, an asset, a file, a map, and a hidden store. */
+/**
+ * Writes the sample model with one asset into `folder`: an asset, a file, a map, and a hidden store.
+ */
 export const writeAssetProduct = async (folder: string, options: AssetProductOptions = {}): Promise<void> => {
   await cp(SAMPLE_MODEL, folder, { recursive: true })
-  await writeFile(
-    join(folder, 'definitions', `${IMAGE_TYPE}.json`),
-    JSON.stringify({
-      id: IMAGE_TYPE,
-      label: 'Image',
-      fields: [{ id: IMAGE_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
-    }),
-  )
   const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as Record<string, unknown> & {
     entities: unknown[]
   }
@@ -56,7 +49,7 @@ export const writeAssetProduct = async (folder: string, options: AssetProductOpt
       id: ENTITY,
       enabled: true,
       components: [
-        { id: ENTITY_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_FIELD]: options.entityHash } },
+        { id: ENTITY_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES_FIELD]: options.entityHash } },
       ],
     })
   }
@@ -69,7 +62,7 @@ export const writeAssetProduct = async (folder: string, options: AssetProductOpt
           id: COMPONENT,
           type: IMAGE_TYPE,
           enabled: true,
-          fields: { [IMAGE_FIELD]: options.hash ?? RING_HASH },
+          fields: { [IMAGE_BYTES_FIELD]: options.hash ?? RING_HASH },
         },
       ],
     },
@@ -77,7 +70,9 @@ export const writeAssetProduct = async (folder: string, options: AssetProductOpt
   await writeFile(join(folder, 'state.json'), JSON.stringify(state, null, 2))
   await writeFile(
     join(folder, 'asset-files.json'),
-    JSON.stringify({ files: [{ path: 'assets/ring.png', asset: ASSET, component: COMPONENT, field: IMAGE_FIELD }] }),
+    JSON.stringify({
+      files: [{ path: 'assets/ring.png', asset: ASSET, component: COMPONENT, field: IMAGE_BYTES_FIELD }],
+    }),
   )
   if (options.file !== null) {
     await mkdir(join(folder, 'assets'), { recursive: true })

@@ -73,7 +73,7 @@ describe('the page of the sample views', () => {
     const port = link.ports.viewer
     const store = port.read().store as { definitions: unknown[]; entities: unknown[] } | undefined
 
-    expect(store?.definitions).toHaveLength(2)
+    expect(store?.definitions).toHaveLength(4)
     expect(store?.entities).toHaveLength(1)
   })
 })
