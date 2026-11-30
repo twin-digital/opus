@@ -50,7 +50,7 @@ Terms in each group are in alphabetical order.
 
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
-**Behavior**: Something a component does during play. A behavior has a prompt, code, fields, checks, and a history.
+**Behavior** (**Agreed**, #839): The logic that is attached to a component type: what it does, and when. Its source is a wish (the agent writes the code from it) or code that a person wrote. Other sources are possible later, for example rules as data. A behavior also has a history and checks. A behavior also has fields. The table in "Behavior prompts" of `concepts.md` gives the parts.
 
 **Component**: A declared set of fields with optional behavior, attached to an entity or to an asset. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity or its asset. An entity can have more than one component of one component type.
 
@@ -82,7 +82,7 @@ Terms in each group are in alphabetical order.
 
 **Model**: The definitions, the behaviors, and the authored state of a product or of a workbench. The model subsystems of a construct hold the model. The hub does not hold it.
 
-**Native behavior**: A behavior whose current version a person wrote by hand. It stays native until the designer gives it a new prompt. The scripts of the sample product are the first form of it. The update subsystem runs them. They stand in for the behavior feature (issue #481).
+**Native behavior**: A behavior whose current script a person wrote (**Agreed**, #839). It stays native until the designer gives it a new prompt. Question #1038 asks how rule R9 applies to it. The scripts of the sample product are the first form of it. The update subsystem runs them. They stand in for the behavior feature (issue #481).
 
 **Sample construct** (**Proposed**): The product construct of the sample product, in a Node.js process of its own, with a clock of 500 milliseconds. It serves its link at `ws://127.0.0.1:4750/link`. The renderers draw it. The command `pnpm --filter @thrashplay/wishem-three-renderers construct` starts it.
 
