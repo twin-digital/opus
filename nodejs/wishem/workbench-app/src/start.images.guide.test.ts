@@ -5,7 +5,6 @@
 import { collectViews, Renderer } from '@thrashplay/wishem-renderer-react'
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { JSDOM } from 'jsdom'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   H1,
@@ -27,13 +26,21 @@ const views = collectViews(
   import.meta.glob('../../sample-product/views/react/Sprite.tsx', { eager: true }),
 )
 
+/** The part of the jsdom `JSDOM` object that the test uses. */
+interface Dom {
+  window: { document: unknown; HTMLElement: unknown; close: () => void }
+}
+
 describe('the test guide: the stage draws the image after a restart of the workbench', () => {
   const guide = setupBytesGuide()
   let root: Root | undefined
-  const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1/' })
+  let dom: Dom | undefined
 
   // The environment is `node`, because the start of the workbench needs `file:` URLs. A jsdom window serves React.
-  beforeAll(() => {
+  beforeAll(async () => {
+    const module = 'jsdom' // a name in a variable: jsdom has no type declarations
+    const { JSDOM } = (await import(module)) as unknown as { JSDOM: new (html: string, options: object) => Dom }
+    dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1/' })
     Object.assign(globalThis, {
       window: dom.window,
       document: dom.window.document,
@@ -45,7 +52,7 @@ describe('the test guide: the stage draws the image after a restart of the workb
     for (const name of ['window', 'document', 'HTMLElement']) {
       Reflect.deleteProperty(globalThis, name)
     }
-    dom.window.close()
+    dom?.window.close()
   })
 
   afterEach(() => {
@@ -68,7 +75,7 @@ describe('the test guide: the stage draws the image after a restart of the workb
       timeout: 90000,
     },
     async () => {
-      let workbench = await guide.start()
+      const workbench = await guide.start()
       const pagePort = portOf(workbench.pageUrl)
       const hubPort = portOf(workbench.linkUrl)
       const hub = await guide.open(pagePort, '/link')
@@ -95,7 +102,7 @@ describe('the test guide: the stage draws the image after a restart of the workb
       const hubAgain = hub.nextLink()
       const stageAgain = stage.nextLink()
       await within(workbench.close(), 'the stop of the workbench', STOP_MS)
-      workbench = await guide.start({ page: pagePort, hub: hubPort })
+      await guide.start({ page: pagePort, hub: hubPort })
       await within(hubAgain, 'the link of the hub again')
       await guide.startPlay(hub)
       await within(stageAgain, 'the link of the stage again')

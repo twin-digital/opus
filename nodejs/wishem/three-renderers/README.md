@@ -63,7 +63,7 @@ If the page port is in use, the command prints `wishem: port <n> is in use` and 
 
 ## The React page
 
-The page shows a box of 640 by 360 pixels and one status line. The view `ClearColor` fills the box with the color of the `Color` component of the sample construct. The color changes two times each second.
+The page shows a box of 640 by 360 pixels and one status line. The view `ClearColor` fills the box with the color of the `Color` component of the sample construct. The color changes two times each second. The view `Sprite` of the sample product draws the image of the asset of each `Sprite` component at the top left of the box, in front of the color. `src/main.tsx` globs only `Sprite.view.json` and `Sprite.tsx` of `sample-product/views/react/`. The test `tests/images.guide.ui.test.ts` checks the size and the pixels of the image, a new version, a stop and a start of the construct, and an SVG image with a script.
 
 The color is a text of the form `#rrggbb`, with upper or lower case digits. The view draws it in lower case. When the color has no value, or has any other value, the view fills the box with the fallback color `#ff00ff`. The view is never empty.
 

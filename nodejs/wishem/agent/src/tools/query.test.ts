@@ -101,7 +101,7 @@ describe('query for the product', () => {
           label: 'Sprite',
           fields: [{ id: SAMPLE_SPRITE_IMAGE, label: 'image', type: 'asset', requires: SAMPLE_IMAGE }],
           scripts: [],
-          views: [],
+          views: [{ name: 'Sprite', kind: 'react', props: { image: SAMPLE_SPRITE_IMAGE } }],
           components: 0,
         },
         {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import type { Port } from '@thrashplay/wishem-hub'
 import {
   BASE,
   FETCH_MS,

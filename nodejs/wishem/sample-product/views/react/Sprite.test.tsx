@@ -139,7 +139,7 @@ describe('the sidecar and the source', () => {
     const specifiers = [...source.matchAll(/^import\s+(type\s+)?[^'"]*from\s+['"]([^'"]+)['"]/gm)]
     expect(specifiers.length).toBeGreaterThan(0)
     for (const [, isType, specifier] of specifiers) {
-      if (isType === undefined) {
+      if (!isType) {
         expect(specifier).toBe('react')
       }
     }

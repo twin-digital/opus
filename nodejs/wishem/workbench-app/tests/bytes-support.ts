@@ -50,7 +50,7 @@ export const until = (port: Port, name: string, check: () => boolean): Promise<v
 
 /** The hash of the `Image` component of the asset of `ring.png`, in the part `product`. */
 export const assetHash = (port: Port) =>
-  (port.read().product as Model | undefined)?.assets?.find((asset) => asset.id === ASSET)?.components[0]?.fields[
+  (port.read().product as Model | undefined)?.assets.find((asset) => asset.id === ASSET)?.components[0].fields[
     IMAGE_BYTES_FIELD
   ]
 

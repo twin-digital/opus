@@ -22,7 +22,7 @@ The folder `model/` is a model folder. It holds four files in `definitions/` and
 | The `Counter` component | `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`   | `COUNTER_COMPONENT`  |
 | The `Color` component   | `c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94`   | `COLOR_COMPONENT`    |
 
-`Image` has the field `bytes` of the type `bytes`, which accepts `image/*`. `Sprite` has the field `image` of the type `asset`, which requires `Image`. The product has no asset and no `Sprite` component, so `Image` and `Sprite` change nothing in the product at the start. A product that adds an asset with an `Image` component uses these two types, and defines no type with the label `Image` or `Sprite`.
+`Image` has the field `bytes` of the type `bytes`, which accepts `image/*`. `Sprite` has the field `image` of the type `asset`, which requires `Image`. The model has no asset and no `Sprite` component, so `Image` and `Sprite` change nothing at the start. A product that adds an asset with an `Image` component uses these two types, and defines no type with the label `Image` or `Sprite`.
 
 The one entity has the color `#1d4ed8` and the count `0` at the start. The color is a string. The count is a number. The `components` list of the entity holds the `Counter` component first and the `Color` component second, the order of the definitions. Each component and the entity have `"enabled": true`.
 
@@ -87,16 +87,19 @@ await controls.submit(timeInputs.advance(100))
 
 ## The React views
 
-The folder `views/react/` holds two React views with their sidecars. The root entry does not import them. The build of the package does not include them.
+The folder `views/react/` holds three React views with their sidecars. The root entry does not import them. The build of the package does not include them.
 
 | View         | Component type | Props                                             | Draws                                                                                           |
 | ------------ | -------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `ClearColor` | `Color`        | `color: string \| undefined`, `wishem: ViewTools` | An element with `role="img"`, the name `Color <value>`, and a 320 by 180 pixel box of the color |
 | `Count`      | `Counter`      | `count: number \| undefined`, `wishem: ViewTools` | A paragraph with the text `Count <value>`                                                       |
+| `Sprite`     | `Sprite`       | `image: string \| undefined`, `wishem: ViewTools` | An `img` of the image of the asset, at most as wide as its container, or nothing                |
 
 A view with no value draws nothing.
 
-Each sidecar holds a prop map. `ClearColor.view.json` maps `color` to the field `color`, and `Count.view.json` maps `count` to the field `count`. A new label of a field does not change the props of a view.
+`Sprite` reads the `Image` component of the asset that its prop `image` names, with `wishem.assetComponent`, and gets the URL of the bytes with `wishem.bytesUrl`. It draws nothing for a URL that failed to load. It draws the image of a different URL, and of each URL of a new link. It uses the IDs of `Image` as literals, and imports only React and types.
+
+Each sidecar holds a prop map. `ClearColor.view.json` maps `color` to the field `color`, and `Count.view.json` maps `count` to the field `count`, and `Sprite.view.json` maps `image` to the field `image` of `Sprite`. A new label of a field does not change the props of a view.
 
 The workbench loads the views with the option `--product-views`. Give it the path of the folder:
 
