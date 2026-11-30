@@ -37,12 +37,16 @@ export const readScriptDigests = async (folder: string): Promise<ScriptDigests> 
   )
 
   const contents = new Map<string, Buffer>()
-  const read = async (file: string): Promise<Buffer> => {
+  /** Gives undefined for a helper file that is gone: an editor removes its temporary files. */
+  const read = async (file: string): Promise<Buffer | undefined> => {
     let content = contents.get(file)
     if (content === undefined) {
       try {
         content = await readFile(join(folder, file))
       } catch (error) {
+        if (helpers.includes(file) && (error as NodeJS.ErrnoException).code === 'ENOENT') {
+          return undefined
+        }
         throw new ScriptError(`${file}: the file cannot be read: ${errorText(error)}`)
       }
       contents.set(file, content)
@@ -59,6 +63,9 @@ export const readScriptDigests = async (folder: string): Promise<ScriptDigests> 
     const parts: (string | Buffer)[] = []
     for (const file of files) {
       const content = await read(file)
+      if (content === undefined) {
+        continue
+      }
       parts.push(sha256(file, '\0', content), '\n')
     }
     digests[name] = sha256(...parts)

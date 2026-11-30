@@ -21,6 +21,7 @@ import type { Workbench, WorkbenchOptions } from './attach-test-support.js'
 import type { HostScan } from './host.js'
 import { untilNone } from './host-test-support.js'
 
+const WAIT_LIMIT_MS = 3000
 const TEST_LIMIT_MS = 12_000
 const HOOK_LIMIT_MS = 7000
 
@@ -30,8 +31,8 @@ describe('a script that changes while the workbench runs', () => {
   let bench: Workbench | undefined
   let scripts = ''
   const folders: string[] = []
-  const scans = collector<Scan>()
-  const lines = collector<string>()
+  const scans = collector<Scan>(WAIT_LIMIT_MS)
+  const lines = collector<string>(WAIT_LIMIT_MS)
 
   afterEach(async () => {
     if (bench !== undefined) {
@@ -154,12 +155,16 @@ describe('a script that changes while the workbench runs', () => {
           atHold()
         },
       })
-      await reached
-      await writeWhole(join(scripts, 'AppBar.ts'), handlers(10))
-      const scan = await scans.until(() => true)
-      expect(scan).toMatchObject({ version: 2 })
-      release()
-      bench = await starting
+      let scan: Scan
+      try {
+        await reached
+        await writeWhole(join(scripts, 'AppBar.ts'), handlers(10))
+        scan = await scans.until(() => true)
+        expect(scan).toMatchObject({ version: 2 })
+      } finally {
+        release()
+        bench = await starting
+      }
       await scan.submitted
       const types = bench.construct.hub.record().map((input) => input.type)
       expect(types.slice(0, 2)).toEqual(['update/start', 'update/reload'])
@@ -189,7 +194,7 @@ describe('a script that changes while the workbench runs', () => {
       const rewound = result.ok ? result.seq : 0
       expect(renames(client)).toBe(1)
       expect(atRewind).toEqual([1])
-      await untilApplied(hub, (input) => input.type === 'update/reload' && input.seq > rewound)
+      await untilApplied(hub, (input) => input.type === 'update/reload' && input.seq > rewound, WAIT_LIMIT_MS)
       expect(part(client).version).toBe(2)
       await rename(client, 'T4')
       expect(renames(client)).toBe(11)
