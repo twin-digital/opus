@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the isolation of a script: the script process is the only process that runs the code of a script, what that process can read, the network and the process guards, the flags for each version of Node.js, and the checks of the messages that it sends.
+Defines the isolation of a script: the script process is the only process that runs the code of a script, what that process can read, its flags, that it has no network, the process guard, and the checks of the messages that it sends.
 
 ## ADDED Requirements
 
@@ -63,52 +63,43 @@ The bundle of the script process SHALL be self-contained: each import of each Ja
 - **WHEN** a test reads each JavaScript file of the bundle after a build
 - **THEN** each import names a module that starts with `node:` or a relative path to a file of the bundle
 
-### Requirement: The flags of a script process for each version of Node.js
+### Requirement: The flags of a script process
 
-Each script process SHALL start with `--permission`, `--disable-sigusr1`, and one `--allow-fs-read` for each read path, and with no other flag. It SHALL get no `--allow-net`, `--allow-child-process`, `--allow-worker`, `--allow-addons`, `--allow-wasi`, `--allow-inspector`, or `--allow-fs-write`, on each version of Node.js. Its environment SHALL hold no variable, except `SystemRoot` on Windows.
+Each script process SHALL start with `--permission`, `--disable-sigusr1`, and one `--allow-fs-read` for each read path, and with no other flag. It SHALL get no `--allow-net`, `--allow-child-process`, `--allow-worker`, `--allow-addons`, `--allow-wasi`, `--allow-inspector`, or `--allow-fs-write`. Its environment SHALL hold no variable, except `SystemRoot` on Windows.
 
-#### Scenario: The flags for each version of Node.js
+#### Scenario: The flags
 
-- **WHEN** the options of a script process are made for Node.js `24.16.0` and for Node.js `26.1.0`
-- **THEN** both lists are equal, hold `--permission` and `--disable-sigusr1`, and hold no `--allow-*` flag other than `--allow-fs-read`
-
-#### Scenario: Node.js 24 rejects the network flag
-
-- **WHEN** a person runs `node --permission --allow-net -e 1` with Node.js 24
-- **THEN** Node.js prints `node: bad option: --allow-net` and ends with exit code 9, and no script process gets this flag
+- **WHEN** the options of a script process are made
+- **THEN** the list of flags holds `--permission`, `--disable-sigusr1`, and one `--allow-fs-read` for each read path, and no other flag
 
 #### Scenario: The environment on Windows
 
 - **WHEN** the options are made on Windows, and the parent environment has `SystemRoot` and `WISHEM_TEST_SECRET`
 - **THEN** the environment holds only `SystemRoot`, and on Linux it holds no variable
 
-### Requirement: A script has no network on Node.js 25 or later
+#### Scenario: The options of Node.js in the environment of the parent
 
-On Node.js 25 or later, the permission model SHALL deny the network to each script process, because no script process gets `--allow-net`.
+- **WHEN** `NODE_OPTIONS` of the process that starts a script process is `--experimental-transform-types`, which Node.js 26 refuses, and that process starts a script process
+- **THEN** the script process starts, and its environment has no `NODE_OPTIONS`
 
-#### Scenario: A connection on Node.js 25 or later
+### Requirement: A script has no network
 
-- **WHEN** a script process runs on Node.js 25 or later, and a handler opens a TCP connection to a server of the test on loopback with no network guard
-- **THEN** the call fails with the code `ERR_ACCESS_DENIED`, and the server gets no connection
+The permission model of Node.js SHALL deny the network to each script process, because no script process gets `--allow-net`. A call that opens a connection, resolves a name, or sends a datagram SHALL fail with the code `ERR_ACCESS_DENIED`, as Node.js gives it: in an `error` event, in the error of a callback, or in the `cause` of a promise that rejects. A server that a script starts SHALL end the script process. An `error` event with no listener SHALL end the script process.
 
-### Requirement: The network guard denies the network modules of Node.js
+#### Scenario: Each network call
 
-Before a script process loads a script, it SHALL install the network guard. The guard SHALL make each function that opens or uses a network connection or a socket of `node:net`, `node:tls`, `node:dgram`, `node:dns`, `node:http`, `node:https`, and `node:http2`, and the globals `fetch`, `WebSocket`, and `EventSource`, throw an error with the code `ERR_ACCESS_DENIED` and the message `A script has no network.` A script SHALL NOT be able to replace a guarded function.
+- **WHEN** the top level of a code file calls `net.connect` with a TCP port and with a Unix socket, `tls.connect`, `dgram.createSocket('udp4').send`, `dns.lookup`, `dns.resolve4`, `http.get`, `https.get`, `http2.connect`, `fetch`, and `WebSocket`, each with an address of a server of the test on loopback, and waits for the result of each call
+- **THEN** `fetch` rejects with a `cause` with the code `ERR_ACCESS_DENIED`, `WebSocket` gives an `error` event, each other call gives an error with the code `ERR_ACCESS_DENIED`, and the servers get no connection and no datagram
 
-#### Scenario: Each network module
+#### Scenario: A connection with no listener
 
-- **WHEN** a handler calls `net.connect`, `net.createServer().listen`, `tls.connect`, `dgram.createSocket('udp4').send`, `dns.lookup`, `http.get`, `https.get`, `http2.connect`, and `fetch`, each with an address of a server of the test on loopback
-- **THEN** each call throws an error with the code `ERR_ACCESS_DENIED` and the message `A script has no network.`, and the server gets no connection
+- **WHEN** a handler calls `net.connect` with the port of a server of the test, and adds no listener for `error`
+- **THEN** the script process ends with exit code 1, its standard error holds `ERR_ACCESS_DENIED`, and the server gets no connection
 
-#### Scenario: A handler that fails on a connection
+#### Scenario: A server
 
-- **WHEN** a handler of `start` calls `net.connect` with the port of a server of the test
-- **THEN** the part `update` holds a fault whose message is `ERR_ACCESS_DENIED: A script has no network.`
-
-#### Scenario: A script replaces the guard
-
-- **WHEN** a script assigns a new function to `net.Socket.prototype.connect` at its top level, and a handler then calls `net.connect`
-- **THEN** the assignment throws a `TypeError` or has no effect, and the call throws the error of the guard
+- **WHEN** a handler calls `net.createServer().listen(0)`
+- **THEN** the script process ends with exit code 1, and its standard error holds `ERR_ACCESS_DENIED`
 
 ### Requirement: A script cannot send a signal or start an inspector
 

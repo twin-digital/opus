@@ -7,7 +7,7 @@ milestone: https://github.com/twin-digital/opus/milestone/24
 
 ## Why
 
-The **Agreed** rule of #839 says that a script has "no network, no file, no secret". On `main`, the scripts of a product run in the product construct process, which serves the link, so the permission model of Node.js cannot deny the network there. The permission model is also not a boundary against code that attacks: a script can follow a symbolic link out of a read path, write to the open file descriptor of the IPC channel, or call `process._debugProcess()`. The milestone "Agent in the workbench" (#870) lets the agent write scripts, so each script must run in an isolated process first. This change builds that isolation and gives the recommended answer to Question #885 (the network part of the rule).
+The **Agreed** rule of #839 says that a script has "no network, no file, no secret". On `main`, the scripts of a product run in the product construct process, which serves the link, so the permission model of Node.js cannot deny the network there. The permission model is also not a boundary against code that attacks: a script can follow a symbolic link out of a read path, write to the open file descriptor of the IPC channel, or call `process._debugProcess()`. The milestone "Agent in the workbench" (#870) lets the agent write scripts, so each script must run in an isolated process first. This change builds that isolation, with the answer of the owner to Question #885 (the network part of the rule).
 
 ## What Changes
 
@@ -15,7 +15,8 @@ The **Agreed** rule of #839 says that a script has "no network, no file, no secr
 - The construct process `construct.mjs` of a product build runs the scripts in a script process of the build in the same way. The build holds the folder `scripts/` (a copy of the product scripts) and the folder `script-host/` (the bundle of the script process) in place of the scripts in `construct.mjs`.
 - The check of the product scripts (`checkProductScripts`) runs in the script process.
 - A new private package `@thrashplay/wishem-script-process` holds the script process as one bundle with no import of a package. Each script process (the workbench script process, the product script process, the script process of a build, and the check) reads only the bundle and its scripts folder. **BREAKING** for a script that imports a value of a package: the import fails. The contract of a script already permits only type imports and the helper files of its folder.
-- The network part of the rule (Question #885): no script process gets `--allow-net`, so Node.js 25 and later deny the network. On Node.js 24, a network guard in the script process denies the network modules of Node.js. The guard is not a boundary against code that attacks.
+- The network part of the rule (Question #885, answered by the owner on 2026-11-30): each script runs in a script process that serves no link and gets no `--allow-net`, so the permission model of Node.js 26 denies the network. The permission model does not protect against malicious code. The scripts that the agent writes (#870) can still need an operating system sandbox.
+- **BREAKING** for a player: a product build needs Node.js 26 or later, as the repository does (#977).
 - A process guard in the script process: a script cannot send a signal to a process, start the inspector of a process (`process._debugProcess()`), or use `process.send`. The product construct process and the construct process of a build run with `--disable-sigusr1`.
 - The loader refuses a scripts folder that holds a symbolic link.
 - The process that starts a script process checks each message of the IPC channel. A message that is not correct stops the script process. This is the shape check of #913; the check of the allowed writes of a well-formed answer stays open in #913. The text of a line of a script loses its control characters.
@@ -27,21 +28,21 @@ The **Agreed** rule of #839 says that a script has "no network, no file, no secr
 
 ### New Capabilities
 
-- `wishem/scripts/script-isolation`: the script process as the only process that runs a script, its read paths, the network and the process guards, the flags for each version of Node.js, the scripts folder with no symbolic link, and the check of the messages of the IPC channel.
+- `wishem/scripts/script-isolation`: the script process as the only process that runs a script, its read paths, its flags, that it has no network, the process guard, the scripts folder with no symbolic link, and the check of the messages of the IPC channel.
 
 ### Modified Capabilities
 
 - `wishem/scripts/script-contract`: a reloaded script runs in the script process of its construct.
 - `wishem/workbench/construct-manager`: the product script process of each product construct, the flags of the product construct process and of the check, the load and the reload of the scripts in the product script process, and the messages of a failed product construct.
-- `wishem/workbench/workbench-scripts`: the flags and the read paths of the workbench script process, and the network on Node.js 24.
+- `wishem/workbench/workbench-scripts`: the flags and the read paths of the workbench script process, and that it has no network.
 - `wishem/host-nodejs/cli`: the process that prints a line of a script at its load.
-- `wishem/distribution/product-process`: the script process of a build, and the flags of the construct process.
-- `wishem/distribution/product-build`: the folders `scripts/` and `script-host/` of a build, and the bundles that hold no script.
+- `wishem/distribution/product-process`: the script process of a build, the flags of the construct process, and Node.js 26.
+- `wishem/distribution/product-build`: the folders `scripts/` and `script-host/` of a build, the bundles that hold no script, and Node.js 26.
 - `wishem/architecture/diagrams`: the product script process and the script process of a build in the container diagram, the new package, and the table of the component diagram of the workbench process.
 
 ## Impact
 
 - Packages: a new private package `script-process`, and changes in `scripts`, `construct-manager`, `product-build`, `command`, `workbench-app`, and `workbench-archive` (see "Package Impact" in `design.md`).
-- The plan builds on #843, #844, #845, and #896, which are on `main`. Two other changes touch the same files: #925 (component field) and #926 (write through a reference). `design.md` names each shared file and requirement.
+- The plan builds on #843, #844, #845, and #896, which are on `main`. #925 (component field), #926 (write through a reference), and #977 (Node.js 26) changed the same files, and are on `main`. `design.md` names each shared file and requirement.
 - Each input of a product construct becomes one call between two processes. A call takes about 1 millisecond for the sample product (#845, Task 1).
 - The architecture document gets two containers, one package, and changed relationships.

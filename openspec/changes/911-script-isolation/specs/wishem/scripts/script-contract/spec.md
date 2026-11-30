@@ -4,7 +4,7 @@
 
 ### Requirement: A reloaded script reaches no file, no process, and no secret
 
-A script that a script process loads again while it runs SHALL run in the same script process as the scripts of its start, under the same permission model, with the same network and process guards, and with the same environment. The reload SHALL add no `--allow-*` flag and no variable. Each scenario of "A script reaches no file, no process, and no secret" SHALL also be true for the code of a reload. The script process of a product construct is its product script process.
+A script that a script process loads again while it runs SHALL run in the same script process as the scripts of its start, under the same permission model, with the same process guard, and with the same environment. The reload SHALL add no `--allow-*` flag and no variable. Each scenario of "A script reaches no file, no process, and no secret" SHALL also be true for the code of a reload. The script process of a product construct is its product script process.
 
 #### Scenario: A reloaded handler reads a file
 
@@ -28,5 +28,5 @@ A script that a script process loads again while it runs SHALL run in the same s
 
 #### Scenario: A reloaded handler opens a connection
 
-- **WHEN** a product construct runs, and a person changes a script so that its handler of `reload` calls `net.connect` with the port of a server of the test
-- **THEN** the part `update` holds a fault of the event `reload` whose message is `ERR_ACCESS_DENIED: A script has no network.`, and the server gets no connection
+- **WHEN** a product construct runs, and a person changes a script so that its top level waits for the result of `fetch` with the address of a server of the test, and its handler of `reload` writes the code of the `cause` into a text field
+- **THEN** the field holds `ERR_ACCESS_DENIED`, and the server gets no connection

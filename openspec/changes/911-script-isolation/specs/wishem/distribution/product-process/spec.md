@@ -25,6 +25,20 @@ The product construct, the page server, and the link SHALL run in the construct 
 - **WHEN** the end user runs `node run.mjs` in a build of the sample product with its scripts
 - **THEN** the construct process has one child process that runs `script-host/process.js` of the build, and the terminal shows `wishem: product scripts run in the process <pid>` with the ID of that child process
 
+### Requirement: The product process needs Node.js 26
+
+When the version of Node.js is lower than 26, `run.mjs` SHALL print `wishem: this product needs Node.js 26 or later` and end with exit code 1.
+
+#### Scenario: An old Node.js
+
+- **WHEN** the end user runs `node run.mjs` with Node.js 25
+- **THEN** the terminal shows `wishem: this product needs Node.js 26 or later`, and the process ends with exit code 1
+
+## RENAMED Requirements
+
+- FROM: `### Requirement: The product process needs Node.js 24`
+- TO: `### Requirement: The product process needs Node.js 26`
+
 ## REMOVED Requirements
 
 ### Requirement: The construct process of a product build runs with the permission model
@@ -61,27 +75,27 @@ The construct process SHALL start the script process of the build with the flags
 
 #### Scenario: A script opens a connection
 
-- **WHEN** a build has a script whose handler of `start` calls `net.connect` with the port of a server of the test, and the end user runs `node run.mjs`
-- **THEN** the terminal shows `wishem: the script <name> failed at the event start: ERR_ACCESS_DENIED: A script has no network.`, and the server gets no connection
+- **WHEN** a build has a script whose handler of `start` calls `net.connect` with the port of a server of the test and adds no listener for `error`, and the end user runs `node run.mjs`
+- **THEN** the terminal shows a text that holds `ERR_ACCESS_DENIED` and the line `wishem: the product scripts stopped: The product script process ended with the exit code 1.`, `run.mjs` ends with exit code 1, and the server gets no connection
 
 #### Scenario: A script reads a variable of the shell
 
 - **WHEN** the shell has the environment variable `WISHEM_TEST_SECRET`, and a script of the build writes `process.env.WISHEM_TEST_SECRET ?? 'none'` into a text field at `start`
 - **THEN** a client of the link gets the field with `none`
 
-#### Scenario: The flags for each version of Node.js
+#### Scenario: The flags
 
-- **WHEN** the construct process makes the flags of the script process for Node.js `24.16.0` and for Node.js `26.1.0`
-- **THEN** the two lists are equal, hold `--permission`, `--disable-sigusr1`, `--allow-fs-read=<build folder>/script-host`, and `--allow-fs-read=<build folder>/scripts`, and hold no other flag
+- **WHEN** the construct process makes the flags of the script process
+- **THEN** the list holds `--permission`, `--disable-sigusr1`, `--allow-fs-read=<build folder>/script-host`, and `--allow-fs-read=<build folder>/scripts`, and no other flag
 
 ### Requirement: The construct process of a product build has no permission model
 
-`run.mjs` SHALL start `construct.mjs` with `--disable-sigusr1` and no other flag, except the preload of a test, and with an environment with no variable of the shell of the end user, except `SystemRoot` on Windows. The flags SHALL be the same for each version of Node.js.
+`run.mjs` SHALL start `construct.mjs` with `--disable-sigusr1` and no other flag, except the preload of a test, and with an environment with no variable of the shell of the end user, except `SystemRoot` on Windows.
 
-#### Scenario: The flags for each version of Node.js
+#### Scenario: The flags
 
-- **WHEN** `run.mjs` makes the flags of the construct process for Node.js `24.16.0` and for Node.js `26.1.0`
-- **THEN** both lists are `['--disable-sigusr1']`
+- **WHEN** `run.mjs` makes the flags of the construct process
+- **THEN** the list is `['--disable-sigusr1']`
 
 #### Scenario: The environment on Windows
 

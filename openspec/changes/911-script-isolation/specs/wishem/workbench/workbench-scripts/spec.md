@@ -1,10 +1,18 @@
 # Spec Delta
 
-## MODIFIED Requirements
+## REMOVED Requirements
 
 ### Requirement: The workbench script process runs with the permission model
 
-The workbench script process SHALL run with the options of `scriptProcessOptions(folder)`: the flags, the read paths, and the guards of `wishem/scripts/script-isolation`, no write, no child process, no worker thread, and no variable of the workbench process. It SHALL get no `--allow-net`, so on Node.js 25 or later it has no network.
+**Reason**: "The workbench script process has the isolation of a script process" replaces it. The flags and the network of a script process do not depend on the version of Node.js, and the names of two scenarios of this requirement do.
+
+**Migration**: None. The new requirement holds each scenario of this requirement, with the read paths of `wishem/scripts/script-isolation`.
+
+## ADDED Requirements
+
+### Requirement: The workbench script process has the isolation of a script process
+
+The workbench script process SHALL run with the options of `scriptProcessOptions(folder)`: the flags, the read paths, and the process guard of `wishem/scripts/script-isolation`, no write, no child process, no worker thread, and no variable of the workbench process. It SHALL get no `--allow-net`, so it has no network.
 
 #### Scenario: A script reads a file of the model folder
 
@@ -31,22 +39,22 @@ The workbench script process SHALL run with the options of `scriptProcessOptions
 - **WHEN** the workbench process has the variable `WISHEM_TEST_SECRET`, and a workbench script copies `process.env.WISHEM_TEST_SECRET` into a field
 - **THEN** the field has no value
 
-#### Scenario: A script opens a connection on Node.js 25 or later
+#### Scenario: A script opens a connection
 
-- **WHEN** the workbench runs on Node.js 25 or later, and a workbench script opens a TCP connection to a server of the test on loopback
-- **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`, and the server gets no connection
+- **WHEN** the top level of a workbench script waits for the result of a TCP connection to a server of the test on loopback, and a handler writes the code of the error into a text field
+- **THEN** the field holds `ERR_ACCESS_DENIED`, and the server gets no connection
 
-#### Scenario: A script opens a connection on Node.js 24
+#### Scenario: A script opens a connection with no listener
 
-- **WHEN** the workbench runs on Node.js 24, and a handler of `changed` of a workbench script calls `net.connect` with the port of a server of the test on loopback
-- **THEN** the part `update` holds a fault whose message is `ERR_ACCESS_DENIED: A script has no network.`, and the server gets no connection
+- **WHEN** a handler of `changed` of a workbench script calls `net.connect` with the port of a server of the test on loopback, and adds no listener for `error`
+- **THEN** the workbench scripts stop with the message `The workbench script process ended with the exit code 1.`, the terminal shows a text that holds `ERR_ACCESS_DENIED`, the workbench continues, and the server gets no connection
 
 #### Scenario: A script reads a package of the workbench
 
 - **WHEN** a workbench script reads `package.json` of `@thrashplay/wishem-construct-manager`
 - **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`
 
-#### Scenario: The flags for each version of Node.js
+#### Scenario: The flags
 
-- **WHEN** `scriptProcessOptions` runs for the version `24.16.0` and for the version `26.1.0`
-- **THEN** the two lists of flags are equal, hold `--permission` and `--disable-sigusr1`, and have no `--allow-net`
+- **WHEN** `scriptProcessOptions` makes the flags
+- **THEN** the list holds `--permission` and `--disable-sigusr1`, and it has no `--allow-net`

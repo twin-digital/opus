@@ -72,7 +72,7 @@ The product script process of each product construct and the process of `checkPr
 #### Scenario: The flags of a product construct process
 
 - **WHEN** the construct manager starts `play`
-- **THEN** `process.execArgv` of the product script process of `play` holds `--permission`, `--disable-sigusr1`, and only `--allow-fs-read` flags other than these on Node.js 24, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false` in that process
+- **THEN** `process.execArgv` of the product script process of `play` holds `--permission`, `--disable-sigusr1`, and only `--allow-fs-read` flags other than these, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false` in that process
 
 #### Scenario: A handler starts a worker thread
 
@@ -98,20 +98,6 @@ The product script process of each product construct and the process of `checkPr
 
 - **WHEN** a test runs `childProcessLauncher` in a child process with a script whose handler is `for (;;) {}`, the construct is running, and the test sends `SIGKILL` to that parent process
 - **THEN** the product construct process and its product script process end within 5 seconds
-
-### Requirement: The network flag and the Windows variable of a process that loads product scripts
-
-`scriptProcessOptions` SHALL add no `--allow-net` on each version of Node.js, so that Node.js 25 and later deny the network to each script process. The product construct process SHALL start with `--disable-sigusr1`, no permission model, and no other flag, on each version of Node.js. On Windows, the environment of each of these processes SHALL hold `SystemRoot` of the process that starts it, and no other variable.
-
-#### Scenario: The flags for each version of Node.js
-
-- **WHEN** `scriptProcessOptions` and the options of the product construct process are made for Node.js `24.16.0` and for Node.js `26.1.0`
-- **THEN** no list holds `--allow-net`, the two lists of `scriptProcessOptions` are equal and hold `--permission`, `--disable-sigusr1`, and only `--allow-fs-read` flags other than these, and the two lists of the product construct process are `['--disable-sigusr1']`
-
-#### Scenario: The environment on Windows
-
-- **WHEN** `scriptProcessOptions` makes the environment on Windows, and the parent environment has `SystemRoot` and `WISHEM_TEST_SECRET`
-- **THEN** the environment holds only `SystemRoot`, and on Linux it holds no variable
 
 ### Requirement: Each product construct process loads the product scripts at its start and at each change
 
@@ -183,7 +169,7 @@ The product script process of each product construct SHALL watch the scripts fol
 
 ### Requirement: A reloaded script runs with the permission model of its process
 
-The product script process of a product construct SHALL load each version of the scripts in the same process, with the flags, the guards, and the environment of its start. A reloaded script that reads a file outside the read paths, writes a file, starts a process or a worker, or reads an inherited variable SHALL get `ERR_ACCESS_DENIED` or no value.
+The product script process of a product construct SHALL load each version of the scripts in the same process, with the flags, the process guard, and the environment of its start. A reloaded script that reads a file outside the read paths, writes a file, starts a process or a worker, or reads an inherited variable SHALL get `ERR_ACCESS_DENIED` or no value.
 
 #### Scenario: A reloaded handler reads a file
 
@@ -210,7 +196,29 @@ The product script process of a product construct SHALL load each version of the
 - **WHEN** `play` loads its scripts again
 - **THEN** the ID of the product script process of `play` does not change, `process.execArgv` of that process is the same as at its start, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false`
 
+## REMOVED Requirements
+
+### Requirement: The network flag and the Windows variable of a process that loads product scripts
+
+**Reason**: "The flags and the Windows variable of a script process and of a product construct process" replaces it. No script process gets `--allow-net`, and the flags do not depend on the version of Node.js.
+
+**Migration**: None. The new requirement holds the scenarios of the flags and of the environment.
+
 ## ADDED Requirements
+
+### Requirement: The flags and the Windows variable of a script process and of a product construct process
+
+`scriptProcessOptions` SHALL add no `--allow-net`, so that the permission model denies the network to each script process. The product construct process SHALL start with `--disable-sigusr1`, no permission model, and no other flag. On Windows, the environment of each of these processes SHALL hold `SystemRoot` of the process that starts it, and no other variable.
+
+#### Scenario: The flags
+
+- **WHEN** `scriptProcessOptions` and the options of the product construct process are made
+- **THEN** no list holds `--allow-net`, the list of `scriptProcessOptions` holds `--permission`, `--disable-sigusr1`, and only `--allow-fs-read` flags other than these, and the list of the product construct process is `['--disable-sigusr1']`
+
+#### Scenario: The environment on Windows
+
+- **WHEN** `scriptProcessOptions` makes the environment on Windows, and the parent environment has `SystemRoot` and `WISHEM_TEST_SECRET`
+- **THEN** the environment holds only `SystemRoot`, and on Linux it holds no variable
 
 ### Requirement: Each product construct runs its handlers in a product script process
 
@@ -244,6 +252,20 @@ The limit of one call SHALL be 2 seconds, and the limit of the start of the prod
 
 - **WHEN** the code file of a product script runs `for (;;) {}` at its top level, and an input subsystem starts `play`
 - **THEN** at most 10 seconds later the part holds `play` with the status `failed` and the message `the product script process did not start in 8 seconds`, and no process of `play` stays
+
+#### Scenario: A script opens a connection with no listener
+
+- **WHEN** a handler of a script of `play` calls `net.connect` with the port of a server of the test at a tick, and adds no listener for `error`
+- **THEN** the part holds `play` with the status `failed` and the message `The product script process ended with the exit code 1.`, and the server gets no connection
+
+### Requirement: A product script process that ends during its start fails the start
+
+When the product script process ends before its start is complete, the start of the product construct SHALL fail at once with the message of the end, before the limit of the start.
+
+#### Scenario: A start that ends
+
+- **WHEN** the top level of a product script calls `process.exit(3)`, and an input subsystem starts `play`
+- **THEN** the part holds `play` with the status `failed` and the message `The product script process ended with the exit code 3.`, before the limit of the start
 
 ### Requirement: The terminal shows the product script process of each product construct
 
