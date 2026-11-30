@@ -287,7 +287,10 @@ const main = async () => {
       try {
         manager = attachConstructManager({
           hub: started.hub,
-          launch: childProcessLauncher({ productScripts: scriptsFolder }),
+          launch: childProcessLauncher({
+            productScripts: scriptsFolder,
+            readBytes: (hash) => started.bytes.product.read(hash),
+          }),
           log: say,
         })
       } catch (error) {

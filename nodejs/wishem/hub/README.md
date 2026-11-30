@@ -135,6 +135,7 @@ A link connects a hub to the subsystems of a process that has no hub. The proces
 - `serveLink(hub, channel)` is the hub side. It attaches the subsystems of the client to the hub and sends each event one time.
 - `openLink(channel, subsystems, options)` is the client side in TypeScript. It resolves with a `RemoteLink`. A `RemoteLink` has one remote port for each subsystem, `closed`, and `close()`.
 - A remote port has the operations of a port. `read()` returns the last joined state with no wait.
+- A remote port (type `RemotePort`) has `bytesUrl(hash)`. It gives the URL of the bytes of a content hash from the option `url` of `openLink` (for example `ws://127.0.0.1:4747/link` gives `http://127.0.0.1:4747/bytes/<hash>`). It sends no request, and it works after the link ends. It throws `This link has no address, so it gives no URL of bytes.` when `openLink` has no `url`, or when `url` is not a `ws` or `wss` address. `connectLink` gives its `url` to each link. A port of `hub.attach` has no `bytesUrl`. `LINK.md` has the rule and the responses.
 - `openLink` rejects with a `LinkRefusedError` when the hub side refuses the `hello`. It rejects with a `LinkClosedError` when the channel closes first.
 - When the link ends, each `submit` that waits fails with a `LinkClosedError`. Each later `submit` gives `not-running`. `read()` keeps the last joined state.
 - The option `onError` gets each error that a listener throws.

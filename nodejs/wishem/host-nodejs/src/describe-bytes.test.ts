@@ -2,7 +2,8 @@ import { imageSize } from 'image-size'
 import { SVG } from 'image-size/types/svg'
 import { describe, expect, it } from 'vitest'
 
-import { contentHash, describeBytes } from './describe-bytes.js'
+import { contentHash } from './content-hash.js'
+import { describeBytes } from './describe-bytes.js'
 import {
   BMP_WIDTH_0,
   RING,

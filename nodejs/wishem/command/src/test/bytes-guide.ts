@@ -1,6 +1,8 @@
 // Helpers of the tests of the test guide of the change 896 (`cli.bytes*.guide.test.ts`): real commands, real files.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
+import { connect as connectTcp } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
@@ -11,9 +13,9 @@ const workbenchModel = path.join(packageRoot, '..', 'workbench', 'model')
 const sampleModel = path.join(packageRoot, '..', 'sample-product', 'model')
 
 /** The limit of each wait. The expected time of each wait is less than 1 second. */
-export const WAIT_MS = 10000
-/** More than the sum of the waits of the cleanup of one test. */
-export const HOOK_TIMEOUT_MS = 40000
+export const WAIT_MS = 5000
+/** More than the sum of the waits of the cleanup of one test: 2 exits (5 s each) and 4 ends of 3 s. */
+export const HOOK_TIMEOUT_MS = 30000
 /** The limit of the wait for the end of a process after the exit of its command. */
 const GONE_MS = 3000
 
@@ -189,6 +191,19 @@ const endOf = (output: string, pattern: string | RegExp, from: number) => {
 export const line = async (run: Run, pattern: string | RegExp, from = 0) => {
   await until(run, () => endOf(run.output(), pattern, from) >= 0, `no ${String(pattern)}`)
   return endOf(run.output(), pattern, from)
+}
+
+/** Rejects after `ms`. The limit of one wait for a promise. */
+export const within = <T>(promise: Promise<T>, what: string, ms = WAIT_MS) => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`timeout: ${what}`))
+    }, ms)
+  })
+  return Promise.race([promise, limit]).finally(() => {
+    clearTimeout(timer)
+  })
 }
 
 /** Waits for the exit of the command, and gives its exit code. */
@@ -377,3 +392,79 @@ export const endRuns = async (runs: Run[]) => {
   runs.length = 0
   return problems
 }
+
+/** The limit of each request to a bytes path. The expected time is less than 100 ms. */
+export const REQUEST_MS = 1500
+
+/** The HTTP base address of a link address: `ws://127.0.0.1:1/link` gives `http://127.0.0.1:1`. */
+export const baseOf = (address: string) => address.replace(/^ws:/, 'http:').replace(/\/link$/, '')
+
+export interface Answer {
+  status: number
+  headers: IncomingHttpHeaders
+  body: Buffer
+}
+
+/** Sends one request with the path as given (no normalization), and gives the status, the headers, and the body. */
+export const request = (base: string, target: string, options: { method?: string; origin?: string } = {}) =>
+  new Promise<Answer>((resolve, reject) => {
+    const url = new URL(base)
+    const req = httpRequest(
+      {
+        host: url.hostname,
+        port: url.port,
+        path: target,
+        method: options.method ?? 'GET',
+        headers: options.origin === undefined ? {} : { Origin: options.origin },
+        signal: AbortSignal.timeout(REQUEST_MS),
+        agent: false,
+      },
+      (response) => {
+        const parts: Buffer[] = []
+        response.on('data', (part: Buffer) => parts.push(part))
+        response.on('error', reject)
+        response.on('end', () => {
+          resolve({ status: response.statusCode ?? 0, headers: response.headers, body: Buffer.concat(parts) })
+        })
+      },
+    )
+    req.on('error', reject)
+    req.end()
+  })
+
+/** The headers of a response with bytes: the seven headers of the guide. */
+export const bytesHeaders = (size: number) => ({
+  'content-type': 'image/png',
+  'content-length': String(size),
+  'cache-control': 'public, max-age=31536000, immutable',
+  'x-content-type-options': 'nosniff',
+  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+  'access-control-allow-origin': '*',
+  vary: 'Origin',
+})
+
+/** The headers of an error response, with the extra headers of the status. */
+export const errorHeaders = (extra: Record<string, string> = {}) => ({
+  'content-type': 'application/json',
+  'cache-control': 'no-store',
+  vary: 'Origin',
+  ...extra,
+})
+
+/** True when the TCP port of the base address refuses a connection. */
+export const refuses = (base: string) =>
+  new Promise<boolean>((resolve) => {
+    const url = new URL(base)
+    const socket = connectTcp({ host: url.hostname, port: Number(url.port) })
+    socket.setTimeout(REQUEST_MS, () => {
+      socket.destroy()
+      resolve(false)
+    })
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve(false)
+    })
+    socket.once('error', (error: NodeJS.ErrnoException) => {
+      resolve(error.code === 'ECONNREFUSED')
+    })
+  })

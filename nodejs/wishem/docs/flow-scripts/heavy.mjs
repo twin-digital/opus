@@ -1,14 +1,13 @@
 // Usage: node heavy.mjs <command> [<argument>...]
 // Runs a heavy command (lint, type check, test, build) in a free slot, with `timeout 140`.
-// The number of slots is in ~/.local/state/wishem/heavy-slots (default 2, at most 4).
+// The number of slots is in /workspace/.agent/wishem/heavy-slots (default 2, at most 4).
 // Waits at most 15 seconds for a free slot. Exits 75 with no run when each slot stays busy; then try again.
-// Each call appends one line to ~/.local/state/wishem/heavy-log.csv.
+// Each call appends one line to /workspace/.agent/wishem/heavy-log.csv.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { STATE_DIR as STATE } from './state-dir.mjs'
 
-const STATE = join(homedir(), '.local', 'state', 'wishem')
 const LOG = join(STATE, 'heavy-log.csv')
 const SLOT_FILE = join(STATE, 'heavy-slots')
 export const ALL_SLOTS = [
@@ -35,6 +34,7 @@ const slotCount = () => {
 // Writes one line: time,slot,wait_ms,run_ms,exit,slots,command
 const log = (slot, waitMs, runMs, exit, slots) => {
   try {
+    if (!existsSync(STATE) && !existsSync(dirname(STATE))) return
     mkdirSync(STATE, { recursive: true })
     if (!existsSync(LOG)) appendFileSync(LOG, 'time,slot,wait_ms,run_ms,exit,slots,command\n')
     const text = command.join(' ').replaceAll('"', "'").slice(0, 200)
