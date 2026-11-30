@@ -531,7 +531,7 @@ describe('the bytes handler', () => {
       outgoing.destroy()
       await within(closed.promise, 'close of the response')
       release.resolve(RING)
-      const result = await within(outcomes[0] as Promise<unknown>, 'end of the handler')
+      const result = await within(outcomes[0], 'end of the handler')
 
       expect(result).toBe(true)
       expect(writes).toEqual([])

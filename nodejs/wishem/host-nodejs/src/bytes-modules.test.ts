@@ -14,7 +14,7 @@ const walk = async (entry: string) => {
       return
     }
     const text = await readFile(file, 'utf8')
-    const specifiers = [...text.matchAll(IMPORT)].map((match) => match[1] as string)
+    const specifiers = [...text.matchAll(IMPORT)].map((match) => match[1])
     seen.set(file, specifiers)
     for (const specifier of specifiers.filter((value) => value.startsWith('.'))) {
       await visit(path.join(path.dirname(file), specifier.replace(/\.js$/, '.ts')))

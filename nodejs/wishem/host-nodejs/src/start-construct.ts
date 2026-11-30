@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createByteIndex, createStore, ModelError, validateModel } from '@thrashplay/wishem-core'
-import type { Model, Problem } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Model, Problem } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
+import { withBytes } from './bytes-handler.js'
+import type { BytesSource } from './bytes-handler.js'
 import { createByteStore } from './byte-store.js'
 import type { StoredBytes } from './byte-store.js'
 import { contentHash } from './content-hash.js'
@@ -73,6 +75,12 @@ export interface Construct {
 export const DEFAULT_PORT = 4747
 
 const STORE_ID = 'store'
+
+/** The bytes of a store, with the entries of its byte index part now. */
+const bytesSource = (hub: Hub, partId: string, stored: StoredBytes): BytesSource => ({
+  entries: () => hub.read()[partId] as ByteIndexPart | undefined,
+  read: (hash) => stored.read(hash),
+})
 
 /** The path of an asset file for a line: absolute for a product, else relative to the model folder. */
 const displayPath = (folder: string, file: string, absolute: boolean) => (absolute ? path.resolve(folder, file) : file)
@@ -245,10 +253,15 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }
   }
 
+  const sources: BytesSource[] = storages.flatMap((storage, index) =>
+    storage.bytes === undefined ? [] : [bytesSource(hub, index === 0 ? BYTES_ID : PRODUCT_BYTES_ID, storage.bytes)],
+  )
+  const handleRequest = withBytes(sources)
+
   let server: HubServer
   if (options.onStart === undefined) {
     try {
-      server = await serveHub(hub, { port })
+      server = await serveHub(hub, { port, handleRequest })
     } catch (error) {
       await closeStorages()
       throw error
@@ -258,7 +271,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     hub.start()
     try {
       await options.onStart(hub)
-      server = await serveHub(hub, { port })
+      server = await serveHub(hub, { port, handleRequest })
     } catch (error) {
       stopHub()
       await closeStorages()

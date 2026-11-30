@@ -130,7 +130,23 @@ if (result.ok) {
 
 A read of a value that is not a content hash gives no value and reads no file. A read of a file whose bytes do not agree with its name gives no bytes and the warning `the bytes do not agree with the hash, so they are ignored` for the path `.wishem/blobs/<hash>`.
 
-`describeBytes(data, hint)` gives the entry of bytes for the byte index. The media type of a PNG, JPEG, GIF, WebP, or SVG image comes only from the bytes, with its `width` and `height` when both are positive integers. Other bytes get the normalized media type of the writer, else the media type of the extension (`.wav`, `.ogg`, `.mp3`), else `application/octet-stream`, and no size of a picture. `contentHash(data)` gives `sha256-` and 64 lowercase hexadecimal digits. Both functions are internal: the root entry does not export them.
+`describeBytes(data, hint)` gives the entry of bytes for the byte index. The media type of a PNG, JPEG, GIF, WebP, or SVG image comes only from the bytes, with its `width` and `height` when both are positive integers. Other bytes get the normalized media type of the writer, else the media type of the extension (`.wav`, `.ogg`, `.mp3`), else `application/octet-stream`, and no size of a picture. `contentHash(data)` (module `content-hash`) gives `sha256-` and 64 lowercase hexadecimal digits. It imports no `image-size`. Both functions are internal: the root entry does not export them.
+
+## The bytes of a hash over HTTP
+
+A construct gives the bytes of a content hash at `GET /bytes/<hash>` on the port of its link. `startConstruct` serves the bytes of the byte index of the store `store`, and then of the store `product` when a product is mounted. It serves new bytes after the event that adds their entry. Each other path gets the answer that it gets with no bytes handler.
+
+`createBytesHandler(sources)` makes the handler, and `withBytes(sources, next)` is the handler followed by `next` (default: status 404). A source has `entries()` (the byte index part now) and `read(hash)`. The handler uses the first source that has an entry for the hash and has the bytes. The handler reads the path before `?`, decodes the hash one time, and reads no source for a text that is not a content hash. The optional third parameter of the handler replaces the path. It gives `false`, and does nothing, for a path that does not start with `/bytes/`. It imports no `image-size`.
+
+| Status | When                                                                      | Headers                                       |
+| ------ | ------------------------------------------------------------------------- | --------------------------------------------- |
+| 200    | an entry and the bytes                                                    | the headers below                             |
+| 403    | the `Origin` header is not local (a request with no `Origin` is accepted) | `Cache-Control: no-store`                     |
+| 404    | not a hash, no entry, or no bytes                                         | `Cache-Control: no-store`                     |
+| 405    | a method that is not `GET` or `HEAD`                                      | `Cache-Control: no-store`, `Allow: GET, HEAD` |
+| 503    | a source with an entry fails, and no other source has the bytes           | `Cache-Control: no-store`                     |
+
+A response with status 200 has the `Content-Type` of the entry, `Content-Length`, `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox`, and `Access-Control-Allow-Origin: *`. Each response has `Vary: Origin`. A response with a different status has a JSON body `{ "error": "<message>" }`. A `HEAD` request gets the same status and headers with no body. When the client closes the connection during a read, the handler writes nothing.
 
 ## The asset files
 
