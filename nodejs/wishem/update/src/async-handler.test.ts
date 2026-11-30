@@ -1,6 +1,6 @@
 import { createStore, type Model } from '@thrashplay/wishem-core'
 import { TIME_ID, createTime, timeInputs, type TimePart } from '@thrashplay/wishem-clock'
-import { createHub } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, type Checkpoint, type RecordedInput } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { UpdatePart } from './part.js'
@@ -26,11 +26,16 @@ const model: Model = {
   ],
 }
 
-const begin = async (handlers: Handlers) => {
+const open = (handlers: Handlers, record?: { start: Checkpoint; inputs: readonly RecordedInput[] }) => {
   const script: LoadedScript = { name: 'Count', componentType: THING, props: { count: COUNT }, handlers }
-  const hub = createHub({
+  return createHub({
     subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), scripts: [script] })],
+    ...(record ? { record } : {}),
   })
+}
+
+const begin = async (handlers: Handlers) => {
+  const hub = open(handlers)
   const input = hub.attach({ id: 'input', kind: 'input' })
   hub.start()
   await input.submit({ type: UPDATE_START })
@@ -46,7 +51,9 @@ const begin = async (handlers: Handlers) => {
 const rejections: unknown[] = []
 const onRejection = (reason: unknown) => rejections.push(reason)
 
-/** Lets the engine report each rejection that nobody handles. */
+/**
+ * Lets the engine report each rejection that nobody handles.
+ */
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
 
 const advance = (handler: () => unknown) => ({ 'time/advance': handler as unknown as Handlers['time/advance'] })
@@ -82,59 +89,132 @@ describe('a handler that returns a promise', () => {
     expect(update().fault?.message).toBe('The handler gives a promise.')
   })
 
-  it('raises no unhandled rejection when a synchronous fault of a later handler follows', async () => {
+  it('stops at the first fault, and no later handler runs', async () => {
+    const seen: string[] = []
     const { tick, update } = await begin(
       advance(function (this: unknown, ...args: unknown[]) {
         const { self } = args[1] as { self: { component: string } }
-        if (self.component === C1) {
-          return Promise.reject(new Error('async boom'))
-        }
-        throw new Error('sync boom')
+        seen.push(self.component)
+        return Promise.reject(new Error('async boom'))
       }),
     )
     await tick()
     await settle()
     expect(rejections).toEqual([])
+    expect(seen).toEqual([C1])
     expect(update().fault).toMatchObject({ component: C1, message: 'The handler gives a promise.' })
   })
 
-  it('is a fault for a thenable that is not a promise', async () => {
-    const { tick, update } = await begin(
-      advance(() => ({
-        then: (resolve: (v: unknown) => void) => {
-          resolve({})
-        },
-      })),
-    )
-    expect((await tick()).ok).toBe(true)
-    expect(update().fault?.message).toBe('The handler gives a promise.')
-  })
+  const PROMISE = 'The handler gives a promise.'
+  const rejected = () => Promise.reject(new Error('async boom'))
+  class Sub extends Promise<unknown> {}
 
-  it('is a fault when reading then throws', async () => {
-    const { tick, update } = await begin(
-      advance(() =>
+  it.each<[string, () => unknown, string]>([
+    [
+      'a thenable that is not a promise',
+      () => ({
+        then: (resolve: () => void) => {
+          resolve()
+        },
+      }),
+      PROMISE,
+    ],
+    ['a thenable with no catch', () => ({ then: () => undefined }), PROMISE],
+    [
+      'a thenable whose async then rejects',
+      () => ({
+        // eslint-disable-next-line @typescript-eslint/require-await
+        then: async () => {
+          throw new Error('async then')
+        },
+      }),
+      PROMISE,
+    ],
+    ['a promise with an own catch that is absent', () => Object.assign(rejected(), { catch: undefined }), PROMISE],
+    [
+      'a promise with an own catch that throws',
+      () =>
+        Object.assign(rejected(), {
+          catch: () => {
+            throw new Error('own catch')
+          },
+        }),
+      PROMISE,
+    ],
+    [
+      'a promise with an own then that does nothing',
+      () => Object.assign(rejected(), { then: () => undefined }),
+      PROMISE,
+    ],
+    ['a promise with an own then that is undefined', () => Object.assign(rejected(), { then: undefined }), PROMISE],
+    ['a subclass of Promise', () => Sub.reject(new Error('async boom')), PROMISE],
+    [
+      'a then getter that throws',
+      () =>
         Object.defineProperty({}, 'then', {
           get: () => {
             throw new Error('getter boom')
           },
         }),
-      ),
-    )
+      'getter boom',
+    ],
+    [
+      'a proxy whose get trap throws',
+      () =>
+        new Proxy(
+          {},
+          {
+            get: () => {
+              throw new Error('trap boom')
+            },
+          },
+        ),
+      'trap boom',
+    ],
+  ])('is a fault and no unhandled rejection for %s', async (_name, make, message) => {
+    const { tick, update } = await begin(advance(make))
+    expect((await tick()).ok).toBe(true)
+    await settle()
+    expect(rejections).toEqual([])
+    expect(update().fault?.message).toBe(message)
+  })
+
+  it('is a fault for a proxy of a rejected promise', async () => {
+    const target = rejected()
+    // The proxy hides the promise, so the rejection of the target cannot be handled.
+    target.catch(() => undefined)
+    const { tick, update } = await begin(advance(() => new Proxy(target, {})))
     await tick()
     await settle()
     expect(rejections).toEqual([])
-    expect(update().fault?.message).toBe('getter boom')
+    expect(update().fault?.message).toBe(PROMISE)
   })
 
-  it('gives the same fault and the same state at a second run', async () => {
-    const run = async () => {
-      const { tick, hub, update } = await begin(advance(() => Promise.reject(new Error('async boom'))))
+  describe('at a second run of the record', () => {
+    const faulting = advance(() => Promise.reject(new Error('async boom')))
+
+    it('gives the same fault and the same state in a replay in a new hub', async () => {
+      const { tick, hub, update } = await begin(faulting)
       await tick()
-      return { fault: update().fault, state: hub.read() }
-    }
-    const first = await run()
-    const second = await run()
-    expect(second.fault).toEqual(first.fault)
-    expect(second.state).toEqual(first.state)
+      const fault = update().fault
+      expect(fault?.message).toBe(PROMISE)
+      const again = open(faulting, { start: hub.recordStart(), inputs: hub.record() })
+      expect((again.read()[UPDATE_ID] as UpdatePart).fault).toEqual(fault)
+      expect(again.read()).toEqual(hub.read())
+    })
+
+    it('gives the same fault and the same state at a rewind', async () => {
+      const { tick, hub, update } = await begin(faulting)
+      const input = hub.attach({ id: 'rewinder', kind: 'input' })
+      await tick()
+      const fault = update().fault
+      expect(fault?.message).toBe(PROMISE)
+      const state = hub.read()
+      const seq = hub.seq
+      await tick()
+      expect((await input.submit(hubInputs.rewind(seq))).ok).toBe(true)
+      expect(update().fault).toEqual(fault)
+      expect(hub.read()).toEqual(state)
+    })
   })
 })

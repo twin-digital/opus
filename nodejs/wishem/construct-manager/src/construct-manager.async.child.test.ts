@@ -18,10 +18,25 @@ import { childProcessLauncher } from './launchers.js'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 
-/** The limit of a wait for a start or a reload: at least 3 times the expected time of less than 3 seconds. */
+/**
+ * The limit of a wait for a start or a reload: at least 3 times the expected time of less than 3 seconds.
+ */
 const WAIT_MS = 10000
-/** The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second. */
+
+/**
+ * The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second.
+ */
 const SEND_MS = 5000
+
+/**
+ * The limit of the test: more than the sum of its waits (2 times `WAIT_MS` and 5 times `SEND_MS`).
+ */
+const TEST_MS = 90_000
+
+/**
+ * The limit of the cleanup: the close of the manager and the kill of the processes.
+ */
+const CLEANUP_MS = 30_000
 
 let model: Model
 
@@ -74,7 +89,7 @@ describe('a product construct process with an async handler', () => {
   let scripts = ''
 
   const setup = async (code: string) => {
-    folder = await mkdtemp(join(tmpdir(), 'wishem-manager-reload-'))
+    folder = await mkdtemp(join(tmpdir(), 'wishem-manager-async-'))
     scripts = join(folder, 'scripts')
     await mkdir(scripts, { recursive: true })
     await writeFile(
@@ -105,17 +120,21 @@ describe('a product construct process with an async handler', () => {
   }
 
   afterEach(async () => {
-    await manager.close()
-    if (hub.status === 'running') {
-      hub.stop()
+    let left: number[]
+    try {
+      await manager.close()
+      if (hub.status === 'running') {
+        hub.stop()
+      }
+    } finally {
+      left = pids.filter(alive)
+      for (const pid of left) {
+        process.kill(pid, 'SIGKILL')
+      }
+      await rm(folder, { recursive: true, force: true })
     }
-    const left = pids.filter(alive)
-    for (const pid of left) {
-      process.kill(pid, 'SIGKILL')
-    }
-    await rm(folder, { recursive: true, force: true })
     expect(left).toEqual([])
-  })
+  }, CLEANUP_MS)
 
   const entry = (): ConstructEntry | undefined => (hub.read().constructs as ConstructList).constructs.play
 
@@ -153,7 +172,7 @@ describe('a product construct process with an async handler', () => {
 
   it(
     'pauses with a fault for an async handler, keeps the process and the live state, and continues after a fix',
-    { timeout: 45000 },
+    { timeout: TEST_MS },
     async () => {
       await setup(asyncCode("throw new Error('async boom')"))
       await start(false)

@@ -85,10 +85,26 @@ interface Tick {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
+/** True for a native promise and for each object with a function `then`. */
 const isThenable = (value: unknown): boolean =>
-  (typeof value === 'object' || typeof value === 'function') &&
-  value !== null &&
-  typeof (value as { then?: unknown }).then === 'function'
+  value instanceof Promise ||
+  ((typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function')
+
+/**
+ * Handles the rejection of a native promise with the built-in `then`, so that no code of the script runs.
+ * A value that is not a native promise stays as it is.
+ */
+const silence = (value: unknown): void => {
+  if (value instanceof Promise) {
+    try {
+      void Promise.prototype.then.call(value, undefined, () => undefined)
+    } catch {
+      // A proxy or a promise with a faulty species has no reaction to add.
+    }
+  }
+}
 
 const readTick = (input: RecordedInput, context: ApplyContext): Tick => {
   const time = context.read()[TIME_ID]
@@ -208,8 +224,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           continue
         }
         if (isThenable(result)) {
-          // The catch keeps a later rejection from ending the process.
-          Promise.resolve(result).catch(() => undefined)
+          silence(result)
           throw new TypeError('The handler gives a promise.')
         }
         if (!isRecord(result)) {
