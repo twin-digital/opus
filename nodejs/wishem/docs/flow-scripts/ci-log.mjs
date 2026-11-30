@@ -6,7 +6,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { failureLines } from './failure-lines.mjs'
+import { failureLines, isFailedJob } from './failure-lines.mjs'
 
 const REPO = 'twin-digital/opus'
 const env = { ...process.env, GH_ORG: 'twin-digital' }
@@ -62,7 +62,7 @@ try {
   const failed = []
   for (const job of info.jobs) {
     console.log(`${job.name} ${job.conclusion || job.status}`)
-    if (job.conclusion === 'failure') failed.push(job)
+    if (isFailedJob(job)) failed.push(job)
   }
   for (const job of failed) {
     mkdirSync(out, { recursive: true })
@@ -75,7 +75,9 @@ try {
     const file = join(out, `${run}-${job.name.replaceAll(/[^\w.-]+/g, '_')}.log`)
     writeFileSync(file, log)
     console.log(`--- ${job.name} (${file})`)
-    for (const line of failureLines(log, max)) console.log(line)
+    const lines = failureLines(log, max)
+    if (lines.length === 0) console.log('no failure lines')
+    for (const line of lines) console.log(line)
   }
   process.exit(info.status === 'completed' && info.conclusion === 'success' ? 0 : 1)
 } catch (error) {

@@ -1,4 +1,5 @@
-// Usage: node ship.mjs "<message>" [--all | <path>...] [--no-push]
+// Usage: node ship.mjs "<message>" [--all | <path>...] [--no-push] [-- <path>...]
+// Paths after `--` can start with `--`.
 // Run from the root of a worktree. Stages, commits (--no-verify), runs finish-check.mjs, and pushes.
 // Exit code: 0 shipped, 1 refused or finish-check failed (the commit stays), 2 token found in the git config.
 import { spawnSync } from 'node:child_process'
@@ -8,9 +9,14 @@ import { fileURLToPath } from 'node:url'
 const argv = process.argv.slice(2)
 const message = argv[0]?.startsWith('--') ? undefined : argv[0]
 const rest = argv.slice(1)
-const all = rest.includes('--all')
-const noPush = rest.includes('--no-push')
-const paths = rest.filter((arg) => !arg.startsWith('--'))
+const separator = rest.indexOf('--')
+const options = separator === -1 ? rest : rest.slice(0, separator)
+const all = options.includes('--all')
+const noPush = options.includes('--no-push')
+const paths = [
+  ...options.filter((arg) => !arg.startsWith('--')),
+  ...(separator === -1 ? [] : rest.slice(separator + 1)),
+]
 if (message === undefined || message.trim() === '') {
   console.error('usage: node ship.mjs "<message>" [--all | <path>...] [--no-push]')
   process.exit(1)
@@ -33,8 +39,10 @@ else if (paths.length > 0) {
 }
 const staged = git('diff', '--cached', '--quiet').status !== 0
 const upstream = git('rev-list', '--count', '@{upstream}..HEAD')
-const ahead = upstream.status === 0 ? Number.parseInt(upstream.stdout, 10) > 0 : false
-if (!staged && !ahead) refuse('nothing is staged and nothing is ahead of the upstream')
+const counted = upstream.status === 0 ? upstream : git('rev-list', '--count', 'origin/main..HEAD')
+const ahead = counted.status === 0 ? Number.parseInt(counted.stdout, 10) : 0
+if (!staged && ahead === 0) refuse('nothing is staged and nothing is ahead of the upstream or of origin/main')
+if (!staged) console.log(`nothing to commit, pushing ${ahead} commits`)
 
 if (staged) {
   const commit = git('commit', '--no-verify', '-m', message)
@@ -49,7 +57,8 @@ const check = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.met
 const fails = `${check.stdout}${check.stderr}`.split('\n').filter((line) => line.startsWith('FAIL'))
 if (check.status !== 0 || fails.length > 0) {
   for (const line of fails) console.log(line)
-  if (fails.length === 0) console.log(`FAIL finish-check: exit ${check.status}`)
+  if (fails.length === 0)
+    console.log(`FAIL finish-check: exit ${check.status} ${check.stderr.trim().split('\n').at(-1)}`.trim())
   process.exit(1)
 }
 

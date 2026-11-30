@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { failureLines, stripAnsi } from './failure-lines.mjs'
+import { failureLines, summaryLines } from './failure-lines.mjs'
 
 const command = process.argv.slice(2)
 if (command.length === 0) {
@@ -26,11 +26,7 @@ mkdirSync('.superpowers/quiet', { recursive: true })
 const log = `.superpowers/quiet/${new Date().toISOString().replaceAll(':', '-')}.log`
 writeFileSync(log, output)
 
-const SUMMARY = /^(Tasks:|Tests\b|Test Files\b|# pass\b|# fail\b)/
-const summary = stripAnsi(output)
-  .split('\n')
-  .map((line) => line.trim())
-  .filter((line) => SUMMARY.test(line))
+const summary = summaryLines(output)
 
 console.log(`exit ${exit}`)
 console.log(`duration ${seconds}s`)

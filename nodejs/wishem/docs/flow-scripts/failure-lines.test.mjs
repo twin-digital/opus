@@ -1,7 +1,38 @@
 // Usage: node --test failure-lines.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { failureLines } from './failure-lines.mjs'
+import { failureLines, isFailedJob, summaryLines } from './failure-lines.mjs'
+
+test('summaryLines keeps plain vitest lines', () => {
+  assert.deepEqual(summaryLines('      Test Files  5 passed (5)\n      Tests  68 passed (68)\nnoise'), [
+    'Test Files  5 passed (5)',
+    'Tests  68 passed (68)',
+  ])
+})
+test('summaryLines strips the turbo prefix', () => {
+  const text =
+    '@thrashplay/wishem-clock:test:  Tests  68 passed (68)\nclock:test: Test Files 5\n Tasks:    3 successful'
+  assert.deepEqual(summaryLines(text), ['Tests  68 passed (68)', 'Test Files 5', 'Tasks:    3 successful'])
+})
+test('summaryLines strips ANSI codes', () => {
+  assert.deepEqual(summaryLines('x:test: \u001B[2m     Tests \u001B[22m \u001B[32m3 passed\u001B[39m'), [
+    'Tests  3 passed',
+  ])
+})
+test('summaryLines keeps node:test lines', () => {
+  assert.deepEqual(summaryLines('# pass 3\n# fail 0\nℹ pass 4\nℹ fail 1\n# passing'), [
+    '# pass 3',
+    '# fail 0',
+    'ℹ pass 4',
+    'ℹ fail 1',
+  ])
+})
+test('isFailedJob', () => {
+  const job = (status, conclusion) => ({ status, conclusion })
+  for (const bad of ['failure', 'timed_out', 'cancelled']) assert.equal(isFailedJob(job('completed', bad)), true)
+  for (const ok of ['success', 'skipped', 'neutral']) assert.equal(isFailedJob(job('completed', ok)), false)
+  assert.equal(isFailedJob(job('in_progress', '')), false)
+})
 
 const one = (line) => failureLines(line).length
 

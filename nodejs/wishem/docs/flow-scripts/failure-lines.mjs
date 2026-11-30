@@ -22,3 +22,17 @@ export const failureLines = (text, max = 30) => {
   }
   return result
 }
+
+const SUMMARY = /^(Tasks:|Tests\b|Test Files\b|# pass\b|# fail\b|ℹ pass\b|ℹ fail\b)/
+const TURBO_PREFIX = /^[^\s:]+:[\w:-]+: /
+
+// Returns the summary lines (turbo, vitest, node:test) without ANSI codes and without the turbo prefix.
+export const summaryLines = (text) =>
+  stripAnsi(text)
+    .split('\n')
+    .map((line) => line.trim().replace(TURBO_PREFIX, '').trim())
+    .filter((line) => SUMMARY.test(line))
+
+// True for a CI job that ended and did not pass, skip, or stay neutral.
+export const isFailedJob = (job) =>
+  job.status === 'completed' && !['success', 'skipped', 'neutral'].includes(job.conclusion)

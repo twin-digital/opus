@@ -22,9 +22,10 @@ if (!['row', 'add', 'drop'].includes(command) || !first || (command === 'row' &&
 }
 
 const lines = readFileSync(file, 'utf8').split('\n')
+const isHeader = (index) => isSeparator(lines[index + 1] ?? '')
 const findOne = () => {
   const hits = lines.flatMap((line, index) =>
-    isRow(line) && !isSeparator(line) && line.includes(first) ? [index] : [],
+    isRow(line) && !isSeparator(line) && !isHeader(index) && line.includes(first) ? [index] : [],
   )
   if (hits.length !== 1) fail(`${hits.length} rows contain "${first}"; need exactly 1`)
   return hits[0]
