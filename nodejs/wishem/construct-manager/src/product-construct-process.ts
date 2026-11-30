@@ -138,7 +138,7 @@ const onServe = async (): Promise<void> => {
         {}
       : {
           handleRequest: withBytes([
-            { entries: () => liveHub.read().bytes as ByteIndexPart | undefined, read: requests.read },
+            { entries: () => liveHub.read().bytes as ByteIndexPart | undefined, read: (hash) => requests.read(hash) },
           ]),
         }),
     })

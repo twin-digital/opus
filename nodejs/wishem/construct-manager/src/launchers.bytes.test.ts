@@ -242,7 +242,7 @@ export default {
     const without = await run({})
     const withReader = await run({ readBytes: hold.readBytes })
     const [a, b] = [without, withReader].map((construct) => construct.pid)
-    expect(await cmdlineOf(b as number)).toEqual(await cmdlineOf(a as number))
+    expect(await cmdlineOf(b)).toEqual(await cmdlineOf(a))
   })
 
   it('ends the process and the request on a stop during a read', { timeout: TEST_MS }, async () => {
