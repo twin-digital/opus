@@ -40,7 +40,7 @@ The construct process SHALL serve the bytes of a hash that `bytes.json` has an e
 #### Scenario: A build with no bytes
 
 - **WHEN** a product build with no `bytes.json` runs
-- **THEN** a request for `/bytes/<H1>` gets status 404, and the page and the link work
+- **THEN** a request for `/bytes/<H1>` gets status 404 with `Cache-Control: no-store`, and the page and the link work
 
 #### Scenario: A hash of an entity
 

@@ -4,7 +4,7 @@
 
 ### Requirement: The page reaches the bytes through the workbench process
 
-The workbench process SHALL serve at the address of the page the bytes of the workbench at `/bytes/<hash>`, and the bytes of a running product construct `<id>` at `/constructs/<id>/bytes/<hash>`, with the status, the headers, and the body of the bytes handler. A construct that does not run SHALL get status 404 with `Cache-Control: no-store`. The workbench process SHALL answer for the product constructs from the bytes of the store `product`, with no request to the product construct.
+The workbench process SHALL serve at the address of the page the bytes of the workbench at `/bytes/<hash>`, and the bytes of a running product construct `<id>` at `/constructs/<id>/bytes/<hash>`, with the status, the headers, and the body of the bytes handler. A construct that does not run SHALL get status 404 with `Cache-Control: no-store`.
 
 #### Scenario: The bytes of the stage
 
@@ -35,3 +35,22 @@ The workbench process SHALL serve at the address of the page the bytes of the wo
 
 - **WHEN** the page asks for a file of its code
 - **THEN** the development server gives the file as before
+
+### Requirement: The workbench process answers for the product constructs
+
+The workbench process SHALL answer for the product constructs from the bytes of the store `product`, with no request to the product construct. It SHALL use the byte index of the product in the workbench first, and then the byte index of the product construct. A wrong byte index of a product construct, or an error in the answer, SHALL NOT stop the workbench process.
+
+#### Scenario: The media type of both indexes
+
+- **WHEN** the part `product-bytes` has `H1` with `image/png`, and the part `bytes` of `play` has `H1` with `text/html`
+- **THEN** `/constructs/play/bytes/<H1>` gets `Content-Type: image/png`
+
+#### Scenario: A wrong index of a product construct
+
+- **WHEN** the part `bytes` of `play`, as the workbench process reads it, holds a value that is not an entry for a hash that the part `product-bytes` does not have
+- **THEN** a request for that hash at `/constructs/play/bytes/` gets status 404, and the workbench process continues
+
+#### Scenario: A rewind of the workbench
+
+- **WHEN** `play` runs and holds `H2`, and a client rewinds the workbench hub to before the entry of `H2`
+- **THEN** `/bytes/<H2>` gets status 404, and `/constructs/play/bytes/<H2>` gets status 200 and the bytes of `H2`

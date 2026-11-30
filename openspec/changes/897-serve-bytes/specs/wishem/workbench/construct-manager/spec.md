@@ -20,7 +20,7 @@ The function that starts a product construct SHALL take an optional request hand
 
 ### Requirement: A product construct serves the bytes of the product
 
-A launcher SHALL take an optional function that reads the bytes of a hash. With it, each product construct that the launcher starts SHALL answer `/bytes/<hash>` on the port of its link, for each hash that its part `bytes` has. With no function, or with no part `bytes`, the path SHALL get status 404. `wishem start` and the workbench process SHALL give the function that reads the bytes of the store `product`.
+A launcher SHALL take an optional function that reads the bytes of a hash. With it, each product construct that the launcher starts SHALL answer `/bytes/<hash>` on the port of its link, for each hash that its part `bytes` has. With no function, or with no part `bytes`, the path SHALL get status 404. With a function, that answer SHALL be the answer of the bytes handler. `wishem start` and the workbench process SHALL give the function that reads the bytes of the store `product`.
 
 #### Scenario: The bytes of play
 
@@ -59,9 +59,18 @@ The product construct process SHALL ask its parent for the bytes of a hash throu
 #### Scenario: A read that does not end
 
 - **WHEN** the function that reads bytes never settles
-- **THEN** the response has status 503 after the answer limit, and `play` is still `running`
+- **THEN** the response has status 503 after the answer limit, the read uses no place of the 4 active requests after that limit, and `play` is still `running`
 
 #### Scenario: A stop during a read
 
 - **WHEN** the construct manager stops `play` while a read of bytes is not complete
 - **THEN** the process of `play` ends, the request of the client ends, and the later end of the read causes no error in the parent
+
+### Requirement: The parent limits the requests for bytes
+
+For each product construct, the parent SHALL have at most 4 requests active and at most 256 requests in a queue, and SHALL give an error for each request above.
+
+#### Scenario: Many requests at the same time
+
+- **WHEN** a product construct sends 261 requests and no read ends
+- **THEN** the function that reads bytes gets 4 calls, request 261 gets an error at once, and the end of one read gives the fifth call

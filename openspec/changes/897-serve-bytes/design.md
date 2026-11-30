@@ -5,10 +5,10 @@
 This plan is for `main` at cdbdc124, with #895 and #896 merged. Paths are relative to `nodejs/wishem/`. The names that the plan uses:
 
 - `host-nodejs`: `serveHub(hub, { port, handleRequest? })` (`src/serve-hub.ts`; a throw or a rejection of the handler gives status 500), `isAllowedOrigin` and `respondNotFound` (`src/link-server.ts`), `startConstruct` (`src/start-construct.ts`; the two calls `serveHub(hub, { port })`, and `Construct.bytes`), `StoredBytes` and `createByteStore` (`src/byte-store.ts`), `contentHash` (`src/describe-bytes.ts`, a module that imports `image-size`), `readModelBytes` (`src/model-bytes.ts`), `assetValues` and `parseAssetFileMap` (`src/asset-files.ts`). `package.json` exports each `./*`.
-- `core`: `ByteIndexPart`, `ByteEntry`, `isBytesHash`.
+- `core`: `ByteIndexPart`, `ByteEntry`, `isBytesHash`, `normalizeMediaType` (needs a text), `validateModel`.
 - `hub`: `openLink`, `RemoteLink`, `OpenLinkOptions` (`src/link/open-link.ts`), `connectLink`, `ConnectLinkOptions` (`src/link/connect-link.ts`), `LINK.md`.
 - `construct-manager`: `startProductConstruct` (`src/product-construct.ts`), `product-construct-process.ts`, `childProcessLauncher`, `inProcessLauncher`, `LaunchedConstruct.reader` (`src/launchers.ts`), `ConstructManager.running`.
-- `product-build`: `startProductProcess` (`src/run/product-process.ts`), `writeBuild` (`src/build/build-product.ts`). The module check permits only `product-construct`, `ids`, and `reaper` of `construct-manager` in a bundle.
+- `product-build`: `startProductProcess` (`src/run/product-process.ts`; its local function `readBytes` reads `bytes.json`), `checkBytes` and `writeBuild` (`src/build/build-product.ts`). The module check permits only `product-construct`, `ids`, and `reaper` of `construct-manager` in a bundle.
 
 Settled in #894 (**Agreed**): `port.bytesUrl(hash)` gives a URL that works for that reader; the byte index holds no address; no URL scheme for bytes; a response is cached with no limit; the remote ports of TypeScript and GDScript each give it.
 
@@ -34,27 +34,27 @@ Settled in #894 (**Agreed**): `port.bytesUrl(hash)` gives a URL that works for t
 
 `host-nodejs/src/bytes-handler.ts` gives `createBytesHandler`. It imports no `image-size`, so `contentHash` moves from `describe-bytes.ts` to `content-hash.ts`; `describe-bytes.ts` exports it no more, and each import changes.
 
-Order of the checks: not `/bytes/` → `false` (the caller goes on). Method → 405. `Origin` → 403. Hash → 404. Then each source in order: `entries()[hash]` by own key; with an entry, `read(hash)`. The first bytes win, with the media type of the entry of that source. A source whose `entries()` throws, or whose `read` rejects, is skipped and remembered; at the end, 503 when a source failed, else 404. `Content-Length` is the length of the bytes. The handler writes no header before the read ends. When the client closed the connection during the read, it writes nothing.
+Order of the checks: not `/bytes/` → `false` (the caller goes on). Method → 405. `Origin` → 403. Hash → 404. Then each source in order: the entry of the hash, and with an entry, `read(hash)`. A source has an entry when `entries()` is an object, its own key `hash` has an object, and `typeof mediaType === 'string' && normalizeMediaType(mediaType) === mediaType`; a different value is no entry. A source can be untrusted (D10), and a media type with a line break makes `writeHead` throw. The first bytes win, with the media type of the entry of that source. A source whose `entries()` throws, or whose `read` rejects, is skipped and remembered; at the end, 503 when a source failed, else 404. `Content-Length` is the length of the bytes. The handler writes no header before the read ends. Each response has `Vary: Origin`. When the client closed the connection during the read, it writes nothing.
 
-| Status | Body                                       | Headers (more than `Content-Type: application/json`) |
-| ------ | ------------------------------------------ | ---------------------------------------------------- |
-| 200    | the bytes                                  | the list of D3                                       |
-| 403    | `{"error":"This origin is not allowed"}`   | `Cache-Control: no-store`                            |
-| 404    | `{"error":"No bytes for this hash"}`       | `Cache-Control: no-store`                            |
-| 405    | `{"error":"Use GET or HEAD"}`              | `Cache-Control: no-store`, `Allow: GET, HEAD`        |
-| 503    | `{"error":"The bytes cannot be read now"}` | `Cache-Control: no-store`                            |
+| Status | Body                                       | Headers (more than `Content-Type: application/json` and `Vary: Origin`) |
+| ------ | ------------------------------------------ | ----------------------------------------------------------------------- |
+| 200    | the bytes                                  | the list of D3                                                          |
+| 403    | `{"error":"This origin is not allowed"}`   | `Cache-Control: no-store`                                               |
+| 404    | `{"error":"No bytes for this hash"}`       | `Cache-Control: no-store`                                               |
+| 405    | `{"error":"Use GET or HEAD"}`              | `Cache-Control: no-store`, `Allow: GET, HEAD`                           |
+| 503    | `{"error":"The bytes cannot be read now"}` | `Cache-Control: no-store`                                               |
 
 A `HEAD` request gets no body for each status.
 
 ### D3 The headers of a response with bytes
 
-`Content-Type` of the entry, `Content-Length`, `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox`, and `Access-Control-Allow-Origin: *`.
+`Content-Type` of the entry, `Content-Length`, `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox`, `Access-Control-Allow-Origin: *`, and `Vary: Origin`.
 
-Reasons, each probed in Chromium (Playwright image v1.65.1): the policy stops a script of an SVG that a person opens (without it the script runs), and an SVG in `<img>` keeps its `<style>`. With `*`, a WebGL texture of a page at a different local port works (`fetch` and `createImageBitmap`, and `<img crossOrigin>`), also after a first load with no CORS from the cache. A second page load has `transferSize` 0 and sends no request. There is no `ETag`: the response never becomes stale. There is no `Cross-Origin-Resource-Policy`: a page at a different local port must load it.
+Reasons, each probed in Chromium (Playwright image v1.65.1): the policy stops a script of an SVG that a person opens (without it the script runs), and an SVG in `<img>` keeps its `<style>`. With `*`, a WebGL texture of a page at a different local port works (`fetch` and `createImageBitmap`, and `<img crossOrigin>`). A second page load has `transferSize` 0 and sends no request. There is no `ETag`: the response never becomes stale. There is no `Cross-Origin-Resource-Policy`: a page at a different local port must load it.
 
 ### D4 The `Origin`
 
-The handler uses `isAllowedOrigin`, the rule of the link. The cache key of a browser holds the URL only, so `Access-Control-Allow-Origin` does not depend on the `Origin` and no `Vary` is necessary.
+The handler uses `isAllowedOrigin`, the rule of the link. The status depends on the `Origin`, so each response has `Vary: Origin`: without it, a page of a different site could load the URL with an `<img>` (which sends no `Origin`) and then read the cached 200 with `fetch`. A load with an `Origin` after a load with none sends one more request. The Vite server adds `Vary: Origin` too; the headers of the handler replace it, so a response has one value.
 
 ### D5 `bytesUrl`
 
@@ -79,23 +79,37 @@ Both calls of `serveHub` get `handleRequest`: the bytes handler, then `respondNo
 
 ### D8 A product construct
 
-`ProductConstructOptions.readBytes?` and, in `product-construct-process.ts`, a request over IPC. With `bytes` and `readBytes`, `handleRequest` of the server is the bytes handler with the one source (`hub.read().bytes`, `readBytes`), then the `handleRequest` of the options, then 404. The composition is one exported function of `host-nodejs` (`withBytes`), so `product-construct.ts` imports no new module of `construct-manager` (module check).
+`ProductConstructOptions.readBytes?` and, in `product-construct-process.ts`, a request over IPC. With `readBytes`, `handleRequest` of the server is the bytes handler with the one source (`hub.read().bytes`, `readBytes`), then the `handleRequest` of the options, then 404. A construct with no part `bytes` has a source with no entry, so each hash gets the 404 of D2. The composition is one exported function of `host-nodejs` (`withBytes`), so `product-construct.ts` imports no new module of `construct-manager` (module check).
 
 ### D9 Bytes over IPC
 
 The child sends `{ t: 'bytes', request, hash }`; the parent answers `{ t: 'bytes-answer', request, base64 }`, with no `base64` for "no bytes", or `error: true`. `request` is a number that the child increases. The child keeps one entry for each open request, and removes it at the answer or after `answerMs` (the start message gets `answerMs` and `readsBytes`); then the read rejects and the response is 503. A late answer and an answer with no open request do nothing.
 
-The parent listens from the fork to the `close` of the child. It checks that `request` is a number and `isBytesHash(hash)`; else it ignores the message. It answers with a send whose error it ignores: `sendToChild` kills the child after a failed send, and a closed channel during a stop is usual. The listener stays during `close()`. A `readBytes` that throws or rejects gives `error: true`. No answer of bytes touches the ping or the submit limits.
+The parent listens from the fork to the `close` of the child. It checks that `request` is a number and `isBytesHash(hash)`; else it ignores the message. It answers with a send whose error it ignores: `sendToChild` kills the child after a failed send, and a closed channel during a stop is usual. The listener stays during `close()`. A `readBytes` that throws or rejects gives `error: true`.
+
+Limits of the parent, for each child:
+
+- At most 4 requests are active. A request is active from the call of `readBytes` to the callback of the send of its answer.
+- At most 256 requests wait in a queue, first in, first out. The parent answers the next request (the 261st) with `error: true` at once.
+- A read that does not end in `answerMs` gets the answer `error: true`, and its slot is free after the callback of that send. The later end of the read does nothing.
+- The `close` of the child drops the queue.
+
+The parent holds at most 4 answers and 260 hashes for one child. A child that does not read its channel answers no ping, so the ping limit stops it.
 
 A script of the product can send `bytes` on the channel too. The bytes of the product are not secret to its scripts, and the parent reads only by hash from the store `product`.
 
-Probed (JSON, base64): 1 MiB 29 ms, 8 MiB 68 ms, 32 MiB 257 ms, 128 MiB 963 ms with the longest block of the parent 473 ms. Each is less than the 5000 ms of the limit.
+Probed (JSON, base64): 1 MiB 29 ms, 8 MiB 68 ms, 32 MiB 257 ms, 128 MiB 963 ms with the longest block of the parent 473 ms. Each is less than the 5000 ms of the limit; 4 answers of 128 MiB (3852 ms) also are.
 
 `wishem start` and the workbench `start` script give `readBytes: construct.bytes.product.read` to the launcher, when a product is mounted.
 
 ### D10 The workbench process
 
-`/bytes/<hash>` goes through the Vite proxy to the workbench construct: the proxy key becomes `'^/(?:link$|bytes/)'`. `/constructs/<id>/bytes/<hash>` gets a middleware of a Vite plugin `productBytesPlugin(() => manager)` (`configureServer`, with no path argument, so `request.url` is full). It matches `^/constructs/([^/]+)/bytes/`, decodes the ID with the function of `passProductLinks` (moved out so that both use it), and: no running construct, or an ID that does not decode → the 404 of D2; else the bytes handler with the request path `/bytes/<rest>`, and the sources (the part `bytes` of `construct.reader.read()`), then (the part `product-bytes` of the workbench hub), each with the read of the store `product`. The second source is necessary: the page can get the event of a new hash before the reader of the parent. The first one is necessary: after a `hub/rewind` of the workbench, `play` can hold a hash that `product-bytes` does not.
+`/bytes/<hash>` goes through the Vite proxy to the workbench construct: the proxy key becomes `'^/(?:link$|bytes/)'`. `/constructs/<id>/bytes/<hash>` gets a middleware of a Vite plugin `productBytesPlugin(() => manager)` (`configureServer`, with no path argument, so `request.url` is full). It matches `^/constructs/([^/]+)/bytes/`, decodes the ID with the function of `passProductLinks` (moved out so that both use it). No running construct, or an ID that does not decode → the 404 of D2. Else the bytes handler runs with the request path `/bytes/<rest>` and two sources, each with the read of the store `product`:
+
+1. The part `product-bytes` of the workbench hub. It is the trusted source, so its media type wins. It also has a new hash before the reader of `play` has it.
+2. The part `bytes` of `construct.reader.read()`. It is necessary: after a `hub/rewind` of the workbench, `play` can hold a hash that `product-bytes` does not. It is untrusted: a script of the product can send link texts on the IPC channel, so a part and an entry can have any shape (D2 checks them).
+
+Vite does not catch a rejection of an async middleware, and an unhandled rejection ends the process. The middleware catches each error: it answers the 503 of D2, or destroys the response when its headers are sent.
 
 Probed: the Vite proxy passes status, headers, and body of `GET` and `HEAD`, and adds `vary: Origin`; a middleware of `configureServer` gets the path before Vite.
 
@@ -105,17 +119,17 @@ Probed: the Vite proxy passes status, headers, and body of `GET` and `HEAD`, and
 
 ### D12 The sample construct
 
-`startSampleConstruct` gets `modelFolder?` (only the tests set it), reads `readModelBytes(folder, model)`, and gives `bytes: read.entries` and `readBytes` from a source of D13's function `createModelBytesReader`, which needs no hidden store for an asset with a file, and from `createByteStore` for the other hashes. A problem of `readModelBytes` rejects the start with its message, as a model problem.
+`startSampleConstruct` gets `modelFolder?` (only the tests set it), checks the model with `validateModel`, reads `readModelBytes(folder, model)`, and gives `bytes: read.entries` and `readBytes` from a source of D13's function `createModelBytesReader`, which needs no hidden store for an asset with a file, and from `createByteStore` for the other hashes. A problem of `validateModel`, or a problem, an edit, or a restore of `readModelBytes`, rejects the start with a message, as `checkBytes` of the product build does: the sample construct writes no file. The part `bytes` always exists.
 
 ### D13 The bytes of a folder
 
-`host-nodejs/src/model-files.ts` (no `image-size`): `assetFilesByHash(folder, model)` reads `asset-files.json` and gives `Map<hash, path[]>` of the entries whose value has that hash; `readVerified(file, hash)` gives the bytes only when `contentHash` agrees, and `undefined` when the file does not exist or differs; `createModelBytesReader({ folder, model, bytesFolder? })` gives `(hash) => Promise<Uint8Array | undefined>`: each asset file of the hash, then `<bytesFolder>/<hash>`. A read error other than `ENOENT` and `ENOTDIR` rejects. It follows no symbolic link out of the folder in a build: the permission model of the process refuses it.
+`host-nodejs/src/model-files.ts` (no `image-size`): `assetFilesByHash(folder, model)` reads `asset-files.json` and gives `Map<hash, path[]>` of the entries whose value has that hash; `readVerified(file, hash)` gives the bytes only when `contentHash` agrees, and `undefined` when the file does not exist or differs; `createModelBytesReader({ folder, model, bytesFolder? })` gives `(hash) => Promise<Uint8Array | undefined>`: each asset file of the hash, then `<bytesFolder>/<hash>`. A read error other than `ENOENT` and `ENOTDIR` rejects.
 
 ### D14 The product build
 
-After the copy of the model, `writeBuild` uses `createModelBytesReader` of the **copied** folder. For each hash of `bytes` that it does not give, it writes `bytes/<hash>`: from the file of `read.files` with that hash, or else from `createByteStore(product).read`. With no bytes, the build stops with the `BuildError` of the reason `model` and the line `wishem: the bytes of <hash> cannot be read`. `bytes/` is made only for the first such file. `checkBytes` gives `{ entries, files }`.
+After the copy of the model, `writeBuild` uses `createModelBytesReader` of the **copied** folder. For each hash of `bytes` that it does not give, it writes `bytes/<hash>`: from `readVerified` of the copy of the file of `read.files` with that hash, or else from `createByteStore(product).read`. Each written file thus holds the bytes of its hash. With no bytes, the build stops with the `BuildError` of the reason `model` and the line `wishem: the bytes of <hash> cannot be read`. `bytes/` is made only for the first such file. `checkBytes` gives `{ entries, files }`.
 
-`startProductProcess` gives `readBytes: createModelBytesReader({ folder: join(root, 'model'), model, bytesFolder: join(root, 'bytes') })`, and keeps `pageHandler` as `handleRequest`. The map is read one time at the start; each file is read and checked at each request, so a changed file gives 404 and never wrong bytes under an old hash.
+`startProductProcess` gives `readBytes: createModelBytesReader({ folder: join(root, 'model'), model, bytesFolder: join(root, 'bytes') })`, also with no `bytes.json`, and keeps `pageHandler` as `handleRequest`. Its local function that reads `bytes.json` gets the name `readByteEntries`. The map is read one time at the start; each file is read and checked at each request, so a changed file gives 404 and never wrong bytes under an old hash.
 
 ### D15 No cache in the servers
 
@@ -193,7 +207,7 @@ sequenceDiagram
   participant W as Workbench process
   participant P as Product construct process
   R->>W: GET /constructs/play/bytes/<H1>
-  W->>W: part bytes of play, then product-bytes; read of the store product
+  W->>W: product-bytes, then the part bytes of play, with the read of the store product
   W-->>R: 200, bytes, immutable
   Note over R: a client at the port of play
   R->>P: GET /bytes/<H1>
@@ -214,25 +228,25 @@ flowchart LR
     page -->|"Connects to the hub and to each product construct [WebSocket]"| wp
     wp -->|"Starts, stops, reaches the hub, and gives bytes [child process, link and bytes over IPC]"| pcp[Product construct process]
     wp -->|"Passes the product links [WebSocket]"| pcp
-    cmd[Wishem command process] -->|"Starts, reaches the hub, and gives bytes [IPC]"| pcp
-    wp -->|"Reads and writes [file system]"| pm[(Product model folder)]
+    cmd[Wishem command process] -->|"Starts, stops, reaches the hub, and gives bytes [child process, link and bytes over IPC]"| pcp
+    wp -->|"Reads, watches, and writes [file system]"| pm[(Product model folder)]
   end
   subgraph pages[Other renderers]
     rp[React page] -->|"Gets page code and bytes [HTTP]"| rs[React page server]
     xp[PixiJS page] -->|"Gets page code and bytes [HTTP]"| xs[PixiJS process]
     rs -->|"Passes the link and bytes [WebSocket, HTTP]"| sc[Sample construct process]
     xs -->|"Passes the link and bytes [WebSocket, HTTP]"| sc
-    sc -->|"Reads the model and the bytes [file system]"| spm[(Sample product model folder)]
+    sc -->|"Reads [file system]"| spm[(Sample product model folder)]
   end
   subgraph build[Product build]
     pp[Product page] -->|"Gets page code and bytes [HTTP]"| cp[Construct process]
     pp -->|"Connects to the hub [WebSocket link]"| cp
     prp[Product process] -->|"Starts [child process]"| cp
-    cp -->|"Reads the model and the bytes [file system]"| bf[(Build folder)]
+    cp -->|"Reads [file system]"| bf[(Build folder)]
   end
 ```
 
-New directions in the relations: the product construct process asks its parent for bytes (one relation, both directions, IPC). The first page calls come with #898; the diagrams show what each server serves. Where `render.mjs` has no arrow from a process to a folder, the responsibility row of the process names the bytes and no arrow is added. Task 4 changes the IPC labels, Task 5 the labels and the components of the workbench process, Task 6 the labels of the page servers, Task 7 the label of the product build. Packages: no dependency between Wishem packages is added (`host-nodejs` is a dependency of `construct-manager`, `workbench-app`, `product-build`, and `three-renderers` on `main`); each such task runs `render.mjs --check`.
+New directions in the relations: the product construct process asks its parent for bytes (one relation, both directions, IPC). The first page calls come with #898; the diagrams show what each server serves. Where `render.mjs` has no arrow from a process to a folder, the responsibility row of the process names the bytes and no arrow is added. In the component diagram of the workbench process, the page to the Vite development server gets "Gets page code and bytes [HTTP]", the Vite development server to the workbench construct gets "Passes the link and bytes [WebSocket, HTTP]", and the launcher to the product construct process gets the IPC label. Task 4 changes the IPC labels (the component diagram too), Task 5 the other labels and the components of the workbench process, Task 6 the labels of the page servers, Task 7 the label of the product build. Packages: no dependency between Wishem packages is added (`host-nodejs` is a dependency of `construct-manager`, `workbench-app`, `product-build`, and `three-renderers` on `main`); each such task runs `render.mjs --check`.
 
 ## Examples
 
@@ -256,6 +270,7 @@ Cache-Control: public, max-age=31536000, immutable
 X-Content-Type-Options: nosniff
 Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox
 Access-Control-Allow-Origin: *
+Vary: Origin
 ```
 
 ```
@@ -264,6 +279,7 @@ GET /bytes/sha256-0000…0000 HTTP/1.1
 HTTP/1.1 404 Not Found
 Content-Type: application/json
 Cache-Control: no-store
+Vary: Origin
 
 {"error":"No bytes for this hash"}
 ```
@@ -278,19 +294,23 @@ None. No page shows something new, and no style guide change is necessary.
 
 Each request is a read and idempotent: a reader can send it again.
 
-| Failure                                             | Result                                                                        |
-| --------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Unknown hash, text that is not a hash               | 404, `no-store`; a later request after the entry exists gets 200              |
-| Entry with no correct file (edited or removed blob) | 404; the hidden store gives its warning line, as on `main`                    |
-| A disk error in a read                              | 503, `no-store`; the process continues                                        |
-| The parent does not answer over IPC in `answerMs`   | 503; `play` continues                                                         |
-| `play` stops or crashes during a request            | the connection closes; the workbench route gives 404 after the stop           |
-| A send of an answer to a child that ended           | ignored                                                                       |
-| The event loop of `play` blocked                    | the workbench route still gives bytes; `/bytes/` at the port of `play` waits  |
-| No construct behind a page server                   | 502 and at most one line                                                      |
-| The client leaves during a read                     | nothing is written; no error                                                  |
-| A hub that stops                                    | the server closes its connections, as on `main`                               |
-| A map of a build that is not correct                | the reader uses only `bytes/`; the builder made its copies with the same rule |
+| Failure                                             | Result                                                                               |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Unknown hash, text that is not a hash               | 404, `no-store`; a later request after the entry exists gets 200                     |
+| Entry with no correct file (edited or removed blob) | 404; the hidden store gives its warning line, as on `main`                           |
+| A disk error in a read of `createModelBytesReader`  | 503, `no-store`; the process continues                                               |
+| A disk error in a read of a store                   | 404: `read` of a byte store gives no bytes for each error                            |
+| A wrong part or entry of `play`                     | no entry of that source: 404, or the bytes of `product-bytes`; the process continues |
+| An error in the middleware of the workbench         | 503, or the connection closes when headers are sent; the process continues           |
+| More than 260 requests of one child at a time       | 503 for each request above; the other requests get their bytes                       |
+| The parent does not answer over IPC in `answerMs`   | 503; `play` continues                                                                |
+| `play` stops or crashes during a request            | the connection closes; the workbench route gives 404 after the stop                  |
+| A send of an answer to a child that ended           | ignored                                                                              |
+| The event loop of `play` blocked                    | the workbench route still gives bytes; `/bytes/` at the port of `play` waits         |
+| No construct behind a page server                   | 502 and at most one line                                                             |
+| The client leaves during a read                     | nothing is written; no error                                                         |
+| A hub that stops                                    | the server closes its connections, as on `main`                                      |
+| A map of a build that is not correct                | the reader uses only `bytes/`; the builder made its copies with the same rule        |
 
 ## Package Impact
 
@@ -329,7 +349,7 @@ The results are the results after the change. On `main`, each `/bytes/` path giv
 Setup, from the root of the worktree after a build: `G=$(mktemp -d)`, `RAW=nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs`; make `$G/model` and `$G/product` with the asset product of `bytes-guide.ts` (`makeFolders`, `writeProduct(product, H1)`, `writeMap`, `save(assets/ring.png, RING)`). `H1` and `H2` as above, `B="curl -s -o $G/out -D $G/head -w '%{http_code}\n'"`.
 
 1. Start: `node nodejs/wishem/command/dist/cli.js start "$G/model" --product "$G/product" --port 4747`. The output has `wishem: link at ws://127.0.0.1:4747/link`.
-2. `$B http://127.0.0.1:4747/bytes/$H1` → `200`; `$G/head` has the seven lines of "Examples"; `sha256sum $G/out` is the hex of `H1`. With `$H2` → `404` and `{"error":"No bytes for this hash"}`.
+2. `$B http://127.0.0.1:4747/bytes/$H1` → `200`; `$G/head` has the status line and the seven headers of "Examples"; `sha256sum $G/out` is the hex of `H1`. With `$H2` → `404` and `{"error":"No bytes for this hash"}`.
 3. Hand edit: write `RING2` to `assets/ring.png` (temporary file, rename). After the part `product-bytes` has `H2`: `$H2` → `200`, and `$H1` → `200` still.
 4. `curl -H 'Origin: https://example.com'` for `$H2` → `403`; `-X POST` → `405`; `--path-as-is …/bytes/..%2f..%2fstate.json` → `404`; `/snapshot` → `404`.
 5. Start `play` (`node $RAW --once --send '{"type":"constructs/start","payload":{"construct":"play","running":false}}'`). At the port of its link line: `$H1` and `$H2` → `200` with the headers of step 2 (`play` gets each entry of `product-bytes` at its start); the hash of 64 zeros → `404`.
@@ -337,27 +357,37 @@ Setup, from the root of the worktree after a build: `G=$(mktemp -d)`, `RAW=nodej
 7. Stop `play`: the port refuses the connection. Start it again: both hashes → `200` at the new port.
 8. Stop the command with `Ctrl+C` (exit code 0, no process stays), and start it again: `$H1` → `200`; `$H2` → `404` (the byte index of a start holds only the hashes of the model), and the blob of `H2` is still in `.wishem/blobs/`.
 9. Workbench: `pnpm --filter @thrashplay/wishem-workbench-app start --model "$G/model" --product "$G/product"` (the options of its `README.md`). In the page console, with `play` running: `fetch('/bytes/'+H1)` and `fetch('/constructs/play/bytes/'+H1)` → 200; `/constructs/other/bytes/…` → 404. `new Image()` with each URL loads 2 by 2. A reload shows `(disk cache)` or `(memory cache)` for both.
+   - 9a. Keep the page open and `play` running. Run `node $RAW --once` and note `seq` of `welcome` as `SEQ`. Save `RING2` (temporary file, rename). After `product-bytes` has `H2` (a `node $RAW --once` shows it): `fetch` of both routes with `H2` → 200, `new Image()` with each URL loads 3 by 1, and both routes with `H1` → 200.
+   - 9b. `node $RAW --once --send '{"type":"hub/rewind","payload":{"seq":SEQ}}'` → `ok` (the workbench hub accepts a rewind from each source). With `cache: 'reload'`: `/bytes/<H2>` → 404, `/constructs/play/bytes/<H2>` → 200, `/bytes/<H1>` → 200. The file `assets/ring.png` holds `RING` again (the storage subsystem writes the bytes of the model after a rewind).
+   - 9c. Keep the page open. Save `RING2`, wait for `H2` in `product-bytes`, save `RING`, and wait for `H1` as the value of the asset. Stop the workbench with `Ctrl+C` and start it again with the same command: the page connects again. `fetch` with `cache: 'reload'`: `/bytes/<H1>` → 200, `/bytes/<H2>` → 404. Start `play` again.
 10. Stop `play` in the run controls, and read `/constructs/play/bytes/<H1>` with `fetch(…, {cache:'reload'})` → 404. Start it → 200.
 11. An asset with an SVG that holds a style and a script: `<img>` shows the colour; opened in a tab, the script does not run.
 12. Page servers: start the sample construct and the React page; `/bytes/<H2>` at the page → 404 with `no-store` (the sample product has no asset). Stop the sample construct → 502 and one line; start it → 404 again.
 13. Product build: `wishem build` of `$G/product` → no `bytes/` folder. Run it: `/bytes/<H1>` → 200. Write `RING2` in `model/assets/ring.png` of the build → 404 for `H1`. Restore it → 200. Remove `asset-files.json` from the product and build again → `bytes/<H1>` exists, and the run gives 200.
+    - 13a. Run the build at `--port <P>` with its page open. Stop `run.mjs` with `Ctrl+C` and start it again with the same port: the page connects again, and in its console `fetch('/bytes/'+H1, {cache:'reload'})` → 200 and `new Image()` with the URL loads 2 by 2.
 
 Automated (each step with a program has a test):
 
-| Steps | Test file                                                                                                                     |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 1–8   | `command/src/cli.serve-bytes.guide.test.ts` (1–4, 8), `cli.serve-bytes-play.guide.test.ts` (5–7)                              |
-| 9–11  | `workbench-app/src/start.bytes.guide.test.ts` (routes), `workbench-app/tests/bytes.guide.spec.ts` (browser: draw, cache, SVG) |
-| 12    | `browser-server/src/link-page.bytes.test.ts`, `three-renderers/src/sample-construct.bytes.test.ts`                            |
-| 13    | `product-build/src/build/build-product.bytes.test.ts`, `product-build/src/run/main.serve-bytes.test.ts`                       |
+| Steps   | Test file                                                                                                                                                                               |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1–8     | `command/src/cli.serve-bytes.guide.test.ts` (1–4, 8), `cli.serve-bytes-play.guide.test.ts` (5–7)                                                                                        |
+| 9–11    | `workbench-app/src/start.bytes.guide.test.ts` (routes, and 9a to 9c with a `connectLink` client as the page), `workbench-app/tests/bytes.guide.spec.ts` (browser: draw, 9a, cache, SVG) |
+| 12      | `browser-server/src/link-page.bytes.test.ts`, `three-renderers/src/sample-construct.bytes.test.ts`                                                                                      |
+| 13, 13a | `product-build/src/build/build-product.bytes.test.ts`, `product-build/src/run/main.serve-bytes.test.ts` (13a with a `connectLink` client as the page)                                   |
 
-Only a person checks the text of the developer tools in step 9; the browser test reads `transferSize` and the requests that the server gets.
+Only a person checks the text of the developer tools in step 9; the browser test reads `transferSize` and the requests that the server gets. The result of step 9b for the file is the behavior that `model-folder-storage.assets.test.ts` tests on `main`; Task 8 runs the step.
+
+## Limits of the result
+
+- After a restart of a construct, an old hash gets 404. The byte index of a start has only the hashes of the model. The blob stays in the hidden store, and a browser can still have the bytes in its cache. Steps 8 and 9c show it.
+- A `hub/rewind` of the workbench can remove an entry from `product-bytes` that `play` holds. `/bytes/<hash>` of the workbench then gets 404, and the route and the port of `play` still give the bytes. Step 9b shows it.
 
 ## Risks / Trade-offs
 
 - A page that uses DNS rebinding sends no `Origin` for a same-origin `GET`. It must know a content hash, which it cannot guess, and the link refuses its `Origin`. The Vite server checks the `Host`. Accepted.
-- A script can flood its parent with `bytes` requests. A script can already flood the link channel; the same limit (stop of the construct) applies.
-- A large file is in memory one time in the parent and one time in the child, as base64 in the message. Assets of a product are images now. Accepted; a stream is a later change.
+- A script can flood its parent with `bytes` requests. The limits of D9 keep the memory of the parent bounded: 4 answers and 260 hashes for each child. A refused request gets one short answer. A flood gives 503 to the other requests of the same construct.
+- Several very large answers can delay a ping in the channel. 4 answers of 128 MiB take less than the 5000 ms of the limit; 4 larger answers at a time can stop a correct construct. Accepted: assets of a product are images now.
+- A large file is in memory one time in the parent and one time in the child, as base64 in the message. Accepted; a stream is a later change.
 - `GET` with no `Range` support: audio seek in a browser needs it. It is a later change with the first audio view.
 - A wrong media type in a byte index stays: the entry of a hash does not change. The cache also keeps it.
 - A future change of the path breaks a Godot build and a page that are not updated together with their construct; `LINK.md` fixes the path.

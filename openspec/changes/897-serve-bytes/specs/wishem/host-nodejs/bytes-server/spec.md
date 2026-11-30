@@ -8,7 +8,7 @@ A construct gives the bytes of a content hash to a reader over HTTP, on the port
 
 ### Requirement: A bytes handler answers the path of a hash
 
-For a `GET` request with the path `/bytes/<hash>`, the bytes handler SHALL send the bytes of the hash with status 200 when the byte index of one of its sources has an entry for the hash and that source has the bytes. The sources have an order, and the handler SHALL use the first source with an entry and bytes. For a `HEAD` request, it SHALL send the same status and headers with no body.
+For a `GET` request with the path `/bytes/<hash>`, the bytes handler SHALL send the bytes of the hash with status 200 when the byte index of one of its sources has an entry for the hash and that source has the bytes. A value that is not an object, or that has no normalized media type, is not an entry. The sources have an order, and the handler SHALL use the first source with an entry and bytes. For a `HEAD` request, it SHALL send the same status and headers with no body.
 
 #### Scenario: The bytes of a hash
 
@@ -30,6 +30,11 @@ For a `GET` request with the path `/bytes/<hash>`, the bytes handler SHALL send 
 - **WHEN** each of two sources has an entry for `H1`, and only the second source has the bytes
 - **THEN** the response has status 200 and the bytes of the second source
 
+#### Scenario: An entry that is not correct
+
+- **WHEN** the byte index gives `null`, `{ "mediaType": 5 }`, or a media type with a line break for `H1`, and a client asks for `/bytes/<H1>`
+- **THEN** the response has status 404, and the next request for a hash with a correct entry gets status 200
+
 ### Requirement: The bytes handler reads only its own path
 
 The bytes handler SHALL decode the hash of the path one time, and it SHALL ignore a query. A path that does not start with `/bytes/` is not a request for the bytes handler, and the program SHALL give it to its other request handler.
@@ -46,12 +51,12 @@ The bytes handler SHALL decode the hash of the path one time, and it SHALL ignor
 
 ### Requirement: A response with bytes permits a cache with no limit
 
-Each response with status 200 SHALL have `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`, `Access-Control-Allow-Origin: *`, and a `Content-Security-Policy` that permits no script and no request to a different address. Each response with a different status SHALL have `Cache-Control: no-store`.
+Each response with status 200 SHALL have `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`, `Access-Control-Allow-Origin: *`, and a `Content-Security-Policy` that permits no script and no request to a different address. Each response with a different status SHALL have `Cache-Control: no-store`. Each response SHALL have `Vary: Origin`.
 
 #### Scenario: The headers of a cache
 
 - **WHEN** a client asks for a hash with bytes, and then for a hash with no entry
-- **THEN** the first response has `Cache-Control: public, max-age=31536000, immutable`, and the second response has `Cache-Control: no-store`
+- **THEN** the first response has `Cache-Control: public, max-age=31536000, immutable`, the second response has `Cache-Control: no-store`, and each response has `Vary: Origin`
 
 #### Scenario: A second read of a browser
 
@@ -70,7 +75,7 @@ Each response with status 200 SHALL have `Cache-Control: public, max-age=3153600
 
 ### Requirement: A request with no bytes gets an error
 
-The bytes handler SHALL answer with a JSON body with an `error` message: status 404 when the text is not a content hash, when no byte index has an entry for the hash, or when no source with an entry has the bytes; status 405 with `Allow: GET, HEAD` for a different method; status 503 when a source with an entry cannot read and no other source has the bytes. It SHALL read no file for a text that is not a content hash.
+The bytes handler SHALL answer with a JSON body with an `error` message: status 404 when the text is not a content hash, when no byte index has an entry for the hash, or when no source with an entry has the bytes; status 405 with `Allow: GET, HEAD` for a different method; status 503 when the index of a source or the read of a source with an entry fails, and no other source has the bytes. It SHALL read no file for a text that is not a content hash.
 
 #### Scenario: An unknown hash
 

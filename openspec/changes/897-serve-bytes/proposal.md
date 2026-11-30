@@ -18,6 +18,7 @@ The change #896 keeps the bytes of each content hash, but only the process that 
 - **The workbench.** The workbench process serves the bytes of the workbench at `/bytes/<hash>` and the bytes of a running product construct at `/constructs/<id>/bytes/<hash>` on the address of the page.
 - **The page servers.** The page servers of the PixiJS page and of the React page pass `/bytes/` to the construct. The sample construct serves the bytes of its model folder.
 - **The product build.** The construct process of a product build serves the bytes of the build. The build holds the bytes of each hash of the model, also of a hash that no asset file has.
+- **Limits of the result.** After a restart of a construct, a hash that the model does not hold gets status 404. A `hub/rewind` of the workbench can remove an entry that `play` holds: then only the addresses of `play` give the bytes.
 - **Not in this change.** No renderer draws an image (#898, #899). No page shows the assets (#900). No UI changes.
 
 ## Capabilities
@@ -32,7 +33,8 @@ The change #896 keeps the bytes of each content hash, but only the process that 
 - `wishem/renderer-godot/remote-port`: `bytes_url(hash)`.
 - `wishem/workbench/construct-manager`: a product construct serves the bytes of the product, and the launcher gives the bytes over IPC.
 - `wishem/workbench/stage`: the workbench process serves the bytes of the workbench and of a running product construct.
-- `wishem/renderer-html/react-page`: the page server passes `/bytes/`, and the sample construct serves the bytes of its model folder.
+- `wishem/renderer-html/react-page`: the page server passes `/bytes/`.
+- `wishem/renderers/sample-construct`: the sample construct has the part `bytes`, and serves the bytes of its model folder.
 - `wishem/renderer-pixi/page`: the page server passes `/bytes/`.
 - `wishem/distribution/product-process`: the construct process serves the bytes of the build.
 - `wishem/distribution/product-build`: the build holds the bytes of each hash of the model.
