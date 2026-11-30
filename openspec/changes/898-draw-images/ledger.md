@@ -38,3 +38,5 @@
 - Task 6: implementer head 9886d99f. Report .superpowers/T6-report.txt. Out of scope: guide/design wide-image console text differs from the code text 'a side of 4097 pixels is not from 1 to 4096' (spec asserts the code text); architecture SVG chip touches a box by 2 px.
 - Task 6 review 1 (T6-review.txt): T6-I1, M1-M4 (fixer #898 T6 fixer; all to fix).
 - Task 6: base d53700c9, final 836d5d00 (implementer 9886d99f; fix round 1 836d5d00). Review 1 (T6-review.txt): T6-M1 to M4 fixed; T6-I1 is a false finding (package is @thrashplay/wishem, listed in 898-10), escalated for the lead to close, as T4-I3. Review 2 (T6-review2.txt): 0 findings. Steps 6.1-6.6 ticked. The images of the SVG were not rasterized (no tool); coordinates checked. Reviewer 1 and 2 wrote nothing to the repo. Reviewer of T5 round 2 wrote /tmp/x.out.
+- Lead ruling: T6-I1 is closed as a false finding (`workbench-archive` is `@thrashplay/wishem`, which `898-10-dependents.md` lists).
+- Opus audit of T5, T6, and T8, and the opus final review: started by the lead.
