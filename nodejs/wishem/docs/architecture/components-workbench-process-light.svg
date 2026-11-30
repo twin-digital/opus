@@ -113,11 +113,11 @@
 <rect x="484.6" y="196" width="230.8" height="40" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
 <text x="600" y="213" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Connects to the hub and each</text>
 <text x="600" y="228" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#9e5b0c" text-anchor="middle">product construct [WebSocket]</text>
-<path d="M630 388 L630 474" fill="none" stroke="#9e5b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="630,484 624.5,473 635.5,473" fill="#9e5b0c" stroke="#9e5b0c" stroke-width="1" stroke-linejoin="round"/>
-<rect x="536.2" y="416" width="187.6" height="40" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
-<text x="630" y="433" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Passes the link and</text>
-<text x="630" y="448" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#9e5b0c" text-anchor="middle">bytes [WebSocket, HTTP]</text>
+<path d="M665 388 L665 474" fill="none" stroke="#9e5b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="665,484 659.5,473 670.5,473" fill="#9e5b0c" stroke="#9e5b0c" stroke-width="1" stroke-linejoin="round"/>
+<rect x="571.2" y="416" width="187.6" height="40" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
+<text x="665" y="433" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Passes the link and</text>
+<text x="665" y="448" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#9e5b0c" text-anchor="middle">bytes [WebSocket, HTTP]</text>
 <path d="M582 374 L563 374 Q553 374 553 384 L553 1556 Q553 1566 543 1566 L308 1566" fill="none" stroke="#9e5b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="298,1566 309,1560.5 309,1571.5" fill="#9e5b0c" stroke="#9e5b0c" stroke-width="1" stroke-linejoin="round"/>
 <rect x="433.8" y="1538.5" width="108.4" height="55" rx="12" fill="#ffffff" stroke="#9e5b0c"/>

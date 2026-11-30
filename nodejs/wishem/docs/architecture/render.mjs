@@ -1340,7 +1340,7 @@ const containers = {
       'flow',
       cProcess,
       cPcp,
-      78,
+      110,
       'Starts, stops,\nreaches the hub,\nand gives bytes\n[child process,\nlink and bytes\nover IPC]',
     ),
     stacked('flow', cProcess, cPcp, 240, 'Passes the\nproduct links\n[WebSocket]'),
@@ -2084,8 +2084,8 @@ const componentsWorkbenchProcess = {
       'Connects to the hub and each\nproduct construct [WebSocket]',
       [600, 216],
     ),
-    rel('flow', [bottom(wVite, 630), top(wConstruct, 630)], 'Passes the link and\nbytes [WebSocket, HTTP]', [
-      630,
+    rel('flow', [bottom(wVite, 665), top(wConstruct, 665)], 'Passes the link and\nbytes [WebSocket, HTTP]', [
+      665,
       WP_MID(1),
     ]),
     rel(
