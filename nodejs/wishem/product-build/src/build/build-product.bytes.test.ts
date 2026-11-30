@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { rmSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdirSync, rmSync } from 'node:fs'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { extract } from 'tar'
@@ -109,5 +109,32 @@ describe('buildProduct with bytes', () => {
     expect((error as BuildError).reason).toBe('model')
     expect((error as BuildError).lines).toContain(`wishem: the bytes of ${RING2_HASH} cannot be read`)
     expect(await outputs('vanish')).toEqual([])
+  })
+
+  it('stops with the line of the hash when a file of the bytes cannot be read', { timeout: BUILD_MS }, async () => {
+    const folder = await product({ entityHash: RING2_HASH })
+    const asset = join(folder, 'assets', 'ring.png')
+    const views = join(root, 'unreadable-views')
+    await mkdir(views, { recursive: true })
+
+    // The line of the pack comes before the copy of the model; the asset file is a folder in the copy.
+    const error = await buildProduct({
+      product: folder,
+      name: 'unreadable',
+      stepMs: 50,
+      out: join(root, 'out-unreadable'),
+      godotViews: views,
+      exportPack: (options) => writeFile(options.outFile, 'pack'),
+      log: (line) => {
+        if (line.includes('Godot pack at')) {
+          rmSync(asset)
+          mkdirSync(asset)
+        }
+      },
+    }).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(BuildError)
+    expect((error as BuildError).lines).toContain(`wishem: the bytes of ${RING_HASH} cannot be read`)
+    expect(await outputs('unreadable')).toEqual([])
   })
 })

@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Real `run.mjs` of builds with an asset (`H1`, the asset file) and an entity (`H2`, `bytes/<H2>`), on port 0.
-// Limits: beforeAll 90 s (two builds, the page build is the longer one), each test 60 s (waits of 10 s each).
+// Limits: beforeAll 90 s (two builds, the page build is the longer one), each test 60 s (waits of 10 s each),
+// the restart test 90 s (seven waits), afterEach 60 s (two stop waits of 10 s).
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { connectLink } from '@thrashplay/wishem-hub'
@@ -14,6 +15,8 @@ import type { RunningProduct } from './run-process.js'
 
 const BUILD_MS = 90_000
 const RUN_MS = 60_000
+const RESTART_MS = 90_000
+const HOOK_MS = 60_000
 const WAIT_MS = 10_000
 const FETCH_MS = 10_000
 
@@ -42,7 +45,7 @@ afterEach(async () => {
   }
   await cleanupRuns()
   expect(started.splice(0).filter(groupAlive)).toEqual([])
-})
+}, HOOK_MS)
 
 const start = async (folder: string, port = 0) => {
   const product = runProduct(folder, ['--port', String(port)], { exitMs: WAIT_MS })
@@ -124,7 +127,7 @@ describe('run.mjs serves the bytes of its build', () => {
     await stop(product)
   })
 
-  it('gives the open page the bytes after a restart at the same port', { timeout: RUN_MS }, async () => {
+  it('gives the open page the bytes after a restart at the same port', { timeout: RESTART_MS }, async () => {
     const first = await start(withPage.folder)
     const port = Number(new URL(first.origin).port)
     let ports: readonly RemotePort[] = []

@@ -995,7 +995,7 @@ const cBuild = el(
   cGodotExport.y + CARD_H + 110,
   'Product build',
   '[Container: files]',
-  'Holds run.mjs, construct.mjs, the page, and the model.',
+  'Holds run.mjs, construct.mjs, the page, the bytes, the model.',
   { h: STORE_H, pkg: 'Package: product-build' },
 )
 const cProductPage = el(
@@ -1013,7 +1013,7 @@ const cConstructProcess = el(
   cProductPage.y + CARD_H + 150,
   'Construct process',
   '[Container: Node.js]',
-  'Runs the product and its scripts, serves its page.',
+  'Runs the product and its scripts, serves page and bytes.',
   { pkg: 'Package: product-build' },
 )
 const cReaperRun = el(

@@ -6,7 +6,7 @@ import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
-import { createModelBytesReader, readVerified } from '@thrashplay/wishem-host-nodejs/model-files'
+import { createModelBytesReader } from '@thrashplay/wishem-host-nodejs/model-files'
 import { readModelBytes } from '@thrashplay/wishem-host-nodejs/model-bytes'
 import { createDockerCli, DOCKER_REQUIRED_MESSAGE, exportGodotPack } from '@thrashplay/wishem-renderer-godot'
 import type { ExportGodotPackOptions } from '@thrashplay/wishem-renderer-godot'
@@ -88,8 +88,6 @@ const checkModel = async (folder: string, log: (line: string) => void): Promise<
 interface CheckedBytes {
   /** The entries of the hashes of the model. None when the model has no `bytes` value. */
   entries: ByteIndexPart
-  /** The hash of each asset file of the product, by path. */
-  files: ReadonlyMap<string, string>
 }
 
 const checkBytes = async (folder: string, model: Model, log: (line: string) => void): Promise<CheckedBytes> => {
@@ -111,7 +109,7 @@ const checkBytes = async (folder: string, model: Model, log: (line: string) => v
   if (lines.length > 0) {
     throw new BuildError('model', ...lines, 'wishem: the bytes of the model are not correct, so nothing was built')
   }
-  return { entries: read.entries, files: read.files }
+  return { entries: read.entries }
 }
 
 const checkScripts = async (folder: string): Promise<void> => {
@@ -212,18 +210,16 @@ const writeByteFiles = async (product: string, folder: string, model: Model, byt
   const read = await createModelBytesReader({ folder: copy, model })
   const hidden = createByteStore({ folder: product })
   for (const hash of Object.keys(bytes.entries)) {
-    if ((await read(hash)) !== undefined) {
+    const unreadable = () => new BuildError('model', `wishem: the bytes of ${hash} cannot be read`)
+    const given = await read(hash).catch(() => {
+      throw unreadable()
+    })
+    if (given !== undefined) {
       continue
     }
-    let data: Uint8Array | undefined
-    for (const [file, held] of bytes.files) {
-      if (held === hash && data === undefined) {
-        data = await readVerified(join(copy, file), hash)
-      }
-    }
-    data ??= await hidden.read(hash)
+    const data = await hidden.read(hash)
     if (data === undefined) {
-      throw new BuildError('model', `wishem: the bytes of ${hash} cannot be read`)
+      throw unreadable()
     }
     await mkdir(join(folder, 'bytes'), { recursive: true })
     await writeFile(join(folder, 'bytes', hash), data)
