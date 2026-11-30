@@ -9,3 +9,8 @@ T3-M2 | M | retrying assertions used for states other than the picture | rejecte
 T3-M3 | M | step 8 comment hides the real reason for no cache effect | fixed | comment states the route reason in 300d1b24
 T3-M4 | M | page test has a third start that step 14 does not list | rejected | extra coverage of the same step, own test, no cost or risk
 T3-I2 | I | step 11 shows 2 by 2 before the stop and after the start | fixed | 3 by 1 before and after the stop, 2 by 2 after the start in 7534aebf; break shows a failing run
+T4-I1 | I | loader tests check credentials and signal only in some tests | fixed | expectRequest in every request test in 1592cddb; break shows 26 failures
+T4-M1 | M | a throw of new Texture leaves the ImageSource not unloaded | fixed | unload once and entry failed in 1592cddb
+T4-M2 | M | a refused entry that waits keeps its old pixels | fixed | pixels reset at the end of the pass in 1592cddb
+T4-M3 | M | cache tests wait with 8 fixed microtask ticks | fixed | waits for onChange or close in 1592cddb
+T4-I3 | I | no test requires failed with no request for a hash that fails isBytesHash | escalated | plan gap: Task 4 cache does not check the hash by design; Task 5 needs a test and the check in 5.1
