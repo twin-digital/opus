@@ -104,7 +104,7 @@ The permission model of Node.js SHALL deny the network to each script process, b
 #### Scenario: A connection with no listener
 
 - **WHEN** a handler calls `net.connect` with the port of a server of the test, and adds no listener for `error`
-- **THEN** the script process ends with exit code 1, its standard error holds `ERR_ACCESS_DENIED`, and the server gets no connection
+- **THEN** the script process ends with exit code 1, the lines of the script hold `ERR_ACCESS_DENIED`, and the server gets no connection
 
 ### Requirement: A script opens no port
 
@@ -118,7 +118,7 @@ A call of `listen` of a server in a script SHALL open no port. With no host, or 
 #### Scenario: A server with the address of a host
 
 - **WHEN** a handler calls `listen(0, '127.0.0.1')` of a `net` server that has a listener for `error`
-- **THEN** the script process ends with exit code 1, its standard error holds `ERR_ACCESS_DENIED`, and no port opens
+- **THEN** the script process ends with exit code 1, the lines of the script hold `ERR_ACCESS_DENIED`, and no port opens
 
 ### Requirement: A script cannot send a signal or start an inspector
 
@@ -187,7 +187,7 @@ The product construct process and the construct process of a product build SHALL
 
 ### Requirement: The parent checks each message of a script process
 
-The process that starts a script process SHALL check each message that comes on the IPC channel against the protocol of the script process. When a message is not correct, it SHALL stop the script process with `SIGKILL`, as for a call that does not end, with the message `The <kind> script process sent a message that is not correct.` `<kind>` is `workbench` or `product`.
+The process that starts a script process SHALL check each message that comes on the IPC channel against the protocol of the script process. When a message is not correct, it SHALL stop the script process with `SIGKILL`, as for a call that does not end, with the message `The <kind> script process sent a message that is not correct.` `<kind>` is `workbench` or `product`. The check SHALL include a message with an `id` that is not the `id` of the pending call.
 
 #### Scenario: A message that is not correct
 
@@ -199,14 +199,86 @@ The process that starts a script process SHALL check each message that comes on 
 - **WHEN** a handler of a workbench script writes an answer with the `id` of the call and a part `update` that has no `writes` to the file descriptor 3
 - **THEN** the workbench scripts stop with the message `The workbench script process sent a message that is not correct.`, and the hub applies no write of that answer
 
+### Requirement: A message out of its state has no effect
+
+A correct message that does not fit the state of the parent (an answer with an `id` that is not pending, a second `ready`, or a `scan` before `ready`) SHALL have no effect.
+
+#### Scenario: An answer that no call waits for
+
+- **WHEN** a handler of a workbench script writes a well-formed answer `part` with an `id` that is not the `id` of the pending call to the file descriptor 3
+- **THEN** the hub applies no write of that answer, and the script process still answers an input
+
+### Requirement: No message selects the target of an act of the parent
+
+No field of a message of a script process SHALL be the target of a signal, of a file operation, or of a connection of the parent. The parent SHALL take the ID of the script process only from its own start of that process. After the script process ended, the parent SHALL send no signal to its ID.
+
+#### Scenario: A forged process ID
+
+- **WHEN** the top level of a workbench script writes a `ready` message with a key `pid` that holds the ID of a different process of the test to the file descriptor 3, and then ends its process
+- **THEN** the different process still runs after the host closed, and the process ID of the host is the ID of the script process that the host started
+
 ### Requirement: A line of a script holds no control character
 
-The process that starts a script process SHALL replace each control character (U+0000 to U+001F except U+0009, and U+007F to U+009F) in the text of a line of a script with `?`, and SHALL cut a text that is longer than 2000 characters to 2000 characters, before it prints the line.
+Before a process of Wishem prints a text that comes from a script process, it SHALL replace each control character (U+0000 to U+001F except U+0009 and the line break U+000A, and U+007F to U+009F) with `?`, and SHALL cut the text to 2000 characters. This includes a line, a fault, a start error, a reload error, a refusal, and a stop.
 
 #### Scenario: An escape sequence
 
 - **WHEN** a handler writes `\u001b[2Jhello` with `console.log`
 - **THEN** the terminal shows `?[2Jhello` after the prefix of the line
+
+#### Scenario: An escape sequence on the standard output
+
+- **WHEN** a handler writes `\u001b[2Jhello` and a newline with `process.stdout.write`, and again with `fs.writeSync(1, …)`
+- **THEN** the terminal shows `?[2Jhello` two times, each after the prefix of the line
+
+#### Scenario: An escape sequence in a fault
+
+- **WHEN** a handler throws an error with the message `\u001b[2Jboom`
+- **THEN** the line of the fault on the terminal holds `?[2Jboom` and no control character
+
+#### Scenario: An escape sequence in a start error
+
+- **WHEN** the top level of a code file throws an error with the message `\u001b[2Jboom`
+- **THEN** the message of the failed start holds `?[2Jboom` and no control character except line breaks
+
+### Requirement: A printed text of a script cannot look like a line of Wishem
+
+A line of a script with line breaks SHALL print as one line for each part, each with the prefix of a line of a script. Each other text of a script process with line breaks SHALL have two spaces before each line after the first.
+
+#### Scenario: A line break in a fault
+
+- **WHEN** a handler throws an error with the message `boom\nwishem: ready`
+- **THEN** the terminal shows the fault line with `boom`, and the next line starts with two spaces before `wishem: ready`
+
+### Requirement: The streams of a script process are pipes
+
+The standard output and the standard error of a script process SHALL be pipes to the process that starts it. That process SHALL print each line of these streams as a line of the script.
+
+#### Scenario: A redirected file
+
+- **WHEN** the standard output of the parent goes to a file, and a handler calls `fs.ftruncateSync(1, 0)`
+- **THEN** the call throws an error, and the file keeps its content
+
+#### Scenario: The stack of a crash
+
+- **WHEN** a script process ends with an uncaught error
+- **THEN** the terminal shows each line of the stack before the line of the stop
+
+### Requirement: A signal to the process group does not end a script process
+
+A script process SHALL ignore `SIGINT` and `SIGTERM` from before it loads a script. Its parent SHALL end it with the message `close`, the end of the IPC channel, or `SIGKILL`.
+
+When the stop of a script process is requested, its parent SHALL print no line of a stop or of a failed start of the scripts, and SHALL end with exit code 0. A requested stop during the start SHALL end the script process and the start.
+
+#### Scenario: A signal to the group
+
+- **WHEN** a test sends `SIGINT`, or `SIGTERM`, to the process group of a process that ignores the signal and holds a script host
+- **THEN** the script process still answers an input
+
+#### Scenario: A stop during the start
+
+- **WHEN** the top level of a code file waits for a promise that does not resolve, and the parent requests the stop
+- **THEN** the start ends with an error, the script process ends, and the host reports no failure
 
 ### Requirement: A scripts folder holds no symbolic link
 

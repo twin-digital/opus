@@ -28,7 +28,7 @@ When a product construct process ends while its construct is wanted to run, the 
 
 ### Requirement: A product construct process that does not answer is a failed construct
 
-The construct manager SHALL end a product construct process with `SIGKILL` and report the status `failed` when the process does not start its link in 10 seconds, or does not answer a check or an input in 5 seconds. The message SHALL be `The construct did not start in 10 seconds.` or `The construct did not answer in 5 seconds.` Each other construct and the workbench SHALL continue.
+The construct manager SHALL end a product construct process with `SIGKILL` and report the status `failed` when the process does not start its link in its limit (15 seconds with product scripts, 10 seconds with none), or does not answer a check or an input in 5 seconds. The message SHALL be `The construct did not start in <n> seconds.` or `The construct did not answer in 5 seconds.` Each other construct and the workbench SHALL continue.
 
 #### Scenario: A behavior that does not end
 
@@ -251,7 +251,7 @@ The limit of one call SHALL be 2 seconds, and the limit of the start of the prod
 #### Scenario: A start that does not end
 
 - **WHEN** the code file of a product script runs `for (;;) {}` at its top level, and an input subsystem starts `play`
-- **THEN** at most 10 seconds later the part holds `play` with the status `failed` and the message `the product script process did not start in 8 seconds`, and no process of `play` stays
+- **THEN** at most 12 seconds later the part holds `play` with the status `failed` and the message `The product script process did not start in 8 seconds.`, and no process of `play` stays
 
 #### Scenario: A script opens a connection with no listener
 
@@ -289,3 +289,12 @@ The product construct process SHALL import no code file of a script, and SHALL r
 
 - **WHEN** `checkProductScripts` checks a folder whose script reads a file of a temporary folder of the test at its top level
 - **THEN** the result is `ok: false` with the reason `scripts` and a message that names the code file and holds `ERR_ACCESS_DENIED`
+
+### Requirement: A requested stop is not a failure of the product script process
+
+A requested stop of the construct or of the workbench SHALL give no line of a stop of the product scripts and no status `failed`.
+
+#### Scenario: A stop with a signal to the process group
+
+- **WHEN** `play` runs, and a test sends `SIGINT` to the process group of `wishem start`
+- **THEN** the command ends with exit code 0, the output holds no line `the product scripts stopped` and no line `wishem: construct play failed`, and no process of the group stays

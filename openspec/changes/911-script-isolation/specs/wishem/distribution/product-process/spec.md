@@ -115,3 +115,17 @@ When a call to the script process of the build does not end in 2 seconds, when t
 
 - **WHEN** a handler of a script of the build runs `for (;;) {}` while `node run.mjs` runs
 - **THEN** at most 5 seconds later the terminal shows `wishem: the product scripts stopped: The product script process did not answer in 2 seconds.`, `run.mjs` ends with exit code 1, the port is free, and no process of the build stays
+
+### Requirement: A requested stop of a product build is not a failure of its scripts
+
+When a stop is requested (`SIGINT`, `SIGTERM`, or the end of `run.mjs`), also during the start of the script process, the construct process SHALL print no line of a stop or of a failed start of the scripts, and its exit code SHALL be 0.
+
+#### Scenario: A signal to the process group
+
+- **WHEN** a test sends `SIGINT`, or `SIGTERM`, to the process group of `node run.mjs` with product scripts
+- **THEN** `run.mjs` ends with exit code 0, the output holds no line `the product scripts stopped`, and no process of the build stays
+
+#### Scenario: A signal during the start of the scripts
+
+- **WHEN** the top level of a script of the build waits for a promise that does not resolve, and a test sends `SIGINT` to the process group of `node run.mjs`
+- **THEN** `run.mjs` ends with exit code 0, the output holds no line `the product scripts are not correct`, and no process of the build stays
