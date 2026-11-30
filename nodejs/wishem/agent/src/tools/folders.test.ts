@@ -82,7 +82,7 @@ describe('readTargetFolders', () => {
 
   it('reads the views of the sample product', async () => {
     const result = await readTargetFolders({ views: wishemPath('sample-product/views/react') })
-    expect(result.views.map((view) => view.name)).toEqual(['ClearColor', 'Count'])
+    expect(result.views.map((view) => view.name)).toEqual(['ClearColor', 'Count', 'Sprite'])
   })
 
   it('gives a warning that names the file of a sidecar that does not parse', async () => {

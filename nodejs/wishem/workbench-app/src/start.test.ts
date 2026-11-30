@@ -1636,7 +1636,7 @@ describe('the start script of the workbench', () => {
       const body = (await (await fetch(new URL('/@wishem/product-views.json', page))).json()) as unknown
 
       expect(body).toEqual({
-        views: ['ClearColor', 'Count'].map((name) => ({
+        views: ['ClearColor', 'Count', 'Sprite'].map((name) => ({
           sidecar: `/@fs${productViews}/${name}.view.json`,
           view: `/@fs${productViews}/${name}.tsx`,
         })),

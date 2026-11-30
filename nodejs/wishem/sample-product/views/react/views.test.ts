@@ -9,9 +9,12 @@ import {
   COUNTER_COMPONENT,
   COUNTER_TYPE,
   SAMPLE_ENTITY,
+  SPRITE_IMAGE_FIELD,
+  SPRITE_TYPE,
 } from '../../src/index.js'
 import colorSidecar from './ClearColor.view.json' with { type: 'json' }
 import countSidecar from './Count.view.json' with { type: 'json' }
+import spriteSidecar from './Sprite.view.json' with { type: 'json' }
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -25,8 +28,9 @@ afterEach(() => {
 })
 
 describe('the views of the folder', () => {
-  it('has one view for Color and one for Counter', () => {
-    expect([...table.keys()].sort()).toEqual([COLOR_TYPE, COUNTER_TYPE].sort())
+  it('has one view for Color, one for Counter, and one for Sprite', () => {
+    expect([...table.keys()].sort()).toEqual([COLOR_TYPE, COUNTER_TYPE, SPRITE_TYPE].sort())
+    expect(table.get(SPRITE_TYPE)?.sidecar).toBe('Sprite.view.json')
     expect(table.get(COLOR_TYPE)?.sidecar).toBe('ClearColor.view.json')
     expect(table.get(COUNTER_TYPE)?.sidecar).toBe('Count.view.json')
   })
@@ -36,6 +40,7 @@ describe('The sidecars of the sample product have prop maps', () => {
   it('The prop maps', () => {
     expect(colorSidecar.props).toEqual({ color: 'fld_694d6cb2-97e8-444e-961e-aa76744837fb' })
     expect(countSidecar.props).toEqual({ count: 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705' })
+    expect(spriteSidecar.props).toEqual({ image: SPRITE_IMAGE_FIELD })
     expect(colorSidecar.props.color).toBe(COLOR_FIELD)
     expect(countSidecar.props.count).toBe(COUNT_FIELD)
   })
