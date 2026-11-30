@@ -57,4 +57,4 @@ The workbench script process SHALL run with the options of `scriptProcessOptions
 #### Scenario: The flags
 
 - **WHEN** `scriptProcessOptions` makes the flags
-- **THEN** the list holds `--permission` and `--disable-sigusr1`, and it has no `--allow-net`
+- **THEN** the list holds `--permission`, `--disable-sigusr1`, and `--no-experimental-sqlite`, and it has no `--allow-net`

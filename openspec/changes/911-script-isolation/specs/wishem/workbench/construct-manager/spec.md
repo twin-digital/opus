@@ -47,7 +47,7 @@ The construct manager SHALL end a product construct process with `SIGKILL` and r
 
 ### Requirement: Each process that loads product scripts runs with the permission model
 
-The product script process of each product construct and the process of `checkProductScripts` SHALL start with `--permission`, `--disable-sigusr1`, one `--allow-fs-read` for each read path of `wishem/scripts/script-isolation`, no other flag, and no variable in the environment, except as the next requirement says. A script that reads a file outside these paths, writes a file, or starts a process or a worker SHALL get `ERR_ACCESS_DENIED`.
+The product script process of each product construct and the process of `checkProductScripts` SHALL start with `--permission`, `--disable-sigusr1`, `--no-experimental-sqlite`, one `--allow-fs-read` for each read path of `wishem/scripts/script-isolation`, no other flag, and no variable in the environment, except as the next requirement says. A script that reads a file outside these paths, writes a file, or starts a process or a worker SHALL get `ERR_ACCESS_DENIED`.
 
 #### Scenario: A handler reads a file
 
@@ -72,7 +72,7 @@ The product script process of each product construct and the process of `checkPr
 #### Scenario: The flags of a product construct process
 
 - **WHEN** the construct manager starts `play`
-- **THEN** `process.execArgv` of the product script process of `play` holds `--permission`, `--disable-sigusr1`, and only `--allow-fs-read` flags other than these, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false` in that process
+- **THEN** `process.execArgv` of the product script process of `play` holds `--permission`, `--disable-sigusr1`, `--no-experimental-sqlite`, and only `--allow-fs-read` flags other than these, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false` in that process
 
 #### Scenario: A handler starts a worker thread
 
@@ -213,7 +213,7 @@ The product script process of a product construct SHALL load each version of the
 #### Scenario: The flags
 
 - **WHEN** `scriptProcessOptions` and the options of the product construct process are made
-- **THEN** no list holds `--allow-net`, the list of `scriptProcessOptions` holds `--permission`, `--disable-sigusr1`, and only `--allow-fs-read` flags other than these, and the list of the product construct process is `['--disable-sigusr1']`
+- **THEN** no list holds `--allow-net`, the list of `scriptProcessOptions` holds `--permission`, `--disable-sigusr1`, `--no-experimental-sqlite`, and only `--allow-fs-read` flags other than these, and the list of the product construct process is `['--disable-sigusr1']`
 
 #### Scenario: The environment on Windows
 

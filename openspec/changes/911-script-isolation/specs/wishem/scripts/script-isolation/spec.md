@@ -65,17 +65,27 @@ The bundle of the script process SHALL be self-contained: each import of each Ja
 
 ### Requirement: The flags of a script process
 
-Each script process SHALL start with `--permission`, `--disable-sigusr1`, and one `--allow-fs-read` for each read path, and with no other flag. It SHALL get no `--allow-net`, `--allow-child-process`, `--allow-worker`, `--allow-addons`, `--allow-wasi`, `--allow-inspector`, or `--allow-fs-write`. Its environment SHALL hold no variable, except `SystemRoot` on Windows.
+Each script process SHALL start with `--permission`, `--disable-sigusr1`, `--no-experimental-sqlite`, and one `--allow-fs-read` for each read path, and with no other flag. It SHALL get no `--allow-net`, `--allow-child-process`, `--allow-worker`, `--allow-addons`, `--allow-wasi`, `--allow-inspector`, or `--allow-fs-write`. Its environment SHALL hold no variable, except `SystemRoot` on Windows. A script process SHALL have no module `node:sqlite`.
 
 #### Scenario: The flags
 
 - **WHEN** the options of a script process are made
-- **THEN** the list of flags holds `--permission`, `--disable-sigusr1`, and one `--allow-fs-read` for each read path, and no other flag
+- **THEN** the list of flags holds `--permission`, `--disable-sigusr1`, `--no-experimental-sqlite`, and one `--allow-fs-read` for each read path, and no other flag
 
 #### Scenario: The environment on Windows
 
 - **WHEN** the options are made on Windows, and the parent environment has `SystemRoot` and `WISHEM_TEST_SECRET`
 - **THEN** the environment holds only `SystemRoot`, and on Linux it holds no variable
+
+#### Scenario: A database
+
+- **WHEN** the code file of a script imports `DatabaseSync` of `node:sqlite`, and the folder loads
+- **THEN** the load fails with a message that names the code file
+
+#### Scenario: The database module in a handler
+
+- **WHEN** a handler writes `typeof process.getBuiltinModule('node:sqlite')` into a text field
+- **THEN** the field holds `undefined`
 
 #### Scenario: The options of Node.js in the environment of the parent
 
@@ -84,7 +94,7 @@ Each script process SHALL start with `--permission`, `--disable-sigusr1`, and on
 
 ### Requirement: A script has no network
 
-The permission model of Node.js SHALL deny the network to each script process, because no script process gets `--allow-net`. A call that opens a connection, resolves a name, or sends a datagram SHALL fail with the code `ERR_ACCESS_DENIED`, as Node.js gives it: in an `error` event, in the error of a callback, or in the `cause` of a promise that rejects. A server that a script starts SHALL end the script process. An `error` event with no listener SHALL end the script process.
+The permission model of Node.js SHALL deny the network to each script process, because no script process gets `--allow-net`. A call that opens a connection, resolves a name, or sends a datagram SHALL fail with the code `ERR_ACCESS_DENIED`, as Node.js gives it: thrown by the call, in an `error` event, in the error of a callback, or in the `cause` of a promise that rejects. An `error` event with no listener SHALL end the script process.
 
 #### Scenario: Each network call
 
@@ -96,14 +106,23 @@ The permission model of Node.js SHALL deny the network to each script process, b
 - **WHEN** a handler calls `net.connect` with the port of a server of the test, and adds no listener for `error`
 - **THEN** the script process ends with exit code 1, its standard error holds `ERR_ACCESS_DENIED`, and the server gets no connection
 
+### Requirement: A script opens no port
+
+A call of `listen` of a server in a script SHALL open no port. With no host, or with a path, the call SHALL throw an error with the code `ERR_ACCESS_DENIED`. With the IP address of a host, the script process SHALL end with exit code 1, and its standard error SHALL hold `ERR_ACCESS_DENIED`.
+
 #### Scenario: A server
 
 - **WHEN** a handler calls `net.createServer().listen(0)`
-- **THEN** the script process ends with exit code 1, and its standard error holds `ERR_ACCESS_DENIED`
+- **THEN** the part `update` holds a fault of the handler with `ERR_ACCESS_DENIED`, the script process still answers an input, and no port opens
+
+#### Scenario: A server with the address of a host
+
+- **WHEN** a handler calls `listen(0, '127.0.0.1')` of a `net` server that has a listener for `error`
+- **THEN** the script process ends with exit code 1, its standard error holds `ERR_ACCESS_DENIED`, and no port opens
 
 ### Requirement: A script cannot send a signal or start an inspector
 
-Before a script process loads a script, it SHALL install the process guard. `process.kill`, `process._kill`, `process._debugProcess`, `process._debugEnd`, and `os.setPriority` SHALL throw an error with the code `ERR_ACCESS_DENIED`. A script SHALL NOT be able to replace a guarded function.
+Before a script process loads a script, it SHALL install the process guard. `process.kill`, `process._kill`, `process._debugProcess`, `process._debugEnd`, and `os.setPriority` SHALL throw an error with the code `ERR_ACCESS_DENIED`.
 
 #### Scenario: A signal to the parent
 
@@ -115,9 +134,42 @@ Before a script process loads a script, it SHALL install the process guard. `pro
 - **WHEN** a handler calls `process._debugProcess(process.ppid)`
 - **THEN** the call throws an error with the code `ERR_ACCESS_DENIED` and the message `A script cannot start an inspector.`, and no process writes `Debugger listening`
 
+### Requirement: A script cannot get around the process guard
+
+Each form of access to a guarded property SHALL give the same result: a member, a named import, a namespace import, `process.getBuiltinModule`, and `require`. A script SHALL NOT be able to assign, define again, or delete a guarded property.
+
+#### Scenario: Each form of access
+
+- **WHEN** a script calls each guarded function as a member, by a named import, by a namespace import, through `process.getBuiltinModule`, and through `require`
+- **THEN** each call throws an error with the code `ERR_ACCESS_DENIED` and the message of that function
+
+#### Scenario: A replaced function
+
+- **WHEN** a script assigns, defines again, or deletes a guarded property, and then calls `module.syncBuiltinESMExports()` and the function
+- **THEN** each of the three changes throws a `TypeError`, and the call throws an error with the code `ERR_ACCESS_DENIED`
+
+### Requirement: The process guard closes the functions that the permission model does not limit
+
+The process guard SHALL make `v8.setFlagsFromString` and `tls.getCACertificates` throw an error with the code `ERR_ACCESS_DENIED`, and SHALL make `process.report` `undefined`.
+
+#### Scenario: A flag of V8
+
+- **WHEN** a script calls `v8.setFlagsFromString` with `--redirect-code-traces-to=<path>` and the path of a file outside the read paths
+- **THEN** the call throws an error with the code `ERR_ACCESS_DENIED` and the message `A script cannot change the flags of V8.`, and the file does not exist
+
+#### Scenario: A diagnostic report
+
+- **WHEN** a script reads `typeof process.report`
+- **THEN** the result is `undefined`
+
+#### Scenario: The certificates of the computer
+
+- **WHEN** a script sets `SSL_CERT_FILE` in its environment to a PEM file outside the read paths, and calls `tls.getCACertificates('system')`
+- **THEN** the call throws an error with the code `ERR_ACCESS_DENIED` and the message `A script cannot read the certificates of the computer.`
+
 ### Requirement: A script cannot use the IPC channel through process
 
-Before a script process loads a script, it SHALL keep its own reference to the IPC channel, and SHALL remove `process.send` and `process.disconnect` from the view of a script. `process.channel` stays, because the script process receives its messages through it.
+Before a script process loads a script, it SHALL keep its own reference to the IPC channel, and SHALL remove `process.send` and `process.disconnect` from the view of a script, in each form of access. `process.channel` stays, because the script process receives its messages through it.
 
 #### Scenario: The send function
 

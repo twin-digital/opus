@@ -86,7 +86,7 @@ The construct process SHALL start the script process of the build with the flags
 #### Scenario: The flags
 
 - **WHEN** the construct process makes the flags of the script process
-- **THEN** the list holds `--permission`, `--disable-sigusr1`, `--allow-fs-read=<build folder>/script-host`, and `--allow-fs-read=<build folder>/scripts`, and no other flag
+- **THEN** the list holds `--permission`, `--disable-sigusr1`, `--no-experimental-sqlite`, `--allow-fs-read=<build folder>/script-host`, and `--allow-fs-read=<build folder>/scripts`, and no other flag
 
 ### Requirement: The construct process of a product build has no permission model
 
