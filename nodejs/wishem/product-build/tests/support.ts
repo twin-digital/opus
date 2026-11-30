@@ -27,6 +27,9 @@ export interface Proc {
   kill(signal?: NodeJS.Signals): void
 }
 
+// Node.js prints a warning on stderr for --allow-net (experimental).
+const NODE_WARNING = /ExperimentalWarning|--trace-warnings/
+
 const groups = new Set<number>()
 const folders: string[] = []
 
@@ -54,6 +57,9 @@ export const start = (command: string, args: string[], cwd?: string): Proc => {
       const parts = (rest + chunk.toString()).split('\n')
       rest = parts.pop() ?? ''
       for (const line of parts) {
+        if (NODE_WARNING.test(line)) {
+          continue
+        }
         lines.push(line)
         into?.push(line)
       }

@@ -568,9 +568,14 @@ setInterval(() => {}, 1000)
     links.push(link)
     const events: string[] = []
     link.ports.client.subscribe((event) => events.push(event.type))
+    await vi.waitFor(() => {
+      expect(events).toContain('applied')
+    })
     process.kill(-parentPid, 'SIGINT')
     await waitDead(pid, 5000)
-    expect(events).toContain('stopping')
+    await vi.waitFor(() => {
+      expect(events).toContain('stopping')
+    })
     await waitDead(parentPid, 2000)
   })
 
