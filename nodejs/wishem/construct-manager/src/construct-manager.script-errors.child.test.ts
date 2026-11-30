@@ -37,7 +37,7 @@ const CLEANUP_MS = 30_000
 /** The limit of the wait for the end of the process of an own error: at least 3 times the expected time. */
 const END_MS = 10_000
 
-const LINE = /^the script Counter has an asynchronous error: /
+const LINE = /^wishem: construct play: the script Counter has an asynchronous error: /
 
 let model: Model
 
@@ -81,6 +81,8 @@ interface Case {
   body: string
   /** The message of the fault of the first tick, or none. */
   fault: string | null
+  /** The count after the first tick. Default: 8 with no fault, else 7. */
+  count?: number
 }
 
 const CASES: Case[] = [
@@ -114,10 +116,11 @@ const CASES: Case[] = [
     name: 'a returned rejected promise with no prototype',
     body: "const p = Promise.reject(new Error('null boom')); Object.setPrototypeOf(p, null); return p",
     fault: null,
+    count: 7,
   },
   {
     name: 'a returned rejected promise of a frozen subclass',
-    body: "class P extends Promise {}; Object.freeze(P.prototype); Object.freeze(P); return P.reject(new Error('sub boom'))",
+    body: "class P extends Promise {}; Object.freeze(P.prototype); Object.freeze(P); return Object.freeze(P.reject(new Error('sub boom')))",
     fault: 'The handler gives a promise.',
   },
   {
@@ -286,7 +289,7 @@ describe('a product construct process with an asynchronous error of a script', (
   it.each(CASES)(
     'gives one line for $name, and the process, the live state, and the handlers continue',
     { timeout: TEST_MS },
-    async ({ top, body, fault }) => {
+    async ({ top, body, fault, count }) => {
       await setup(scriptCode(body, top))
       await start(false)
       const { pid } = construct()
@@ -295,7 +298,7 @@ describe('a product construct process with an asynchronous error of a script', (
       const line = await lineBeforeEnd()
       expect(line).toMatch(LINE)
       expect(updateOf(stateOf()).fault?.message ?? null).toBe(fault)
-      expect(countOf(stateOf())).toBe(fault === null ? 8 : 7)
+      expect(countOf(stateOf())).toBe(count ?? (fault === null ? 8 : 7))
       // This round trip ends after the turn in which a second line would arrive.
       await send(setCount(9))
       expect(alive(pid)).toBe(true)
@@ -341,6 +344,7 @@ describe('a product construct process with an asynchronous error of a script', (
   it('gives a line for an error of the top-level code, and the construct runs', { timeout: TEST_MS }, async () => {
     await setup(scriptCode(step, "setTimeout(() => { throw new Error('top boom') }, 0)"))
     const seen = lineMatching(LINE)
+    seen.catch(() => undefined)
     await start(false)
     const { pid } = construct()
     expect(await Promise.race([seen, construct().ended.then(() => 'ended')])).toContain('top boom')

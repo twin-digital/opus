@@ -9,6 +9,7 @@ import type { SubmitResult } from '@thrashplay/wishem-hub'
 import { changedScripts, errorText } from '@thrashplay/wishem-scripts'
 import type { ScriptSet } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import { handleScriptErrors, inScript, outOfScript } from '@thrashplay/wishem-scripts/script-errors'
 import { createScriptLibrary, createUpdateSubsystem } from '@thrashplay/wishem-update'
 import type { ReloadResult, ScriptsPort } from '@thrashplay/wishem-update'
 import type { ModelSubsystem } from '@thrashplay/wishem-hub'
@@ -25,9 +26,15 @@ const send = (message: HostReply): void => {
 // The console of a script writes `line` messages. The process writes nothing else to its output.
 for (const name of ['log', 'info', 'warn', 'error', 'debug'] as const) {
   console[name] = (...args: unknown[]) => {
-    send({ type: 'line', text: format(...args) })
+    outOfScript(() => {
+      send({ type: 'line', text: format(...args) })
+    })
   }
 }
+
+handleScriptErrors((line) => {
+  send({ type: 'line', text: line })
+})
 
 let update: ModelSubsystem<UpdatePart> | undefined
 let byteIndex: string | undefined
@@ -72,6 +79,7 @@ const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promis
     update = createUpdateSubsystem({
       store: createStore(byteIndex === undefined ? {} : { byteIndex }),
       library,
+      inScript,
       targets: targets.map((id) => createStore({ id, byteIndex: `${id}-bytes` })),
       invalidReference: 'refuse',
       ...(byteIndex === undefined ? {} : { byteIndex }),
