@@ -49,6 +49,14 @@ const within = <T>(promise: Promise<T>, limitMs: number, what: string): Promise<
   })
 }
 
+/** Waits at most `STEP_LIMIT_MS` until `read()` gives `expected`: an idle event can come before the write. */
+const untilEqual = async <T>(read: () => T, expected: T) => {
+  const end = Date.now() + STEP_LIMIT_MS
+  while (read() !== expected && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
 /** The IDs of the processes that hold `text` in their command line. */
 const processesOf = (text: string): number[] =>
   spawnSync('pgrep', ['-f', text], { encoding: 'utf8' })
@@ -207,6 +215,7 @@ describe('the workbench writes into the product store', () => {
         `wishem: the script Generator set image of ${C_SPRITE} in the product (input ${String(written.seq)}, store/set-field)`,
       )
       expect(imageInPart()).toBe(H1)
+      await untilEqual(imageInFile, H1)
       expect(imageInFile()).toBe(H1)
       expect(promptInFile()).toBe('a')
       expect(readFileSync(join(folder, 'model', 'state.json'), 'utf8')).not.toContain(H1)
@@ -217,6 +226,7 @@ describe('the workbench writes into the product store', () => {
       }
       expect(lines).toContain('wishem: scripts: target image before: ' + H1)
       expect(imageInPart()).toBe(H2)
+      await untilEqual(imageInFile, H2)
       expect(imageInFile()).toBe(H2)
 
       // Step 4: a rewind restores H1, which differs from H2.
@@ -226,6 +236,8 @@ describe('the workbench writes into the product store', () => {
       ])
       expect(rewound.ok).toBe(true)
       expect(imageInPart()).toBe(H1)
+      await untilEqual(imageInFile, H1)
+      await untilEqual(promptInFile, 'a')
       expect(imageInFile()).toBe(H1)
       expect(promptInFile()).toBe('a')
 
@@ -257,12 +269,15 @@ describe('the workbench writes into the product store', () => {
         ['product'],
       )
       expect(repaired.ok).toBe(true)
+      await untilEqual(imageInFile, H1)
       expect(imageInFile()).toBe(H1)
       const again = await step('the write of b after the repair', () => input.submit(setPrompt('b')), [
         'store',
         'product',
       ])
       expect(again.ok).toBe(true)
+      await untilEqual(imageInFile, H2)
+      await untilEqual(promptInFile, 'b')
       expect(imageInFile()).toBe(H2)
       expect(promptInFile()).toBe('b')
     } finally {
