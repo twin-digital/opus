@@ -13,4 +13,4 @@ T4-I1 | I | loader tests check credentials and signal only in some tests | fixed
 T4-M1 | M | a throw of new Texture leaves the ImageSource not unloaded | fixed | unload once and entry failed in 1592cddb
 T4-M2 | M | a refused entry that waits keeps its old pixels | fixed | pixels reset at the end of the pass in 1592cddb
 T4-M3 | M | cache tests wait with 8 fixed microtask ticks | fixed | waits for onChange or close in 1592cddb
-T4-I3 | I | no test requires failed with no request for a hash that fails isBytesHash | escalated | plan gap: Task 4 cache does not check the hash by design; Task 5 needs a test and the check in 5.1
+T4-I3 | I | no test requires failed with no request for a hash that fails isBytesHash | escalated | audit: spec scenario "A value that is not a hash" exists and Task 5.1 tests each scenario; the lead can close it with no plan change
