@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { startConstruct } from '@thrashplay/wishem-host-nodejs'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import type { Hub, RecordedInput } from '@thrashplay/wishem-hub'
@@ -60,9 +60,10 @@ export const makeModel = async (): Promise<string> => {
   return folder
 }
 
-/** Writes a file in one step: a temporary file and a rename. */
+/** Writes a file in one step: a temporary file next to the folder of `file` (same file system, not watched) and a rename. */
 export const writeWhole = async (file: string, text: string): Promise<void> => {
-  const temporary = `${file}.tmp`
+  const folder = dirname(file)
+  const temporary = join(dirname(folder), `${basename(folder)}.${basename(file)}.tmp`)
   await writeFile(temporary, text)
   await rename(temporary, file)
 }
