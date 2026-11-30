@@ -2,13 +2,13 @@
 
 ## Context
 
-The plan builds on #897 (`openspec/changes/897-serve-bytes/`) and on #898 (`openspec/changes/898-draw-images/`, commit cb804391). Both are merged and archived before this change. The record of the review is in `design-record.md`. Names that the tasks use:
+The plan builds on #897 and #898, which are merged and archived (`openspec/changes/archive/2026-11-30-897-serve-bytes/`, `2026-11-30-898-draw-images/`; `main` 44d040b7). The record of the review and of the probes is in `design-record.md`. Names that the tasks use:
 
 - `workbench-app`: `ProductTool` (`src/tools/ProductTool.tsx`), `ProductPanel`, `EntityList`, `FieldRow` (`groups`, `reference`, the branch `field.type === 'component'`), `componentFieldView` (`src/components/component-field.ts`), `EntityInspector` (`InspectedComponent.componentFields`), `entityName` and `shortId` (`entity-name.ts`), `outcomeText`, `connectHub` and `HubPorts` (`src/hub-client.ts`), `startWorkbench` (`scripts/start.ts`), `scripts/e2e-server.ts`, `playwright.config.ts`, `tests/refs-support.ts`, `src/style-guide/sections/components/ProductPanelSpecimens.tsx`.
 - `core`: `acceptsMediaType`, `isBytesHash`, `validateModel`, the payload `AddAssetPayload`. The store runs `validateModel` on the result of each input. The store `product` also refuses a `bytes` value whose hash has no entry in `product-bytes`, or whose entry the field does not accept (`checkBytes` of `core/src/store.ts`). An `asset` value with no asset, or with an asset that does not meet `requires`, is an error, so a model never holds such a value.
 - `host-nodejs`: `Construct.bytes.product.put(data, { name })` (a `StoredBytes`), `describeBytes`, `isAllowedOrigin` (`/link-server`). `put` writes the blob, keeps the name for the asset file, and submits `product-bytes/add` when the index does not have the hash. It gives `{ ok: true, hash, entry }` or `{ ok: false, reason, problems }`, and it can reject.
-- #897: `RemotePort.bytesUrl(hash)`, `GET /bytes/<hash>` at the page address (Vite proxy key `'^/(?:link$|bytes/)'`), `scripts/product-bytes.ts` (a Vite plugin with `configureServer`), the e2e mode `--bytes` (port 4194). `bytes-guide.ts` of `command` has `RING` (`H1`, 75 bytes, 2 by 2), `RING2` (`H2`, 70 bytes, 3 by 1), `makeFolders`, `writeProduct`, `writeMap`.
-- #898: the sample product has 4 types and no asset. `Image` (`ct_2835dcbe-2648-4881-90d5-75a8893d41c2`) has the only `bytes` field; `Sprite` (`ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93`) has the `asset` field `image` (`fld_f2d89e57-4d4d-40a1-83b6-872b605cb182`). `writeProduct(product, value, second?)` adds a `Sprite` component to the entity and writes no definition. The mode `--bytes` (port 4194) has product views and product scripts, so the stage draws the image when `play` runs.
+- #897: `RemotePort.bytesUrl(hash)`, `GET /bytes/<hash>` at the page address (Vite proxy key `'^/(?:link$|bytes/)'`), `scripts/product-bytes.ts` (a Vite plugin with `configureServer`), the e2e mode `--bytes` (port 4194). `RING` (`H1`, 75 bytes, 2 by 2) and `RING2` (`H2`, 70 bytes, 3 by 1) are in three helpers: `src/test/start-bytes-guide.ts` (Vitest: `setupBytesGuide`, `partWhen`, `hasEntry`, `get`, `welcomeSeq`), `tests/bytes-support.ts` (Playwright: `putRing`, `endState`, `assetHash`, `until`, `within`, `openWorkbench`, `startPlay`), and `bytes-guide.ts` of `command` (`makeFolders`, `writeProduct`, `writeMap`), which only the test guide uses.
+- #898: the sample product has 4 types and no asset. `Image` (`ct_2835dcbe-2648-4881-90d5-75a8893d41c2`) has the only `bytes` field; `Sprite` (`ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93`) has the `asset` field `image` (`fld_f2d89e57-4d4d-40a1-83b6-872b605cb182`). `writeProduct(product, value, second?)` adds a `Sprite` component to the entity and writes no definition. The mode `--bytes` has product views and product scripts, so the stage draws the image when `play` runs (`<img>` of 2 by 2 pixels). `PortReader` of `renderer-react` has an optional `bytesUrl`. The page reloads by itself after a new start of the workbench, so the results of an import go then.
 
 The stage draws in the page itself, not in an iframe, so a drop on it reaches the window of the page.
 
@@ -121,7 +121,7 @@ The type and the input port are read at the time of the file, through refs. `cry
 
 - It acts only when `dataTransfer.types` includes `Files`, the event is not `defaultPrevented`, and the drag did not start in the page. A drag of text or of a link keeps its behavior.
 - A drag of an image of the page (a view on the stage) can carry `Files`. A `dragstart` of the window sets a flag, and `dragend`, `drop`, and `pointermove` clear it. The `pointermove` is for a source element that the page removes during the drag: it gets no `dragend`, and the browser sends no pointer event during a drag.
-- For `Files`, `dragenter`, `dragover`, and `drop` call `preventDefault`, also with no input port: else the browser opens the file and the page goes away. `dragover` sets `dropEffect = 'copy'`.
+- For `Files`, `dragenter`, `dragover`, and `drop` call `preventDefault`, also with no input port: else the browser opens the file (a probe with a trusted drag: in a new page of Chromium; the URL of the old page stays). With no `preventDefault` of `dragover`, no `drop` comes. `dragover` sets `dropEffect = 'copy'`.
 - The overlay shows from `dragenter` to `drop`, or to the `dragleave` with `relatedTarget === null`. It has `pointer-events: none` and is in a portal of the page. A `dragend` and a `blur` of the window also hide it.
 - A thumbnail is not draggable.
 
@@ -380,9 +380,10 @@ Narrow (below 768 pixels): the list, the assets section, then the inspector, eac
 
 ## Issues of the same files
 
-- #1001: a sidecar can be lost at the start (`keepViewTypesCurrent` in `start.ts`). Not changed.
+- #1007: the branch `component` of `FieldRow` after a refused selection. Not changed.
 - #943: the label `Starts [child process, detached]` in `render.mjs`. Not changed.
-- #898 adds two types to the sample product. It does not change the lists of `tests/product.spec.ts`. In `workbench-app` it changes `tests/images.guide.spec.ts`, `src/start.images.guide.test.ts`, `playwright.config.ts`, `scripts/e2e-server.ts`, and `src/start.test.ts`. The fixtures `refs` and `refs-write` have 6 types and the label `Portrait`.
+- The thumbnails send requests for `/bytes/<hash>`, and `images.guide.spec.ts` and `bytes.guide.spec.ts` count requests by the end of the URL. See Task 3.3.
+- `run.guide.spec.ts` (server 4186) has screenshots of the panel. They change in Tasks 3 and 5.
 - The server 4194 is shared: `tests/bytes.guide.spec.ts` (#897), `tests/images.guide.spec.ts` (#898), and `tests/assets.spec.ts` (Task 3). See Task 3.
 - #911 (deferred) changes `start.ts` and `render.mjs`.
 
@@ -424,7 +425,7 @@ Start `pnpm --filter @thrashplay/wishem-workbench-app start --model "$G/model" -
 | 1, 1a, 2                 | `src/components/assets.test.ts`, `asset-field.test.ts`, `src/tools/ProductTool.assets.test.tsx`, `tests/assets.spec.ts`                        |
 | 1b, 10                   | `tests/style-guide.spec.ts` (screenshots, axe)                                                                                                 |
 | 3, 3a, 3b, 3c, 3d, 4, 4a | `tests/import.guide.spec.ts` (real processes, two pages), `src/start.import.guide.test.ts`                                                     |
-| 7a                       | `tests/assets.spec.ts` (a real drag with the mouse of Playwright), `use-file-drop.test.tsx`                                                    |
+| 7a                       | `tests/assets.spec.ts` (a trusted drag with the mouse of Playwright), `use-file-drop.test.tsx`                                                 |
 | 5, 6, 6a, 6b, 7          | `tests/import-files.guide.spec.ts`, `src/tools/import-queue.test.ts`, `use-file-drop.test.tsx`                                                 |
 | 8                        | `src/start.import.guide.test.ts` (restart), `src/tools/import-queue.test.ts` (texts), `tests/import-files.guide.spec.ts` (the page stays open) |
 | 9                        | `src/import-bytes.test.ts`, `src/start.import.guide.test.ts`                                                                                   |
@@ -444,8 +445,8 @@ Tests that join features: drop, hand edit, rewind to before the drop, and drop a
 
 ## Risks / Trade-offs
 
-- [A drop of a file outside the conditions opens the file in the browser] → window listeners, a test that checks `defaultPrevented`, and the Playwright test that the URL stays the same.
-- [A synthetic drop is not a real drag] → Playwright dispatches `DragEvent` with a real `DataTransfer` (probe: `types` is `['Files']`, one file). The guide has the real drag.
+- [A drop of a file outside the conditions opens the file in the browser] → window listeners, a test that checks `defaultPrevented`, and the Playwright test with a trusted drop that no new page opens and the URL stays the same.
+- [A synthetic drop is not a real drag] → one test makes a trusted drop of a file of the browser container with CDP (`Input.dispatchDragEvent`; probe: `isTrusted`, `types` is `['Files']`, the file has its name, type, and 70 bytes). The other tests make a `DragEvent` with a `DataTransfer` (probe: the same `types`, one file). The guide has the drag by hand.
 - [An early 413 can reset the connection of a Node.js client] → tests send the headers or the exact bytes with `http.request`, and wait for `response`.
 - [`dragleave` with `relatedTarget` null differs in browsers] → `dragend`, `drop`, and `blur` hide the overlay also. The tests run in Chromium only.
 
@@ -468,4 +469,4 @@ None.
 ## Follow-up
 
 - Other media types, and the selection of the type (no issue; the retrospective decides).
-- #897 corrects the main spec `workbench/start` "The page address also carries the link". This change does not alter the requirement.
+- The main spec `workbench/start` "The page address also carries the link" stays: a plugin answers `/import`, so the page server passes no new path to the construct.
