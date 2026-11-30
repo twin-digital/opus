@@ -4,7 +4,7 @@ This file gives the rules for work on Wishem that an agent does with little help
 
 The **lead agent** is the agent that directs the work. The lead agent reads this file in full at the start of each session and after each compact. A **subagent** does one task for the lead agent. A subagent does not read this file. The lead agent puts each rule that a subagent needs in the brief of the subagent.
 
-The folder [`flow`](flow/) holds the rules for events. Read the file for an event BEFORE the event. The main checkout is not current, so read `~/.local/state/wishem/main/flow/<name>.md`. If that file does not exist, run `git show origin/main:nodejs/wishem/docs/flow/<name>.md`. Read the first two files once for each session, and again after each compact.
+The folder [`flow`](flow/) holds the rules for events. Read the file for an event BEFORE the event. The main checkout is not current, so read `/workspace/.agent/wishem/main/flow/<name>.md`. If that file does not exist, run `git show origin/main:nodejs/wishem/docs/flow/<name>.md`. Read the first two files once for each session, and again after each compact.
 
 - [subagents](flow/subagents.md): you start a subagent, or choose the next work
 - [briefs-and-reviews](flow/briefs-and-reviews.md): you write a brief, plan a change, start a review, or create a follow-up issue
@@ -74,8 +74,8 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
 - **Cap for the implementation of changes.** At most one subagent works at one time on the implementation of changes: implementers, fixers of a change, task reviews, break-tests, and finishers. The owner set this cap on 2026-11-29. It overrides the target and the steps in [`flow/limits.md`](flow/limits.md) until the owner changes it.
 - **Cap in total.** A subagent for work that the lead agent does not do inline (the investigation of a failure, the read of logs, a diagnosis run, a fix of CI) does not count against that cap. The total of subagents that run at one time, of both kinds, is at most 7, as long as the resource log shows memory below 80 % and CPU throttling below 20 %. The heavy slots stay as they are. Use a delegation agent when it keeps work out of the context of the lead agent, not to start more work. The owner decided this on 2026-11-30.
 - The harness of Claude Code also limits the subagents (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, six by default). Only the owner can change it.
-- The lead agent starts the resource logger at the start of a session if it does not run: `node nodejs/wishem/docs/flow-scripts/resource-log.mjs`, in the background. The log `~/.local/state/wishem/resources.csv` gives the memory, the CPU, the throttling, and the slots in use of the container, once a minute.
-- Lint, type check, test, and build commands run in slots. One lock for each slot makes sure that each slot runs one command at a time. The file `~/.local/state/wishem/heavy-slots` holds the number of slots (default 2, at most 4). Each agent, and this includes the lead agent, runs each such command from the root of its worktree in this form:
+- The lead agent starts the resource logger at the start of a session if it does not run: `node nodejs/wishem/docs/flow-scripts/resource-log.mjs`, in the background. The log `/workspace/.agent/wishem/resources.csv` gives the memory, the CPU, the throttling, and the slots in use of the container, once a minute.
+- Lint, type check, test, and build commands run in slots. One lock for each slot makes sure that each slot runs one command at a time. The file `/workspace/.agent/wishem/heavy-slots` holds the number of slots (default 2, at most 4). Each agent, and this includes the lead agent, runs each such command from the root of its worktree in this form:
 
   ```bash
   node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>
@@ -191,14 +191,16 @@ After each stop, do a retrospective. A subagent that stops because of a usage li
 
 ## How a session continues the work
 
-The state of the work is not kept in a summary. Each kind of state has one place, and a script reads the places:
+The state of the work is not kept in a summary. Each kind of state has one place, and a script reads the places. The state folder `/workspace/.agent/wishem` is on the `/workspace` mount, so it survives a rebuild of the devcontainer. The home folder does not.
+
+The places:
 
 - The tasks, their status, milestones, and blockers: the project and the relations of the issues. An order between two changes that the relations do not show: a "blocked by" relation, which the lead agent removes when the order is met.
 - A question or a review for the owner: an issue of the type `Question` or `Review`, with the owner as assignee.
 - A decision of the owner about the process: this file. About the product: `rules.md`, or the specification that it changes.
 - A change in work (the task, the base commits, the rulings, the findings that wait): its ledger.
 - A fact for the next retrospective: [Process notes](https://github.com/twin-digital/opus/issues/521).
-- The work of the lead agent that is not in a ledger (each running subagent with its id, its change, and the step on its return; the queue for a free slot; the steps after a merge; the owner rules that are not yet in this file): the lead sheet, `~/.local/state/wishem/lead.md`.
+- The work of the lead agent that is not in a ledger (each running subagent with its id, its change, and the step on its return; the queue for a free slot; the steps after a merge; the owner rules that are not yet in this file): the lead sheet, `/workspace/.agent/wishem/lead.md`.
 
 Rules that keep these places complete:
 
@@ -220,7 +222,7 @@ After a summary of the context, do steps 1 to 4 again. A summary can lose the st
 A summary must not be the only record of the work of the lead agent. Then a summary with a general hint, such as "continue as lead agent", is sufficient:
 
 - Change the lead sheet with `sheet.mjs` at each dispatch, at each return of a subagent, at each merge, and at each new rule of the owner. Keep it short: it holds only the running agents, the next steps, and the owner rules that are not yet in this file. At a merge, remove the done rows (`sheet.mjs drop`). They are in the ledger, the issue, or the pull request. Run `state.mjs --sheet` to print it.
-- The lead agent starts a session with `claude --settings ~/.local/state/wishem/lead-settings.json`. The file holds `autoCompactWindow` 239000, so that a compact occurs near 200k tokens. It also holds a `SessionStart` hook with the matcher `startup|clear|compact|resume`, which runs `~/.local/state/wishem/resume-hook.mjs`, and a `PreCompact` hook with the matcher `auto`, which runs `~/.local/state/wishem/no-subagent-compact.mjs`. The global `~/.claude/settings.json` has no resume hook for this work. No subagent compacts: the `PreCompact` hook ends with exit code 2 when its input has `agent_id`, because the window of `lead-settings.json` also applies to subagents. The resume hook adds steps 1 to 4, the lead sheet, and the event checklist of the memory to the context after each summary. The main checkout is not current, so the hook copies this file and `state.mjs` from `origin/main` to `~/.local/state/wishem/main/`, and each file of `docs/flow/` to `~/.local/state/wishem/main/flow/`. Steps 1 and 2 use these copies.
+- The lead agent starts a session with `claude --settings /workspace/.agent/wishem/lead-settings.json`. The file holds `autoCompactWindow` 239000, so that a compact occurs near 200k tokens. It also holds a `SessionStart` hook with the matcher `startup|clear|compact|resume`, which runs `/workspace/.agent/wishem/resume-hook.mjs`, and a `PreCompact` hook with the matcher `auto`, which runs `/workspace/.agent/wishem/no-subagent-compact.mjs`. The global `~/.claude/settings.json` has no resume hook for this work. No subagent compacts: the `PreCompact` hook ends with exit code 2 when its input has `agent_id`, because the window of `lead-settings.json` also applies to subagents. The resume hook adds steps 1 to 4, the lead sheet, and the event checklist of the memory to the context after each summary. The main checkout is not current, so the hook copies this file and `state.mjs` from `origin/main` to `/workspace/.agent/wishem/main/`, and each file of `docs/flow/` to `/workspace/.agent/wishem/main/flow/`. Steps 1 and 2 use these copies.
 - A resume reads this core file only. Read a file of `flow/` at the event that the list names.
 - The lead agent delegates each long read (a log, a ledger of more than 100 lines, a long file, a long list) to a subagent, and reads the short report.
 - After a summary, trust the lead sheet over the summary where they differ. Do not start a subagent that the lead sheet shows as running. Wait for its notification.

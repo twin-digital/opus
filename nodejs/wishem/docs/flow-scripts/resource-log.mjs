@@ -1,9 +1,8 @@
 // Samples the resources of this container (cgroup v2) once a minute and appends one CSV line to resources.csv.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { STATE_DIR as dir } from './state-dir.mjs'
 
-const dir = join(homedir(), '.local', 'state', 'wishem')
 const out = join(dir, 'resources.csv')
 const CG = '/sys/fs/cgroup'
 const LOCKS = [
@@ -17,6 +16,10 @@ const intervalMs = Number(process.argv[2] ?? 60000)
 const MB = 1024 * 1024
 
 if (!existsSync(out)) {
+  if (!existsSync(dir) && !existsSync(dirname(dir))) {
+    console.error(`resource-log: the folder ${dirname(dir)} does not exist`)
+    process.exit(1)
+  }
   mkdirSync(dir, { recursive: true })
   appendFileSync(
     out,

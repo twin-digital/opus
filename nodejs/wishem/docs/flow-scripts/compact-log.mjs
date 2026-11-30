@@ -1,7 +1,7 @@
 // Keeps a durable log of each compact of a lead agent session, with its cost and its saving, from the transcripts.
 // Usage: node compact-log.mjs record [--transcript <path>]... [--log <path>]
 //        node compact-log.mjs report [--since <ISO time>] [--json] [--log <path>]
-// The log is the CSV `~/.local/state/wishem/compacts.csv`. It holds numbers, times, and session IDs only.
+// The log is the CSV `/workspace/.agent/wishem/compacts.csv`. It holds numbers, times, and session IDs only.
 //
 // `record` upserts one row for each `system`/`compact_boundary` entry. The key is the session and the time of the
 // boundary. A row is replaced when the segment after it has at least as many calls as before (the segment still grows).
@@ -52,6 +52,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, ren
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { STATE_DIR } from './state-dir.mjs'
 import { TOKEN_WEIGHTS, modelWeight } from './token-weights.mjs'
 
 const MARK = 'WISHEM LEAD AGENT RESUME'
@@ -65,7 +66,7 @@ const READ_ONLY_TOOLS = /^(Read|Grep|Glob|ToolSearch|Skill|TaskGet|TaskList|Task
 const WRITING_BASH =
   /\bgit\s+(commit|push|add|checkout|switch|merge|rebase|reset|stash|worktree\s+(add|remove)|branch\s+-[dD])|\bgh\s+(pr|issue)\s+(create|merge|edit|comment|close|reopen)|\bgh\s+api\b.*(--method|-X)\s*(POST|PATCH|PUT|DELETE)|(^|[\s;&|])(rm|mv|cp|mkdir|tee|pnpm|npm)\s|[^0-9&>]>>?\s*[^&\s]|ship\.mjs|merge-when-green/
 
-const DEFAULT_LOG = join(homedir(), '.local', 'state', 'wishem', 'compacts.csv')
+const DEFAULT_LOG = join(STATE_DIR, 'compacts.csv')
 const COLUMNS = [
   'time',
   'session',
