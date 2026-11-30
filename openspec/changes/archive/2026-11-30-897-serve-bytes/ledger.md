@@ -47,3 +47,8 @@ The plan is reviewed (one opus review, one fix round, at `3a8e5f30`). Draft pull
 - T5-M6, T6-M2, T6-M3, T8-M3: dropped. Follow-up not needed (reasons in triage.md).
 - F-O1 to F-O3: not in this wave.
 - IDs T7-M4 and T7-M5 do not exist in any file; the review of Task 7 has 5 findings and T7-M6 is the sixth.
+
+## Final re-review
+
+- Result: 0 Critical, 0 Important, 3 Minor. R-M1 (`ps` without `-ww`) and R-M2 (stale comment) are fixed in the last commit. R-M3 is dropped.
+- UI checks at `e4781e4c` passed: three-renderers 4 of 4 on 3 runs alone, workbench-archive 25 on Node 26, workbench-app 241. The re-reviewer repeated them after the wave.
