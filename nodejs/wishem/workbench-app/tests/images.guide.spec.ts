@@ -17,8 +17,37 @@ import {
 } from './bytes-support.js'
 
 // Steps 2 to 6 and 8 of "The test guide": the stage draws the image of an asset.
-// The longest test has at most 23 waits of 10 seconds (WAIT_MS). The expected time is 10 seconds: the timeout is 240 seconds.
-test.setTimeout(240_000)
+// The longest test has at most 27 waits of 10 seconds (WAIT_MS). The expected time of a wait is less than 2 seconds: the timeout is 300 seconds.
+test.setTimeout(300_000)
+
+/**
+ * Rejects when the work does not settle in WAIT_MS. A late result goes to `onLate`.
+ */
+const bounded = async <T>(name: string, work: Promise<T>, onLate?: (value: T) => unknown): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  const state = { late: false }
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          state.late = true
+          reject(new Error(`Timeout of ${String(WAIT_MS)} ms while waiting for: ${name}`))
+        }, WAIT_MS)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+    if (state.late) {
+      void work.then((value) => onLate?.(value)).catch(() => undefined)
+    }
+  }
+}
+
+const openBounded = () =>
+  bounded('open of the workbench', openWorkbench(), (late) => {
+    late.link.close()
+  })
 
 const STAGE = 'section[aria-label="Stage"]'
 const COLORS = new Map([
@@ -137,7 +166,7 @@ const put = async (port: Port, bytes: Buffer, hash: string) => {
 const count = async (page: Page) => Number(/Count:? (\d+)/.exec((await page.locator(STAGE).textContent()) ?? '')?.[1])
 
 test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a stop with a run', async ({ page }) => {
-  const { link, port } = await openWorkbench()
+  const { link, port } = await openBounded()
   try {
     const requests: string[] = []
     page.on('request', (request) => requests.push(request.url()))
@@ -167,7 +196,7 @@ test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a s
 
     // Step 4: a rewind of the hub gives `RING` again, in the picture and in the file.
     expect(seq).toBeGreaterThan(0)
-    expect(await port.submit(hubInputs.rewind((seq ?? 1) - 1))).toMatchObject({ ok: true })
+    expect(await bounded('rewind', port.submit(hubInputs.rewind((seq ?? 1) - 1)))).toMatchObject({ ok: true })
     await until(port, 'H1 in the asset', () => assetHash(port) === H1)
     await expectImage(page, H1)
     expect(readFileSync(resolve(ASSETS, 'ring.png')).equals(RING)).toBe(true)
@@ -200,7 +229,7 @@ test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a s
 test('step 8: a failed load draws nothing, and a new URL or a new link draws again', async ({ browser, baseURL }) => {
   // A Playwright route turns off the HTTP cache. The test checks the failed-load flow, not a cache effect.
   const context = await browser.newContext({ baseURL })
-  const { link, port } = await openWorkbench()
+  const { link, port } = await openBounded()
   try {
     // The file holds `RING2` before the page opens.
     await put(port, RING2, H2)

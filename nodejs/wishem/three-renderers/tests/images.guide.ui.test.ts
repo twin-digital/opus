@@ -25,26 +25,41 @@ import {
 // Steps 9 to 12 of the test guide: the React page draws the image of an asset.
 const UNREACHABLE = 'The construct is not reachable. The page tries again.'
 // The expected time of a wait is less than 2 seconds, and of a start or a close less than 5 seconds.
-// Each test has at most 20 waits of WAIT_MS and 12 waits of START_MS: the sum is 300 seconds, and the test limit is above it.
+// Each test has at most 30 waits of WAIT_MS and 12 waits of START_MS: the sum is 360 seconds, and the test limit is above it.
 const WAIT_MS = 6_000
 const START_MS = 15_000
-const TEST_MS = 330_000
+const TEST_MS = 400_000
 
-// Rejects when the promise does not settle in `ms`.
-const within = async <T>(name: string, ms: number, work: Promise<T>): Promise<T> => {
+const lateCleanups: Promise<unknown>[] = []
+
+/**
+ * Rejects when the work does not settle in `ms`.
+ * A result that arrives after the limit goes to `onLate`. `settleLate` awaits that cleanup.
+ */
+const within = async <T>(name: string, ms: number, work: Promise<T>, onLate?: (value: T) => unknown): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
+  const state = { late: false }
   try {
     return await Promise.race([
       work,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
+          state.late = true
           reject(new Error(`Timeout of ${String(ms)} ms while waiting for: ${name}`))
         }, ms)
       }),
     ])
   } finally {
     clearTimeout(timer)
+    if (state.late) {
+      lateCleanups.push(work.then((value) => onLate?.(value)).catch(() => undefined))
+    }
   }
+}
+
+// Awaits the cleanup of each result that arrived after its limit.
+const settleLate = async () => {
+  await Promise.allSettled(lateCleanups.splice(0))
 }
 const SVG = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><style>rect{fill:#0a0}</style>' +
@@ -52,10 +67,14 @@ const SVG = Buffer.from(
 )
 
 const sizeOf = (page: Page) =>
-  page.evaluate(() => {
-    const image = document.querySelector<HTMLImageElement>('#box img')
-    return image === null ? null : [image.naturalWidth, image.naturalHeight]
-  })
+  within(
+    'size of the image',
+    WAIT_MS,
+    page.evaluate(() => {
+      const image = document.querySelector<HTMLImageElement>('#box img')
+      return image === null ? null : [image.naturalWidth, image.naturalHeight]
+    }),
+  )
 
 // Closes each target, even when a close fails. Rejects with the first failure.
 const closeAll = async (targets: ({ close: () => Promise<unknown> } | undefined)[]) => {
@@ -90,9 +109,15 @@ const withStage = async (modelFolder: string, body: (stage: Stage) => Promise<vo
       'start of the construct',
       START_MS,
       startSampleConstruct({ port: 0, paused: true, modelFolder }),
+      (late) => late.close(),
     )
     const hubPort = Number(new URL(construct.linkUrl).port)
-    page = await within('start of the page', START_MS, startReactPage({ port: 0, hubPort, log: () => undefined }))
+    page = await within(
+      'start of the page',
+      START_MS,
+      startReactPage({ port: 0, hubPort, log: () => undefined }),
+      (late) => late.close(),
+    )
 
     const endpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
     assert.notEqual(endpoint, undefined, 'WISHEM_BROWSER_WS_ENDPOINT is set. Run the test with "test:ui".')
@@ -115,6 +140,7 @@ const withStage = async (modelFolder: string, body: (stage: Stage) => Promise<vo
           'restart of the construct',
           START_MS,
           startSampleConstruct({ port: hubPort, paused: true, modelFolder: folder }),
+          (late) => late.close(),
         )
       },
       hubPort,
@@ -132,10 +158,19 @@ const withStage = async (modelFolder: string, body: (stage: Stage) => Promise<vo
             message: `${color} at ${x}`,
           })
           .toBe(true),
-      marker: () => tab.evaluate(() => (window as unknown as { marker?: number }).marker),
+      marker: () =>
+        within(
+          'marker',
+          WAIT_MS,
+          tab.evaluate(() => (window as unknown as { marker?: number }).marker),
+        ),
     })
   } finally {
-    await closeAll([browser, page, construct])
+    try {
+      await closeAll([browser, page, construct])
+    } finally {
+      await settleLate()
+    }
   }
 }
 
@@ -155,20 +190,26 @@ const withProduct = async (hashes: [string, string?], body: (product: string) =>
 }
 
 const setMarker = (tab: Page) =>
-  tab.evaluate(() => {
-    ;(window as unknown as { marker: number }).marker = 1
-  })
+  within(
+    'set of the marker',
+    WAIT_MS,
+    tab.evaluate(() => {
+      ;(window as unknown as { marker: number }).marker = 1
+    }),
+  )
 
 // Submits the hash of the image as an input of its own link.
 const applyHash = async (linkUrl: string, hash: string) => {
   let link: RemoteLink | undefined
+  const socket = new WebSocket(linkUrl)
   try {
     const opened = await within(
       'open of the link',
       START_MS,
-      webSocketChannel(new WebSocket(linkUrl)).then((channel) =>
-        openLink(channel, [{ id: 'e2e-images', kind: 'input' }]),
-      ),
+      webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'e2e-images', kind: 'input' }])),
+      (late) => {
+        late.close()
+      },
     )
     link = opened
     const result = await within(
@@ -182,6 +223,8 @@ const applyHash = async (linkUrl: string, hash: string) => {
     assert.equal(result.ok, true, `the value ${hash} is applied`)
   } finally {
     link?.close()
+    socket.close()
+    await settleLate()
   }
 }
 
