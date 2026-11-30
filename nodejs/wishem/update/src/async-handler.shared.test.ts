@@ -246,12 +246,14 @@ describe('a handler that returns a shared value', () => {
 })
 
 describe('a handler that returns a value with code of the script', () => {
-  const run = async (make: () => unknown) => {
+  /** Runs the call of the handler in `around`, so a replaced built-in stays in place only for that synchronous call. */
+  type Around = <T>(call: () => T) => T
+  const run = async (make: () => unknown, around: Around = (call) => call()) => {
     const hub = open(make)
     const input = hub.attach({ id: 'input', kind: 'input' })
     hub.start()
     await input.submit({ type: UPDATE_START })
-    await input.submit(timeInputs.advance(50))
+    await around(() => input.submit(timeInputs.advance(50)))
     await late()
     expect(rejections).toEqual([])
     expect(uncaught).toEqual([])
@@ -280,21 +282,23 @@ describe('a handler that returns a value with code of the script', () => {
     ['resolves', () => Promise.resolve(1)],
   ])('is a fault for a promise with a replaced Promise[Symbol.species] that %s', async (_name, make) => {
     const original = Reflect.getOwnPropertyDescriptor(Promise, Symbol.species) as PropertyDescriptor
-    Object.defineProperty(Promise, Symbol.species, {
-      configurable: true,
-      get: () => {
-        if (inSilence()) {
-          floats()
-          setTimeout(fail, 1)
-        }
-        return Promise
-      },
+    await run(make, (call) => {
+      Object.defineProperty(Promise, Symbol.species, {
+        configurable: true,
+        get: () => {
+          if (inSilence()) {
+            floats()
+            setTimeout(fail, 1)
+          }
+          return Promise
+        },
+      })
+      try {
+        return call()
+      } finally {
+        Object.defineProperty(Promise, Symbol.species, original)
+      }
     })
-    try {
-      await run(make)
-    } finally {
-      Object.defineProperty(Promise, Symbol.species, original)
-    }
   })
 
   it('is a fault for a promise with a constructor that is not configurable and a species that floats', async () => {
@@ -312,21 +316,23 @@ describe('a handler that returns a value with code of the script', () => {
   it('is a fault for a frozen promise with a replaced Promise.prototype.constructor', async () => {
     const original = Reflect.getOwnPropertyDescriptor(Promise.prototype, 'constructor') as PropertyDescriptor
     const value = Object.freeze(Promise.resolve(1))
-    try {
-      await run(() => {
+    await run(
+      () => {
         Reflect.defineProperty(Promise.prototype, 'constructor', {
           configurable: true,
           writable: true,
           value: faultySpecies(),
         })
-        queueMicrotask(() => {
-          Reflect.defineProperty(Promise.prototype, 'constructor', original)
-        })
         return value
-      })
-    } finally {
-      Reflect.defineProperty(Promise.prototype, 'constructor', original)
-    }
+      },
+      (call) => {
+        try {
+          return call()
+        } finally {
+          Reflect.defineProperty(Promise.prototype, 'constructor', original)
+        }
+      },
+    )
   })
 
   it.each([
@@ -374,32 +380,39 @@ describe('a handler that returns a value with code of the script', () => {
   it('is a fault when the global Promise is replaced', async () => {
     const original = globalThis.Promise
     const value = Promise.reject(new Error('async boom'))
-    try {
-      await run(() => {
+    await run(
+      () => {
         // eslint-disable-next-line @typescript-eslint/no-extraneous-class
         globalThis.Promise = class Fake {} as unknown as PromiseConstructor
-        queueMicrotask(() => {
-          globalThis.Promise = original
-        })
         return value
-      })
-    } finally {
-      globalThis.Promise = original
-    }
+      },
+      (call) => {
+        try {
+          return call()
+        } finally {
+          globalThis.Promise = original
+        }
+      },
+    )
   })
 
   it('is a fault when Symbol.hasInstance of Promise gives false', async () => {
     const original = Reflect.getOwnPropertyDescriptor(Promise, Symbol.hasInstance)
-    Object.defineProperty(Promise, Symbol.hasInstance, { configurable: true, value: () => false })
-    try {
-      await run(() => Promise.reject(new Error('async boom')))
-    } finally {
-      if (original) {
-        Object.defineProperty(Promise, Symbol.hasInstance, original)
-      } else {
-        Reflect.deleteProperty(Promise, Symbol.hasInstance)
-      }
-    }
+    await run(
+      () => Promise.reject(new Error('async boom')),
+      (call) => {
+        Object.defineProperty(Promise, Symbol.hasInstance, { configurable: true, value: () => false })
+        try {
+          return call()
+        } finally {
+          if (original) {
+            Object.defineProperty(Promise, Symbol.hasInstance, original)
+          } else {
+            Reflect.deleteProperty(Promise, Symbol.hasInstance)
+          }
+        }
+      },
+    )
   })
 
   it('is a fault for a promise of another realm', async () => {
