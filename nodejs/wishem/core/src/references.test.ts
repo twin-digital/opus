@@ -171,6 +171,11 @@ describe('findComponent', () => {
     expect(findComponent(scope, MISSING)).toBeUndefined()
   })
 
+  it('gives nothing for the ID of an entity or an asset', () => {
+    expect(findComponent(scope, ENTITY)).toBeUndefined()
+    expect(findComponent(scope, ASSET)).toBeUndefined()
+  })
+
   it('finds the component in the own model first', () => {
     const own: Model = {
       definitions: [caption],
@@ -206,6 +211,15 @@ describe('checkComponentReference', () => {
     } else {
       expect.unreachable('the reason is requirement')
     }
+  })
+
+  it('gives the first item that the target does not meet, not the first item', () => {
+    const requires = [
+      { name: 'image', type: 'string' },
+      { name: 'sound', type: 'bytes' },
+    ] as const
+    const result = checkComponentReference(scope, field([...requires]), CAPTION_COMPONENT)
+    expect(result).toMatchObject({ ok: false, reason: 'requirement', unmet: { name: 'sound', type: 'bytes' } })
   })
 
   it('treats no requires as the empty requirement', () => {

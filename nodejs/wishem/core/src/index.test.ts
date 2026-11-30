@@ -41,6 +41,14 @@ describe('the package exports', () => {
     ])
   })
 
+  it('gives the helpers of the prop names', () => {
+    expect(api.fieldName).toBeTypeOf('function')
+    expect(api.isPropName).toBeTypeOf('function')
+    expect(api.propNames).toBeTypeOf('function')
+    expect(api.newPropMap).toBeTypeOf('function')
+    expect(api.mappedProps).toBeTypeOf('function')
+  })
+
   it('gives isFieldRequirementList', () => {
     expect(api.isFieldRequirementList).toBeTypeOf('function')
   })

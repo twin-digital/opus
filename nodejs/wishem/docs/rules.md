@@ -49,8 +49,8 @@ Rejected: to build a kit for one genre before the first game. A kit is what the 
 **R8. A prompt is always stored with its result.** (**Agreed**)
 This applies to behaviors, generated sprites, generated room layouts, and every later kind of generated thing.
 
-**R9. For a behavior, the prompt is the source and the code is derived.** (**Agreed**)
-Code that does not do what the prompt says is a bug. The fix is a code change. Code that does what the prompt says and that the designer dislikes is a design change. The fix is a prompt change.
+**R9. For a behavior that comes from a wish, the prompt is the source and the code is derived.** (**Agreed**)
+A native behavior has no prompt as its source. Code that does not do what the prompt says is a bug. The fix is a code change. Code that does what the prompt says and that the designer dislikes is a design change. The fix is a prompt change.
 Reason: the designer does not need to read code.
 Rejected: behaviors only as rules in data. Rules can be read without a run, but they cannot express everything, and a rule system must exist first. A rule system can be added later as one more concept.
 
