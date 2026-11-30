@@ -21,9 +21,10 @@ const END_LIMIT_MS = 12_000
 const NONE_LIMIT_MS = 3000
 const START_LIMIT_WAIT_MS = 18_000
 const REAPER_LIMIT_MS = 5000
-const REAPER_START_LIMIT_MS = 5000
-// The line of a blocked handler comes after the call limit of 5 seconds of the script host.
-const BLOCKING_LINE_LIMIT_MS = 15_000
+// The workbench process reads no output of the script process while a handler blocks, and the call limit of the host
+// is 5 seconds. A blocked handler shows as CPU time of the script process. The wait ends before the call limit.
+const BLOCKED_LIMIT_MS = 4000
+const BLOCKED_CPU_TICKS = 20
 
 interface Run {
   child: ChildProcess
@@ -53,6 +54,17 @@ const alive = (pid: number) => {
     return !/^\d+ \(.*\) Z /.test(readFileSync(`/proc/${String(pid)}/stat`, 'utf8'))
   } catch {
     return false
+  }
+}
+
+/** The CPU time of the process in clock ticks. */
+const cpuTicks = (pid: number) => {
+  try {
+    const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    return Number(fields[11]) + Number(fields[12])
+  } catch {
+    return 0
   }
 }
 
@@ -208,10 +220,11 @@ describe('the start script with the workbench scripts, as a process', () => {
     'ends a script process that a handler blocks, in less than 5 seconds after SIGKILL',
     { timeout: 40_000 },
     async () => {
-      writeAppBar("export default { changed: () => { console.log('blocking'); while (true) {} } }\n")
+      writeAppBar('export default { changed: () => { while (true) {} } }\n')
       const started = run([])
       const { link: address, scriptPid } = await running(started)
       const workbenchPid = started.child.pid as number
+      const idleTicks = cpuTicks(scriptPid)
       const channel = await webSocketChannel(new WebSocket(address))
       const link = await openLink(channel, [{ id: 'tester', kind: 'input' }])
       try {
@@ -219,16 +232,13 @@ describe('the start script with the workbench scripts, as a process', () => {
           .submit(storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE, value: 'A' }))
           .catch(() => undefined)
         await until(
-          () => started.output().includes('wishem: scripts: blocking'),
-          () => started.output(),
-          BLOCKING_LINE_LIMIT_MS,
+          () => cpuTicks(scriptPid) - idleTicks >= BLOCKED_CPU_TICKS,
+          () => 'the handler does not block',
+          BLOCKED_LIMIT_MS,
         )
-        await until(
-          () => reapersOf(workbenchPid, scriptPid).length > 0,
-          () => 'the reaper does not start',
-          REAPER_START_LIMIT_MS,
-        )
+        // The host ends a blocked script process 5 seconds after the call. The kill comes before that.
         expect(reapersOf(workbenchPid, scriptPid)).toHaveLength(1)
+        expect(alive(scriptPid)).toBe(true)
 
         started.child.kill('SIGKILL')
         const killed = Date.now()
