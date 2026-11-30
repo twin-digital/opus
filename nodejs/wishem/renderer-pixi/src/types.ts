@@ -1,9 +1,9 @@
 import type { Container, Texture } from 'pixi.js'
-import type { FieldValue, Id } from '@thrashplay/wishem-core'
+import type { Component, FieldValue, Id } from '@thrashplay/wishem-core'
 import type { Port } from '@thrashplay/wishem-hub'
 
-/** The two operations of a port that a renderer uses. */
-export type PortReader = Pick<Port, 'read' | 'subscribe'>
+/** The operations of a port that a renderer uses. `bytesUrl` gives the URL of the bytes of a content hash. */
+export type PortReader = Pick<Port, 'read' | 'subscribe'> & { bytesUrl?: (hash: string) => string }
 
 /**
  * The state of the texture of one content hash.
@@ -20,12 +20,25 @@ export interface Viewport {
 
 export type ViewProps = Readonly<Record<string, FieldValue | undefined>>
 
+/**
+ * The tools that `update` gets as its fourth argument.
+ */
+export interface PixiViewTools {
+  /** The first enabled component of the type in the enabled asset. */
+  assetComponent(asset: FieldValue | undefined, componentType: Id): Component | undefined
+  /**
+   * The state of the texture of a content hash. Gives `failed` for a value that is not a hash.
+   * Only valid in the `update` that got the tools: a later call throws.
+   */
+  texture(hash: FieldValue | undefined): TextureState
+}
+
 /** The default export of a PixiJS view file. */
 export interface PixiView<Props = ViewProps, Display extends Container = Container> {
   /** Makes the display object of one component. Called one time for each component. */
   create(): Display
-  /** Sets each property of the object from the props and the viewport only. */
-  update(display: Display, props: Props, viewport: Viewport): void
+  /** Sets each property of the object from the props, the viewport, and the tools. */
+  update(display: Display, props: Props, viewport: Viewport, tools: PixiViewTools): void
 }
 
 export interface CollectedView {

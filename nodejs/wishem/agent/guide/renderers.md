@@ -8,16 +8,16 @@ A renderer draws the joined state of a construct. Wishem has three renderers: Re
 - A renderer draws nothing for a disabled component and nothing for a component of a disabled entity.
 - The order is the order of the entities, and for one entity the order of its components. A later view is drawn over an earlier one.
 - Each view has a sidecar `<name>.view.json` with the entry `kind` and a prop map. See the topic `sidecars`.
-- A view gets one prop for each name of the prop map. A renderer draws no asset. The prop of an `asset` field is the ID, and the prop of a `bytes` field is the hash.
+- A view gets one prop for each name of the prop map. The prop of an `asset` field is the ID, and the prop of a `bytes` field is the hash. A view that draws an image reads the asset with the tools of its renderer.
 - No single interface hides the renderers. A view of one kind does not run in a renderer of another kind.
 
 ## The kinds
 
-| Kind    | The view file | The default export                                                | What a view gets                        |
-| ------- | ------------- | ----------------------------------------------------------------- | --------------------------------------- |
-| `react` | `<name>.tsx`  | A React component.                                                | The props and the prop `wishem`.        |
-| `pixi`  | `<name>.ts`   | An object with `create()` and `update(display, props, viewport)`. | The props and the size of the viewport. |
-| `godot` | `<name>.gd`   | A script that extends `RefCounted`, with `create` and `update`.   | The props and the size of the viewport. |
+| Kind    | The view file | The default export                                                       | What a view gets                                    |
+| ------- | ------------- | ------------------------------------------------------------------------ | --------------------------------------------------- |
+| `react` | `<name>.tsx`  | A React component.                                                       | The props and the prop `wishem`.                    |
+| `pixi`  | `<name>.ts`   | An object with `create()` and `update(display, props, viewport, tools)`. | The props, the size of the viewport, and the tools. |
+| `godot` | `<name>.gd`   | A script that extends `RefCounted`, with `create` and `update`.          | The props and the size of the viewport.             |
 
 ## React
 
@@ -41,14 +41,37 @@ export default ClearColor
 
 ## PixiJS
 
-A PixiJS view has two functions. `create()` makes the display object of one component. The renderer calls it one time for each component. `update(display, props, viewport)` sets the display object from the props and the viewport only.
+A PixiJS view has two functions. `create()` makes the display object of one component. The renderer calls it one time for each component. `update(display, props, viewport, tools)` sets the display object from the props, the viewport, and the tools. A view with three parameters also works.
 
 ```text
 export default {
   create: () => new Graphics(),
-  update: (display, props, viewport) => { /* set the properties of display */ },
+  update: (display, props, viewport, tools) => { /* set the properties of display */ },
 }
 ```
+
+### Images in a PixiJS view
+
+`tools.assetComponent(asset, componentType)` gives the first enabled component of the type in the enabled asset. `tools.texture(hash)` gives the state of a texture: `loading`, `ready` with the PixiJS texture, or `failed`. A value that is not a hash gives `failed`. A call after the `update` ends throws.
+
+```text
+update: (sprite, { image }, viewport, tools) => {
+  const component = tools.assetComponent(image, IMAGE_TYPE)
+  const state = tools.texture(component?.fields[IMAGE_BYTES_FIELD])
+  if (state.status === 'loading') {
+    sprite.visible = sprite.texture !== Texture.EMPTY
+    return
+  }
+  sprite.visible = state.status === 'ready'
+  sprite.texture = state.status === 'ready' ? state.texture : Texture.EMPTY
+}
+```
+
+- Ask for the texture in each `update`. The renderer frees a texture that the last `update` did not ask for.
+- Keep the picture while the state is `loading`.
+- Never destroy a texture of the renderer.
+- An image has at most 32 MiB and a side of 1 to 4096 pixels. A renderer has at most 256 hashes, 4 loads at one time, and 134217728 decoded pixels in use. An image above a limit has the state `failed`.
+- PixiJS draws no image of the type `image/svg+xml`. The state is `failed`. The React renderer draws it.
 
 The prop of a `reference` field is the ID of the entity. The renderer draws each entity that a field names at the top level. A view that throws is hidden, and the error goes to `onError`. The renderer sends no input.
 

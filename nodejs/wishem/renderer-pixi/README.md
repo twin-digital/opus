@@ -30,7 +30,7 @@ The renderer sends no input, attaches no subsystem, and does not close the port.
 A view file `<name>.ts` has a default export with two functions:
 
 - `create()` makes the display object of one component. The renderer calls it one time for each component.
-- `update(display, props, viewport)` sets each property of the object from the props and the viewport only.
+- `update(display, props, viewport, tools)` sets each property of the object from the props, the viewport, and the tools. A view with fewer parameters also works. See "Images".
 
 The sidecar of the view file is `<name>.view.json`:
 
@@ -55,6 +55,41 @@ The entry `props` is the prop map. It maps the name of each prop to the ID of a 
 
 A file with the name `*.test.ts` is never a view file.
 
+## Images
+
+The fourth argument of `update` has two functions:
+
+- `tools.assetComponent(asset, componentType)` gives the first enabled component of the type in the enabled asset, or no value.
+- `tools.texture(hash)` gives the state of the texture of a content hash: `{ status: 'loading' }`, `{ status: 'ready', texture }`, or `{ status: 'failed' }`. A value that is not a hash gives `failed`, with no request and no error. A call after the `update` that got the tools throws.
+
+```ts
+update: (sprite, { image }, viewport, tools) => {
+  const component = tools.assetComponent(image, IMAGE_TYPE)
+  const state = tools.texture(component?.fields[IMAGE_BYTES_FIELD])
+  if (state.status === 'loading') {
+    sprite.visible = sprite.texture !== Texture.EMPTY
+    return
+  }
+  sprite.visible = state.status === 'ready'
+  sprite.texture = state.status === 'ready' ? state.texture : Texture.EMPTY
+}
+```
+
+Rules for a view:
+
+- Ask for the texture in each `update`. The renderer counts the hashes that the last `update` asked for.
+- Keep the picture while the state is `loading`. The renderer keeps the old texture ready until the new one is ready.
+- Never destroy a texture of the renderer. The renderer unloads a texture that no view uses, and a destroyed texture breaks the render.
+- The state `failed` is final while the hash is in use. The error goes to `onError` one time.
+
+The renderer loads the bytes of each hash one time, from the URL that `bytesUrl` of the port gives (no credentials). It ends a load that takes more than 30 seconds. At the end of a load, it calls `update` again for each drawn component. It makes and removes no display object then.
+
+Limits: a body of at most 32 MiB, a side of 1 to 4096 pixels, 4 loads at one time, 256 hashes, and 134217728 decoded pixels of the hashes in use. An image above a limit gets `failed`. A hash that a limit refused loads when a release gives room.
+
+PixiJS draws no image of the type `image/svg+xml`: its state is `failed`, and the error says that PixiJS cannot draw an SVG image and that the React renderer can.
+
+In a test, `stubPixiViewTools(images?)` makes the tools. The default `assetComponent` gives no value, and the default `texture` gives `failed`.
+
 ## The order and `enabled`
 
 The renderer draws each enabled component of each entity in the part `store`. A component is enabled when it has `enabled: true` and its entity has `enabled: true`. The renderer makes no display object for any other component.
@@ -69,7 +104,7 @@ A view gets one prop for each name of the prop map of its sidecar, in the order 
 
 A prop has no value when the component omits the field. The prop of a `reference` field is the ID of the entity. The prop of a `reference-list` field is the list of IDs, in the order of the value. The renderer holds no entity, and draws each entity that a field names at the top level.
 
-The prop of a `bytes` field is the string of the value (the content hash). The prop of an `asset` field is the string of the value (the ID of the asset). The renderer draws no asset: it keeps no display object for a component of an asset, also when the component type has a view. The prop of a `component` field is the string of the value (the ID of the component).
+The prop of a `bytes` field is the string of the value (the content hash). The prop of an `asset` field is the string of the value (the ID of the asset). The renderer keeps no display object for a component of an asset, also when the component type has a view. A view of a component that uses an asset reads the asset with `tools.assetComponent`. The prop of a `component` field is the string of the value (the ID of the component).
 
 A name whose field the component type does not have gives no value. The renderer writes one warning with `console.warn` for each such name. The renderer writes the warnings again only when they change. The line of a warning is:
 
