@@ -140,8 +140,10 @@ describe('a product construct process with an asynchronous error of a script', (
   let folder = ''
   let scripts = ''
   let ownChild: ChildProcess | undefined
+  let opened = false
 
   const setup = async (code: string) => {
+    opened = true
     folder = await mkdtemp(join(tmpdir(), 'wishem-manager-script-errors-'))
     scripts = join(folder, 'scripts')
     await mkdir(scripts, { recursive: true })
@@ -181,9 +183,10 @@ describe('a product construct process with an asynchronous error of a script', (
   afterEach(async () => {
     ownChild?.kill('SIGKILL')
     ownChild = undefined
-    if (manager === undefined) {
+    if (!opened) {
       return
     }
+    opened = false
     let left: number[]
     try {
       await manager.close()
@@ -237,7 +240,7 @@ describe('a product construct process with an asynchronous error of a script', (
     new Promise((resolve, reject) => {
       const matching = () => lines.filter((line) => pattern.test(line))
       if (matching().length > skip) {
-        resolve(matching()[skip] as string)
+        resolve(matching()[skip])
         return
       }
       const timer = setTimeout(() => {
@@ -245,7 +248,7 @@ describe('a product construct process with an asynchronous error of a script', (
         reject(new Error(`no line ${String(pattern)} in ${String(WAIT_MS)} ms:\n${lines.join('\n')}`))
       }, WAIT_MS)
       const waiter = () => {
-        const found = matching()[skip]
+        const found = matching().at(skip)
         if (found !== undefined) {
           clearTimeout(timer)
           waiters = waiters.filter((candidate) => candidate !== waiter)
@@ -305,7 +308,11 @@ describe('a product construct process with an asynchronous error of a script', (
       expect(construct().pid).toBe(pid)
       expect(entry()?.status).toBe('running')
       expect(countOf(stateOf())).toBe(9)
-      expect(lines.filter((candidate) => LINE.test(candidate))).toHaveLength(1)
+      expect(
+        lines.filter((candidate) =>
+          candidate.startsWith('wishem: construct play: the script Counter has an asynchronous error: '),
+        ),
+      ).toHaveLength(1)
       expect(pids).toEqual([pid])
     },
   )
@@ -320,7 +327,11 @@ describe('a product construct process with an asynchronous error of a script', (
     await send(advance)
     await send(setCount(9))
     expect(countOf(stateOf())).toBe(9)
-    expect(lines.filter((candidate) => LINE.test(candidate))).toHaveLength(1)
+    expect(
+      lines.filter((candidate) =>
+        candidate.startsWith('wishem: construct play: the script Counter has an asynchronous error: '),
+      ),
+    ).toHaveLength(1)
     expect(construct().pid).toBe(pid)
   })
 
@@ -338,7 +349,11 @@ describe('a product construct process with an asynchronous error of a script', (
     await send(setCount(9))
     expect(countOf(stateOf())).toBe(9)
     expect(construct().pid).toBe(pid)
-    expect(lines.filter((candidate) => LINE.test(candidate))).toHaveLength(2)
+    expect(
+      lines.filter((candidate) =>
+        candidate.startsWith('wishem: construct play: the script Counter has an asynchronous error: '),
+      ),
+    ).toHaveLength(2)
   })
 
   it('gives a line for an error of the top-level code, and the construct runs', { timeout: TEST_MS }, async () => {

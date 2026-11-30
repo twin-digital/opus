@@ -182,7 +182,8 @@ describe('an async handler in the workbench script process', () => {
   /** The `index`-th line that matches `LINE`, raced with the end of the process. Rejects after `EVENT_MS`. */
   const lineBeforeDown = (host: ScriptHost, index = 0): Promise<string> =>
     new Promise((resolve, reject) => {
-      const found = () => lines.filter((line) => LINE.test(line))[index]
+      const found = () =>
+        lines.filter((line) => line.startsWith('the script Widget has an asynchronous error: ')).at(index)
       const done = (action: () => void) => {
         clearTimeout(timer)
         waiters = waiters.filter((candidate) => candidate !== waiter)
@@ -229,7 +230,7 @@ describe('an async handler in the workbench script process', () => {
       expect(pinged.writes).toMatchObject([
         { type: 'set-field', payload: { component: C2, field: LABEL, value: 'pong' } },
       ])
-      expect(lines.filter((line) => LINE.test(line))).toHaveLength(1)
+      expect(lines.filter((line) => line.startsWith('the script Widget has an asynchronous error: '))).toHaveLength(1)
       expect(host.state).toBe('running')
       expect(alive(host.pid)).toBe(true)
       expect(downs).toEqual([])
@@ -265,7 +266,7 @@ describe('an async handler in the workbench script process', () => {
       check()
     })
     expect(downs[0]).toContain('exit code 1')
-    expect(lines.filter((line) => LINE.test(line))).toEqual([])
+    expect(lines.filter((line) => line.startsWith('the script Widget has an asynchronous error: '))).toEqual([])
   }, 60_000)
 
   it('ends the process with exit code 1 and its text for an error of our own code', async () => {

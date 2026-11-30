@@ -106,6 +106,7 @@ switch (scenario) {
     break
   case 'own-hostile':
     withLines()
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
     void Promise.reject(hostile())
     break
   case 'own-after-scope':
@@ -161,12 +162,14 @@ switch (scenario) {
   case 'scope-hostile':
     withLines()
     inScript(script('A'), () => {
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
       void Promise.reject(hostile())
     })
     break
   case 'scope-trap-rejection':
     withLines()
     inScript(script('A'), () => {
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
       void Promise.reject(
         new Proxy(
           {},
@@ -208,9 +211,9 @@ switch (scenario) {
     const loader = './node.ts'
     const { loadScriptSet } = (await import(loader)) as typeof import('./node.js')
     withLines()
-    await loadScriptSet(folder as string)
+    await loadScriptSet(folder)
     break
   }
   default:
-    throw new Error(`unknown case ${String(scenario)}`)
+    throw new Error(`unknown case ${scenario}`)
 }
