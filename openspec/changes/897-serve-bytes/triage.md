@@ -23,3 +23,7 @@ T5-M3 | M | guide test clients leak when a wait times out | fixed | cleanup on a
 T5-M4 | M | Vite row lost product views and passes the links | fixed | full row text restored, box taller, both themes viewed
 T5-M5 | M | workbench-app README names the change in permanent docs | fixed | text removed
 T5-M6 | M | removing only sandbox from the CSP leaves all tests green | deferred | follow-up (lead decides): default-src none already blocks the script
+T6-I1 | I | test timeout of 5000 ms is below the fetch limits of 10000 ms | fixed | testTimeout 60000 set; re-review clean
+T6-M1 | M | wider label sits 2 units from its neighbour in the container diagram | fixed | label wrapped to three lines, gap about 9 units, both themes viewed
+T6-M2 | M | vite.config.d proxy key change is outside the file list and unpinned by a test | deferred | follow-up (lead decides): the change is correct and needed, 13 tests failed before it
+T6-M3 | M | no test shows an asset file wins over bytesFolder | rejected | both files hold the same bytes, so the order cannot show in a result
