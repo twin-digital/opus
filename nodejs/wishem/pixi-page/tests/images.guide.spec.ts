@@ -110,48 +110,50 @@ const start = async (modelFolder: string) => {
   }
 }
 
-/**
- * Runs the function in the page with its own limit.
- */
-const evaluate = <A, R>(page: Page, what: string, fn: (argument: A) => R | Promise<R>, argument?: A) =>
-  within(what, page.evaluate(fn as (argument: A | undefined) => R | Promise<R>, argument), WAIT_MS)
-
 const setMarker = (page: Page) =>
-  evaluate(page, 'set of the marker', () => {
-    ;(window as unknown as { marker: number }).marker = 1
-  })
+  within(
+    'set of the marker',
+    page.evaluate(() => {
+      ;(window as unknown as { marker: number }).marker = 1
+    }),
+  )
 
-const marker = (page: Page) => evaluate(page, 'marker', () => (window as unknown as { marker?: number }).marker)
+const marker = (page: Page) =>
+  within(
+    'marker',
+    page.evaluate(() => (window as unknown as { marker?: number }).marker),
+  )
 
 /**
  * Decodes a PNG in the page (2D canvas) and gives the colors of the points that differ from the expected colors.
  */
 const mismatches = (page: Page, png: Buffer, points: readonly Point[]) =>
-  evaluate(
-    page,
+  within(
     'colors of the picture',
-    async ({ base64, list }: { base64: string; list: readonly Point[] }) => {
-      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-      const canvas = document.createElement('canvas')
-      canvas.width = bitmap.width
-      canvas.height = bitmap.height
-      const context = canvas.getContext('2d')
-      if (context === null) {
-        throw new Error('no 2D context')
-      }
-      context.drawImage(bitmap, 0, 0)
-      const wrong: string[] = []
-      for (const [x, y, color] of list) {
-        const expected = [1, 3, 5].map((index) => Number.parseInt(color.slice(index, index + 2), 16))
-        const actual = Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3))
-        if (actual.some((value, channel) => Math.abs(value - expected[channel]) > 2)) {
-          wrong.push(`(${String(x)}, ${String(y)}) is rgb(${actual.join(', ')}), not ${color}`)
+    page.evaluate(
+      async ({ base64, list }) => {
+        const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+        const canvas = document.createElement('canvas')
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        const context = canvas.getContext('2d')
+        if (context === null) {
+          throw new Error('no 2D context')
         }
-      }
-      return wrong
-    },
-    { base64: png.toString('base64'), list: points },
+        context.drawImage(bitmap, 0, 0)
+        const wrong: string[] = []
+        for (const [x, y, color] of list) {
+          const expected = [1, 3, 5].map((index) => Number.parseInt(color.slice(index, index + 2), 16))
+          const actual = Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3))
+          if (actual.some((value, channel) => Math.abs(value - expected[channel]) > 2)) {
+            wrong.push(`(${String(x)}, ${String(y)}) is rgb(${actual.join(', ')}), not ${color}`)
+          }
+        }
+        return wrong
+      },
+      { base64: png.toString('base64'), list: points },
+    ),
   )
 
 /**

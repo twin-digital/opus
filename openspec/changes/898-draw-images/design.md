@@ -480,16 +480,16 @@ construct() { node -e "import('$R/nodejs/wishem/three-renderers/src/sample-const
 
 Automated:
 
-| Steps        | Test file                                                                                                                                                |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1            | `command/src/cli.test.ts`, `sample-product/src/root-entry.test.ts`                                                                                       |
-| 2–6          | `workbench-app/tests/images.guide.spec.ts` (browser; the server `--bytes` of #897)                                                                       |
+| Steps        | Test file                                                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1            | `command/src/cli.test.ts`, `sample-product/src/root-entry.test.ts`                                                                                                                                                             |
+| 2–6          | `workbench-app/tests/images.guide.spec.ts` (browser; the server `--bytes` of #897)                                                                                                                                             |
 | 7            | `workbench-app/src/start.images.guide.test.ts` (two starts on one port; a `connectLink` client of the stage link draws with the React renderer in jsdom; jsdom has no Vite client, so the test does not show a reload by Vite) |
-| 8            | `sample-product/views/react/Sprite.test.tsx`, `workbench-app/tests/images.guide.spec.ts` (a new browser context, a blocked route)                        |
-| 9–12, React  | `three-renderers/tests/images.guide.ui.test.ts`                                                                                                          |
-| 9–13, PixiJS | `pixi-page/tests/images.guide.spec.ts` (pixels: first, new version, rewind, construct stopped, new link, SVG, wide image)                                |
-| 13           | `renderer-pixi/src/image-loader.test.ts`, `texture-cache.test.ts` (each limit)                                                                           |
-| 14           | `product-build/tests/images.page.ui.test.ts`                                                                                                             |
+| 8            | `sample-product/views/react/Sprite.test.tsx`, `workbench-app/tests/images.guide.spec.ts` (a new browser context, a blocked route)                                                                                              |
+| 9–12, React  | `three-renderers/tests/images.guide.ui.test.ts`                                                                                                                                                                                |
+| 9–13, PixiJS | `pixi-page/tests/images.guide.spec.ts` (pixels: first, new version, rewind, construct stopped, new link, SVG, wide image)                                                                                                      |
+| 13           | `renderer-pixi/src/image-loader.test.ts`, `texture-cache.test.ts` (each limit)                                                                                                                                                 |
+| 14           | `product-build/tests/images.page.ui.test.ts`                                                                                                                                                                                   |
 
 Only a person checks that a change shows no empty frame (steps 3 and 10); the PixiJS part of it is tested with a load that the test holds.
 
