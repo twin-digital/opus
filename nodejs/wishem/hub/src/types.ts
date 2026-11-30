@@ -63,6 +63,12 @@ export interface Port {
   close(): void
 }
 
+/** A port of a link. */
+export interface RemotePort extends Port {
+  /** The URL of the bytes of a content hash, for the reader of this link. Throws when the link has no WebSocket address. */
+  bytesUrl(hash: string): string
+}
+
 /** The joined state after one sequence number. It refers to the parts and copies none. */
 export interface Checkpoint {
   readonly seq: number
