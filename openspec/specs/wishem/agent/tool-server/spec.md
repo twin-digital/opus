@@ -195,7 +195,7 @@ The tool `query` SHALL give one JSON object with `componentTypes` (each with its
 #### Scenario: The product
 
 - **WHEN** the workbench runs with the model, the views, and the scripts of the sample product, and a client calls `query` for the target `product`
-- **THEN** the result holds the component types `Counter` and `Color`, the view `Count` and the script `Count` under `Counter`, the view `ClearColor` and the script `Color` under `Color`, and the one entity of the sample product with its two components in their order
+- **THEN** the result holds the component types `Counter`, `Color`, `Image`, and `Sprite`, the view `Count` and the script `Count` under `Counter`, the view `ClearColor` and the script `Color` under `Color`, the view `Sprite` under `Sprite`, no view and no script under `Image`, and the one entity of the sample product with its two components in their order
 
 #### Scenario: One component type
 

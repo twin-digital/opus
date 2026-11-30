@@ -37,7 +37,7 @@ The PixiJS page SHALL be a part of the private package `@thrashplay/wishem-pixi-
 
 ### Requirement: The ClearColor view fills the viewport
 
-The page SHALL have one PixiJS view, `ClearColor`, attached to the component type `Color` of the sample product by its sidecar. The view SHALL fill the full viewport with the color of its prop `color`, as the requirement "A color of the sample construct is #rrggbb" of `wishem/renderers/sample-construct` gives it. When the prop has no value, or its value is not a color, the view SHALL fill the full viewport with the fallback color `#ff00ff`. The display object of the view SHALL stay visible.
+The page SHALL have the PixiJS view `ClearColor`, attached to the component type `Color` of the sample product by its sidecar. The view SHALL fill the full viewport with the color of its prop `color`, as the requirement "A color of the sample construct is #rrggbb" of `wishem/renderers/sample-construct` gives it. When the prop has no value, or its value is not a color, the view SHALL fill the full viewport with the fallback color `#ff00ff`. The display object of the view SHALL stay visible.
 
 #### Scenario: A color
 
@@ -223,3 +223,32 @@ The page server SHALL pass each request with a path that starts with `/bytes/` t
 
 - **WHEN** a client asks the page server for a hash that the construct does not have
 - **THEN** the response has status 404 and `Cache-Control: no-store`
+
+### Requirement: The PixiJS page draws images
+
+The page SHALL have the PixiJS view `Sprite` of the sample product, from the folder `views/pixi/` of that package. It SHALL draw the image of the asset of each `Sprite` component from the bytes that the construct serves. After a loss of the link, the page SHALL keep the last image, and after a new link it SHALL draw the image of the new state. A screenshot test SHALL prove the first image, a new version, and the image after a new link.
+
+#### Scenario: The first image
+
+- **WHEN** the page opens a construct whose `Sprite` component names an asset with the 2 by 2 image `RING`
+- **THEN** the picture shows `RING` at the point (0, 0) above the clear color
+
+#### Scenario: A new version of the image
+
+- **WHEN** the hash of the asset becomes the hash of the 3 by 1 image `RING2`
+- **THEN** the picture shows `RING2` with no reload of the page
+
+#### Scenario: A rewind
+
+- **WHEN** the hub of the construct goes back to the event before the new version
+- **THEN** the picture shows `RING`
+
+#### Scenario: A new link
+
+- **WHEN** the construct stops and starts again on the same port with `RING2` as the image of the asset
+- **THEN** the page shows `RING` while the construct is stopped, and `RING2` after the new link
+
+#### Scenario: An SVG image
+
+- **WHEN** the image of the asset is an SVG image
+- **THEN** the page draws no image for the component, the console has one line with `PixiJS cannot draw an SVG image`, and the clear color stays
