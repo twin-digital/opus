@@ -23,7 +23,7 @@ For each task, the sublead does these steps:
 
 Rules for the children:
 
-- The sublead ends its turn while a child works. The notification of the child wakes the sublead. The sublead does not poll and does not use a wait loop. The owner tested this on 2026-11-30.
+- The sublead ends its turn while a child works. The notification of the child wakes the sublead. The sublead does not poll and does not use a wait loop. The lead agent tested this on 2026-11-30.
 - The sublead starts a new agent for each fix. It gives the new agent the report file of the earlier one. It never sends a message to an agent that stopped.
 - The sublead sets the model on each Agent call. It puts `#<change>` and the task number in each description, for example `#911 T3 implementer`. `token-log.mjs` reads the change from the description.
 - The children start no agents. The sublead is the only exception to the rule that a subagent starts no subagent.
@@ -59,7 +59,9 @@ Finding T3-I1: the claim of the finding in one sentence
 ```
 
 - The ID is `T<task number>-<severity letter><number>`. The severity letter is `C` (Critical), `I` (Important), or `M` (Minor). Examples: `T3-C1`, `T3-I2`, `T3-M1`.
-- The line starts with `Finding ` or with `- Finding `. Other lines are free text. The check ignores them.
+- A re-review continues the numbers of the IDs. An ID is not used twice in the review files of a change.
+- Each review file has exactly one line `Findings: <n>`. The number `n` is the number of distinct finding IDs in that file. A review with no finding has `Findings: 0`.
+- A line that starts with `Finding` or with `- Finding ` has the exact format above. A `Findings:` line is the exception. Other lines are free text. The check ignores them.
 
 The sublead writes one line for each ID in `openspec/changes/<change>/triage.md`:
 
@@ -71,13 +73,14 @@ T3-I1 | I | the claim in about 10 words | fixed | the reason
 - The severity letter is the letter of the ID.
 - The disposition is `fixed`, `deferred`, `rejected`, or `escalated`.
 - The reason is not empty.
+- Each ID has one line, and each line has an ID of a given review. A line that starts like an ID (`T3-I1 ...`) has this format.
 
 Rules for the dispositions:
 
-- The sublead can defer a Minor finding only. It names the follow-up in the reason, for example `follow-up #123`.
+- The sublead can defer a Minor finding only. The reason has the text `follow-up`, for example `follow-up #123`.
 - The sublead rejects no Critical or Important finding.
 - An Important finding is fixed and re-reviewed, or escalated.
-- A Critical finding is escalated at once. This is a stop.
+- A Critical finding has the disposition `escalated`, at once. This is a stop. Any other disposition of a Critical finding is a failure.
 
 The sublead runs `node nodejs/wishem/docs/flow-scripts/triage-check.mjs openspec/changes/<change>/triage.md <review file>...` before it ends. It gives the lines to the lead agent. It commits the triage file with the ledger.
 
