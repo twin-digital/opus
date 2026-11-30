@@ -1,56 +1,38 @@
-import { createHash } from 'node:crypto'
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import {
+  BASE,
+  FETCH_MS,
+  H1,
+  H2,
+  RING,
+  RING2,
+  WAIT_MS,
+  assetHash,
+  endState,
+  hashOf,
+  putRing,
+  startPlay,
+  until,
+} from './bytes-support.js'
 
 // Steps 9 and 9a of "The test guide": the browser draws the bytes of an asset from the address of the page.
 // 3 waits of 10 seconds (the start of `play` takes about 1 second) and the actions: the timeout is 60 seconds.
-const BASE = 'http://127.0.0.1:4194'
-const LINK = 'ws://127.0.0.1:4194/link'
-const WAIT_MS = 10_000
-const FETCH_MS = 5_000
-
 test.setTimeout(60_000)
 
-const ASSETS = resolve(import.meta.dirname, '..', '.e2e-bytes-product', 'assets')
-const RING = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC',
-  'base64',
-)
-const RING2 = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAIAAACUgoPjAAAADUlEQVR42mPQCDgBQQAQ6gPBPg3YTwAAAABJRU5ErkJggg==',
-  'base64',
-)
-const hashOf = (data: Buffer) => `sha256-${createHash('sha256').update(data).digest('hex')}`
 const fixtureFile = (name: string) =>
   readFileSync(resolve(import.meta.dirname, 'fixtures', 'bytes', 'product', 'assets', name))
-const H1 = hashOf(RING)
-const H2 = hashOf(RING2)
 const STYLED = hashOf(fixtureFile('styled.svg'))
 const SCRIPTED = hashOf(fixtureFile('scripted.svg'))
 
 /** The path of a hash at the route of the workbench and at the route of `play`. */
 const ROUTES = [(hash: string) => `/bytes/${hash}`, (hash: string) => `/constructs/play/bytes/${hash}`]
 
-/** Waits for a state of a link: `check` holds after the next event, or now. */
-const until = (port: Port, name: string, check: () => boolean): Promise<void> =>
-  new Promise((resolvePromise, reject) => {
-    const timer = setTimeout(() => {
-      unsubscribe()
-      reject(new Error(`Timeout of ${String(WAIT_MS)} ms while waiting for: ${name}`))
-    }, WAIT_MS)
-    const done = () => {
-      if (check()) {
-        clearTimeout(timer)
-        unsubscribe()
-        resolvePromise()
-      }
-    }
-    const unsubscribe = port.subscribe(done)
-    done()
-  })
+// The server is shared with `images.guide.spec.ts`: the file ends with `RING` in the asset file and `play` stopped.
+test.afterAll(async () => {
+  await endState()
+})
 
 /** Draws the image at `path` of the page on a canvas, and gives its size and its first pixel. */
 const draw = (page: Page, path: string) =>
@@ -80,22 +62,16 @@ const draw = (page: Page, path: string) =>
     }
   }, path)
 
+/** Waits until the `img` of the stage is loaded with the width 2 (`RING`). */
+const expectStageImage = (page: Page) =>
+  expect(page.locator('section[aria-label="Stage"] img')).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })
+
 const requestCount = async () =>
   (
     (await (await fetch(`${BASE}/__bytes-requests`, { signal: AbortSignal.timeout(FETCH_MS) })).json()) as {
       count: number
     }
   ).count
-
-/** A link to the workbench with `play` running. */
-const startPlay = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
-  const port: Port = link.ports.guide
-  const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
-  await port.submit(constructInputs.start('play', { running: false }))
-  await until(port, 'play runs', () => entry()?.status === 'running')
-  return { link, port }
-}
 
 const withPlay = async (use: (port: Port) => Promise<void>) => {
   const { link, port } = await startPlay()
@@ -122,21 +98,18 @@ test.describe('the bytes of the workbench page', () => {
   test('step 9a: a new asset file draws at each route while the page stays open', async ({ page }) => {
     await withPlay(async (port) => {
       await page.goto('/')
-      const part = () => port.read()['product-bytes'] as Record<string, unknown>
-      const part2 = () => Object.hasOwn(part(), H2)
-      expect(part2()).toBe(false)
-      const applied = until(port, 'H2 in product-bytes', part2)
-      const partial = resolve(ASSETS, '.save-ring.png')
+      expect(assetHash(port)).toBe(H1)
       try {
-        writeFileSync(partial, RING2)
-        renameSync(partial, resolve(ASSETS, 'ring.png'))
+        const applied = until(port, 'H2 in the asset', () => assetHash(port) === H2)
+        putRing(RING2)
         await applied
         for (const route of ROUTES) {
           expect(await draw(page, route(H2))).toEqual({ width: 3, height: 1, pixels: solid(3, 1, [40, 80, 200]) })
         }
       } finally {
-        writeFileSync(partial, RING)
-        renameSync(partial, resolve(ASSETS, 'ring.png'))
+        const restored = until(port, 'H1 in the asset', () => assetHash(port) === H1)
+        putRing(RING)
+        await restored
       }
     })
   })
@@ -178,20 +151,29 @@ test.describe('the bytes of the workbench page', () => {
   }) => {
     await withPlay(async () => {
       const first = await context.newPage()
+      const start = await requestCount()
       await first.goto(`${BASE}/`)
-      await draw(first, ROUTES[0]?.(H1) ?? '')
+      await expectStageImage(first)
+      await draw(first, ROUTES[0](H1))
       const before = await requestCount()
-      expect(before).toBeGreaterThan(0)
+      // The stage and the route each send one request.
+      expect(before).toBeGreaterThanOrEqual(start + 2)
       const second = await context.newPage()
       await second.goto(`${BASE}/`)
-      await draw(second, ROUTES[0]?.(H1) ?? '')
-      const transfer = await second.evaluate((hash) => {
-        const entry = performance.getEntriesByType('resource').find((candidate) => candidate.name.endsWith(hash)) as
-          PerformanceResourceTiming | undefined
-        return entry?.transferSize
-      }, H1)
-      expect(transfer).toBe(0)
+      await expectStageImage(second)
+      await draw(second, ROUTES[0](H1))
       expect(await requestCount()).toBe(before)
+      for (const route of ROUTES) {
+        const transfer = await second.evaluate(
+          (url) => {
+            const entry = performance.getEntriesByType('resource').find((candidate) => candidate.name === url) as
+              PerformanceResourceTiming | undefined
+            return entry?.transferSize
+          },
+          `${BASE}${route(H1)}`,
+        )
+        expect(transfer).toBe(0)
+      }
     })
   })
 })
