@@ -11,6 +11,8 @@ The caps of the section [Limits on agents](../autonomous-flow.md#limits-on-agent
 
 ## The steps for the limit of subagents
 
+The caps above override these steps until the owner changes the caps.
+
 Lint, type checks, tests, and builds use much memory. They can stop the container.
 
 - The owner raised the target to ten subagents at one time on 2026-11-28. The lead agent raises the limit one step at a time, from six.
@@ -37,4 +39,4 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
 - The script stops the wait for a slot after 15 seconds, with exit code 75 and no run of the command. The agent then tries the same command again, at most 40 times. Each other exit code is the exit code of the command: do not run the command again for it.
 - A command that does not end holds the lock. `timeout 140` stops the command after 140 seconds, with exit code 124.
 - A subagent that gets exit code 124, or that does not get the lock in 40 tries, does not try again. It stops and reports the result, with the output of `lslocks`, which shows the process that holds the lock.
-- More than one subagent can implement at the same time, each one in the worktree of its change. Each other work of an agent, such as to read, to write, and to design, needs no lock.
+- Reading, writing, and design work of an agent need no lock.

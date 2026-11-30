@@ -21,7 +21,7 @@ Then:
 - When no task can start after the task in progress, see "A notice to the phone of the owner".
 - The owner answers in a comment on the issue and tells the lead agent. The owner does not close the issue.
 - The lead agent records the answer in the OpenSpec change that uses it. If that change does not exist, the lead agent records the answer in a comment on the issue of each task that waited. Then the lead agent sets the tasks that waited to `Todo` and closes the discovery issue.
-- An answer that changes a limit of the owner also changes this file, in a pull request.
+- An answer that changes a limit of the owner also changes `autonomous-flow.md`, in a pull request.
 
 ## A notice to the phone of the owner
 

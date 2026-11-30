@@ -2,21 +2,21 @@
 
 This file gives the rules for work on Wishem that an agent does with little help from the owner. The owner gave these rules on 2026-11-27.
 
-The **lead agent** is the agent that directs the work. The lead agent reads this file in full at the start of each session and after each compact. The lead agent reads a file of the folder [`flow`](flow/) at the event that the table below names. It reads the first two files once for each session, and again after each compact. A **subagent** does one task for the lead agent. A subagent does not read this file. The lead agent puts each rule that a subagent needs in the brief of the subagent.
+The **lead agent** is the agent that directs the work. The lead agent reads this file in full at the start of each session and after each compact. A **subagent** does one task for the lead agent. A subagent does not read this file. The lead agent puts each rule that a subagent needs in the brief of the subagent.
 
-| Read                                                   | Before                                                                                  |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| [subagents](flow/subagents.md)                         | you start a subagent                                                                    |
-| [briefs-and-reviews](flow/briefs-and-reviews.md)       | you write a brief or start a review                                                     |
-| [scripts](flow/scripts.md)                             | you use a flow script that this file does not show                                      |
-| [limits](flow/limits.md)                               | you change the number of slots                                                          |
-| [tokens](flow/tokens.md)                               | you run `token-log.mjs`, `usage-report.mjs`, or `compact-stats.mjs`                     |
-| [discovery-and-notices](flow/discovery-and-notices.md) | you create a discovery issue, send a notice, or handle a stall of the credentials       |
-| [break-tests](flow/break-tests.md)                     | you create or start a break-test                                                        |
-| [milestone-complete](flow/milestone-complete.md)       | the last change of a milestone is merged, or you write a test guide                     |
-| [ports](flow/ports.md)                                 | you add or move a port of a test server, or test Docker containers                      |
-| [release](flow/release.md)                             | you merge the Version Packages pull request, or make a release                          |
-| [retrospective](flow/retrospective.md)                 | you do a retrospective, change a procedure of this file, or add a note to Process notes |
+The folder [`flow`](flow/) holds the rules for events. Read the file for an event BEFORE the event. The main checkout is not current, so read `~/.local/state/wishem/main/flow/<name>.md`. If that file does not exist, run `git show origin/main:nodejs/wishem/docs/flow/<name>.md`. Read the first two files once for each session, and again after each compact.
+
+- [subagents](flow/subagents.md): you start a subagent, or choose the next work
+- [briefs-and-reviews](flow/briefs-and-reviews.md): you write a brief, start a review, or create a follow-up issue
+- [scripts](flow/scripts.md): you use a flow script that this file does not show
+- [limits](flow/limits.md): you change the number of slots, or the resource log shows memory above 80 % or throttling above 20 % for ten minutes
+- [tokens](flow/tokens.md): you run `token-log.mjs`, `usage-report.mjs`, or `compact-stats.mjs`
+- [discovery-and-notices](flow/discovery-and-notices.md): you create a discovery issue, apply an answer of the owner, send a notice, or handle a stall of the credentials
+- [break-tests](flow/break-tests.md): you create or start a break-test
+- [milestone-complete](flow/milestone-complete.md): the last change of a milestone is merged, or you write a test guide
+- [ports](flow/ports.md): you add or move a port of a test server, or test Docker containers
+- [release](flow/release.md): you merge the Version Packages pull request, or make a release
+- [retrospective](flow/retrospective.md): you do a retrospective, change a procedure of this file, or add a note to Process notes
 
 ## The aim
 
@@ -61,7 +61,7 @@ The owner decided on 2026-11-28 when a milestone is ready for autonomous work.
 - **What runs with no label.** Break-tests, CI faults, issues of the type `Bug`, and changes to the flow. This work adds no new product behavior. Work of R1 Tech Debt that is not a `Bug` issue is paused. See "The token budget".
 - **The next milestone.** When a released milestone is complete, the lead agent goes on with the next released milestone: the order of `roadmap.md`, else the lowest number. When no milestone is released, the lead agent tells the owner that no released milestone is left, and does only the work that "What runs with no label" permits. No held milestone starts by itself.
 
-The owner checks a milestone before it sets the label. The checks are in [`flow/milestone-complete.md`](flow/milestone-complete.md).
+The steps of this file apply to each released milestone. A rule that names the architecture applies only to the architecture. The owner checks a milestone before it sets the label ([`flow/milestone-complete.md`](flow/milestone-complete.md#what-the-owner-checks-before-the-label)).
 
 To read the label: `GH_ORG=twin-digital gh api repos/twin-digital/opus/issues/<n> --jq '.labels[].name'`. `state.mjs` prints the held milestones.
 
@@ -103,7 +103,7 @@ The owner decided these rules on 2026-11-29. The reasons and the dates are in [`
 - **Fewer lead calls.** Use `ship.mjs` for each push and `sheet.mjs` for each change of the lead sheet. Put independent calls in one batch.
 - **One watcher for each pull request or run.** For a pull request, run only `merge-when-green.mjs <number>` in the background. After a merge, run one `ci-log.mjs --run <id> --wait` in the background for the run of `main`. Start no second watcher (`gh pr checks --watch`, `gh run watch`) for the same thing.
 - The weekly limit resets on Sunday at 01:00 UTC. The target is to use the full limit by Saturday 23:00 to 01:00 UTC, and not before.
-- Run `usage-report.mjs status` at least every 4 hours of work. When it ends with exit code 3, follow [`flow/tokens.md`](flow/tokens.md).
+- Record each report of the owner with `usage-report.mjs add <percent>`. Run `usage-report.mjs status` at least every 4 hours of work. When it ends with exit code 3, follow [`flow/tokens.md`](flow/tokens.md).
 
 ## Where a change is permitted
 
@@ -137,6 +137,8 @@ In each other case, decide. The lead agent can change the blueprint, and this in
 Each feature has an OpenSpec change and a specification. The `CLAUDE.md` of the repository gives the workflow. These rules replace parts of it:
 
 - The lead agent does the brainstorm alone. It does not ask the owner the questions of the brainstorm.
+- A change gets no break-test. Break-tests run once for each library package when a milestone is complete.
+- The rules for the count of reviews and for what a reviewer checks are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md#reviews).
 - Run lint, the type check, and the tests only for the packages that the change touches. Example: `pnpm exec turbo run lint typecheck test --filter @thrashplay/wishem-core`.
 - Run Prettier on the files that the change touches.
 - Do not run the pre-commit hook or the pre-push hook. Commit and push with `--no-verify`. The hooks check each package of the repository.
@@ -150,12 +152,6 @@ Each feature has an OpenSpec change and a specification. The `CLAUDE.md` of the 
 - Use each skill that the workflow names, as the skill is written. A brief does not replace a skill. See [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
 - When the lead agent does a step in a lighter form than the workflow gives, it tells the owner in the same message, with the reason.
 - A change that a person can use or see has a section "The test guide" in its design, and each step of it that a program can do is also an automated test. The rules for these steps, and for the brief of each planner and reviewer, are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
-
-### Reviews
-
-- A change with two or more tasks has a review of each task and one final review of the full branch.
-- A change with one task has one review: the final review of the full branch. The diff of the task is the diff of the branch, so a review of the task reads the same code.
-- Each review checks the rules in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md). The final reviewer does the steps of the test guide and runs the checks of each dependent package.
 
 ## The scope of a task
 
@@ -185,6 +181,8 @@ Stop and tell the owner in each of these cases:
   - Send one notice to the owner (see [A notice to the phone of the owner](flow/discovery-and-notices.md#a-notice-to-the-phone-of-the-owner)). Do not send a second notice for the same stall.
   - Go on with the local work: applies, reviews, and break-tests whose scope the lead agent knows. A step on GitHub waits (a push, a pull request, a merge, an issue, the board).
 
+After each stop, do a retrospective. A subagent that stops because of a usage limit gets one notice to the owner, but no retrospective.
+
 ## How a session continues the work
 
 The state of the work is not kept in a summary. Each kind of state has one place, and a script reads the places:
@@ -199,6 +197,7 @@ The state of the work is not kept in a summary. Each kind of state has one place
 Rules that keep these places complete:
 
 - A decision of the owner is recorded when it is in one of these places on `main`, or in a comment on the issue that it changes. A decision that is only in the conversation of a session is not recorded.
+- Add one comment of one or two lines to [Process notes](https://github.com/twin-digital/opus/issues/521) at once after each of these events: a pull request needs more than two rounds of corrections; a review finds a fault that an earlier step could find; a subagent does a task again or fails because its brief lacks a fact; a rule of this file is not clear or two rules disagree; the owner corrects a decision or says that a question was not necessary; a task is blocked for a reason that is not a discovery question; the container stops or the memory is too low to start a subagent.
 - Push the branch of a change as a draft pull request when the plan is committed. The plan and each later commit are then not only on one computer.
 - Commit the ledger of a change in the folder of the change, as `ledger.md`, after each task and before each push. It is archived with the change, as the record of the rulings.
 
@@ -215,7 +214,7 @@ After a summary of the context, do steps 1 to 4 again. A summary can lose the st
 A summary must not be the only record of the work of the lead agent. Then a summary with a general hint, such as "continue as lead agent", is sufficient:
 
 - Change the lead sheet with `sheet.mjs` at each dispatch, at each return of a subagent, at each merge, and at each new rule of the owner. Keep it short: it holds only the running agents, the next steps, and the owner rules that are not yet in this file. At a merge, remove the done rows (`sheet.mjs drop`). They are in the ledger, the issue, or the pull request. Run `state.mjs --sheet` to print it.
-- The lead agent starts a session with `claude --settings ~/.local/state/wishem/lead-settings.json`. The file holds `autoCompactWindow` 200000 and a `SessionStart` hook with the matcher `startup|clear`, for lead sessions only. The global `SessionStart` hook in `~/.claude/settings.json` has the matcher `compact|resume`. It runs `~/.local/state/wishem/resume-hook.mjs`, which adds steps 1 to 4, the lead sheet, and the event checklist of the memory to the context after each summary. The main checkout is not current, so the hook copies this file and `state.mjs` from `origin/main` to `~/.local/state/wishem/main/`, and steps 1 and 2 use these copies.
-- A resume reads this core file only. Read a file of [`flow`](flow/) from `origin/main` (`git show origin/main:nodejs/wishem/docs/flow/<name>`) at the event that the table names.
+- The lead agent starts a session with `claude --settings ~/.local/state/wishem/lead-settings.json`. The file holds `autoCompactWindow` 200000 and a `SessionStart` hook with the matcher `startup|clear`, for lead sessions only. The global `SessionStart` hook in `~/.claude/settings.json` has the matcher `compact|resume`. It runs `~/.local/state/wishem/resume-hook.mjs`, which adds steps 1 to 4, the lead sheet, and the event checklist of the memory to the context after each summary. The main checkout is not current, so the hook copies this file and `state.mjs` from `origin/main` to `~/.local/state/wishem/main/`, and each file of `docs/flow/` to `~/.local/state/wishem/main/flow/`. Steps 1 and 2 use these copies.
+- A resume reads this core file only. Read a file of `flow/` at the event that the list names.
 - The lead agent delegates each long read (a log, a ledger of more than 100 lines, a long file, a long list) to a subagent, and reads the short report.
 - After a summary, trust the lead sheet over the summary where they differ. Do not start a subagent that the lead sheet shows as running. Wait for its notification.

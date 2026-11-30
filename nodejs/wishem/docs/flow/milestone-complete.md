@@ -21,7 +21,7 @@ Read this file after the last change of a milestone is merged, and before you wr
    - What was built, how it was built, and the reason.
    - Each important decision that the lead agent made alone.
    - Each change to blueprint text that had the label **Agreed**.
-   - The result of the retrospective. See [Retrospective](retrospective.md#retrospective).
+   - The result of the retrospective. Do the retrospective before you create this issue. See [Retrospective](retrospective.md#retrospective).
    - If the milestone published a build that a person can install, and where it is.
 7. Merge the Version Packages pull request with `merge-when-green.mjs`, and check the release `@thrashplay/wishem@<version>` and its files (see [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted)). Put the link of the release in the review issue.
 8. Continue with the next released milestone (see [When a milestone is ready](../autonomous-flow.md#when-a-milestone-is-ready)). Do not wait for the review.
@@ -39,5 +39,4 @@ The owner asked for this document on 2026-11-27. It is the test plan of the mile
 
 ## What the owner checks before the label
 
-- **What the owner checks before the label.** The milestone has its issues, each with its scope. Each open question is decided or is in a `Question` issue. During the work, the lead agent can still ask in `Question` issues.
-- **The rules are general.** The steps of this file (planning, apply, review, and completion of a milestone) apply to each released milestone. A rule that names the architecture applies only to the architecture.
+- The milestone has its issues, each with its scope. Each open question is decided or is in a `Question` issue. During the work, the lead agent can still ask in `Question` issues.
