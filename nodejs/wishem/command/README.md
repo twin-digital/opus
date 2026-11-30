@@ -14,6 +14,7 @@ The command reads the model folder, starts one construct, and prints the address
 - Use `--product` to mount the model of a product folder as the store `product`. See [The product folder](../host-nodejs/README.md#the-product-folder).
 - Use `--product-scripts` to name the folder of the product scripts. It needs `--product`. See [The product scripts](#the-product-scripts).
 - The server listens only on `127.0.0.1`.
+- The server of the link also serves the bytes of a hash at `GET /bytes/<hash>` on the same port, for the stores `store` and `product`. A product construct of `--product` serves the bytes of the product at `/bytes/<hash>` on its own port. See [The bytes](../hub/LINK.md#the-bytes).
 - If you give no folder, the command prints how to use it and stops with a non-zero exit code.
 
 ```

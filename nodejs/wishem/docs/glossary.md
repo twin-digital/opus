@@ -168,6 +168,8 @@ Terms in each group are in alphabetical order.
 
 **Built-in subsystem**: A subsystem that Wishem provides. It is in every product.
 
+**Bytes URL**: The URL of the bytes of one content hash. It has the base of the address of a link, with the last segment `bytes/<hash>` instead of `link`. A remote port gives it with `bytesUrl(hash)`. A construct serves the bytes at that URL on the port of its link, and a browser keeps the response with no limit. A GDScript remote port gives `bytes_url(hash)`.
+
 **Construct**: One hub and all its subsystems. A construct runs in one process or in more than one. Each running copy of a product is one construct, and the workbench runs as its own construct. The hub code is the same for each construct. This is an internal term. With the designer, say the word for the kind of product, such as "the game".
 
 **Construct list** (**Proposed**): The model subsystem `constructs` of the workbench construct. It holds one entry for each product construct that must run: the wanted state, the sequence number of the start that wrote it, the status that the construct manager reported last, and the address of the link. A client changes it with the inputs `constructs/start`, `constructs/stop`, `constructs/send`, and `constructs/rewind`. Only the construct manager reports a status.
@@ -226,7 +228,7 @@ Terms in each group are in alphabetical order.
 
 **Record**: The start and the ordered list of the inputs of a construct after the start, which the hub keeps. The start is a checkpoint. Each input has the sequence number and the source (**Proposed**). The record has a limit (default 100000 inputs). When the list is longer, the hub moves the start to a checkpoint and removes the earlier inputs. Rewind and replay use the record.
 
-**Remote port** (**Proposed**): The part that keeps the link to a hub, in a process that does not hold that hub. It gives the subsystems of that process the three operations of a port.
+**Remote port** (**Proposed**): The part that keeps the link to a hub, in a process that does not hold that hub. It gives the subsystems of that process the three operations of a port. It also gives the Bytes URL of a content hash.
 
 **Renderer contract**: The four things a renderer must do.
 
