@@ -15,6 +15,8 @@ export const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
 export interface RunBuildOptions {
   /** The code of the script `Count` and of the script `Color` of the build. The sidecars are the ones of the sample product. */
   scripts?: { Count?: string; Color?: string }
+  /** The code of the helper file `helper.ts` in the folder of the scripts. */
+  helper?: string
   /** The build gets a fake Godot pack, so `--godot` works. */
   godot?: boolean
   stepMs?: number
@@ -45,6 +47,9 @@ export const makeRunBuild = async (options: RunBuildOptions = {}): Promise<RunBu
       }
       const code = options.scripts?.[name] ?? (await readFile(join(SAMPLE, 'scripts', `${name}.ts`), 'utf8'))
       await writeFile(join(scripts, `${name}.ts`), code)
+    }
+    if (options.helper !== undefined) {
+      await writeFile(join(scripts, 'helper.ts'), options.helper)
     }
     const folder = join(root, 'product')
     let product = join(SAMPLE, 'model')
