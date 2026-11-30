@@ -163,6 +163,14 @@ describe('mappedProps', () => {
     const result = mappedProps({ title: 'fld_0' }, definition('Heading'))
 
     expect(result.props.map(({ name }) => name)).toEqual(['title'])
+    expect(result.props[0]?.field.label).toBe('Heading')
+  })
+
+  it('does not find a field by a label that has the name of the map', () => {
+    const result = mappedProps({ title: 'fld_9' }, definition('title'))
+
+    expect(result.props).toEqual([])
+    expect(result.problems).toEqual([{ kind: 'field-not-defined', name: 'title', field: 'fld_9' }])
   })
 
   it('gives field-not-defined and no entry for a field that the definition does not have', () => {
@@ -200,6 +208,10 @@ describe('isPropName', () => {
   it('accepts a letter followed by letters and digits', () => {
     expect(isPropName('maxHealth2')).toBe(true)
     expect(isPropName('a')).toBe(true)
+  })
+
+  it('accepts a capital letter at the start', () => {
+    expect(isPropName('MaxHealth')).toBe(true)
   })
 
   it('rejects an empty text, a leading digit, and other characters', () => {
