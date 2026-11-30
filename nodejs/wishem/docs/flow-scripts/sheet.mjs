@@ -1,0 +1,54 @@
+// Usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match>
+// Edits the lead sheet (default ~/.local/state/wishem/lead.md, override with WISHEM_LEAD_SHEET).
+// `row` and `drop` need exactly one table row that contains <match> (else exit 1).
+// `add` appends a row to the first table. Each command sets the `Updated:` stamp (UTC) and prints the changed row.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+const file = process.env.WISHEM_LEAD_SHEET ?? join(homedir(), '.local', 'state', 'wishem', 'lead.md')
+const [command, first, second] = process.argv.slice(2)
+const fail = (message) => {
+  console.error(`sheet: ${message}`)
+  process.exit(1)
+}
+const isRow = (line) => line.startsWith('|')
+const isSeparator = (line) => /^\|[\s|:-]+\|?$/.test(line)
+const asRow = (text) => (text.startsWith('|') ? text : `| ${text} |`)
+
+if (!['row', 'add', 'drop'].includes(command) || !first || (command === 'row' && !second)) {
+  console.error('usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match>')
+  process.exit(2)
+}
+
+const lines = readFileSync(file, 'utf8').split('\n')
+const isHeader = (index) => isSeparator(lines[index + 1] ?? '')
+const findOne = () => {
+  const hits = lines.flatMap((line, index) =>
+    isRow(line) && !isSeparator(line) && !isHeader(index) && line.includes(first) ? [index] : [],
+  )
+  if (hits.length !== 1) fail(`${hits.length} rows contain "${first}"; need exactly 1`)
+  return hits[0]
+}
+
+let changed
+if (command === 'row') {
+  const index = findOne()
+  lines[index] = asRow(second)
+  changed = lines[index]
+} else if (command === 'drop') {
+  const index = findOne()
+  changed = lines[index]
+  lines.splice(index, 1)
+} else {
+  const header = lines.findIndex(isRow)
+  if (header === -1) fail('no table in the sheet')
+  let last = header
+  while (last + 1 < lines.length && isRow(lines[last + 1])) last += 1
+  changed = asRow(first)
+  lines.splice(last + 1, 0, changed)
+}
+
+const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
+writeFileSync(file, lines.join('\n').replace(/Updated: [^.\n]*? UTC/, `Updated: ${stamp} UTC`))
+console.log(changed.length > 300 ? `${changed.slice(0, 300)}...` : changed)
