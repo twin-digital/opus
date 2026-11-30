@@ -174,7 +174,7 @@ A product that does not run gets no event. The product construct sends `start` f
 
 ## A fault
 
-A handler faults when it throws, returns a promise, returns a value that is not an object, returns a prop that the prop map does not have, or returns a value that the store refuses. Then:
+A handler faults when it throws, returns a promise, returns a value that is not an object (an array, a `Map`, a `Date`, an `Error`, a `RegExp`, and a function are not), returns a prop that the prop map does not have, or returns a value that the store refuses. Then:
 
 - The change that caused the event applies to the model. No write of a handler of that change applies.
 - The product records the fault: the script, the event, the entity, the component, and the message.

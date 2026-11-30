@@ -102,6 +102,12 @@ const nativeDefine = Reflect.defineProperty
 const nativeDescriptor = Reflect.getOwnPropertyDescriptor
 const nativeDelete = Reflect.deleteProperty
 const nativePrototypeOf = Reflect.getPrototypeOf
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const nativeToString = Object.prototype.toString
+
+/** True when the built-in `toString` names the value an object (a class instance too). It can throw. */
+const isObjectResult = (value: unknown): value is Record<string, unknown> =>
+  nativeApply(nativeToString, value, []) === '[object Object]'
 
 /**
  * True when the first `constructor` on the prototype chain of the value is a data property that holds the built-in
@@ -283,7 +289,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           silence(result)
           throw new TypeError('The handler gives a promise.')
         }
-        if (!isRecord(result)) {
+        if (!isObjectResult(result)) {
           throw new TypeError('The handler gives no object.')
         }
         const apply = (write: StoreWrite) => {
@@ -306,7 +312,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           if (name === 'through') {
             continue
           }
-          const field = script.props[name] as Id | undefined
+          const field = Object.hasOwn(script.props, name) ? script.props[name] : undefined
           if (field === undefined) {
             throw new TypeError(`The prop "${name}" is not in the prop map.`)
           }
@@ -323,7 +329,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
             : { type: 'set-field', payload: { component: event.component, field, value }, script: script.name },
           )
         }
-        if ('through' in result) {
+        if (Object.hasOwn(result, 'through')) {
           const after = componentOf(model, event.component) ?? current
           for (const write of throughWrites(scopeOf(), script, definition, after, result.through)) {
             apply(write)
@@ -470,10 +476,49 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return { version: payload.version, next, names }
   }
 
+  /** The held names of the changed props, by the prop map of the new code (through the fields). */
+  const renamed = (
+    changed: MissedEvents['changed'],
+    current: ScriptSet,
+    next: ScriptSet,
+    context: ApplyContext,
+  ): MissedEvents['changed'] => {
+    const types = new Map(
+      (context.read()[store.id] as Model).entities.flatMap((entity) =>
+        entity.components.map((component) => [component.id, component.type] as const),
+      ),
+    )
+    const propsOf = (set: ScriptSet, id: Id) =>
+      set.scripts.find((script) => script.componentType === types.get(id))?.props
+    const result: Record<Id, readonly string[]> = {}
+    for (const [id, names] of Object.entries(changed)) {
+      const old = propsOf(current, id)
+      const fresh = propsOf(next, id)
+      if (fresh === undefined) {
+        result[id] = names
+        continue
+      }
+      const fields = new Set(names.map((name) => old?.[name]))
+      const kept = Object.keys(fresh).filter((name) =>
+        old === undefined ? names.includes(name) : fields.has(fresh[name]),
+      )
+      if (kept.length > 0) {
+        result[id] = kept
+      }
+    }
+    return isEqual(result, changed) ? changed : result
+  }
+
   /** `update/reload` while a fault is held: the code changes, no handler runs, and `missed.reloaded` and `missed.corrected` keep the names. */
-  const holdReload = (part: UpdatePart, current: ScriptSet, input: RecordedInput): UpdatePart => {
+  const holdReload = (
+    part: UpdatePart,
+    current: ScriptSet,
+    input: RecordedInput,
+    context: ApplyContext,
+  ): UpdatePart => {
     const { version, next, names } = resolveReload(part, current, input)
-    const missed = part.missed ?? { live: [], changed: {}, reloaded: [], corrected: [] }
+    const held = part.missed ?? { live: [], changed: {}, reloaded: [], corrected: [] }
+    const missed = { ...held, changed: renamed(held.changed, current, next, context) }
     const reloaded = [...new Set([...missed.reloaded, ...names])].sort()
     const corrected = [...new Set([...missed.corrected, ...names])].sort()
     return {
@@ -561,7 +606,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       }
       if (held !== null) {
         if (input.type === UPDATE_RELOAD) {
-          return holdReload(part, current, input)
+          return holdReload(part, current, input, context)
         }
         if (input.type === UPDATE_RELOAD_FAILED) {
           return reloadFailed(part, input)
