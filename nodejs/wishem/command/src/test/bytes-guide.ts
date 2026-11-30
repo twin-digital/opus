@@ -381,7 +381,7 @@ export const endRuns = async (runs: Run[]) => {
 }
 
 /** The limit of each request to a bytes path. The expected time is less than 100 ms. */
-export const REQUEST_MS = 5000
+export const REQUEST_MS = 1500
 
 /** The HTTP base address of a link address: `ws://127.0.0.1:1/link` gives `http://127.0.0.1:1`. */
 export const baseOf = (address: string) => address.replace(/^ws:/, 'http:').replace(/\/link$/, '')

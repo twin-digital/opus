@@ -45,8 +45,8 @@ describe('the bytes guide: the command serves the bytes at the link of play', ()
     expect(problems).toEqual([])
   }, HOOK_TIMEOUT_MS)
 
-  // Waits: 1 start, 3 scan lines, 2 play lines, 1 stop line, 1 welcome, 1 stop of at most 10 s; 12 requests of at most 5 s.
-  it('does the steps 5 to 7', { timeout: 180000 }, async () => {
+  // Waits: 1 start, 3 scan lines, 2 play lines, 1 stop line, 1 welcome, 1 stop of at most 10 s; 12 requests of at most 1.5 s.
+  it('does the steps 5 to 7', { timeout: 115000 }, async () => {
     const { product } = folders
     const assetFile = path.join(product, 'assets', 'ring.png')
     const scan = /wishem: test: asset scan of product: read [1-9]\d*, sent \d+\n/
@@ -67,6 +67,7 @@ describe('the bytes guide: the command serves the bytes at the link of play', ()
     const firstEnd = await line(run, PLAY_LINE)
     const playBase = baseOf(PLAY_LINE.exec(run.output().slice(0, firstEnd))?.[1] ?? '')
     const pid = Number(/construct play runs in the process (\d+)/.exec(run.output())?.[1])
+    expect(Number.isFinite(pid)).toBe(true)
     expect(playBase).not.toBe('')
     expect(playBase).not.toBe(baseOf(address))
     const read = async (base: string) => {
