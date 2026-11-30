@@ -1,6 +1,8 @@
 // Helpers of the tests of the test guide of the change 896 (`cli.bytes*.guide.test.ts`): real commands, real files.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
+import { connect as connectTcp } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
@@ -377,3 +379,79 @@ export const endRuns = async (runs: Run[]) => {
   runs.length = 0
   return problems
 }
+
+/** The limit of each request to a bytes path. The expected time is less than 100 ms. */
+export const REQUEST_MS = 5000
+
+/** The HTTP base address of a link address: `ws://127.0.0.1:1/link` gives `http://127.0.0.1:1`. */
+export const baseOf = (address: string) => address.replace(/^ws:/, 'http:').replace(/\/link$/, '')
+
+export interface Answer {
+  status: number
+  headers: IncomingHttpHeaders
+  body: Buffer
+}
+
+/** Sends one request with the path as given (no normalization), and gives the status, the headers, and the body. */
+export const request = (base: string, target: string, options: { method?: string; origin?: string } = {}) =>
+  new Promise<Answer>((resolve, reject) => {
+    const url = new URL(base)
+    const req = httpRequest(
+      {
+        host: url.hostname,
+        port: url.port,
+        path: target,
+        method: options.method ?? 'GET',
+        headers: options.origin === undefined ? {} : { Origin: options.origin },
+        signal: AbortSignal.timeout(REQUEST_MS),
+        agent: false,
+      },
+      (response) => {
+        const parts: Buffer[] = []
+        response.on('data', (part: Buffer) => parts.push(part))
+        response.on('error', reject)
+        response.on('end', () => {
+          resolve({ status: response.statusCode ?? 0, headers: response.headers, body: Buffer.concat(parts) })
+        })
+      },
+    )
+    req.on('error', reject)
+    req.end()
+  })
+
+/** The headers of a response with bytes: the seven headers of the guide. */
+export const bytesHeaders = (size: number) => ({
+  'content-type': 'image/png',
+  'content-length': String(size),
+  'cache-control': 'public, max-age=31536000, immutable',
+  'x-content-type-options': 'nosniff',
+  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+  'access-control-allow-origin': '*',
+  vary: 'Origin',
+})
+
+/** The headers of an error response, with the extra headers of the status. */
+export const errorHeaders = (extra: Record<string, string> = {}) => ({
+  'content-type': 'application/json',
+  'cache-control': 'no-store',
+  vary: 'Origin',
+  ...extra,
+})
+
+/** True when the TCP port of the base address refuses a connection. */
+export const refuses = (base: string) =>
+  new Promise<boolean>((resolve) => {
+    const url = new URL(base)
+    const socket = connectTcp({ host: url.hostname, port: Number(url.port) })
+    socket.setTimeout(REQUEST_MS, () => {
+      socket.destroy()
+      resolve(false)
+    })
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve(false)
+    })
+    socket.once('error', (error: NodeJS.ErrnoException) => {
+      resolve(error.code === 'ECONNREFUSED')
+    })
+  })
