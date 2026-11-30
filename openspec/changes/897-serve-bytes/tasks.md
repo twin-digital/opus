@@ -51,8 +51,8 @@ Files: `renderer-godot`: `godot/wishem/remote_port.gd`, `godot/wishem/link_clien
 
 Interfaces: produces `RemotePort.bytes_url(hash: String) -> String`
 
-- [ ] 3.1 Write failing tests in `test_remote_port.gd` (a base, an empty base, a hash with a space and a `/`, the default of the parameter) and in `test_link_client.gd` (the five rows of the table of "Examples", with the URL of each port that the client gives). Then change the two files (D6). Verify `pnpm --filter @thrashplay/wishem-renderer-godot test:godot` passes.
-- [ ] 3.2 Write the README part, with the sentence that the relay of the runner carries one TCP connection (design.md "Follow-up"). Verify `lint`, `typecheck`, and `test` pass for `@thrashplay/wishem-renderer-godot`.
+- [x] 3.1 Write failing tests in `test_remote_port.gd` (a base, an empty base, a hash with a space and a `/`, the default of the parameter) and in `test_link_client.gd` (the five rows of the table of "Examples", with the URL of each port that the client gives). Then change the two files (D6). Verify `pnpm --filter @thrashplay/wishem-renderer-godot test:godot` passes.
+- [x] 3.2 Write the README part, with the sentence that the relay of the runner carries one TCP connection (design.md "Follow-up"). Verify `lint`, `typecheck`, and `test` pass for `@thrashplay/wishem-renderer-godot`.
 
 ## Task 4: The bytes of a product construct
 

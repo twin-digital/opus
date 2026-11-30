@@ -13,3 +13,4 @@ The plan is reviewed (one opus review, one fix round, at `3a8e5f30`). Draft pull
 
 - Task 1: complete. Base `fb38b3c5`, head `ee73b0fb`. One review round, 0 Critical, 0 Important, 3 Minor (deferred, see triage.md). host-nodejs: 17 test files pass. Ruling: the old hash gives 200 after a new version (spec "A new version"); the 404 applies only after a restart.
 - Task 2: complete. Base `e9cbf6e5`, head `b4b4ab62`. One review round, 0 Critical, 0 Important, 1 Minor (deferred). hub: 590 tests pass; dependents typecheck clean. `bytesUrl` is not exported from `index.ts` (internal).
+- Task 3: complete. Base `5530b7fb`, head `931b0620`. One review round, 0 Critical, 0 Important, 2 Minor (deferred). Godot: 175 passed; renderer-godot vitest 74 pass.
