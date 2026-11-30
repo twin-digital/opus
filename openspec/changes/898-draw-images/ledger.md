@@ -14,3 +14,8 @@
 - Task 2: base 44cefacc (implementer #898 T2 started).
 - Task 2: implementer head 8b02200f. Report .superpowers/T2-report.txt.
 - Task 2: base 44cefacc, final 7576220d (implementer 8b02200f, fix round 1). Review T2-review.txt: 3 Minor (T2-M1 rejected, M2 and M3 fixed). Re-review T2-review2.txt: 0 findings. Steps 2.1-2.5 ticked. Out of scope: agent/guide/renderers.md line 11 and renderer-pixi README line 72 (text 'draws no asset') belong to Task 5.6.
+- Task 3: base 182de83a (implementer #898 T3 started).
+- Task 3: implementer head 036325dc. Report .superpowers/T3-report.txt. Implementer note: one reverse-order run started all Playwright projects and went to the background; it was stopped (rule 'no background work' broken; no process left).
+- Task 3: base 182de83a, final 7534aebf (implementer 036325dc; fix round 1 300d1b24; fix round 2 7534aebf). Review 1: T3-I1 (fixed round 1), M1 and M3 fixed, M2 and M4 rejected. Review 2: T3-I2 (fixed round 2). Review 3: 0 findings. Steps 3.1-3.7 ticked.
+- Ruling: the step 8 test cannot show a cache effect (a Playwright route turns off the HTTP cache of the context); it keeps its value for the failed-load flow. The glob in start.images.guide.test.ts into sample-product/views/react follows D10 and does not break the writeProduct rule.
+- Out of scope reported by the implementer: the root ignore file lacks .e2e-bytes-* (only the workbench-app one has the entries). The implementer started one command in the background (stopped, no process left).
