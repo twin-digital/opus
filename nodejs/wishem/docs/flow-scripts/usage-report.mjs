@@ -5,14 +5,15 @@
 // The week starts on Sunday at 01:00 UTC (the reset of the limit). The target is 100 % at the end of the week.
 // `status` gives the weighted units of `token-log.mjs` for each report and the units per point between two reports.
 // `status` ends with exit code 3 when no report exists, or the last report is more than 8 hours old.
-// The environment variable WISHEM_UTILIZATION_FILE sets the path of the log (default ~/.local/state/wishem/utilization.csv).
+// The environment variable WISHEM_UTILIZATION_FILE sets the path of the log (default /workspace/.agent/wishem/utilization.csv).
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 
-const file = process.env.WISHEM_UTILIZATION_FILE ?? join(homedir(), '.local', 'state', 'wishem', 'utilization.csv')
+if (!process.env.WISHEM_UTILIZATION_FILE) requireStateDir('usage-report')
+const file = process.env.WISHEM_UTILIZATION_FILE ?? join(STATE_DIR, 'utilization.csv')
 const dir = dirname(file)
 const HOUR = 3600 * 1000
 const WEEK = 7 * 24 * HOUR

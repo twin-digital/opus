@@ -3,8 +3,10 @@
 // Prints the state of the autonomous Wishem work from its sources. Nothing in this output is kept by hand.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { STATE_DIR, requireStateDir } from './state-dir.mjs'
+
+if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('state')
 
 const env = { ...process.env, GH_ORG: 'twin-digital' }
 const run = (command, args) => {
@@ -140,7 +142,7 @@ section('Processes that can hold the lock or that stayed alive')
 const alive = run('pgrep', ['-af', 'vitest|playwright|wishem.js start'])
 console.log(alive === '' || alive.startsWith('error:') ? 'none' : alive)
 
-const sheet = process.env.WISHEM_LEAD_SHEET ?? join(homedir(), '.local/state/wishem/lead.md')
+const sheet = process.env.WISHEM_LEAD_SHEET ?? join(STATE_DIR, 'lead.md')
 if (process.argv.includes('--sheet')) {
   section(`Lead sheet (${sheet})`)
   console.log(existsSync(sheet) ? readFileSync(sheet, 'utf8') : 'none')
