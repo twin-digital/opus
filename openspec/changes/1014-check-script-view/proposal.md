@@ -14,7 +14,7 @@ The agent can read the scripts and the views of a project, and it cannot know if
 - **Two tools.** `checkScript` and `checkView` take code as text and give its problems. They write no file, send no input, and run no code of the designer.
 - **The check knows the props.** It makes the types of the props in memory from the sidecar and the definitions of the target. So code can use a field that the agent added a moment ago, and a project needs no generated file and no `node_modules`.
 - **The check knows the loader.** It gives the problems that a load of the script or a draw of the view finds later: an import that does not load, syntax that Node.js cannot strip, a default export of the wrong form, a custom name of the wrong form, and a second script or view of one component type.
-- **A process of its own, with limits.** The check runs in a child process with no write permission, no network, and an empty environment. Limits of time, memory, size, and queue end it. The workbench continues after each limit.
+- **A process of its own, with limits.** The check runs in a worker thread of a child process with no write permission, no network, and an empty environment. Limits of time, memory, size, and queue end it, and a limit leaves no file and no process. The workbench continues after each limit.
 - **The interface for the write tools.** `checkCode(kind, name, code, sidecar, definitions, files)` is an export of `@thrashplay/wishem-agent`. #1015 uses it.
 - **The workbench scripts.** The tool server gets the scripts folder of the workbench. `checkScript`, `readScript`, and `query` then work for the scripts of the workbench.
 - **The installed workbench.** TypeScript and the types of React become run-time dependencies of the workbench archive.

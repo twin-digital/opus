@@ -166,6 +166,11 @@ The check of a view SHALL check the JSX and the default export of the code as a 
 - **WHEN** the code of a view holds `<notatag />`
 - **THEN** the result holds a problem with the code `TS2339`
 
+#### Scenario: A second view of one component type
+
+- **WHEN** a client calls `checkView` with the name `Other` and a sidecar with the component type of the React view `Count` of the folder
+- **THEN** the result holds the problem `the sidecars Count.view.json and Other.view.json name the same component type <ID>. No view is drawn.`, and a PixiJS view of the same component type gives no problem
+
 #### Scenario: A PixiJS sidecar
 
 - **WHEN** a client calls `checkView` for a name whose sidecar has the kind `pixi`
@@ -197,12 +202,12 @@ A script SHALL import only files of its folder and types of `@thrashplay/wishem-
 
 #### Scenario: A value of a type package
 
-- **WHEN** the code of a script has a value import of `@thrashplay/wishem-scripts`
+- **WHEN** the code of a script has a value import of `@thrashplay/wishem-scripts`, or the code of a view has `import x = require('@thrashplay/wishem-renderer-react')`
 - **THEN** the result holds a problem that says to import only types
 
 ### Requirement: The limits of a check end it
 
-A check SHALL end at 10 seconds and at 512 MB of memory. The code SHALL have at most 256 KiB, the sidecar 64 KiB, and the files of the folder that the code imports 200 files, 256 KiB for each file, and 4 MiB together. One check SHALL run at a time, and at most 4 SHALL wait. Each limit SHALL give an error result that names the limit. The workbench SHALL continue, and the next check SHALL run.
+A check SHALL end at 10 seconds and at 512 MB of JavaScript heap. The code SHALL have at most 256 KiB, the sidecar 64 KiB, and the files of the folder that the code imports 200 files, 256 KiB for each file, and 4 MiB together. One check SHALL run at a time, and at most 4 SHALL wait. Each limit SHALL give an error result that names the limit. The workbench SHALL continue, and the next check SHALL run.
 
 #### Scenario: Types that do not end
 
@@ -212,12 +217,17 @@ A check SHALL end at 10 seconds and at 512 MB of memory. The code SHALL have at 
 #### Scenario: Types that need too much memory
 
 - **WHEN** a client calls `checkScript` with code whose types need more memory than the limit
-- **THEN** the result is an error result that starts with `The check needed more than 512 MB of memory, so it was stopped.`, the workbench continues, and the next check gives its result
+- **THEN** the result is an error result that starts with `The check needed more than 512 MB of JavaScript heap, so it was stopped.`, the workbench continues, and the next check gives its result
 
 #### Scenario: Code that is too large
 
 - **WHEN** a client calls `checkScript` with code of 262145 bytes
 - **THEN** the result is an error result that names the size and the limit, and no check runs
+
+#### Scenario: A file that is too large or is not a regular file
+
+- **WHEN** the code imports a file of the folder with 262145 bytes, or a path of the folder that is a FIFO
+- **THEN** the result is an error result that names the file, and the check does not read the file
 
 #### Scenario: Too many checks
 
@@ -226,12 +236,17 @@ A check SHALL end at 10 seconds and at 512 MB of memory. The code SHALL have at 
 
 ### Requirement: A check process runs no code of the designer and leaves nothing
 
-The check SHALL run in a child process of the workbench process that starts at the first check. The process SHALL have no permission to write a file, to start a process, or to use the network, and an empty environment. It SHALL end after 60 seconds with no check, when the tool server closes, and when the workbench process ends, also during a check.
+The check SHALL run in a child process of the workbench process that starts at the first check. The process SHALL have no permission to write a file, to start a process, or, on Node.js 26, to use the network, and an empty environment. Its working folder SHALL NOT be a folder of a package or of a project. It SHALL end after 60 seconds with no check, when the tool server closes, and when the workbench process ends, also during a check.
 
 #### Scenario: The code does not run
 
 - **WHEN** the code of a check has a statement at its top level that writes a file
 - **THEN** the file does not exist after the check
+
+#### Scenario: The memory limit leaves no file
+
+- **WHEN** a check ends at the memory limit, and the core file limit of the shell is open
+- **THEN** the process of the check did not abort, and the working folder of the process, the folder of the package, and the checked folder have no new file
 
 #### Scenario: The tool server closes during a check
 
@@ -240,7 +255,7 @@ The check SHALL run in a child process of the workbench process that starts at t
 
 #### Scenario: The workbench process is killed during a check
 
-- **WHEN** the workbench process gets `SIGKILL` while a check runs that does not end
+- **WHEN** the workbench process gets `SIGKILL` while a check runs that does not end, or while the process of the check starts
 - **THEN** at most 2 seconds later the process of the check is gone
 
 #### Scenario: A workbench with no check
@@ -250,7 +265,7 @@ The check SHALL run in a child process of the workbench process that starts at t
 
 ### Requirement: checkCode is the check of the package agent
 
-`@thrashplay/wishem-agent` SHALL export `createCodeChecker`, whose `checkCode(kind, name, code, sidecar, definitions, files)` gives the result of a check, with no tool server and no hub. `files` SHALL give the folder and texts that replace files of the folder. A limit or a fault SHALL reject with a `CodeCheckError` that has a `reason`.
+`@thrashplay/wishem-agent` SHALL export `createCodeChecker`, whose `checkCode(kind, name, code, sidecar, definitions, files)` gives the result of a check, with no tool server and no hub. `files` SHALL give the folder and texts that replace files of the folder. The arguments `code` and `sidecar` SHALL go before the texts, and the texts before the files. A folder that does not exist SHALL be an empty folder. A limit or a fault SHALL reject with a `CodeCheckError` that has a `reason`.
 
 #### Scenario: A text replaces a file
 
@@ -266,3 +281,13 @@ The check SHALL run in a child process of the workbench process that starts at t
 
 - **WHEN** `files.texts` gives `null` for `colors.ts`, and the code imports `./colors.ts`
 - **THEN** the check gives a problem for the import
+
+#### Scenario: A folder that does not exist
+
+- **WHEN** `files.folder` does not exist, and `files.texts` gives `colors.ts`, which the code imports
+- **THEN** the check uses the text and gives its result
+
+#### Scenario: A text for the checked code
+
+- **WHEN** `files.texts` gives a different text for the code file, for its sidecar, or for its generated file
+- **THEN** the check uses the arguments `code` and `sidecar` and the types that it makes

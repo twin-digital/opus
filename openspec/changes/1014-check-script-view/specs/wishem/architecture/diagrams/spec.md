@@ -9,7 +9,7 @@ The container diagram and the component diagram of the workbench process SHALL s
 #### Scenario: The code check process in the container diagram
 
 - **WHEN** the tool server starts the code check process for a check of code
-- **THEN** the container diagram shows the code check process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and sends code [child process, IPC]", and a relationship from the workbench process to the workbench scripts folder with the label "Reads [file system]", and the table row of the code check process says that it runs no code of the designer, writes no file, and has no network
+- **THEN** the container diagram shows the code check process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and sends code [child process, IPC]", and a relationship from the workbench process to the workbench scripts folder with the label "Reads [file system]", and the table row of the code check process says that its worker thread checks the code, and that it runs no code of the designer, writes no file, and has no network
 
 #### Scenario: The code check process in the component diagram
 

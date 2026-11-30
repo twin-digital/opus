@@ -1,6 +1,6 @@
 # Design record
 
-No implementer needs this file. It holds the probes, the rejected options, and the comparison with the outline.
+It holds the probes, the rejected options, and the comparison with the outline. `design.md` holds each line that a task needs.
 
 ## The probes
 
@@ -27,35 +27,34 @@ The limits of a check (time and memory):
 | 30000 declarations                       | `ERR_WORKER_OUT_OF_MEMORY` after 2.3 s | **`FATAL ERROR: Reached heap limit`: the whole process aborts** | not run (above the size limit) |
 | A list nested 20000 times                | `RangeError`, caught                   | not run                                                         | not run                        |
 
-So a thread is not a safe limit of memory: Node.js can abort the process of the workbench, with the live state of the designer. The thread did not block the main thread.
+So a thread of the workbench is not a safe limit of memory: Node.js can abort the process of the workbench, with the live state of the designer. The thread did not block the main thread.
 
-The child process with `--permission --allow-fs-read=* --allow-worker --max-old-space-size=512`: a write and a `fork` gave `ERR_ACCESS_DENIED`, and `fetch` failed. A watchdog thread killed a busy process 50 ms after a `SIGKILL` of its parent (its period is 500 ms).
+A child process with `--max-old-space-size=512` and no thread ended at the memory limit with `SIGABRT`, and left a core file of more than 1 GB in its `cwd` (`ulimit -c unlimited`, `core_pattern` `core`). A watchdog thread that reads `process.ppid` missed a death of the parent before its first read (5 of 5 processes stayed).
 
-The types of the case `union`:
+## The probe of D1
 
-```ts
-type D = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
-type T = { [K in `${D}${D}${D}${D}`]: { k: K } }
-// 60 times, with the number for N:
-type M0 = { [K in keyof T as `x0${K & string}`]: T[K & keyof T] }
-export declare const m0: M0
-export const z0: string = m0
-```
+A worker thread in a child process, with the options of D1, `cwd` `/`, `ulimit -c unlimited`, TypeScript 6.0.3, only the `lib` files.
 
-The types of the case `time2` (memory):
+| Measure                                               | Node.js 26.13.1                           | Node.js 24.16.0                                  |
+| ----------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| Start of the process to `started`                     | 210 ms                                    | 230 ms                                           |
+| `time2`, 512 MB                                       | `ERR_WORKER_OUT_OF_MEMORY` after 6.4 s    | the same after 4.5 s                             |
+| `time2`, 128 MB, 20 runs                              | the same 20 times, 1.4 to 3.2 s           | the same 20 times, 1.1 to 1.6 s                  |
+| `time2`, 64 MB                                        | the same after 0.9 s                      | the same after 0.8 s                             |
+| 4 MB of declarations, 512 MB                          | the same after 3.9 s                      | the same after 4.3 s                             |
+| 4 MB of declarations, 90 MB                           | the same after 0.7 s                      | **`SIGABRT` of the child process**, no core file |
+| 4 MB of declarations, 64 MB                           | the same after 0.6 s                      | the same after 0.5 s                             |
+| 256 KiB of declarations, 512 MB                       | a result in 0.65 s                        | a result in 0.65 s                               |
+| `union`, timer of the main thread 5 s                 | `limit` at 5.03 s, `terminate()` in 11 ms | `limit` at 5.03 s, `terminate()` in 13 ms        |
+| `nested`                                              | `RangeError`, caught                      | `RangeError`, caught                             |
+| `SIGKILL` of the parent at `started` (busy), 5 runs   | gone in 0 to 11 ms, 5 of 5                | gone in 0 to 11 ms, 5 of 5                       |
+| `SIGKILL` of the parent directly after `fork`, 3 runs | gone in 26 to 31 ms, 3 of 3               | gone in 26 to 31 ms, 3 of 3                      |
+| `SIGKILL` of the parent, idle process, 3 runs         | gone in 0 to 6 ms, 3 of 3                 | gone in 5 to 6 ms, 3 of 3                        |
+| Write, link, spawn, fork (main thread and worker)     | `ERR_ACCESS_DENIED`                       | `ERR_ACCESS_DENIED`                              |
+| Connection, server (main thread and worker)           | `ERR_ACCESS_DENIED`                       | **permitted**                                    |
+| Environment (main thread and worker)                  | `{}`                                      | `{}`                                             |
 
-```ts
-type U = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j'
-type P<T extends string, S extends string = T> =
-  S extends S ?
-    `${S}${Exclude<T, S> extends infer R extends string ?
-      [R] extends [never] ?
-        ''
-      : P<R>
-    : ''}`
-  : never
-export const a: P<U> = 'abc'
-```
+No run left a core file. The abort at 90 MB is inside the child process only, and `SIGABRT` is the fallback for `memory`.
 
 ## What the probes changed in the plan
 
@@ -67,7 +66,7 @@ export const a: P<U> = 'abc'
 
 ## The outline
 
-The outline of #875 (part B) has 4 tasks. This plan has 6 tasks: the types in memory became a task (they change two packages), and the process became a task (a child process, not a thread). Both are less than 10.
+The outline of #875 (part B) has 4 tasks. This plan has 7 tasks: the types in memory became a task (they change two packages), the process became a task (a child process with a worker thread), and the guide became a task. Both are less than 10.
 
 - Decision 2 of the outline (a hand edit is always taken) needs nothing here: a check writes nothing.
 - Decision 7 (a view that does not pass is not written) is for #1015. The check gives the same form for both kinds.
@@ -77,8 +76,9 @@ The outline of #875 (part B) has 4 tasks. This plan has 6 tasks: the types in me
 
 ## Rejected
 
-- **A worker thread.** See the probe. A thread also has the permissions of the workbench process.
-- **The reaper of `construct-manager`.** It makes `agent` depend on `construct-manager`, and adds a second process for each check process. The watchdog thread needs neither.
+- **A worker thread of the workbench process.** See the probe. A thread also has the permissions of the workbench process.
+- **A child process with no thread.** Its memory limit is an abort, which writes a core file. A busy process does not get `disconnect`.
+- **The reaper of `construct-manager`.** It makes `agent` depend on `construct-manager`, and adds a second process for each check process. The main thread of the process needs neither.
 - **`files` as a map of all texts of the folder.** The tool would read a full folder for each check. The process asks for the files that the code imports.
 - **The process reads the folder.** The read paths would change with each folder, and the link check would exist two times.
 - **The type of the check in the `typescript` CLI (`tsc`).** It needs files on the disk, so the check would write.
