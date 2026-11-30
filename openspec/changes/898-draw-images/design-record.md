@@ -53,3 +53,7 @@ Each finding was compared with the code and with the plans of #897 and #900. No 
 | M10 own models                                      | D1.                                                                                                                                                                                                                         |
 
 The mock, the row `Picture`, and line 379 of the plan of #900 are corrected in the plan of #900.
+
+## Decision of the lead agent (2026-11-30, after the merge of #897)
+
+Each package that needs the fixture of `writeProduct` has its own test helper. Reason: #897 did the same, `product-build` cannot depend on `command` (a cycle), and the repository has no relative import from one package to a different package.
