@@ -11,4 +11,4 @@ The plan is reviewed (one opus review, one fix round, at `3a8e5f30`). Draft pull
 
 ## Tasks
 
-No task is complete.
+- Task 1: complete. Base `fb38b3c5`, head `ee73b0fb`. One review round, 0 Critical, 0 Important, 3 Minor (deferred, see triage.md). host-nodejs: 17 test files pass. Ruling: the old hash gives 200 after a new version (spec "A new version"); the 404 applies only after a restart.
