@@ -241,7 +241,7 @@ When `childProcessLauncher` has product scripts, each product construct process 
 
 ### Requirement: A failure of the product script process fails the product construct
 
-The limit of one call SHALL be 2 seconds, and the limit of the start of the product script process SHALL be 8 seconds. When a call does not end in its limit, when the product script process ends, or when it sends a message that is not correct, the product construct process SHALL stop the product script process with `SIGKILL`, print `the product scripts stopped: <message>`, and end. The construct manager SHALL then report the status `failed` with that message.
+The limit of one call SHALL be 2 seconds, and the limit of the start of the product script process SHALL be 8 seconds. When a call does not end in its limit, or when the product script process ends or sends a message that is not correct, the product construct process SHALL stop it with `SIGKILL`, print `the product scripts stopped: <message>`, and end after the product script process ended. The construct manager SHALL then report the status `failed` with that message.
 
 #### Scenario: A process that ends
 

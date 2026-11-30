@@ -101,7 +101,7 @@ The added requirements do not conflict with the requirements of `main`. "The ter
 
 ### D4. The flags of each process
 
-- Alternative: keep `--permission` with `--allow-child-process`, `--allow-worker`, and `--allow-net` on the product construct process. Rejected for the reason above.
+- Alternative: keep `--permission` with `--allow-child-process`, `--allow-worker`, and `--allow-net` on the product construct process. Rejected: these permissions give no limit to the code of Wishem, and Node.js does not apply the model to the child process.
 
 ### D5. The network: the permission model
 

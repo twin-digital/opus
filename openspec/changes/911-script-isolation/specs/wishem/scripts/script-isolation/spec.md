@@ -199,6 +199,34 @@ The process that starts a script process SHALL check each message that comes on 
 - **WHEN** a handler of a workbench script writes an answer with the `id` of the call and a part `update` that has no `writes` to the file descriptor 3
 - **THEN** the workbench scripts stop with the message `The workbench script process sent a message that is not correct.`, and the hub applies no write of that answer
 
+### Requirement: A line that Node.js refuses stops the script process
+
+A line on the IPC channel that Node.js refuses before the check of the messages (a line that is not JSON, or an internal message of Node.js that throws) SHALL have the result of a message that is not correct. It SHALL NOT end the process that starts the script process by itself. The check of the product scripts SHALL give `The process of the construct sent a message that is not correct.` for a message that is not correct.
+
+#### Scenario: A line that is not JSON
+
+- **WHEN** a handler of a workbench script removes the listeners of `disconnect`, writes `not json` and a newline to the file descriptor 3, and runs `for (;;) {}`
+- **THEN** the workbench scripts stop with the message `The workbench script process sent a message that is not correct.`, and the script process ends
+
+#### Scenario: An internal message of Node.js
+
+- **WHEN** a handler of a workbench script writes `{"cmd":"NODE_HANDLE_ACK"}` and a newline to the file descriptor 3, and runs `for (;;) {}`
+- **THEN** the workbench scripts stop with the message `The workbench script process sent a message that is not correct.`, and the script process ends
+
+#### Scenario: A line that is not JSON in the check
+
+- **WHEN** the top level of a product script writes `not json` and a newline to the file descriptor 3, and runs `for (;;) {}`
+- **THEN** the check fails with the message `The process of the construct sent a message that is not correct.`, and no process of the check stays
+
+### Requirement: A script process does not run after the end of its worker
+
+When the worker that holds a script process ends, the parent SHALL stop the script process with `SIGKILL`.
+
+#### Scenario: A bridge worker that ends
+
+- **WHEN** the worker that holds a script process throws an error after its report of the start of that process
+- **THEN** the script process ends with `SIGKILL`
+
 ### Requirement: A message out of its state has no effect
 
 A correct message that does not fit the state of the parent (an answer with an `id` that is not pending, a second `ready`, or a `scan` before `ready`) SHALL have no effect.
@@ -210,7 +238,7 @@ A correct message that does not fit the state of the parent (an answer with an `
 
 ### Requirement: No message selects the target of an act of the parent
 
-No field of a message of a script process SHALL be the target of a signal, of a file operation, or of a connection of the parent. The parent SHALL take the ID of the script process only from its own start of that process. After the script process ended, the parent SHALL send no signal to its ID.
+No field of a message of a script process SHALL be the target of a signal, of a file operation, or of a connection of the parent. The parent SHALL take the ID of the script process only from its own start of that process. After the operating system can give the ID to a different process, the parent SHALL send no signal to it.
 
 #### Scenario: A forged process ID
 
