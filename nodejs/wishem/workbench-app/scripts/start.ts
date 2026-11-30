@@ -65,6 +65,8 @@ export interface WorkbenchOptions {
   cacheDir?: string
   /** More folders that the page server can serve. Default: none. */
   serveFolders?: readonly string[]
+  /** For tests: called when the queue of writes of a `state.json` is empty. `store` is `store` or `product`. */
+  onStorageIdle?: (store: 'store' | 'product') => void
   /** Default: write to the terminal. */
   log?: (line: string) => void
 }
@@ -437,6 +439,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       host = await startScriptHost({
         folder: resolve(scripts),
         byteIndex: 'bytes',
+        ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
         ...(options.callTimeoutMs === undefined ? {} : { callTimeoutMs: options.callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
         onLine: (text) => {
@@ -465,10 +468,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       port: hubPort,
       log,
       subsystems: product === undefined ? undefined : [createConstructList()],
+      ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
       ...(scriptHost === undefined ?
         {}
       : {
           wrapStore: (store) => [scriptHost.update, createWritesStore(store)],
+          wrapProduct: (store) => createWritesStore(store, { owner: 'store', inputs: scriptHost.update.inputs }),
           onStart: async (hub: Hub) => {
             attached = await attachScriptHost(hub, scriptHost, {
               onLine: log,

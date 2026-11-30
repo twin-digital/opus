@@ -25,7 +25,10 @@ export interface AttachedScriptHost {
 }
 
 /** The label of a field of a component, or the ID of the field. */
-const labelOf = (model: Model, write: StoreWrite): string => {
+const labelOf = (model: Model | undefined, write: StoreWrite): string => {
+  if (model === undefined) {
+    return write.payload.field
+  }
   const { component, field } = write.payload
   const type = model.entities
     .flatMap((entity) => entity.components)
@@ -93,9 +96,10 @@ export const attachScriptHost = async (
     printed = part.writes
     for (const write of part.writes) {
       const verb = write.type === 'set-field' ? 'set' : 'cleared'
-      const label = labelOf(state.store as Model, write)
+      const label = labelOf(state[write.store ?? 'store'] as Model | undefined, write)
+      const place = write.store === undefined ? '' : ` in the ${write.store}`
       print(
-        `the script ${write.script} ${verb} ${label} of ${write.payload.component} (input ${String(input.seq)}, ${input.type})`,
+        `the script ${write.script} ${verb} ${label} of ${write.payload.component}${place} (input ${String(input.seq)}, ${input.type})`,
       )
     }
   })
@@ -119,6 +123,13 @@ export const attachScriptHost = async (
         host.scanned(scan.scan, result)
       })
   })
+  const unsubscribeRefused = host.onRefused((input, problems) => {
+    for (const problem of problems) {
+      if (problem.path?.[0] === 'through') {
+        print(`${problem.message} The input ${input.type} is refused.`)
+      }
+    }
+  })
   const unsubscribeWatch = host.onWatchLine((line) => {
     print(line)
   })
@@ -133,6 +144,7 @@ export const attachScriptHost = async (
   const release = (): void => {
     unsubscribeObserver()
     unsubscribeScans()
+    unsubscribeRefused()
     unsubscribeWatch()
     unsubscribeDown()
     observer.close()

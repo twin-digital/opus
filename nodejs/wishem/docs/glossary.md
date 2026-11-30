@@ -116,7 +116,7 @@ Terms in each group are in alphabetical order.
 
 **Rewind**: To return a construct to an earlier point in its record. A rewind is the input `hub/rewind` with the target sequence number, and its hub event is `applied`. The hub restores the last checkpoint at or before the target and applies the record from there (**Proposed**).
 
-**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
+**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
 
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 
@@ -255,6 +255,8 @@ Terms in each group are in alphabetical order.
 **Tool (of the agent)** (**Proposed**): One operation of the tool server, such as `query`, `setField`, or `guide`. The agent calls it to read or change the project. It is not a tool of the page (a panel of `workbench-app`) and not a tool of a view (`ViewTools`).
 
 **Tool server** (**Proposed**): The MCP server of the workbench process. It listens on `127.0.0.1` and serves the tools of the agent. A client of a wish session calls it with a bearer token. `startToolServer` of the package `agent` starts it, and the `start` script of `workbench-app` calls that function.
+
+**Write through a reference**: A write of a handler into the target of a `component` field of its own component, with the names of the requirement. The handler returns it in `through`. A write through a reference that is not valid pauses a product construct, and the workbench refuses its input.
 
 **Wish** (**Proposed**): A request of the designer that the agent makes into changes. Each wish has a wish ID. The wish ID is the source of each change that the agent makes for the wish.
 

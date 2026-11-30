@@ -335,7 +335,7 @@ describe('the workbench scripts of the start script', () => {
         const last = hub.record().at(-1)
         expect(last).toMatchObject({ source: 'page-input', type: 'store/set-field' })
         expect(scriptWrites(reader.read().update as UpdatePart)).toEqual([
-          { script: 'AppBar', component: APP_BAR_COMPONENT, field: RENAMES, value: 1 },
+          { script: 'AppBar', store: 'store', component: APP_BAR_COMPONENT, field: RENAMES, value: 1 },
         ])
       } finally {
         link.close()

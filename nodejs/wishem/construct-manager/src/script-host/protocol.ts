@@ -18,6 +18,10 @@ export interface HostState {
   time?: unknown
   /** The part of the byte index, when the update subsystem has `byteIndex`. */
   bytes?: ByteIndexPart
+  /** The model of the store `product`, when the host has the target `product` and the hub has the part. */
+  product?: Model
+  /** The byte index of the store `product`. */
+  'product-bytes'?: ByteIndexPart
 }
 
 /** What the workbench process sends to the script process. */
@@ -30,7 +34,15 @@ export type HostRequest =
       state: HostState
     }
   /** Starts the script process: the folder to load and the options of the watch. */
-  | { type: 'start'; folder: string; byteIndex?: string; quietMs?: number; warnEvery?: number }
+  | {
+      type: 'start'
+      folder: string
+      /** The IDs of the other stores that a script can name. The store of each has the byte index `<ID>-bytes`. */
+      targets: readonly string[]
+      byteIndex?: string
+      quietMs?: number
+      warnEvery?: number
+    }
   /** The result of the submit of the scan `scan`. */
   | { type: 'scanned'; scan: number; result: ReloadResult | SubmitResult }
   | { type: 'close' }

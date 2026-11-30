@@ -41,6 +41,13 @@ export interface ConstructOptions {
   onAssetScan?: (store: string, scan: AssetScan) => void
   /** For tests: called when each run of the write job of the asset files ends. `store` is `store` or `product`. */
   onAssetWrite?: (store: string, write: AssetWrite) => void
+  /**
+   * Replaces the store `product` of the hub with the result. The result has the ID `product`, and the order of the
+   * hub does not change. It is not called when no product is mounted.
+   */
+  wrapProduct?: (store: ModelSubsystem<Model>) => ModelSubsystem<Model>
+  /** For tests: called when the queue of reads and writes of a storage subsystem is empty. `store` is `store` or `product`. */
+  onStorageIdle?: (store: 'store' | 'product') => void
   /** Replaces the store `store`. The last subsystem of the list has the ID `store`. */
   wrapStore?: (store: ModelSubsystem<Model>) => readonly ModelSubsystem[]
   /**
@@ -166,16 +173,23 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   }
 
   const store = createStore({ model: first, byteIndex: BYTES_ID })
+  const productStore =
+    productFirst === undefined || productInitial?.bytes === undefined ?
+      undefined
+    : createStore({ id: PRODUCT_ID, model: productFirst, byteIndex: PRODUCT_BYTES_ID })
+  const mountedProduct = productStore === undefined ? undefined : (options.wrapProduct?.(productStore) ?? productStore)
+  if (mountedProduct !== undefined && mountedProduct.id !== PRODUCT_ID) {
+    throw new Error(
+      `wrapProduct must give a subsystem with the ID "${PRODUCT_ID}", but it gave the ID "${mountedProduct.id}"`,
+    )
+  }
   const hub = createHub({
     subsystems: [
       createByteIndex({ id: BYTES_ID, entries: initial.bytes.entries }),
       ...(options.wrapStore?.(store) ?? [store]),
-      ...(productFirst === undefined || productInitial?.bytes === undefined ?
+      ...(mountedProduct === undefined || productInitial?.bytes === undefined ?
         []
-      : [
-          createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }),
-          createStore({ id: PRODUCT_ID, model: productFirst, byteIndex: PRODUCT_BYTES_ID }),
-        ]),
+      : [createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }), mountedProduct]),
       ...(options.subsystems ?? []),
     ],
     onError: (error) => {
@@ -194,6 +208,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
       firstBytes: initial.bytes,
       onAssetScan: (scan) => options.onAssetScan?.(STORE_ID, scan),
       onAssetWrite: (write) => options.onAssetWrite?.(STORE_ID, write),
+      onIdle: () => options.onStorageIdle?.(STORE_ID),
     }),
   ]
   const closeStorages = () => Promise.all(storages.map((storage) => storage.close()))
@@ -215,6 +230,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
           firstBytes: productInitial.bytes,
           onAssetScan: (scan) => options.onAssetScan?.(PRODUCT_ID, scan),
           onAssetWrite: (write) => options.onAssetWrite?.(PRODUCT_ID, write),
+          onIdle: () => options.onStorageIdle?.(PRODUCT_ID),
         }),
       )
     } catch (error) {

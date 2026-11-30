@@ -594,6 +594,26 @@ describe('ProductTool', () => {
       expect(callouts()[0].closest('fieldset')?.querySelector('legend')?.textContent).toContain('Color')
     })
 
+    it('shows the message of a fault of a write through a reference in the callout', () => {
+      const { output } = setup()
+      const message =
+        'The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a.'
+      const reference = colorFault({
+        script: 'Painter',
+        entity: SAMPLE_ENTITY,
+        component: COLOR_COMPONENT,
+        message,
+        reference: 'target',
+      })
+      draw(output, undefined, connected(fakeStagePort({ update: updatePart(reference) })))
+      select(0)
+      expect(callouts()).toHaveLength(1)
+      expect(callouts()[0].parentElement?.textContent).toBe(
+        `Script errorThe script Painter failed at the event time/advance: ${message}`,
+      )
+      expect(callouts()[0].closest('fieldset')?.querySelector('legend')?.textContent).toContain('Color')
+    })
+
     it('shows the fault again from the last part while the link is down', () => {
       const { output } = setup()
       const stage = fakeStagePort({ update: updatePart(fault) })
@@ -947,6 +967,53 @@ describe('ProductTool', () => {
       expect(container.textContent).not.toContain('The reference is not valid')
       expect(targetSelect().hasAttribute('aria-invalid')).toBe(false)
       expect(targetSelect().value).toBe(C2)
+    })
+
+    describe('a refused write through a reference', () => {
+      const REFUSED = `The script Generator cannot write through the reference "target" of the component ${GENERATOR_COMPONENT}: no component has the ID ${C1}.`
+      const NO_TARGET = `The reference is not valid: no component has the ID ${C1}. Select a different component.`
+
+      /** An input port that refuses `store/set-field` while the product has no asset, as the hub does for a handler that writes through `target`. */
+      const refusing = (hub: Hub, input: Port): InputPort => ({
+        submit: (change) =>
+          change.type === 'store/set-field' && (hub.read().product as Model).assets.length === 0 ?
+            Promise.resolve({
+              ok: false,
+              reason: 'invalid',
+              problems: [{ message: REFUSED, path: ['through', GENERATOR_COMPONENT, 'target'] }],
+            } as never)
+          : input.submit(change),
+      })
+      const lines = () => Array.from(container.querySelectorAll('[role="alert"]')).map((line) => line.textContent)
+
+      it('shows the problem in the row of the change, and the reason line of the target', async () => {
+        const { hub, output, input } = setupWorkbench()
+        openWorkbench(output, refusing(hub, input))
+        await submit(input, storeInputs('product').replaceModel(productWith('image', false)))
+        type(textbox('note'), 'c')
+        await enter(textbox('note'))
+        expect(lines()).toContain(`The value is not saved. ${REFUSED}`)
+        expect(container.textContent).toContain(NO_TARGET)
+        expect(targetSelect().getAttribute('aria-invalid')).toBe('true')
+        expect(textbox('note').value).toBe('c')
+      })
+
+      it('shows no line after the next change when the target is back', async () => {
+        const { hub, output, input } = setupWorkbench()
+        const before = hub.seq
+        openWorkbench(output, refusing(hub, input))
+        await submit(input, storeInputs('product').replaceModel(productWith('image', false)))
+        type(textbox('note'), 'c')
+        await enter(textbox('note'))
+        expect(lines()).toContain(`The value is not saved. ${REFUSED}`)
+        await submit(input, hubInputs.rewind(before))
+        type(textbox('note'), 'b')
+        await enter(textbox('note'))
+        expect(lines()).toEqual([])
+        expect(container.textContent).not.toContain('The reference is not valid')
+        expect(hub.record().at(-1)).toMatchObject({ type: 'store/set-field', payload: { value: 'b' } })
+        expect(textbox('note').value).toBe('b')
+      })
     })
 
     it('leaves the error state after a rewind of the rename, with the label image and the same value', async () => {

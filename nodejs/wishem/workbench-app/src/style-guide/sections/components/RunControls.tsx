@@ -35,6 +35,8 @@ const runBarStates = {
 const FAULT_LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
 const FAULT_RELOADED_LINE =
   'The script Color failed at the event time/advance: boom. The construct has the new code. Press Resume to continue.'
+const REFERENCE_FAULT_LINE =
+  'The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a. Select a different component, or repair the target, then press Resume.'
 const FAILED_RELOAD_LINE =
   "The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: Unexpected token '}'. The construct runs the earlier code."
 
@@ -99,6 +101,11 @@ export const RunControls = () => (
     <Specimen label='Run bar, script fault'>
       <div className='p-4'>
         <RunBar state={runBarStates.pausedWithFault} alert={FAULT_LINE} />
+      </div>
+    </Specimen>
+    <Specimen label='Run bar, reference fault'>
+      <div className='p-4'>
+        <RunBar state={runBarStates.pausedWithFault} alert={REFERENCE_FAULT_LINE} />
       </div>
     </Specimen>
     <Specimen label='Run controls, failed reload'>

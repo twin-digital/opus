@@ -25,9 +25,9 @@ The sidecar maps the name of each prop to the ID of a field:
 The default export has one handler for each event that the script uses. A handler is a function with two arguments:
 
 - `props`: one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A `reference` field gives the ID of an entity. A `reference-list` field gives a list of IDs.
-- `context`: the event, the component, `random`, and the lookups. See "The context".
+- `context`: the event, the component, `random`, `ref`, and the lookups. See "The context".
 
-A handler returns an object with the props that it changes, or `undefined`. A key that the prop map does not have is an error. A value of `undefined` clears the field.
+A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field.
 
 This script adds 1 to `count` at each tick:
 
@@ -77,10 +77,11 @@ A key of the default export that is not the name of an event is kept, and the pr
 
 ## The context
 
-The context has `event`, `self`, `random`, and five lookups.
+The context has `event`, `self`, `random`, `ref`, and five lookups.
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends on the input and on the component, so a replay gives the same values.
+- `ref(name)`: the props of the target of the `component` prop `name`. See "A write through a reference".
 - `entity(id)`: the entity with its flag `enabled` and its components, or `undefined`.
 - `component(id)`: the component with its `props`, or `undefined`. A component of a type with no script has `props: undefined`.
 - `components(entity, componentType)`: the components of one type of an entity, in order.
@@ -108,6 +109,49 @@ const script: Script<Props> = {
 
 export default script
 ```
+
+## A write through a reference
+
+A `component` field of a component names a target component. A requirement of the field gives names, for example `image`. A handler reads and writes the target by the names of the requirement. It never uses the IDs of the fields of the target.
+
+- `ref('target')` gives the props of the target, for example `{ image }`. It gives `undefined` when the field has no value or the reference is not valid. It reads the model after the writes of the handlers before it. `ref` with a prop that is not a `component` field is a fault.
+- The key `through` of the result writes into the target. It holds one object for each `component` prop, with one value for each name of the requirement. A value of `undefined` clears the field of the target. A handler can write only into the target of its own `component` props, and never into a different component. A result with no write leaves the key `through` out. `through: undefined` is a fault: `The value of "through" is not an object.`
+- `through` is a reserved name. A prop map cannot have a prop with the name `through`.
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+interface Props {
+  readonly target: string | undefined
+  readonly prompt: string | undefined
+}
+
+interface Refs {
+  readonly target: { readonly image: string | undefined }
+}
+
+const IMAGES: Readonly<Record<string, string>> = {
+  a: 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+}
+
+const script: Script<Props, never, Refs> = {
+  changed: ({ prompt }, { event, ref }) => {
+    if (!event.props.includes('prompt') || ref('target')?.image === undefined) {
+      return undefined
+    }
+    return { through: { target: { image: prompt === undefined ? undefined : IMAGES[prompt] } } }
+  },
+}
+
+export default script
+```
+
+The writes of one input apply in the order of the handlers. In one result, the own props apply first, and then `through`, in the order of its keys. When two writes change one field, the last write gives the value. A write through a reference sends no `changed` to its target.
+
+A write through a reference that is not valid is an error of the handler. A reference is not valid when the field has no value, the target does not exist, or the target has no field for a name of the requirement.
+
+- In a product construct, the error is a fault. The construct pauses, with the fault `reference` set to the prop. Tell the designer to select a different component, or to repair the target, and then to press Resume.
+- In the workbench, the workbench refuses the input with a problem that names the script, the prop, and the reason. Nothing changes. The input `update/start` is the exception: it gives a fault.
 
 ## The events that a change tool causes
 

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import type { ModelSubsystem, SubmitResult } from '@thrashplay/wishem-hub'
+import type { InputProblem, ModelSubsystem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import { ScriptError } from '@thrashplay/wishem-scripts'
 import type { ReloadResult, UpdatePart } from '@thrashplay/wishem-update'
 import { scriptProcessOptions } from '../script-process.js'
@@ -26,6 +26,8 @@ export interface ScriptHostOptions {
   holdStart?: Promise<void>
   /** The ID of the byte index of the hub. With it, a script reads `context.bytes(hash)`, and the store checks each hash. */
   byteIndex?: string
+  /** The IDs of the other stores that a workbench script can name, for example `['product']`. Default: none. */
+  targets?: readonly string[]
   /** The options of `watchProductScripts`. */
   quietMs?: number
   warnEvery?: number
@@ -48,6 +50,8 @@ export interface ScriptHost {
   /** Gets each line of the watch of the script process. With no listener, the lines go to `onLine`. */
   onWatchLine(listener: (line: string) => void): () => void
   onDown(listener: (message: string) => void): () => void
+  /** Gets each input that the script process refuses, with its problems. */
+  onRefused(listener: (input: RecordedInput, problems: readonly InputProblem[]) => void): () => void
   /** Gives the script process the result of the submit of the scan `scan`. */
   scanned(scan: number, result: ReloadResult | SubmitResult): void
   /** Sends `close`, then `SIGKILL` after 5 seconds, and ends the worker thread. Gives the same promise on each call. */
@@ -119,6 +123,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   bridge.post({
     type: 'start',
     folder: options.folder,
+    targets: options.targets ?? [],
     ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
     ...(options.quietMs === undefined ? {} : { quietMs: options.quietMs }),
     ...(options.warnEvery === undefined ? {} : { warnEvery: options.warnEvery }),
@@ -148,12 +153,19 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   const { pid } = first
   let closed = false
   const downListeners = new Set<(message: string) => void>()
+  const refusedListeners = new Set<(input: RecordedInput, problems: readonly InputProblem[]) => void>()
   const proxy = createUpdateProxy({
     initial: first.initial,
     inputs: first.inputs,
     call: (request, limitMs) => bridge.callSync(request, limitMs),
     callTimeoutMs,
     ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
+    ...(options.targets === undefined ? {} : { targets: options.targets }),
+    onRefused: (input, problems) => {
+      for (const listener of [...refusedListeners]) {
+        listener(input, problems)
+      }
+    },
     onDown: (message) => {
       kill(pid)
       for (const listener of [...downListeners]) {
@@ -196,6 +208,12 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       downListeners.add(listener)
       return () => {
         downListeners.delete(listener)
+      }
+    },
+    onRefused: (listener) => {
+      refusedListeners.add(listener)
+      return () => {
+        refusedListeners.delete(listener)
       }
     },
     scanned: (scan, result) => {

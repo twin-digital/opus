@@ -1,0 +1,18 @@
+{
+  "id": "ct_5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+  "label": "Painter",
+  "fields": [
+    {
+      "id": "fld_7d8e9f0a-1b2c-4d3e-9f4a-5b6c7d8e9f0a",
+      "label": "target",
+      "type": "component",
+      "requires": [
+        {
+          "name": "image",
+          "type": "bytes",
+          "accept": "image/*"
+        }
+      ]
+    }
+  ]
+}

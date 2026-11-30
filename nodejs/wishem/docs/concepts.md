@@ -121,6 +121,24 @@ A reference that is not valid is a warning and not an error. The store accepts a
 
 `checkComponentReference(scope, field, value)` gives the target and the map `props` from each name of the requirement to the ID of a field of the target. `componentTargets(scope, field)` gives each component that meets the requirement. A script that reads or writes through a reference uses `props`.
 
+#### Reads and writes
+
+A handler reads the target of a `component` field of its own component with `ref(name)`. `name` is a prop of the prop map. `ref` gives a frozen object with one key for each name of the requirement, with the value of the field of the target. It gives no value when the field has no value or the reference is not valid. A disabled target is read. A `name` that is not a prop of a `component` field fails the handler.
+
+A handler writes into the target with the key `through` of its result: `{ through: { target: { image: hash } } }`. Each key is a prop of a `component` field. Each key of the value is a name of the requirement. A value is a `set-field`, and `undefined` is a `clear-field`. A handler names only its own props and the props of `through`, so it cannot write to a different component. `through` is a reserved name of a prop map. These forms are settled by this change.
+
+A script uses the names of the requirement and never the IDs of the fields of the target. The map `props` of `checkComponentReference` gives the field ID of each name.
+
+The writes of one input apply in the order in which the handlers run. In one result, the own props come first, and then `through`. When two writes change one field, the last write gives the value. A handler reads the writes of the handlers before it. A write through a reference sends no `changed` to its target.
+
+A write through a reference that is not valid is an error of the handler: the field has no value, no component has the ID, or the target does not meet the requirement. In a product construct, the error is a fault with `reference`, the name of the prop. The scripts port pauses the time.
+
+In the workbench construct, the hub refuses the input. The problem is `The script <name> cannot write through the reference "<prop>" of the component <ID>: <reason>.`, with the path `["through", <ID>, <prop>]`. The workbench shows the error on the component. The refusal applies to a hand edit, `update/send`, `update/resume`, and `update/reload`. The last model stays.
+
+The exception: `update/start` of the workbench gives a fault with `reference`, and no refusal. The owner accepted this exception in #934 (option A). The page cannot continue from a refused start, and the callout `Script error` with `Resume` can continue from a fault.
+
+When a product is mounted, a workbench script writes into the store of the product through a reference. The update subsystem has the target product, and the wrapped product store applies the write.
+
 ### References (**Open**)
 
 The blueprint has several ways for one thing to point at another, and no shared terms for them. This needs a brainstorm in milestone 1.

@@ -11,5 +11,8 @@ export interface Props {
   readonly renames: number | undefined
 }
 
+/** The props of the target of each component field, by the names of its requirement. */
+export type Refs = Record<string, never>
+
 /** The handlers of a script of the component type "AppBar" (ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34). */
-export type Handlers<Custom extends string = never> = Script<Props, Custom>
+export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>

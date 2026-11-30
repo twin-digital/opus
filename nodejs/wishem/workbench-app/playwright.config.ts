@@ -21,12 +21,23 @@ const STAGE_SEND_URL = 'http://127.0.0.1:4191'
 // The workbench with the fixture of component fields (`--refs`).
 const REFS_URL = 'http://127.0.0.1:4192'
 
-const server = (command: string, url: string) => ({
+// The workbench with the fixture of writes through a reference (`--refs-write`).
+const REFS_WRITE_URL = 'http://127.0.0.1:4193'
+
+const server = (command: string, url: string, timeout?: number) => ({
+  name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
   command,
   url,
   reuseExistingServer: false,
+  ...(timeout === undefined ? {} : { timeout }),
   gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
 })
+
+/** The names of the servers of a run: `WISHEM_E2E_SERVERS` (names separated by commas), or each server. */
+const wanted = (process.env.WISHEM_E2E_SERVERS ?? '')
+  .split(',')
+  .map((name) => name.trim())
+  .filter((name) => name !== '')
 
 export default defineConfig({
   // The Vitest unit tests are in src/.
@@ -48,7 +59,8 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --scripts', SCRIPTS_URL),
     server('node scripts/e2e-server.ts --stage-send', STAGE_SEND_URL),
     server('node scripts/e2e-server.ts --refs', REFS_URL),
-  ],
+    server('node scripts/e2e-server.ts --refs-write', REFS_WRITE_URL, 20_000),
+  ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
   expect: {
     // The default of Playwright, stated because the design requires it.
     toHaveScreenshot: { animations: 'disabled' },
@@ -118,6 +130,33 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: REFS_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'refs-write',
+      testMatch: 'refs-write.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: REFS_WRITE_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'refs-play',
+      testMatch: 'refs-play.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: REFS_WRITE_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'refs-fault',
+      testMatch: 'refs-fault.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: REFS_WRITE_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

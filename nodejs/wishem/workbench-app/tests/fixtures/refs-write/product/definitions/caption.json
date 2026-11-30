@@ -1,0 +1,5 @@
+{
+  "id": "ct_9e3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c",
+  "label": "Caption",
+  "fields": [{ "id": "fld_0f4b5c6d-7e8f-4a9b-8c0d-2e3f4a5b6c7d", "label": "image", "type": "string" }]
+}
