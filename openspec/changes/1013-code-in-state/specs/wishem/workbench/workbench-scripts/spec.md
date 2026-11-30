@@ -36,6 +36,21 @@ The workbench script process SHALL watch the scripts folder with the rules of "A
 - **WHEN** the workbench runs, a rename with the version 1 gives `renames` `1`, a person changes `+ 1` to `+ 10` in `AppBar.ts`, a rename gives `renames` `11`, and `hub/rewind` returns to the first rename
 - **THEN** `renames` is `1`, `AppBar.ts` has its first bytes, the terminal shows `wishem: the scripts are loaded again (version 3): AppBar`, and the next rename adds 1
 
+#### Scenario: A rewind during a load of the undone code
+
+- **WHEN** a person adds a handler `reload` that sets the title to `AppBar.ts`, the state has that code, its load is in progress, and `hub/rewind` returns to the position before the edit
+- **THEN** the handler does not run, the title is the title of that position, and the next `update/reload` has the restored code
+
+#### Scenario: A load that also has a newer hand edit
+
+- **WHEN** the load in progress at the rewind also has a hand edit of a different script that the state did not have yet
+- **THEN** the `reload` handlers of that load can run one time, and then the workbench loads the restored code with the hand edit
+
+#### Scenario: A rewind to a position with a script that has an error
+
+- **WHEN** a person changes `+ 1` to `+ 30` in `AppBar.ts`, the reload comes, the person adds a line `}` at the end, and a client rewinds to the position before the edits and then to the position after them
+- **THEN** the file has the `}` again, the part `update` holds `reloadError`, the next rename adds 30, and no handler `reload` ran after the second rewind
+
 #### Scenario: A handler of reload in code that a rewind removes
 
 - **WHEN** a person adds a handler `reload` that sets the title to `AppBar.ts`, the reload sets the title, and `hub/rewind` returns to the position before the edit

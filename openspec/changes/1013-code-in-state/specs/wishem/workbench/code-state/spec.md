@@ -34,6 +34,11 @@ A `hub/rewind` of the workbench construct SHALL restore the files of the scripts
 - **WHEN** a person edits `AppBar.ts`, `Count.ts`, and `Count.tsx`, a client rewinds to the position before the edits, and then to the position after them
 - **THEN** the three files have their first bytes after the first rewind, and the edited bytes after the second
 
+#### Scenario: The copies of the two targets
+
+- **WHEN** a rewind takes an edit of `AppBar.ts` and an edit of `Count.ts` from the disk
+- **THEN** the hidden store of the workbench model has the text of `AppBar.ts`, the one of the product model has the text of `Count.ts`, and the two lines name them
+
 ### Requirement: A rewind loads the restored code in the product constructs and the page
 
 After a rewind that changes product scripts, each running product construct SHALL load the restored scripts and SHALL keep its live state. After a rewind that changes a React view or a sidecar, the open page SHALL draw the restored view with no action of a person. A rewind that restores the definitions and the code SHALL end with both restored.
@@ -47,6 +52,11 @@ After a rewind that changes product scripts, each running product construct SHAL
 
 - **WHEN** one input adds a field to `Count`, a later hand edit uses it in `Count.ts` and its sidecar, and a client rewinds to the position before both
 - **THEN** at the end, the definition file has no such field, the files have their first bytes, and `play` runs the first code with no fault
+
+#### Scenario: A rewind that starts a product construct
+
+- **WHEN** the start of `play` failed with the edited code, and a client rewinds to a position where `play` ran
+- **THEN** `play` can start before the files are written and fail with the edited code, the files are restored, and a `constructs/start` by a person then runs the restored code
 
 #### Scenario: A view that a rewind removes
 
@@ -64,7 +74,7 @@ When the workbench script process failed, a rewind SHALL restore the code files 
 
 ### Requirement: A different process can replay a record with code
 
-A function of `construct-manager` SHALL make a library of scripts for the replay of a record: for each version of the record, it SHALL find the code of that digest in the code part of a record of the workbench, and SHALL load it. The record of a product construct SHALL be replayed with the code of `product-code` of the workbench. A version whose code is not in the record SHALL give the error of a version that is not loaded.
+A function of `construct-manager` SHALL make a library of scripts for the replay of a record: for each version of the record, it SHALL find the code of that digest in the code part of a record of the workbench, and SHALL load it. The record of a product construct SHALL be replayed with the code of `product-code` of the workbench. A version whose code is not in the record or does not load SHALL give the error of a version that is not loaded.
 
 #### Scenario: A workbench record in a new process
 
@@ -80,6 +90,11 @@ A function of `construct-manager` SHALL make a library of scripts for the replay
 
 - **WHEN** the record has a reload to the version 2 whose digest no code of the record has
 - **THEN** the replay fails with `The version 2 of the scripts is not loaded in this process.`, and no script of a different version runs
+
+#### Scenario: A version whose code does not load
+
+- **WHEN** the code of the version 2 imports `./lib/x.ts` of a sub-folder, which no part holds
+- **THEN** the function gives a library with no set for the version 2 and with the set of each other version, and a replay of an input of the version 2 gives the error of a version that is not loaded
 
 ### Requirement: No client of a page can change code
 

@@ -22,11 +22,11 @@ The package `core` SHALL give a model subsystem whose part is a map from the pat
 
 ### Requirement: The name of a code file follows one rule
 
-A code file name SHALL have at most 128 characters, SHALL start with no dot and no white space, and SHALL hold no path separator, no control character, and none of `: * ? " < > |`. In `scripts`, its extension SHALL be `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, or `.json`. In `views`, its extension SHALL be `.ts`, `.tsx`, `.mts`, `.js`, `.jsx`, `.mjs`, `.json`, `.css`, or `.svg`. A name that ends with `.gen.ts`, `.test.ts`, or `.test.tsx` SHALL NOT be a code file name.
+A code file name SHALL have at most 128 characters, SHALL start with no dot and no white space, and SHALL hold no path separator, no control character, and none of `: * ? " < > |`. In `scripts`, its extension SHALL be `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, or `.json`. In `views`, its extension SHALL be `.ts`, `.tsx`, `.mts`, `.js`, `.jsx`, `.mjs`, `.json`, `.css`, or `.svg`. A name that ends with `.script.gen.ts`, `.view.gen.ts`, `.test.ts`, or `.test.tsx` SHALL NOT be a code file name.
 
 #### Scenario: Names of code files
 
-- **WHEN** a test checks `Color.ts`, `Color.script.json`, `colors.mjs`, and `My script.ts` for `scripts`, and `Count.tsx`, `Count.view.json`, and `count.css` for `views`
+- **WHEN** a test checks `Color.ts`, `Color.script.json`, `colors.mjs`, `colors.gen.ts`, and `My script.ts` for `scripts`, and `Count.tsx`, `Count.view.json`, and `count.css` for `views`
 - **THEN** each name is a code file name
 
 #### Scenario: Names that are not code files

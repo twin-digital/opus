@@ -30,7 +30,7 @@ With no digest of the code of the state, after each rewind, when `version` of th
 
 ### Requirement: The scripts port follows the code of the state
 
-A scripts port can get the digest of the code of the state. After a rewind, when that digest is the digest of the part `update`, the version of the part SHALL take the place of the last version, so the port sends no other version. When the digest of the code of the state becomes the digest of the last load, and the part `update` has a different digest, the port SHALL send `update/reload` with the last load.
+A scripts port can get the digest of the code of the state. After a rewind, when that digest is the digest of the part `update`, or the rewind changed it, the version of the part SHALL take the place of the last version. When the digest of the code of the state becomes the digest of the last load, and the part `update` has a different digest, the port SHALL send `update/reload` with the last load.
 
 #### Scenario: A rewind that restores the code
 
@@ -44,13 +44,42 @@ A scripts port can get the digest of the code of the state. After a rewind, when
 
 #### Scenario: A digest that does not agree
 
-- **WHEN** a rewind returns to a position whose part `update` does not have the digest of the code of the state
+- **WHEN** a rewind does not change the digest of the code of the state, and returns to a position whose part `update` does not have that digest
 - **THEN** the port sends the last version as with no digest
 
 #### Scenario: A restored position with a failed reload
 
 - **WHEN** a rewind returns to a position with a `reloadError` whose part `update` has the digest of the code of the state, and the last load succeeded
 - **THEN** the port sends `update/reload` with the version of the part, and `reloadError` is `null`
+
+#### Scenario: A rewind to a position with code that does not load
+
+- **WHEN** a port has the good version 2 and then a failed load of a bad code, a rewind returns to the version 1 and the process loads it as the version 3, and a second rewind returns to the bad position
+- **THEN** the part has the version 2, the port sends no `update/reload` with the version 1 or 3, and no handler of them runs
+
+### Requirement: The scripts port sends no load of undone code
+
+When a rewind changes the digest of the code of the state, each earlier digest of it SHALL be undone, except the new one. The port SHALL send no input for a load with an undone digest while the digest of the code of the state is a different one, and SHALL answer the load with success. When that digest becomes the digest of the code of the state again, the port SHALL send `update/reload` with the load, when it is the last load. A load whose digest the state never had SHALL be sent.
+
+#### Scenario: A load in progress at a rewind
+
+- **WHEN** the state has the code X, a load of X is in progress, a rewind returns to the code W, and the load of X then ends
+- **THEN** the port sends no `update/reload` for X, the load gets a result with success, and no handler of X runs
+
+#### Scenario: The load of an earlier edit
+
+- **WHEN** the state had the codes X and then Y, a load of X is in progress, and a rewind returns to the code W
+- **THEN** the port sends no `update/reload` for X
+
+#### Scenario: The undone code comes back
+
+- **WHEN** after that rewind the digest of the code of the state becomes the one of X, and X is the last load
+- **THEN** the port sends one `update/reload` with that load
+
+#### Scenario: A load that the state never had
+
+- **WHEN** after that rewind a load with a digest ends that the code of the state never had
+- **THEN** the port sends `update/reload` with that load
 
 ### Requirement: A library can hold chosen versions
 
