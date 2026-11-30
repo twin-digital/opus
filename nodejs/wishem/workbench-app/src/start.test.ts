@@ -1812,10 +1812,6 @@ describe('the start script of the workbench', () => {
     it('writes the cache of the page server in cacheDir', { timeout: 60000 }, async () => {
       await useRealVite()
       const cacheDir = join(folder, 'vite-cache')
-      const defaultCache = join(import.meta.dirname, '..', 'node_modules', '.vite')
-      const listDefault = () =>
-        existsSync(defaultCache) ? readdirSync(defaultCache).filter((n) => n.startsWith('deps')) : []
-      const before = listDefault()
       const workbench = await startWorkbench({
         model,
         views,
@@ -1835,7 +1831,8 @@ describe('the start script of the workbench', () => {
           () => existsSync(cacheDir) && readdirSync(cacheDir).length > 0,
           () => `no file in ${cacheDir}`,
         )
-        expect(listDefault()).toEqual(before)
+        const server = (await vite.createServer.mock.results[0]?.value) as { config: { cacheDir: string } }
+        expect(server.config.cacheDir).toBe(cacheDir)
       } finally {
         await workbench.close()
       }
