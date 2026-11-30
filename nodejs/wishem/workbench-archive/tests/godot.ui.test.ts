@@ -7,9 +7,9 @@ import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { cleanup, installWorkbench, REPO, run } from './support.ts'
 
-// Measured: the install 3 to 8 s, the build with the Godot image 8 s (the first image build is longer).
+// Measured: the install 40 s in CI, the build with the Godot image 8 s (the first image build is longer).
 const WRITE_MS = 15_000
-const INSTALL_MS = 60_000
+const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const BUILD_MS = 120_000
 
@@ -27,7 +27,7 @@ const containersOf = (label: string) =>
 
 await test(
   'the Godot build of the installed workbench',
-  { skip: dockerRuns || dockerRequired ? false : DOCKER_MESSAGE, timeout: 240_000 },
+  { skip: dockerRuns || dockerRequired ? false : DOCKER_MESSAGE, timeout: 300_000 },
   async () => {
     if (dockerRequired) {
       throw new Error(`${DOCKER_MESSAGE}. CI requires Docker for this test.`)

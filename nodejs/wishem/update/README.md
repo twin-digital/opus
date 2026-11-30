@@ -124,12 +124,12 @@ Before each input, the update subsystem gets the set of `version` of the part fr
 
 ## The fault of a handler
 
-A handler faults when it throws, returns a value that is not an object, returns a prop that the map does not hold, or returns a value that the store refuses. The update subsystem then stops the handlers of that input and accepts the input:
+A handler faults when it throws, returns a value that is not an object (an array, a `Map`, a `Date`, an `Error`, a `RegExp`, or a function), returns a prop that the map does not hold as an own name, or returns a value that the store refuses. The update subsystem then stops the handlers of that input and accepts the input:
 
 - The input of the store applies. No write of a handler of that input applies.
 - `fault` holds `script`, `event`, `entity`, `component`, `message` (`errorText` of the error), and `seq` (the sequence number of the input).
 - `begun` and `started` keep their values from before the input. For a tick, the part `time` has one more tick.
-- `missed.live` holds the started components that were live before the input, in the model order. `missed.changed` holds, for each of them, the names of the mapped props that the input of the store changed. For a fault in the input of a clear, `missed` keeps its earlier value.
+- `missed.live` holds the started components that were live before the input, in the model order. `missed.changed` holds, for each of them, the names of the mapped props that the input of the store changed. A reload while the fault is held gives the names again by the prop map of the new code. A script that the new code does not have keeps the names. A prop that the new code does not map loses its name, also when a later reload maps it again. For a fault in the input of a clear, `missed` keeps its earlier value.
 
 ## The held fault
 
@@ -156,13 +156,13 @@ The update subsystem refuses `update/send` with the reason `invalid` and no reco
 
 `attachScripts(hub, options?)` gives a `ScriptsPort`. The option `onFault` is a listener that exists before `update/start`, so it gets a fault of the event `start`. A listener that `onFault` of the port adds gets only the faults after it.
 
-- It sends `update/start` after the attach. It sends it again after an applied `update/resume` or `time/set-running` with `running` `true`, and after a rewind, when `begun` is `false` and no fault is held. A rewind to the sequence number 0 gives `begun` `false`. A rewind to a held fault of the start sends no `update/start`.
+- It sends `update/start` after the attach. It sends it again after an applied `update/resume` or `time/set-running` with `running` `true`, and after a rewind, when `begun` is `false` and no fault is held. A rewind to the sequence number 0 gives `begun` `false`. When a reload is also needed after that rewind, the port sends `update/reload` before `update/start`. A rewind to a held fault of the start sends no `update/start`.
 - After each applied input, when `fault` is not `null` and the joined state has a part `time` with `running` `true`, it sends `time/set-running` with `running` `false`. It sends one pause for the ticks of one call of the clock, and one after a rewind to a held fault. It does not pause after Resume. A construct with no part `time` gets no pause.
 - `onFault(listener)` calls the listener one time for each fault with a `seq` that the port has not seen, from the time of the call. A fault of `update/start` that the hub applies during `attachScripts` goes only to the option `onFault`. A rewind to a held fault gives no call. A refusal of `update/start` gives a call with the event `update/start`. That fault has the script `update`, empty `entity` and `component`, and the text of the refusal as `message`. It returns a function that removes the listener.
 - The option `library` is the library of `createUpdate`. Without it, `reload` is refused.
 - `reload(set)` adds the set to the library and sends `update/reload` with the new version and its digest. It gives `{ ok: true, version, changed }`, or the rejection of the hub. When no script of the set differs from the last version, it adds no version and sends `update/reload` with the last version, which clears `reloadError`.
 - `reloadFailed(message)` sends `update/reload-failed`.
-- After each rewind, the port sends the current code again. When the last load succeeded and `version` is not the last version, or `reloadError` is not `null`, it sends `update/reload` with the last version. When the last load failed, it sends `update/reload` with the last version when `version` differs, and then `update/reload-failed` with the message when `reloadError` does not hold it. These inputs come before each input of the clock after the rewind.
+- After each rewind, the port sends the current code again. When the last load succeeded and `version` is not the last version, or `reloadError` is not `null`, it sends `update/reload` with the last version. When the last load failed, it sends `update/reload` with the last version when `version` differs, and then `update/reload-failed` with the message when `reloadError` does not hold it. These inputs come before each input of the clock after the rewind, and after `update/reload` and before `update/start` when a rewind to the sequence number 0 sends both.
 - `reloaded(version, digest, changed)` sends `update/reload` with that version and digest, for a version that a host added to its own library. It comes after `update/start`. It gives `{ ok: true, version, changed }`, or the rejection of the hub. The port keeps the version and the digest as the last load. A port with no `library` uses the last load for the rules of the rewind above. `reload(set)` of a port with a library calls `reloaded` with the version of the library.
 - `close()` detaches the port.
 

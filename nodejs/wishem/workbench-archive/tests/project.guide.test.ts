@@ -8,9 +8,9 @@ import { pathToFileURL } from 'node:url'
 import { cleanup, PACKAGE, REPO, run, start, tempFolder, waitFor, waitForAsync, within } from './support.ts'
 import type { Proc } from './support.ts'
 
-// Measured: the writer 0.5 s, the install 8.4 s, the start of the workbench 2 s, the crawl 1 s.
+// Measured: the writer 0.5 s, the install 40 s in CI, the start of the workbench 2 s, the crawl 1 s.
 const WRITE_MS = 15_000
-const INSTALL_MS = 60_000
+const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const START_MS = 30_000
 const CRAWL_MS = 30_000
@@ -210,7 +210,7 @@ await test('the project of the installed workbench', async (t) => {
 
   await t.test(
     'step 4: wishem new makes the project, and refuses a folder that is not empty',
-    { timeout: 60_000 },
+    { timeout: 75_000 },
     async () => {
       const none = await run('wishem new', wishem, ['new'], COMMAND_MS, work)
       assert.equal(none.code, 2)
@@ -252,7 +252,7 @@ await test('the project of the installed workbench', async (t) => {
 
   await t.test(
     'steps 5 to 9: the workbench of the project, its page, the title, the restart, and the product',
-    { timeout: 120_000 },
+    { timeout: 340_000 },
     async () => {
       // Step 5: the start and its lines.
       const first = startWorkbench(project)
@@ -456,7 +456,7 @@ await test('the project of the installed workbench', async (t) => {
 
   await t.test(
     'step 10: a save of an asset file reaches the part product of the installed workbench',
-    { timeout: 110_000 },
+    { timeout: 125_000 },
     async () => {
       // The project of `wishem new` gets the asset with the hash of RING, and the file with the bytes of RING.
       const model = join(project, 'product', 'model')
@@ -509,7 +509,7 @@ await test('the project of the installed workbench', async (t) => {
     },
   )
 
-  await t.test('step 13: SIGTERM at the hold point of the start', { timeout: 60_000 }, async () => {
+  await t.test('step 13: SIGTERM at the hold point of the start', { timeout: 85_000 }, async () => {
     const held = startWorkbench(project, { WISHEM_TEST_HOLD_START: '1' })
     await waitFor('the hold line', lineWith(held, 'wishem: the start is held'), START_MS)
     await stop(held)
