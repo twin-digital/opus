@@ -1806,16 +1806,16 @@ const componentsPage = {
     rel('flow', [top(pRenderer), bottom(pClient)], 'Reads and sends [ports]', [707, P_ROW(1) + CARD_H + 48]),
     rel(
       'flow',
-      [bottom(pRenderer, 740), [740, P_BELOW_RENDERER + 48], [326, P_BELOW_RENDERER + 48], top(pViews, 326)],
+      [bottom(pRenderer, 740), [740, P_BELOW_RENDERER + 58], [326, P_BELOW_RENDERER + 58], top(pViews, 326)],
       'Mounts with props',
-      [533, P_BELOW_RENDERER + 48],
+      [533, P_BELOW_RENDERER + 58],
     ),
     rel('flow', [right(pViews), left(pCatalog, P_MID(3))], 'Draw with', [478, P_MID(3)]),
     rel(
       'flow',
       [top(pViews, 276), [276, P_BELOW_RENDERER + 18], [620, P_BELOW_RENDERER + 18], bottom(pRenderer, 620)],
-      'Send inputs [wishem]',
-      [385, P_BELOW_RENDERER + 18],
+      'Send inputs, read assets [wishem]',
+      [480, P_BELOW_RENDERER + 18],
     ),
 
     // The product panel

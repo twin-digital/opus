@@ -646,7 +646,7 @@ The input `add-component-type` SHALL hold `componentType`, a definition with an 
 #### Scenario: A component type with two fields
 
 - **WHEN** the store holds the sample product and gets `add-component-type` with the label `Flicker` and the fields `rate` of type `number` and `on` of type `boolean`
-- **THEN** the part holds three definitions, the last one is `Flicker` with its two fields in that order, and the list of the entities and the list of the assets are the same objects as before
+- **THEN** the part holds five definitions, the last one is `Flicker` with its two fields in that order, and the list of the entities and the list of the assets are the same objects as before
 
 #### Scenario: An ID that exists
 

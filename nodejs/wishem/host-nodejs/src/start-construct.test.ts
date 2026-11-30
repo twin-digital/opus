@@ -325,8 +325,21 @@ describe('startConstruct', () => {
     vi.mocked(watch).mockImplementation(() => {
       throw new Error('no watch')
     })
+    const actual = await vi.importActual<typeof import('./serve-hub.js')>('./serve-hub.js')
+    let statusAtClose: string | undefined
+    vi.mocked(serveHub).mockImplementationOnce(async (hub, serveOptions) => {
+      const server = await actual.serveHub(hub, serveOptions)
+      return {
+        ...server,
+        close: () => {
+          statusAtClose = hub.status
+          return server.close()
+        },
+      }
+    })
     await expect(start({ port })).rejects.toThrow('no watch')
     const hub = vi.mocked(createHub).mock.results[0]?.value as Hub
+    expect(statusAtClose).toBe('stopped')
     expect(hub.status).toBe('stopped')
     expect(await canListen(port)).toBe(true)
   })
@@ -1544,6 +1557,17 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
       expect(construct.hub.record().map(({ type }) => type)).toEqual(['extra/add', 'store/set-field'])
     })
 
+    it('starts no watch of the model folder while onStart runs', async () => {
+      let watchesInOnStart = -1
+      await start({
+        onStart: () => {
+          watchesInOnStart = vi.mocked(watch).mock.calls.length
+        },
+      })
+      expect(watchesInOnStart).toBe(0)
+      expect(vi.mocked(watch)).toHaveBeenCalled()
+    })
+
     it('refuses a connection while onStart runs, and serves after it ends', async () => {
       const port = await freePort()
       const gate = hold()
@@ -1616,6 +1640,21 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
       expect(hub.record()).toEqual([])
       construct = await startConstruct({ folder, port, log: () => undefined })
       expect(construct.linkUrl).toBe(`ws://127.0.0.1:${port}/link`)
+    })
+
+    it('rejects with the error of onStart when onStart stops the hub before it fails', async () => {
+      const failure = new Error('onStart failed')
+      await expect(
+        startConstruct({
+          folder,
+          port: 0,
+          log: () => undefined,
+          onStart: (hub) => {
+            hub.stop()
+            throw failure
+          },
+        }),
+      ).rejects.toBe(failure)
     })
 
     it('closes the storage subsystem of the model folder when onStart fails', async () => {

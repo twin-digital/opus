@@ -88,7 +88,7 @@ The option `--product <folder>` of `wishem start` SHALL mount the model of that 
 #### Scenario: A workbench with the sample product
 
 - **WHEN** the designer runs `wishem start /tmp/a4-model --product /tmp/a4-product`, and the two folders are correct
-- **THEN** the command prints `wishem: model /tmp/a4-model`, `wishem: product /tmp/a4-product`, `wishem: 1 component type, 1 entity`, `wishem: product: 2 component types, 1 entity`, and the address of the link, in this order
+- **THEN** the command prints `wishem: model /tmp/a4-model`, `wishem: product /tmp/a4-product`, `wishem: 1 component type, 1 entity`, `wishem: product: 4 component types, 1 entity`, and the address of the link, in this order
 
 #### Scenario: The usage line
 
@@ -192,7 +192,7 @@ The line of the counts of a model SHALL give the number of component types and t
 #### Scenario: No asset
 
 - **WHEN** the product model is the model of the sample product
-- **THEN** the command prints `wishem: product: 2 component types, 1 entity`
+- **THEN** the command prints `wishem: product: 4 component types, 1 entity`
 
 ### Requirement: The command loads the product scripts in each product construct
 

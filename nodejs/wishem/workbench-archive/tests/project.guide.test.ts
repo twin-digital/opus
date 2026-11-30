@@ -8,9 +8,9 @@ import { pathToFileURL } from 'node:url'
 import { cleanup, PACKAGE, REPO, run, start, tempFolder, waitFor, waitForAsync, within } from './support.ts'
 import type { Proc } from './support.ts'
 
-// Measured: the writer 0.5 s, the install 8.4 s, the start of the workbench 2 s, the crawl 1 s.
+// Measured: the writer 0.5 s, the install 40 s in CI, the start of the workbench 2 s, the crawl 1 s.
 const WRITE_MS = 15_000
-const INSTALL_MS = 60_000
+const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const START_MS = 30_000
 const CRAWL_MS = 30_000
@@ -26,8 +26,8 @@ const WORKBENCH_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE_FIELD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const SAMPLE_ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
-const IMAGE_TYPE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
-const IMAGE_BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+const IMAGE_TYPE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
+const IMAGE_BYTES = 'fld_88820135-b958-4773-8066-73a2691fafa5'
 const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const ASSET_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 // The PNG files RING and RING2 of the design of the change 896, with their hashes.
@@ -210,7 +210,7 @@ await test('the project of the installed workbench', async (t) => {
 
   await t.test(
     'step 4: wishem new makes the project, and refuses a folder that is not empty',
-    { timeout: 60_000 },
+    { timeout: 75_000 },
     async () => {
       const none = await run('wishem new', wishem, ['new'], COMMAND_MS, work)
       assert.equal(none.code, 2)
@@ -252,7 +252,7 @@ await test('the project of the installed workbench', async (t) => {
 
   await t.test(
     'steps 5 to 9: the workbench of the project, its page, the title, the restart, and the product',
-    { timeout: 120_000 },
+    { timeout: 340_000 },
     async () => {
       // Step 5: the start and its lines.
       const first = startWorkbench(project)
@@ -456,18 +456,10 @@ await test('the project of the installed workbench', async (t) => {
 
   await t.test(
     'step 10: a save of an asset file reaches the part product of the installed workbench',
-    { timeout: 110_000 },
+    { timeout: 125_000 },
     async () => {
-      // The project of `wishem new` gets the type Image, the asset with the hash of RING, and the file with the bytes of RING.
+      // The project of `wishem new` gets the asset with the hash of RING, and the file with the bytes of RING.
       const model = join(project, 'product', 'model')
-      await writeFile(
-        join(model, 'definitions', 'image.json'),
-        JSON.stringify({
-          id: IMAGE_TYPE,
-          label: 'Image',
-          fields: [{ id: IMAGE_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
-        }),
-      )
       const stateFile = join(model, 'state.json')
       const state = JSON.parse(await readFile(stateFile, 'utf8')) as { assets?: unknown[] }
       state.assets = [
@@ -517,7 +509,7 @@ await test('the project of the installed workbench', async (t) => {
     },
   )
 
-  await t.test('step 13: SIGTERM at the hold point of the start', { timeout: 60_000 }, async () => {
+  await t.test('step 13: SIGTERM at the hold point of the start', { timeout: 85_000 }, async () => {
     const held = startWorkbench(project, { WISHEM_TEST_HOLD_START: '1' })
     await waitFor('the hold line', lineWith(held, 'wishem: the start is held'), START_MS)
     await stop(held)

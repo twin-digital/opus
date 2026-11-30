@@ -12,8 +12,10 @@
 // `product-scripts` are in `.e2e-refs-write-product-scripts/`, and its views with the fixture `product-views` are in
 // `.e2e-refs-write-views/`.
 // With `--bytes`, the workbench mounts the fixture product `tests/fixtures/bytes/product` (PNG and SVG assets) from
-// `.e2e-bytes-product/`, and its model is in `.e2e-bytes-model/`. The path `/__bytes-requests` answers the number of
-// requests that reached the server for `/bytes/` and `/constructs/<id>/bytes/`.
+// `.e2e-bytes-product/`, and its model is in `.e2e-bytes-model/`. The scripts of the sample product are copied to
+// `.e2e-bytes-scripts/` and its view files (no test file) to `.e2e-bytes-views/`, as for `--run`. The path
+// `/__bytes-requests` answers the number of requests that reached the server for `/bytes/` and
+// `/constructs/<id>/bytes/`.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -47,6 +49,7 @@ const withStageSend = values['stage-send'] === true
 const withRefsWrite = values['refs-write'] === true
 const withBytes = values.bytes === true
 const withRun = values.run === true || withStageSend || withRefsWrite
+const withProductCode = withRun || withBytes
 const withList = values.list === true
 const withRefs = values.refs === true
 const withScripts = values.scripts === true
@@ -92,12 +95,14 @@ const viewsCopy = resolve(
   root,
   withStageSend ? '.e2e-stage-views'
   : withRefsWrite ? '.e2e-refs-write-views'
+  : withBytes ? '.e2e-bytes-views'
   : '.e2e-run-views',
 )
 const scriptsCopy = resolve(
   root,
   withStageSend ? '.e2e-stage-scripts'
   : withRefsWrite ? '.e2e-refs-write-product-scripts'
+  : withBytes ? '.e2e-bytes-scripts'
   : '.e2e-run-scripts',
 )
 const refsWriteScriptsCopy = resolve(root, '.e2e-refs-write-scripts')
@@ -126,7 +131,7 @@ if (withRefsWrite) {
 if (withScripts) {
   await cp(scriptsFolder, workbenchScriptsCopy, { recursive: true })
 }
-if (withRun) {
+if (withProductCode) {
   await cp(resolve(root, '..', 'sample-product', 'scripts'), scriptsCopy, { recursive: true })
   // The views need the `node_modules` of the package, so the copy stays here. It holds no test file.
   await cp(resolve(root, '..', 'sample-product', 'views', 'react'), viewsCopy, {
@@ -188,8 +193,8 @@ const workbench = await startWorkbench({
   ...(withScripts ? { scripts: workbenchScriptsCopy } : {}),
   ...(withRefsWrite ? { scripts: refsWriteScriptsCopy } : {}),
   product: withProduct ? productCopy : undefined,
-  productScripts: withRun ? scriptsCopy : undefined,
-  productViews: withRun ? viewsCopy : undefined,
+  productScripts: withProductCode ? scriptsCopy : undefined,
+  productViews: withProductCode ? viewsCopy : undefined,
   port: PAGE_PORT,
   hubPort: 0,
   viewTypes: false,

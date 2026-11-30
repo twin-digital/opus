@@ -177,7 +177,7 @@ describe('the test guide: a component field in the command', () => {
       `wishem: model ${model}`,
       `wishem: product ${product}`,
       'wishem: 2 component types, 2 entities',
-      'wishem: product: 4 component types, 1 entity, 1 asset',
+      'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${address}`,
     ])
     expect(address).toMatch(/^ws:\/\/127\.0\.0\.1:\d+\/link$/)
@@ -231,7 +231,7 @@ describe('the test guide: a component field in the command', () => {
       `wishem: product ${product}`,
       `wishem: warning in state.json: Entity ${GENERATOR_ENTITY} has the field "target" of "Generator", which refers to the component "${MISSING}", and no component has that ID`,
       'wishem: 2 component types, 2 entities',
-      'wishem: product: 4 component types, 1 entity, 1 asset',
+      'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${again.address}`,
     ])
     process.kill(-(again.run.child.pid ?? 0), 'SIGTERM')

@@ -7,9 +7,10 @@ import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { cleanup, launcherEnv, PACKAGE, REPO, run, start, tempFolder, waitFor, within } from './support.ts'
 
-// Measured: the writer 0.5 s, the install 8.4 s, the launcher 0.3 s, the start of a construct 2 s.
+// Measured: the writer 0.5 s, the install 40 s in CI, the launcher 0.3 s, the start of a construct 2 s.
 const WRITE_MS = 15_000
-const INSTALL_MS = 60_000
+const INSTALL_MS = 120_000
+const REMOVE_MS = 60_000
 const LAUNCHER_MS = 15_000
 const START_MS = 20_000
 const VERSION = '0.1.0-test'
@@ -19,7 +20,7 @@ after(cleanup)
 
 const gitStatus = async () => (await run('git status', 'git', ['status', '--short'], WRITE_MS, REPO)).lines.join('\n')
 
-await test('the archive, the install, the launcher, and the removal', { timeout: 120_000 }, async () => {
+await test('the archive, the install, the launcher, and the removal', { timeout: 380_000 }, async () => {
   const out = await tempFolder()
   const prefix = await tempFolder()
   const archive = join(out, `${NAME}.tgz`)
@@ -166,7 +167,7 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
     'the removal',
     'npm',
     ['uninstall', '--global', '--prefix', prefix, '@thrashplay/wishem'],
-    INSTALL_MS,
+    REMOVE_MS,
     out,
   )
   assert.equal(removal.code, 0, removal.lines.join('\n'))
