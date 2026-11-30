@@ -170,6 +170,77 @@ describe('a write through a reference', () => {
   })
 })
 
+describe('a write through a reference after an own write', () => {
+  it('writes through the reference that the own write sets', async () => {
+    const { input, field } = setup([looper({ start: () => ({ self: ids.s[1], through: { self: { image: H2 } } }) })], {
+      order: ['l', 's'],
+    })
+    await input.submit({ type: 'update/start' })
+    expect(field('s', IMAGE)).toBe(H2)
+    expect(field('l', LOOP_IMAGE)).toBeUndefined()
+  })
+
+  it('gives no write for the value that the own write set', async () => {
+    const { hub, input } = setup([looper({ start: () => ({ image: H1, through: { self: { image: H1 } } }) })], {
+      order: ['l'],
+    })
+    await input.submit({ type: 'update/start' })
+    expect(update(hub).writes).toHaveLength(1)
+  })
+})
+
+describe('the values of an own write', () => {
+  const HOLDER = 'ct_6d7e8f9a-0b1c-4d2e-8f3a-4b5c6d7e8f9a'
+  const FLAG = 'fld_0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d'
+  const ITEMS = 'fld_1b2c3d4e-5f6a-4b7c-8d8e-9f0a1b2c3d4e'
+  const holder = (handler: NonNullable<LoadedScript['handlers']['start']>): LoadedScript => ({
+    name: 'Holder',
+    componentType: HOLDER,
+    props: { flag: FLAG, items: ITEMS },
+    handlers: { start: handler },
+  })
+  const run = async (handler: NonNullable<LoadedScript['handlers']['start']>) => {
+    const entity = {
+      id: ids.l[0],
+      enabled: true,
+      components: [{ id: ids.l[1], type: HOLDER, enabled: true, fields: {} }],
+    }
+    const store = createStore({
+      model: {
+        assets: [],
+        definitions: [
+          {
+            id: HOLDER,
+            label: 'Holder',
+            fields: [
+              { id: FLAG, label: 'flag', type: 'boolean' },
+              { id: ITEMS, label: 'items', type: 'reference-list' },
+            ],
+          },
+        ],
+        entities: [entity],
+      },
+    })
+    const hub = createHub({ subsystems: createUpdate({ store, scripts: [holder(handler)] }), checkpointInterval: 1000 })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    await input.submit({ type: 'update/start' })
+    return hub
+  }
+  const fieldsOf = (hub: Hub) => (hub.read().store as Model).entities[0]?.components[0]?.fields
+
+  it('writes a boolean and a list', async () => {
+    const hub = await run(() => ({ flag: true, items: [ids.l[0]] }))
+    expect(update(hub).fault).toBeNull()
+    expect(fieldsOf(hub)).toEqual({ [FLAG]: true, [ITEMS]: [ids.l[0]] })
+  })
+
+  it('is a fault for a value that is not a prop value', async () => {
+    const hub = await run(() => ({ flag: { a: 1 } as unknown as boolean }))
+    expect(update(hub).fault).toMatchObject({ message: 'The value of the prop "flag" is not a prop value.' })
+  })
+})
+
 describe('the order of the writes', () => {
   const writers = [
     generator({ 'time/advance': () => ({ through: { target: { image: H1 } } }) }),

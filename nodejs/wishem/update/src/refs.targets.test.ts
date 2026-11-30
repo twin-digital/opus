@@ -161,8 +161,17 @@ describe('the wrapped stores', () => {
   })
 
   it('does not apply a write into a different store in the wrapped store of the own store', async () => {
+    const leak: UpdatePart['writes'][number] = {
+      type: 'set-field',
+      payload: { component: C_GENERATOR, field: PROMPT, value: 'leak' },
+      script: 'Stand-in',
+      store: 'product',
+    }
     const hub = createHub({
-      subsystems: [standIn([write('product', H1)]), createWritesStore(createStore({ model: workbench }))],
+      subsystems: [
+        standIn([leak]),
+        createWritesStore(createStore({ model: workbench }), { inputs: ['stand-in/write'] }),
+      ],
     })
     const input = hub.attach({ id: 'input', kind: 'input' })
     hub.start()

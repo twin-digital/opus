@@ -84,6 +84,48 @@ const through = (value: unknown, options: Options = {}) => {
 }
 
 describe('createRef', () => {
+  it('gives a list value as a frozen copy', () => {
+    const items: ComponentTypeDefinition = {
+      id: SPRITE,
+      label: 'Sprite',
+      fields: [{ id: IMAGE, label: 'items', type: 'reference-list' }],
+    }
+    const holder: ComponentTypeDefinition = {
+      ...generatorType,
+      fields: [
+        { id: TARGET, label: 'target', type: 'component', requires: [{ name: 'items', type: 'reference-list' }] },
+      ],
+    }
+    const list = [E_GENERATOR]
+    const model: Model = {
+      assets: [],
+      definitions: [holder, items],
+      entities: [
+        {
+          id: E_GENERATOR,
+          enabled: true,
+          components: [{ id: C_GENERATOR, type: GENERATOR, enabled: true, fields: { [TARGET]: C_SPRITE } }],
+        },
+        {
+          id: E_SPRITE,
+          enabled: true,
+          components: [{ id: C_SPRITE, type: SPRITE, enabled: true, fields: { [IMAGE]: list } }],
+        },
+      ],
+    }
+    const generator = model.entities[0]?.components[0]
+    const result = createRef([{ store: 'store', model }], script, holder, generator)('target')
+    expect(result).toEqual({ items: [E_GENERATOR] })
+    expect(Object.isFrozen(result?.items)).toBe(true)
+    expect(result?.items).not.toBe(list)
+  })
+
+  it('gives no value when the field value is not a string', () => {
+    const { scope, generator } = setup()
+    generator.fields[TARGET] = 5
+    expect(createRef(scope, script, generatorType, generator)('target')).toBeUndefined()
+  })
+
   it('gives the props of the target by the names of the requirement, frozen', () => {
     const result = setup({ image: H1 }).ref('target')
     expect(result).toEqual({ image: H1 })
@@ -192,8 +234,92 @@ describe('throughWrites', () => {
     expect(writes.map((write) => (write.type === 'set-field' ? write.payload.value : undefined))).toEqual([H2, H1])
   })
 
+  it('fails with the reason no-value for a field value that is not a string', () => {
+    const { scope, generator } = setup()
+    generator.fields[TARGET] = 5
+    expect(() => throughWrites(scope, script, generatorType, generator, { target: { image: H1 } })).toThrow(
+      expect.objectContaining({ reason: 'no-value' }) as Error,
+    )
+  })
+
+  describe('the writes of two names in one call', () => {
+    const NAME = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+    const OTHER = 'fld_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+    const C_SECOND = 'c_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const twoNames: ComponentTypeDefinition = {
+      id: SPRITE,
+      label: 'Sprite',
+      fields: [
+        { id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] },
+        { id: NAME, label: 'name', type: 'string' },
+      ],
+    }
+    const holder: ComponentTypeDefinition = {
+      id: GENERATOR,
+      label: 'Generator',
+      fields: [
+        {
+          id: TARGET,
+          label: 'target',
+          type: 'component',
+          requires: [
+            { name: 'image', type: 'bytes', accept: 'image/*' },
+            { name: 'name', type: 'string' },
+          ],
+        },
+        {
+          id: OTHER,
+          label: 'other',
+          type: 'component',
+          requires: [{ name: 'image', type: 'bytes', accept: 'image/*' }],
+        },
+      ],
+    }
+    const sprite = (id: string, fields: Record<string, string>): Component => ({
+      id,
+      type: SPRITE,
+      enabled: true,
+      fields,
+    })
+    const run = (through: unknown) => {
+      const generator: Component = {
+        id: C_GENERATOR,
+        type: GENERATOR,
+        enabled: true,
+        fields: { [TARGET]: C_SPRITE, [OTHER]: C_SECOND },
+      }
+      const model: Model = {
+        assets: [],
+        definitions: [holder, twoNames],
+        entities: [
+          { id: E_GENERATOR, enabled: true, components: [generator] },
+          {
+            id: E_SPRITE,
+            enabled: true,
+            components: [
+              sprite(C_SPRITE, { [IMAGE]: H1, [NAME]: 'a' }),
+              sprite(C_SECOND, { [IMAGE]: H1, [NAME]: 'b' }),
+            ],
+          },
+        ],
+      }
+      const two: LoadedScript = { ...script, props: { target: TARGET, other: OTHER } }
+      return throughWrites([{ store: 'store', model }], two, holder, generator, through)
+    }
+
+    it('writes the same value to two components that both differ', () => {
+      const writes = run({ target: { image: H2 }, other: { image: H2 } })
+      expect(writes.map((write) => write.payload.component)).toEqual([C_SPRITE, C_SECOND])
+    })
+
+    it('writes the same value to two fields of one component that both differ', () => {
+      const writes = run({ target: { image: 'b', name: 'b' } })
+      expect(writes.map((write) => write.payload.field)).toEqual([IMAGE, NAME])
+    })
+  })
+
   describe('a reference that is not valid', () => {
-    const fails = (options: Options, message: string) => {
+    const fails = (options: Options, message: string, reason: ReferenceWriteError['reason']) => {
       let error: unknown
       try {
         through({ target: { image: H1 } }, options)
@@ -201,22 +327,23 @@ describe('throughWrites', () => {
         error = caught
       }
       expect(error).toBeInstanceOf(ReferenceWriteError)
-      expect(error).toMatchObject({ name: 'ReferenceWriteError', prop: 'target', message })
+      expect(error).toMatchObject({ name: 'ReferenceWriteError', prop: 'target', message, reason })
     }
 
     it('fails when no component has the ID', () => {
-      fails({ target: C_GONE }, `The reference "target" is not valid: no component has the ID ${C_GONE}.`)
+      fails({ target: C_GONE }, `The reference "target" is not valid: no component has the ID ${C_GONE}.`, 'no-target')
     })
 
     it('fails when the field of the target has another label', () => {
       fails(
         { label: 'picture' },
         `The reference "target" is not valid: the component ${C_SPRITE} of the type "Sprite" has no field "image" of the type "bytes" that accepts "image/*".`,
+        'requirement',
       )
     })
 
     it('fails when the field has no value', () => {
-      fails({ target: undefined }, 'The reference "target" is not valid: the field has no value.')
+      fails({ target: undefined }, 'The reference "target" is not valid: the field has no value.', 'no-value')
     })
   })
 })
