@@ -127,8 +127,10 @@ const hasNativeConstructor = (value: object): boolean => {
  * of the value, so it has no effect on a value that is not a native promise. The helpers are the built-ins of the load
  * time, because the script can replace the globals.
  *
- * A rejection of a native promise does not end the process. Code of the script can still run for a `Proxy` with a
- * `getPrototypeOf` trap or a `defineProperty` trap. These two cases are in issue #1037.
+ * A rejection of a native promise does not end the process, with these exceptions. A `Proxy` with a `getPrototypeOf`
+ * trap or a `defineProperty` trap can still run code of the script (issue #1037). A rejection can still end the process
+ * when the `constructor` of the promise cannot be replaced and is not the built-in `Promise`, or when the promise has a
+ * null prototype.
  */
 const silence = (value: unknown): void => {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {

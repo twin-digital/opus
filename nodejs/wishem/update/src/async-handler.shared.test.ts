@@ -301,6 +301,10 @@ describe('a handler that returns a value with code of the script', () => {
     await run(() => Object.defineProperty(Promise.resolve(1), 'constructor', { value: faultySpecies() }))
   })
 
+  it('is a fault for a frozen promise that rejects', async () => {
+    await run(() => Object.freeze(Promise.reject(new Error('async boom'))))
+  })
+
   it('is a fault for a frozen promise that resolves', async () => {
     await run(() => Object.freeze(Promise.resolve(1)))
   })
