@@ -113,7 +113,7 @@ A process that loads the scripts of a product runs with the Node.js permission m
 - A script reads the files of the folder of the scripts and the folders of the Wishem packages that the process loads. It has no read path to the home folder and to the root of the repository.
 - A script cannot write a file, start a process, or start a worker thread. Each attempt gives a fault with the text `ERR_ACCESS_DENIED: <message>`.
 - The process has an empty environment (on Windows, only `SystemRoot`). A script reads no secret from `process.env`.
-- The network is not limited. Node.js 24 has no permission for it. On Node.js 25 or later, a product construct process gets `--allow-net` for its link, and a check gets no network permission.
+- The network is not limited for a product construct process: it gets `--allow-net` for its link. A check has no network. In a product build on Node.js 24, the permission model has no permission for the network.
 - The read paths are real paths. `scriptProcessOptions` of `construct-manager` computes them for each layout (the checkout, the installed workbench, and `wishem start`) at each start.
 - The list of read paths is not the full reach. Node.js follows symbolic links.
   - In the checkout, the links of pnpm in a granted `node_modules` folder reach other package folders. A script reads `sample-product` with `model/state.json`, `eslint`, `vitest`, and the other linked packages.

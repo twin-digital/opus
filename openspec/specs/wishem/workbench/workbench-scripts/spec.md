@@ -104,8 +104,8 @@ The workbench script process SHALL run with the options of `scriptProcessOptions
 
 #### Scenario: A script opens a connection
 
-- **WHEN** a workbench script opens a TCP connection to a server of the test on loopback
-- **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`, and the server gets no connection
+- **WHEN** a workbench script opens a TCP connection to a server of the test on loopback and listens to the event `error` of the socket
+- **THEN** the event has the code `ERR_ACCESS_DENIED`, and the server gets no connection
 
 #### Scenario: The flags for each version of Node.js
 

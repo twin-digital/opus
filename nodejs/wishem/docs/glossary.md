@@ -50,7 +50,7 @@ Terms in each group are in alphabetical order.
 
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
-**Behavior** (**Agreed**, #839): The logic that is attached to a component type: what it does, and when. Its source is a wish (the agent writes the code from it) or code that a person wrote. Other sources are possible later, for example rules as data. A behavior also has a history and checks.
+**Behavior** (**Agreed**, #839): The logic that is attached to a component type: what it does, and when. Its source is a wish (the agent writes the code from it) or code that a person wrote. Other sources are possible later, for example rules as data. A behavior also has a history and checks. A behavior also has fields. The table in "Behavior prompts" of `concepts.md` gives the parts.
 
 **Component**: A declared set of fields with optional behavior, attached to an entity or to an asset. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity or its asset. An entity can have more than one component of one component type.
 
@@ -116,7 +116,7 @@ Terms in each group are in alphabetical order.
 
 **Rewind**: To return a construct to an earlier point in its record. A rewind is the input `hub/rewind` with the target sequence number, and its hub event is `applied`. The hub restores the last checkpoint at or before the target and applies the record from there (**Proposed**).
 
-**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
+**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
 
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 

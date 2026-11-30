@@ -591,12 +591,12 @@ A behavior has these parts (**Agreed**):
 | Part        | Content                                                                                                                   |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
 | **Prompt**  | The designer's description. This is the source.                                                                           |
-| **Code**    | The script that runs. The agent wrote it from the prompt, or a person wrote it.                                           |
+| **Code**    | The function that the agent wrote from the prompt.                                                                        |
 | **History** | Every version of the behavior, viewable over time. The agent wrote a version from a prompt, or a person wrote it by hand. |
 | **Fields**  | Declared values. Answers to clarifying questions become fields.                                                           |
 | **Checks**  | Small repeatable tests that the agent writes from the prompt.                                                             |
 
-The source of a behavior is a wish (the agent writes the code from it) or code that a person wrote. Other sources are possible later, for example rules as data. (**Agreed**, #839) Question #1038 asks for the text of rule R9.
+The source of a behavior is a wish (the agent writes the code from it) or code that a person wrote. Other sources are possible later, for example rules as data. A script is the code of a behavior that runs. The runtime runs only scripts. (**Agreed**, #839) Question #1038 asks for the text of rule R9.
 
 How the agent writes and runs a check is not designed. See [#481](https://github.com/twin-digital/opus/issues/481).
 
@@ -615,7 +615,7 @@ Two kinds of problem have two different fixes (rule R9):
 
 ### Native behaviors
 
-A person can view and edit the code behind a behavior. The edit makes a new version in the history, written by hand. A behavior whose current script a person wrote is a **native behavior**. (**Agreed**, #839)
+A person can view and edit the code behind a behavior. The edit makes a new version in the history, written by hand. (**Agreed**) A behavior whose current script a person wrote is a **native behavior**. (**Agreed**, #839)
 
 A native behavior is not locked. The designer can give it a new prompt. The agent then writes a new version, and the behavior is not native. (**Agreed**)
 
