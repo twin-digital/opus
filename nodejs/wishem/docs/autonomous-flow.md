@@ -11,7 +11,7 @@ The folder [`flow`](flow/) holds the rules for events. Read the file for an even
 - [scripts](flow/scripts.md): you use a flow script that this file does not show
 - [sublead](flow/sublead.md): you start a sublead, or you take the task loop of a change back after a sublead ends
 - [limits](flow/limits.md): you change the number of slots, or the resource log shows memory above 80 % or throttling above 20 % for ten minutes
-- [tokens](flow/tokens.md): you run `token-log.mjs`, `usage-report.mjs`, or `compact-stats.mjs`
+- [tokens](flow/tokens.md): you run `token-log.mjs`, `usage-report.mjs`, `compact-stats.mjs`, or `compact-log.mjs`
 - [discovery-and-notices](flow/discovery-and-notices.md): you create a discovery issue, apply an answer of the owner, send a notice, or handle a stall of the credentials
 - [break-tests](flow/break-tests.md): you create or start a break-test
 - [milestone-complete](flow/milestone-complete.md): the last change of a milestone is merged, or you write a test guide
@@ -61,6 +61,7 @@ The owner decided on 2026-11-28 when a milestone is ready for autonomous work.
 - **The owner removes the label.** The lead agent finishes the task in work, stops the work of that milestone, and tells the owner.
 - **What runs with no label.** Break-tests, CI faults, issues of the type `Bug`, and changes to the flow. This work adds no new product behavior. Work of R1 Tech Debt that is not a `Bug` issue is paused. See "The token budget".
 - **The next milestone.** When a released milestone is complete, the lead agent goes on with the next released milestone: the order of `roadmap.md`, else the lowest number. When no milestone is released, the lead agent tells the owner that no released milestone is left, and does only the work that "What runs with no label" permits. No held milestone starts by itself.
+- **Safety work is last.** The lead agent works on the isolation of scripts and similar safety work (#911) only when no other feature can be scheduled. The safety part of a feature, such as the storage of a secret, stays in that feature. Bugs are not affected. The owner decided this on 2026-11-30.
 
 The steps of this file apply to each released milestone. A rule that names the architecture applies only to the architecture. The owner checks a milestone before it sets the label ([`flow/milestone-complete.md`](flow/milestone-complete.md#what-the-owner-checks-before-the-label)).
 

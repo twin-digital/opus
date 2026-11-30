@@ -1,10 +1,11 @@
 // Sums the tokens of each Claude Code session and of its subagents, from the transcripts of all projects of this user.
 // Usage: node token-log.mjs [--session <id>] [--since <ISO time>] [--until <ISO time>] [--by agent|model|day|hour|change|session] [--json] [--cumulative-at <ISO time>,...]
 // `--cumulative-at` adds `cumulative` to the JSON: the output, cache write, and weighted units from `--since` up to each time.
-// `weighted` is the estimate of the cost in units (MODEL_WEIGHTS and TOKEN_WEIGHTS below).
+// `weighted` is the estimate of the cost in units (MODEL_WEIGHTS and TOKEN_WEIGHTS of `token-weights.mjs`).
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
+import { MODEL_WEIGHTS, TOKEN_WEIGHTS, modelWeight } from './token-weights.mjs'
 
 const PROJECTS = join(homedir(), '.claude', 'projects')
 
@@ -163,13 +164,7 @@ const keyOf = (source, call) =>
   : by === 'session' ? source.session
   : `${source.session.slice(0, 8)} ${source.agent} ${source.name}`.trim()
 
-/**
- * The weights of the weighted units: an estimate of the cost of a call, in millions of input tokens of a sonnet model.
- * A model whose name has no key here gets the weight 1. The weights are a fit to the reports of the owner, not a price list.
- */
-export const MODEL_WEIGHTS = { opus: 5, sonnet: 1, haiku: 1 / 3 }
-export const TOKEN_WEIGHTS = { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 }
-const modelWeight = (model) => Object.entries(MODEL_WEIGHTS).find(([name]) => String(model).includes(name))?.[1] ?? 1
+export { MODEL_WEIGHTS, TOKEN_WEIGHTS }
 const weightedOf = (model, u) =>
   (modelWeight(model) *
     ((u.input_tokens ?? 0) * TOKEN_WEIGHTS.input +
