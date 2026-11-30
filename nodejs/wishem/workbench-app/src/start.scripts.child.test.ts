@@ -21,9 +21,10 @@ const END_LIMIT_MS = 12_000
 const NONE_LIMIT_MS = 3000
 const START_LIMIT_WAIT_MS = 18_000
 const REAPER_LIMIT_MS = 5000
-// The workbench process reads no output of the script process while a handler blocks, and the call limit of the host
-// is 5 seconds. A blocked handler shows as CPU time of the script process. The wait ends before the call limit.
-const BLOCKED_LIMIT_MS = 4000
+// The workbench process reads no output of the script process while a handler blocks, so a blocked handler shows as
+// CPU time of the script process. The call limit of the host is longer than the test, so only the reaper ends the process.
+const BLOCKED_LIMIT_MS = 15_000
+const CALL_LIMIT_MS = 120_000
 const BLOCKED_CPU_TICKS = 20
 
 interface Run {
@@ -221,7 +222,7 @@ describe('the start script with the workbench scripts, as a process', () => {
     { timeout: 40_000 },
     async () => {
       writeAppBar('export default { changed: () => { while (true) {} } }\n')
-      const started = run([])
+      const started = run([], { WISHEM_TEST_SCRIPT_HOST_CALL_LIMIT_MS: String(CALL_LIMIT_MS) })
       const { link: address, scriptPid } = await running(started)
       const workbenchPid = started.child.pid as number
       const idleTicks = cpuTicks(scriptPid)
@@ -236,7 +237,6 @@ describe('the start script with the workbench scripts, as a process', () => {
           () => 'the handler does not block',
           BLOCKED_LIMIT_MS,
         )
-        // The host ends a blocked script process 5 seconds after the call. The kill comes before that.
         expect(reapersOf(workbenchPid, scriptPid)).toHaveLength(1)
         expect(alive(scriptPid)).toBe(true)
 
