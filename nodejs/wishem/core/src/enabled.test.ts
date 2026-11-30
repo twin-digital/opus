@@ -77,6 +77,15 @@ describe('enabledComponents for an asset', () => {
   })
 })
 
+describe('assetComponent with a list of assets', () => {
+  it('reads an object that holds only the assets', () => {
+    const id = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const a = component('1')
+    const assets: readonly Asset[] = [{ id, enabled: true, components: [a] }]
+    expect(assetComponent({ assets }, id, CT)).toBe(a)
+  })
+})
+
 describe('assetComponent', () => {
   const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
   const ASSET2 = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'

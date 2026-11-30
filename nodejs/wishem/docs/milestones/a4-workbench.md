@@ -80,7 +80,7 @@ wishem: model /.../nodejs/wishem/workbench/model
 wishem: product /tmp/a4-product
 wishem: product scripts /.../nodejs/wishem/sample-product/scripts
 wishem: product views /.../nodejs/wishem/sample-product/views/react
-wishem: product: 2 component types, 1 entity
+wishem: product: 4 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
@@ -197,7 +197,7 @@ wishem: model /tmp/a4-model
 wishem: product /tmp/a4-product
 wishem: product scripts /.../nodejs/wishem/sample-product/scripts
 wishem: 1 component type, 1 entity
-wishem: product: 2 component types, 1 entity
+wishem: product: 4 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link
 ```
 

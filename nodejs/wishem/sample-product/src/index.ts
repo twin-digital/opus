@@ -5,6 +5,10 @@ export {
   COUNT_FIELD,
   COUNTER_COMPONENT,
   COUNTER_TYPE,
+  IMAGE_BYTES_FIELD,
+  IMAGE_TYPE,
   SAMPLE_ENTITY,
+  SPRITE_IMAGE_FIELD,
+  SPRITE_TYPE,
 } from './ids.js'
 export { COLORS } from './colors.js'

@@ -27,7 +27,7 @@ import {
 
 test.use({ actionTimeout: ACTION, navigationTimeout: 5_000 })
 
-const SPRITE_OPTION = 'Sprite · c_8e9f0a1b in Sprite, Painter · e_7f8a9b0c'
+const SPRITE_OPTION = 'Portrait · c_8e9f0a1b in Portrait, Painter · e_7f8a9b0c'
 const MISSING = `no component has the ID ${C_POSTER_SPRITE}`
 const TARGET_LINE = `The reference is not valid: ${MISSING}. Select a different component.`
 const REFUSED_LINE = `The script Generator cannot write through the reference "target" of the component ${C_GENERATOR}: ${MISSING}.`
@@ -49,7 +49,7 @@ test('does the steps 1, 2, and 4 to 7: a write through a reference, its undo, an
   test.setTimeout(100_000)
   const link = (client = await connect())
 
-  // Step 1: the row target shows the Sprite, and the row prompt shows no value.
+  // Step 1: the row target shows the Portrait, and the row prompt shows no value.
   await page.goto('/')
   await selectModel(page, 'Workbench')
   await page.getByRole('button', { name: /^Generator/ }).click()
@@ -70,9 +70,9 @@ test('does the steps 1, 2, and 4 to 7: a write through a reference, its undo, an
     expect(await promptInFile()).toBe('a')
   })
 
-  // Step 2, the panel of the product: the row image of the Sprite group shows H1.
+  // Step 2, the panel of the product: the row image of the Portrait group shows H1.
   await selectModel(page, 'Product')
-  await page.getByRole('button', { name: /Sprite, Painter/ }).click()
+  await page.getByRole('button', { name: /Portrait, Painter/ }).click()
   await settled(async () => {
     await expect(page.getByRole('textbox', { name: 'image' })).toHaveValue(H1, NOW)
   })

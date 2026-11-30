@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { RemoteLink } from '@thrashplay/wishem-hub'
+import { IMAGE_BYTES_FIELD, IMAGE_TYPE } from '@thrashplay/wishem-sample-product'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startReactPage } from '../scripts/react-page.js'
 import type { ReactPageStart } from '../scripts/react-page.js'
@@ -28,8 +29,7 @@ const H1 = hashOf(RING)
 const H2 = hashOf(RING2)
 const ZEROS = `sha256-${'0'.repeat(64)}`
 
-const IMAGE_TYPE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
-const IMAGE_BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+const UNKNOWN_TYPE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
 const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const ASSET_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
@@ -106,29 +106,25 @@ describe('the bytes of the sample construct', () => {
     await writeFile(path.join(folder, name), data)
   }
 
-  /** Adds the type Image, an asset with the value `assetHash`, and its map. */
+  /**
+   * Adds an asset with the value `assetHash`, and its map.
+   */
   const addAsset = async (assetHash: string, withFile: Uint8Array | null = RING) => {
-    await put(
-      'definitions/image.json',
-      JSON.stringify({
-        id: IMAGE_TYPE,
-        label: 'Image',
-        fields: [{ id: IMAGE_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
-      }),
-    )
     const state = JSON.parse(await readFile(path.join(folder, 'state.json'), 'utf8')) as Record<string, unknown>
     state.assets = [
       {
         id: ASSET,
         enabled: true,
-        components: [{ id: ASSET_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES]: assetHash } }],
+        components: [
+          { id: ASSET_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES_FIELD]: assetHash } },
+        ],
       },
     ]
     await put('state.json', JSON.stringify(state))
     await put(
       'asset-files.json',
       JSON.stringify({
-        files: [{ path: 'assets/ring.png', asset: ASSET, component: ASSET_COMPONENT, field: IMAGE_BYTES }],
+        files: [{ path: 'assets/ring.png', asset: ASSET, component: ASSET_COMPONENT, field: IMAGE_BYTES_FIELD }],
       }),
     )
     if (withFile !== null) {
@@ -144,7 +140,9 @@ describe('the bytes of the sample construct', () => {
     state.entities.push({
       id: ENTITY,
       enabled: true,
-      components: [{ id: ENTITY_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES]: entityHash } }],
+      components: [
+        { id: ENTITY_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES_FIELD]: entityHash } },
+      ],
     })
     await put('state.json', JSON.stringify(state))
   }
@@ -303,7 +301,7 @@ describe('the bytes of the sample construct', () => {
             {
               id: ENTITY,
               enabled: true,
-              components: [{ id: ENTITY_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: {} }],
+              components: [{ id: ENTITY_COMPONENT, type: UNKNOWN_TYPE, enabled: true, fields: {} }],
             },
           ],
         }),

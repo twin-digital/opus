@@ -77,11 +77,16 @@ A cycle of references draws each entity one time on its path. When a reference o
 
 ## The prop wishem
 
-Each view gets the prop `wishem` with three functions:
+Each view gets the prop `wishem` with five functions. The functions `setField`, `send`, and `submit` send:
 
 - `wishem.setField(name, value)` sends one `store/set-field` input for the field that the prop map gives for that name, in the component of the view (the ID of that component). The view states no ID. A name that the map does not have, a reserved name, and a name whose field the definition does not have give the outcome `invalid`, and send no input.
 - `wishem.send(name)` sends one `update/send` input with the ID of the component of the view and the name. The view states no ID. A name that is not a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`) gives the outcome `invalid` with a problem that names the name, and sends no input.
 - `wishem.submit(input)` sends the input as it is.
+
+The functions `assetComponent` and `bytesUrl` read. They send no input and no request:
+
+- `wishem.assetComponent(asset, componentType)` gives the first enabled component of that type in the enabled asset with that ID, from the assets of the part that the renderer draws. It gives no value when the argument is not a string, when no asset has the ID, when the asset is disabled, or when it has no enabled component of the type. It throws no error.
+- `wishem.bytesUrl(hash)` gives the URL that `bytesUrl` of the port gives for the hash. The port is `PortReader`: `read`, `subscribe`, and the optional `bytesUrl` (a remote port of a link has it). It gives no value when the argument is not `sha256-` and 64 lowercase hexadecimal digits, when the port has no `bytesUrl`, when the port throws, or when the result is not a string. The renderer makes one function for each port. A new port gives a new function.
 
 Each call gives a promise that never rejects. The promise resolves to an `InputOutcome`:
 
@@ -90,7 +95,7 @@ Each call gives a promise that never rejects. The promise resolves to an `InputO
 - `reason: 'unknown'`: the link ended before the result. The hub can have accepted the input or not. The renderer does not send the input again.
 - `reason: 'failed'`: the hub failed to apply the input.
 
-`wishem` is the same object while the component, the definition, the prop map, and the input port do not change. Two components of one type get two different objects. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
+`wishem` is the same object while the component, the definition, the prop map, the input port, the read port, and the list of assets do not change. A new list of assets gives a new object with the same `bytesUrl`. Two components of one type get two different objects. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
 
 ```tsx
 const AppBarView = ({ title, wishem }: Props) => (
@@ -100,7 +105,7 @@ const AppBarView = ({ title, wishem }: Props) => (
 )
 ```
 
-`stubViewTools` gives a `wishem` for a test of a view, with no hub, no port, and no renderer. It records each call in `calls`.
+`stubViewTools` gives a `wishem` for a test of a view, with no hub, no port, and no renderer. It records each call that sends in `calls`.
 
 ```tsx
 const { tools, calls } = stubViewTools<Values>({ ok: false, reason: 'not-running', problems: [] })
@@ -113,6 +118,15 @@ A call of `wishem.send('reset-title')` records `{ kind: 'send', name: 'reset-tit
 
 The argument of `stubViewTools` is an outcome, or a function that gives an outcome or a promise for a call. With no argument, the outcome is `{ ok: true, seq: <number of the call> }`.
 
+The second argument `images` (`StubImages`) gives the functions `assetComponent` and `bytesUrl`. Each default gives no value. The stub does not record their calls.
+
+```ts
+const { tools } = stubViewTools(undefined, {
+  assetComponent: () => component,
+  bytesUrl: (hash) => `/bytes/${String(hash)}`,
+})
+```
+
 `sendInput(input, message)` gives the same outcome rule to code that is not a view. It sends the input to an input port and gives an `InputOutcome`. The promise never rejects. When `input` is `undefined`, the outcome is `not-permitted`.
 
 ```ts
@@ -124,7 +138,7 @@ if (!outcome.ok) {
 
 ## The generator
 
-`generateViewTypes` writes `<name>.view.gen.ts` next to each sidecar of the kind `react`. The members follow the prop map of the sidecar, in the order of the map. The comment of a member names the current label of its field, so a new label changes only the comment. The file exports the type `Values`, with the type that `setField` takes for each field, and the type `Props`, with the type of each prop and the member `wishem: ViewTools<Values>`. A field of the type `string`, `number`, or `boolean` has that type. A `reference` field has the type `string` in `Values` (the ID of an entity) and the type `ReactNode` in `Props` (the picture of the entity, see "Nested views"). A `reference-list` field has the type `readonly string[]` in `Values` and the type `readonly ReactNode[] | undefined` in `Props`. A `bytes` field has the type `string` in `Values` (the content hash) and the type `string | undefined` in `Props`. An `asset` field has the type `string` in `Values` (the ID of an asset) and the type `string | undefined` in `Props`. The renderer gives the hash or the ID as it is, and draws no asset. A `component` field has the type `string` in `Values` (the ID of a component) and the type `string | undefined` in `Props`. The renderer gives the ID as it is, and holds no entity for it. A sidecar whose component type has no definition gets `Props` with only `wishem`, and `Values` with no member.
+`generateViewTypes` writes `<name>.view.gen.ts` next to each sidecar of the kind `react`. The members follow the prop map of the sidecar, in the order of the map. The comment of a member names the current label of its field, so a new label changes only the comment. The file exports the type `Values`, with the type that `setField` takes for each field, and the type `Props`, with the type of each prop and the member `wishem: ViewTools<Values>`. A field of the type `string`, `number`, or `boolean` has that type. A `reference` field has the type `string` in `Values` (the ID of an entity) and the type `ReactNode` in `Props` (the picture of the entity, see "Nested views"). A `reference-list` field has the type `readonly string[]` in `Values` and the type `readonly ReactNode[] | undefined` in `Props`. A `bytes` field has the type `string` in `Values` (the content hash) and the type `string | undefined` in `Props`. An `asset` field has the type `string` in `Values` (the ID of an asset) and the type `string | undefined` in `Props`. The renderer gives the hash or the ID as it is. The view reads the asset with `wishem.assetComponent`. A `component` field has the type `string` in `Values` (the ID of a component) and the type `string | undefined` in `Props`. The renderer gives the ID as it is, and holds no entity for it. A sidecar whose component type has no definition gets `Props` with only `wishem`, and `Values` with no member.
 
 ```ts
 import { generateViewTypes, viewTypesLines } from '@thrashplay/wishem-renderer-react/view-types'

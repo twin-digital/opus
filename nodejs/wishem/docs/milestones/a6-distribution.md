@@ -70,7 +70,7 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
    wishem: product /.../nodejs/wishem/sample-product/model
    wishem: product scripts /.../nodejs/wishem/sample-product/scripts
    wishem: views /.../nodejs/wishem/sample-product/views/react
-   wishem: 2 component types, 1 entity
+   wishem: 4 component types, 1 entity
    wishem: build at /.../out/sample-product
    wishem: archive at /.../out/sample-product.tar.gz
    ```
@@ -101,7 +101,7 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
 
    ```text
    wishem: product sample-product
-   wishem: 2 component types, 1 entity
+   wishem: 4 component types, 1 entity
    wishem: page at http://127.0.0.1:34757/
    wishem: link at ws://127.0.0.1:34757/link
    ```
@@ -182,7 +182,7 @@ Docker is necessary.
 
    ```text
    wishem: product sample-godot
-   wishem: 2 component types, 1 entity
+   wishem: 4 component types, 1 entity
    wishem: link at ws://127.0.0.1:36461/link
    wishem: Godot runs in the process 36
    Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
@@ -346,7 +346,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
    wishem: product /.../games/my-game/product/model
    wishem: product scripts /.../games/my-game/product/scripts
    wishem: views /.../games/my-game/product/views/react
-   wishem: 2 component types, 1 entity
+   wishem: 4 component types, 1 entity
    wishem: build at /.../games/my-game/build/my-game
    wishem: archive at /.../games/my-game/build/my-game.tar.gz
    ```
@@ -367,7 +367,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
 
    ```text
    wishem: product my-game
-   wishem: 2 component types, 1 entity
+   wishem: 4 component types, 1 entity
    wishem: page at http://127.0.0.1:4770/
    wishem: link at ws://127.0.0.1:4770/link
    ```
