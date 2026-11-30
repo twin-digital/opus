@@ -13,9 +13,9 @@ const workbenchModel = path.join(packageRoot, '..', 'workbench', 'model')
 const sampleModel = path.join(packageRoot, '..', 'sample-product', 'model')
 
 /** The limit of each wait. The expected time of each wait is less than 1 second. */
-export const WAIT_MS = 10000
-/** More than the sum of the waits of the cleanup of one test. */
-export const HOOK_TIMEOUT_MS = 40000
+export const WAIT_MS = 5000
+/** More than the sum of the waits of the cleanup of one test: 2 exits (5 s each) and 4 ends of 3 s. */
+export const HOOK_TIMEOUT_MS = 30000
 /** The limit of the wait for the end of a process after the exit of its command. */
 const GONE_MS = 3000
 
@@ -191,6 +191,19 @@ const endOf = (output: string, pattern: string | RegExp, from: number) => {
 export const line = async (run: Run, pattern: string | RegExp, from = 0) => {
   await until(run, () => endOf(run.output(), pattern, from) >= 0, `no ${String(pattern)}`)
   return endOf(run.output(), pattern, from)
+}
+
+/** Rejects after `ms`. The limit of one wait for a promise. */
+export const within = <T>(promise: Promise<T>, what: string, ms = WAIT_MS) => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`timeout: ${what}`))
+    }, ms)
+  })
+  return Promise.race([promise, limit]).finally(() => {
+    clearTimeout(timer)
+  })
 }
 
 /** Waits for the exit of the command, and gives its exit code. */

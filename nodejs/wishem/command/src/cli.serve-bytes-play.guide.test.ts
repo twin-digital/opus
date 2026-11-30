@@ -23,6 +23,7 @@ import {
   started,
   stopped,
   welcome,
+  within,
   writeProduct,
   type Folders,
   type Run,
@@ -45,8 +46,9 @@ describe('the bytes guide: the command serves the bytes at the link of play', ()
     expect(problems).toEqual([])
   }, HOOK_TIMEOUT_MS)
 
-  // Waits: 1 start, 3 scan lines, 2 play lines, 1 stop line, 1 welcome, 1 stop of at most 10 s; 12 requests of at most 1.5 s.
-  it('does the steps 5 to 7', { timeout: 115000 }, async () => {
+  // Waits of 5 s: 1 start, 1 connect, 3 scan lines, 2 play lines, 3 submits, 1 stop line, 1 welcome, 1 stop (13: 65 s).
+  // 13 requests and 2 refused connections of at most 1.5 s (23 s).
+  it('does the steps 5 to 7', { timeout: 95000 }, async () => {
     const { product } = folders
     const assetFile = path.join(product, 'assets', 'ring.png')
     const scan = /wishem: test: asset scan of product: read [1-9]\d*, sent \d+\n/
@@ -62,8 +64,10 @@ describe('the bytes guide: the command serves the bytes at the link of play', ()
     expect(Object.keys((await welcome(address)).state['product-bytes'] as object)).toContain(H2)
 
     // Step 5: play starts. At the port of its link, H1 and H2 give 200, and unknown hash gives 404.
-    const command = await connect(address, 'guide-command')
-    expect(await command.port.submit(constructInputs.start('play', { running: false }))).toMatchObject({ ok: true })
+    const command = await within(connect(address, 'guide-command'), 'the link of the command')
+    expect(
+      await within(command.port.submit(constructInputs.start('play', { running: false })), 'the start of play'),
+    ).toMatchObject({ ok: true })
     const firstEnd = await line(run, PLAY_LINE)
     const playBase = baseOf(PLAY_LINE.exec(run.output().slice(0, firstEnd))?.[1] ?? '')
     const pid = Number(/construct play runs in the process (\d+)/.exec(run.output())?.[1])
@@ -94,12 +98,19 @@ describe('the bytes guide: the command serves the bytes at the link of play', ()
 
     // Step 7: a stop of play closes its port. A new start gives both hashes at the new port.
     mark = run.output().length
-    expect(await command.port.submit(constructInputs.stop('play'))).toMatchObject({ ok: true })
+    expect(await within(command.port.submit(constructInputs.stop('play')), 'the stop of play')).toMatchObject({
+      ok: true,
+    })
     await line(run, 'wishem: construct play stopped', mark)
     expect(await refuses(playBase)).toBe(true)
     mark = run.output().length
-    expect(await command.port.submit(constructInputs.start('play', { running: false }))).toMatchObject({ ok: true })
+    expect(
+      await within(command.port.submit(constructInputs.start('play', { running: false })), 'the new start of play'),
+    ).toMatchObject({ ok: true })
     const secondEnd = await line(run, PLAY_LINE, mark)
+    const newPid = Number(/construct play runs in the process (\d+)/.exec(run.output().slice(mark))?.[1])
+    expect(Number.isFinite(newPid)).toBe(true)
+    expect(newPid).not.toBe(pid)
     const newBase = baseOf(PLAY_LINE.exec(run.output().slice(mark, secondEnd))?.[1] ?? '')
     expect(newBase).not.toBe('')
     await read(newBase)
@@ -108,5 +119,6 @@ describe('the bytes guide: the command serves the bytes at the link of play', ()
     expect(await stopped(run)).toBe(0)
     expect(await refuses(newBase)).toBe(true)
     expect(alive(pid)).toBe(false)
+    expect(alive(newPid)).toBe(false)
   })
 })
