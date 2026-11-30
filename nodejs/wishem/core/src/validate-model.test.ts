@@ -1633,6 +1633,15 @@ describe('validateModel: component fields', () => {
       expect(warnings(data)).toEqual([])
     })
 
+    it('warns for a disabled target that does not meet the requirement', () => {
+      const data = {
+        definitions: [spriteType('picture'), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset(false)],
+      }
+      expect(warnings(data)).toHaveLength(1)
+    })
+
     it('warns for a reference of a component of an asset, with the path and the text of the asset', () => {
       const data = {
         definitions: [generator()],
