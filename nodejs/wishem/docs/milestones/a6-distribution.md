@@ -28,7 +28,7 @@ The milestone A6 delivered a product build that an end user runs, and a workbenc
 
 ## What you need
 
-- A Linux or macOS computer with Node.js 24 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
+- A Linux or macOS computer with Node.js 26 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
 - A new checkout of the repository.
 - A network connection, for sections 5 to 9 (npm and the GitHub release downloads).
 - A web browser, for the actions on a page.
