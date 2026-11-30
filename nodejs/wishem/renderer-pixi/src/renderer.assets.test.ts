@@ -19,9 +19,13 @@ const A3 = 'a_bbbbbbbb-0000-4000-8000-000000000033'
 
 const VIEWPORT: Viewport = { width: 100, height: 50 }
 
-/** Each wait has this limit. A wait takes a few milliseconds. */
+/**
+ * Each wait has this limit. A wait takes a few milliseconds.
+ */
 const WAIT_MS = 3000
-/** The most waits of one test is 8, so this is above their sum. */
+/**
+ * The most waits of one test is 8, so this is above their sum.
+ */
 const TEST_MS = 40_000
 
 const hashOf = (n: number): string => `sha256-${n.toString(16).padStart(64, '0')}`
@@ -30,7 +34,9 @@ const [H1, H2, H3, H4] = [hashOf(1), hashOf(2), hashOf(3), hashOf(4)]
 const eid = (n: number): string => `e_bbbbbbbb-0000-4000-8000-${String(n).padStart(12, '0')}`
 const cid = (n: number): string => `c_bbbbbbbb-0000-4000-8000-${String(n).padStart(12, '0')}`
 
-/** The entity n has one component of PIC; its ID is `cid(n)`. */
+/**
+ * The entity n has one component of PIC; its ID is `cid(n)`.
+ */
 const pic = (n: number, hash?: string): Entity => ({
   id: eid(n),
   enabled: true,
@@ -85,7 +91,9 @@ interface FakeBitmap {
 
 type Body = (sprite: Sprite, props: ViewProps, viewport: Viewport, tools: PixiViewTools) => void
 
-/** Draws the state of the texture of `props.hash`, and keeps the picture while it loads. */
+/**
+ * Draws the state of the texture of `props.hash`, and keeps the picture while it loads.
+ */
 const drawTexture =
   (seen: { hash: unknown; status: string }[]): Body =>
   (sprite, props, _viewport, tools) => {
@@ -102,13 +110,16 @@ const drawTexture =
 interface SetupOptions {
   entities: Entity[]
   assets?: Asset[]
-  /** Replaces the default body of the view. Gets the list of the seen states. */
+  /**
+   * Replaces the default body of the view. Gets the list of the seen states.
+   */
   body?: (seen: { hash: unknown; status: string }[]) => Body
   bytesUrl?: ((hash: string) => string) | 'none'
-  limits?: Parameters<typeof startRendererWith>[1]['limits']
 }
 
-/** A real hub with the store, a real renderer, the held fake loader, and real PixiJS objects. */
+/**
+ * A real hub with the store, a real renderer, the held fake loader, and real PixiJS objects.
+ */
 const setup = (options: SetupOptions) => {
   const hub = createHub({ subsystems: [createStore({ model: modelOf(options.entities, options.assets) })] })
   const editor = hub.attach({ id: 'editor', kind: 'input' })
@@ -171,7 +182,7 @@ const setup = (options: SetupOptions) => {
       viewport: VIEWPORT,
       onError: (error) => errors.push(error),
     },
-    { load, limits: options.limits },
+    { load },
   )
   onTestFinished(() => {
     renderer.stop()
@@ -179,7 +190,9 @@ const setup = (options: SetupOptions) => {
     editor.close()
   })
 
-  /** Ends when the view ended its next update. */
+  /**
+   * Ends when the view ended its next update.
+   */
   const nextUpdate = (): Promise<void> =>
     new Promise<void>((resolve) => {
       wake = resolve
@@ -208,7 +221,9 @@ const setup = (options: SetupOptions) => {
   }
   const bitmapOf = (width: number, height: number): FakeBitmap => ({ width, height, close: vi.fn() })
 
-  /** Ends the load with a bitmap, and waits for the forced update. */
+  /**
+   * Ends the load with a bitmap, and waits for the forced update.
+   */
   const finish = async (hash: string, nth = 0, side = 2): Promise<FakeBitmap> => {
     const bitmap = bitmapOf(side, side)
     const updated = nextUpdate()
@@ -226,7 +241,9 @@ const setup = (options: SetupOptions) => {
     editor.submit(storeInputs().setField({ component: cid(n), field, value }))
 
   const sprites = (): Sprite[] => [...stage.children[0].children] as Sprite[]
-  /** Counts the unload events of the source of a texture. */
+  /**
+   * Counts the unload events of the source of a texture.
+   */
   const unloads = (texture: Texture): (() => number) => {
     let count = 0
     texture.source.on('unload', () => {
@@ -454,7 +471,7 @@ describe('the end of a load sets the display objects again', { timeout: TEST_MS 
 
     t.renderer.stop()
     t.loadOf(H1).resolve(bitmap as unknown as ImageBitmap)
-    await t.within(closed, 'the close of the late bitmap').catch(() => undefined)
+    await t.within(closed, 'the close of the late bitmap')
 
     expect(t.update).toHaveBeenCalledTimes(updates)
     expect(t.errors).toEqual([])

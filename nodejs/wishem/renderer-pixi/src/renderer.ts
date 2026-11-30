@@ -5,7 +5,6 @@ import { createImageLoader } from './image-loader.js'
 import type { ImageLoader } from './image-loader.js'
 import { mappedProps } from './sidecar.js'
 import { createTextureCache } from './texture-cache.js'
-import type { TextureCacheOptions } from './texture-cache.js'
 import type { DrawnComponent, PixiRenderer, PixiViewTools, RendererOptions, TextureState, ViewProps } from './types.js'
 import { describeWarning, viewWarnings } from './view-warnings.js'
 
@@ -13,18 +12,25 @@ interface Drawn extends DrawnComponent {
   display: Container
   /** True after a failed update hid the object. */
   failed: boolean
-  /** The hashes that the last update asked for, or the asks of the last good update and of the last update. */
+  /**
+   * The hashes that the last update asked for, or the asks of the last good update and of the last update.
+   */
   asked: ReadonlySet<string>
-  /** The asks of the last update that did not throw. */
+  /**
+   * The asks of the last update that did not throw.
+   */
   goodAsked: ReadonlySet<string>
-  /** Hashes that were ready before the last update, kept while a hash of `asked` loads. */
+  /**
+   * Hashes that were ready before the last update, kept while a hash of `asked` loads.
+   */
   kept: ReadonlySet<string>
 }
 
-/** Internal parts of a renderer that a test replaces. */
+/**
+ * Internal parts of a renderer that a test replaces.
+ */
 export interface RendererInternals {
   load: ImageLoader
-  limits?: TextureCacheOptions['limits']
 }
 
 const NOT_READ = Symbol('not read')
@@ -48,7 +54,9 @@ const FAILED: TextureState = { status: 'failed' }
 export const startRenderer = (options: RendererOptions): PixiRenderer =>
   startRendererWith(options, { load: createImageLoader() })
 
-/** `startRenderer` with the loader of the images replaced. Not exported by the package. */
+/**
+ * `startRenderer` with the loader of the images replaced. Not exported by the package.
+ */
 export const startRendererWith = (options: RendererOptions, internals: RendererInternals): PixiRenderer => {
   const { port, views, stage, viewport } = options
   const onError =
@@ -99,12 +107,13 @@ export const startRendererWith = (options: RendererOptions, internals: RendererI
       sync(true)
     },
     onError,
-    limits: internals.limits,
   })
 
   const setOf = (items: Iterable<string>): ReadonlySet<string> => new Set(items)
 
-  /** Calls `update` with fresh tools, and records the asks of the call. */
+  /**
+   * Calls `update` with fresh tools, and records the asks of the call.
+   */
   const runUpdate = (item: Drawn, part: Model | undefined, run: (tools: PixiViewTools) => void): boolean => {
     const before = new Set([...item.asked, ...item.kept])
     const readyBefore = [...before].filter((hash) => cache.get(hash).status === 'ready')
