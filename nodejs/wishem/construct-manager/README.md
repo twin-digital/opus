@@ -193,7 +193,7 @@ The launcher runs at most 4 reads at a time and holds at most 256 more. A reques
 
 ### The trust model of a process that loads product scripts
 
-`scriptProcessOptions(folder, { link })` (entry `node`) makes the `execArgv` and the `env` of each product construct process (`link: true`) and each check (`link: false`). The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path. A product construct process gets `--allow-net` on Node.js 25 or later. A check never gets it. Node.js 24 has no network permission, so the network is not limited there. The `env` is empty (on Windows, only `SystemRoot`).
+`scriptProcessOptions(folder, { link })` (entry `node`) makes the `execArgv` and the `env` of each product construct process (`link: true`) and each check (`link: false`). The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path. A product construct process gets `--allow-net` for its link, so its network is not limited. A check never gets it. The `env` is empty (on Windows, only `SystemRoot`).
 
 The read paths are computed at each call:
 
@@ -209,7 +209,7 @@ The list is not the full reach:
 - In the installed workbench, a script reads the whole enclosing `node_modules` folder.
 - A reloaded script has the same reach as a script of the start. The reload runs in the same process, with the same flags and the same environment, and it adds no flag. The network is the same as for a script of the start (question #885). `script-permissions.reload.test.ts` and `script-permissions.reload-flags.test.ts` test this with real processes.
 - The IPC channel to the parent process stays open for the script. A script can send a message on it, also a message that looks like a message of the protocol.
-- The network is not limited on Node.js 24.
+- The network is not limited for a product construct process.
 
 The permission model is not a boundary against code that is written to attack. A script is trusted code.
 
@@ -289,7 +289,7 @@ A forged answer of a script process can also write into the product. The permiss
 
 ### The trust model of the script process
 
-`startScriptHost` forks the script process with `scriptProcessOptions(folder, { link: false })`. The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path of "The trust model of a process that loads product scripts" (with the scripts folder). The environment is empty. A script cannot write a file, start a process, or start a worker thread, and it reads no variable of the host process. Each attempt gives `ERR_ACCESS_DENIED`. `--allow-net` is never set, so on Node.js 25 and later the script process has no network. On Node.js 24 the network is not limited. `host-permissions.test.ts` tests each of these with real processes.
+`startScriptHost` forks the script process with `scriptProcessOptions(folder, { link: false })`. The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path of "The trust model of a process that loads product scripts" (with the scripts folder). The environment is empty. A script cannot write a file, start a process, or start a worker thread, and it reads no variable of the host process. Each attempt gives `ERR_ACCESS_DENIED`. `--allow-net` is never set, so the script process has no network. `host-permissions.test.ts` tests each of these with real processes.
 
 The same limits as for the product construct process apply:
 
