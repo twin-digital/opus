@@ -14,3 +14,5 @@
 .e2e-refs-write-product-scripts/
 .e2e-refs-write-views/
 .e2e-refs-write-tmp/
+.e2e-bytes-model/
+.e2e-bytes-product/

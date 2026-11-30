@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -11,6 +11,9 @@
 // is the sample product with the fixture `product` in `.e2e-refs-write-product/`, its scripts with the fixture
 // `product-scripts` are in `.e2e-refs-write-product-scripts/`, and its views with the fixture `product-views` are in
 // `.e2e-refs-write-views/`.
+// With `--bytes`, the workbench mounts the fixture product `tests/fixtures/bytes/product` (PNG and SVG assets) from
+// `.e2e-bytes-product/`, and its model is in `.e2e-bytes-model/`. The path `/__bytes-requests` answers the number of
+// requests that reached the server for `/bytes/` and `/constructs/<id>/bytes/`.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -20,6 +23,7 @@
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
 // model is in `.e2e-stage-model/`.
+import type { Plugin } from 'vite'
 import { cp } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -34,21 +38,24 @@ const { values } = parseArgs({
     'refs-write': { type: 'boolean' },
     scripts: { type: 'boolean' },
     'stage-send': { type: 'boolean' },
+    bytes: { type: 'boolean' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
 })
 const withStageSend = values['stage-send'] === true
 const withRefsWrite = values['refs-write'] === true
+const withBytes = values.bytes === true
 const withRun = values.run === true || withStageSend || withRefsWrite
 const withList = values.list === true
 const withRefs = values.refs === true
 const withScripts = values.scripts === true
-const withProduct = values.product === true || withRun || withList || withRefs
+const withProduct = values.product === true || withRun || withList || withRefs || withBytes
 
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
+  : withBytes ? 4194
   : withStageSend ? 4191
   : withRefsWrite ? 4193
   : withScripts ? 4189
@@ -61,6 +68,7 @@ const root = resolve(import.meta.dirname, '..')
 const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
+  : withBytes ? '.e2e-bytes-model'
   : withStageSend ? '.e2e-stage-model'
   : withRefsWrite ? '.e2e-refs-write-model'
   : withScripts ? '.e2e-scripts-model'
@@ -75,6 +83,7 @@ const productCopy = resolve(
   withList ? '.e2e-list-product'
   : withRefs ? '.e2e-refs-product'
   : withRefsWrite ? '.e2e-refs-write-product'
+  : withBytes ? '.e2e-bytes-product'
   : withStageSend ? '.e2e-stage-product'
   : withRun ? '.e2e-run-product'
   : '.e2e-product',
@@ -102,6 +111,9 @@ if (withRefsWrite) {
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
   await cp(resolve(fixture, 'product'), productCopy, { recursive: true })
   await cp(resolve(fixture, 'scripts'), refsWriteScriptsCopy, { recursive: true })
+} else if (withBytes) {
+  await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
+  await cp(resolve(root, 'tests', 'fixtures', 'bytes', 'product'), productCopy, { recursive: true })
 } else if (withRefs) {
   await cp(resolve(root, 'tests', 'fixtures', 'refs', 'model'), copy, { recursive: true })
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
@@ -150,6 +162,26 @@ const stop = () => {
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
 
+// Counts the requests for bytes, and answers the count.
+const bytesRequests = { count: 0 }
+const countBytes: Plugin = {
+  name: 'e2e-count-bytes',
+  configureServer: (server) => {
+    server.middlewares.use((request, response, next) => {
+      const path = (request.url ?? '').split('?')[0] ?? ''
+      if (path === '/__bytes-requests') {
+        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+        response.end(JSON.stringify(bytesRequests))
+        return
+      }
+      if (/^\/(?:constructs\/[^/]+\/)?bytes\//.test(path)) {
+        bytesRequests.count += 1
+      }
+      next()
+    })
+  },
+}
+
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
@@ -161,6 +193,7 @@ const workbench = await startWorkbench({
   port: PAGE_PORT,
   hubPort: 0,
   viewTypes: false,
+  ...(withBytes ? { plugins: [countBytes] } : {}),
 })
 
 state.run = () => {
