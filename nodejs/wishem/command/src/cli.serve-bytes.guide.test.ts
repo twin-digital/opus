@@ -44,7 +44,7 @@ describe('the bytes guide: the command serves the bytes of the product at its li
     expect(problems).toEqual([])
   }, HOOK_TIMEOUT_MS)
 
-  // Waits: 2 starts and 1 stop of at most 10 s, 1 scan line, 2 welcome reads; 14 requests of at most 1.5 s.
+  // Waits: 2 starts and 1 stop of at most 5 s each, 1 scan line, 2 welcome reads; 14 requests of at most 1.5 s.
   it('does the steps 1 to 4 and 8', { timeout: 100000 }, async () => {
     const { product } = folders
     const assetFile = path.join(product, 'assets', 'ring.png')

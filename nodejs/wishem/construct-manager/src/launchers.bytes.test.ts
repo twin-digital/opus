@@ -278,7 +278,8 @@ export default {
 
   it('starts the process with the flags of a start with no readBytes', { timeout: TEST_MS }, async () => {
     const hold = makeHold()
-    const argsOf = (pid: number) => execFileSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).trim()
+    const argsOf = (pid: number) =>
+      execFileSync('ps', ['-ww', '-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).trim()
     const without = await run({})
     const withReader = await run({ readBytes: hold.readBytes })
     const [a, b] = [without, withReader].map((construct) => construct.pid)
