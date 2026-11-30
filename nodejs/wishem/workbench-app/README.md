@@ -122,12 +122,6 @@ The last command prints the state of the product construct. The count of the sam
 
 The page address also carries the link of each product construct that runs. The WebSocket at `/constructs/<id>/link` of the page address reaches the link of the product construct `<id>`. The page server writes the request with the path `/link` to the port of the construct and pipes the two connections. For an ID with no running product construct, the page server answers with the status 404. The connection ends when the product construct stops. The path `/link` still reaches the workbench.
 
-### Bytes of an asset
-
-The page address serves the bytes of a hash at two paths. `GET /bytes/<hash>` reaches the construct of the workbench through the Vite proxy. `GET /constructs/<id>/bytes/<hash>` is answered by the plugin in `scripts/product-bytes.ts`, for a running product construct `<id>`. Both paths give the same headers as the handler `createBytesHandler` of `host-nodejs`: the response of a hash is cacheable with no limit (`Cache-Control: public, max-age=31536000, immutable`), and it has a `Content-Security-Policy` with `sandbox`. The plugin reads the bytes from the hidden store of the product, and the media type of the part `product-bytes` of the workbench wins over the one of the product construct. It answers `404` with `no-store` for an ID with no running product construct, and `503` when a read fails. A page gets the URL of a hash with `bytesUrl` of its remote port.
-
-The option `plugins` of `startWorkbench` adds Vite plugins to the page server. The options `onAssetScan` and `onAssetWrite` give a test the events of the asset files.
-
 The option `--product-views <folder>` names a folder of React views of the product. Each view is a pair of a file `<name>.view.json` and a file `<name>.tsx`. A file `*.test.tsx` is not a view. A relative path starts from the folder where you run the command. The script prints `wishem: product views <absolute path>` after the line of the product scripts, or after the line of the product. The option needs `--product`, and the folder must exist. Otherwise the script prints the reason and stops with exit code 1. The page server answers `GET /@wishem/product-views.json` with the pairs of the folder, as `{ "views": [{ "sidecar": "/@fs/...", "view": "/@fs/..." }] }`. With no option, the answer is `{ "views": [] }`. When a person adds or removes a sidecar or a view file, the page loads again. To start the workbench with the views of the sample product, from the root of the repository:
 
 ```
@@ -135,6 +129,12 @@ pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sam
 ```
 
 While the script runs, it keeps the generated files of the views current. It runs the generator at the start, after each change to a definition that the hub accepts, and after each change to a sidecar. It reads the definitions of the store, because the storage subsystem writes each change of the definitions to the definition files. A change to `state.json` does not run the generator. A sidecar with no prop map gets its map from the current labels. The script prints one line for each file that it wrote, changed, or removed. The line of a new or changed prop map names the new props. A new label changes only the comment of a generated file, so its line names no prop. It prints each error of the generator and continues to serve the page. With `--no-view-types`, the script writes no generated file.
+
+### Bytes of an asset
+
+The page address serves the bytes of a hash at two paths. `GET /bytes/<hash>` reaches the construct of the workbench through the Vite proxy. `GET /constructs/<id>/bytes/<hash>` is answered by the plugin in `scripts/product-bytes.ts`, for a running product construct `<id>`. Both paths give the same headers as the handler `createBytesHandler` of `host-nodejs`: the response of a hash is cacheable with no limit (`Cache-Control: public, max-age=31536000, immutable`), and it has a `Content-Security-Policy` with `sandbox`. The plugin reads the bytes from the hidden store of the product, and the media type of the part `product-bytes` of the workbench wins over the one of the product construct. It answers `404` with `no-store` for an ID with no running product construct, and `503` when a read fails. A page gets the URL of a hash with `bytesUrl` of its remote port.
+
+The option `plugins` of `startWorkbench` adds Vite plugins to the page server. The options `onAssetScan` and `onAssetWrite` give a test the events of the asset files.
 
 ### Run controls and stage
 
