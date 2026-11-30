@@ -85,6 +85,83 @@ interface Tick {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
+/**
+ * True for a native promise and for each object with a function `then`.
+ */
+const isThenable = (value: unknown): boolean =>
+  value instanceof Promise ||
+  ((typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function')
+
+const NativePromise = Promise
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const nativeThen = Promise.prototype.then
+const nativeApply = Reflect.apply
+const nativeDefine = Reflect.defineProperty
+const nativeDescriptor = Reflect.getOwnPropertyDescriptor
+const nativeDelete = Reflect.deleteProperty
+const nativePrototypeOf = Reflect.getPrototypeOf
+
+/**
+ * True when the first `constructor` on the prototype chain of the value is a data property that holds the built-in
+ * `Promise`.
+ */
+const hasNativeConstructor = (value: object): boolean => {
+  let owner: object | null = value
+  while (owner !== null) {
+    const descriptor = nativeDescriptor(owner, 'constructor')
+    if (descriptor) {
+      return descriptor.value === NativePromise
+    }
+    owner = nativePrototypeOf(owner)
+  }
+  return false
+}
+
+/**
+ * Handles the rejection of a native promise with the built-in `then`.
+ * During the call, the value has an own `constructor` that is `undefined`, so the engine uses the built-in `Promise` and
+ * reads no species of the script. Afterwards the original descriptor of `constructor` is back. When the define fails,
+ * the call runs only if the constructor of the value is the built-in `Promise`. The built-in `then` checks the brand
+ * of the value, so it has no effect on a value that is not a native promise. The helpers are the built-ins of the load
+ * time, because the script can replace the globals.
+ *
+ * A rejection of a native promise does not end the process, with these exceptions. A `Proxy` with a `getPrototypeOf`
+ * trap or a `defineProperty` trap can still run code of the script (issue #1037). A rejection can still end the process
+ * when the `constructor` of the promise cannot be replaced and is not the built-in `Promise`, or when the promise has a
+ * null prototype.
+ */
+const silence = (value: unknown): void => {
+  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {
+    return
+  }
+  let original: PropertyDescriptor | undefined
+  let defined = false
+  try {
+    original = nativeDescriptor(value, 'constructor')
+    defined = nativeDefine(value, 'constructor', { value: undefined, configurable: true, writable: true })
+    if (!defined && !hasNativeConstructor(value)) {
+      return
+    }
+    void nativeApply(nativeThen, value, [undefined, () => undefined])
+  } catch {
+    // The value is not a native promise, or a trap threw.
+  } finally {
+    if (defined) {
+      try {
+        if (original) {
+          nativeDefine(value, 'constructor', original)
+        } else {
+          nativeDelete(value, 'constructor')
+        }
+      } catch {
+        // A trap threw.
+      }
+    }
+  }
+}
+
 const readTick = (input: RecordedInput, context: ApplyContext): Tick => {
   const time = context.read()[TIME_ID]
   const ticks = isRecord(time) ? time.ticks : undefined
@@ -201,6 +278,10 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         const result = handler(lookups.component(event.component)?.props ?? Object.freeze({}), scriptContext)
         if (result === undefined) {
           continue
+        }
+        if (isThenable(result)) {
+          silence(result)
+          throw new TypeError('The handler gives a promise.')
         }
         if (!isRecord(result)) {
           throw new TypeError('The handler gives no object.')

@@ -282,6 +282,11 @@ When a handler throws, or returns a value that the store refuses or that is not 
 - **WHEN** the handler of `time/advance` of the script `Color` throws `Error('boom')`, and an input subsystem sends one tick
 - **THEN** the result is `ok`, the part `time` has one more tick, the part `store` does not change, and `fault` names `Color`, `time/advance`, the entity, the component, and the message `boom`
 
+#### Scenario: A handler whose promise rejects
+
+- **WHEN** the `async` handler of `time/advance` of the script `Count` throws `Error('async boom')` in a product construct process, and an input subsystem sends one tick
+- **THEN** `fault` names `Count`, `time/advance`, the entity, the component, and the message `The handler gives a promise.`, and the process continues with its live state
+
 #### Scenario: A thrown error with a code
 
 - **WHEN** the handler of `start` of a script throws an error with the code `E_TEST` and the message `boom`
