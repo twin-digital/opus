@@ -515,7 +515,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       product === undefined ? undefined : (
         attachConstructManager({
           hub: construct.hub,
-          launch: childProcessLauncher({ productScripts }),
+          launch: childProcessLauncher({
+            productScripts,
+            readBytes: (hash) => construct.bytes.product.read(hash),
+          }),
           log,
         })
       )
