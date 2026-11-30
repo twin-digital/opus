@@ -399,6 +399,11 @@ In the input that clears a fault, the update subsystem SHALL send the events of 
 - **WHEN** a started `Color` component is live at the fault, the script `Color` is loaded again and an input changes its color while the fault is held, and then the fault clears
 - **THEN** the handler of `reload` of the new code runs for it and then the handler of `changed` of the new code, in the input of the clear
 
+#### Scenario: A reload that renames a prop while a fault is held
+
+- **WHEN** a started `Color` component is live at the fault, an input changes its color while the fault is held, the script `Color` is loaded again with the prop map `{ tint: <the color field> }` instead of `{ color: <the color field> }`, and then the fault clears
+- **THEN** the handler of `changed` of the new code gets `props` `["tint"]`, and `changed` of `missed` holds `tint` from the reload on
+
 #### Scenario: Two components with a reload and a changed field
 
 - **WHEN** two started `Color` components `a` and `b` are live at the fault, the script `Color` is loaded again and an input changes the color of both while the fault is held, and then the fault clears
@@ -615,6 +620,11 @@ After each rewind, when `version` of the part `update` is not the last version t
 
 - **WHEN** a load fails (`reloadError` is set), a later `update/reload` with the same version corrects it, and then a rewind returns to a position between the failure and the correction
 - **THEN** the port sends `update/reload` with the last version after the `hub/rewind`, and `reloadError` is `null`
+
+#### Scenario: A rewind to before the start across a reload
+
+- **WHEN** a construct loaded the version 2 after `update/start`, and `hub/rewind` returns to the sequence number 0
+- **THEN** the record holds `hub/rewind`, `update/reload` with the version 2, and then `update/start` (the reload comes first), and the handler of `start` of the version 2 runs, and no handler of the version 1 runs
 
 #### Scenario: A rewind with no reload
 

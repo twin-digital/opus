@@ -190,6 +190,11 @@ A handler SHALL return an object of props or `undefined`. Each name SHALL be a n
 - **WHEN** the handler of `Color` returns `{ colour: '#b91c1c' }`
 - **THEN** the handler fails with the message `The handler returned the prop "colour", which the prop map of Color.script.json does not hold.`
 
+#### Scenario: A name that only Object.prototype holds, and a result that is no plain object
+
+- **WHEN** the handler of `Color` returns `{ constructor: 1 }`, `{ toString: undefined }`, or a `Map`, an array, or a `Date`
+- **THEN** the handler fails: an own name that the prop map holds is the only valid name, and an object whose prototype is not `Object.prototype` or `null` is not an object of props
+
 #### Scenario: The own props and a write through a reference
 
 - **WHEN** the handler of `Generator` returns `{ prompt: 'a', through: { target: { image: 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' } } }`

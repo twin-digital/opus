@@ -124,12 +124,12 @@ Before each input, the update subsystem gets the set of `version` of the part fr
 
 ## The fault of a handler
 
-A handler faults when it throws, returns a value that is not an object, returns a prop that the map does not hold, or returns a value that the store refuses. The update subsystem then stops the handlers of that input and accepts the input:
+A handler faults when it throws, returns a value that is not a plain object, returns a prop that the map does not hold as an own name, or returns a value that the store refuses. The update subsystem then stops the handlers of that input and accepts the input:
 
 - The input of the store applies. No write of a handler of that input applies.
 - `fault` holds `script`, `event`, `entity`, `component`, `message` (`errorText` of the error), and `seq` (the sequence number of the input).
 - `begun` and `started` keep their values from before the input. For a tick, the part `time` has one more tick.
-- `missed.live` holds the started components that were live before the input, in the model order. `missed.changed` holds, for each of them, the names of the mapped props that the input of the store changed. For a fault in the input of a clear, `missed` keeps its earlier value.
+- `missed.live` holds the started components that were live before the input, in the model order. `missed.changed` holds, for each of them, the names of the mapped props that the input of the store changed. A reload while the fault is held gives the names again by the prop map of the new code. For a fault in the input of a clear, `missed` keeps its earlier value.
 
 ## The held fault
 

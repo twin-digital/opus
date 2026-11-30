@@ -161,11 +161,11 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     const resumed =
       input.type === UPDATE_RESUME ||
       (input.type === 'time/set-running' && isRecord(input.payload) && input.payload.running === true)
-    if ((rewound || resumed) && !part.begun && fault === null && !starting) {
-      start()
-    }
     if (rewound) {
       restore(part)
+    }
+    if ((rewound || resumed) && !part.begun && fault === null && !starting) {
+      start()
     }
   }
 
