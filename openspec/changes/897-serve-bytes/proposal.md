@@ -32,6 +32,7 @@ The change #896 keeps the bytes of each content hash, but only the process that 
 - `wishem/hub/link`: `bytesUrl(hash)` of a remote port, and the path of the bytes in the document of the protocol.
 - `wishem/renderer-godot/remote-port`: `bytes_url(hash)`.
 - `wishem/workbench/construct-manager`: a product construct serves the bytes of the product, and the launcher gives the bytes over IPC.
+- `wishem/workbench/start`: the address of the page also passes `/bytes/` to the server of the construct.
 - `wishem/workbench/stage`: the workbench process serves the bytes of the workbench and of a running product construct.
 - `wishem/renderer-html/react-page`: the page server passes `/bytes/`.
 - `wishem/renderers/sample-construct`: the sample construct has the part `bytes`, and serves the bytes of its model folder.

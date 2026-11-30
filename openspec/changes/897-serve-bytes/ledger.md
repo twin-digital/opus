@@ -8,6 +8,7 @@ The plan is reviewed (one opus review, one fix round, at `3a8e5f30`). Draft pull
 - The Godot relay carries one TCP connection. #899 extends it.
 - `.changeset/897-plan.md` is an empty changeset for the plan. Task 8 replaces it.
 - #911 is deferred. Do not shape the code around it.
+- The plan had no delta for "The page address also carries the link" of `workbench/start`. The lead added it before Task 5 (the plan review of #900 found the gap). Task 5 tests its third scenario (`/bytesx`).
 
 ## Tasks
 

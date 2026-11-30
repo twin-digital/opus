@@ -70,7 +70,7 @@ Interfaces: consumes `withBytes` (Task 1); produces `ReadBytes`, `readBytes` of 
 
 ## Task 5: The bytes at the address of the workbench page
 
-Read: design.md D2, D10, D3 (the probes), D4, "Interfaces" (host-nodejs), "Container diagram", "Failure Modes", "Limits of the result", test guide steps 9 to 11 (with 9a, 9b, and 9c); spec `wishem/workbench/stage`, spec `wishem/host-nodejs/bytes-server` ("A response with bytes permits a cache with no limit"), spec `wishem/architecture/diagrams` (scenarios "A page that gets bytes" and "The page connects through the Vite development server")
+Read: design.md D2, D10, D3 (the probes), D4, "Interfaces" (host-nodejs), "Container diagram", "Failure Modes", "Limits of the result", test guide steps 9 to 11 (with 9a, 9b, and 9c); spec `wishem/workbench/stage`, spec `wishem/workbench/start` ("The page address also carries the link"), spec `wishem/host-nodejs/bytes-server` ("A response with bytes permits a cache with no limit"), spec `wishem/architecture/diagrams` (scenarios "A page that gets bytes" and "The page connects through the Vite development server")
 
 Files: `workbench-app`: `scripts/start.ts`, `scripts/product-bytes.ts` (new: the plugin), `src/product-bytes.test.ts` (new), `src/start.bytes.guide.test.ts` (new), `scripts/e2e-server.ts` (mode `--bytes`), `playwright.config.ts`, `tests/bytes.guide.spec.ts` (new), `README.md`; Docs: `nodejs/wishem/docs/architecture/render.mjs`, the images, `README.md`
 
