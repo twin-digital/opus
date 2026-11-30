@@ -161,6 +161,23 @@ describe('model-files', () => {
       expect(await read(RING_HASH)).toEqual(RING)
     })
 
+    it('gives a file of `files` that the map does not name, only with the right bytes', async () => {
+      await put('assets/renamed.png', RING)
+      await put('assets/other.png', RING2)
+
+      const read = await createModelBytesReader({
+        folder,
+        model: modelOf([[A1, RING_HASH]]),
+        files: new Map([
+          ['assets/other.png', RING_HASH],
+          ['assets/renamed.png', RING_HASH],
+        ]),
+      })
+
+      expect(await read(RING_HASH)).toEqual(RING)
+      expect(await read(RING2_HASH)).toBeUndefined()
+    })
+
     it('gives undefined for a changed file', async () => {
       await put('assets/ring.png', RING2)
       await writeMap([mapEntry(A1, 'assets/ring.png')])

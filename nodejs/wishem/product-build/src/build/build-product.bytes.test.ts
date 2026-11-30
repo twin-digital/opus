@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { mkdirSync, rmSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { extract } from 'tar'
@@ -79,6 +79,26 @@ describe('buildProduct with bytes', () => {
     await rm(join(folder, 'asset-files.json'))
 
     const built = await run(folder, 'lost-map')
+
+    expect(await bytesFiles(built)).toEqual([`bytes/${RING_HASH}`])
+    expect(new Uint8Array(await readFile(join(built.folder, 'bytes', RING_HASH)))).toEqual(RING)
+  })
+
+  it('holds bytes/<hash> of a lost map with an empty hidden store', { timeout: BUILD_MS }, async () => {
+    const folder = await product({ hidden: [] })
+    await rm(join(folder, 'asset-files.json'))
+
+    const built = await run(folder, 'lost-map-clone')
+
+    expect(await bytesFiles(built)).toEqual([`bytes/${RING_HASH}`])
+    expect(new Uint8Array(await readFile(join(built.folder, 'bytes', RING_HASH)))).toEqual(RING)
+  })
+
+  it('holds bytes/<hash> of a renamed asset file with an empty hidden store', { timeout: BUILD_MS }, async () => {
+    const folder = await product({ hidden: [] })
+    await rename(join(folder, 'assets', 'ring.png'), join(folder, 'assets', 'renamed.png'))
+
+    const built = await run(folder, 'renamed')
 
     expect(await bytesFiles(built)).toEqual([`bytes/${RING_HASH}`])
     expect(new Uint8Array(await readFile(join(built.folder, 'bytes', RING_HASH)))).toEqual(RING)

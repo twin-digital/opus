@@ -119,15 +119,15 @@ Probed: the Vite proxy passes status, headers, and body of `GET` and `HEAD`, and
 
 ### D12 The sample construct
 
-`startSampleConstruct` gets `modelFolder?` (only the tests set it), checks the model with `validateModel`, reads `readModelBytes(folder, model)`, and gives `bytes: read.entries` and `readBytes` from a source of D13's function `createModelBytesReader`, which needs no hidden store for an asset with a file, and from `createByteStore` for the other hashes. A problem of `validateModel`, or a problem, an edit, or a restore of `readModelBytes`, rejects the start with a message, as `checkBytes` of the product build does: the sample construct writes no file. The part `bytes` always exists.
+`startSampleConstruct` gets `modelFolder?` (only the tests set it), checks the model with `validateModel`, reads `readModelBytes(folder, model)`, and gives `bytes: read.entries` and `readBytes` from a source of D13's function `createModelBytesReader` with `files: read.files`, which needs no hidden store for an asset with a file (also with a lost map or a renamed file), and from `createByteStore` for the other hashes. A problem of `validateModel`, or a problem, an edit, or a restore of `readModelBytes`, rejects the start with a message, as `checkBytes` of the product build does: the sample construct writes no file. The part `bytes` always exists.
 
 ### D13 The bytes of a folder
 
-`host-nodejs/src/model-files.ts` (no `image-size`): `assetFilesByHash(folder, model)` reads `asset-files.json` and gives `Map<hash, path[]>` of the entries whose value has that hash; `readVerified(file, hash)` gives the bytes only when `contentHash` agrees, and `undefined` when the file does not exist or differs; `createModelBytesReader({ folder, model, bytesFolder? })` gives `(hash) => Promise<Uint8Array | undefined>`: each asset file of the hash, then `<bytesFolder>/<hash>`. A read error other than `ENOENT` and `ENOTDIR` rejects.
+`host-nodejs/src/model-files.ts` (no `image-size`): `assetFilesByHash(folder, model)` reads `asset-files.json` and gives `Map<hash, path[]>` of the entries whose value has that hash; `readVerified(file, hash)` gives the bytes only when `contentHash` agrees, and `undefined` when the file does not exist or differs; `createModelBytesReader({ folder, model, bytesFolder?, files? })` gives `(hash) => Promise<Uint8Array | undefined>`: each asset file of the hash in the map, then each file of `files` (path to hash, as `readModelBytes` finds them by content, also with no map entry) with that hash, then `<bytesFolder>/<hash>`. A read error other than `ENOENT` and `ENOTDIR` rejects.
 
 ### D14 The product build
 
-After the copy of the model, `writeBuild` uses `createModelBytesReader` of the **copied** folder. For each hash of `bytes` that it does not give, it writes `bytes/<hash>` from `createByteStore(product).read`, which checks the hash of the bytes. With no bytes, or with a read error of the copy, the build stops with the `BuildError` of the reason `model` and the line `wishem: the bytes of <hash> cannot be read`. `bytes/` is made only for the first such file. `checkBytes` checks the model bytes with `readModelBytes` and gives `{ entries }`.
+After the copy of the model, `writeBuild` uses `createModelBytesReader` of the **copied** folder, with no `files`: it gives what the product process reads. For each hash of `bytes` that it does not give, it writes `bytes/<hash>`: from `readVerified` of the copy of the file of `read.files` with that hash (so a lost map or a renamed file needs no hidden store), or else from `createByteStore(product).read`. Each written file thus holds the bytes of its hash. With no bytes, or with a read error of the copy or of the hidden store, the build stops with the `BuildError` of the reason `model` and the line `wishem: the bytes of <hash> cannot be read`. `bytes/` is made only for the first such file. `checkBytes` checks the model bytes with `readModelBytes` and gives `{ entries, files }`.
 
 `startProductProcess` gives `readBytes: createModelBytesReader({ folder: join(root, 'model'), model, bytesFolder: join(root, 'bytes') })`, also with no `bytes.json`, and keeps `pageHandler` as `handleRequest`. Its local function that reads `bytes.json` gets the name `readByteEntries`. The map is read one time at the start; each file is read and checked at each request, so a changed file gives 404 and never wrong bytes under an old hash.
 
@@ -161,6 +161,7 @@ export interface ModelBytesReaderOptions {
   folder: string
   model: Model
   bytesFolder?: string
+  files?: ReadonlyMap<string, string> // path -> hash, as `readModelBytes` finds them
 }
 export const createModelBytesReader: (
   options: ModelBytesReaderOptions,

@@ -58,7 +58,7 @@ export const startSampleConstruct = async (options: SampleConstructOptions = {})
   if (lines.length > 0) {
     throw new Error(`the bytes of the model folder ${modelFolder} are not correct: ${lines.join('; ')}`)
   }
-  const readAsset = await createModelBytesReader({ folder: modelFolder, model })
+  const readAsset = await createModelBytesReader({ folder: modelFolder, model, files: bytes.files })
   const store = createByteStore({ folder: modelFolder })
 
   const construct = await startProductConstruct({

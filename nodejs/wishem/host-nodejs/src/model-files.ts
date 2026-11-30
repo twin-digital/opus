@@ -58,16 +58,19 @@ export interface ModelBytesReaderOptions {
   model: Model
   /** A folder with one file for each hash, named with the hash. Default: none. */
   bytesFolder?: string
+  /** The hash of each asset file by path, as `readModelBytes` finds them, also with no map entry. Default: none. */
+  files?: ReadonlyMap<string, string>
 }
 
 /**
- * Makes a reader for the bytes of a hash: each asset file of the hash, then `<bytesFolder>/<hash>`. Each call reads
- * and checks the files again.
+ * Makes a reader for the bytes of a hash: each asset file of the map for the hash, then each file of `files` for the
+ * hash, then `<bytesFolder>/<hash>`. Each call reads and checks the files again.
  */
 export const createModelBytesReader = async ({
   folder,
   model,
   bytesFolder,
+  files: found,
 }: ModelBytesReaderOptions): Promise<(hash: string) => Promise<Uint8Array | undefined>> => {
   const files = await assetFilesByHash(folder, model)
   return async (hash) => {
@@ -75,6 +78,14 @@ export const createModelBytesReader = async ({
       const data = await readVerified(path.join(folder, file), hash)
       if (data !== undefined) {
         return data
+      }
+    }
+    for (const [file, held] of found ?? []) {
+      if (held === hash) {
+        const data = await readVerified(path.join(folder, file), hash)
+        if (data !== undefined) {
+          return data
+        }
       }
     }
     if (bytesFolder === undefined || !isBytesHash(hash)) {

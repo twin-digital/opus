@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -195,6 +195,26 @@ describe('the bytes of the sample construct', () => {
       expect(response.status).toBe(200)
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(RING2)
       expect(Object.keys((await welcome(construct as SampleConstruct)).bytes as object).sort()).toEqual([H1, H2].sort())
+    })
+
+    it('serves an asset file with a lost map and an empty hidden store', async () => {
+      await addAsset(H1)
+      await rm(path.join(folder, 'asset-files.json'))
+
+      const response = await get(`${await start()}/bytes/${H1}`)
+
+      expect(response.status).toBe(200)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(RING)
+    })
+
+    it('serves a renamed asset file with an empty hidden store', async () => {
+      await addAsset(H1)
+      await rename(path.join(folder, 'assets', 'ring.png'), path.join(folder, 'assets', 'renamed.png'))
+
+      const response = await get(`${await start()}/bytes/${H1}`)
+
+      expect(response.status).toBe(200)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(RING)
     })
 
     it('gives 404 with no-store for a hash that is not in the part bytes', async () => {
