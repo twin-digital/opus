@@ -206,7 +206,7 @@ const wrap = (line, maxWidth, maxLines) => {
  * `shape` is `person`, `system`, `external`, `container`, `store`, or `component`.
  */
 const element = (c, item) => {
-  const { x, y, w, h, shape, name, type, description, pkg, focus = false } = item
+  const { x, y, w, h, shape, name, type, description, pkg, focus = false, descriptionLines = DESCRIPTION_LINES } = item
   const style = shapeStyle(c, shape, focus)
   const attributes = `fill="${style.fill}" stroke="${style.stroke}" filter="url(#shadow)"`
   const out = [shape === 'store' ? `<path d="${cylinder(item, STORE_RY)}" ${attributes}/>` : rect(item, 14, attributes)]
@@ -220,7 +220,7 @@ const element = (c, item) => {
     { line: name, size: SIZE.name, weight: 600, color: style.ink, lead: LEAD.name },
     { line: type, size: SIZE.detail, weight: 400, color: style.muted, lead: LEAD.type },
     ...(pkg === undefined ? [] : [{ line: pkg, size: SIZE.detail, weight: 400, color: style.muted, lead: LEAD.type }]),
-    ...(description === undefined ? [] : wrap(description, inner, DESCRIPTION_LINES)).map((line) => ({
+    ...(description === undefined ? [] : wrap(description, inner, descriptionLines)).map((line) => ({
       line,
       size: SIZE.detail,
       weight: 400,
@@ -1891,7 +1891,8 @@ const wVite = wpComponent(
   1,
   'Vite development server',
   '[Component: Vite]',
-  'Serves the page and gives /bytes/<hash> and /constructs/<id>/bytes/<hash>.',
+  'Serves the page and the product views, gives /bytes/<hash> and /constructs/<id>/bytes/<hash>, and passes the links.',
+  { y: WP_ROW(1) - 20, h: CARD_H + 20, descriptionLines: 4 },
 )
 const wConstruct = wpComponent(
   RIGHT,
@@ -2083,12 +2084,10 @@ const componentsWorkbenchProcess = {
       'Connects to the hub and each\nproduct construct [WebSocket]',
       [600, 216],
     ),
-    rel(
-      'flow',
-      [bottom(wVite, 630), top(wConstruct, 630)],
-      'Passes the link and\nbytes [WebSocket, HTTP]',
-      [630, WP_MID(1)],
-    ),
+    rel('flow', [bottom(wVite, 630), top(wConstruct, 630)], 'Passes the link and\nbytes [WebSocket, HTTP]', [
+      630,
+      WP_MID(1),
+    ]),
     rel(
       'flow',
       [

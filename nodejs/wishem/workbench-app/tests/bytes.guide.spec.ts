@@ -141,12 +141,14 @@ test.describe('the bytes of the workbench page', () => {
     })
   })
 
-  test('an SVG with a style draws its colour', async ({ page }) => {
+  test('an SVG with a style that is opened as a page draws its colour', async ({ page }) => {
     await withPlay(async () => {
-      await page.goto('/')
       for (const route of ROUTES) {
-        const { pixels } = await draw(page, route(STYLED))
-        expect(pixels.slice(0, 4)).toEqual([255, 0, 0, 255])
+        const response = await page.goto(route(STYLED), { waitUntil: 'load' })
+        expect(response?.status()).toBe(200)
+        expect(await page.evaluate(() => getComputedStyle(document.querySelector('rect') as Element).fill)).toBe(
+          'rgb(255, 0, 0)',
+        )
       }
     })
   })

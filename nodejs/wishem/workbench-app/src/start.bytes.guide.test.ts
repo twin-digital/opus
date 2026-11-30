@@ -29,7 +29,6 @@ const bytesOf = (base64: string) => new Uint8Array(Buffer.from(base64, 'base64')
 
 interface Page {
   port: RemotePort
-  close: () => void
   /** Resolves at the next link after the first one. */
   nextLink: () => Promise<void>
 }
@@ -46,10 +45,10 @@ const within = <T>(promise: Promise<T>, what: string, ms = WAIT_MS) =>
   })
 
 /** The sequence number of the `welcome` message of a link. */
-const welcomeSeq = (address: string) =>
-  within(
+const welcomeSeq = (address: string) => {
+  const socket = new WebSocket(address)
+  return within(
     new Promise<number>((resolve, reject) => {
-      const socket = new WebSocket(address)
       socket.addEventListener('open', () => {
         socket.send(
           JSON.stringify({ t: 'hello', protocol: 1, subsystems: [{ id: `raw-${String(Date.now())}`, kind: 'input' }] }),
@@ -58,7 +57,6 @@ const welcomeSeq = (address: string) =>
       socket.addEventListener('message', ({ data }) => {
         const message = JSON.parse(String(data)) as { t: string; seq?: number }
         if (message.t === 'welcome') {
-          socket.close()
           resolve(message.seq ?? NaN)
         }
       })
@@ -67,14 +65,18 @@ const welcomeSeq = (address: string) =>
       })
     }),
     'the welcome',
-  )
+  ).finally(() => {
+    socket.close()
+  })
+}
 
 describe('the test guide: the bytes at the address of the workbench page', () => {
   let folder = ''
   let model = ''
   let product = ''
   let workbench: Workbench | undefined
-  const pages: Page[] = []
+  const clients: { close: () => void }[] = []
+  let starting: Promise<Workbench> | undefined
   const writes: (() => void)[] = []
 
   const ringFile = () => join(product, 'assets', 'ring.png')
@@ -102,12 +104,8 @@ describe('the test guide: the bytes at the address of the workbench page', () =>
             if (page === undefined) {
               page = {
                 port,
-                close: () => {
-                  client.close()
-                },
                 nextLink: () => new Promise<void>((done) => waiting.push(done)),
               }
-              pages.push(page)
               resolve(page)
               return
             }
@@ -119,47 +117,51 @@ describe('the test guide: the bytes at the address of the workbench page', () =>
             })
           },
         })
+        clients.push(client)
       }),
       `link ${path}`,
     )
 
   /** Resolves when `check` holds for the state of the port: now, and after each event. */
-  const partWhen = (page: Page, check: (state: Record<string, unknown>) => boolean, what: string) =>
-    within(
+  const partWhen = (page: Page, check: (state: Record<string, unknown>) => boolean, what: string) => {
+    let off: () => void = () => undefined
+    return within(
       new Promise<void>((resolve) => {
         if (check(page.port.read())) {
           resolve()
           return
         }
-        const off = page.port.subscribe(() => {
+        off = page.port.subscribe(() => {
           if (check(page.port.read())) {
-            off()
             resolve()
           }
         })
       }),
       what,
-    )
+    ).finally(() => {
+      off()
+    })
+  }
 
   const hasEntry = (part: string, hash: string) => (state: Record<string, unknown>) =>
     Object.hasOwn(state[part] as object, hash)
 
-  const start = (ports?: { page: number; hub: number }) =>
-    within(
-      startWorkbench({
-        model,
-        product,
-        viewTypes: false,
-        port: ports?.page ?? 0,
-        hubPort: ports?.hub ?? 0,
-        log: () => undefined,
-        onAssetWrite: () => {
+  const start = (ports?: { page: number; hub: number }) => {
+    starting = startWorkbench({
+      model,
+      product,
+      viewTypes: false,
+      port: ports?.page ?? 0,
+      hubPort: ports?.hub ?? 0,
+      log: () => undefined,
+      onAssetWrite: (store) => {
+        if (store === 'product') {
           writes.shift()?.()
-        },
-      }),
-      'the start of the workbench',
-      START_MS,
-    )
+        }
+      },
+    })
+    return within(starting, 'the start of the workbench', START_MS)
+  }
 
   const portOf = (url: string) => Number(new URL(url).port)
 
@@ -189,12 +191,15 @@ describe('the test guide: the bytes at the address of the workbench page', () =>
   })
 
   afterEach(async () => {
-    pages.splice(0).forEach((page) => {
-      page.close()
+    clients.splice(0).forEach((client) => {
+      client.close()
     })
     writes.length = 0
-    await within(workbench?.close() ?? Promise.resolve(), 'the stop of the workbench', STOP_MS).catch(() => undefined)
+    await within(starting?.then((started) => started.close()) ?? Promise.resolve(), 'the stop', STOP_MS).catch(
+      () => undefined,
+    )
     workbench = undefined
+    starting = undefined
     rmSync(folder, { recursive: true, force: true })
   }, 40000)
 
