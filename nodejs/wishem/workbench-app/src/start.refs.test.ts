@@ -216,6 +216,7 @@ describe('the workbench writes into the product store', () => {
       )
       expect(imageInPart()).toBe(H1)
       await untilEqual(imageInFile, H1)
+      await untilEqual(promptInFile, 'a')
       expect(imageInFile()).toBe(H1)
       expect(promptInFile()).toBe('a')
       expect(readFileSync(join(folder, 'model', 'state.json'), 'utf8')).not.toContain(H1)
@@ -251,6 +252,8 @@ describe('the workbench writes into the product store', () => {
         expect.fail(`the removal was refused: ${JSON.stringify(removed)}`)
       }
       expect(componentOf(reader.read().product, C_SPRITE)).toBeUndefined()
+      await untilEqual(imageInFile, undefined)
+      expect(imageInFile()).toBeUndefined()
       const refused = await step('the write of c', () => input.submit(setPrompt('c')), [])
       const text = `The script Generator cannot write through the reference "target" of the component ${C_GENERATOR}: no component has the ID ${C_SPRITE}.`
       expect(refused).toEqual({
