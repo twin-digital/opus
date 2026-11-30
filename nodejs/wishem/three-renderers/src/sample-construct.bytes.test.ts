@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { RemoteLink } from '@thrashplay/wishem-hub'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startReactPage } from '../scripts/react-page.js'
 import type { ReactPageStart } from '../scripts/react-page.js'
 import { startSampleConstruct } from './sample-construct.js'
@@ -36,6 +36,9 @@ const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const ENTITY_COMPONENT = 'c_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b'
 
 const WAIT_MS = 10000
+/** Above the sum of the waits of the longest test (3 fetches, 30 s, and the start). */
+const TEST_MS = 60000
+vi.setConfig({ testTimeout: TEST_MS })
 const LONG_CACHE = 'public, max-age=31536000, immutable'
 
 const refuses = (port: number) =>

@@ -1503,7 +1503,7 @@ const containers = {
     blobsFromCommand(),
 
     // The React page server
-    stacked('quiet', cReactPage, cReactServer, 100, 'Gets page code\nand bytes [HTTP]'),
+    stacked('quiet', cReactPage, cReactServer, 100, 'Gets page code\nand bytes\n[HTTP]'),
     stacked('flow', cReactPage, cReactServer, 250, 'Connects to the hub [WebSocket link]'),
     stacked('flow', cReactServer, cSample, 165, 'Passes the link and\nbytes [WebSocket, HTTP]'),
 
@@ -1522,7 +1522,7 @@ const containers = {
 
     // The PixiJS process
     stacked('flow', cPixiProcess, cSample, 165, 'Passes the link and\nbytes [WebSocket, HTTP]'),
-    stacked('quiet', cPixiPage, cPixiProcess, 100, 'Gets page code\nand bytes [HTTP]'),
+    stacked('quiet', cPixiPage, cPixiProcess, 100, 'Gets page code\nand bytes\n[HTTP]'),
     stacked('flow', cPixiPage, cPixiProcess, 250, 'Connects to the hub [WebSocket link]'),
 
     // The Godot application and the Godot runner
