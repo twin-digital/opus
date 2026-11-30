@@ -39,9 +39,9 @@ Files: `hub`: `src/types.ts`, `src/link/bytes-url.ts` (new), `src/link/bytes-url
 
 Interfaces: produces `RemotePort`, `RemoteLink.ports` of `RemotePort`, `OpenLinkOptions.url`, `ConnectLinkOptions.onLink(ports: readonly RemotePort[])`
 
-- [ ] 2.1 Write failing tests in `bytes-url.test.ts` for the five rows of the table of "Examples", and for a hash with a space and a `/`. Then write the function (D5). Verify the tests pass.
-- [ ] 2.2 Write failing tests for each scenario of "A remote port gives the URL of bytes" and "The URL of bytes needs no open link": `openLink` with `url` and with no `url` (the exact error on the call, and the link works), after the end of the link, `connectLink` (its address, before and after a new connection), a local port has no `bytesUrl`. Then change the code. Verify the tests pass.
-- [ ] 2.3 Write the section of the bytes in `LINK.md` after "The address" (path, derivation, statuses, headers), and the README. Verify `lint`, `typecheck`, `test`, and `build` pass for `@thrashplay/wishem-hub`, and `typecheck` passes with no change in `@thrashplay/wishem-construct-manager`, `@thrashplay/wishem-renderer-react`, `@thrashplay/wishem-workbench-app`, `@thrashplay/wishem-pixi-page`, `@thrashplay/wishem-product-build`, `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem-renderer-godot`.
+- [x] 2.1 Write failing tests in `bytes-url.test.ts` for the five rows of the table of "Examples", and for a hash with a space and a `/`. Then write the function (D5). Verify the tests pass.
+- [x] 2.2 Write failing tests for each scenario of "A remote port gives the URL of bytes" and "The URL of bytes needs no open link": `openLink` with `url` and with no `url` (the exact error on the call, and the link works), after the end of the link, `connectLink` (its address, before and after a new connection), a local port has no `bytesUrl`. Then change the code. Verify the tests pass.
+- [x] 2.3 Write the section of the bytes in `LINK.md` after "The address" (path, derivation, statuses, headers), and the README. Verify `lint`, `typecheck`, `test`, and `build` pass for `@thrashplay/wishem-hub`, and `typecheck` passes with no change in `@thrashplay/wishem-construct-manager`, `@thrashplay/wishem-renderer-react`, `@thrashplay/wishem-workbench-app`, `@thrashplay/wishem-pixi-page`, `@thrashplay/wishem-product-build`, `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem-renderer-godot`.
 
 ## Task 3: bytes_url in the Godot remote port
 
