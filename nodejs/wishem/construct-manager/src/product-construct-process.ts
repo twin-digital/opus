@@ -9,6 +9,7 @@ import { serveLink } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { loadScripts, loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import { handleScriptErrors } from '@thrashplay/wishem-scripts/script-errors'
 import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
 import { ipcChannel } from './ipc-channel.js'
@@ -42,6 +43,10 @@ const send = (message: object): Promise<void> =>
       resolve()
     })
   })
+
+handleScriptErrors((line) => {
+  console.error(line)
+})
 
 let hub: Hub | undefined
 let server: HubServer | undefined

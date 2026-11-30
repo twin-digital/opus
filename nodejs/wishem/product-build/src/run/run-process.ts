@@ -13,6 +13,7 @@ export const HOLD_LISTEN = join(import.meta.dirname, 'hold-listen.ts')
 export const HOLD_EARLY = join(import.meta.dirname, 'hold-early.ts')
 export const BLOCK_STOP = join(import.meta.dirname, 'block-stop.ts')
 export const END_AT_LISTENING = join(import.meta.dirname, 'end-at-listening.ts')
+export const REJECT_AT_LISTENING = join(import.meta.dirname, 'reject-at-listening.ts')
 
 /** The limit of each wait for an event of a process. */
 export const WAIT_MS = 4_000

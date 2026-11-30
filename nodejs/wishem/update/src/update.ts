@@ -52,6 +52,8 @@ export interface UpdateOptions {
   library?: ScriptLibrary
   /** The ID of a byte index that is earlier in the order of the hub. Default: none. Gives `context.bytes` its entries. */
   byteIndex?: string
+  /** Runs the code of a script (handler, reads of its result, text of its error). Default: `(script, body) => body()`. */
+  inScript?: <T>(script: LoadedScript, body: () => T) => T
   /** The other stores whose models a `component` field of the store can name, in the order of the scope. Default: none. */
   targets?: readonly ModelSubsystem<Model>[]
   /** What an error of a write through a reference does: a fault (default), or a refusal of the input. */
@@ -133,10 +135,10 @@ const hasNativeConstructor = (value: object): boolean => {
  * of the value, so it has no effect on a value that is not a native promise. The helpers are the built-ins of the load
  * time, because the script can replace the globals.
  *
- * A rejection of a native promise does not end the process, with these exceptions. A `Proxy` with a `getPrototypeOf`
- * trap or a `defineProperty` trap can still run code of the script (issue #1037). A rejection can still end the process
- * when the `constructor` of the promise cannot be replaced and is not the built-in `Promise`, or when the promise has a
- * null prototype.
+ * A rejection that this function does not handle is an asynchronous error of the scope of the script. With the option
+ * `inScript` and `handleScriptErrors` in the process, it does not end the process. Without them, a `Proxy` with a
+ * `getPrototypeOf` or `defineProperty` trap, a promise with a `constructor` that cannot be replaced, and a promise with
+ * a null prototype can still end it.
  */
 const silence = (value: unknown): void => {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {
@@ -190,6 +192,15 @@ const isFieldValue = (value: unknown): value is FieldValue | undefined =>
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
 
+/** The error as a `ReferenceWriteError`, or `undefined` for another value, also one that throws at `instanceof`. */
+const referenceWriteOf = (error: unknown): ReferenceWriteError | undefined => {
+  try {
+    return error instanceof ReferenceWriteError ? error : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const eventOf = (event: ComponentEvent, tick: Tick | undefined): ScriptEvent => {
   if (event.event === 'time/advance' && tick) {
     return Object.freeze({ type: 'time/advance', ms: tick.ms, ticks: tick.ticks, now: tick.now })
@@ -206,6 +217,7 @@ const eventOf = (event: ComponentEvent, tick: Tick | undefined): ScriptEvent => 
  */
 export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<UpdatePart> => {
   const { store } = options
+  const inScript = options.inScript ?? (<T>(_script: LoadedScript, body: () => T): T => body())
   if (options.library !== undefined && options.scripts !== undefined) {
     throw new TypeError('createUpdate takes the option scripts or the option library, not both.')
   }
@@ -280,86 +292,86 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         random: createRandom(input.seq, event.component),
         ref: createRef(scope, script, definition, current),
       })
-      try {
-        const result = handler(lookups.component(event.component)?.props ?? Object.freeze({}), scriptContext)
-        if (result === undefined) {
-          continue
-        }
-        if (isThenable(result)) {
-          silence(result)
-          throw new TypeError('The handler gives a promise.')
-        }
-        if (!isObjectResult(result)) {
-          throw new TypeError('The handler gives no object.')
-        }
-        const apply = (write: StoreWrite) => {
-          const id = write.store ?? store.id
-          const owner = stores.get(id) as ModelSubsystem<Model>
-          const written = owner.apply(
-            id === store.id ? model : (others.get(id) as Model),
-            makeWriteInput(owner, input, write),
-            context,
-          )
-          if (id === store.id) {
-            model = written
-          } else {
-            others.set(id, written)
+      const props = lookups.component(event.component)?.props ?? Object.freeze({})
+      const fault = inScript(script, (): Omit<ScriptFault, 'seq'> | undefined => {
+        try {
+          const result = handler(props, scriptContext)
+          if (result === undefined) {
+            return undefined
           }
-          writes.push(write)
-          lookups = undefined
-        }
-        for (const [name, value] of Object.entries(result)) {
-          if (name === 'through') {
-            continue
+          if (isThenable(result)) {
+            silence(result)
+            throw new TypeError('The handler gives a promise.')
           }
-          const field = Object.hasOwn(script.props, name) ? script.props[name] : undefined
-          if (field === undefined) {
-            throw new TypeError(`The prop "${name}" is not in the prop map.`)
+          if (!isObjectResult(result)) {
+            throw new TypeError('The handler gives no object.')
           }
-          if (!isFieldValue(value)) {
-            throw new TypeError(`The value of the prop "${name}" is not a prop value.`)
+          const apply = (write: StoreWrite) => {
+            const id = write.store ?? store.id
+            const owner = stores.get(id) as ModelSubsystem<Model>
+            const written = owner.apply(
+              id === store.id ? model : (others.get(id) as Model),
+              makeWriteInput(owner, input, write),
+              context,
+            )
+            if (id === store.id) {
+              model = written
+            } else {
+              others.set(id, written)
+            }
+            writes.push(write)
+            lookups = undefined
           }
-          const own = componentOf(model, event.component)?.fields[field]
-          if (value === undefined ? own === undefined : isEqual(own, value)) {
-            continue
+          for (const [name, value] of Object.entries(result)) {
+            if (name === 'through') {
+              continue
+            }
+            const field = Object.hasOwn(script.props, name) ? script.props[name] : undefined
+            if (field === undefined) {
+              throw new TypeError(`The prop "${name}" is not in the prop map.`)
+            }
+            if (!isFieldValue(value)) {
+              throw new TypeError(`The value of the prop "${name}" is not a prop value.`)
+            }
+            const own = componentOf(model, event.component)?.fields[field]
+            if (value === undefined ? own === undefined : isEqual(own, value)) {
+              continue
+            }
+            apply(
+              value === undefined ?
+                { type: 'clear-field', payload: { component: event.component, field }, script: script.name }
+              : { type: 'set-field', payload: { component: event.component, field, value }, script: script.name },
+            )
           }
-          apply(
-            value === undefined ?
-              { type: 'clear-field', payload: { component: event.component, field }, script: script.name }
-            : { type: 'set-field', payload: { component: event.component, field, value }, script: script.name },
-          )
-        }
-        if (Object.hasOwn(result, 'through')) {
-          const after = componentOf(model, event.component) ?? current
-          for (const write of throughWrites(scopeOf(), script, definition, after, result.through)) {
-            apply(write)
+          if (Object.hasOwn(result, 'through')) {
+            const after = componentOf(model, event.component) ?? current
+            for (const write of throughWrites(scopeOf(), script, definition, after, result.through)) {
+              apply(write)
+            }
           }
-        }
-      } catch (error) {
-        if (
-          error instanceof ReferenceWriteError &&
-          options.invalidReference === 'refuse' &&
-          input.type !== UPDATE_START
-        ) {
-          throw new InputRefusedError([
-            {
-              message: `The script ${script.name} cannot write through the reference "${error.prop}" of the component ${event.component}: ${error.detail}.`,
-              path: ['through', event.component, error.prop],
-            },
-          ])
-        }
-        return {
-          model: start,
-          writes: [],
-          fault: {
+          return undefined
+        } catch (error) {
+          const write = referenceWriteOf(error)
+          if (write !== undefined && options.invalidReference === 'refuse' && input.type !== UPDATE_START) {
+            throw new InputRefusedError([
+              {
+                message: `The script ${script.name} cannot write through the reference "${write.prop}" of the component ${event.component}: ${write.detail}.`,
+                path: ['through', event.component, write.prop],
+              },
+            ])
+          }
+          return {
             script: script.name,
             event: event.event,
             entity: event.entity,
             component: event.component,
             message: errorText(error),
-            ...(error instanceof ReferenceWriteError ? { reference: error.prop } : {}),
-          },
+            ...(write === undefined ? {} : { reference: write.prop }),
+          }
         }
+      })
+      if (fault !== undefined) {
+        return { model: start, writes: [], fault }
       }
     }
     return { model, writes }

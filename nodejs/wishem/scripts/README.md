@@ -39,7 +39,7 @@ type Handler<Props, Refs> = (
 
 The first argument holds one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A reference field gives the ID of an entity. A reference list gives a list of IDs. The props and the context are frozen.
 
-A handler returns the props that it changes, or `undefined`. A key of a different name is an error. The result is an object of any class. An array, a `Map`, a `Date`, an `Error`, a `RegExp`, and a function are faults with the message "The handler gives no object." A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise."
+A handler returns the props that it changes, or `undefined`. A key of a different name is an error. The result is an object of any class. A result is an object when the built-in `Object.prototype.toString` gives `[object Object]`. An array, a `Map`, a `Date`, an `Error`, a `RegExp`, a function, and an object with another `Symbol.toStringTag` (a module namespace, for example) are faults with the message "The handler gives no object." A `Map` with the tag `Object` is accepted. A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise."
 
 The key `through` of the result holds the writes into the targets of the `component` props: `{ color: '#fff', through: { target: { image: 'sha256-…' } } }`. Each key of `through` is a `component` prop. Each key of its value is a name of the requirement of that field. A result with no write leaves the key `through` out. `through: undefined` is a fault: `The value of "through" is not an object.`
 
@@ -187,9 +187,23 @@ scriptTypesLines(result).forEach((line) => console.log(line))
 
 `scriptTypesLines(result)` gives one line for each warning, each error, and each file that is not current.
 
+## Asynchronous errors
+
+The entry `script-errors` (`@thrashplay/wishem-scripts/script-errors`) keeps a process alive when a script makes an error in a later turn. It uses `AsyncLocalStorage`, so it is not in the root entry.
+
+- `inScript(scope, body)` runs `body` in the scope `scope` (an object with the `name` of the script). Each promise, timer, and socket that `body` makes belongs to the scope. `inLoadedScript(script, body)` uses `script.scope`, or the script when it has no scope.
+- The loader (`readScriptSources`) makes one scope object for each script and load, and runs the import of the code file in it. The scope is on the source and on the `LoadedScript`. `loadScriptSet` runs the check of the default export and the text of an import error in the same scope. A process that runs handlers passes `inLoadedScript` as the option `inScript` of the update subsystem. A process that has no loader (a bundle) makes one scope for each script and passes it in the same way.
+- A file that more than one script imports runs one time. Its top-level code has the scope of the script that the loader runs first, in the order of the names.
+- `handleScriptErrors(onLine)` registers the listeners of `uncaughtException` and `unhandledRejection`. An error with a scope gives the line `the script <name> has an asynchronous error: <message>` to `onLine`, and the process continues. The error gives no fault, no input, and no change of the state.
+- Each scope object gives one line, also when the top-level code and a handler both make an error. A new load (a reload) has a new scope and can give a new line.
+- The message is one line. It is `errorText` of the error with each control character and line break replaced by an escape (`\n`, `\u001b`). It has at most 500 characters. A longer message is cut at 500 characters, never inside a surrogate pair, and `...` follows the cut. The `...` does not count in the 500. A reason with no readable text gives `The error has no text.`
+- An error with no scope ends the process with exit code 1 and its text on the standard error. A text that cannot be read gives `The error has no text.` An error of `onLine` ends the process in the same way.
+- `outOfScript(body)` runs `body` with no scope. Code of the process that a script can start, for example a log function, runs in it, so that an error of its own asynchronous work ends the process. The workbench script process formats the arguments of `console` in the scope of the script, and sends the line outside it.
+- The scope can miss these errors, so the process can end: code that attacks the process (it removes the listeners, calls `process.exit`, or replaces `console.error` or `process.send`; issue #911), a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, a list value of a result that has code (a Proxy, a getter, a `toJSON`, or an iterator), and an error of a Wishem class that a script imports.
+
 ## Errors
 
-`errorText(error)` gives `<code>: <message>` for an error with a text `code`, the message for a different `Error`, and `String(error)` for a value that is not an `Error`.
+`errorText(error)` gives `<code>: <message>` for an error with a text `code`, the message for a different `Error`, and `String(error)` for a value that is not an `Error`. It always gives a string and never throws. A value with no readable text gives `The error has no text.`
 
 ## Example
 

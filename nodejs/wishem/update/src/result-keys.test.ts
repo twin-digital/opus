@@ -2,6 +2,7 @@ import { createStore, type Model } from '@thrashplay/wishem-core'
 import { createTime, timeInputs } from '@thrashplay/wishem-clock'
 import { createHub, hubInputs, type HubRecord } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import * as path from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import type { UpdatePart } from './part.js'
@@ -88,6 +89,13 @@ describe('the keys of a handler result', () => {
     ['a frozen object', () => Object.freeze({ count: 6 })],
     ['an object with no prototype', () => Object.assign(Object.create(null) as object, { count: 6 })],
     ['a Proxy of a plain object', () => new Proxy({ count: 6 }, {})],
+    [
+      'a Map with the tag Object',
+      () =>
+        Object.defineProperty(Object.assign(new Map(), { count: 6 }), Symbol.toStringTag, {
+          value: 'Object',
+        }) as unknown,
+    ],
   ])('accepts %s with own props', async (_name, make) => {
     const hub = await runWith(make())
     expect(fault(hub)).toBeNull()
@@ -102,6 +110,8 @@ describe('the keys of a handler result', () => {
     ['a function', () => () => 1],
     ['a Date', () => new Date(0)],
     ['an object of another realm that is a Map', () => runInNewContext('new Map()') as unknown],
+    ['an object with the tag Color', () => ({ count: 6, [Symbol.toStringTag]: 'Color' })],
+    ['a module namespace', () => path],
   ])('fails the handler for %s', async (_name, make) => {
     const hub = await runWith(make())
     expect(fault(hub)).toMatchObject({ message: 'The handler gives no object.' })
