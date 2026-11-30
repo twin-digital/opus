@@ -19,3 +19,8 @@ T8-M2 | M | some waits have no own limit in two image browser tests | fixed | ow
 T8-M3 | M | two tab.evaluate calls of step 12 have no own limit | fixed | ranOf bounded in 636e5026
 T8-M4 | M | workbench-app spec waits (endState, picture, count, context) have no own limit | fixed | bounded in 636e5026
 T8-I3 | I | late link cleanup of workbench-app spec is not awaited | fixed | settleLate awaited, socket closed in 636e5026; review 3 has 0 findings
+T5-I1 | I | many single-line doc comments in added lines of renderer-pixi | fixed | multi-line in 107d86fc
+T5-I2 | I | README Images example not run by any test | fixed | images-example.test.ts runs it and checks the guide snippet in 107d86fc
+T5-M1 | M | cache error text differs from the design example | rejected | the spec needs only the hash and the reason
+T5-M2 | M | late-load test swallows its wait and cannot fail | fixed | waits for the close; fails without close in 107d86fc
+T5-M3 | M | limits public in RendererInternals with one user | fixed | removed in 107d86fc; renderer limit cases use real limits

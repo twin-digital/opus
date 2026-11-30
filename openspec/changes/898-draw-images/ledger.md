@@ -30,3 +30,7 @@
 - Audit fix round: implementer fix a03fc657. Review T8-review.txt: T8-M1, T8-M2 (Minor). Fix round 2 follows (fixer #898 audit fixer 2).
 - Audit fix round 2 (7f3400a3): review T8-review2.txt: T8-M3, M4, I3. Fix round 3 follows (fixer 3).
 - Audit fix round: base 61c52284, final 636e5026 (a03fc657 fix 1; 7f3400a3 fix 2; 636e5026 fix 3). Reviews: T8-review.txt M1, M2; T8-review2.txt M3, M4, I3; T8-review3.txt 0 findings. All fixed. Out of scope: workbench-app/tests/bytes-support.ts openWorkbench, startPlay, endState have unbounded waits (shared with bytes.guide.spec.ts); not changed.
+- Task 5: base ec44a27c (implementer #898 T5 started). T4-I3: Task 5.1 must test the scenario 'A value that is not a hash'.
+- Task 5: implementer head e7889c6a. Report .superpowers/T5-report.txt. Out of scope: cache error text differs from design example; concepts.md 'draws no asset' is Task 6.4; limits pass-through unused by a test.
+- Task 5 review 1 (T5-review.txt): T5-I1, I2, M2, M3 to fix (fixer #898 T5 fixer); T5-M1 rejected.
+- Task 5: base ec44a27c, final 107d86fc (implementer e7889c6a; fix round 1 107d86fc). Review 1 (T5-review.txt): T5-I1, I2, M2, M3 fixed; M1 rejected. Review 2 (T5-review2.txt): 0 findings. Steps 5.1-5.6 ticked. T4-I3 scenario 'A value that is not a hash' is tested (7 values). Reviewer 2 wrote one output to /tmp/x.out (rule slip, no effect). Out of scope: concepts.md 'draws no asset' is Task 6.4.
