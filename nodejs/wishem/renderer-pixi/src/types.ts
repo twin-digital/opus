@@ -1,9 +1,15 @@
-import type { Container } from 'pixi.js'
+import type { Container, Texture } from 'pixi.js'
 import type { FieldValue, Id } from '@thrashplay/wishem-core'
 import type { Port } from '@thrashplay/wishem-hub'
 
 /** The two operations of a port that a renderer uses. */
 export type PortReader = Pick<Port, 'read' | 'subscribe'>
+
+/** The state of the texture of one content hash. */
+export type TextureState =
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready'; readonly texture: Texture }
+  | { readonly status: 'failed' }
 
 export interface Viewport {
   readonly width: number
