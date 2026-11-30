@@ -109,7 +109,7 @@ const scope = [...byPackage]
   .map(([pkg, list]) => `- \`@thrashplay/wishem-${pkg}\`:\n${list.map((file) => `  - \`${file}\``).join('\n')}`)
   .join('\n')
 
-const rules = `The rules are in the section "Break-tests" of [\`autonomous-flow.md\`](https://github.com/twin-digital/opus/blob/main/nodejs/wishem/docs/autonomous-flow.md) and in [\`break-test-rules.md\`](https://github.com/twin-digital/opus/blob/main/nodejs/wishem/docs/break-test-rules.md).`
+const rules = `The rules are in [\`flow/break-tests.md\`](https://github.com/twin-digital/opus/blob/main/nodejs/wishem/docs/flow/break-tests.md) and in [\`break-test-rules.md\`](https://github.com/twin-digital/opus/blob/main/nodejs/wishem/docs/break-test-rules.md).`
 const milestoneBody =
   () => `A break-test of the library package \`${values.package}\`, for the milestone ${milestone}. ${rules}
 
@@ -128,7 +128,7 @@ ${scope}
 const title = forMilestone ? `Break-test: ${values.package} in milestone ${milestone}` : `Break-test: after #${change}`
 const body =
   forMilestone ? milestoneBody() : (
-    `A break-test of the code that #${change} changed in its library packages: ${[...byPackage.keys()].map((pkg) => `\`${pkg}\``).join(', ')}. The rules are in the section "Break-tests" of [\`autonomous-flow.md\`](https://github.com/twin-digital/opus/blob/main/nodejs/wishem/docs/autonomous-flow.md) and in [\`break-test-rules.md\`](https://github.com/twin-digital/opus/blob/main/nodejs/wishem/docs/break-test-rules.md). Run the mutants of one package at a time.
+    `A break-test of the code that #${change} changed in its library packages: ${[...byPackage.keys()].map((pkg) => `\`${pkg}\``).join(', ')}. The rules are in [\`flow/break-tests.md\`](https://github.com/twin-digital/opus/blob/main/nodejs/wishem/docs/flow/break-tests.md) and in [\`break-test-rules.md\`](https://github.com/twin-digital/opus/blob/main/nodejs/wishem/docs/break-test-rules.md). Run the mutants of one package at a time.
 
 ## Scope
 

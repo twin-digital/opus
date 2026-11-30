@@ -1,0 +1,78 @@
+# Briefs and reviews
+
+Read this file before you write the brief of a planner, an implementer, or a reviewer, or before you start a review, once for each session and again after each compact.
+
+## The steps that a person does
+
+A test of one requirement does not find a fault that needs two features in a sequence. The first test guide found such a fault after each review and each break-test: a hand edit of a file was not followed after the process wrote that file.
+
+- The design of a change that adds or changes a thing that a person can use or see has a section "The test guide". It gives the steps that a person does to see the change work, with real processes and real files, as exact commands and their results. The steps join the change with the features that it meets: a write and then a hand edit, a stop and then a start, an input through the link and then the file on the disk.
+- The final reviewer does these steps on the branch before it gives its verdict, and reports the real result of each step. A step that does not give its result is a finding of the grade Important or higher.
+- Each step of the test guide that a program can do is also an automated test of the change, in the package of the change (a test with real processes, or a Playwright test, or a script such as `docs/milestones/a4-workbench/page-driver.mjs`). Reason: four bug fixes of the A3 period (#624, #642, #652, #657) were faults of two features in a sequence that only a test guide or a break-test found, after the merge. A test in CI finds such a fault in the next change.
+- An automated test with real processes or a browser keeps a margin. Each time limit is at least 3 times the expected time. Each wait has its own limit, and that limit is less than the test timeout. A test with real processes leaves no process behind, on a pass or on a failure: it kills each process that it knows, or its process group. The brief of an implementer and the brief of a reviewer give this rule, and each review checks it. Reason: the two flakes of 2026-11-28 (#767 and #628 Task 4) came from tight limits (#798).
+- A test of a signal or of an event during a start holds the start at a known point, and sends the signal or the event at that point. The hold point is an option or an environment variable that only the test sets. A delay or a poll is not a hold point. Reason: the test of a signal during the start of #543 Task 3 sent the signal after a poll of 20 milliseconds, so the signal arrived after the start and the test did not test the start.
+- A test of a step that restores a state (a step back, a rewind, a reload) uses a history in which each restored value is different from the current value. Reason: the test of a step back while a construct runs had only ticks that ran, so it could not find that the step back restored `running` `false` (#816, found by the review of the milestone A4).
+- When the implementer writes a test of real processes after its code, the implementer breaks the code on purpose, shows that the test fails, and then restores the code. The report gives the failing run. Reason: #543 Task 2 and Task 3 wrote such tests after the code, and one of them could not fail (see the hold point above).
+- The test guide of the milestone uses these sections.
+
+## Reviews
+
+- A change with two or more tasks has a review of each task and one final review of the full branch.
+- The final reviewer compares the runtime units that the change adds or changes with the container diagram and its table, and runs `node nodejs/wishem/docs/architecture/render.mjs --check`. The check replaces the comparison of the imports by hand. A package, a process, or a relationship that the document does not show is a finding of the grade Important. Reason: the change that added the clock package did not add it to the document, and a milestone with two changes has no review of the full milestone that would find it.
+- The final reviewer runs the checks of each package that depends on a changed package, and not only of the changed packages. The final reviewer also runs the tests of these packages. Run `build typecheck test` with the turbo filter `...<package>` (the package and its dependents). Reason: a change of a library package can break the types of a package that imports it (see #663), and a test of a dependent can fail in CI when only the type check ran (a test of `update` failed on #773).
+- The final reviewer also runs `test:ui` of each changed package that has it, and of each dependent that has it: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run test:ui --filter ...<package>`. The browser tests run in the Docker image of the `scripts/browser-server.ts` of the package, and the Godot tests run Godot in Docker. A container with no browser or no Godot is not a reason to skip them. Split a long run by file only where the script gives the file to its test runner. Reason: the final review of #842 did not run `test:ui` of `workbench-app` ("no browser"), and CI found two failing Playwright tests after the finisher marked the pull request ready.
+- Each review checks the margin rule for automated tests with real processes or a browser (see "The steps that a person does").
+- An integration of a branch that is behind `main` (a merge of `main` with conflicts) lists, in its report, each **Agreed** item of the issue and each requirement that the merge resolution changes. The review of the integration compares the resolution with each item of the issue, not only with the report. Reason: the integration of #497 replaced the native `disabled` of the button with `aria-disabled`, against decision 2 of the issue, and its report said that no agreed item changed. The review found it.
+- A change with one task has one review: the final review of the full branch. The diff of the task is the diff of the branch, so a review of the task reads the same code.
+
+## The size of a plan
+
+The owner adopted these rules on 2026-11-30. The reasons are in [tokens](tokens.md#reasons-and-dates-of-the-rules).
+
+1. **Outline first.** The planner writes an outline of at most about 5 KB before any design text. The outline has the parts, the seams, the tasks with one line each, and the dependencies. When no condition of rule 2 is true, the same planner goes on to the full plan. Otherwise it stops and returns the outline to the lead agent.
+2. **Decompose at the outline.** Decompose when the outline has more than 9 tasks, or has an independent part that can merge alone. Do not decompose after a full plan, because most of the planning cost is then spent. A plan that was in work before 2026-11-30 (#911) is not decomposed.
+3. **The lead agent decides.** Each extra change repeats a final review stage (about 14 weighted units, an estimate from eight changes), a pull request, an archive, and CI. So the lead agent can keep a small outline with an independent part as one change. It records the reason.
+4. **New issues replace the original issue.**
+   - Create them in the same milestone, with the type, the label `app:wishem`, and the project.
+   - Each **Agreed** item and each requirement of the original goes to exactly one new issue. Do not drop or reduce one.
+   - Set a blocked-by relation between new issues only where one needs another. Move each blocked-by relation of the original, in both directions, to the right new issue.
+   - Write links in both directions, and close the original as not planned. Issues with no blocker between them can run at the same time, within the caps.
+   - Do not close an issue that is a marker issue. When the original is a marker issue, keep it open, and make the new issues sub-issues of it.
+   - Do not set, remove, or copy `autonomous:ready`. The label is on the issue of the milestone, so a new issue in a released milestone is covered.
+   - Plan each new issue just before its work starts.
+5. **Size limit.** The design is about 5 KB for each task and 45 KB in total. The planner reports the bytes (`wc -c`). Above the limit, the planner moves text that no implementer needs (reconciliation, alternatives, probe history) to `design-record.md` of the change, or returns to the lead agent. The planner never drops a feature, a required section of `openspec/config.yaml`, or a requirement to meet the limit.
+6. **Task extracts.** Each task of `tasks.md` starts with a line `Read:` that names the exact design sections and spec requirements. The implementer and the task reviewer read those, not the full design. The review of the plan and the final review read all of it, and opus does them.
+7. **Merge two tasks** only when both are trivial and adjacent.
+
+## The review of a plan
+
+- A plan gets one review and one fix round. After that, a small text fix of the plan is permitted (sonnet), and the task reviews of the apply find the rest. The retrospective reports each gap of a plan that a task review or a final review found, and the cost of the implementers. If the plans get worse or the implementers cost more, the lead agent proposes a change of this rule.
+
+## Follow-up issues
+
+For each other finding, create a follow-up issue:
+
+- Give the issue the type, the label `app:wishem`, and a milestone: the milestone of the outcome that the finding belongs to, or `[WSH] R1 Tech Debt`. Add it to the project.
+- Put a link to the pull request or to the review that found it in the issue.
+- Put related findings of one review in one issue.
+- Start a follow-up issue in its turn, as each other task. A follow-up issue that changes no behavior does not need an OpenSpec change.
+
+## Skills and briefs
+
+- Use each skill that the workflow names, as the skill is written: `openspec-propose` for a new change, `openspec-update-change` for a revision, `superpowers:subagent-driven-development` for the apply step, `break-test` with its two passes, `openspec-archive-change`, and `superpowers:finishing-a-development-branch`. At the menu of the last one, select the pull request.
+- One step differs from `superpowers:subagent-driven-development`: its fix loop sends a message to the implementer that stopped. Start a new implementer with the report file and the findings. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
+- A brief does not replace a skill. A brief for work that a skill covers names the skill and tells the subagent to invoke it. The brief does not give the steps of the skill again, does not limit them, and does not remove one.
+- When the lead agent does a step in a lighter form than the workflow gives, it tells the owner in the same message, with the reason.
+
+### What each brief of a planner and of a reviewer holds
+
+A brief of a planner holds each item. A brief of a task reviewer and of a final reviewer holds the items that apply to the task.
+
+- The architecture document (`docs/architecture/README.md` and `render.mjs`) and each README show each package, process, relationship, and import that the change adds, changes, or removes.
+- A delta spec that modifies a requirement copies the current text of `main` for that requirement, with each scenario that `main` has, also the scenarios that other changes added. Read the main spec on `main` at the time of the plan, and again before the archive.
+- The expected results of "The test guide" come from a real run on `main` where the behavior exists, or say clearly that they are the result after the change.
+- Each open issue of the type `Bug` that touches the same files or behavior is named, with what the change does about it.
+- One changeset for each distinct change, as `~/.claude/rules/changesets.md` says.
+- The margin rule, the hold point, and the restored values for the automated tests of the test guide (see "The steps that a person does"). A brief of an implementer holds them, and a brief of a reviewer holds the check of them.
+- The outline, the size limit, and the task extracts (see [The size of a plan](#the-size-of-a-plan)).
+- A planner does not drop or reduce a feature that the owner named in the issue or in a decision. When the full feature costs much work, the planner plans it in more tasks, or asks the owner. Reason: the owner overruled #650, which left out the arrows of the package view.

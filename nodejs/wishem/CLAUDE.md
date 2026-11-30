@@ -42,16 +42,17 @@ These rules apply to each agent, and also to a subagent that has only a brief.
 - Change files only in `nodejs/wishem/`, `openspec/changes/`, `openspec/specs/wishem/`, `.changeset/`, `pnpm-lock.yaml`, the catalog in `pnpm-workspace.yaml`, and the Wishem entries of `.repo-kit.yml`. A change in a different place needs the permission of the owner.
 - Run lint, a type check, a test, or a build only when your brief tells you to. These commands use much memory, so they run in a small number of slots. Run each one from the root of your worktree in a slot: `node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>`. If the script gives up with exit code 75 (each slot is busy), try the same command again, at most 40 times. Each other exit code is the result of the command. If the command ends with exit code 124, or you do not get the lock in 40 tries, stop and report it with the output of `lslocks`.
 - Run them only for the packages that you changed, with a turbo filter.
-- Do no background work: no command in the background, no monitor, and no wait for a later event. Run a long job in the foreground, in parts that each end in less than 150 seconds.
+- Do no background work: no command in the background, no monitor, and no wait for a later event. Run a long job in the foreground, in parts that each end in less than 150 seconds. The sublead is the one exception: it ends its turn while a child works. See `docs/flow/sublead.md`.
+- Start no subagent. The sublead is the one exception. Its children start no subagent.
 - Write no file to a place that other agents share, such as the scratchpad of the session or `/tmp`. Write your scripts and your results in `.superpowers/` of your own worktree. Give a report file the extension `.txt`.
 - For a break-test, follow `docs/break-test-rules.md`.
 - Do not run the pre-commit hook or the pre-push hook. Commit and push with `--no-verify`.
 - Each new package is private. Do not publish to npm.
-- A report of a subagent to the lead agent has at most about 15 lines. Put the detail in the report file.
+- A report of a subagent to the lead agent has at most about 15 lines. Put the detail in the report file. A report of a sublead has at most 15 lines plus its triage lines.
 
 ## Autonomous work
 
-When the owner tells you to work with little help, you are the lead agent. Read `docs/autonomous-flow.md` before you do anything else. That file replaces two items of "How to work": you do not confirm a **Proposed** item with the owner, and you can change a rule in `docs/rules.md`. It tells you when to ask the owner.
+When the owner tells you to work with little help, you are the lead agent. Read `docs/autonomous-flow.md` before you do anything else. That file replaces two items of "How to work": you do not confirm a **Proposed** item with the owner, and you can change a rule in `docs/rules.md`. It tells you when to ask the owner. It names the files of `docs/flow/` that you read at an event.
 
 Work only on a milestone whose issue has the label `autonomous:ready`. Only the owner sets or removes that label. R1 Tech Debt, break-tests, CI faults, and flow changes need no label. See "When a milestone is ready" in `docs/autonomous-flow.md`.
 

@@ -52,9 +52,14 @@ else {
 }
 
 // 4. OpenSpec
-const openspec = run('pnpm', ['exec', 'openspec', 'validate', '--specs'])
-if (openspec.ok) pass('openspec validate')
-else fail('openspec validate', lastLine(openspec.out))
+// Validate the specifications and each change in openspec/changes/.
+const openspec = [
+  run('pnpm', ['exec', 'openspec', 'validate', '--specs']),
+  run('pnpm', ['exec', 'openspec', 'validate', '--changes']),
+]
+const openspecFailed = openspec.find((result) => !result.ok)
+if (!openspecFailed) pass('openspec validate')
+else fail('openspec validate', lastLine(openspecFailed.out))
 
 // 5. Architecture render
 const render = 'nodejs/wishem/docs/architecture/render.mjs'
