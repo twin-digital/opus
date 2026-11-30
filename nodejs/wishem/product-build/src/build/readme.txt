@@ -1,6 +1,6 @@
 This folder is a product build of Wishem.
 
-Requirement: Node.js 26 or later. No other program and no install step.
+Requirement: Node.js 24 or later. No other program and no install step.
 
 Run the product:
 
@@ -43,9 +43,9 @@ What a script can reach:
 
     --permission              Denies each action that no flag allows.
     --allow-fs-read=<folder>  Allows the read of this folder of the build only.
-    --allow-net               Allows the network. The link needs it.
+    --allow-net               Added on Node.js 25 or later. The link needs it.
 
   A script cannot read a file outside this folder, write a file, start a process or a worker thread,
   or read an environment variable of your shell. An action that is denied fails with ERR_ACCESS_DENIED.
-  The network is not limited. The process has --allow-net.
+  The network is not limited. Node.js 24 has no permission for it, and Node.js 25 or later gets --allow-net.
   The permission model does not stop code that is written to attack. Run only builds that you trust.

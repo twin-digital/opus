@@ -8,7 +8,7 @@ const text = readFileSync(join(import.meta.dirname, 'readme.txt'), 'utf8')
 describe('the readme of a product build', () => {
   it('gives the command, the Node.js version, and the default port of the product', () => {
     expect(text).toContain('node run.mjs')
-    expect(text).toContain('Node.js 26 or later')
+    expect(text).toContain('Node.js 24 or later')
     expect(text).toContain(`Default ${String(DEFAULT_PORT)}.`)
     expect(text).toContain(`http://127.0.0.1:${String(DEFAULT_PORT)}/`)
   })
@@ -47,6 +47,7 @@ describe('the readme of a product build', () => {
     for (const phrase of [
       '--permission',
       '--allow-fs-read',
+      'Node.js 25 or later',
       '--allow-net',
       'The network is not limited.',
       'A script is trusted code.',

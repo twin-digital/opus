@@ -1,10 +1,7 @@
 ---
-'@thrashplay/wishem-product-build': patch
 '@thrashplay/wishem-construct-manager': patch
-'@thrashplay/wishem-scripts': patch
 '@thrashplay/wishem-workbench-app': patch
-'@thrashplay/wishem-command': patch
 '@thrashplay/wishem': patch
 ---
 
-A product build refuses Node.js versions below 26. The text about Node.js 24 in the package READMEs and the build README follows Node.js 26 as the minimum version.
+The READMEs of the workbench packages say that a workbench script has no network, and that the `wishem` launcher needs Node.js 26 or later.

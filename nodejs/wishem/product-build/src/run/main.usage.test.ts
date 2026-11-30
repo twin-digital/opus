@@ -50,15 +50,15 @@ describe('run.mjs of a real build: the options and the start', () => {
     expect(linkOf(started.output())).toBeUndefined()
   })
 
-  it('refuses a Node.js older than 26 with exit code 1', { timeout: FAST_MS }, async () => {
-    const fake = "data:text/javascript,Object.defineProperty(process.versions,'node',{value:'24.16.0'})"
+  it('refuses a Node.js older than 24 with exit code 1', { timeout: FAST_MS }, async () => {
+    const fake = "data:text/javascript,Object.defineProperty(process.versions,'node',{value:'20.1.0'})"
     const child = runProduct(build.folder, ['--port', '0'], {
       exitMs: FAST_MS,
       env: { NODE_OPTIONS: `--import=${fake}` },
     })
 
     expect(await child.exit).toBe(1)
-    expect(child.output()).toContain('wishem: this product needs Node.js 26 or later')
+    expect(child.output()).toContain('wishem: this product needs Node.js 24 or later')
     expect(linkOf(child.output())).toBeUndefined()
   })
 

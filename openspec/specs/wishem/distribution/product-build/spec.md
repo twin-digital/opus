@@ -46,7 +46,7 @@ The product build SHALL hold `run.mjs` (the product process), `construct.mjs` (t
 
 ### Requirement: The product build runs with no other file
 
-The product build SHALL run on a computer with Node.js 26 or later with no `node_modules` folder, no package manager, and no checkout of the repository. Each module that `run.mjs`, `construct.mjs`, and the page need SHALL be in the build.
+The product build SHALL run on a computer with Node.js 24 or later with no `node_modules` folder, no package manager, and no checkout of the repository. Each module that `run.mjs`, `construct.mjs`, and the page need SHALL be in the build.
 
 #### Scenario: A build outside the repository
 

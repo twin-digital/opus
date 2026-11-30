@@ -128,14 +128,14 @@ With `--godot <path>`, the product process SHALL start the program at `<path>` w
 - **WHEN** the Godot application ends while the product process runs
 - **THEN** the terminal shows `wishem: the Godot application ended (exit code <code>)`, the construct process ends, `run.mjs` ends with exit code 0, and the port is free
 
-### Requirement: The product process needs Node.js 26
+### Requirement: The product process needs Node.js 24
 
-When the version of Node.js is lower than 26, `run.mjs` SHALL print `wishem: this product needs Node.js 26 or later` and end with exit code 1.
+When the version of Node.js is lower than 24, `run.mjs` SHALL print `wishem: this product needs Node.js 24 or later` and end with exit code 1.
 
 #### Scenario: An old Node.js
 
-- **WHEN** the end user runs `node run.mjs` with Node.js 24
-- **THEN** the terminal shows `wishem: this product needs Node.js 26 or later`, and the process ends with exit code 1
+- **WHEN** the end user runs `node run.mjs` with Node.js 22
+- **THEN** the terminal shows `wishem: this product needs Node.js 24 or later`, and the process ends with exit code 1
 
 ### Requirement: A fault of a script pauses the construct process
 
