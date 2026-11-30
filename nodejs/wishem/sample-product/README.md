@@ -97,6 +97,8 @@ The folder `views/react/` holds three React views with their sidecars. The root 
 
 A view with no value draws nothing.
 
+The folder `views/pixi/` holds one PixiJS view with its sidecar: `Sprite` for the component type `Sprite`. It draws the image of the asset that its prop `image` names at the point (0, 0) of the viewport, with its own size, smaller in proportion when it does not fit. It keeps its picture while a new texture loads, and draws nothing for a texture that failed. PixiJS draws no SVG image. The view uses the IDs of `Image` as literals, and imports only PixiJS and types. The package has `renderer-pixi` and `pixi.js` as development dependencies, for the types and the tests. Only the PixiJS page loads this folder.
+
 `Sprite` reads the `Image` component of the asset that its prop `image` names, with `wishem.assetComponent`, and gets the URL of the bytes with `wishem.bytesUrl`. It draws nothing for a URL that failed to load. It draws the image of a different URL, and of each URL of a new link. It uses the IDs of `Image` as literals, and imports only React and types.
 
 Each sidecar holds a prop map. `ClearColor.view.json` maps `color` to the field `color`, and `Count.view.json` maps `count` to the field `count`, and `Sprite.view.json` maps `image` to the field `image` of `Sprite`. A new label of a field does not change the props of a view.

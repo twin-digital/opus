@@ -1814,7 +1814,7 @@ const componentsPage = {
     rel(
       'flow',
       [top(pViews, 276), [276, P_BELOW_RENDERER + 18], [620, P_BELOW_RENDERER + 18], bottom(pRenderer, 620)],
-      'Send inputs [wishem]',
+      'Send inputs, read assets [wishem]',
       [385, P_BELOW_RENDERER + 18],
     ),
 

@@ -166,6 +166,8 @@ Terms in each group are in alphabetical order.
 
 **Byte index**: The model subsystem that holds, for each content hash, the media type, the size, and, for an image, the width and the height of the bytes. It holds no address and no path. A handler reads it with `context.bytes(hash)`.
 
+**Texture cache**: The part of the PixiJS renderer that loads, checks, and keeps one texture for each content hash that a view asks for. It releases a texture that no view asks for, and it never destroys it.
+
 **Built-in subsystem**: A subsystem that Wishem provides. It is in every product.
 
 **Bytes URL**: The URL of the bytes of one content hash. It has the base of the address of a link, with the last segment `bytes/<hash>` instead of `link`. A remote port gives it with `bytesUrl(hash)`. A construct serves the bytes at that URL on the port of its link, and a browser keeps the response with no limit. A GDScript remote port gives `bytes_url(hash)`.
