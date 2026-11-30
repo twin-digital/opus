@@ -274,7 +274,7 @@ An asynchronous error of script code SHALL NOT end a process that runs scripts, 
 
 ### Requirement: Errors that the scope does not cover
 
-The scope SHALL NOT cover code that attacks the process (issue #911: it removes the listeners, calls `process.exit`, or replaces `console.error` or `process.send`), a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, and a list value of a result with a `toJSON` or a Proxy. An error of these cases MAY end the process with exit code 1.
+The scope SHALL cover script code, but it MAY miss code that attacks the process (issue #911: it removes the listeners, calls `process.exit`, or replaces `console.error` or `process.send`), a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, a list value of a result that has code, and an error of a Wishem class that a script imports. A missed error MAY end the process.
 
 #### Scenario: A rejection of WebAssembly compile
 
