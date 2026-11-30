@@ -2,10 +2,10 @@ T1-M1 | M | no failing run shown for refs-write and refs-fault | rejected | the 
 T1-M2 | M | implementer removed /tmp folders with a glob | rejected | no product effect; the lead gave the rule in the ledger and the briefs of later children forbid it
 T2-M1 | M | remote-port wishem identity not stated by a test | rejected | task 2.3 says "port in the process"; remote behavior differs by design and the remote variant checks the picture
 T2-M2 | M | new doc comments are single-line | fixed | multi-line in 7576220d
-T2-M3 | M | assetComponent copies the list on each call | fixed | no copy in 7576220d
+T2-M3 | M | assetComponent copies the list on each call | fixed | core takes the asset list, view-tools calls it with no copy in a03fc657
 T3-I1 | I | test timeouts below the sum of waits in two UI test files | fixed | tests split, limits above wait sums in 300d1b24
 T3-M1 | M | no failing run shown for the cache test | fixed | failing run added to the report in 300d1b24
-T3-M2 | M | retrying assertions used for states other than the picture | rejected | the page gives no event for the status text; wait limits are own and below the test timeout
+T3-M2 | M | retrying assertions used for states other than the picture | fixed | each wait has its own limit in a03fc657, 7f3400a3, 636e5026
 T3-M3 | M | step 8 comment hides the real reason for no cache effect | fixed | comment states the route reason in 300d1b24
 T3-M4 | M | page test has a third start that step 14 does not list | rejected | extra coverage of the same step, own test, no cost or risk
 T3-I2 | I | step 11 shows 2 by 2 before the stop and after the start | fixed | 3 by 1 before and after the stop, 2 by 2 after the start in 7534aebf; break shows a failing run
@@ -14,3 +14,8 @@ T4-M1 | M | a throw of new Texture leaves the ImageSource not unloaded | fixed |
 T4-M2 | M | a refused entry that waits keeps its old pixels | fixed | pixels reset at the end of the pass in 1592cddb
 T4-M3 | M | cache tests wait with 8 fixed microtask ticks | fixed | waits for onChange or close in 1592cddb
 T4-I3 | I | no test requires failed with no request for a hash that fails isBytesHash | escalated | audit: spec scenario "A value that is not a hash" exists and Task 5.1 tests each scenario; the lead can close it with no plan change
+T8-M1 | M | within does not cancel a late start in three-renderers test | fixed | late start closed and awaited in 7f3400a3
+T8-M2 | M | some waits have no own limit in two image browser tests | fixed | own limits in 7f3400a3 and 636e5026
+T8-M3 | M | two tab.evaluate calls of step 12 have no own limit | fixed | ranOf bounded in 636e5026
+T8-M4 | M | workbench-app spec waits (endState, picture, count, context) have no own limit | fixed | bounded in 636e5026
+T8-I3 | I | late link cleanup of workbench-app spec is not awaited | fixed | settleLate awaited, socket closed in 636e5026; review 3 has 0 findings
