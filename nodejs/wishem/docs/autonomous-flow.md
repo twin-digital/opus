@@ -7,7 +7,7 @@ The **lead agent** is the agent that directs the work. The lead agent reads this
 The folder [`flow`](flow/) holds the rules for events. Read the file for an event BEFORE the event. The main checkout is not current, so read `~/.local/state/wishem/main/flow/<name>.md`. If that file does not exist, run `git show origin/main:nodejs/wishem/docs/flow/<name>.md`. Read the first two files once for each session, and again after each compact.
 
 - [subagents](flow/subagents.md): you start a subagent, or choose the next work
-- [briefs-and-reviews](flow/briefs-and-reviews.md): you write a brief, start a review, or create a follow-up issue
+- [briefs-and-reviews](flow/briefs-and-reviews.md): you write a brief, plan a change, start a review, or create a follow-up issue
 - [scripts](flow/scripts.md): you use a flow script that this file does not show
 - [limits](flow/limits.md): you change the number of slots, or the resource log shows memory above 80 % or throttling above 20 % for ten minutes
 - [tokens](flow/tokens.md): you run `token-log.mjs`, `usage-report.mjs`, or `compact-stats.mjs`
@@ -97,6 +97,7 @@ The owner decided these rules on 2026-11-29. The reasons and the dates are in [`
 - Plan a change only when each change that it depends on is fully planned (its plan is reviewed and its fix round is done), or merged. For a dependency on one interface only, the lead agent decides whether the plan can start.
 - A planner and a reviser of a plan use sonnet. The review of a plan and the final review of a change use opus. If the opus review of a plan finds many problems (for example a Critical finding, or more than three Important findings, in two plans in a row), go back to opus planners at once, and tell the owner.
 - A plan gets one review and one fix round. The rules for the rest are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
+- **Outline first, and a size limit.** A planner writes an outline of at most about 5 KB before the design. The design is at most about 5 KB for each task and 45 KB in total. See [The size of a plan](flow/briefs-and-reviews.md#the-size-of-a-plan).
 - Work of R1 Tech Debt is paused, except issues of the type `Bug`. This rule overrides "What runs with no label" and [Work at the same time](flow/subagents.md#work-at-the-same-time). Do not start work of R1 Tech Debt to fill free slots. Break-tests still fill free slots.
 - **The lead dispatches and decides.** A subagent (sonnet) does the investigation of a failure, the read of logs, the diagnosis runs, and each fix that is longer than about 10 lines or that has a cause that is not known. The lead agent does inline only a change whose cause and text it knows, of at most 10 lines.
 - **Small output in the lead context.** Each tool output stays in the context of the lead agent, and each later call reads it again until the next compact. The lead agent runs `quiet.mjs` for each build or test that it runs, and `ci-log.mjs` for each CI failure. It prints no full log and no list of files longer than 30 lines, and it reads a file with a range. A report of a subagent to the lead agent has at most about 15 lines. The detail goes in the report file.

@@ -25,6 +25,25 @@ A test of one requirement does not find a fault that needs two features in a seq
 - An integration of a branch that is behind `main` (a merge of `main` with conflicts) lists, in its report, each **Agreed** item of the issue and each requirement that the merge resolution changes. The review of the integration compares the resolution with each item of the issue, not only with the report. Reason: the integration of #497 replaced the native `disabled` of the button with `aria-disabled`, against decision 2 of the issue, and its report said that no agreed item changed. The review found it.
 - A change with one task has one review: the final review of the full branch. The diff of the task is the diff of the branch, so a review of the task reads the same code.
 
+## The size of a plan
+
+The owner adopted these rules on 2026-11-30. The reasons are in [tokens](tokens.md#reasons-and-dates-of-the-rules).
+
+1. **Outline first.** The planner writes an outline of at most about 5 KB before any design text. The outline has the parts, the seams, the tasks with one line each, and the dependencies. When no condition of rule 2 is true, the same planner goes on to the full plan. Otherwise it stops and returns the outline to the lead agent.
+2. **Decompose at the outline.** Decompose when the outline has more than 9 tasks, or has an independent part that can merge alone. Do not decompose after a full plan, because most of the planning cost is then spent. A plan that was in work before 2026-11-30 (#911) is not decomposed.
+3. **The lead agent decides.** Each extra change repeats a final review stage (about 14 weighted units, an estimate from eight changes), a pull request, an archive, and CI. So the lead agent can keep a small outline with an independent part as one change. It records the reason.
+4. **New issues replace the original issue.**
+   - Create them in the same milestone, with the type, the label `app:wishem`, and the project.
+   - Each **Agreed** item and each requirement of the original goes to exactly one new issue. Do not drop or reduce one.
+   - Set a blocked-by relation between new issues only where one needs another. Move each blocked-by relation of the original, in both directions, to the right new issue.
+   - Write links in both directions, and close the original as not planned. Issues with no blocker between them can run at the same time, within the caps.
+   - Do not close an issue that is a marker issue. When the original is a marker issue, keep it open, and make the new issues sub-issues of it.
+   - Do not set, remove, or copy `autonomous:ready`. The label is on the issue of the milestone, so a new issue in a released milestone is covered.
+   - Plan each new issue just before its work starts.
+5. **Size limit.** The design is about 5 KB for each task and 45 KB in total. The planner reports the bytes (`wc -c`). Above the limit, the planner moves text that no implementer needs (reconciliation, alternatives, probe history) to `design-record.md` of the change, or returns to the lead agent. The planner never drops a feature, a required section of `openspec/config.yaml`, or a requirement to meet the limit.
+6. **Task extracts.** Each task of `tasks.md` starts with a line `Read:` that names the exact design sections and spec requirements. The implementer and the task reviewer read those, not the full design. The review of the plan and the final review read all of it, and opus does them.
+7. **Merge two tasks** only when both are trivial and adjacent.
+
 ## The review of a plan
 
 - A plan gets one review and one fix round. After that, a small text fix of the plan is permitted (sonnet), and the task reviews of the apply find the rest. The retrospective reports each gap of a plan that a task review or a final review found, and the cost of the implementers. If the plans get worse or the implementers cost more, the lead agent proposes a change of this rule.
@@ -55,4 +74,5 @@ A brief of a planner holds each item. A brief of a task reviewer and of a final 
 - Each open issue of the type `Bug` that touches the same files or behavior is named, with what the change does about it.
 - One changeset for each distinct change, as `~/.claude/rules/changesets.md` says.
 - The margin rule, the hold point, and the restored values for the automated tests of the test guide (see "The steps that a person does"). A brief of an implementer holds them, and a brief of a reviewer holds the check of them.
+- The outline, the size limit, and the task extracts (see [The size of a plan](#the-size-of-a-plan)).
 - A planner does not drop or reduce a feature that the owner named in the issue or in a decision. When the full feature costs much work, the planner plans it in more tasks, or asks the owner. Reason: the owner overruled #650, which left out the arrows of the package view.
