@@ -89,35 +89,34 @@ export const createBytesHandler =
 
     let failed = false
     for (const source of sources) {
+      let found: { mediaType: string; data: Uint8Array } | undefined
       try {
         const mediaType = entryMediaType(source, hash)
-        if (mediaType === undefined) {
-          continue
-        }
-        const data = await source.read(hash)
-        if (data === undefined) {
-          continue
-        }
-        if (!response.destroyed) {
-          respond(
-            request,
-            response,
-            200,
-            {
-              'Content-Type': mediaType,
-              'Content-Length': data.length,
-              'Cache-Control': CACHE_FOREVER,
-              'X-Content-Type-Options': 'nosniff',
-              'Content-Security-Policy': CSP,
-              'Access-Control-Allow-Origin': '*',
-            },
-            data,
-          )
-        }
-        return true
+        const data = mediaType === undefined ? undefined : await source.read(hash)
+        found = mediaType === undefined || data === undefined ? undefined : { mediaType, data }
       } catch {
         failed = true
       }
+      if (found === undefined) {
+        continue
+      }
+      if (!response.destroyed) {
+        respond(
+          request,
+          response,
+          200,
+          {
+            'Content-Type': found.mediaType,
+            'Content-Length': found.data.length,
+            'Cache-Control': CACHE_FOREVER,
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': CSP,
+            'Access-Control-Allow-Origin': '*',
+          },
+          found.data,
+        )
+      }
+      return true
     }
     if (!response.destroyed) {
       if (failed) {

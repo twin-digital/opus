@@ -188,7 +188,6 @@ const serveBytes = (child: ChildProcess, readBytes: ReadBytes, answerMs: number)
     }
     read
       .then((bytes) => (bytes === undefined ? {} : { base64: Buffer.from(bytes).toString('base64') }))
-      .catch((): BytesAnswer => ({ error: true }))
       .then(finish)
       .catch(() => {
         finish({ error: true })

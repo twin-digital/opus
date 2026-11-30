@@ -393,6 +393,25 @@ describe('the bytes handler', () => {
       expect(second.reads).toEqual([])
     })
 
+    it('does not read the second source when the answer of the first source cannot be written', async () => {
+      const first = source(() => ({ [RING_HASH]: PNG }), { [RING_HASH]: RING })
+      const second = source(() => ({ [RING_HASH]: PNG }), { [RING_HASH]: RING })
+      const handler = createBytesHandler([first, second])
+      let failure: unknown
+      mount(async (request, response) => {
+        response.writeHead = () => {
+          throw new Error('closed')
+        }
+        failure = await handler(request, response).catch((error: unknown) => error)
+        response.destroy()
+      })
+
+      await send(`/bytes/${RING_HASH}`).catch(() => undefined)
+
+      expect(failure).toBeInstanceOf(Error)
+      expect(second.reads).toEqual([])
+    })
+
     it('uses the second source when only it has an entry', async () => {
       const first = source(() => ({}))
       const second = source(() => ({ [RING2_HASH]: PNG2 }), { [RING2_HASH]: RING2 })

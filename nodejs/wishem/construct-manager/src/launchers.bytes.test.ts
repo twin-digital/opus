@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -277,11 +278,12 @@ export default {
 
   it('starts the process with the flags of a start with no readBytes', { timeout: TEST_MS }, async () => {
     const hold = makeHold()
-    const cmdlineOf = async (pid: number) => (await readFile(`/proc/${pid}/cmdline`, 'utf8')).split('\0')
+    const argsOf = (pid: number) => execFileSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).trim()
     const without = await run({})
     const withReader = await run({ readBytes: hold.readBytes })
     const [a, b] = [without, withReader].map((construct) => construct.pid)
-    expect(await cmdlineOf(b)).toEqual(await cmdlineOf(a))
+    expect(argsOf(b)).toBe(argsOf(a))
+    expect(argsOf(a).split(' ')).toContain('--permission')
   })
 
   it('ends the process and the request on a stop during a read', { timeout: TEST_MS }, async () => {

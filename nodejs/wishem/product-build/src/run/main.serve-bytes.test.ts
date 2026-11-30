@@ -2,7 +2,7 @@
 // Real `run.mjs` of builds with an asset (`H1`, the asset file) and an entity (`H2`, `bytes/<H2>`), on port 0.
 // Limits: beforeAll 90 s (two builds, the page build is the longer one), each test 60 s (waits of 10 s each),
 // the restart test 90 s (seven waits), afterEach 60 s (two stop waits of 10 s).
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import { rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { connectLink } from '@thrashplay/wishem-hub'
 import type { LinkClient, RemotePort } from '@thrashplay/wishem-hub'
@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { RING, RING2, RING2_HASH, RING_HASH } from './asset-product.js'
 import { makeRunBuild } from './run-build.js'
 import type { RunBuild } from './run-build.js'
-import { cleanupRuns, constructPid, copyBuild, groupAlive, linkOf, runProduct, until } from './run-process.js'
+import { argsOf, cleanupRuns, constructPid, copyBuild, groupAlive, linkOf, runProduct, until } from './run-process.js'
 import type { RunningProduct } from './run-process.js'
 
 const BUILD_MS = 90_000
@@ -91,8 +91,7 @@ describe('run.mjs serves the bytes of its build', () => {
     expect(page.headers.get('content-type')).toContain('text/html')
     const pid = constructPid(product)
     expect(pid).toBeDefined()
-    const flags = (await readFile(`/proc/${String(pid)}/cmdline`, 'utf8')).split('\0')
-    expect(flags).toContain('--permission')
+    expect(argsOf(pid ?? 0)).toContain('--permission')
     await stop(product)
   })
 
