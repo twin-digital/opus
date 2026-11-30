@@ -85,6 +85,11 @@ interface Tick {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
+const isThenable = (value: unknown): boolean =>
+  (typeof value === 'object' || typeof value === 'function') &&
+  value !== null &&
+  typeof (value as { then?: unknown }).then === 'function'
+
 const readTick = (input: RecordedInput, context: ApplyContext): Tick => {
   const time = context.read()[TIME_ID]
   const ticks = isRecord(time) ? time.ticks : undefined
@@ -201,6 +206,11 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         const result = handler(lookups.component(event.component)?.props ?? Object.freeze({}), scriptContext)
         if (result === undefined) {
           continue
+        }
+        if (isThenable(result)) {
+          // The catch keeps a later rejection from ending the process.
+          Promise.resolve(result).catch(() => undefined)
+          throw new TypeError('The handler gives a promise.')
         }
         if (!isRecord(result)) {
           throw new TypeError('The handler gives no object.')

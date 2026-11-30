@@ -27,7 +27,7 @@ The default export has one handler for each event that the script uses. A handle
 - `props`: one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A `reference` field gives the ID of an entity. A `reference-list` field gives a list of IDs.
 - `context`: the event, the component, `random`, `ref`, and the lookups. See "The context".
 
-A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field.
+A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault of the script: the construct pauses with the message "The handler gives a promise."
 
 This script adds 1 to `count` at each tick:
 
