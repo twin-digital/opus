@@ -108,6 +108,15 @@ const leadChange = (file) => {
   return 'lead'
 }
 
+/** The `.meta.json` beside a subagent transcript: its description and, for a nested agent, `parentAgentId`. */
+const metaOf = (transcript) => {
+  try {
+    return JSON.parse(readFileSync(transcript.replace(/\.jsonl$/, '.meta.json'), 'utf8'))
+  } catch {
+    return {}
+  }
+}
+
 /** Each transcript of each session of each project: the lead agent of the session, then its subagents. */
 const sources = []
 for (const project of readdirSync(PROJECTS)) {
@@ -130,7 +139,14 @@ for (const project of readdirSync(PROJECTS)) {
       const id = basename(s)
         .replace(/^agent-/, '')
         .replace(/\.jsonl$/, '')
-      sources.push({ session, agent: id, name: names.get(id) ?? '', file: s })
+      const meta = metaOf(s)
+      sources.push({
+        session,
+        agent: id,
+        name: names.get(id) ?? meta.description ?? '',
+        parent: meta.parentAgentId,
+        file: s,
+      })
     }
   }
 }
@@ -181,6 +197,7 @@ for (const source of sources) {
     const key = keyOf(source, call)
     const row = rows.get(key) ?? {
       key,
+      parent: source.parent ?? '-',
       calls: 0,
       input: 0,
       cacheWrite: 0,
@@ -212,7 +229,11 @@ if (asJson) {
       {
         session: onlySession ?? 'all',
         by,
-        rows: sorted.map((r) => ({ ...r, models: [...r.models] })),
+        rows: sorted.map(({ parent, ...r }) => ({
+          ...r,
+          ...(by === 'agent' ? { parent } : {}),
+          models: [...r.models],
+        })),
         total,
         cumulative,
       },
@@ -223,12 +244,14 @@ if (asJson) {
 } else {
   const k = (n) => `${(n / 1000).toFixed(0)}k`
   console.log(`session ${onlySession ?? 'all'}, by ${by}`)
-  console.log('calls\tinput\tcache_write\tcache_read\toutput\tweighted\tkey')
+  // In `--by agent`, the last column is the parent agent ID of a nested agent ("-" when there is none).
+  const parentColumn = (value) => (by === 'agent' ? `\t${value}` : '')
+  console.log(`calls\tinput\tcache_write\tcache_read\toutput\tweighted\tkey${parentColumn('parent')}`)
   for (const r of sorted)
     console.log(
-      `${r.calls}\t${k(r.input)}\t${k(r.cacheWrite)}\t${k(r.cacheRead)}\t${k(r.output)}\t${r.weighted.toFixed(1)}\t${r.key}`,
+      `${r.calls}\t${k(r.input)}\t${k(r.cacheWrite)}\t${k(r.cacheRead)}\t${k(r.output)}\t${r.weighted.toFixed(1)}\t${r.key}${parentColumn(r.parent)}`,
     )
   console.log(
-    `${total.calls}\t${k(total.input)}\t${k(total.cacheWrite)}\t${k(total.cacheRead)}\t${k(total.output)}\t${total.weighted.toFixed(1)}\ttotal`,
+    `${total.calls}\t${k(total.input)}\t${k(total.cacheWrite)}\t${k(total.cacheRead)}\t${k(total.output)}\t${total.weighted.toFixed(1)}\ttotal${parentColumn('-')}`,
   )
 }

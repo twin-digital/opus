@@ -1,0 +1,89 @@
+# The sublead
+
+Read this file before you start a sublead, and when a sublead ends. The owner decided on 2026-11-30 (decision B) that a sublead runs the task loop of a change.
+
+A **sublead** is a sonnet subagent. It runs the tasks of one change in the worktree of the change. The lead agent does the rest.
+
+## The split of the work
+
+1. The lead agent plans the change and reviews the plan. It enters the worktree of the change with `EnterWorktree`. It starts one sonnet sublead.
+2. The lead agent keeps these steps: the owner messages, the opus escalation, the break-tests, the final review, the merge, and the board of other work.
+3. The sublead runs the task loop. The ledger of the change is the only resume point.
+
+## The task loop
+
+For each task, the sublead does these steps:
+
+1. Check the memory and the throttling (the resource log, see [limits](limits.md)).
+2. Start the implementer (sonnet).
+3. Start the reviewer (sonnet). Start a new fixer (sonnet) if the review has a finding to fix. Then start the re-review.
+4. Write the triage lines (see [The triage](#the-triage)).
+5. Update the ledger and the board.
+6. Push with `ship.mjs`.
+
+Rules for the children:
+
+- The sublead ends its turn while a child works. The notification of the child wakes the sublead. The sublead does not poll and does not use a wait loop. The owner tested this on 2026-11-30.
+- The sublead starts a new agent for each fix. It gives the new agent the report file of the earlier one. It never sends a message to an agent that stopped.
+- The sublead sets the model on each Agent call. It puts `#<change>` and the task number in each description, for example `#911 T3 implementer`. `token-log.mjs` reads the change from the description.
+- The children start no agents. The sublead is the only exception to the rule that a subagent starts no subagent.
+- Each child follows the rules of `nodejs/wishem/CLAUDE.md`. The sublead writes the rules of the task in the brief of the child.
+
+## When the sublead ends
+
+The sublead ends in one of these cases:
+
+- It did 4 tasks.
+- The tasks are done.
+- A stop: a plan fault, a design choice, work outside the scope, a Critical finding, an Important finding that is open after two fix rounds, a blocked task, or resources over the limit.
+
+The lead agent starts a new sublead from the ledger for the next tasks. The ledger is the only resume point. The sublead commits the ledger before it ends.
+
+The report of the sublead has at most 15 lines, plus the triage lines of the tasks that it did. The full reviews stay in files.
+
+## The slots
+
+- One implementer slot is one sublead. The sublead holds the slot until it ends. It holds the slot also while a review runs. It runs one implementer or fixer at a time.
+- An implementer or a fixer that the lead agent starts also counts against the cap (see [Limits on agents](../autonomous-flow.md#limits-on-agents)).
+- Each sublead takes two places of the overall 7: itself and its current child.
+- The cap of implementation work is 1. So one sublead runs at one time.
+- Subleads do not coordinate with each other. There is no lease script.
+- Before the lead agent starts a second sublead, it tests that each sublead stays in its own worktree while the lead agent enters a different one. A sublead that wakes gets the worktree in which the lead agent is at that time (see [subagents](subagents.md)).
+
+## The triage
+
+Each reviewer writes its findings to its report file, `.superpowers/<task>-review.txt` in the worktree. Each finding has one line in this format:
+
+```text
+Finding T3-I1: the claim of the finding in one sentence
+```
+
+- The ID is `T<task number>-<severity letter><number>`. The severity letter is `C` (Critical), `I` (Important), or `M` (Minor). Examples: `T3-C1`, `T3-I2`, `T3-M1`.
+- The line starts with `Finding ` or with `- Finding `. Other lines are free text. The check ignores them.
+
+The sublead writes one line for each ID in `openspec/changes/<change>/triage.md`:
+
+```text
+T3-I1 | I | the claim in about 10 words | fixed | the reason
+```
+
+- The five fields are the ID, the severity letter, the claim, the disposition, and the reason. A space, a bar, and a space separate them.
+- The severity letter is the letter of the ID.
+- The disposition is `fixed`, `deferred`, `rejected`, or `escalated`.
+- The reason is not empty.
+
+Rules for the dispositions:
+
+- The sublead can defer a Minor finding only. It names the follow-up in the reason, for example `follow-up #123`.
+- The sublead rejects no Critical or Important finding.
+- An Important finding is fixed and re-reviewed, or escalated.
+- A Critical finding is escalated at once. This is a stop.
+
+The sublead runs `node nodejs/wishem/docs/flow-scripts/triage-check.mjs openspec/changes/<change>/triage.md <review file>...` before it ends. It gives the lines to the lead agent. It commits the triage file with the ledger.
+
+## The audit
+
+- For #911, tasks 1 to 4: an opus agent compares each disposition with the review and the diff. It reports only the disagreements.
+- For later changes, the lead agent audits a sample.
+- The retrospective compares the units, the faults found late, and the time of the changes that a sublead ran with #926 (see [retrospective](retrospective.md)).
+- If a sublead is worse, the lead agent takes the loop back from the ledger and tells the owner.
