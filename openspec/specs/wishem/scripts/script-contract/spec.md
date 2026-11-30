@@ -4,7 +4,7 @@
 
 Defines a script of Wishem: its code file and its sidecar, its handlers, the context that a handler gets, the values that it returns, the check and the load of the scripts of a folder, the generated type of its props, and what a script can reach.
 
-A script is the trusted code of the designer. The permission model of Node.js does not give security against code that is written to attack. The rule of #839 also forbids a network connection. The requirements here do not enforce that part: Node.js 24 has no permission for the network, and on Node.js 25 and later the process that runs the scripts gets `--allow-net`, because it serves the link.
+A script is the trusted code of the designer. The permission model of Node.js does not give security against code that is written to attack. The rule of #839 also forbids a network connection. The requirements here do not enforce that part: a product construct process gets `--allow-net`, because it serves the link.
 
 ## Requirements
 

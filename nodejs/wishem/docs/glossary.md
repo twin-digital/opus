@@ -50,7 +50,7 @@ Terms in each group are in alphabetical order.
 
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
-**Behavior**: Something a component does during play. A behavior has a prompt, code, fields, checks, and a history.
+**Behavior** (**Agreed**, #839): The logic that is attached to a component type: what it does, and when. Its source is a wish (the agent writes the code from it) or code that a person wrote. A behavior also has fields, checks, and a history. Its script is the code that runs.
 
 **Component**: A declared set of fields with optional behavior, attached to an entity or to an asset. Each component has its own ID, a component type, the flag **enabled**, and its place in the ordered list of components of its entity or its asset. An entity can have more than one component of one component type.
 
@@ -82,7 +82,7 @@ Terms in each group are in alphabetical order.
 
 **Model**: The definitions, the behaviors, and the authored state of a product or of a workbench. The model subsystems of a construct hold the model. The hub does not hold it.
 
-**Native behavior**: A behavior whose current version a person wrote by hand. It stays native until the designer gives it a new prompt. The scripts of the sample product are the first form of it. The update subsystem runs them. They stand in for the behavior feature (issue #481).
+**Native behavior** (**Agreed**, #839): A behavior whose current script a person wrote. A native behavior has no prompt, or it keeps no prompt as its source. It stops being native when the agent writes a new script from a wish. The scripts of the sample product are native behaviors. The update subsystem runs them. They stand in for the behavior feature (issue #481).
 
 **Sample construct** (**Proposed**): The product construct of the sample product, in a Node.js process of its own, with a clock of 500 milliseconds. It serves its link at `ws://127.0.0.1:4750/link`. The renderers draw it. The command `pnpm --filter @thrashplay/wishem-three-renderers construct` starts it.
 
@@ -116,7 +116,7 @@ Terms in each group are in alphabetical order.
 
 **Rewind**: To return a construct to an earlier point in its record. A rewind is the input `hub/rewind` with the target sequence number, and its hub event is `applied`. The hub restores the last checkpoint at or before the target and applies the record from there (**Proposed**).
 
-**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
+**Script** (**Agreed**, #839): The code of a behavior that runs: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The runtime runs only scripts. The prompt is the source of a behavior that the agent writes. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
 
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 
@@ -132,7 +132,7 @@ Terms in each group are in alphabetical order.
 
 **Asset prompt**: A prompt with a one-time effect that produces an asset or content of the world, such as a room layout.
 
-**Behavior prompt**: The designer's description of a behavior. It is the source of the behavior.
+**Behavior prompt**: The designer's description of a behavior. It is the source of a behavior that comes from a wish.
 
 **Directive**: Natural-language text from the designer that Wishem stores and keeps the product in agreement with. The three kinds are behavior prompt, asset prompt, and expectation. This is an internal term.
 

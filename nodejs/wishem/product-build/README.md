@@ -40,14 +40,13 @@ A script is trusted code. `run.mjs` starts `construct.mjs` with `constructProces
 
 | Node.js version | Flags                                                                                   |
 | --------------- | --------------------------------------------------------------------------------------- |
-| 24              | `--permission` and `--allow-fs-read=<build folder>`                                     |
-| 25 or later     | `--permission`, `--allow-fs-read=<build folder>`, and `--allow-net` (the link needs it) |
+| 26 or later     | `--permission`, `--allow-fs-read=<build folder>`, and `--allow-net` (the link needs it) |
 
 The environment of the construct process is empty. On Windows it holds only `SystemRoot`.
 
 - A script reads the files of the build folder only (`construct.mjs`, `model/`, `page/`, and the other files of the build). It reads no file outside the folder.
 - A script cannot write a file, start a process or a worker thread, or read an environment variable of the shell. A denied action fails with `ERR_ACCESS_DENIED`, and in a handler it is a fault.
-- The network is not limited. Node.js 24 has no permission for it. On Node.js 25 or later, the process has `--allow-net`.
+- The network is not limited. The process has `--allow-net`.
 - The IPC channel to `run.mjs` stays open. A script can send a message on it.
 - The permission model is not a boundary against code that is written to attack. Run only builds that you trust.
 

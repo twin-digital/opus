@@ -184,9 +184,9 @@ describe('the permission model of the processes that load product scripts', () =
       write: boolean
     }
     expect(seen.argv).toContain('--permission')
-    expect(seen.argv.filter((flag) => flag !== '--permission' && !flag.startsWith('--allow-fs-read='))).toEqual(
-      process.versions.node.startsWith('24.') ? [] : ['--allow-net'],
-    )
+    expect(seen.argv.filter((flag) => flag !== '--permission' && !flag.startsWith('--allow-fs-read='))).toEqual([
+      '--allow-net',
+    ])
     expect(seen).toMatchObject({ child: false, worker: false, write: false })
   })
 

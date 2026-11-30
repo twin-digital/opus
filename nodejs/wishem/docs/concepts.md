@@ -558,7 +558,7 @@ A built-in subsystem needs no adapter. A library can replace a built-in subsyste
 ## Distribution
 
 - A product is distributed as a product build: a folder and its `.tar.gz` archive that `wishem build` writes. The build holds `run.mjs` (the product process, which starts the construct process) and `construct.mjs` (the construct process, with the hub, the subsystems, the clock, and the product scripts), the model, and optionally the page and a Godot pack. (**Proposed**, decision of the lead agent in #543)
-- An end user runs the build with `node run.mjs` on a computer with Node.js 24. The build needs no checkout, no package manager, and no `node_modules`. A Godot renderer runs with the Godot 4.7.2 of the end user. (**Proposed**, decision of the lead agent in #543)
+- An end user runs the build with `node run.mjs` on a computer with Node.js 26. The build needs no checkout, no package manager, and no `node_modules`. A Godot renderer runs with the Godot 4.7.2 of the end user. (**Proposed**, decision of the lead agent in #543)
 - For the MVP, the hub of each construct is in a Node.js process, and each renderer reads it through a link. The product process holds the hub, and the page and the Godot application reach it through the link. (**Agreed**, owner, 2026-11-27)
 - The build holds no module of the workbench. The builder checks the module list of each bundle at each build.
 - Each archive holds the notice "All rights reserved." and the licence text of each third-party package that a bundle holds. Wishem has no licence. (**Agreed**, owner, 2026-11-27)
@@ -586,12 +586,12 @@ A **directive** is natural-language text from the designer that Wishem stores an
 
 Where a traditional editor has a code editor with a function, Wishem has a text area with the designer's description of the behavior (the "behavior prompt"). The agent writes the function behind it.
 
-A behavior has these parts (**Agreed**):
+A behavior has these parts. The source is a wish or code that a person wrote. (**Agreed**, #839)
 
 | Part        | Content                                                                                                                   |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Prompt**  | The designer's description. This is the source.                                                                           |
-| **Code**    | The function that the agent wrote from the prompt.                                                                        |
+| **Prompt**  | The designer's description. A wish is the source of a behavior that has a prompt.                                         |
+| **Code**    | The script that runs. The agent wrote it from the prompt, or a person wrote it.                                           |
 | **History** | Every version of the behavior, viewable over time. The agent wrote a version from a prompt, or a person wrote it by hand. |
 | **Fields**  | Declared values. Answers to clarifying questions become fields.                                                           |
 | **Checks**  | Small repeatable tests that the agent writes from the prompt.                                                             |
@@ -613,9 +613,9 @@ Two kinds of problem have two different fixes (rule R9):
 
 ### Native behaviors
 
-A person can view and edit the code behind a behavior. The edit makes a new version in the history, written by hand. A behavior whose current version was written by hand is a **native behavior**. (**Agreed**)
+A person can view and edit the code behind a behavior. The edit makes a new version in the history, written by hand. A behavior whose current script a person wrote is a **native behavior**. It needs no prompt. (**Agreed**, #839)
 
-A native behavior is not locked. The designer can give it a new prompt. The agent then writes a new version, and the behavior is not native. (**Agreed**)
+A native behavior is not locked. The designer can give it a new prompt. The agent then writes a new script, and the behavior is not native. (**Agreed**, #839)
 
 The script `Count` of the sample product is a native behavior that the update subsystem runs. It stands in for the behavior feature (issue #481).
 

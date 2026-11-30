@@ -144,7 +144,7 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
 
 8. Run `node run.mjs --port abc`. Result: `wishem: the port must be a number from 0 to 65535, not "abc"`, then the usage line `usage: node run.mjs [--port <number>] [--paused] [--godot <path> [-- <godot argument>...]]`, and exit code 2.
 
-9. Read `README.txt` of the build. Result: it starts with `This folder is a product build of Wishem.`, says `Requirement: Node.js 24 or later`, and lists the options and the files of the build.
+9. Read `README.txt` of the build. Result: it starts with `This folder is a product build of Wishem.`, says `Requirement: Node.js 26 or later`, and lists the options and the files of the build.
 
 ## 3. Build a product with a Godot pack, and run it in Godot
 
@@ -355,7 +355,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
 
 3. Run the command again. Result: the three lines about the inputs, `wishem: /.../build/my-game.tar.gz exists`, and exit code 1.
 
-4. Extract and run, as a player does (Node.js 24 and no other tool):
+4. Extract and run, as a player does (Node.js 26 and no other tool):
 
    ```sh
    mkdir "$WORK/player" && tar -xzf build/my-game.tar.gz -C "$WORK/player"

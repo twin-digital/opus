@@ -217,7 +217,7 @@ If the folder of the views holds no React view, the command prints `wishem: the 
 
 ## Run a build
 
-A player needs Node.js 24 and no other tool. Extract the archive and run the build:
+A player needs Node.js 26 and no other tool. Extract the archive and run the build:
 
 ```bash
 tar -xzf my-game.tar.gz

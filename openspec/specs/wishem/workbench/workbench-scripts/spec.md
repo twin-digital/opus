@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 845-workbench-scripts. Update Purpose after archive.
+Defines how the workbench runs its own scripts: the update subsystem in the construct of the workbench, the script process with the permission model, one call to the script process for each input, the faults that hold the scripts, the writes of a handler into the authored state and through a reference into the product, and what the page and the terminal show.
 
 ## Requirements
 
@@ -75,7 +75,7 @@ For each input that the hub gives to the subsystem `update`, the proxy SHALL mak
 
 ### Requirement: The workbench script process runs with the permission model
 
-The workbench script process SHALL run with the options of `scriptProcessOptions(folder, { link: false })`: the read paths of "Each process that loads product scripts runs with the permission model" (`wishem/workbench/construct-manager`) with the scripts folder, no write, no child process, no worker thread, and no variable of the workbench process. The process SHALL get no `--allow-net`, so on Node.js 25 or later it has no network. On Node.js 24 the network is not limited.
+The workbench script process SHALL run with the options of `scriptProcessOptions(folder, { link: false })`: the read paths of "Each process that loads product scripts runs with the permission model" (`wishem/workbench/construct-manager`) with the scripts folder, no write, no child process, no worker thread, and no variable of the workbench process. The process SHALL get no `--allow-net`, so it has no network.
 
 #### Scenario: A script reads a file of the model folder
 
@@ -102,9 +102,9 @@ The workbench script process SHALL run with the options of `scriptProcessOptions
 - **WHEN** the workbench process has the variable `WISHEM_TEST_SECRET`, and a workbench script copies `process.env.WISHEM_TEST_SECRET` into a field
 - **THEN** the field has no value
 
-#### Scenario: A script opens a connection on Node.js 25 or later
+#### Scenario: A script opens a connection
 
-- **WHEN** the workbench runs on Node.js 25 or later, and a workbench script opens a TCP connection to a server of the test on loopback
+- **WHEN** a workbench script opens a TCP connection to a server of the test on loopback
 - **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`, and the server gets no connection
 
 #### Scenario: The flags for each version of Node.js
