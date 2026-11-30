@@ -434,6 +434,22 @@ test.describe('components section', () => {
       await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset a_5f0e1d2c')
     })
 
+    test(`${id}: the specimens of an asset field show a select with the states of a select`, async ({ page }) => {
+      const select = (label: string) => specimen(page, id, label).getByRole('combobox', { name: 'image' })
+      await expect(select('Field row, asset')).toBeEnabled()
+      await expect(select('Field row, asset').locator('option')).toHaveCount(2)
+      await expect(select('Field row, asset').locator('option:checked')).toHaveText('Image · a_5f0e1d2c')
+      await expect(select('Field row, asset').locator('optgroup')).toHaveCount(0)
+      await expect(specimen(page, id, 'Field row, asset, no value')).toContainText('no value')
+      await expect(select('Field row, asset, no value').locator('option:checked')).toHaveText('No value')
+      const stray = select('Field row, asset, not an option').locator('option:checked')
+      await expect(stray).toHaveText('a_00000000')
+      await expect(stray).toBeDisabled()
+      await expect(specimen(page, id, 'Field row, asset, not saved').getByRole('alert')).toHaveText(
+        'The value is not saved. The workbench does not run. Start it, and try again.',
+      )
+    })
+
     test(`${id}: at 390 pixels the select Model is above the list and the panel needs no horizontal scroll`, async ({
       page,
     }) => {

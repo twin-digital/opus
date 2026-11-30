@@ -8,6 +8,7 @@ import type {
   SetEntityEnabledPayload,
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
+import { assetFieldView } from './asset-field.js'
 import { componentFieldView } from './component-field.js'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
@@ -84,10 +85,13 @@ export const ProductPanel = ({
                 definition,
                 enabled: component.enabled,
                 values: component.fields,
-                componentFields: Object.fromEntries(
-                  definition.fields
-                    .filter((field) => field.type === 'component')
-                    .map((field) => [field.id, componentFieldView(scope, field, component.fields[field.id])]),
+                targetFields: Object.fromEntries(
+                  definition.fields.flatMap((field) =>
+                    field.type === 'component' ?
+                      [[field.id, componentFieldView(scope, field, component.fields[field.id])]]
+                    : field.type === 'asset' ? [[field.id, assetFieldView(model, field, component.fields[field.id])]]
+                    : [],
+                  ),
                 ),
               },
             ]

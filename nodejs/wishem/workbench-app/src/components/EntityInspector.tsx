@@ -19,8 +19,8 @@ export interface InspectedComponent {
   definition: ComponentTypeDefinition
   enabled: boolean
   values: Readonly<Record<Id, FieldValue>>
-  /** The options and the state of each `component` field, by field ID. */
-  componentFields?: Readonly<Record<Id, { groups: readonly ComponentOptionGroup[]; reference?: ReferenceState }>>
+  /** The options and the state of each `component` field and `asset` field, by field ID. */
+  targetFields?: Readonly<Record<Id, { groups: readonly ComponentOptionGroup[]; reference?: ReferenceState }>>
 }
 
 /** A change of a field: a new value, or a change of a list. */
@@ -162,7 +162,7 @@ export const EntityInspector = ({
         <p className='font-mono text-label font-medium break-all text-fg-muted uppercase'>{entity.id}</p>
       </div>
       <EnabledBox name='Entity enabled' checked={entity.enabled} onSet={onSetEntityEnabled} initial={initialFlag} />
-      {entity.components.map(({ id, definition, enabled, values, componentFields }) => (
+      {entity.components.map(({ id, definition, enabled, values, targetFields }) => (
         <fieldset key={id} className='min-w-0 pb-2'>
           <legend className='px-4 py-2 text-ui font-semibold text-fg'>
             {definition.label}{' '}
@@ -186,8 +186,8 @@ export const EntityInspector = ({
               field={field}
               value={values[field.id]}
               options={options}
-              groups={componentFields?.[field.id]?.groups}
-              reference={componentFields?.[field.id]?.reference}
+              groups={targetFields?.[field.id]?.groups}
+              reference={targetFields?.[field.id]?.reference}
               onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
               onListChange={onChange && ((change) => onChange(id, field.id, change))}
               onClear={onClear && (() => onClear(id, field.id))}

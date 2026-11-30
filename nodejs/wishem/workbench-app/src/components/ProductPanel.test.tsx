@@ -567,4 +567,24 @@ describe('ProductPanel', () => {
       ])
     })
   })
+
+  describe('an asset field', () => {
+    const FRAME_TYPE = 'ct_frame'
+    const PICTURE = 'fld_picture'
+    const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const withAsset: Model = {
+      assets: [{ id: ASSET, enabled: true, components: [comp(ASSET, FRAME_TYPE)] }],
+      definitions: [{ id: FRAME_TYPE, label: 'Frame', fields: [{ id: PICTURE, label: 'picture', type: 'asset' }] }],
+      entities: [
+        { id: SWITCH_ENTITY, enabled: true, components: [comp(SWITCH_ENTITY, FRAME_TYPE, { [PICTURE]: ASSET })] },
+      ],
+    }
+
+    it('gives the select of the field the assets of the model of the panel', () => {
+      draw({ model: withAsset, scope: [{ store: 'product', model: withAsset }], selected: SWITCH_ENTITY })
+      const select = container.querySelector('select')
+      expect(Array.from(select?.options ?? []).map((option) => option.textContent)).toEqual(['Frame · a_5f0e1d2c'])
+      expect(select?.selectedOptions[0]?.textContent).toBe('Frame · a_5f0e1d2c')
+    })
+  })
 })
