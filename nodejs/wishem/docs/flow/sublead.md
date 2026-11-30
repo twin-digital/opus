@@ -25,7 +25,7 @@ Rules for the children:
 
 - The sublead ends its turn while a child works. The notification of the child wakes the sublead. The sublead does not poll and does not use a wait loop. The lead agent tested this on 2026-11-30.
 - The sublead starts a new agent for each fix. It gives the new agent the report file of the earlier one. It never sends a message to an agent that stopped.
-- The sublead sets the model on each Agent call. It puts `#<change>` and the task number in each description, for example `#911 T3 implementer`. `token-log.mjs` reads the change from the description.
+- The sublead sets the model on each Agent call. It puts `#<change>` and the task number in each description, for example `#897 T3 implementer`. `token-log.mjs` reads the change from the description.
 - The children start no agents. The sublead is the only exception to the rule that a subagent starts no subagent.
 - Each child follows the rules of `nodejs/wishem/CLAUDE.md`. The sublead writes the rules of the task in the brief of the child.
 
@@ -87,7 +87,7 @@ The sublead runs `node nodejs/wishem/docs/flow-scripts/triage-check.mjs openspec
 
 ## The audit
 
-- For #911, tasks 1 to 4: an opus agent compares each disposition with the review and the diff. It reports only the disagreements.
+- For #897, tasks 1 to 4: an opus agent compares each disposition with the review and the diff. It reports only the disagreements.
 - For later changes, the lead agent audits a sample.
 - The retrospective compares the units, the faults found late, and the time of the changes that a sublead ran with #926 (see [retrospective](retrospective.md)).
 - If a sublead is worse, the lead agent takes the loop back from the ledger and tells the owner.
