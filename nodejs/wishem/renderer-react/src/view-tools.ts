@@ -1,5 +1,5 @@
 import {
-  assetComponent,
+  enabledComponents,
   type Asset,
   type Component,
   type ComponentTypeDefinition,
@@ -33,9 +33,14 @@ export interface ViewTools<Values extends object = Readonly<Record<string, Field
   /** Sends `update/send` for the component of the view. The name must be a custom name. */
   send(name: string): Promise<InputOutcome>
   submit(input: Input): Promise<InputOutcome>
-  /** The first enabled component of the type in the enabled asset. */
+  /**
+   * The first enabled component of the type in the enabled asset.
+   */
   assetComponent(asset: FieldValue | undefined, componentType: Id): Component | undefined
-  /** The URL of the bytes of a content hash. The function is the same while the link is the same. */
+  /**
+   * The URL of the bytes of a content hash.
+   * The function is the same while the link is the same.
+   */
   bytesUrl(hash: FieldValue | undefined): string | undefined
 }
 
@@ -58,13 +63,20 @@ export interface ViewToolsTarget {
   definition: ComponentTypeDefinition
   /** The prop map of the sidecar of the view. */
   props: PropMap
-  /** The assets of the part that the renderer draws. Default: none. */
+  /**
+   * The assets of the part that the renderer draws.
+   * Default: none.
+   */
   assets?: readonly Asset[]
-  /** Default: gives no value. */
+  /**
+   * Default: gives no value.
+   */
   bytesUrl?: ViewTools['bytesUrl']
 }
 
-/** The functions of the stub that read images. */
+/**
+ * The functions of the stub that read images.
+ */
 export interface StubImages {
   assetComponent?: ViewTools['assetComponent']
   bytesUrl?: ViewTools['bytesUrl']
@@ -84,6 +96,8 @@ export const sendInput = async (input: InputPort | undefined, message: Input): P
     return rejection(error instanceof LinkClosedError ? 'unknown' : 'failed')
   }
 }
+
+const disabledOwner: Asset = { id: '', enabled: false, components: [] }
 
 const noUrl: ViewTools['bytesUrl'] = () => undefined
 
@@ -117,15 +131,20 @@ export const createViewTools = ({
     submit: (message) => sendInput(input, message),
     assetComponent: (asset, componentType) =>
       typeof asset === 'string' ?
-        assetComponent({ definitions: [], entities: [], assets: [...assets] }, asset, componentType)
+        enabledComponents(assets.find((candidate) => candidate.id === asset) ?? disabledOwner).find(
+          (component) => component.type === componentType,
+        )
       : undefined,
     bytesUrl: bytesUrl ?? noUrl,
   }
 }
 
 /**
- * Default outcome: `{ ok: true, seq: <number of the call> }`. A function can give a promise that never settles.
- * `images` gives the results of `assetComponent` and `bytesUrl`. Their default gives no value. The stub records no call of them.
+ * Default outcome: `{ ok: true, seq: <number of the call> }`.
+ * A function can give a promise that never settles.
+ * `images` gives the results of `assetComponent` and `bytesUrl`.
+ * Their default gives no value.
+ * The stub records no call of them.
  */
 export const stubViewTools = <Values extends object = Readonly<Record<string, FieldValue>>>(
   outcome?: InputOutcome | ((call: ViewToolsCall) => InputOutcome | Promise<InputOutcome>),

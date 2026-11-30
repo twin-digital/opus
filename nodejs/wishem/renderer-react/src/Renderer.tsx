@@ -27,7 +27,10 @@ import type { PropMap } from './sidecar.js'
 import { createViewTools, type InputPort, type ViewTools } from './view-tools.js'
 import { describeWarning, holdWarnings, viewWarnings } from './view-warnings.js'
 
-/** The operations of a port that a renderer uses. A renderer uses `bytesUrl` only for the function `bytesUrl` of a view. */
+/**
+ * The operations of a port that a renderer uses.
+ * A renderer uses `bytesUrl` only for the function `bytesUrl` of a view.
+ */
 export type PortReader = Pick<Port, 'read' | 'subscribe'> & { bytesUrl?: (hash: string) => string }
 
 export interface RendererProps {
@@ -50,7 +53,11 @@ interface ViewHostProps {
   bytesUrl: ViewTools['bytesUrl']
 }
 
-/** Gives a view its fields and its tools. The tools stay the same until the input port, the component, the definition, the prop map, the list of assets, or the function `bytesUrl` changes. */
+/**
+ * Gives a view its fields and its tools.
+ * The tools stay the same until the input port, the component, the definition,
+ * the prop map, the list of assets, or the function `bytesUrl` changes.
+ */
 const ViewHost = ({ view: View, component, definition, propMap, fields, input, assets, bytesUrl }: ViewHostProps) => {
   const wishem = useMemo(
     () => createViewTools({ input, component, definition, props: propMap, assets, bytesUrl }),
