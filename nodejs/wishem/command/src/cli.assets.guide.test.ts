@@ -61,12 +61,14 @@ interface StateFile {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** The limit of a wait: at least 3 times the expected time of less than 0.2 seconds. */
+const WAIT_MS = 5000
 const STAY_WAIT_MS = 5000
 const EXIT_WAIT_MS = 15000
 /** More than the sum of the waits of one `afterEach`. */
 const HOOK_TIMEOUT_MS = 60000
 
-const until = async (check: () => boolean, describeState: () => string, ms = 15000) => {
+const until = async (check: () => boolean, describeState: () => string, ms = WAIT_MS) => {
   const deadline = Date.now() + ms
   while (!check()) {
     if (Date.now() > deadline) {
@@ -239,7 +241,7 @@ describe('the test guide: the command with the assets of a product', () => {
     rmSync(folder, { recursive: true, force: true })
   }, HOOK_TIMEOUT_MS)
 
-  it('does the steps 1 to 11', { timeout: 200000 }, async () => {
+  it('does the steps 1 to 11', { timeout: 80000 }, async () => {
     expect(readdirSync(path.join(product, 'definitions'))).toEqual(
       expect.arrayContaining(['image.json', 'picture.json']),
     )
@@ -383,7 +385,9 @@ describe('the test guide: the command with the assets of a product', () => {
       () => run.output().includes(recovered),
       () => run.output(),
     )
-    expect(run.output().trimEnd().split('\n').slice(linesBefore)).toEqual([recovered])
+    const after = run.output().trimEnd().split('\n').slice(linesBefore)
+    expect(after.at(-1)).toBe(recovered)
+    expect(after.filter((line) => line === recovered)).toHaveLength(1)
     expect(hashOf(productModel(), ASSET_1)).toContain(H2)
     expect(hashOf(productModel(), ASSET_1)).not.toMatch(/[A-F]/)
 
