@@ -14,7 +14,7 @@ export const buildStartScript = async (appFolder: string, outDir: string): Promi
       ssr: 'scripts/start.ts',
       outDir,
       emptyOutDir: false,
-      target: 'node24',
+      target: 'node26',
       minify: false,
       copyPublicDir: false,
       rollupOptions: { output: { format: 'es', entryFileNames: 'start.js' } },

@@ -251,9 +251,9 @@ This section installs the prerelease `wishem-workbench-v0.1.0` from GitHub, as a
           wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]
    ```
 
-3. Look at the install: `ls "$WORK/npm/lib/node_modules/@thrashplay/wishem"`. Result: `GUIDE.md`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, `bin`, `dist`, `node_modules`, `package.json`. `package.json` has `"private": true` and `"engines": { "node": "26.x" }`. `GUIDE.md` is the same as `nodejs/wishem/docs/designer-guide.md`.
+3. Look at the install: `ls "$WORK/npm/lib/node_modules/@thrashplay/wishem"`. Result: `GUIDE.md`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, `bin`, `dist`, `node_modules`, `package.json`. `package.json` has `"private": true` and `"engines": { "node": ">=26" }`. `GUIDE.md` is the same as `nodejs/wishem/docs/designer-guide.md`.
 
-4. Run `wishem` with a different major version of Node.js: `npx -y node@22 "$WORK/npm/lib/node_modules/@thrashplay/wishem/bin/wishem.js"`. Result: `wishem: the workbench needs Node.js 26. This is Node.js 22.23.5.` and exit code 1.
+4. Run `wishem` with a different major version of Node.js: `npx -y node@22 "$WORK/npm/lib/node_modules/@thrashplay/wishem/bin/wishem.js"`. Result: `wishem: the workbench needs Node.js 26 or later. This is Node.js 22.23.5.` and exit code 1.
 
 ## 6. Make a project with `wishem new`
 
@@ -476,7 +476,7 @@ The writer did each step and found no step that fails to give its result. The wr
 
 - A CI workflow that makes a release. The change `550-release-workflow` makes the release in CI now. Before that change, the lead agent made each release by hand with `gh release create`, and no file in `.github/workflows/` made a release.
 - A publish to npm. Each Wishem package is private. Each archive has the notice "All rights reserved", and Wishem has no licence.
-- A single executable that holds Node.js, an installer, or a signed application. An end user needs Node.js 26.
+- A single executable that holds Node.js, an installer, or a signed application. An end user needs Node.js 26 or later.
 - A native Godot executable. The Godot application needs a Godot program of version 4.7.2 on the computer of the end user (`--godot <path>`).
 - PixiJS views in a product build. A product page uses React views only.
 - An input subsystem in Godot (#613). The Godot application only draws.

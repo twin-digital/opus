@@ -90,7 +90,7 @@ export const writeWorkbenchArchiveFrom = async (
       private: true,
       type: 'module',
       bin: { wishem: 'bin/wishem.js' },
-      engines: { node: '26.x' },
+      engines: { node: '>=26' },
       dependencies: {
         ...dependencies,
         ...Object.fromEntries(packages.map((entry) => [entry.name, entry.manifest.version])),
