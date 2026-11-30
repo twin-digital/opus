@@ -227,11 +227,13 @@ describe('model-files', () => {
       expect(await read(RING_HASH)).toBeUndefined()
     })
 
-    it('does not leave bytesFolder for a text that is not a hash', async () => {
+    it('does not read a path for a text that is not a hash', async () => {
+      await put(`bytes/${RING_HASH}`, RING)
       await put('secret.txt', 'x')
       const read = await createModelBytesReader({ folder, model: modelOf([]), bytesFolder })
 
       expect(await read('../secret.txt')).toBeUndefined()
+      expect(await read('..')).toBeUndefined()
       expect(await read('')).toBeUndefined()
     })
 
