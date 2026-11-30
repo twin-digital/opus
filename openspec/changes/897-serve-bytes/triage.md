@@ -27,3 +27,9 @@ T6-I1 | I | test timeout of 5000 ms is below the fetch limits of 10000 ms | fixe
 T6-M1 | M | wider label sits 2 units from its neighbour in the container diagram | fixed | label wrapped to three lines, gap about 9 units, both themes viewed
 T6-M2 | M | vite.config.d proxy key change is outside the file list and unpinned by a test | deferred | follow-up (lead decides): the change is correct and needed, 13 tests failed before it
 T6-M3 | M | no test shows an asset file wins over bytesFolder | rejected | both files hold the same bytes, so the order cannot show in a result
+T7-I1 | I | card rows do not name the bytes | fixed | rows and README name the bytes; both themes viewed; re-review clean
+T7-I2 | I | restart test timeout below the sum of its waits | fixed | timeout raised to 90 s
+T7-M1 | M | hash check in writeByteFiles has no test | fixed | redundant check removed, tests pass
+T7-M2 | M | read error of a byte file gives a raw error | fixed | BuildError line, test red first
+T7-M3 | M | afterEach hook timeout below the stop waits | fixed | hook timeout 60 s
+T7-M6 | M | design.md still describes the removed readVerified loop | fixed | design.md corrected in step 8.5 of Task 8
