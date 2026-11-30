@@ -556,6 +556,7 @@ describe('EntityInspector', () => {
     describe('an asset field', () => {
       const PICTURE = 'fld_picture'
       const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+      const OTHER_ASSET = 'a_77aa12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
       const ASSET_TEXT = 'Image · a_5f0e1d2c'
       const frame: ComponentTypeDefinition = {
         id: 'ct_frame',
@@ -571,7 +572,17 @@ describe('EntityInspector', () => {
             enabled: true,
             values: { [PICTURE]: ASSET },
             targetFields: {
-              [PICTURE]: { groups: [{ options: [{ id: ASSET, text: ASSET_TEXT }] }], reference: { text: ASSET_TEXT } },
+              [PICTURE]: {
+                groups: [
+                  {
+                    options: [
+                      { id: ASSET, text: ASSET_TEXT },
+                      { id: OTHER_ASSET, text: 'Sound · a_77aa12bc' },
+                    ],
+                  },
+                ],
+                reference: { text: ASSET_TEXT },
+              },
             },
           },
         ],
@@ -580,6 +591,10 @@ describe('EntityInspector', () => {
       it('gives the row the options of its field', () => {
         draw({ entity: withPicture })
         expect(container.querySelector('select')?.selectedOptions[0]?.textContent).toBe(ASSET_TEXT)
+        expect(Array.from(container.querySelectorAll('option')).map((option) => option.textContent)).toEqual([
+          ASSET_TEXT,
+          'Sound · a_77aa12bc',
+        ])
         expect(container.querySelector('input[type="text"]')).toBeNull()
       })
     })
