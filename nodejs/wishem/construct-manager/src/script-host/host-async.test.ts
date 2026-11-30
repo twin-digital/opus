@@ -22,7 +22,9 @@ const GADGET = 'ct_22222222-2222-4222-8222-222222222222'
 const LABEL = 'fld_33333333-3333-4333-8333-333333333333'
 const C2 = 'c_22222222-2222-4222-8222-222222222222'
 
-/** The script `Gadget` is a second script, with handlers that never return a promise. */
+/**
+ * The script `Gadget` is a second script, with handlers that never return a promise.
+ */
 const GADGET_CODE = `
 export default {
   ping: () => ({ label: 'pong' }),
@@ -58,19 +60,23 @@ describe('an async handler in the workbench script process', () => {
 
   afterEach(async () => {
     try {
-      for (const host of hosts.splice(0)) {
-        await host.close()
+      while (hosts.length > 0) {
+        await hosts[0]?.close()
+        hosts.shift()
       }
-      for (const folder of folders.splice(0)) {
-        try {
-          expect(await untilNone(folder, 9000)).toEqual([])
-        } finally {
-          await rm(folder, { recursive: true, force: true })
-        }
+      for (const folder of folders) {
+        expect(await untilNone(folder, 9000)).toEqual([])
       }
     } finally {
       for (const host of hosts.splice(0)) {
-        process.kill(host.pid, 'SIGKILL')
+        try {
+          process.kill(host.pid, 'SIGKILL')
+        } catch {
+          // The process is gone.
+        }
+      }
+      for (const folder of folders.splice(0)) {
+        await rm(folder, { recursive: true, force: true })
       }
     }
   }, 30_000)

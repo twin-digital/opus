@@ -190,6 +190,130 @@ describe('a handler that returns a promise', () => {
     expect(update().fault?.message).toBe(PROMISE)
   })
 
+  describe('a promise that resolves and holds code of the script', () => {
+    const own = (promise: Promise<unknown>, value: unknown) =>
+      Object.defineProperty(promise, 'constructor', { value, configurable: true })
+    const fail = () => {
+      throw new Error('script code')
+    }
+    const late = () => new Promise<void>((resolve) => setTimeout(resolve, 20))
+    const uncaught: unknown[] = []
+    const onUncaught = (error: unknown) => uncaught.push(error)
+
+    beforeEach(() => {
+      uncaught.length = 0
+      process.on('uncaughtException', onUncaught)
+    })
+    afterEach(() => {
+      process.off('uncaughtException', onUncaught)
+    })
+
+    it.each<[string, () => unknown]>([
+      [
+        'a species that throws in the functions of the executor',
+        () =>
+          own(Promise.resolve(1), {
+            [Symbol.species]: function (executor: (a: () => void, b: () => void) => void) {
+              executor(fail, fail)
+              return {}
+            },
+          }),
+      ],
+      [
+        'a species whose executor function is async and rejects',
+        () =>
+          own(Promise.resolve(1), {
+            [Symbol.species]: function (executor: (a: () => Promise<never>, b: () => void) => void) {
+              executor(
+                () => Promise.reject(new Error('script code')),
+                () => undefined,
+              )
+              return {}
+            },
+          }),
+      ],
+      [
+        'a species whose constructor floats a rejection',
+        () =>
+          own(Promise.resolve(1), {
+            [Symbol.species]: function (executor: (a: () => void, b: () => void) => void) {
+              void rejected()
+              executor(
+                () => undefined,
+                () => undefined,
+              )
+              return {}
+            },
+          }),
+      ],
+      [
+        'a species whose constructor throws in a timer',
+        () =>
+          own(Promise.resolve(1), {
+            [Symbol.species]: function (executor: (a: () => void, b: () => void) => void) {
+              setTimeout(fail, 1)
+              executor(
+                () => undefined,
+                () => undefined,
+              )
+              return {}
+            },
+          }),
+      ],
+      [
+        'a constructor getter that floats a rejection',
+        () =>
+          Object.defineProperty(Promise.resolve(1), 'constructor', {
+            configurable: true,
+            get: () => (void rejected(), Promise),
+          }),
+      ],
+      [
+        'a subclass whose constructor wraps resolve with a function that throws',
+        () => {
+          class Wrap extends Promise<unknown> {
+            constructor(executor: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) => void) {
+              super((_resolve, reject) => {
+                executor(fail, reject)
+              })
+            }
+          }
+          return Reflect.construct(
+            Promise,
+            [
+              (resolve: (value: unknown) => void) => {
+                resolve(1)
+              },
+            ],
+            Wrap,
+          )
+        },
+      ],
+    ])('raises no unhandled rejection and no exception for %s', async (_name, make) => {
+      const { tick, update } = await begin(advance(make))
+      expect((await tick()).ok).toBe(true)
+      await late()
+      expect(rejections).toEqual([])
+      expect(uncaught).toEqual([])
+      expect(update().fault?.message).toBe(PROMISE)
+    })
+
+    it('raises no unhandled rejection when then of the engine is replaced', async () => {
+      const native = Promise.prototype.then
+      const { tick } = await begin(advance(() => Promise.resolve(1)))
+      Promise.prototype.then = function () {
+        return Promise.reject(new Error('patched'))
+      }
+      try {
+        await tick()
+        await late()
+      } finally {
+        Promise.prototype.then = native
+      }
+      expect(rejections).toEqual([])
+    })
+  })
+
   describe('at a second run of the record', () => {
     const faulting = advance(() => Promise.reject(new Error('async boom')))
 
@@ -211,7 +335,8 @@ describe('a handler that returns a promise', () => {
       expect(fault?.message).toBe(PROMISE)
       const state = hub.read()
       const seq = hub.seq
-      await tick()
+      expect((await input.submit(hubInputs.rewind(1))).ok).toBe(true)
+      expect(update().fault).toBeNull()
       expect((await input.submit(hubInputs.rewind(seq))).ok).toBe(true)
       expect(update().fault).toEqual(fault)
       expect(hub.read()).toEqual(state)

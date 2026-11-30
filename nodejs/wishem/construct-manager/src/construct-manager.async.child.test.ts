@@ -161,7 +161,9 @@ describe('a product construct process with an async handler', () => {
     await eventually(() => entry()?.lastSend?.seq === seq, 'the result of the send', SEND_MS)
   }
 
-  /** Writes `Counter.ts` in one step: a temporary file outside the folder, and a rename. */
+  /**
+   * Writes `Counter.ts` in one step: a temporary file outside the folder, and a rename.
+   */
   const write = async (code: string) => {
     await writeFile(join(folder, 'Counter.ts.tmp'), code)
     await rename(join(folder, 'Counter.ts.tmp'), join(scripts, 'Counter.ts'))

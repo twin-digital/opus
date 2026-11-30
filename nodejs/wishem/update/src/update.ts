@@ -85,24 +85,43 @@ interface Tick {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
-/** True for a native promise and for each object with a function `then`. */
+/**
+ * True for a native promise and for each object with a function `then`.
+ */
 const isThenable = (value: unknown): boolean =>
   value instanceof Promise ||
   ((typeof value === 'object' || typeof value === 'function') &&
     value !== null &&
     typeof (value as { then?: unknown }).then === 'function')
 
+const NativePromise = Promise
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const nativeThen = Promise.prototype.then
+const nativeApply = Reflect.apply
+const nativeDefine = Reflect.defineProperty
+
 /**
- * Handles the rejection of a native promise with the built-in `then`, so that no code of the script runs.
- * A value that is not a native promise stays as it is.
+ * Handles the rejection of a native promise with the built-in `then`.
+ * First it gives the value an own `constructor` of the built-in `Promise`, so that the engine finds no species of the
+ * script. The built-in `then` also checks the brand of the value, so a value that is not a native promise stays as it
+ * is. The helpers are the built-ins of the load time, because the script can replace the globals.
+ *
+ * A rejection of a native promise does not end the process. Code of the script can still run for a `Proxy` and for an
+ * own `constructor` that is not configurable. These cases are in issue #1037.
  */
 const silence = (value: unknown): void => {
-  if (value instanceof Promise) {
-    try {
-      void Promise.prototype.then.call(value, undefined, () => undefined)
-    } catch {
-      // A proxy or a promise with a faulty species has no reaction to add.
-    }
+  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {
+    return
+  }
+  try {
+    nativeDefine(value, 'constructor', { value: NativePromise, configurable: true, writable: true })
+  } catch {
+    // A proxy trap can throw.
+  }
+  try {
+    void nativeApply(nativeThen, value, [undefined, () => undefined])
+  } catch {
+    // The value is not a native promise.
   }
 }
 
