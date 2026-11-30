@@ -6,12 +6,22 @@ The import of a PNG file in the workbench: the route that takes the bytes of a f
 
 ### Requirement: The workbench process takes the bytes of a PNG file
 
-The page server of the workbench process SHALL answer `POST /import?name=<file name>` at the address of the page. It SHALL keep the body with `put` of the storage subsystem of the product, with the file name as the name, and SHALL answer status 200 with the JSON `{ "hash", "entry" }` of `put`. The route SHALL send no input to the model of the product, other than the entry of the byte index that `put` adds. Each answer SHALL be JSON with `Cache-Control: no-store`.
+The page server of the workbench process SHALL answer `POST /import?name=<file name>` at the address of the page. It SHALL keep the body with `put` of the storage subsystem of the product, with the stem of the file name as the name, and SHALL answer status 200 with the JSON `{ "hash", "entry" }` of `put`. The route SHALL send no input to the model of the product, other than the entry of the byte index that `put` adds. Each answer SHALL be JSON with `Cache-Control: no-store`.
 
 #### Scenario: A PNG file
 
 - **WHEN** a client posts the bytes of `RING` with `name=Gold%20Ring.png`, `Content-Type: image/png`, and the origin of the page
 - **THEN** the answer is 200 with the hash `H1` and an entry with `image/png`, 75 bytes, 2 by 2, the part `product-bytes` has `H1`, `.wishem/blobs/` holds the file, and the part `product` has no new asset
+
+#### Scenario: The stem of a file name
+
+- **WHEN** a client posts with the name `Gold Ring.png`, `C:\x\Gold Ring.PNG`, or `ring.png.png`
+- **THEN** `put` gets the name `Gold Ring`, `Gold Ring`, or `ring.png`: the stem has no folder (each character up to the last `/` or `\`) and no last `.png`, removed one time in any case, and the asset file of a later asset with the hash of `Gold Ring.png` is `assets/gold-ring.png`
+
+#### Scenario: A file name with no stem
+
+- **WHEN** a client posts with the name `.png` or `x/`
+- **THEN** the route calls `put` with no name, and the answer is 200
 
 #### Scenario: The same file again
 
@@ -50,7 +60,7 @@ Before the body, the route SHALL check in this order, and SHALL answer with the 
 #### Scenario: A name with a path
 
 - **WHEN** the name is `../../x/../Gold Ring.png`
-- **THEN** the asset file of a later asset with the hash is in `assets/` of the product folder
+- **THEN** the asset file of a later asset with the hash is `assets/gold-ring.png` of the product folder, and no file is written in a different folder
 
 #### Scenario: A third import
 
@@ -59,7 +69,7 @@ Before the body, the route SHALL check in this order, and SHALL answer with the 
 
 ### Requirement: The import route checks the body
 
-A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seconds SHALL get 408. A body that is not a PNG by the rule of the byte store, with a width and a height from 1 to 16384, SHALL get 415. A refused body SHALL write no byte to the disk and SHALL send no input.
+A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seconds SHALL get 408. A body that is not a PNG by the rule of the byte store, with a width and a height from 1 to 16384 and at most 67108864 pixels, SHALL get 415. A refused body SHALL write no byte to the disk and SHALL send no input.
 
 #### Scenario: A file that is not a PNG
 
@@ -70,6 +80,11 @@ A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seco
 
 - **WHEN** the header of the PNG gives a width of 0 or of 16385
 - **THEN** the answer is 415
+
+#### Scenario: A PNG with too many pixels
+
+- **WHEN** the header of the PNG gives 16384 by 16384 pixels
+- **THEN** the answer is 415, and for 8192 by 8192 pixels it is 200
 
 #### Scenario: A body that is too long
 
@@ -92,8 +107,8 @@ Each error of the route SHALL be caught. When `put` gives a refusal, the answer 
 
 #### Scenario: A stopped hub
 
-- **WHEN** the hub of the workbench construct is stopped, and a client posts a PNG
-- **THEN** the answer is 503, and the process continues
+- **WHEN** a client posts a PNG with new bytes (the byte index does not have the hash), and `put` gives a refusal because the hub of the workbench construct is stopped
+- **THEN** the answer is 503, the process continues, the byte index has no new entry, and the blob can stay in `.wishem/blobs/`
 
 #### Scenario: A disk that refuses
 
@@ -102,7 +117,7 @@ Each error of the route SHALL be caught. When `put` gives a refusal, the answer 
 
 ### Requirement: The page imports dropped files
 
-While the page shows the product panel, the designer SHALL be able to drop files on each point of the page. A drag of files SHALL show an overlay that names the action. A drop of files SHALL NOT make the browser open a file. For each PNG file the page SHALL post the bytes to the import route, and then SHALL send one `product/add-asset` input through its input port, with a new asset that has one new component with the hash. A drag with no file SHALL keep its usual behavior.
+While the page shows the product panel, the designer SHALL be able to drop files on each point of the page. A drag of files SHALL show an overlay that names the action. A drop of files SHALL NOT make the browser open a file. For each PNG file the page SHALL post the bytes to the import route, and then SHALL send one `product/add-asset` input through its input port, with a new asset that has one new component with the hash. A drag with no file or from the page SHALL keep its usual behavior.
 
 #### Scenario: One dropped file
 
@@ -119,10 +134,20 @@ While the page shows the product panel, the designer SHALL be able to drop files
 - **WHEN** the designer drops `notes.txt` and `ring.png`
 - **THEN** the results show `Only a PNG file can be imported.` for `notes.txt`, the page sends no request for it, and `ring.png` is imported
 
+#### Scenario: A file that the route refuses with 415
+
+- **WHEN** the designer drops a file of the type `image/png` whose image has more than 67108864 pixels
+- **THEN** the results show `The file is not a PNG image, or the image is too large.`, and the page sends no `product/add-asset` input
+
 #### Scenario: A drag of text
 
 - **WHEN** the designer drags a selected text over the page
 - **THEN** the page shows no overlay, and a drop of the text in a text field inserts it
+
+#### Scenario: A drag of an image of the page
+
+- **WHEN** the designer drags an image that a view of the product draws in the page, and the drag carries a file
+- **THEN** the page shows no overlay, a drop imports no file, and a later drag of a file from outside the page shows the overlay
 
 #### Scenario: A drag that leaves
 
@@ -173,7 +198,7 @@ The component of the new asset SHALL have the first type of the definitions of t
 
 #### Scenario: Two types
 
-- **WHEN** the product has the types `Sound` (accepts `audio/*`), `Image` (accepts `image/*`), and `Sprite` (accepts `image/png`), in this order
+- **WHEN** the product has the types `Sound` (accepts `audio/*`), `Image` (accepts `image/*`), and `Icon` (accepts `image/png`), in this order
 - **THEN** the component of the new asset has the type `Image`
 
 #### Scenario: No type

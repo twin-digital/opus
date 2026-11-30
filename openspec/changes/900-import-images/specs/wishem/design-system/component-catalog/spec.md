@@ -12,7 +12,7 @@ The product panel SHALL show the entity list, the assets section, and the inspec
 #### Scenario: A wide viewport
 
 - **WHEN** the product panel is shown in a viewport 1280 pixels wide
-- **THEN** the list is 288 pixels wide at the left, the assets section is below the list with the same width, and the inspector is at their right
+- **THEN** the column of the list and the section is at the start, the list is 288 pixels wide at the left, the assets section is below the list with the same width, and the inspector is at their right
 
 ## ADDED Requirements
 
@@ -24,6 +24,11 @@ The field row of an `asset` field SHALL use the select of the field row of a `co
 
 - **WHEN** the row gets two assets and the ID of the second
 - **THEN** the select shows the text of the second, for example `Image · a_5f0e1d2c`
+
+#### Scenario: A value that is not an option
+
+- **WHEN** the row holds an ID that no option has
+- **THEN** the select shows one disabled option that is selected, with the text of the value, or its short ID when the row has no text for it
 
 #### Scenario: A refused change
 
@@ -67,6 +72,11 @@ The button `Import PNG` SHALL be the maker variant, as an action of the designer
 - **WHEN** a person opens the style guide
 - **THEN** it shows the overlay in a frame with no drag, in light mode and in dark mode
 
+#### Scenario: A change of one result
+
+- **WHEN** the state of one of 20 results changes
+- **THEN** the element with the role `status` has `aria-atomic` `false`, so a screen reader reads only the changed text
+
 #### Scenario: A long file name
 
 - **WHEN** a result has a name of 255 characters with no space
@@ -79,7 +89,7 @@ The button `Import PNG` SHALL be the maker variant, as an action of the designer
 
 ### Requirement: The style guide shows the asset components
 
-The components section SHALL show, in light mode and in dark mode, the specimens "Field row, asset", "Field row, asset, no value", "Field row, asset, not saved", "Thumbnail" in each state, "Asset list", "Asset list, empty", "Import, idle", "Import, disabled", "Import, results", "Import, overlay", and "Product panel" with the assets section. The specimens SHALL use images of `data:` URLs.
+The components section SHALL show, in light mode and in dark mode, the specimens "Field row, asset", "Field row, asset, no value", "Field row, asset, not an option", "Field row, asset, not saved", "Thumbnail" in each state, "Asset list", "Asset list, empty", "Import, idle", "Import, disabled", "Import, results", "Import, overlay", and "Product panel" with the assets section. The specimens SHALL use images of `data:` URLs.
 
 #### Scenario: The asset specimens
 

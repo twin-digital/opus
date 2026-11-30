@@ -15,7 +15,7 @@ When the joined state of the link has the part `product`, the page SHALL show th
 #### Scenario: A workbench with the sample product
 
 - **WHEN** the workbench runs with the sample product mounted, and a web browser opens the page
-- **THEN** the page shows the app bar, and below it the product panel with the select `Model` at `Product`, the entity list, and the assets section
+- **THEN** the page shows the app bar, and below it the product panel with the select `Model` at `Product`, one entity in the list, and the assets section with `No assets yet.`
 
 #### Scenario: A workbench with no product
 
@@ -24,7 +24,7 @@ When the joined state of the link has the part `product`, the page SHALL show th
 
 ### Requirement: Each field type has its control
 
-A row SHALL show a control for the type of its field. A `string` field SHALL have a text field, and a `number` field a text field with the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field and an `asset` field SHALL have a select of the components or assets that meet its requirement.
+A row SHALL show a control for the type of its field. A `string` field SHALL have a text field, and a `number` field one with the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components, and an `asset` field one of the assets, that meet its requirement.
 
 #### Scenario: A reference field
 
@@ -44,7 +44,7 @@ A row SHALL show a control for the type of its field. A `string` field SHALL hav
 #### Scenario: An asset field
 
 - **WHEN** the selected entity has an `asset` field, and the model has two assets that meet its requirement
-- **THEN** the row of the field shows a select with two options, and the option of the asset that the field names is selected
+- **THEN** the row of the field shows a select of the assets that meet the requirement of the field, with two options, and the option of the asset that the field names is selected
 
 ### Requirement: The select Model selects the model of the panel
 
@@ -122,7 +122,17 @@ The select of an `asset` field SHALL have one option for each asset of the model
 #### Scenario: A refused selection
 
 - **WHEN** a different client removes the asset before the store applies the selection
-- **THEN** the row shows `The value is not saved.` and the problem of the store, and the value of the field does not change
+- **THEN** the row shows `The value is not saved.` and the problem of the store, the value of the field does not change, and the selected option of the select is disabled and shows the short ID of the removed asset
+
+#### Scenario: A choice after a refused selection
+
+- **WHEN** the designer selects the first asset in the list after that refusal
+- **THEN** the page sends one `product/set-field` input with the ID of that asset
+
+#### Scenario: A value that no option has
+
+- **WHEN** the field has a string that no asset has as its ID, or that names an asset that does not meet the requirement
+- **THEN** the selected option is disabled and shows the short ID of the string, or the text of that asset, and no asset option is selected
 
 #### Scenario: No asset
 

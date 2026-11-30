@@ -45,4 +45,5 @@ select it.
 - `nodejs/wishem/workbench-app`: page, start script, style guide, tests, README.
 - `nodejs/wishem/docs`: architecture, glossary, concepts, designer guide, test guide.
 - No change of the API of `core`, `host-nodejs`, or the link.
-- Dependencies: #897 (merged before Task 2). #898 is built before this change and changes the sample product.
+- Dependencies: #897 (merged before Task 2). #898 (merged and archived before Task 1) changes the sample product, the component
+  diagram of the page, and the tests of the shared server 4194.

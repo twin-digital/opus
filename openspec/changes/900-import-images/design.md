@@ -2,12 +2,13 @@
 
 ## Context
 
-The plan builds on #897 (`openspec/changes/897-serve-bytes/`) and is built after #898. Names that the tasks use:
+The plan builds on #897 (`openspec/changes/897-serve-bytes/`) and on #898 (`openspec/changes/898-draw-images/`, commit cb804391). Both are merged and archived before this change. The record of the review is in `design-record.md`. Names that the tasks use:
 
 - `workbench-app`: `ProductTool` (`src/tools/ProductTool.tsx`), `ProductPanel`, `EntityList`, `FieldRow` (`groups`, `reference`, the branch `field.type === 'component'`), `componentFieldView` (`src/components/component-field.ts`), `EntityInspector` (`InspectedComponent.componentFields`), `entityName` and `shortId` (`entity-name.ts`), `outcomeText`, `connectHub` and `HubPorts` (`src/hub-client.ts`), `startWorkbench` (`scripts/start.ts`), `scripts/e2e-server.ts`, `playwright.config.ts`, `tests/refs-support.ts`, `src/style-guide/sections/components/ProductPanelSpecimens.tsx`.
 - `core`: `acceptsMediaType`, `isBytesHash`, `validateModel`, the payload `AddAssetPayload`. The store runs `validateModel` on the result of each input. The store `product` also refuses a `bytes` value whose hash has no entry in `product-bytes`, or whose entry the field does not accept (`checkBytes` of `core/src/store.ts`). An `asset` value with no asset, or with an asset that does not meet `requires`, is an error, so a model never holds such a value.
 - `host-nodejs`: `Construct.bytes.product.put(data, { name })` (a `StoredBytes`), `describeBytes`, `isAllowedOrigin` (`/link-server`). `put` writes the blob, keeps the name for the asset file, and submits `product-bytes/add` when the index does not have the hash. It gives `{ ok: true, hash, entry }` or `{ ok: false, reason, problems }`, and it can reject.
 - #897: `RemotePort.bytesUrl(hash)`, `GET /bytes/<hash>` at the page address (Vite proxy key `'^/(?:link$|bytes/)'`), `scripts/product-bytes.ts` (a Vite plugin with `configureServer`), the e2e mode `--bytes` (port 4194). `bytes-guide.ts` of `command` has `RING` (`H1`, 75 bytes, 2 by 2), `RING2` (`H2`, 70 bytes, 3 by 1), `makeFolders`, `writeProduct`, `writeMap`.
+- #898: the sample product has 4 types and no asset. `Image` (`ct_2835dcbe-2648-4881-90d5-75a8893d41c2`) has the only `bytes` field; `Sprite` (`ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93`) has the `asset` field `image` (`fld_f2d89e57-4d4d-40a1-83b6-872b605cb182`). `writeProduct(product, value, second?)` adds a `Sprite` component to the entity and writes no definition. The mode `--bytes` (port 4194) has product views and product scripts, so the stage draws the image when `play` runs.
 
 The stage draws in the page itself, not in an iframe, so a drop on it reaches the window of the page.
 
@@ -41,6 +42,7 @@ Who makes the asset:
 - Options: each asset of `model.assets` with a component whose `type` is `field.requires` (no `requires`: each asset). `enabled` has no effect, as in `validateModel`. One group with no label; no option: no group.
 - Text: the labels of the definitions of the components, joined with `, `, then `·` and the short ID (`splitText` of `FieldRow` cuts at the last `·`). An asset with no component: `Asset · <short ID>`. A type with no definition is skipped.
 - `reference`: for a string value whose asset exists, `{ text }`. There is no `problem`: the store refuses a value that is not valid. For a string with no asset (a render between two parts), `{ text: shortId(value) }`.
+- A value that no option has: for `asset`, `selected` is `known` (also with no `reference`). When `selected` is not empty and not listed, the branch draws one disabled option with the value `selected`. Its text is `reference.text` when `known === value` and there is a reference, else `shortId(selected)`. Without this option, React selects the first enabled option: the row would show a different asset, and a choice of that asset would give no change event. Example: a selection of `B` is refused because a different client removed `B`, so the draft `B` stays, and `reference` describes the stored `A`. The condition of the `component` branch does not change.
 - The model is the model of the panel only. An asset of the product is not an option for the workbench.
 
 **Correction of the outline**: the outline had a state "not valid" with a specimen. `validateModel` makes that state unreachable. A refusal shows the alert of the row.
@@ -70,24 +72,24 @@ A probe with Chromium: status 404 gives `error`; a PNG cut after 26 bytes gives 
 
 The checks, in the order of the spec:
 
-| #   | Check                                                                    | Status             |
-| --- | ------------------------------------------------------------------------ | ------------------ |
-| 1   | `POST`                                                                   | 405, `Allow: POST` |
-| 2   | `Origin` is present and `isAllowedOrigin`                                | 403                |
-| 3   | `Content-Type` is exactly `image/png` (no case difference, no parameter) | 415                |
-| 4   | `name`: 1 to 255 UTF-16 units, no character of `\p{Cc}`                  | 400                |
-| 5   | `Content-Length` (when present) is digits and at most 33 554 432         | 413                |
-| 6   | a product (`source()` gives a store)                                     | 503                |
-| 7   | fewer than 2 imports run                                                 | 429                |
-| 8   | the body has at most 33 554 432 bytes                                    | 413                |
-| 9   | the body is complete in 30 s                                             | 408                |
-| 10  | `describeBytes` gives `image/png`, width and height 1 to 16384           | 415                |
+| #   | Check                                                                                     | Status             |
+| --- | ----------------------------------------------------------------------------------------- | ------------------ |
+| 1   | `POST`                                                                                    | 405, `Allow: POST` |
+| 2   | `Origin` is present and `isAllowedOrigin`                                                 | 403                |
+| 3   | `Content-Type` is exactly `image/png` (no case difference, no parameter)                  | 415                |
+| 4   | `name`: 1 to 255 UTF-16 units, no character of `\p{Cc}`                                   | 400                |
+| 5   | `Content-Length` (when present) is digits and at most 33 554 432                          | 413                |
+| 6   | a product (`source()` gives a store)                                                      | 503                |
+| 7   | fewer than 2 imports run                                                                  | 429                |
+| 8   | the body has at most 33 554 432 bytes                                                     | 413                |
+| 9   | the body is complete in 30 s                                                              | 408                |
+| 10  | `describeBytes` gives `image/png`, width and height 1 to 16384, at most 67 108 864 pixels | 415                |
 
-- The outline checked the name and the product after the body. Here each check of the request line and the headers is before the first byte, so a request that fails costs no memory.
+- Each check of the request line and the headers is before the first byte, so a request that fails costs no memory.
 - Each refusal before the end of the body has `Connection: close`, and the route reads no more. A probe: Chromium gets the status and the body of a 413 in each form (40 MB body, with and with no `Content-Length`).
 - `image/png` is not a type of a simple request, so a page of a foreign origin needs a preflight. A probe with Vite 8.3.4: the preflight names only loopback origins. A request that needs no preflight still reaches the plugin, so checks 2 and 3 are required. Check 2 permits each port of the loopback hosts, as the link does.
-- The width and height check is new. `image-size` accepts a PNG whose header has a width of 0 or 4 294 967 295. A PNG with a correct header and no picture passes; its thumbnail shows `not shown`.
-- The name is data only. The storage subsystem makes the asset file name from it (`a-z0-9-`, at most 64 characters), and that name has no path part.
+- `image-size` accepts a PNG whose header has a width of 0 or 4 294 967 295. A browser decodes 4 bytes for each pixel: 16384 by 16384 pixels is 1 GiB for one thumbnail, and the panel cannot remove the asset. 67 108 864 pixels (8192 by 8192, or 16384 by 4096) is 256 MiB. A PNG with a correct header and no picture passes; its thumbnail shows `not shown`.
+- The name is data only. The route gives `put` the stem of `name`: the part after the last `/` or `\`, with no last `.png` (one time, any case). An empty stem (`.png`, `x/`) gives `put` no `name`. `slug` of `asset-files.ts` makes the asset file name from the stem (`a-z0-9-`, at most 64 characters) and adds the extension of the media type. So `Gold Ring.png`, `../../x/../Gold Ring.png`, and `C:\x\Gold Ring.PNG` each give `assets/gold-ring.png`. With the extension, `slug` would give `gold-ring-png.png`.
 - A slot (check 7) is free when the work of the request ends: after `put`, also when the client went away. So at most 2 bodies, 64 MiB, are in memory. After a refusal or an `aborted` body, the chunks are released.
 - `put` after the body: `ok: false` → 503 `{"error":"The workbench does not run"}`; a rejection → 500 `{"error":"The import failed"}` and one line `wishem: error: the import failed (<message>)`; a 503 of `put` also writes one line with the reason. A client that closes during `put`: `put` continues, and the write of the answer is skipped.
 - The handler is an async function. The plugin calls it with `.catch` (500 when no header is sent, else `destroy`), because Vite does not catch a rejection. `request` and `response` have an `error` listener.
@@ -117,10 +119,11 @@ The type and the input port are read at the time of the file, through refs. `cry
 
 `useFileDrop(onFiles)` (`src/tools/use-file-drop.ts`) adds `dragenter`, `dragover`, `dragleave`, and `drop` to `window` while `ProductTool` draws a product.
 
-- It acts only when `dataTransfer.types` includes `Files` and the event is not `defaultPrevented`. A drag of text or of a link keeps its behavior.
+- It acts only when `dataTransfer.types` includes `Files`, the event is not `defaultPrevented`, and the drag did not start in the page. A drag of text or of a link keeps its behavior.
+- A drag of an image of the page (a view on the stage) can carry `Files`. A `dragstart` of the window sets a flag, and `dragend`, `drop`, and `pointermove` clear it. The `pointermove` is for a source element that the page removes during the drag: it gets no `dragend`, and the browser sends no pointer event during a drag.
 - For `Files`, `dragenter`, `dragover`, and `drop` call `preventDefault`, also with no input port: else the browser opens the file and the page goes away. `dragover` sets `dropEffect = 'copy'`.
 - The overlay shows from `dragenter` to `drop`, or to the `dragleave` with `relatedTarget === null`. It has `pointer-events: none` and is in a portal of the page. A `dragend` and a `blur` of the window also hide it.
-- A thumbnail is not draggable. An image in a view of the product can be; its drag can carry `Files`. Then the overlay shows, and a drop imports the PNG or shows a result. No probe was possible for this.
+- A thumbnail is not draggable.
 
 ### D7. The bytes of an import with no asset
 
@@ -130,17 +133,18 @@ After a refused `product/add-asset`, a lost connection, or an unmount between th
 - `assets/` has no new file, and no part `product` changed;
 - the storage subsystem keeps the name in memory until the hash gets an asset file, or until the process ends.
 
-It does no harm and needs no cleanup: the same file gives the same hash, the hub records no second `product-bytes/add`, and a new `add-asset` uses the bytes. A refused request of the route leaves nothing: `put` is the only write.
+It does no harm and needs no cleanup: the same file gives the same hash, the hub records no second `product-bytes/add`, and a new `add-asset` uses the bytes. A request that checks 1 to 10 refuse leaves nothing: `put` is the only write. `put` writes the blob and keeps the name before it submits `product-bytes/add`. So a 503 of `put` leaves the blob and the name in memory, with no entry, and the same file later adds the entry. `put` of a hash that the byte index has gives `ok: true` with no submit, also when the hub is stopped.
 
 A rewind to the sequence number before `add-asset` removes the asset and its file. When the number is before `product-bytes/add`, the entry goes too, and `GET /bytes/<hash>` gives 404 until the next import. The blob stays in both cases.
 
 ### D8. The results
 
-`ImportControls` shows one line for each file of the current import in a `role='status'` element that is always in the page. Texts for a status of the route:
+`ImportControls` shows one line for each file of the current import in a `role='status'` element that is always in the page. It has `aria-atomic='false'`: the role sets `true`, and a screen reader would read each of 20 lines again at each change. Texts for a status of the route:
 
 | Cause                         | Text                                                                |
 | ----------------------------- | ------------------------------------------------------------------- |
-| type, or 415                  | `Only a PNG file can be imported.`                                  |
+| type                          | `Only a PNG file can be imported.`                                  |
+| 415                           | `The file is not a PNG image, or the image is too large.`           |
 | an empty file                 | `The file is empty.`                                                |
 | size, or 413                  | `The file has more than 32 MiB.`                                    |
 | 400                           | `The file name cannot be used.`                                     |
@@ -241,7 +245,7 @@ sequenceDiagram
   Page->>Page: check type and size, find the type of the asset
   Page->>Vite: POST /import?name=ring.png
   Vite->>Vite: checks 1 to 10
-  Vite->>Bytes: put(data, { name })
+  Vite->>Bytes: put(data, { name: "ring" })
   Bytes->>Hub: product-bytes/add (a new hash only)
   Bytes-->>Vite: hash, entry
   Vite-->>Page: 200 { hash, entry }
@@ -300,10 +304,10 @@ Wide (the left column has 288 pixels):
 
 ```
 +----------------------+--------------------------------+
-| Model [Product    v] |  Picture · e_1a2b3c4d          |
+| Model [Product    v] |  Sprite · e_1a2b3c4d           |
 +----------------------+                                |
-| ENTITIES           2 |  picture   asset               |
-|  Picture  e_1a2b3c4d |  [Image · a_5f0e1d2c        v] |
+| ENTITIES           2 |  image     asset               |
+|  Sprite   e_1a2b3c4d |  [Image · a_5f0e1d2c        v] |
 |  Counter  e_9f8e7d6c |                                |
 +----------------------+                                |
 | ASSETS             2 |                                |
@@ -337,20 +341,22 @@ Narrow (below 768 pixels): the list, the assets section, then the inspector, eac
 - **Reused**: `Button` (maker for `Import PNG`, quiet for `Clear results`), `Badge`, `ZeroState`, `FieldRow`, the mono label class of `EntityList`.
 - **New**: `AssetList`, `Thumbnail`, `ImportControls`, `DropOverlay`.
 - **Tokens**: `surface`, `ground`, `line`, `fg`, `fg-muted`, `maker`, `success-text`, `danger-text`. No raw colour.
-- **States**: loading (the square of the thumbnail; a file `Waiting`, `Importing`), empty (`No assets yet.`), error (`not shown`, a failed result, the alert of the row), disabled (no input port), light and dark for each specimen.
+- **States**: loading (the square of the thumbnail; a file `Waiting`, `Importing`), empty (`No assets yet.`), error (`not shown`, a failed result, the alert of the row, a value that no option has), disabled (no input port), light and dark for each specimen.
 - **Keyboard and focus**: `Import PNG` is a button that opens a hidden file input (`tabIndex=-1`, `aria-hidden`); Enter and Space open the dialog; the focus stays on the button. `Clear results` moves the focus to `Import PNG`. The items of the list are not in the tab order. The drop has the button as its keyboard form.
-- **Screen reader**: the thumbnail has an empty `alt`, because the item has the text. The results are one `status` region. The overlay is `aria-hidden`.
+- **Screen reader**: the thumbnail has an empty `alt`, because the item has the text. The results are one `status` region that is not atomic. The overlay is `aria-hidden`.
 - **Motion**: none.
 
 ## Failure Modes
 
 | Failure                                                                       | Result                                                                                                                                                                                                          | Again                                                         |
 | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| A different client removes the selected asset                                 | the store refuses; the alert; the short ID of the removed asset is a disabled option (D1)                                                                                                                       | select again                                                  |
 | A foreign page posts                                                          | 403 or a failed preflight; nothing is stored                                                                                                                                                                    | —                                                             |
 | A file is not a PNG, too large, or empty                                      | a result; at the route 415 or 413; nothing is stored                                                                                                                                                            | select a different file                                       |
 | A body stops                                                                  | 408 after 30 s; the slot is free                                                                                                                                                                                | idempotent                                                    |
 | The client goes away in the body                                              | the chunks are released; nothing is stored                                                                                                                                                                      | idempotent                                                    |
 | The client goes away during `put`                                             | the bytes are stored; D7                                                                                                                                                                                        | idempotent                                                    |
+| `put` refuses new bytes (the hub is stopped)                                  | 503 and one line; the blob stays, with no entry; D7                                                                                                                                                             | idempotent: the hash is the same                              |
 | `put` rejects (disk full, no permission)                                      | 500, one line; the process continues                                                                                                                                                                            | idempotent: the hash is the same                              |
 | The hub is stopped during the upload                                          | 503 or a rejected `fetch`; a result                                                                                                                                                                             | idempotent                                                    |
 | The hub is stopped before the outcome of `add-asset`                          | `unknown`: the asset is there, or not                                                                                                                                                                           | a new import can add a second asset; the designer looks first |
@@ -376,29 +382,39 @@ Narrow (below 768 pixels): the list, the assets section, then the inspector, eac
 
 - #1001: a sidecar can be lost at the start (`keepViewTypesCurrent` in `start.ts`). Not changed.
 - #943: the label `Starts [child process, detached]` in `render.mjs`. Not changed.
-- #898 changes the sample product and the lists of `tests/product.spec.ts`. Task 3 uses the lists on the branch, and does not assume that the sample has no asset.
+- #898 adds two types to the sample product. It does not change the lists of `tests/product.spec.ts`. In `workbench-app` it changes `tests/images.guide.spec.ts`, `src/start.images.guide.test.ts`, `playwright.config.ts`, `scripts/e2e-server.ts`, and `src/start.test.ts`. The fixtures `refs` and `refs-write` have 6 types and the label `Portrait`.
+- The server 4194 is shared: `tests/bytes.guide.spec.ts` (#897), `tests/images.guide.spec.ts` (#898), and `tests/assets.spec.ts` (Task 3). See Task 3.
 - #911 (deferred) changes `start.ts` and `render.mjs`.
 
 ## The test guide
 
-Setup: a checkout with `pnpm install` and a build. `G=$(mktemp -d)`; make `$G/model` and `$G/product` with `makeFolders`, `writeProduct(product, H1)`, `writeMap`, and `assets/ring.png` (`RING`) of `command/src/test/bytes-guide.ts`. Put `RING2` as `$G/Gold Ring.png`, a text as `$G/notes.txt`, and 21 copies of `RING2` in `$G/many/`. Start `pnpm --filter @thrashplay/wishem-workbench-app start --model "$G/model" --product "$G/product"` and open the page. `RAW=nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs`.
+Setup: a checkout with `pnpm install` and a build. From the root of the worktree:
+
+```sh
+R=$PWD; RAW=$R/nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs
+G=$(node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>{const f=g.makeFolders();g.writeProduct(f.product,g.H1);g.writeMap(f.product);g.save(f.product+'/assets/ring.png',g.bytesOf(g.RING));g.save(f.folder+'/Gold Ring.png',g.bytesOf(g.RING2));console.log(f.folder)})")
+echo text > "$G/notes.txt"; mkdir "$G/many"; for i in $(seq 21); do cp "$G/Gold Ring.png" "$G/many/$i.png"; done
+```
+
+Start `pnpm --filter @thrashplay/wishem-workbench-app start --model "$G/model" --product "$G/product" --product-scripts $R/nodejs/wishem/sample-product/scripts --product-views $R/nodejs/wishem/sample-product/views/react` and open the page.
 
 1. Look at the left column: `Assets`, `1`, a thumbnail, `Image`, `a_5f0e1d2c`, `1 use`.
    - a. Select `Workbench` in `Model`: `No assets yet.` and `An import adds an asset to the product.` Select `Product`.
    - b. Make the window narrow: the list, the assets, the inspector.
 2. Select the entity with the field of the type `asset`: a select with one option.
-3. Drag `Gold Ring.png` over the page: the overlay. Move it out: no overlay. Drop it: `Imported`, a second item with `0 uses`, and `$G/product/assets/gold-ring.png`.
-   - a. Drop the same file again: a third item, and no new file in `assets/`.
-   - b. Select the new asset in the row of step 2: `1 use` and `0 uses` change.
+3. `node $RAW --once`: note `seq` of the `welcome` line as `SEQ3`. Drag `Gold Ring.png` over the page: the overlay. Move it out: no overlay. Drop it: `Imported`, a second item with `0 uses`, and `$G/product/assets/gold-ring.png`.
+   - a. `node $RAW --once`: note `seq` as `SEQ3A`. Drop the same file again: a third item, and no new file in `assets/`.
+   - b. Select the second asset in the row of step 2: `1 use` and `0 uses` change.
    - c. Save an image of a different size over `assets/gold-ring.png`: the thumbnail changes with no reload.
    - d. Open a second page: the same list, and no result.
-4. Undo: read the sequence number of the last input, and send `node $RAW --once --send '{"type":"hub/rewind","payload":{"seq":SEQ}}'` with the number before the `add-asset` of step 3a: the item goes on both pages.
-   - a. Rewind to before step 3: `assets/gold-ring.png` is gone. Drop the file again: it is there again.
+4. Undo: `node $RAW --once --send '{"type":"hub/rewind","payload":{"seq":SEQ3A}}'`, with the number: on both pages the third item goes, the first item has `1 use` again, and the thumbnail of the second is 3 by 1 again.
+   - a. The same command with `SEQ3`: the second item and `assets/gold-ring.png` are gone. Drop the file again: it is there again.
 5. Press `Import PNG` with the keyboard, and select a file. Select the same file again.
 6. Drop `notes.txt` and `Gold Ring.png` together: one refusal, and one import.
    - a. Drop the 21 files: 20 results and `1 file was not imported. At most 20 files at a time.`
    - b. Press `Clear results`: the focus is on `Import PNG`.
 7. Drag a selected text to a text field: the text moves, no overlay.
+   - a. Press Run. Drag the image of the stage over the page and drop it: no overlay, no result, and the page stays. Press Stop.
 8. Stop the workbench (Ctrl+C) and drop a file: the page stays open, and the result says that the connection ended or that the workbench does not run. Start it again: the assets and their thumbnails are there. Drop the file: `Imported`.
 9. `curl -i -X POST --data-binary @"$G/Gold Ring.png" -H 'Content-Type: image/png' 'http://127.0.0.1:5173/import?name=x.png'`: 403. With `-H 'Origin: http://127.0.0.1:5173'`: 200 and the hash. With `-H 'Origin: https://example.com'`: 403. With `-H 'Content-Type: text/plain'` and the correct origin: 415. With `--data-binary @"$G/notes.txt"`: 415.
 10. Open the style guide: the specimens of "The style guide shows the asset components" in light and dark mode.
@@ -408,11 +424,12 @@ Setup: a checkout with `pnpm install` and a build. `G=$(mktemp -d)`; make `$G/mo
 | 1, 1a, 2                 | `src/components/assets.test.ts`, `asset-field.test.ts`, `src/tools/ProductTool.assets.test.tsx`, `tests/assets.spec.ts`                        |
 | 1b, 10                   | `tests/style-guide.spec.ts` (screenshots, axe)                                                                                                 |
 | 3, 3a, 3b, 3c, 3d, 4, 4a | `tests/import.guide.spec.ts` (real processes, two pages), `src/start.import.guide.test.ts`                                                     |
+| 7a                       | `tests/assets.spec.ts` (a real drag with the mouse of Playwright), `use-file-drop.test.tsx`                                                    |
 | 5, 6, 6a, 6b, 7          | `tests/import-files.guide.spec.ts`, `src/tools/import-queue.test.ts`, `use-file-drop.test.tsx`                                                 |
 | 8                        | `src/start.import.guide.test.ts` (restart), `src/tools/import-queue.test.ts` (texts), `tests/import-files.guide.spec.ts` (the page stays open) |
 | 9                        | `src/import-bytes.test.ts`, `src/start.import.guide.test.ts`                                                                                   |
 
-Tests that join features: drop, hand edit, rewind to before the drop, and drop again (one test, two pages); drop, restart of the process, and a hand edit after the restart; drop of the same bytes on two pages at the same time; rewind between the upload and `add-asset` (the test holds `add-asset`; the store refuses it); import with the model `Workbench` and a `component` field of the workbench open; a drop while a text field has a draft (the draft stays); the hub stopped between the upload and `add-asset`.
+Tests that join features: drop, hand edit, rewind to before the drop, and drop again (one test, two pages); drop, restart of the process, and a hand edit after the restart; drop of the same bytes on two pages at the same time; rewind between the upload and `add-asset` (the test holds `add-asset`; the store refuses it); import with the model `Workbench` and a `component` field of the workbench open; a drop while a text field has a draft (the draft stays); the link ended between the upload and `add-asset` (`ProductTool.import.test.tsx`: `startWorkbench` gives no stop of its hub).
 
 ## Limits of the result
 
@@ -423,6 +440,7 @@ Tests that join features: drop, hand edit, rewind to before the drop, and drop a
 - Each local web page at a loopback host can post to the route, as it can open the link.
 - A large product shows each asset in one list. The images load when they come into view.
 - The drop is off on a page with no product.
+- An image of more than 67 108 864 pixels, or of more than 16384 pixels on a side, is not imported.
 
 ## Risks / Trade-offs
 
@@ -450,4 +468,4 @@ None.
 ## Follow-up
 
 - Other media types, and the selection of the type (no issue; the retrospective decides).
-- Main spec `workbench/start` "The page address also carries the link" says that the page server passes no other path to the server of the construct. #897 passes `/bytes/`. #897 must correct it; this change does not alter the requirement.
+- #897 corrects the main spec `workbench/start` "The page address also carries the link". This change does not alter the requirement.
