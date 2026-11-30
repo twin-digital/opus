@@ -298,10 +298,14 @@ describe('a handler that returns a promise', () => {
       expect(update().fault?.message).toBe(PROMISE)
     })
 
-    it('raises no unhandled rejection when then of the engine is replaced', async () => {
+    it('is a fault, and the replaced then of the engine does not run, when then of the engine is replaced', async () => {
       const native = Promise.prototype.then
-      const { tick } = await begin(advance(() => Promise.resolve(1)))
+      const { tick, update } = await begin(advance(() => Promise.resolve(1)))
+      let fromSilence = 0
       Promise.prototype.then = function () {
+        if (new Error('probe').stack?.includes('silence')) {
+          fromSilence += 1
+        }
         return Promise.reject(new Error('patched'))
       }
       try {
@@ -310,7 +314,9 @@ describe('a handler that returns a promise', () => {
       } finally {
         Promise.prototype.then = native
       }
+      expect(fromSilence).toBe(0)
       expect(rejections).toEqual([])
+      expect(update().fault?.message).toBe(PROMISE)
     })
   })
 

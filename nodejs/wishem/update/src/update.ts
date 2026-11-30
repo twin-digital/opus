@@ -99,29 +99,64 @@ const NativePromise = Promise
 const nativeThen = Promise.prototype.then
 const nativeApply = Reflect.apply
 const nativeDefine = Reflect.defineProperty
+const nativeDescriptor = Reflect.getOwnPropertyDescriptor
+const nativeDelete = Reflect.deleteProperty
+const nativePrototypeOf = Reflect.getPrototypeOf
+
+/**
+ * True when the first `constructor` on the prototype chain of the value is a data property that holds the built-in
+ * `Promise`.
+ */
+const hasNativeConstructor = (value: object): boolean => {
+  let owner: object | null = value
+  while (owner !== null) {
+    const descriptor = nativeDescriptor(owner, 'constructor')
+    if (descriptor) {
+      return descriptor.value === NativePromise
+    }
+    owner = nativePrototypeOf(owner)
+  }
+  return false
+}
 
 /**
  * Handles the rejection of a native promise with the built-in `then`.
- * First it gives the value an own `constructor` of the built-in `Promise`, so that the engine finds no species of the
- * script. The built-in `then` also checks the brand of the value, so a value that is not a native promise stays as it
- * is. The helpers are the built-ins of the load time, because the script can replace the globals.
+ * During the call, the value has an own `constructor` that is `undefined`, so the engine uses the built-in `Promise` and
+ * reads no species of the script. Afterwards the original descriptor of `constructor` is back. When the define fails,
+ * the call runs only if the constructor of the value is the built-in `Promise`. The built-in `then` checks the brand
+ * of the value, so it has no effect on a value that is not a native promise. The helpers are the built-ins of the load
+ * time, because the script can replace the globals.
  *
- * A rejection of a native promise does not end the process. Code of the script can still run for a `Proxy` and for an
- * own `constructor` that is not configurable. These cases are in issue #1037.
+ * A rejection of a native promise does not end the process. Code of the script can still run for a `Proxy` with a
+ * `getPrototypeOf` trap or a `defineProperty` trap. These two cases are in issue #1037.
  */
 const silence = (value: unknown): void => {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {
     return
   }
+  let original: PropertyDescriptor | undefined
+  let defined = false
   try {
-    nativeDefine(value, 'constructor', { value: NativePromise, configurable: true, writable: true })
-  } catch {
-    // A proxy trap can throw.
-  }
-  try {
+    original = nativeDescriptor(value, 'constructor')
+    defined = nativeDefine(value, 'constructor', { value: undefined, configurable: true, writable: true })
+    if (!defined && !hasNativeConstructor(value)) {
+      return
+    }
     void nativeApply(nativeThen, value, [undefined, () => undefined])
   } catch {
-    // The value is not a native promise.
+    // The value is not a native promise, or a trap threw.
+  } finally {
+    if (defined) {
+      try {
+        if (original) {
+          nativeDefine(value, 'constructor', original)
+        } else {
+          nativeDelete(value, 'constructor')
+        }
+      } catch {
+        // A trap threw.
+      }
+    }
   }
 }
 

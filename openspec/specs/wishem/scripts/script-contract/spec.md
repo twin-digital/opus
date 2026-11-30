@@ -197,7 +197,7 @@ A handler SHALL return an object of props or `undefined`. Each name SHALL be a n
 
 ### Requirement: A handler is synchronous
 
-A result of a handler with a function `then` SHALL fail the handler with the message `The handler gives a promise.` A rejection that comes later from a native promise that a handler returns SHALL NOT end the process.
+A result of a handler with a function `then` SHALL fail the handler with the message `The handler gives a promise.` A rejection that comes later from a native promise that a handler returns SHALL NOT end the process. A `Proxy` with a `getPrototypeOf` trap or a `defineProperty` trap is an exception. Issue #1037 covers these two cases.
 
 #### Scenario: A promise
 
