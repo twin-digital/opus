@@ -6,8 +6,10 @@ const linkUrl = () => `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc
 const createSocket = (address: string) => new WebSocket(address)
 
 const views = collectViews(
-  import.meta.glob('./views/*.view.json', { eager: true }),
-  import.meta.glob(['./views/*.tsx', '!./views/*.test.tsx'], { eager: true }),
+  import.meta.glob(['./views/*.view.json', '../../sample-product/views/react/Sprite.view.json'], { eager: true }),
+  import.meta.glob(['./views/*.tsx', '!./views/*.test.tsx', '../../sample-product/views/react/Sprite.tsx'], {
+    eager: true,
+  }),
 )
 
 const root = document.getElementById('root')

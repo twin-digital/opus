@@ -763,7 +763,7 @@ describe('the start script of the workbench', () => {
       expect(await refuses('127.0.0.1', hubPort)).toBe(true)
     })
 
-    it('starts the sample product alone with 2 component types and 1 entity', async () => {
+    it('starts the sample product alone with 4 component types and 1 entity', async () => {
       const actual = await vi.importActual<typeof import('@thrashplay/wishem-host-nodejs')>(
         '@thrashplay/wishem-host-nodejs',
       )
@@ -771,7 +771,7 @@ describe('the start script of the workbench', () => {
 
       try {
         const { definitions, entities } = construct.hub.read().store as { definitions: unknown[]; entities: unknown[] }
-        expect([definitions.length, entities.length]).toEqual([2, 1])
+        expect([definitions.length, entities.length]).toEqual([4, 1])
       } finally {
         await construct.close()
       }
@@ -797,7 +797,7 @@ describe('the start script of the workbench', () => {
         expect(lines.slice(0, 3)).toEqual([
           `wishem: model ${model}`,
           `wishem: product ${sampleProduct}`,
-          'wishem: product: 2 component types, 1 entity',
+          'wishem: product: 4 component types, 1 entity',
         ])
       } finally {
         await workbench.close()
@@ -1636,7 +1636,7 @@ describe('the start script of the workbench', () => {
       const body = (await (await fetch(new URL('/@wishem/product-views.json', page))).json()) as unknown
 
       expect(body).toEqual({
-        views: ['ClearColor', 'Count'].map((name) => ({
+        views: ['ClearColor', 'Count', 'Sprite'].map((name) => ({
           sidecar: `/@fs${productViews}/${name}.view.json`,
           view: `/@fs${productViews}/${name}.tsx`,
         })),

@@ -66,7 +66,7 @@ The architecture document SHALL hold a C4 component diagram of the page of the w
 #### Scenario: A view sends an input
 
 - **WHEN** a view sends an input through the prop `wishem`, and the renderer sends it through the input port that the client of the hub gives
-- **THEN** the component diagram shows a relationship from the views to the renderer with the label "Send inputs [wishem]", and the relationship from the renderer to the client of the hub says that the renderer reads and sends through the ports
+- **THEN** the component diagram shows a relationship from the views to the renderer with the label "Send inputs, read assets [wishem]", and the relationship from the renderer to the client of the hub says that the renderer reads and sends through the ports
 
 #### Scenario: A tool of the page reads a different part
 
@@ -77,6 +77,11 @@ The architecture document SHALL hold a C4 component diagram of the page of the w
 
 - **WHEN** the product panel reads the part `product` or the part `store`, as the select `Model` gives, and sends the field inputs and the inputs of the flag `enabled` to the store of that part (`product/<operation>` or `store/<operation>`)
 - **THEN** the relationship from the product panel to the client of the hub names the parts `product` and `store`, and the text and the alt text of the document say that the select `Model` gives the part and the store
+
+#### Scenario: A view draws an image
+
+- **WHEN** a view gets the component of an asset and the URL of its bytes through the prop `wishem`, and the renderer gets the URL from the port
+- **THEN** the label of the relationship from the views to the renderer names the read of assets, the text of the renderer says that it gives a view the components of assets and the URLs of bytes, and the document says that the browser gets the bytes of an image from the address of the page
 
 ### Requirement: The entity diagram of the model folder
 

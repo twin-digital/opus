@@ -13,7 +13,7 @@ When a product is mounted, the workbench construct SHALL have two stores. The st
 #### Scenario: A construct with a mounted product
 
 - **WHEN** a construct starts with the model folder of the base workbench and the model folder of the sample product
-- **THEN** the part `store` holds the component type `AppBar`, and the part `product` holds the component types `Color` and `Counter` and one entity
+- **THEN** the part `store` holds the component type `AppBar`, and the part `product` holds the component types `Color`, `Counter`, `Image`, and `Sprite` and one entity
 
 #### Scenario: An input to the product
 
