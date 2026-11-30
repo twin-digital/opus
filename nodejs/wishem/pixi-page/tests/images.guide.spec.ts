@@ -287,15 +287,20 @@ const portOpen = (port: number) =>
 test('a start that ends after its limit is closed and leaves no construct on the port', async () => {
   const made = makeProduct()
   folder = made.folder
-  const gate = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<undefined>()
   const starting = gate.promise.then(() =>
     startSampleConstruct({ port: HUB_PORT, paused: true, modelFolder: made.product }),
   )
   let late: ProductConstruct | undefined
   try {
-    await expect(start(made.product, 1, { starting, atLimit: gate.resolve })).rejects.toThrow(
-      'timeout: start of the construct',
-    )
+    await expect(
+      start(made.product, 1, {
+        starting,
+        atLimit: () => {
+          gate.resolve(undefined)
+        },
+      }),
+    ).rejects.toThrow('timeout: start of the construct')
     late = await starting
     expect(await within('check of the port', portOpen(HUB_PORT), 1000)).toBe(false)
   } finally {
