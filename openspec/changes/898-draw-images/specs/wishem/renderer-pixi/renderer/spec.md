@@ -28,7 +28,7 @@ The renderer SHALL give `update` a fourth argument with two functions. `assetCom
 
 ### Requirement: The renderer keeps one texture for each hash in use
 
-The renderer SHALL load the bytes of a hash one time while one or more views use the hash, also for two components with one hash. A hash is in use when the last update of a drawn component asked for it. While a hash of that update loads, a texture that was ready in an earlier update of the component SHALL stay usable, so that the view can keep its picture.
+The renderer SHALL load the bytes of a hash one time while one or more views use the hash, also for two components with one hash. A hash is in use when the last update of a drawn component asked for it. For an update that threw, the asks of the last update that did not throw stay too. While a hash of that update loads, a texture that was ready in an earlier update of the component SHALL stay usable, so that the view can keep its picture.
 
 #### Scenario: Two components with one hash
 
@@ -70,12 +70,22 @@ At the end of the load of a texture that a drawn component uses, the renderer SH
 
 ### Requirement: The renderer releases a hash that is not in use
 
-At the end of each draw, the renderer SHALL release each hash that is not in use: it SHALL abort its load, or unload its texture from the graphics card. A release SHALL NOT destroy a texture. A hash that failed SHALL NOT load again while it is in use.
+At the end of each draw, the renderer SHALL release each hash that is not in use: it SHALL abort its load, or unload its texture from the graphics card. A release SHALL NOT destroy a texture. A hash that failed SHALL NOT load again while it is in use, except a hash that a limit refused.
 
 #### Scenario: The last use ends
 
 - **WHEN** the only component that uses `H1` is removed, disabled, or gets no image
 - **THEN** its texture is released, and a later use of `H1` sends one new request
+
+#### Scenario: A view destroyed the texture
+
+- **WHEN** a view destroys the texture of `H1`, or its source, and then its component is removed, or the page stops the renderer
+- **THEN** no error is thrown, the other views are drawn, and a source that is not destroyed is unloaded one time
+
+#### Scenario: A view destroyed the texture that it uses
+
+- **WHEN** a view destroys the texture of `H1` and asks for `H1` again
+- **THEN** it gets `failed`, the error handler gets one error, no request is sent while the hash is in use, and the pixels of `H1` do not count
 
 #### Scenario: A rewind
 
@@ -113,7 +123,7 @@ An image with more than 32 MiB, from the byte index, from `Content-Length`, or f
 
 ### Requirement: The renderer limits the textures and the loads
 
-At one time, a renderer SHALL have at most 4 loads, at most 256 hashes, and at most 134217728 decoded pixels. A hash above the limit of loads SHALL wait. A hash above another limit SHALL fail with one error.
+At one time, a renderer SHALL have at most 4 loads, at most 256 hashes, and at most 134217728 decoded pixels of the textures that the last updates asked for. All its textures together SHALL have at most 2 times these pixels. An aborted load does not count. A hash above the limit of loads SHALL wait. A hash above another limit SHALL fail with one error, and SHALL load when a later release gives room for it.
 
 #### Scenario: A fifth load
 
@@ -129,6 +139,26 @@ At one time, a renderer SHALL have at most 4 loads, at most 256 hashes, and at m
 
 - **WHEN** 257 components ask for 257 different hashes
 - **THEN** the last hash has the state `failed` with no request, and the error handler gets one error
+
+#### Scenario: A replacement at the limit of pixels
+
+- **WHEN** the textures in use have exactly 134217728 pixels, and the hash of one image becomes the hash of an image of the same size
+- **THEN** the display object keeps the old texture until the new one is ready, the new one is drawn, the old one is released, and no error occurs
+
+#### Scenario: A replacement at the limit of hashes
+
+- **WHEN** 256 hashes are in use, and the hash of one image becomes a 257th hash
+- **THEN** the view gets `failed` in that update with one error, the old hash is released, the new one loads, and the view gets `ready` after the load
+
+#### Scenario: A refused hash gets room
+
+- **WHEN** a limit refused a hash that stays in use, and then a different hash is released and gives room
+- **THEN** one request for the refused hash is sent, the view gets `ready` after the load, and no second error occurs
+
+#### Scenario: No release
+
+- **WHEN** a limit refused a hash, and 10 more events of the port change the part `store` with no release
+- **THEN** no request is sent for the hash
 
 ### Requirement: PixiJS draws no SVG image
 
@@ -154,6 +184,45 @@ The renderer SHALL read the joined state only through the `read` and `subscribe`
 
 - **WHEN** the same hub serves a link, and the renderer starts with the remote port of an output subsystem of that link
 - **THEN** the container holds the same display object with the same color
+
+### Requirement: The display objects follow the part store
+
+After each event of the port, the renderer SHALL read the part `store`. When the part is a different object, the renderer SHALL make a display object for each new component, SHALL set each display object again from its props, and SHALL remove and destroy the display object of each component that is gone or that is not enabled now. When the part is the same object, the renderer SHALL change nothing, except at the end of a load of a texture.
+
+#### Scenario: An input that changes the color
+
+- **WHEN** an input subsystem sends `store/set-field` that sets the color to `#b91c1c`
+- **THEN** the display object of the component has the color `#b91c1c`, and it is the same object as before
+
+#### Scenario: An input of a different model subsystem
+
+- **WHEN** the hub applies an input after which the part `store` is the same object
+- **THEN** the renderer does not set a display object again
+
+#### Scenario: An entity is removed
+
+- **WHEN** an input removes an entity that has a `Clear color` component
+- **THEN** the container no longer holds its display object, and that object is destroyed
+
+#### Scenario: A component is disabled and enabled again
+
+- **WHEN** an input sets `enabled` of a `Clear color` component to `false`, and a later input sets it to `true`
+- **THEN** after the first input its display object is removed and destroyed, and after the second input the container holds a new display object for it, in the order of the components
+
+#### Scenario: The link of a remote port ends
+
+- **WHEN** the renderer draws from a remote port and the link ends
+- **THEN** the display objects stay as they were
+
+#### Scenario: A rewind of the hub
+
+- **WHEN** the hub goes back to an earlier event, which is an `applied` event of the port
+- **THEN** the renderer draws the part `store` of that event, and it needs no other signal for the rewind
+
+#### Scenario: A texture is loaded
+
+- **WHEN** the part `store` is the same object, and the load of a texture ends
+- **THEN** the renderer sets each display object again as the requirement "The end of a load sets the display objects again" gives, and it makes and removes no display object
 
 ### Requirement: A PixiJS view is attached by a sidecar
 

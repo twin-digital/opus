@@ -21,13 +21,7 @@ Non-goals: Godot (#899), import in the workbench (#900), sprite sheets and anima
 
 ## Approaches
 
-| Question                                     | Chosen                                            | Not chosen                                                                                                                                                                                                |
-| -------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How a React view gets the image              | two functions of `wishem`, the view makes `<img>` | a prop that is the URL (the prop map would need a path through two components); a `Sprite` element of the renderer (the renderer has no look)                                                             |
-| How a PixiJS view gets the image             | the renderer holds the textures, the view asks    | `Assets` of PixiJS in the view (a global cache with no limits, no abort, and no release; its SVG path runs a different decoder); a URL for the view (each view would need its own loads)                  |
-| How the end of a PixiJS load becomes visible | the renderer sets the display objects again       | a promise for the view (the view would hold state and change objects that are destroyed)                                                                                                                  |
-| One change or two                            | one change with six tasks                         | one for each renderer: both change `sample-product/model`, the guide texts, and the diagrams, so a split costs about 14 weighted units more for a second plan, review, and archive (decision of the lead) |
-| The types of an image                        | in the sample product                             | in the core (the core knows no meaning of a component type); in each test (the pages could show nothing)                                                                                                  |
+One change with seven tasks. The options and the reasons are in `design-record.md`.
 
 ## Decisions
 
@@ -44,7 +38,9 @@ Non-goals: Godot (#899), import in the workbench (#900), sprite sheets and anima
 
 `state.json` does not change: the product has no asset and no `Sprite` component, so each page of it looks as before. Each line `2 component types, 1 entity` becomes `4 component types, 1 entity`.
 
-**Label collisions.** Tests put their own types on a copy of the sample product. A second `Image` or `Sprite` gives a warning line and a double label. So: `bytes-guide.ts`, `asset-product.ts`, `cli.assets.guide.test.ts`, and `project.guide.test.ts` use the types of the sample and write no definition (their count lines stay when the total stays 4; the text of a problem names `"bytes" of "Image"`). The fixtures `refs` and `refs-write` of `workbench-app/tests` rename their label and view files `Sprite` to `Portrait`, and their count lines `4 component types` become `6`. A view file with the same name would replace the view of the sample.
+**Label collisions.** Tests put their own types on a copy of the sample product. A second `Image` or `Sprite` gives a warning line and a double label. So: `bytes-guide.ts`, `asset-product.ts`, `cli.assets.guide.test.ts`, and `project.guide.test.ts` use the types of the sample and write no definition (their count lines stay when the total stays 4; the text of a problem names `"bytes" of "Image"`). The fixtures `refs` and `refs-write` of `workbench-app/tests` rename their label and view files `Sprite` to `Portrait`, and their count lines `4 component types` become `6`. A view file with the same name would replace the view of the sample. Task 1a does the rename, Task 1b the rest.
+
+**Not affected**, because the test has its own model with its own `Image` or `Sprite`: `update/src/*.test.ts`; `construct-manager/src/{product-construct,product-construct.refs,product-construct.scripts}.test.ts`, `script-host/{attach.test,host-refs.bytes.test,refs-support}.ts`; `agent/src/tools/query.test.ts` (its own types, not its counts of the sample); `core/src/*.test.ts`; `host-nodejs/src/*.test.ts`; `renderer-react/src/view-types.test.ts`; `renderer-pixi/src/{renderer,readme-example}.test.ts`; the unit tests, the comments, and the style guide of `workbench-app`. `product-{light,dark}.png` of `product.spec.ts` show one entity and no list of types: no change. No spec of the refs has a screenshot. Step 8 of `project.guide.test.ts` copies each file of `model/definitions`, so its step 10 has the type `Image` of the sample, and its copy of two views stays.
 
 ### D2 The React tools
 
@@ -81,15 +77,19 @@ One cache for each renderer, from hash to entry. The renderer counts uses with s
 - `asked`: the hashes that the last `update` of the component asked for;
 - `kept`: the hashes that were `ready` in `asked ∪ kept` before this `update`, kept only while one hash of `asked` is `loading`.
 
-A hash is in use when it is in `asked ∪ kept` of a drawn component. When `update` throws, the uses before it stay and the new `asked` are added, so a hidden object never holds a released texture. At the end of each `sync`, each entry with no use is released:
+A hash is in use when it is in `asked ∪ kept` of a drawn component. When `update` throws, `asked` becomes the asks of the last `update` that did not throw and the asks of this one, and `kept` stays. Thus a hidden object never holds a released texture, and a view that always throws does not collect hashes. At the end of each `sync`, `retain` gets the union of the `asked` and the union of the `kept`, and each entry with no use is released:
 
 - `queued` or `loading`: abort, and drop the entry;
-- `ready`: `texture.source.unload()`, and drop the entry. No `destroy`: a view can still hold the texture in an object that it made, and a destroyed texture breaks the render. `unload()` frees the memory of the graphics card; the garbage collector frees the rest.
+- `ready`: `source.unload()`, and drop the entry. The entry keeps its own reference to the source, because `Texture.destroy(true)` sets the source of the texture to `null`. A source with `destroyed` is skipped, so a release and `stop` never throw. No `destroy`: a view can still hold the texture in an object that it made, and a destroyed texture breaks the render. `unload()` frees the memory of the graphics card; the garbage collector frees the rest.
 - `failed`: drop the entry. A later use loads again.
 
-An entry that is `ready` and whose texture is destroyed (a view called `destroy(true)`) becomes `failed` with one error. It does not load again while it is in use, so there is no loop.
+An entry that is `ready` and whose texture or source is destroyed by a view becomes `failed` with one error at the next `get` or `retain` that finds it in use, and its pixels do not count. A source that is not destroyed is unloaded then. The entry does not load again while it is in use, so there is no loop.
 
-A `failed` entry stays `failed` while it is in use. A new link makes a new renderer, and thus a new cache.
+A `failed` entry stays `failed` while it is in use, except one that a limit of D8 refused. A new link makes a new renderer, and thus a new cache.
+
+**Refused by a limit.** The cache remembers each hash that the 256 limit refused (no entry) and each entry that the pixel limit refused (with its decoded pixels). At the end of a `retain` that released one entry or more, it goes through the refused hashes of `asked` in the order of their refusal. A hash for which there is room now (the pixels of the hashes that this pass accepts count) becomes `queued`. Without a release there is no new try, so there is no loop. Each hash gives one error for its whole use; a second refusal gives none. `retain` forgets a refused hash that is not in `asked`.
+
+**Options of the loader.** `createImageBitmap(blob)` with no options, and `new ImageSource({ resource: bitmap, alphaMode: 'premultiply-alpha-on-upload' })` (the default), as `loadTextures` of pixi.js does. Step 4.0 of the tasks probes them.
 
 ### D7 The load
 
@@ -97,34 +97,36 @@ The end of a load calls `sync` with a force flag, when the renderer runs. The fo
 
 `sync` can start while a `sync` runs only when a view causes an event of the port in `update`; this is not new. The end of a load is always asynchronous: also an early refusal (D8) is set in the call of `texture` itself and needs no forced `sync`.
 
-`stop()` aborts each load, unloads each texture, and then destroys the objects as on `main`. `root.destroy({ children: true })` destroys no texture.
+`stop()` aborts each load, unloads each source that is not destroyed, and then destroys the objects as on `main`. `root.destroy({ children: true })` destroys no texture.
 
 ### D8 What each untrusted input is checked against
 
 The loader is a factory with `fetch`, `createImageBitmap`, and the limits as options, so each limit has a test with small numbers.
 
-| Input                      | Checked against                                                                                             | Result                                      |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| the hash of a field        | `isBytesHash`, before each use (`texture`, `bytesUrl`)                                                      | `failed` or no URL; no request              |
-| the URL                    | comes only from `port.bytesUrl`; no part of it comes from the model except the checked hash                 | no function or a throw: `failed`, one error |
-| the part `bytes`           | an object; own key; entry an object; `width`, `height`, `size` finite numbers — each wrong value is ignored | above a limit: `failed`, no request         |
-| the status                 | `response.ok`; `credentials: 'omit'`                                                                        | `failed`                                    |
-| the media type             | `Content-Type` starts with `image/`; not `image/svg+xml` (lowercase, without parameters)                    | `failed`; the body is cancelled             |
-| the size                   | `Content-Length`, then the bytes that arrive: 33554432 (32 MiB)                                             | `failed`; abort                             |
-| the bytes                  | `createImageBitmap` decodes them; a file that is not an image rejects                                       | `failed`                                    |
-| the dimensions             | decoded width and height: integers from 1 to 4096                                                           | `failed`; the bitmap is closed              |
-| the time                   | 30 seconds for the request, the body, and the decode                                                        | `failed`; a late bitmap is closed           |
-| the number of loads        | 4 at one time; the others wait in order                                                                     | `queued`, the view sees `loading`           |
-| the number of hashes       | 256 entries of the cache, in each state                                                                     | `failed`, no request                        |
-| the memory of the textures | 134217728 decoded pixels of `ready` entries (about 512 MiB with 4 bytes for each pixel)                     | `failed`; the bitmap is closed              |
+| Input                      | Checked against                                                                                                  | Result                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| the hash of a field        | `isBytesHash`, before each use (`texture`, `bytesUrl`)                                                           | `failed` or no URL; no request              |
+| the URL                    | comes only from `port.bytesUrl`; no part of it comes from the model except the checked hash                      | no function or a throw: `failed`, one error |
+| the part `bytes`           | an object; own key; entry an object; `width`, `height`, `size` finite numbers — each wrong value is ignored      | above a limit: `failed`, no request         |
+| the status                 | `response.ok`; `credentials: 'omit'`                                                                             | `failed`                                    |
+| the media type             | `Content-Type` starts with `image/`; not `image/svg+xml` (lowercase, without parameters)                         | `failed`; the body is cancelled             |
+| the size                   | `Content-Length`, then the bytes that arrive: 33554432 (32 MiB)                                                  | `failed`; abort                             |
+| the bytes                  | `createImageBitmap` decodes them; a file that is not an image rejects                                            | `failed`                                    |
+| the dimensions             | decoded width and height: integers from 1 to 4096                                                                | `failed`; the bitmap is closed              |
+| the time                   | 30 seconds for the request, the body, and the decode                                                             | `failed`; a late bitmap is closed           |
+| the number of loads        | 4 at one time; the others wait in order                                                                          | `queued`, the view sees `loading`           |
+| the number of hashes       | 256 entries of the cache, in each state                                                                          | `failed`, no request                        |
+| the memory of the textures | 134217728 decoded pixels of `ready` entries in `asked` (about 512 MiB), and 2 times this for all `ready` entries | `failed`; the bitmap is closed              |
 
 The hash is not computed again in the browser: the server of #897 checks the bytes of each read, and the address is the address of the link. React: the browser loads and decodes. The limits of the browser apply, with one `<img>` for each component. The response has `Content-Security-Policy: sandbox` and `nosniff`, and an `<img>` runs no script of an SVG image.
 
 `isBytesHash` and `credentials: 'omit'` make the request a public read; the CORS header of #897 is `*`.
 
-Accepted risk: with no entry or a wrong entry of the byte index, the browser decodes up to 32 MiB of compressed bytes before the check of the sides, for at most four images at a time.
+Accepted risk: with no entry or a wrong entry of the byte index, the browser decodes up to 32 MiB of compressed bytes before the check of the sides. At most four loads run at a time. An abort during a decode frees its place while the decode continues, so more than four decodes can run for a short time; each late bitmap is closed.
 
-A refusal by the 256 limit does not become an entry: it is recorded in a set of refused hashes of the renderer, with one error for each. `retain` removes a hash that is not in use from the set. The set holds only hashes that drawn components ask for, so the model bounds it.
+The pixels of an entry that only `kept` holds do not count for the first limit, so an image that replaces one of the same size at exactly the limit loads while the old picture stays. The second limit bounds the kept entries. A replacement at exactly 256 hashes gets `failed` first: the view draws nothing, `H1` is released at the end of this `sync`, and `H2` loads.
+
+The refused hashes (D6) are hashes that drawn components ask for, so the model bounds them.
 
 ### D9 The look of Sprite
 
@@ -218,8 +220,8 @@ export interface TextureCacheOptions {
 }
 export interface TextureCache {
   get(hash: string): TextureState
-  /** Releases each entry that is not in the set. */
-  retain(used: ReadonlySet<string>): void
+  /** Releases each entry that is in no set, then tries the refused hashes of `asked` again. */
+  retain(asked: ReadonlySet<string>, kept: ReadonlySet<string>): void
   stop(): void
 }
 export const createTextureCache: (options: TextureCacheOptions) => TextureCache
@@ -245,10 +247,11 @@ stateDiagram-v2
   queued --> loading: one of 4 loads is free
   queued --> [*]: no use, stop
   loading --> ready: decoded, in the limits
-  loading --> failed: refused, rejected, 30 s
+  loading --> failed: refused (also by the pixel limit), rejected, 30 s
   loading --> [*]: no use, stop (abort)
   ready --> [*]: no use, stop (unload)
-  ready --> failed: a view destroyed the texture
+  ready --> failed: a view destroyed the texture or its source
+  failed --> queued: refused by a limit, and a release gives room
   failed --> [*]: no use, stop
 ```
 
@@ -290,18 +293,18 @@ sequenceDiagram
     R->>V: update (forced, same part)
     V->>C: texture(H2)
     C-->>V: ready
-    R->>C: retain({H2}): unload H1
+    R->>C: retain({H2}, {}): unload H1
   else refused, 404, SVG, timeout
     C->>R: onError (one time), onChange(H2)
     R->>V: update (forced)
     C-->>V: failed
     Note over V: draws nothing
-    R->>C: retain({H2}): unload H1
+    R->>C: retain({H2}, {}): unload H1
   else hash becomes H1 again
     H->>R: applied
     R->>V: update
     C-->>V: texture(H1) is ready
-    R->>C: retain({H1}): abort H2
+    R->>C: retain({H1}, {}): abort H2
   else the page stops the renderer, or a new link
     R->>C: stop(): abort H2, unload H1
   end
@@ -345,7 +348,10 @@ A PixiJS view:
 update: (sprite, { image }, viewport, tools) => {
   const component = tools.assetComponent(image, IMAGE_TYPE)
   const state = tools.texture(component?.fields[IMAGE_BYTES_FIELD])
-  if (state.status === 'loading') return
+  if (state.status === 'loading') {
+    sprite.visible = sprite.texture !== Texture.EMPTY
+    return
+  }
   sprite.visible = state.status === 'ready'
   sprite.texture = state.status === 'ready' ? state.texture : Texture.EMPTY
   sprite.position.set(0, 0)
@@ -357,9 +363,9 @@ update: (sprite, { image }, viewport, tools) => {
 }
 ```
 
-`create` gives a sprite with `visible: false`. While the first texture loads, the sprite stays not visible. The renderer sets `visible = true` again after a failed update, so the view sets `visible` before a return in each state: in `loading`, `sprite.visible = sprite.texture !== Texture.EMPTY`.
+`create` gives a sprite with `visible: false`. While the first texture loads, the sprite stays not visible. The renderer sets `visible = true` again after a failed update, so the view sets `visible` in each state.
 
-Errors for `onError` (`console.error` by default): `The image sha256-… is not drawn: PixiJS cannot draw an SVG image. The React renderer can draw it.`; `The image sha256-… is not drawn: the status is 404`; `…: the image is 4097 pixels wide, and the limit is 4096`.
+Errors for `onError` (`console.error` by default): `The image sha256-… is not drawn: PixiJS cannot draw an SVG image. The React renderer can draw it.`; `The image sha256-… is not drawn: the status is 404`; `…: the image is 4097 pixels wide, and the limit is 4096`; `…: 256 images are in use. It loads when one of them is not in use.`
 
 ## UI
 
@@ -380,22 +386,23 @@ States: no asset, no image, or a disabled asset — nothing; first load — noth
 
 Each load is a read and idempotent: a later use can load again.
 
-| Failure                                             | Result                                                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| the field has no value, or the asset does not exist | nothing is drawn; no request; no error                                                      |
-| the hash has no bytes (404)                         | React: nothing for this URL; PixiJS: `failed`, one error; a new link or use loads again     |
-| the server answers 503 or 502                       | as for 404; no retry while the hash is in use                                               |
-| the bytes are no image, or are too large            | D8                                                                                          |
-| the link ends during a load                         | the request goes to the server, not through the link; it ends by itself                     |
-| the server ends during a load                       | `failed`; the new link makes a new renderer and loads again                                 |
-| the port of the new link                            | a new `bytesUrl`; React tries a failed URL again                                            |
-| a view throws in `update`                           | the object is hidden; its uses stay; the next `update` tries again                          |
-| a view calls `texture` later                        | it throws in the code of the view; no load                                                  |
-| a view destroys a texture of the cache              | `failed`, one error, no loop; another view that used it draws nothing after its next update |
-| the WebGL context is lost                           | PixiJS uploads the resources again: the bitmap stays in the source                          |
-| two loads end in the opposite order                 | each entry has its own hash, so no result can replace a different one                       |
-| a rewind removes the entry of a hash                | the hash that the state names is loaded; #897 gives the limits of old bytes                 |
-| `stop` two times, `stop` in a load                  | nothing; abort                                                                              |
+| Failure                                             | Result                                                                                                                                                                                                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the field has no value, or the asset does not exist | nothing is drawn; no request; no error                                                                                                                                                                  |
+| the hash has no bytes (404)                         | React: nothing for this URL; PixiJS: `failed`, one error; a new link or use loads again                                                                                                                 |
+| the server answers 503 or 502                       | as for 404; no retry while the hash is in use                                                                                                                                                           |
+| the bytes are no image, or are too large            | D8                                                                                                                                                                                                      |
+| the link ends during a load                         | the request goes to the server, not through the link; it ends by itself                                                                                                                                 |
+| the server ends during a load                       | `failed`; the new link makes a new renderer and loads again                                                                                                                                             |
+| the port of the new link                            | a new `bytesUrl`; React tries a failed URL again                                                                                                                                                        |
+| a view throws in `update`                           | the object is hidden; uses as in D6; the next `update` tries again                                                                                                                                      |
+| a view calls `texture` later                        | it throws in the code of the view; no load                                                                                                                                                              |
+| a view destroys a texture or source of the cache    | `failed`, one error, no loop; another view that used it draws nothing after its next update; `retain` and `stop` skip it and do not throw (a throw in `stop` would leave the ports of `pixi-page` open) |
+| an image at a limit gets a new version              | D8: the pixels of the old one do not count; a refused hash loads after a release                                                                                                                        |
+| the WebGL context is lost                           | PixiJS uploads the resources again: the bitmap stays in the source                                                                                                                                      |
+| two loads end in the opposite order                 | each entry has its own hash, so no result can replace a different one                                                                                                                                   |
+| a rewind removes the entry of a hash                | the hash that the state names is loaded; #897 gives the limits of old bytes                                                                                                                             |
+| `stop` two times, `stop` in a load                  | nothing; abort                                                                                                                                                                                          |
 
 ## Package Impact
 
@@ -414,11 +421,7 @@ Changesets: one for each distinct change (types of the sample; React tools; Reac
 
 ## Issues of the same files
 
-- **#900** (built after this change): reads the count lines, the guide texts, and the guide tests of `workbench-app`; uses the type `Image`. This change alters no workbench UI and no style guide.
-- **#899** (Godot): uses the same types; `renderer-godot` has no view `Sprite`, and ignores the component type.
-- **#911** is deferred: nothing is shaped around it. **#832, #945, #765, #775**: not done.
-- **#943**: the label "Starts [child process, detached]" of `render.mjs` is not moved or corrected. **#979**: no shared behavior. **#1001** (a sidecar lost at the workbench start): no test of this change writes a sidecar during a start of the workbench.
-- **#894**: this change answers its question 4 (the cache of a renderer): one cache for each PixiJS renderer, for the hashes in use; React uses the cache of the browser.
+The list and the reasons are in `design-record.md`. This change does no other issue: not #832, #899, #943, #945, #765, #775, #900, or #911. #1001: no test of this change writes a sidecar during a start of the workbench.
 
 ## The test guide
 
@@ -447,7 +450,7 @@ construct() { node -e "import('$R/nodejs/wishem/three-renderers/src/sample-const
 5. Press Step, then `put RING2` (3x1), then press Step back → the count is the count before the tick, and the image is still 3x1 (a step back keeps the authored changes).
 6. Press Stop → zero state. Press Run → 3x1.
 7. Restart: stop the workbench with `Ctrl+C`, start it with the same command, and keep the page open. The page connects; start `play` → 3x1 with no reload.
-8. Failed load: in the page, block the URL of `H1` in the network tool, then `put RING` → no image and no broken picture. Remove the block, `put RING2` → 3x1, `put RING` → no image (the same URL on the same link). Press Stop, Run → 2x2. Stop the workbench.
+8. Failed load: close the page, and open it in a new private window. The stage shows 3x1, and this window never loaded `H1`, so no cache holds it. Block the URL of `H1` in the network tool, then `put RING` → no image and no broken picture. Remove the block, `put RING2` → 3x1, `put RING` → no image (the same URL on the same link). Press Stop, Run → 2x2. Stop the workbench.
 9. `construct "$G/product"`, then `pnpm --filter @thrashplay/wishem-three-renderers react-page` and `pnpm --filter @thrashplay/wishem-pixi-page start`. Both pages show 2x2 (`#c8a028`) at the top left of the color.
 10. `node $RAW --url ws://127.0.0.1:4750/link --once --send "$(VALUE $H2)"` → both pages show 3x1 (`#2850c8`) with no reload. With `VALUE $H1` → 2x2, and with `VALUE $H2` → 3x1.
 11. Stop the sample construct → both pages keep 3x1. Start it again → both connect and show 2x2 (the model folder holds `H1`).
@@ -462,7 +465,7 @@ Automated:
 | 1            | `command/src/cli.test.ts`, `sample-product/src/root-entry.test.ts`                                                                                       |
 | 2–6          | `workbench-app/tests/images.guide.spec.ts` (browser; the server `--bytes` of #897)                                                                       |
 | 7            | `workbench-app/src/start.images.guide.test.ts` (two starts on one port; a `connectLink` client of the stage link draws with the React renderer in jsdom) |
-| 8            | `sample-product/views/react/Sprite.test.tsx`, `workbench-app/tests/images.guide.spec.ts` (a blocked route)                                               |
+| 8            | `sample-product/views/react/Sprite.test.tsx`, `workbench-app/tests/images.guide.spec.ts` (a new browser context, a blocked route)                        |
 | 9–12, React  | `three-renderers/tests/images.guide.ui.test.ts`                                                                                                          |
 | 9–13, PixiJS | `pixi-page/tests/images.guide.spec.ts` (pixels: first, new version, rewind, construct stopped, new link, SVG, wide image)                                |
 | 13           | `renderer-pixi/src/image-loader.test.ts`, `texture-cache.test.ts` (each limit)                                                                           |
@@ -474,6 +477,7 @@ Only a person checks that a change shows no empty frame (steps 3 and 10); the Pi
 
 - PixiJS draws no SVG image, and no image above 32 MiB, 4096 pixels of a side, or the total of D8.
 - A failed image stays failed while it is in use on one link. A change of the hash, or a new link, loads again.
+- At exactly 256 hashes, a new version of an image shows no image until it is loaded, and the console has one line.
 - After a new link, PixiJS shows no image until the first load ends. The HTTP cache of #897 makes this short.
 - A person gets an image in a product only with a file, a tool, or an agent until #900.
 - Over a link, each event of the store gives each view new tools, as on `main` for `assets` of the part; a `memo` of a view that depends on `wishem` does not save work there.
@@ -485,7 +489,7 @@ Only a person checks that a change shows no empty frame (steps 3 and 10); the Pi
 - A view that keeps a texture object after its use: the texture is unloaded, not destroyed, so PixiJS uploads it again. The limits do not count it. Views are trusted code (#911).
 - The count of uses by set is correct only when a view asks in each `update`. A view that asks one time and keeps the texture gets it released at the next `sync`. The guide says it.
 - The forced `sync` runs each view. With many components a load costs one full update, as each store event does.
-- Counts in tests and documents: a missed place fails a test or stays wrong in a document. Task 1 searches with `grep`.
+- Counts in tests and documents: a missed place fails a test or stays wrong in a document. Task 1b searches with `grep`.
 
 ## Migration Plan
 
@@ -506,10 +510,13 @@ None.
 
 ## Probes
 
-Run with Node 26, pixi.js 8.23.0, React 19 and jsdom:
+The probes that ran, and their results, are in `design-record.md`.
 
-- React memo: same `assets` and port → 1 draw; a new `assets` list → 2; a new port → 3.
-- `<img>` hidden by a DOM change in `onError` stays hidden after a new URL (a bug); the state with the URL and the port does not: failure of `/2` → nothing, `/1` → drawn in a new `img`, `/2` with the same function → nothing, `/2` with a new function → drawn. With no failure a new `src` keeps the same element.
-- PixiJS: `source.unload()` emits `unload` one time, empties the data of the graphics card, keeps the resource, and destroys neither source nor texture. `destroy({ children: true })` of a container destroys no texture; `destroy(true)` destroys texture and source. A destroyed sprite leaves a second sprite with the same texture correct. A new texture changes the size of a sprite that has a set size. A source of 0 by 0 throws nothing, so the side check needs the lower limit 1.
+**Not probed**, because they need a real WebGL context or a browser. Step 4.0 of the tasks runs (a) to (c) in the Playwright image, before code depends on them:
 
-**Not probed**, because they need a real WebGL context or a browser: that `unload()` frees the texture of the graphics card and that a later use uploads it again; that `createImageBitmap` rejects bytes that are no image and what it does with SVG; that Vite bundles one copy of `pixi.js`; that an image with transparency has the colors that `Assets.load` gives. They are step 6.1 of the tasks, in the Playwright image. When one differs, stop and report it.
+- (a) `unload()` frees the texture of the graphics card, and a later use uploads it again;
+- (b) `createImageBitmap` rejects bytes that are no image, and what it does with SVG (the loader refuses SVG before it);
+- (c) an image with transparency, with the options of D6, has the colors that `Assets.load` gives;
+- (d) Vite bundles one copy of `pixi.js`: the screenshot test of Task 6.
+
+When (a) or (c) differs, the implementer stops and reports it.
