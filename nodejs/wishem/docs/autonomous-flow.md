@@ -9,6 +9,7 @@ The folder [`flow`](flow/) holds the rules for events. Read the file for an even
 - [subagents](flow/subagents.md): you start a subagent, or choose the next work
 - [briefs-and-reviews](flow/briefs-and-reviews.md): you write a brief, plan a change, start a review, or create a follow-up issue
 - [scripts](flow/scripts.md): you use a flow script that this file does not show
+- [sublead](flow/sublead.md): you start a sublead, or you take the task loop of a change back after a sublead ends
 - [limits](flow/limits.md): you change the number of slots, or the resource log shows memory above 80 % or throttling above 20 % for ten minutes
 - [tokens](flow/tokens.md): you run `token-log.mjs`, `usage-report.mjs`, or `compact-stats.mjs`
 - [discovery-and-notices](flow/discovery-and-notices.md): you create a discovery issue, apply an answer of the owner, send a notice, or handle a stall of the credentials
@@ -88,14 +89,14 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
 - An agent holds the lock for one command only. A break-test takes the lock for each run of the tests, not for the full break-test. [`break-test-rules.md`](break-test-rules.md) gives the rules for a break-test. Put a link to that file in the brief of each break-test.
 - `pnpm install`, `pnpm sync`, Prettier, and `git` need no lock.
 - Before you start a subagent, examine the free memory of the container. Start fewer subagents when the memory is low.
-- Enter the worktree of a change with the tool EnterWorktree, never with `cd`, before you start a subagentfor it. A subagent keeps the worktree in which it starts. Do not send a message to a subagent that stopped: start a new subagent, and give it the report file of the first one. A subagent does no background work, and writes its files only in `.superpowers/` of its own worktree. The reasons and the other rules for subagents are in [`flow/subagents.md`](flow/subagents.md).
+- Enter the worktree of a change with the tool EnterWorktree, never with `cd`, before you start a subagent for it. A subagent keeps the worktree in which it starts. Do not send a message to a subagent that stopped: start a new subagent, and give it the report file of the first one. A subagent does no background work, and starts no subagent. The sublead is the one exception (see [`flow/sublead.md`](flow/sublead.md)). A subagent writes its files only in `.superpowers/` of its own worktree. The reasons and the other rules for subagents are in [`flow/subagents.md`](flow/subagents.md).
 
 ## The token budget
 
 The owner decided these rules on 2026-11-29. The reasons and the dates are in [`flow/tokens.md`](flow/tokens.md).
 
 - Plan a change only when each change that it depends on is fully planned (its plan is reviewed and its fix round is done), or merged. For a dependency on one interface only, the lead agent decides whether the plan can start.
-- A planner and a reviser of a plan use sonnet. The review of a plan and the final review of a change use opus. If the opus review of a plan finds many problems (for example a Critical finding, or more than three Important findings, in two plans in a row), go back to opus planners at once, and tell the owner.
+- A planner and a reviser of a plan use opus. The review of a plan and the final review of a change use opus. The small text fix after a plan review uses sonnet.
 - A plan gets one review and one fix round. The rules for the rest are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
 - **Outline first, and a size limit.** A planner writes an outline of at most about 5 KB before the design. The design is at most about 5 KB for each task and 45 KB in total. See [The size of a plan](flow/briefs-and-reviews.md#the-size-of-a-plan).
 - Work of R1 Tech Debt is paused, except issues of the type `Bug`. This rule overrides "What runs with no label" and [Work at the same time](flow/subagents.md#work-at-the-same-time). Do not start work of R1 Tech Debt to fill free slots. Break-tests still fill free slots.
@@ -147,6 +148,7 @@ Each feature has an OpenSpec change and a specification. The `CLAUDE.md` of the 
 - The rules of `main` require that the branch is up to date. When `main` has a new commit, run `gh pr update-branch <number>` and wait for the checks again.
 - To push, run `node nodejs/wishem/docs/flow-scripts/ship.mjs "<message>" [--all | <path>...] [--no-push]` from the root of the worktree. It pushes only when `finish-check.mjs` prints no FAIL line, and it refuses `main` and a detached HEAD. After a failed CI run, run `ci-log.mjs --pr <number>` and read only its output.
 - A planner runs `pnpm exec prettier --write` on the folder of the change before its commit. The check `merge-checks` of a pull request fails for one file that is not in the format.
+- **A sublead runs the task loop.** The lead agent plans the change, reviews the plan, enters the worktree of the change, and starts one sonnet sublead. The sublead runs the tasks and ends after 4 tasks or at a stop. The lead agent keeps the owner messages, the opus escalation, the break-tests, the final review, the merge, and the board of other work. The procedure is in [`flow/sublead.md`](flow/sublead.md).
 - Merge the pull request with a squash merge when each check is green. Then remove the worktree and set the issue to `Done`.
 - `merge-when-green.mjs <number>` waits for the checks of a pull request and merges it. Its last line is `<number> merged=<true|false>`. The exit code is 0 when the pull request is merged and 1 when it is not merged. The lead agent does the steps after the merge (the worktree, the board) only after exit code 0 and the last line `<number> merged=true`.
 - The folder [`flow-scripts`](flow-scripts/) holds the scripts for these steps. [`flow/scripts.md`](flow/scripts.md) describes each one. Run each script with `node`, as its own command, with no pipe: a pipe gives the exit code of the last command of the pipe.
