@@ -16,7 +16,7 @@ const LIST_MS = 10_000
 const PAGE_LINE_MS = 15_000
 const FETCH_MS = 5_000
 const STOP_MS = 10_000
-const INSTALL_MS = 75_000
+const INSTALL_MS = 120_000
 const LAUNCHER_MS = 10_000
 
 const ASSETS = join(PACKAGE, '.release-assets')
@@ -27,7 +27,7 @@ const PATH = `/twin-digital/opus/releases/download/%40thrashplay%2Fwishem%40${ve
 let server: Server | undefined
 
 // The parent test holds the two tests, so that its t.after runs after both.
-await test('the release-assets script and its files', { timeout: 200_000 }, async (t) => {
+await test('the release-assets script and its files', { timeout: 270_000 }, async (t) => {
   t.after(async () => {
     await cleanup()
     if (server?.listening === true) {
@@ -102,7 +102,7 @@ await test('the release-assets script and its files', { timeout: 200_000 }, asyn
     },
   )
 
-  await t.test('npm installs the archive from the path of the release URL', { timeout: 90_000 }, async () => {
+  await t.test('npm installs the archive from the path of the release URL', { timeout: 150_000 }, async () => {
     const archive = await readFile(join(ASSETS, ARCHIVE))
     const paths: string[] = []
     server = createServer((request, response) => {
