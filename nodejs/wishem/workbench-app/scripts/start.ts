@@ -1,7 +1,7 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
-import { existsSync, readdirSync, realpathSync, statSync, watch } from 'node:fs'
+import { existsSync, readdirSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -235,6 +235,7 @@ const isPortInUse = (error: unknown) =>
 
 interface KeeperOptions {
   hub: Hub
+  server: ViteDevServer
   views: string
   log: (line: string) => void
 }
@@ -243,7 +244,7 @@ interface KeeperOptions {
  * Runs the generator at the start, after a change to the definitions, and after a change to a sidecar.
  * The definitions come from the store: the storage subsystem writes each change of them to the files.
  */
-const keepViewTypesCurrent = ({ hub, views, log }: KeeperOptions) => {
+const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
   const state: { running?: Promise<void>; again: boolean } = { again: false }
   const port = hub.attach({ id: 'view-types', kind: 'output' })
   const definitionsOf = () => (port.read().store as Model).definitions
@@ -292,16 +293,29 @@ const keepViewTypesCurrent = ({ hub, views, log }: KeeperOptions) => {
     }
   })
 
-  // The watch exists before the first run, so a sidecar is either in that run or gives an event.
-  // The watcher of Vite ignores the files that exist when its scan ends, and gives no signal for the end.
-  const sidecarWatch = watch(views, (_event, name) => {
-    if (name?.endsWith(SIDECAR_SUFFIX) === true) {
+  const onSidecar = (path: string) => {
+    if (dirname(path) === views && path.endsWith(SIDECAR_SUFFIX)) {
       request()
     }
-  })
-  sidecarWatch.on('error', (error) => {
-    log(`wishem: error: the watch of the sidecars failed (${error.message})`)
-  })
+  }
+  server.watcher.add(views)
+  server.watcher.on('add', onSidecar).on('change', onSidecar).on('unlink', onSidecar)
+
+  // The watcher of Vite gives no event for a file that arrives during its scan. This watch exists before the first run.
+  let startWatch: FSWatcher | undefined
+  const watchFailed = (error: unknown) => {
+    log(`wishem: error: the watch of the sidecars failed (${errorMessage(error)})`)
+  }
+  try {
+    startWatch = watch(views, (_event, name) => {
+      if (name?.endsWith(SIDECAR_SUFFIX) === true) {
+        request()
+      }
+    })
+    startWatch.on('error', watchFailed)
+  } catch (error) {
+    watchFailed(error)
+  }
 
   request()
 
@@ -309,7 +323,9 @@ const keepViewTypesCurrent = ({ hub, views, log }: KeeperOptions) => {
     stop: async () => {
       unsubscribe()
       port.close()
-      sidecarWatch.close()
+      startWatch?.close()
+      server.watcher.off('add', onSidecar).off('change', onSidecar).off('unlink', onSidecar)
+      server.watcher.unwatch(views)
       await state.running
     },
   }
@@ -601,7 +617,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   log(`wishem: tool server at ${tools.url}`)
   log(`wishem: workbench at ${pageUrl}`)
 
-  const keeper = viewTypes ? keepViewTypesCurrent({ hub: construct.hub, views, log }) : undefined
+  const keeper = viewTypes ? keepViewTypesCurrent({ hub: construct.hub, server, views, log }) : undefined
 
   return {
     pageUrl,
