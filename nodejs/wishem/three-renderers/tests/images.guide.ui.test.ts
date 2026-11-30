@@ -24,11 +24,13 @@ import {
 
 // Steps 9 to 12 of the test guide: the React page draws the image of an asset.
 const UNREACHABLE = 'The construct is not reachable. The page tries again.'
-// The expected time of a wait is less than 2 seconds, and of a start or a close less than 5 seconds.
-// The longest test (step 11) has 18 waits of WAIT_MS and 11 of START_MS: 273 seconds. The ceiling of 30 and 12 is 360 seconds, below the test limit.
+// The expected time of a wait is less than 2 seconds, and of a start or a close less than 3 seconds. Each wait has its own limit.
+// The sum of the limits of a run that passes is at most 129 seconds (the longest test is step 11, start). A failed run adds
+// at most LATE_MS for the cleanup. The test limit is above that sum. Each test ends in less than 150 seconds.
 const WAIT_MS = 6_000
-const START_MS = 15_000
-const TEST_MS = 400_000
+const START_MS = 9_000
+const LATE_MS = 9_000
+const TEST_MS = 145_000
 
 const lateCleanups: Promise<unknown>[] = []
 
@@ -57,9 +59,16 @@ const within = async <T>(name: string, ms: number, work: Promise<T>, onLate?: (v
   }
 }
 
-// Awaits the cleanup of each result that arrived after its limit.
+// Awaits the cleanup of each result that arrived after its limit, for at most LATE_MS. It never rejects.
 const settleLate = async () => {
-  await Promise.allSettled(lateCleanups.splice(0))
+  let timer: NodeJS.Timeout | undefined
+  await Promise.race([
+    Promise.allSettled(lateCleanups.splice(0)),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, LATE_MS)
+    }),
+  ])
+  clearTimeout(timer)
 }
 const SVG = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><style>rect{fill:#0a0}</style>' +
@@ -104,6 +113,7 @@ const withStage = async (modelFolder: string, body: (stage: Stage) => Promise<vo
   let construct: SampleConstruct | undefined
   let page: ReactPageStart | undefined
   let browser: Browser | undefined
+  let failure: unknown
   try {
     construct = await within(
       'start of the construct',
@@ -165,12 +175,17 @@ const withStage = async (modelFolder: string, body: (stage: Stage) => Promise<vo
           tab.evaluate(() => (window as unknown as { marker?: number }).marker),
         ),
     })
-  } finally {
-    try {
-      await closeAll([browser, page, construct])
-    } finally {
-      await settleLate()
-    }
+  } catch (error) {
+    failure = error
+  }
+  try {
+    await closeAll([browser, page, construct])
+  } catch (error) {
+    failure ??= error
+  }
+  await settleLate()
+  if (failure !== undefined) {
+    throw failure as Error
   }
 }
 
@@ -213,7 +228,7 @@ const applyHash = async (linkUrl: string, hash: string) => {
   try {
     const opened = await within(
       'open of the link',
-      START_MS,
+      WAIT_MS,
       webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'e2e-images', kind: 'input' }])),
       (late) => {
         late.close()
@@ -222,7 +237,7 @@ const applyHash = async (linkUrl: string, hash: string) => {
     link = opened
     const result = await within(
       'submit of the hash',
-      START_MS,
+      WAIT_MS,
       opened.ports['e2e-images'].submit({
         type: 'store/set-field',
         payload: { component: ASSET_COMPONENT, field: IMAGE_BYTES_FIELD, value: hash },
@@ -257,30 +272,38 @@ await test(
   },
 )
 
-await test(
-  'step 11: the page keeps the image when the construct stops, and draws it after a start',
-  { timeout: TEST_MS },
-  async () => {
-    await withProduct([H1, H2], (product) =>
-      withStage(product, async ({ construct, restart, tab, status, size, pixel, marker }) => {
-        await expect(status).toHaveText('Connected (link 1).', { timeout: WAIT_MS })
-        await size([2, 2])
-        await setMarker(tab)
-        await applyHash(construct().linkUrl, H2)
-        await size([3, 1])
-        await within('close of the construct', START_MS, construct().close())
-        await expect(status).toHaveText(UNREACHABLE, { timeout: WAIT_MS })
-        assert.deepEqual(await sizeOf(tab), [3, 1], 'the image stays')
-        assert.equal(await marker(), 1, 'the page is not reloaded after the stop')
-        await restart(product)
-        await expect(status).toHaveText('Connected (link 2).', { timeout: WAIT_MS })
-        await size([2, 2])
-        await pixel(0, 0, '#c8a028')
-        assert.equal(await marker(), 1, 'the page is not reloaded after the start')
-      }),
-    )
-  },
-)
+await test('step 11, stop: the page keeps the image when the construct stops', { timeout: TEST_MS }, async () => {
+  await withProduct([H1, H2], (product) =>
+    withStage(product, async ({ construct, tab, status, size, marker }) => {
+      await expect(status).toHaveText('Connected (link 1).', { timeout: WAIT_MS })
+      await size([2, 2])
+      await setMarker(tab)
+      await applyHash(construct().linkUrl, H2)
+      await size([3, 1])
+      await within('close of the construct', START_MS, construct().close())
+      await expect(status).toHaveText(UNREACHABLE, { timeout: WAIT_MS })
+      assert.deepEqual(await sizeOf(tab), [3, 1], 'the image stays')
+      assert.equal(await marker(), 1, 'the page is not reloaded after the stop')
+    }),
+  )
+})
+
+await test('step 11, start: the page draws the image after a new start', { timeout: TEST_MS }, async () => {
+  await withProduct([H1, H2], (product) =>
+    withStage(product, async ({ construct, restart, tab, status, size, pixel, marker }) => {
+      await expect(status).toHaveText('Connected (link 1).', { timeout: WAIT_MS })
+      await size([2, 2])
+      await setMarker(tab)
+      await within('close of the construct', START_MS, construct().close())
+      await expect(status).toHaveText(UNREACHABLE, { timeout: WAIT_MS })
+      await restart(product)
+      await expect(status).toHaveText('Connected (link 2).', { timeout: WAIT_MS })
+      await size([2, 2])
+      await pixel(0, 0, '#c8a028')
+      assert.equal(await marker(), 1, 'the page is not reloaded after the start')
+    }),
+  )
+})
 
 await test(
   'step 12: an SVG image with a script has its natural size, and the script does not run',

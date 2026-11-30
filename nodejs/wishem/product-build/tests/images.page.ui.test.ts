@@ -8,7 +8,8 @@ import { ASSET_COMPONENT, H1, H2, makeProduct, writeProduct, writeRings } from '
 import { addresses, cleanup, extract, SAMPLE, SCRIPTS, start, tempFolder, waitFor, WISHEM, within } from './support.ts'
 
 const DOWN = 'No link. The page tries again.'
-// Each test has at most 4 waits of WAIT_MS and 4 of SHOW_MS. The test limit is above that sum.
+// The expected time of each wait is less than 2 seconds. Each wait has its own limit.
+// The first test has at most 8 waits of WAIT_MS and 4 of SHOW_MS (64 seconds), the second 7 and 3 (53 seconds). The test limits are above these sums.
 const WAIT_MS = 5_000
 const SHOW_MS = 6_000
 const BUILD_MS = 25_000
@@ -16,10 +17,30 @@ const BUILD_MS = 25_000
 let root = ''
 
 const sizeOf = (page: Page) =>
-  page.evaluate(() => {
-    const image = document.querySelector('img')
-    return image === null ? null : [image.naturalWidth, image.naturalHeight]
-  })
+  within(
+    'the size of the image',
+    page.evaluate(() => {
+      const image = document.querySelector('img')
+      return image === null ? null : [image.naturalWidth, image.naturalHeight]
+    }),
+    WAIT_MS,
+  )
+
+const setMarker = (page: Page) =>
+  within(
+    'the set of the marker',
+    page.evaluate(() => {
+      ;(window as unknown as { reloadMarker: boolean }).reloadMarker = true
+    }),
+    WAIT_MS,
+  )
+
+const marker = (page: Page) =>
+  within(
+    'the marker',
+    page.evaluate(() => (window as unknown as { reloadMarker?: boolean }).reloadMarker),
+    WAIT_MS,
+  )
 
 const expectSize = (page: Page, size: number[]) =>
   expect.poll(() => sizeOf(page), { timeout: SHOW_MS, message: `the image is ${size.join(' by ')}` }).toEqual(size)
@@ -59,7 +80,7 @@ test.beforeAll(async () => {
 test.afterAll(cleanup)
 
 test('the page draws the image of an asset, and draws it again after a new start', async ({ page }) => {
-  test.setTimeout(55_000)
+  test.setTimeout(80_000)
   const status = page.locator('#status')
   // The first start.
   const first = start(process.execPath, ['run.mjs', '--port', '0', '--paused'], root)
@@ -67,9 +88,7 @@ test('the page draws the image of an asset, and draws it again after a new start
   const port = new URL(found.link).port
   await page.goto(found.page, { timeout: WAIT_MS })
   await expectSize(page, [2, 2])
-  await page.evaluate(() => {
-    ;(window as unknown as { reloadMarker: boolean }).reloadMarker = true
-  })
+  await setMarker(page)
 
   // The stop: the page keeps the image. The second start on the same port.
   first.kill('SIGINT')
@@ -80,22 +99,20 @@ test('the page draws the image of an asset, and draws it again after a new start
   await waitFor('the link line', () => addresses(second.lines), WAIT_MS)
   await expect(status).toHaveText('', { timeout: SHOW_MS })
   await expectSize(page, [2, 2])
-  expect(await page.evaluate(() => (window as unknown as { reloadMarker?: boolean }).reloadMarker)).toBe(true)
+  expect(await marker(page)).toBe(true)
   second.kill('SIGINT')
   expect(await within('the stop', second.exit, WAIT_MS)).toBe(0)
 })
 
 test('a new start with the hash of the second image draws it', async ({ page }) => {
-  test.setTimeout(50_000)
+  test.setTimeout(70_000)
   const status = page.locator('#status')
   const first = start(process.execPath, ['run.mjs', '--port', '0', '--paused'], root)
   const found = await waitFor('the link line', () => addresses(first.lines), WAIT_MS)
   const port = new URL(found.link).port
   await page.goto(found.page, { timeout: WAIT_MS })
   await expectSize(page, [2, 2])
-  await page.evaluate(() => {
-    ;(window as unknown as { reloadMarker: boolean }).reloadMarker = true
-  })
+  await setMarker(page)
   first.kill('SIGINT')
   expect(await within('the stop', first.exit, WAIT_MS)).toBe(0)
   await expect(status).toHaveText(DOWN, { timeout: SHOW_MS })
@@ -109,7 +126,7 @@ test('a new start with the hash of the second image draws it', async ({ page }) 
   const second = start(process.execPath, ['run.mjs', '--port', port, '--paused'], root)
   await waitFor('the link line', () => addresses(second.lines), WAIT_MS)
   await expectSize(page, [3, 1])
-  expect(await page.evaluate(() => (window as unknown as { reloadMarker?: boolean }).reloadMarker)).toBe(true)
+  expect(await marker(page)).toBe(true)
   second.kill('SIGINT')
   expect(await within('the stop', second.exit, WAIT_MS)).toBe(0)
 })

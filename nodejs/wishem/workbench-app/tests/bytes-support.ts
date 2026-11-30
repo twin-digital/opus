@@ -39,12 +39,12 @@ export const H2 = hashOf(RING2)
 /**
  * Waits for a state of a link: `check` holds after the next event, or now.
  */
-export const until = (port: Port, name: string, check: () => boolean): Promise<void> =>
+export const until = (port: Port, name: string, check: () => boolean, ms = WAIT_MS): Promise<void> =>
   new Promise((resolvePromise, reject) => {
     const timer = setTimeout(() => {
       unsubscribe()
-      reject(new Error(`Timeout of ${String(WAIT_MS)} ms while waiting for: ${name}`))
-    }, WAIT_MS)
+      reject(new Error(`Timeout of ${String(ms)} ms while waiting for: ${name}`))
+    }, ms)
     const done = () => {
       if (check()) {
         clearTimeout(timer)
@@ -74,10 +74,39 @@ export const putRing = (bytes: Buffer) => {
 }
 
 /**
- * A link to the workbench with an input port.
+ * Rejects when the promise does not settle in `ms`.
+ */
+export const within = <T>(name: string, promise: Promise<T>, ms = WAIT_MS): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Timeout of ${String(ms)} ms while waiting for: ${name}`))
+    }, ms)
+  })
+  return Promise.race([promise, limit]).finally(() => {
+    clearTimeout(timer)
+  })
+}
+
+/**
+ * A link to the workbench with an input port. A link that opens after the limit is closed.
  */
 export const openWorkbench = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const socket = new WebSocket(LINK)
+  const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }]))
+  let link
+  try {
+    link = await within('open of the workbench', opening)
+  } catch (error) {
+    socket.close()
+    void opening.then(
+      (late) => {
+        late.close()
+      },
+      () => undefined,
+    )
+    throw error
+  }
   const port: Port = link.ports.guide
   const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
   return { link, port, entry }
@@ -88,8 +117,13 @@ export const openWorkbench = async () => {
  */
 export const startPlay = async () => {
   const { link, port, entry } = await openWorkbench()
-  await port.submit(constructInputs.start('play', { running: false }))
-  await until(port, 'play runs', () => entry()?.status === 'running')
+  try {
+    await within('start of play', port.submit(constructInputs.start('play', { running: false })))
+    await until(port, 'play runs', () => entry()?.status === 'running')
+  } catch (error) {
+    link.close()
+    throw error
+  }
   return { link, port }
 }
 
@@ -105,7 +139,7 @@ export const endState = async () => {
       await applied
     }
     if (entry() !== undefined && entry()?.status !== 'stopped') {
-      await port.submit(constructInputs.stop('play'))
+      await within('stop of play', port.submit(constructInputs.stop('play')))
       await until(port, 'play stopped', () => entry()?.status === 'stopped')
     }
   } finally {

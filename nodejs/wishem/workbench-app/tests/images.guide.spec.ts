@@ -3,12 +3,16 @@ import { resolve } from 'node:path'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
-import { ASSETS, H1, H2, LINK, RING, RING2, WAIT_MS, assetHash, putRing, until } from './bytes-support.js'
+import { ASSETS, H1, H2, LINK, RING, RING2, assetHash, putRing, until as untilIn } from './bytes-support.js'
 
 // Steps 2 to 6 and 8 of "The test guide": the stage draws the image of an asset.
-// The expected time of a wait is less than 1 second. Each wait has its own limit of WAIT_MS (10 seconds).
-// The longest test has at most 48 waits (beforeEach 4, steps 2 to 6 at most 44): the sum is 480 seconds, and the timeout is 600 seconds.
-test.setTimeout(600_000)
+// The expected time of a wait is less than 1 second. Each wait has its own limit of WAIT_MS (4 seconds).
+// The sum of the limits of a run that passes is at most 108 seconds (steps 5 and 6: 23 waits and the 4 waits of the reset)
+// and 124 seconds (step 8). A failed run adds at most LATE_MS for the cleanup. Each test limit is above its sum and below 150 seconds.
+const WAIT_MS = 4_000
+const LATE_MS = 8_000
+
+const until = (port: Port, name: string, check: () => boolean) => untilIn(port, name, check, WAIT_MS)
 
 const lateCleanups: Promise<unknown>[] = []
 
@@ -37,9 +41,16 @@ const bounded = async <T>(name: string, work: Promise<T>, onLate?: (value: T) =>
   }
 }
 
-// Awaits the cleanup of each result that arrived after its limit.
+// Awaits the cleanup of each result that arrived after its limit, for at most LATE_MS. It never rejects.
 const settleLate = async () => {
-  await Promise.allSettled(lateCleanups.splice(0))
+  let timer: NodeJS.Timeout | undefined
+  await Promise.race([
+    Promise.allSettled(lateCleanups.splice(0)),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, LATE_MS)
+    }),
+  ])
+  clearTimeout(timer)
 }
 
 /**
@@ -214,134 +225,162 @@ const put = async (port: Port, bytes: Buffer, hash: string) => {
 const count = async (page: Page) =>
   Number(/Count:? (\d+)/.exec((await page.locator(STAGE).textContent({ timeout: WAIT_MS })) ?? '')?.[1])
 
-test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a stop with a run', async ({ page }) => {
-  const { close, port } = await openBounded()
-  try {
-    const requests: string[] = []
-    page.on('request', (request) => requests.push(request.url()))
+/**
+ * Step 2: a run and a pause. The stage shows the color, the count, and the image 2 by 2. Sets the marker of the page.
+ */
+const runAndPause = async (page: Page) => {
+  await page.goto('/', { timeout: WAIT_MS })
+  await control(page, 'Run').click({ timeout: WAIT_MS })
+  await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Running', {
+    timeout: WAIT_MS,
+  })
+  await control(page, 'Pause').click({ timeout: WAIT_MS })
+  await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Paused', {
+    timeout: WAIT_MS,
+  })
+  await expect(page.locator(STAGE).getByRole('img', { name: /^Color #/ })).toBeVisible({ timeout: WAIT_MS })
+  await expectImage(page, H1)
+  await bounded(
+    'set of the marker',
+    page.evaluate(() => {
+      ;(window as unknown as { marker: number }).marker = 1
+    }),
+  )
+}
 
-    // Step 2: run, then pause. The stage shows the color, the count, and the image 2 by 2.
-    await page.goto('/', { timeout: WAIT_MS })
-    await control(page, 'Run').click({ timeout: WAIT_MS })
-    await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Running', {
-      timeout: WAIT_MS,
-    })
-    await control(page, 'Pause').click({ timeout: WAIT_MS })
-    await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Paused', {
-      timeout: WAIT_MS,
-    })
-    await expect(page.locator(STAGE).getByRole('img', { name: /^Color #/ })).toBeVisible({ timeout: WAIT_MS })
-    await expectImage(page, H1)
-    await bounded(
-      'set of the marker',
-      page.evaluate(() => {
-        ;(window as unknown as { marker: number }).marker = 1
-      }),
-    )
-    const marker = () =>
-      bounded(
-        'marker',
-        page.evaluate(() => (window as unknown as { marker?: number }).marker),
-      )
+const marker = (page: Page) =>
+  bounded(
+    'marker',
+    page.evaluate(() => (window as unknown as { marker?: number }).marker),
+  )
 
-    // Step 3: the new version draws with no reload, and the page asks once for `H2`.
-    const seq = await put(port, RING2, H2)
-    await expectImage(page, H2)
-    expect(requests.filter((url) => url.endsWith(H2))).toHaveLength(1)
-    expect(await marker()).toBe(1)
-
-    // Step 4: a rewind of the hub gives `RING` again, in the picture and in the file.
-    expect(seq).toBeGreaterThan(0)
-    expect(await bounded('rewind', port.submit(hubInputs.rewind((seq ?? 1) - 1)))).toMatchObject({ ok: true })
-    await until(port, 'H1 in the asset', () => assetHash(port) === H1)
-    await expectImage(page, H1)
-    expect(readFileSync(resolve(ASSETS, 'ring.png')).equals(RING)).toBe(true)
-    expect(await marker()).toBe(1)
-
-    // Step 5: a step, a new version, and a step back. The count is the count before the step, and the image stays.
-    const before = await count(page)
-    await control(page, 'Step').click({ timeout: WAIT_MS })
-    await expect.poll(() => count(page), { timeout: WAIT_MS }).toBe(before + 1)
-    await put(port, RING2, H2)
-    await expectImage(page, H2)
-    await control(page, 'Step back').click({ timeout: WAIT_MS })
-    await expect.poll(() => count(page), { timeout: WAIT_MS }).toBe(before)
-    await expectImage(page, H2)
-
-    // Step 6: a stop shows the zero state, and a run shows the image of the file.
-    await control(page, 'Stop').click({ timeout: WAIT_MS })
-    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
-      timeout: WAIT_MS,
-    })
-    expect(await picture(page)).toBeNull()
-    await control(page, 'Run').click({ timeout: WAIT_MS })
-    await expectImage(page, H2)
-    expect(await marker()).toBe(1)
-  } finally {
-    close()
-    await settleLate()
-  }
-})
-
-test('step 8: a failed load draws nothing, and a new URL or a new link draws again', async ({ browser, baseURL }) => {
-  // A Playwright route turns off the HTTP cache. The test checks the failed-load flow, not a cache effect.
-  let context: BrowserContext | undefined
-  let closeLink: (() => void) | undefined
-  try {
-    context = await bounded('new context', browser.newContext({ baseURL }), (late) => late.close())
+test(
+  'steps 2 to 4: the stage draws the image, a new version with no reload, and an undo',
+  { timeout: 120_000 },
+  async ({ page }) => {
     const { close, port } = await openBounded()
-    closeLink = close
-    // The file holds `RING2` before the page opens.
-    await put(port, RING2, H2)
-    const page = await bounded('new page', context.newPage())
-    await page.goto('/', { timeout: WAIT_MS })
-    await control(page, 'Run').click({ timeout: WAIT_MS })
-    await expectImage(page, H2)
-    const sent: string[] = []
-    page.on('request', (request) => {
-      if (request.url().endsWith(H1)) {
-        sent.push(request.url())
-      }
-    })
-
-    // The URL of `H1` is blocked: no image and no broken picture.
-    await bounded(
-      'route',
-      context.route(`**/bytes/${H1}`, (route) => route.abort()),
-    )
-    const gone = imageGone(page)
-    await put(port, RING, H1)
-    await gone
-    expect(await picture(page)).toBeNull()
-    expect(sent).toHaveLength(1)
-
-    // The block ends. A new URL draws.
-    await bounded('unroute', context.unroute(`**/bytes/${H1}`))
-    await put(port, RING2, H2)
-    await expectImage(page, H2)
-
-    // The same URL of the same link is not asked again.
-    const goneAgain = imageGone(page)
-    await put(port, RING, H1)
-    await goneAgain
-    expect(await picture(page)).toBeNull()
-    expect(sent).toHaveLength(1)
-
-    // A stop and a run make a new link, and the image draws.
-    await control(page, 'Stop').click({ timeout: WAIT_MS })
-    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
-      timeout: WAIT_MS,
-    })
-    await control(page, 'Run').click({ timeout: WAIT_MS })
-    await expectImage(page, H1)
-  } finally {
-    closeLink?.()
     try {
-      if (context !== undefined) {
-        await bounded('close of the context', context.close())
-      }
+      const requests: string[] = []
+      page.on('request', (request) => requests.push(request.url()))
+      await runAndPause(page)
+
+      // Step 3: the new version draws with no reload, and the page asks once for `H2`.
+      const seq = await put(port, RING2, H2)
+      await expectImage(page, H2)
+      expect(requests.filter((url) => url.endsWith(H2))).toHaveLength(1)
+      expect(await marker(page)).toBe(1)
+
+      // Step 4: a rewind of the hub gives `RING` again, in the picture and in the file.
+      expect(seq).toBeGreaterThan(0)
+      expect(await bounded('rewind', port.submit(hubInputs.rewind((seq ?? 1) - 1)))).toMatchObject({ ok: true })
+      await until(port, 'H1 in the asset', () => assetHash(port) === H1)
+      await expectImage(page, H1)
+      expect(readFileSync(resolve(ASSETS, 'ring.png')).equals(RING)).toBe(true)
+      expect(await marker(page)).toBe(1)
     } finally {
+      close()
       await settleLate()
     }
-  }
-})
+  },
+)
+
+test(
+  'steps 5 and 6: a step back keeps the new image, and a stop with a run shows the image of the file',
+  { timeout: 125_000 },
+  async ({ page }) => {
+    const { close, port } = await openBounded()
+    try {
+      await runAndPause(page)
+
+      // Step 5: a step, a new version, and a step back. The count is the count before the step, and the image stays.
+      const before = await count(page)
+      await control(page, 'Step').click({ timeout: WAIT_MS })
+      await expect.poll(() => count(page), { timeout: WAIT_MS }).toBe(before + 1)
+      await put(port, RING2, H2)
+      await expectImage(page, H2)
+      await control(page, 'Step back').click({ timeout: WAIT_MS })
+      await expect.poll(() => count(page), { timeout: WAIT_MS }).toBe(before)
+      await expectImage(page, H2)
+
+      // Step 6: a stop shows the zero state, and a run shows the image of the file.
+      await control(page, 'Stop').click({ timeout: WAIT_MS })
+      await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
+        timeout: WAIT_MS,
+      })
+      expect(await picture(page)).toBeNull()
+      await control(page, 'Run').click({ timeout: WAIT_MS })
+      await expectImage(page, H2)
+      expect(await marker(page)).toBe(1)
+    } finally {
+      close()
+      await settleLate()
+    }
+  },
+)
+
+test(
+  'step 8: a failed load draws nothing, and a new URL or a new link draws again',
+  { timeout: 145_000 },
+  async ({ browser, baseURL }) => {
+    // A Playwright route turns off the HTTP cache. The test checks the failed-load flow, not a cache effect.
+    let context: BrowserContext | undefined
+    let closeLink: (() => void) | undefined
+    try {
+      context = await bounded('new context', browser.newContext({ baseURL }), (late) => late.close())
+      const { close, port } = await openBounded()
+      closeLink = close
+      // The file holds `RING2` before the page opens.
+      await put(port, RING2, H2)
+      const page = await bounded('new page', context.newPage())
+      await page.goto('/', { timeout: WAIT_MS })
+      await control(page, 'Run').click({ timeout: WAIT_MS })
+      await expectImage(page, H2)
+      const sent: string[] = []
+      page.on('request', (request) => {
+        if (request.url().endsWith(H1)) {
+          sent.push(request.url())
+        }
+      })
+
+      // The URL of `H1` is blocked: no image and no broken picture.
+      await bounded(
+        'route',
+        context.route(`**/bytes/${H1}`, (route) => route.abort()),
+      )
+      const gone = imageGone(page)
+      await put(port, RING, H1)
+      await gone
+      expect(await picture(page)).toBeNull()
+      expect(sent).toHaveLength(1)
+
+      // The block ends. A new URL draws.
+      await bounded('unroute', context.unroute(`**/bytes/${H1}`))
+      await put(port, RING2, H2)
+      await expectImage(page, H2)
+
+      // The same URL of the same link is not asked again.
+      const goneAgain = imageGone(page)
+      await put(port, RING, H1)
+      await goneAgain
+      expect(await picture(page)).toBeNull()
+      expect(sent).toHaveLength(1)
+
+      // A stop and a run make a new link, and the image draws.
+      await control(page, 'Stop').click({ timeout: WAIT_MS })
+      await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
+        timeout: WAIT_MS,
+      })
+      await control(page, 'Run').click({ timeout: WAIT_MS })
+      await expectImage(page, H1)
+    } finally {
+      closeLink?.()
+      try {
+        if (context !== undefined) {
+          await bounded('close of the context', context.close())
+        }
+      } finally {
+        await settleLate()
+      }
+    }
+  },
+)

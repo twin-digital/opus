@@ -21,16 +21,18 @@ import {
 } from './images-fixture.js'
 import { startSampleConstruct } from './sample-construct.js'
 
-// Steps 9 to 13 of the test guide, PixiJS page. The expected time of each wait is less than 2 seconds.
-// The limits of the longest test (step 11) sum to 96 seconds: 4 of START_MS and 6 of WAIT_MS. The test timeout is higher.
+// Steps 9 to 13 of the test guide, PixiJS page. The expected time of each wait is less than 2 seconds (a start: 3 seconds).
+// Each wait has its own limit: WAIT_MS (3 times the expected time) or START_MS.
+// The longest test (step 11) has the limits 4 of START_MS and 10 of WAIT_MS, so 96 seconds. A late start adds 2 of START_MS for
+// each of its 2 starts. The sum of all limits of a failed run is 132 seconds, and the test timeout is 145 seconds.
 const HUB_PORT = 4183
 const WAIT_MS = 6000
-const START_MS = 15_000
+const START_MS = 9000
 const BASE = '#1d4ed8'
 const SVG_LINE = 'PixiJS cannot draw an SVG image'
 const WIDE_LINE = 'a side of 4097 pixels is not from 1 to 4096'
 
-test.setTimeout(120_000)
+test.setTimeout(145_000)
 
 type Point = readonly [x: number, y: number, color: string]
 
@@ -60,14 +62,20 @@ let folder: string | undefined
 const ports: Port[] = []
 
 test.afterEach(async () => {
-  for (const port of ports.splice(0)) {
-    port.close()
-  }
-  await construct?.close()
-  construct = undefined
-  if (folder !== undefined) {
-    rmSync(folder, { recursive: true, force: true })
-    folder = undefined
+  try {
+    for (const port of ports.splice(0)) {
+      port.close()
+    }
+    const closing = construct?.close()
+    construct = undefined
+    if (closing !== undefined) {
+      await within('close of the construct', closing, START_MS)
+    }
+  } finally {
+    if (folder !== undefined) {
+      rmSync(folder, { recursive: true, force: true })
+      folder = undefined
+    }
   }
 })
 
@@ -87,20 +95,42 @@ const within = <T>(what: string, promise: Promise<T>, ms = WAIT_MS) => {
 }
 
 const start = async (modelFolder: string) => {
-  construct = await within(
-    'start of the construct',
-    startSampleConstruct({ port: HUB_PORT, paused: true, modelFolder }),
-    START_MS,
-  )
-  return construct
+  const starting = startSampleConstruct({ port: HUB_PORT, paused: true, modelFolder })
+  try {
+    construct = await within('start of the construct', starting, START_MS)
+    return construct
+  } catch (error) {
+    // A start that ends late is closed and awaited, so no construct keeps the port.
+    await within(
+      'close of a late start',
+      starting.then((late) => within('close of a late construct', late.close(), START_MS)),
+      2 * START_MS,
+    ).catch(() => undefined)
+    throw error
+  }
 }
+
+/**
+ * Runs the function in the page with its own limit.
+ */
+const evaluate = <A, R>(page: Page, what: string, fn: (argument: A) => R | Promise<R>, argument?: A) =>
+  within(what, page.evaluate(fn as (argument: A | undefined) => R | Promise<R>, argument), WAIT_MS)
+
+const setMarker = (page: Page) =>
+  evaluate(page, 'set of the marker', () => {
+    ;(window as unknown as { marker: number }).marker = 1
+  })
+
+const marker = (page: Page) => evaluate(page, 'marker', () => (window as unknown as { marker?: number }).marker)
 
 /**
  * Decodes a PNG in the page (2D canvas) and gives the colors of the points that differ from the expected colors.
  */
 const mismatches = (page: Page, png: Buffer, points: readonly Point[]) =>
-  page.evaluate(
-    async ({ base64, list }) => {
+  evaluate(
+    page,
+    'colors of the picture',
+    async ({ base64, list }: { base64: string; list: readonly Point[] }) => {
       const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
       const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
       const canvas = document.createElement('canvas')
@@ -145,19 +175,22 @@ const pictureNow = async (page: Page, canvas: Locator, points: readonly Point[])
 const hold = async (page: Page, hash: string) => {
   const held = Promise.withResolvers<Route>()
   let first = true
-  await page.route(`**/bytes/${hash}`, (route) => {
-    if (first) {
-      first = false
-      held.resolve(route)
-    } else {
-      void route.continue()
-    }
-  })
+  await within(
+    `route of ${hash}`,
+    page.route(`**/bytes/${hash}`, (route) => {
+      if (first) {
+        first = false
+        held.resolve(route)
+      } else {
+        void route.continue()
+      }
+    }),
+  )
   return { arrived: () => within(`request of ${hash}`, held.promise) }
 }
 
 const open = async (page: Page, expectedLink = 1) => {
-  await page.goto('/')
+  await page.goto('/', { timeout: WAIT_MS })
   const canvas = page.locator('canvas[data-ready]')
   await expect(canvas).toBeVisible({ timeout: WAIT_MS })
   await expect(page.getByRole('status')).toContainText(`Connected (link ${String(expectedLink)})`, {
@@ -238,9 +271,7 @@ test('step 10: a new hash draws a new image, with no reload, and a rewind draws 
   const running = await start(withRings())
   const canvas = await open(page)
   await picture(page, canvas, RING_PIXELS)
-  await page.evaluate(() => {
-    ;(window as unknown as { marker: number }).marker = 1
-  })
+  await setMarker(page)
   const held = await hold(page, H2)
   const port = inputPort('e2e')
   const before = running.hub.seq
@@ -249,23 +280,21 @@ test('step 10: a new hash draws a new image, with no reload, and a rewind draws 
   const route = await held.arrived()
   // The request of the new image arrived and waits: the first image stays.
   await pictureNow(page, canvas, RING_PIXELS)
-  await route.continue()
+  await within('continue of the route', route.continue())
   await picture(page, canvas, RING2_PIXELS)
 
   await within('rewind', inputPort('manager').submit(hubInputs.rewind(before)))
   await picture(page, canvas, RING_PIXELS)
   await setHash(port, H2)
   await picture(page, canvas, RING2_PIXELS)
-  expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1)
+  expect(await marker(page)).toBe(1)
 })
 
 test('step 11: the picture stays when the construct stops, and a new link draws the new state', async ({ page }) => {
   await start(withRings())
   const canvas = await open(page)
   await picture(page, canvas, RING_PIXELS)
-  await page.evaluate(() => {
-    ;(window as unknown as { marker: number }).marker = 1
-  })
+  await setMarker(page)
 
   await within('close of the construct', (construct as ProductConstruct).close(), START_MS)
   await expect(page.getByRole('status')).toContainText('The construct is not reachable', { timeout: WAIT_MS })
@@ -279,7 +308,7 @@ test('step 11: the picture stays when the construct stops, and a new link draws 
   await start(second.product)
   await expect(page.getByRole('status')).toContainText('Connected (link 2)', { timeout: START_MS })
   await picture(page, canvas, RING2_PIXELS)
-  expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1)
+  expect(await marker(page)).toBe(1)
 })
 
 test('step 12: an SVG image draws no image, and the console has one line', async ({ page }) => {
