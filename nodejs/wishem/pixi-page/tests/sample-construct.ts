@@ -14,19 +14,31 @@ const SCRIPTS_FOLDER = fileURLToPath(new URL('../../sample-product/scripts', imp
 type StartOptions = Parameters<typeof startProductConstruct>[0]
 
 export interface SampleConstructOptions {
-  /** Default 0: the system selects a port. */
+  /**
+   * Default 0: the system selects a port.
+   */
   port?: number
-  /** Default `false`. */
+  /**
+   * Default `false`.
+   */
   paused?: boolean
-  /** The model folder to serve. Default: the model folder of the sample product. */
+  /**
+   * The model folder to serve. Default: the model folder of the sample product.
+   */
   modelFolder?: string
-  /** The byte entries of the construct. Default: the entries of the model folder. */
+  /**
+   * The byte entries of the construct. Default: the entries of the model folder.
+   */
   bytes?: StartOptions['bytes']
-  /** Reads the bytes of a hash. Default: the asset files, then the hidden store of the model folder. */
+  /**
+   * Reads the bytes of a hash. Default: the asset files, then the hidden store of the model folder.
+   */
   readBytes?: StartOptions['readBytes']
 }
 
-/** Starts the sample construct with a clock of 500 milliseconds. It serves the bytes of the model folder. */
+/**
+ * Starts the sample construct with a clock of 500 milliseconds. It serves the bytes of the model folder.
+ */
 export const startSampleConstruct = async (options: SampleConstructOptions = {}): Promise<ProductConstruct> => {
   const modelFolder = options.modelFolder ?? MODEL_FOLDER
   const { data, problems } = await readModelFolder(modelFolder)

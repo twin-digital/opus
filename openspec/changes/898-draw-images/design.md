@@ -151,9 +151,13 @@ export type PortReader = Pick<Port, 'read' | 'subscribe'> & { bytesUrl?: (hash: 
 // @thrashplay/wishem-renderer-react — view-tools.ts
 export interface ViewTools<Values extends object = Readonly<Record<string, FieldValue>>> {
   // setField, send, submit: no change
-  /** The first enabled component of the type in the enabled asset. */
+  /**
+   * The first enabled component of the type in the enabled asset.
+   */
   assetComponent(asset: FieldValue | undefined, componentType: Id): Component | undefined
-  /** The URL of the bytes of a content hash. The function is the same while the link is the same. */
+  /**
+   * The URL of the bytes of a content hash. The function is the same while the link is the same.
+   */
   bytesUrl(hash: FieldValue | undefined): string | undefined
 }
 export interface ViewToolsTarget {
@@ -168,7 +172,9 @@ export interface StubImages {
 // stubViewTools(outcome?, images?: StubImages)
 
 // @thrashplay/wishem-renderer-react — bytes-url.ts (internal)
-/** Never throws. */
+/**
+ * Never throws.
+ */
 export const bytesUrlOf: (port: PortReader) => ViewTools['bytesUrl']
 
 // @thrashplay/wishem-renderer-pixi — types.ts
@@ -179,7 +185,9 @@ export type TextureState =
   | { readonly status: 'failed' }
 export interface PixiViewTools {
   assetComponent(asset: FieldValue | undefined, componentType: Id): Component | undefined
-  /** Only in the `update` that got the tools. A call after it throws. */
+  /**
+   * Only in the `update` that got the tools. A call after it throws.
+   */
   texture(hash: FieldValue | undefined): TextureState
 }
 export interface PixiView<Props = ViewProps, Display extends Container = Container> {
@@ -202,7 +210,9 @@ export interface ImageLoaderOptions {
   createImageBitmap?: (blob: Blob) => Promise<ImageBitmap>
   limits?: Partial<ImageLimits>
 }
-/** Rejects with an Error whose message is the reason. Closes a bitmap that it does not give. */
+/**
+ * Rejects with an Error whose message is the reason. Closes a bitmap that it does not give.
+ */
 export type ImageLoader = (url: string, signal: AbortSignal) => Promise<ImageBitmap>
 export const createImageLoader: (options?: ImageLoaderOptions) => ImageLoader
 export class SvgImageError extends Error {}
@@ -211,16 +221,22 @@ export class SvgImageError extends Error {}
 export interface TextureCacheOptions {
   load: ImageLoader
   bytesUrl: () => ((hash: string) => string) | undefined
-  /** The part `bytes` now. Not trusted. */
+  /**
+   * The part `bytes` now. Not trusted.
+   */
   index: () => unknown
-  /** Called after a load ended and its entry changed. */
+  /**
+   * Called after a load ended and its entry changed.
+   */
   onChange: (hash: string) => void
   onError: (error: unknown) => void
   limits?: Partial<{ loads: number; hashes: number; pixels: number; bytes: number; side: number }>
 }
 export interface TextureCache {
   get(hash: string): TextureState
-  /** Releases each entry that is in no set, then tries the refused hashes of `asked` again. */
+  /**
+   * Releases each entry that is in no set, then tries the refused hashes of `asked` again.
+   */
   retain(asked: ReadonlySet<string>, kept: ReadonlySet<string>): void
   stop(): void
 }
@@ -230,7 +246,9 @@ export const createTextureCache: (options: TextureCacheOptions) => TextureCache
 export const IMAGE_TYPE: Id, IMAGE_BYTES_FIELD: Id, SPRITE_TYPE: Id, SPRITE_IMAGE_FIELD: Id
 
 // @thrashplay/wishem-command — src/test/bytes-guide.ts (test code)
-/** With `second`, the product also has the asset `ASSET_2` with that value. */
+/**
+ * With `second`, the product also has the asset `ASSET_2` with that value.
+ */
 export const writeProduct: (product: string, value: string, second?: string) => void
 ```
 
@@ -365,7 +383,7 @@ update: (sprite, { image }, viewport, tools) => {
 
 `create` gives a sprite with `visible: false`. While the first texture loads, the sprite stays not visible. The renderer sets `visible = true` again after a failed update, so the view sets `visible` in each state.
 
-Errors for `onError` (`console.error` by default): `The image sha256-… is not drawn: PixiJS cannot draw an SVG image. The React renderer can draw it.`; `The image sha256-… is not drawn: the status is 404`; `…: the image is 4097 pixels wide, and the limit is 4096`; `…: 256 images are in use. It loads when one of them is not in use.`
+Errors for `onError` (`console.error` by default): `The image sha256-… is not drawn: PixiJS cannot draw an SVG image. The React renderer can draw it.`; `The image sha256-… is not drawn: the status is 404`; `…: a side of 4097 pixels is not from 1 to 4096`; `…: 256 images are in use. It loads when one of them is not in use.`
 
 ## UI
 
@@ -455,7 +473,7 @@ construct() { node -e "import('$R/nodejs/wishem/three-renderers/src/sample-const
 10. `node $RAW --url ws://127.0.0.1:4750/link --once --send "$(VALUE $H2)"` → both pages show 3x1 (`#2850c8`) with no reload. With `VALUE $H1` → 2x2, and with `VALUE $H2` → 3x1.
 11. Stop the sample construct → both pages keep 3x1. Start it again → both connect and show 2x2 (the model folder holds `H1`).
 12. SVG: `printf '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><style>rect{fill:#0a0}</style><rect width="20" height="20"/><script>alert(1)</script></svg>' > $G/a.svg`, and `construct "$(mk $G/a.svg)"` in place of the construct of step 9. The React page shows a green square and no alert. The PixiJS page shows no image, and its console has one line `PixiJS cannot draw an SVG image`; the color stays.
-13. Limit: `node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>{const b=g.bytesOf(g.RING);b.writeUInt32BE(4097,16);require('fs').writeFileSync('$G/wide.png',b)})"`, and `construct "$(mk $G/wide.png)"`. The PixiJS page has one console line `the image is 4097 pixels wide, and the limit is 4096`, sends no request for the hash, and the color stays. The React page shows no image.
+13. Limit: `node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>{const b=g.bytesOf(g.RING);b.writeUInt32BE(4097,16);require('fs').writeFileSync('$G/wide.png',b)})"`, and `construct "$(mk $G/wide.png)"`. The PixiJS page has one console line `a side of 4097 pixels is not from 1 to 4096`, sends no request for the hash, and the color stays. The React page shows no image.
 14. Product build: `pnpm --filter @thrashplay/wishem-workbench exec wishem build --product "$G/product" --out "$G/out" --product-views $R/nodejs/wishem/sample-product/views/react`, `node "$G/out/run.mjs" --port 4760`; the page shows 2x2 (after step 8 the file is `RING`). Stop it, start it again → 2x2 with no reload.
 
 Automated:

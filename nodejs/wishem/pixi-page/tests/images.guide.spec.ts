@@ -22,7 +22,7 @@ import {
 import { startSampleConstruct } from './sample-construct.js'
 
 // Steps 9 to 13 of the test guide, PixiJS page. The expected time of each wait is less than 2 seconds.
-// The longest test has 8 waits of WAIT_MS and 2 starts of START_MS: 78 seconds, less than the test timeout.
+// The limits of the longest test (step 11) sum to 96 seconds: 4 of START_MS and 6 of WAIT_MS. The test timeout is higher.
 const HUB_PORT = 4183
 const WAIT_MS = 6000
 const START_MS = 15_000
@@ -30,7 +30,7 @@ const BASE = '#1d4ed8'
 const SVG_LINE = 'PixiJS cannot draw an SVG image'
 const WIDE_LINE = 'a side of 4097 pixels is not from 1 to 4096'
 
-test.setTimeout(100_000)
+test.setTimeout(120_000)
 
 type Point = readonly [x: number, y: number, color: string]
 
