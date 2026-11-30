@@ -931,7 +931,7 @@ const cReactServer = el(
   cReactPage.y + CARD_H + 150,
   'React page server',
   '[Container: Node.js]',
-  'Serves the page and passes its link.',
+  'Serves the page and passes its link and bytes.',
   { pkg: 'Package: three-renderers' },
 )
 const cSample = el(
@@ -940,7 +940,7 @@ const cSample = el(
   cReactServer.y + CARD_H + 110,
   'Sample construct process',
   '[Container: Node.js]',
-  'Runs the sample construct and serves its link.',
+  'Runs the sample construct and serves its link and bytes.',
   { pkg: 'Package: three-renderers' },
 )
 const cPixiProcess = el(
@@ -949,7 +949,7 @@ const cPixiProcess = el(
   cSample.y + CARD_H + 110,
   'PixiJS process',
   '[Container: Node.js]',
-  'Serves the page and passes its link.',
+  'Serves the page and passes its link and bytes.',
   { pkg: 'Package: pixi-page' },
 )
 const cPixiPage = el(
@@ -1282,7 +1282,7 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has twenty-eight containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder and the workbench scripts folder, and looks at the three pages. The page gets page code and bytes over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads the product scripts folder. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm.',
+    'Wishem has twenty-eight containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder and the workbench scripts folder, and looks at the three pages. The page gets page code and bytes over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads the product scripts folder. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its asset files. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm.',
   width: CONTAINERS_WIDTH,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1503,9 +1503,9 @@ const containers = {
     blobsFromCommand(),
 
     // The React page server
-    stacked('quiet', cReactPage, cReactServer, 100, 'Gets page code [HTTP]'),
+    stacked('quiet', cReactPage, cReactServer, 100, 'Gets page code\nand bytes [HTTP]'),
     stacked('flow', cReactPage, cReactServer, 250, 'Connects to the hub [WebSocket link]'),
-    stacked('flow', cReactServer, cSample, 165, 'Passes the link [WebSocket]'),
+    stacked('flow', cReactServer, cSample, 165, 'Passes the link and\nbytes [WebSocket, HTTP]'),
 
     // The sample construct process reads the product model folder
     rel(
@@ -1521,8 +1521,8 @@ const containers = {
     ),
 
     // The PixiJS process
-    stacked('flow', cPixiProcess, cSample, 165, 'Passes the link [WebSocket]'),
-    stacked('quiet', cPixiPage, cPixiProcess, 100, 'Gets page code [HTTP]'),
+    stacked('flow', cPixiProcess, cSample, 165, 'Passes the link and\nbytes [WebSocket, HTTP]'),
+    stacked('quiet', cPixiPage, cPixiProcess, 100, 'Gets page code\nand bytes [HTTP]'),
     stacked('flow', cPixiPage, cPixiProcess, 250, 'Connects to the hub [WebSocket link]'),
 
     // The Godot application and the Godot runner

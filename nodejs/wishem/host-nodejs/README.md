@@ -136,6 +136,8 @@ A read of a value that is not a content hash gives no value and reads no file. A
 
 A construct gives the bytes of a content hash at `GET /bytes/<hash>` on the port of its link. `startConstruct` serves the bytes of the byte index of the store `store`, and then of the store `product` when a product is mounted. It serves new bytes after the event that adds their entry. Each other path gets the answer that it gets with no bytes handler.
 
+`createModelBytesReader({ folder, model, bytesFolder? })` of `@thrashplay/wishem-host-nodejs/model-files` makes a function `read(hash)` for a construct that has no storage subsystem. It reads each asset file of the hash in the order of `asset-files.json`, then `<bytesFolder>/<hash>`. It gives only bytes with the content hash, reads the files again at each call, and reads no path for a text that is not a content hash. It gives `undefined` for a file that does not exist, and rejects for each other read error.
+
 `createBytesHandler(sources)` makes the handler, and `withBytes(sources, next)` is the handler followed by `next` (default: status 404). A source has `entries()` (the byte index part now) and `read(hash)`. The handler uses the first source that has an entry for the hash and has the bytes. The handler reads the path before `?`, decodes the hash one time, and reads no source for a text that is not a content hash. The optional third parameter of the handler replaces the path. It gives `false`, and does nothing, for a path that does not start with `/bytes/`. It imports no `image-size`.
 
 | Status | When                                                                      | Headers                                       |
