@@ -95,3 +95,99 @@ describe('a reload that renames a prop while a fault is held', () => {
     expect(rewound).toEqual(live)
   })
 })
+
+const SIZED = 'ct_33333333-3333-4333-8333-333333333333'
+const SIZE = 'fld_33333333-3333-4333-8333-333333333333'
+const SHADE = 'fld_44444444-4444-4444-8444-444444444444'
+const B = 'c_22222222-2222-4222-8222-222222222222'
+
+const twoTypes = (): Model => ({
+  assets: [],
+  definitions: [
+    {
+      id: COLORED,
+      label: 'Colored',
+      fields: [
+        { id: COLOR, label: 'color', type: 'string' },
+        { id: SHADE, label: 'shade', type: 'string' },
+      ],
+    },
+    { id: SIZED, label: 'Sized', fields: [{ id: SIZE, label: 'size', type: 'number' }] },
+  ],
+  entities: [
+    {
+      id: E1,
+      enabled: true,
+      components: [
+        { id: A, type: COLORED, enabled: true, fields: { [COLOR]: '#111', [SHADE]: '#999' } },
+        { id: B, type: SIZED, enabled: true, fields: { [SIZE]: 1 } },
+      ],
+    },
+  ],
+})
+
+const faulting = (name: string, componentType: string, props: LoadedScript['props']): LoadedScript => ({
+  name,
+  componentType,
+  props,
+  handlers: {
+    'time/advance': () => {
+      throw new Error('boom')
+    },
+  },
+})
+
+const named = (name: string, componentType: string, props: LoadedScript['props']): LoadedScript => ({
+  name,
+  componentType,
+  props,
+  handlers: {},
+})
+
+const heldOf = async (library: ReturnType<typeof createScriptLibrary>, reloads: readonly number[]) => {
+  const hub = createHub({
+    subsystems: [createTime(), ...createUpdate({ store: createStore({ model: twoTypes() }), library })],
+    checkpointInterval: 1000,
+  })
+  const input = hub.attach({ id: 'input', kind: 'input' })
+  hub.start()
+  await input.submit({ type: 'update/start' })
+  await input.submit(timeInputs.advance(50))
+  await input.submit(storeInputs().setField({ component: A, field: COLOR, value: '#222' }))
+  await input.submit(storeInputs().setField({ component: B, field: SIZE, value: 2 }))
+  for (const version of reloads) {
+    await input.submit({ type: 'update/reload', payload: { version, digest: `v${String(version)}` } })
+  }
+  return (hub.read()[UPDATE_ID] as UpdatePart).missed?.changed
+}
+
+describe('the held names of two component types and two props', () => {
+  it('swaps two props, renames the second type, and keeps each alias of a field', async () => {
+    const library = createScriptLibrary({
+      scripts: [faulting('Color', COLORED, { color: COLOR, shade: SHADE }), faulting('Size', SIZED, { size: SIZE })],
+      digests: { Color: 'v1', Size: 'v1' },
+      digest: 'v1',
+    })
+    library.add({
+      scripts: [
+        named('Color', COLORED, { color: SHADE, shade: COLOR }),
+        named('Size', SIZED, { extent: SIZE, span: SIZE }),
+      ],
+      digests: { Color: 'v2', Size: 'v2' },
+      digest: 'v2',
+    })
+    expect(await heldOf(library, [])).toEqual({ [A]: ['color'], [B]: ['size'] })
+    expect(await heldOf(library, [2])).toEqual({ [A]: ['shade'], [B]: ['extent', 'span'] })
+  })
+
+  it('keeps the held names across a reload to code with no script and back', async () => {
+    const library = createScriptLibrary({
+      scripts: [faulting('Color', COLORED, { color: COLOR })],
+      digests: { Color: 'v1' },
+      digest: 'v1',
+    })
+    library.add({ scripts: [], digests: {}, digest: 'v2' })
+    library.add({ scripts: [named('Color', COLORED, { color: COLOR })], digests: { Color: 'v3' }, digest: 'v3' })
+    expect(await heldOf(library, [2, 3])).toEqual({ [A]: ['color'] })
+  })
+})

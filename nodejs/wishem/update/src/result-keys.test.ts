@@ -2,6 +2,7 @@ import { createStore, type Model } from '@thrashplay/wishem-core'
 import { createTime, timeInputs } from '@thrashplay/wishem-clock'
 import { createHub, hubInputs, type HubRecord } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import type { UpdatePart } from './part.js'
 import { UPDATE_ID, createUpdate } from './update.js'
@@ -57,12 +58,61 @@ describe('the keys of a handler result', () => {
     },
   )
 
-  it('fails the handler for a result that is not a plain object', async () => {
-    for (const result of [new Map([['count', 1]]), [1], new Date(0)]) {
-      const { hub, input } = open(result)
-      await input.submit({ type: 'update/start' })
-      await input.submit(timeInputs.advance(50))
-      expect(fault(hub)).toMatchObject({ message: 'The handler gives no object.' })
+  const runWith = async (result: unknown) => {
+    const { hub, input } = open(result)
+    await input.submit({ type: 'update/start' })
+    await input.submit(timeInputs.advance(50))
+    await input.submit(timeInputs.advance(50))
+    return hub
+  }
+  const count = (hub: ReturnType<typeof open>['hub']) =>
+    (hub.read().store as Model).entities[0]?.components[0]?.fields[COUNT]
+
+  class Counter {
+    count = 6
+  }
+  const revocable = Proxy.revocable({}, {})
+  revocable.revoke()
+  const throwing = {
+    count: 6,
+    get [Symbol.toStringTag](): string {
+      throw new Error('tag')
+    },
+  }
+
+  it.each([
+    ['a class instance', () => new Counter()],
+    ['a class instance of another realm', () => runInNewContext('new (class { count = 6 })()') as unknown],
+    ['an object with a custom prototype', () => Object.assign(Object.create({ other: 1 }) as object, { count: 6 })],
+    ['a Proxy of a class instance', () => new Proxy(new Counter(), {})],
+    ['a frozen object', () => Object.freeze({ count: 6 })],
+    ['an object with no prototype', () => Object.assign(Object.create(null) as object, { count: 6 })],
+    ['a Proxy of a plain object', () => new Proxy({ count: 6 }, {})],
+  ])('accepts %s with own props', async (_name, make) => {
+    const hub = await runWith(make())
+    expect(fault(hub)).toBeNull()
+    expect(count(hub)).toBe(6)
+  })
+
+  it.each([
+    ['an array', () => [1]],
+    ['a Map', () => new Map([['count', 1]])],
+    ['an Error', () => new Error('x')],
+    ['a RegExp', () => /x/u],
+    ['a function', () => () => 1],
+    ['a Date', () => new Date(0)],
+    ['an object of another realm that is a Map', () => runInNewContext('new Map()') as unknown],
+  ])('fails the handler for %s', async (_name, make) => {
+    const hub = await runWith(make())
+    expect(fault(hub)).toMatchObject({ message: 'The handler gives no object.' })
+    expect(count(hub)).toBe(5)
+  })
+
+  it('gives the fault of the script for a toStringTag that throws and for a revoked Proxy', async () => {
+    for (const result of [throwing, revocable.proxy]) {
+      const hub = await runWith(result)
+      expect(fault(hub)).toMatchObject({ script: 'Thing' })
+      expect(count(hub)).toBe(5)
     }
   })
 

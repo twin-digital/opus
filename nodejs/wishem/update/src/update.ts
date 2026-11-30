@@ -85,15 +85,6 @@ interface Tick {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
-/** True for an object whose prototype is `null` or has no prototype (also from another realm). */
-const isPlain = (value: unknown): value is Record<string, unknown> => {
-  if (!isRecord(value)) {
-    return false
-  }
-  const proto = Reflect.getPrototypeOf(value)
-  return proto === null || Reflect.getPrototypeOf(proto) === null
-}
-
 /**
  * True for a native promise and for each object with a function `then`.
  */
@@ -111,6 +102,12 @@ const nativeDefine = Reflect.defineProperty
 const nativeDescriptor = Reflect.getOwnPropertyDescriptor
 const nativeDelete = Reflect.deleteProperty
 const nativePrototypeOf = Reflect.getPrototypeOf
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const nativeToString = Object.prototype.toString
+
+/** True when the built-in `toString` names the value an object (a class instance too). It can throw. */
+const isObjectResult = (value: unknown): value is Record<string, unknown> =>
+  nativeApply(nativeToString, value, []) === '[object Object]'
 
 /**
  * True when the first `constructor` on the prototype chain of the value is a data property that holds the built-in
@@ -292,7 +289,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           silence(result)
           throw new TypeError('The handler gives a promise.')
         }
-        if (!isPlain(result)) {
+        if (!isObjectResult(result)) {
           throw new TypeError('The handler gives no object.')
         }
         const apply = (write: StoreWrite) => {
@@ -497,8 +494,14 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     for (const [id, names] of Object.entries(changed)) {
       const old = propsOf(current, id)
       const fresh = propsOf(next, id)
+      if (fresh === undefined) {
+        result[id] = names
+        continue
+      }
       const fields = new Set(names.map((name) => old?.[name]))
-      const kept = Object.keys(fresh ?? {}).filter((name) => fields.has(fresh?.[name]))
+      const kept = Object.keys(fresh).filter((name) =>
+        old === undefined ? names.includes(name) : fields.has(fresh[name]),
+      )
       if (kept.length > 0) {
         result[id] = kept
       }

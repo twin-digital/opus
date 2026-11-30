@@ -49,7 +49,7 @@ const startsWith = (label: string, value: number, log: string[]): ScriptSet => {
 const count = (hub: Hub) => (hub.read().store as Model).entities[0]?.components[0]?.fields[COUNT]
 
 describe('a rewind to before update/start with a reloaded version', () => {
-  it('runs start with the current code, and the rewind equals a run that began with that code', async () => {
+  it('runs start with the current code after a rewind to the position 0', async () => {
     const log: string[] = []
     const library = createScriptLibrary(startsWith('v1', 1, log))
     const hub = createHub({
