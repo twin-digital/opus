@@ -122,6 +122,21 @@ const setMarker = (tab: Page) =>
     ;(window as unknown as { marker: number }).marker = 1
   })
 
+// Submits the hash of the image as an input of its own link.
+const applyHash = async (linkUrl: string, hash: string) => {
+  let link: RemoteLink | undefined
+  try {
+    link = await openLink(await webSocketChannel(new WebSocket(linkUrl)), [{ id: 'e2e-images', kind: 'input' }])
+    const result = await link.ports['e2e-images'].submit({
+      type: 'store/set-field',
+      payload: { component: ASSET_COMPONENT, field: IMAGE_BYTES_FIELD, value: hash },
+    })
+    assert.equal(result.ok, true, `the value ${hash} is applied`)
+  } finally {
+    link?.close()
+  }
+}
+
 await test('step 9 and 10: the page draws the image, and a new hash draws a new one', { timeout: 55_000 }, async () => {
   await withProduct([H1, H2], (product) =>
     withStage(product, async ({ construct, tab, status, size, pixel, marker }) => {
@@ -130,19 +145,7 @@ await test('step 9 and 10: the page draws the image, and a new hash draws a new 
       await pixel(0, 0, '#c8a028')
       await pixel(2, 0, '#1d4ed8')
       await setMarker(tab)
-      let link: RemoteLink | undefined
-      try {
-        link = await openLink(await webSocketChannel(new WebSocket(construct().linkUrl)), [
-          { id: 'e2e-images', kind: 'input' },
-        ])
-        const result = await link.ports['e2e-images'].submit({
-          type: 'store/set-field',
-          payload: { component: ASSET_COMPONENT, field: IMAGE_BYTES_FIELD, value: H2 },
-        })
-        assert.equal(result.ok, true, 'the value H2 is applied')
-      } finally {
-        link?.close()
-      }
+      await applyHash(construct().linkUrl, H2)
       await size([3, 1])
       await pixel(0, 0, '#2850c8')
       await pixel(3, 0, '#1d4ed8')
@@ -153,16 +156,18 @@ await test('step 9 and 10: the page draws the image, and a new hash draws a new 
 
 await test(
   'step 11: the page keeps the image when the construct stops, and draws it after a start',
-  { timeout: 50_000 },
+  { timeout: 55_000 },
   async () => {
     await withProduct([H1, H2], (product) =>
       withStage(product, async ({ construct, restart, tab, status, size, pixel, marker }) => {
         await expect(status).toHaveText('Connected (link 1).', { timeout: WAIT_MS })
         await size([2, 2])
         await setMarker(tab)
+        await applyHash(construct().linkUrl, H2)
+        await size([3, 1])
         await construct().close()
         await expect(status).toHaveText(UNREACHABLE, { timeout: WAIT_MS })
-        assert.deepEqual(await sizeOf(tab), [2, 2], 'the image stays')
+        assert.deepEqual(await sizeOf(tab), [3, 1], 'the image stays')
         assert.equal(await marker(), 1, 'the page is not reloaded after the stop')
         await restart(product)
         await expect(status).toHaveText('Connected (link 2).', { timeout: WAIT_MS })
