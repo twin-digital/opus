@@ -1,0 +1,268 @@
+# Spec Delta
+
+## Purpose
+
+Defines the check of the code of a script or a React view: what the tools `checkScript` and `checkView` take and give, which problems the check finds, how its limits end it, and what the process that runs it can reach.
+
+## ADDED Requirements
+
+### Requirement: The tools checkScript and checkView check code and write nothing
+
+`checkScript` and `checkView` SHALL take `target`, `name`, `code`, and the optional `sidecar`, and SHALL check the code as the file `<name>.ts` of the scripts folder, or `<name>.tsx` of the views folder, of the target. They SHALL write no file, send no input, and run no code of the project. A name SHALL match `^[A-Za-z][A-Za-z0-9]*$`. With no `sidecar`, they SHALL use the sidecar file of the name.
+
+#### Scenario: A correct script
+
+- **WHEN** a client calls `checkScript` for the target `product` with the name `Color` and the code of `Color.ts` of the sample product
+- **THEN** the result holds `passes: true` and no problem, the record of the hub holds no new input, and no file of the project changes
+
+#### Scenario: A correct view
+
+- **WHEN** a client calls `checkView` for the target `product` with each of the names `ClearColor`, `Count`, and `Sprite`, and the code of the view of the sample product
+- **THEN** each result holds `passes: true`
+
+#### Scenario: A view of the workbench
+
+- **WHEN** a client calls `checkView` for the target `workbench` with the name `AppBar` and the code of the view `AppBar`, which imports a component of the workbench page
+- **THEN** the result holds `passes: true`
+
+#### Scenario: A new script
+
+- **WHEN** a client calls `checkScript` with the name `Flicker`, which has no file, and a `sidecar` with a component type of the target
+- **THEN** the result is the result of the check of that code
+
+#### Scenario: A new script with no sidecar
+
+- **WHEN** a client calls `checkScript` for the name `Flicker`, which has no file, with no `sidecar`
+- **THEN** the result is an error result with the text `The script Flicker has no sidecar. Give the argument sidecar with the ID of its component type.`
+
+#### Scenario: A name with a path
+
+- **WHEN** a client calls `checkView` with the name `../secret`
+- **THEN** the result is the error result of `readView` for that name
+
+### Requirement: A check with problems is a result
+
+A check that ran SHALL give a result that is not an error result, with `passes`, `problems`, `more`, `warnings`, `props`, and `types`. `passes` SHALL be true when the check found no problem. Each problem SHALL have the `file` and the `message`, and the `line`, the `column`, and the `code` of TypeScript when it has them. The result SHALL hold at most 50 problems, and `more` SHALL be the number of the other ones. `design.md`, "Interfaces", gives the form.
+
+#### Scenario: A wrong type
+
+- **WHEN** a client calls `checkScript` with the name `Color` and code whose handler of `time/advance` returns `{ color: 1 }`
+- **THEN** the result holds `passes: false` and a problem with the file `Color.ts`, the line of the handler, and the code `TS2322`
+
+#### Scenario: Many problems
+
+- **WHEN** code has 60 type errors
+- **THEN** the result holds 50 problems, and `more` is 10
+
+#### Scenario: A problem names no path of the computer
+
+- **WHEN** a problem of TypeScript names the absolute path of a file of the folder or of a package
+- **THEN** the message of the result holds no absolute path
+
+### Requirement: The check makes the types of the props in memory
+
+The check SHALL make the file of the generated types (`<Name>.script.gen.ts` or `<name>.view.gen.ts`) in memory, from the sidecar and the definitions of the target at the time of the call, with the text that the generator writes. It SHALL NOT read a generated file of that name from the disk. With no `props` in the sidecar, it SHALL make the prop map from the labels of the fields, and the result SHALL hold that map in `props`.
+
+#### Scenario: A field that was added before the call
+
+- **WHEN** a client calls `addField` for `Color` with the label `rate` and the type `number`, and then `checkScript` with a sidecar that maps `rate` to the new field and code that reads `rate` as a number
+- **THEN** the result holds `passes: true`
+
+#### Scenario: A generated file that is not current
+
+- **WHEN** the scripts folder holds a `Color.script.gen.ts` with the prop `old`, and code uses the prop `old`, which the sidecar does not have
+- **THEN** the result holds a problem for `old`
+
+#### Scenario: A sidecar with no props
+
+- **WHEN** a client calls `checkScript` with `sidecar: { "componentType": <Counter> }`
+- **THEN** `props` of the result maps `count` to the field `count`, and `types` holds the member `count`
+
+#### Scenario: A field that does not exist
+
+- **WHEN** the sidecar maps the prop `size` to a field that the component type does not have
+- **THEN** the result holds the warning of the generator for that prop, and code that uses `size` has a problem
+
+#### Scenario: A component type that does not exist
+
+- **WHEN** the sidecar names a component type that the target does not have
+- **THEN** the result holds a problem for the sidecar that names the component type
+
+### Requirement: The check of a script finds what the load refuses
+
+The check of a script SHALL give a problem for syntax that Node.js cannot strip, a type import with no `import type`, a value import of a file with a path that Node.js does not load, a default export that is not an object of handlers, a handler that is not a function, a handler name that is not correct, an `async` handler, and a second script of one component type. The text for a fault of the load SHALL be the text of the load.
+
+#### Scenario: Syntax that Node.js cannot strip
+
+- **WHEN** the code holds an `enum`
+- **THEN** the result holds a problem with the code `TS1294`
+
+#### Scenario: A value import with a .js path
+
+- **WHEN** the code imports the value `COLORS` from `./colors.js`, and the folder holds `colors.ts`
+- **THEN** the result holds a problem that names the path `./colors.ts`
+
+#### Scenario: A value import with a .ts path
+
+- **WHEN** the code imports the value `COLORS` from `./colors.ts`, and the folder holds `colors.ts`
+- **THEN** the result holds `passes: true`
+
+#### Scenario: No default export
+
+- **WHEN** the code has no default export, or the default export is a function, an array, or a number
+- **THEN** the result holds the problem `Count.ts: the default export is not an object of handlers`
+
+#### Scenario: A handler with no annotation
+
+- **WHEN** the code is `export default { 'time/advance': () => ({ color: 1 }) }` with no `satisfies`
+- **THEN** the result holds a problem at the default export with the code `TS1360`
+
+#### Scenario: A handler name
+
+- **WHEN** the default export has the handler `Reset_Title`
+- **THEN** the result holds the problem of the load for that name
+
+#### Scenario: An async handler
+
+- **WHEN** a handler of the default export is `async`
+- **THEN** the result holds `passes: false`
+
+#### Scenario: A prop that the prop map does not have
+
+- **WHEN** a handler of `Color` with no annotation of its result returns `{ color: '#b91c1c', colour: '#b91c1c' }`
+- **THEN** the result holds a problem that names the prop `colour`
+
+#### Scenario: A second script of one component type
+
+- **WHEN** a client calls `checkScript` with the name `Other` and a sidecar with the component type of the script `Color` of the folder
+- **THEN** the result holds the problem `Color.script.json and Other.script.json have the same component type <ID>`
+
+#### Scenario: Types that the script declares
+
+- **WHEN** the code declares its own type of the props, equal to the generated type, and annotates the handlers with `Script<Props>`
+- **THEN** the result holds `passes: true`
+
+### Requirement: The check of a view finds what the renderer refuses
+
+The check of a view SHALL check the JSX and the default export of the code as a React component of the generated props. It SHALL give a problem for a default export that is not a function, for a required prop that the prop map does not have, for a sidecar whose kind is not `react`, for a reserved prop name, and for a second React view of one component type. A view that declares its prop `wishem` as `ViewTools` with no names SHALL pass.
+
+#### Scenario: A wrong value for setField
+
+- **WHEN** the code of a view calls `wishem.setField('count', 'ten')` with the generated props, and `count` is a `number` field
+- **THEN** the result holds a problem with the code `TS2345` and the line of the call
+
+#### Scenario: A prop with no undefined
+
+- **WHEN** a view declares `count: number` for a `number` field
+- **THEN** the result holds a problem at the default export with the code `TS2322`
+
+#### Scenario: A memo
+
+- **WHEN** the default export of a view is the result of `memo`
+- **THEN** the result holds a problem that says that the default export is not a function
+
+#### Scenario: An element that does not exist
+
+- **WHEN** the code of a view holds `<notatag />`
+- **THEN** the result holds a problem with the code `TS2339`
+
+#### Scenario: A PixiJS sidecar
+
+- **WHEN** a client calls `checkView` for a name whose sidecar has the kind `pixi`
+- **THEN** the result holds a problem that names the kind, and says that the check takes React views only
+
+### Requirement: Code reaches only its folder and the type packages
+
+A script SHALL import only files of its folder and types of `@thrashplay/wishem-scripts`. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page. Each other import, a reference directive, and `// @ts-nocheck` SHALL be a problem. The check SHALL read no other file because of the code.
+
+#### Scenario: A Node.js module
+
+- **WHEN** the code of a script imports `node:fs`
+- **THEN** the result holds a problem that names `node:fs` and what a script can import
+
+#### Scenario: A file out of the folder
+
+- **WHEN** the code imports `../secret.ts` or `/etc/hostname`, or has the directive `/// <reference path="/etc/hostname" />`
+- **THEN** the result holds a problem for each one, and the check reads none of the files
+
+#### Scenario: A link out of the folder
+
+- **WHEN** the code imports `./link.ts`, and that file is a link to a file out of the folder
+- **THEN** the result is an error result that names the file, and the text of the target is in no result
+
+#### Scenario: A type import in a comment or an expression
+
+- **WHEN** the code holds `type Q = import('../secret.ts').Q`
+- **THEN** the result holds a problem for that import
+
+#### Scenario: A value of a type package
+
+- **WHEN** the code of a script has a value import of `@thrashplay/wishem-scripts`
+- **THEN** the result holds a problem that says to import only types
+
+### Requirement: The limits of a check end it
+
+A check SHALL end at 10 seconds and at 512 MB of memory. The code SHALL have at most 256 KiB, the sidecar 64 KiB, and the files of the folder that the code imports 200 files, 256 KiB for each file, and 4 MiB together. One check SHALL run at a time, and at most 4 SHALL wait. Each limit SHALL give an error result that names the limit. The workbench SHALL continue, and the next check SHALL run.
+
+#### Scenario: Types that do not end
+
+- **WHEN** a client calls `checkScript` with code whose types need more time than the limit
+- **THEN** the result is an error result that starts with `The check did not end in 10 seconds, so it was stopped.`, the process of the check is gone, and the next check gives its result
+
+#### Scenario: Types that need too much memory
+
+- **WHEN** a client calls `checkScript` with code whose types need more memory than the limit
+- **THEN** the result is an error result that starts with `The check needed more than 512 MB of memory, so it was stopped.`, the workbench continues, and the next check gives its result
+
+#### Scenario: Code that is too large
+
+- **WHEN** a client calls `checkScript` with code of 262145 bytes
+- **THEN** the result is an error result that names the size and the limit, and no check runs
+
+#### Scenario: Too many checks
+
+- **WHEN** one check runs and 4 wait, and a client sends one more
+- **THEN** the result of that one is an error result that says that 5 checks run or wait, and the other checks give their results
+
+### Requirement: A check process runs no code of the designer and leaves nothing
+
+The check SHALL run in a child process of the workbench process that starts at the first check. The process SHALL have no permission to write a file, to start a process, or to use the network, and an empty environment. It SHALL end after 60 seconds with no check, when the tool server closes, and when the workbench process ends, also during a check.
+
+#### Scenario: The code does not run
+
+- **WHEN** the code of a check has a statement at its top level that writes a file
+- **THEN** the file does not exist after the check
+
+#### Scenario: The tool server closes during a check
+
+- **WHEN** the tool server closes while a check runs
+- **THEN** the call gets an error, and the process of the check is gone before the close ends
+
+#### Scenario: The workbench process is killed during a check
+
+- **WHEN** the workbench process gets `SIGKILL` while a check runs that does not end
+- **THEN** at most 2 seconds later the process of the check is gone
+
+#### Scenario: A workbench with no check
+
+- **WHEN** the workbench runs and no client calls a check tool
+- **THEN** no process of a check exists
+
+### Requirement: checkCode is the check of the package agent
+
+`@thrashplay/wishem-agent` SHALL export `createCodeChecker`, whose `checkCode(kind, name, code, sidecar, definitions, files)` gives the result of a check, with no tool server and no hub. `files` SHALL give the folder and texts that replace files of the folder. A limit or a fault SHALL reject with a `CodeCheckError` that has a `reason`.
+
+#### Scenario: A text replaces a file
+
+- **WHEN** `files.texts` gives a text for `colors.ts`, and the file `colors.ts` of the folder has a different text
+- **THEN** the check uses the text
+
+#### Scenario: A text for a file that does not exist
+
+- **WHEN** `files.texts` gives `Other.script.json` with the component type of the checked sidecar, and the folder has no such file
+- **THEN** the check gives the problem of the second script
+
+#### Scenario: A file that the texts remove
+
+- **WHEN** `files.texts` gives `null` for `colors.ts`, and the code imports `./colors.ts`
+- **THEN** the check gives a problem for the import
