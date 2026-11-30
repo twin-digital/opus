@@ -1,0 +1,167 @@
+// @vitest-environment node
+import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, expect, it } from 'vitest'
+
+const CHILD = fileURLToPath(new URL('script-errors.child.ts', import.meta.url))
+
+/** The limit of the wait for the end of the child: at least 3 times the expected time of less than 1 second. */
+const END_MS = 10_000
+
+/** The limit of the test: more than `END_MS`. */
+const TEST_MS = 30_000
+
+interface Run {
+  code: number | null
+  lines: string[]
+  stderr: string
+}
+
+describe('script errors in a process', () => {
+  let child: ChildProcess | undefined
+
+  afterEach(() => {
+    child?.kill('SIGKILL')
+    child = undefined
+  })
+
+  const run = (scenario: string, folder = ''): Promise<Run> =>
+    new Promise((resolve, reject) => {
+      const started = spawn(process.execPath, ['--conditions=source', CHILD, scenario, folder], { stdio: ['ignore', 'pipe', 'pipe'] })
+      child = started
+      let stdout = ''
+      let stderr = ''
+      started.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString()
+      })
+      started.stderr.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString()
+      })
+      const timer = setTimeout(() => {
+        reject(new Error(`the case ${scenario} did not end in ${String(END_MS)} ms`))
+      }, END_MS)
+      started.on('close', (code) => {
+        clearTimeout(timer)
+        const lines = stdout
+          .split('\n')
+          .filter((line) => line.startsWith('LINE '))
+          .map((line) => line.slice(5))
+        resolve({ code, lines, stderr })
+      })
+    })
+
+  describe('an error that no script made', () => {
+    it.each(['own-rejection', 'own-timer'])(
+      'ends the process with code 1 and its text for %s',
+      { timeout: TEST_MS },
+      async (name) => {
+        const result = await run(name)
+        expect(result.code).toBe(1)
+        expect(result.stderr).toContain('own boom')
+        expect(result.lines).toEqual([])
+      },
+    )
+
+    it('ends the process with code 1 for a reason with hostile traps', { timeout: TEST_MS }, async () => {
+      const result = await run('own-hostile')
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('{}')
+    })
+
+    it('ends the process with code 1 after an error of a script', { timeout: TEST_MS }, async () => {
+      const result = await run('own-after-scope')
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('own boom')
+      expect(result.lines).toEqual(['the script A has an asynchronous error: scope boom'])
+    })
+  })
+
+  describe('an error that a script made', () => {
+    it.each([
+      ['scope-rejection', 'boom'],
+      ['scope-timer', 'timer boom'],
+      ['scope-socket', 'ECONNREFUSED'],
+    ])('gives one line and continues for %s', { timeout: TEST_MS }, async (name, text) => {
+      const result = await run(name)
+      expect(result.code).toBe(0)
+      expect(result.lines).toHaveLength(1)
+      expect(result.lines[0]).toMatch(new RegExp(`^the script A has an asynchronous error: .*${text}`))
+    })
+
+    it('gives one line for two errors of one script', { timeout: TEST_MS }, async () => {
+      const result = await run('scope-two-errors')
+      expect(result.code).toBe(0)
+      expect(result.lines).toEqual(['the script A has an asynchronous error: first'])
+    })
+
+    it('gives one line for each of two scripts', { timeout: TEST_MS }, async () => {
+      const result = await run('scope-two-scopes')
+      expect(result.code).toBe(0)
+      expect([...result.lines].sort()).toEqual([
+        'the script A has an asynchronous error: first',
+        'the script B has an asynchronous error: second',
+      ])
+    })
+
+    it('gives a line with no text for a reason with hostile traps', { timeout: TEST_MS }, async () => {
+      const result = await run('scope-hostile')
+      expect(result.code).toBe(0)
+      expect(result.lines).toEqual(['the script A has an asynchronous error: The error has no text.'])
+    })
+
+    it('gives one line when a trap of the reason starts a rejection', { timeout: TEST_MS }, async () => {
+      const result = await run('scope-trap-rejection')
+      expect(result.code).toBe(0)
+      expect(result.lines).toHaveLength(1)
+    })
+
+    it('limits the length of the line', { timeout: TEST_MS }, async () => {
+      const result = await run('scope-long')
+      expect(result.code).toBe(0)
+      expect(result.lines).toHaveLength(1)
+      expect((result.lines[0] ?? '').length).toBeLessThan(1000)
+      expect(result.lines[0]).toMatch(/^the script A has an asynchronous error: x+/)
+    })
+  })
+
+  describe('the load of a script file', () => {
+    let folder = ''
+
+    afterEach(async () => {
+      await rm(folder, { recursive: true, force: true })
+    })
+
+    it.each([
+      ['a timer', "setTimeout(() => { throw new Error('top boom') }, 0)"],
+      ['a rejection', "void Promise.reject(new Error('top boom'))"],
+    ])('gives one line for an error of the top-level code that starts %s', { timeout: TEST_MS }, async (_name, code) => {
+      folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
+      await writeFile(
+        join(folder, 'Top.script.json'),
+        JSON.stringify({ componentType: 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512', props: {} }),
+      )
+      await writeFile(join(folder, 'Top.ts'), `${code}\nexport default {}\n`)
+      const result = await run('load-folder', folder)
+      expect(result.code).toBe(0)
+      expect(result.lines).toEqual(['the script Top has an asynchronous error: top boom'])
+    })
+  })
+
+  describe('code of ours that a script starts', () => {
+    it('ends the process for an error of the work of the line function', { timeout: TEST_MS }, async () => {
+      const result = await run('log-in-scope')
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('log boom')
+    })
+
+    it('ends the process for an error of a function that leaves the scope', { timeout: TEST_MS }, async () => {
+      const result = await run('out-of-scope')
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('given boom')
+    })
+  })
+})
