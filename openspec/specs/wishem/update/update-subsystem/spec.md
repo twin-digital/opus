@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the update subsystem of Wishem: the one model subsystem that runs the native behaviors of a construct at each tick, the contract of a native behavior, and the order in which the behaviors run, so that each rule of a tick has one owner (rule R22).
+Defines the update subsystem of Wishem: the one model subsystem that runs the scripts of a construct, the events that it sends to their handlers, the order in which the handlers run, the faults and the reloads of the scripts, and the part `update` that holds their state, so that each rule of a tick has one owner (rule R22).
 
 ## Requirements
 
@@ -23,7 +23,7 @@ The package `@thrashplay/wishem-update` SHALL make two model subsystems from one
 #### Scenario: A store with a different ID
 
 - **WHEN** the update wraps a store with the ID `product`
-- **THEN** the wrapped store has the ID `product`, the update subsystem has the ID `update`, and the input types of each of the two are the input types of that store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, and `update/reload-failed`
+- **THEN** the wrapped store has the ID `product`, the update subsystem has the ID `update`, and the input types of each of the two are the input types of that store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, `update/reload-failed`, `update/send`, and `update/resume`
 
 #### Scenario: A write into a different store
 

@@ -670,7 +670,7 @@ A product construct SHALL apply `update/start` after its hub starts and before t
 #### Scenario: The flags of a product construct process
 
 - **WHEN** the construct manager starts `play`
-- **THEN** `process.execArgv` of the process of `play` holds `--permission` and only `--allow-fs-read` flags on Node.js 24, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false` in that process
+- **THEN** `process.execArgv` of the process of `play` holds `--permission`, `--allow-net`, and `--allow-fs-read` flags and no other flag, and `process.permission.has('child')`, `process.permission.has('worker')`, and `process.permission.has('fs.write')` are `false` in that process
 
 #### Scenario: A handler starts a worker thread
 
