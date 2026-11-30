@@ -130,7 +130,8 @@ for (const issue of waiting) {
 
 section('Break-test issues that are open')
 const open =
-  json('gh', ['api', `repos/${REPO}/issues?state=open&labels=app:wishem&sort=created&direction=desc&per_page=100`]) ?? []
+  json('gh', ['api', `repos/${REPO}/issues?state=open&labels=app:wishem&sort=created&direction=desc&per_page=100`]) ??
+  []
 for (const issue of open.filter((entry) => entry.title.startsWith('Break-test:'))) {
   console.log(`- #${issue.number} ${issue.title}`)
 }
