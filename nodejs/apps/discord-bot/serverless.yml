@@ -24,7 +24,7 @@ stages:
 
 provider:
   name: aws
-  runtime: nodejs22.x
+  runtime: nodejs26.x
   stage: ${opt:stage, 'dev'}
   region: ${param:region}
   profile: ${param:profile, ''}

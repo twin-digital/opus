@@ -291,6 +291,9 @@ const call = (context: RouteContext, method: string, path: string, body?: unknow
 
 // -- tests ------------------------------------------------------------------
 
+// Monte Carlo tests are CPU-bound: about 1 s on an idle machine, over 5 s on a loaded CI runner.
+const MC_TEST_MS = 20_000
+
 describe('routes', () => {
   it('serves the board page', () => {
     const { context } = makeApp()
@@ -510,7 +513,7 @@ describe('routes', () => {
     expect(app.evaluating).toBe(false)
   })
 
-  it('mc engine never blocks the route: stale-then-fresh with a computing flag', async () => {
+  it('mc engine never blocks the route: stale-then-fresh with a computing flag', { timeout: MC_TEST_MS }, async () => {
     const { app, context } = makeApp({ evalMode: 'mc', mcSamples: 12 })
     // First request returns immediately with an empty computing slate; board/state still serve.
     const first = call(context, 'GET', '/api/evaluate').json as {
@@ -577,50 +580,58 @@ describe('routes', () => {
     expect(fresh.candidates.some((candidate) => candidate.playerId === 'p-RB1')).toBe(false)
   })
 
-  it('the stale computing payload carries live turn fields and drops drafted candidates', async () => {
-    const { app, context } = makeApp({ evalMode: 'mc', mcSamples: 12 })
-    call(context, 'GET', '/api/evaluate')
-    await app.settleEvaluation()
-    // Ten picks land: it becomes my turn while the MC refresh is still in flight.
-    const gone = ['p-RB1', 'p-RB2', 'p-RB3', 'p-RB4', 'p-WR1', 'p-WR2', 'p-WR3', 'p-QB1', 'p-QB2', 'p-TE1']
-    for (const playerId of gone) {
-      expect(call(context, 'POST', '/api/mark', { playerId, teamId: 'unknown' }).status).toBe(200)
-    }
-    const stale = call(context, 'GET', '/api/evaluate').json as {
-      computing: boolean
-      myTurn: boolean
-      currentOverall: number
-      onClockTeamId: number | null
-      candidates: { playerId: string }[]
-    }
-    expect(stale.computing).toBe(true)
-    expect(stale.myTurn).toBe(true)
-    expect(stale.currentOverall).toBe(11)
-    expect(stale.onClockTeamId).toBe(13)
-    expect(stale.candidates.length).toBeGreaterThan(0)
-    expect(stale.candidates.some((candidate) => gone.includes(candidate.playerId))).toBe(false)
-    await app.settleEvaluation()
-  })
+  it(
+    'the stale computing payload carries live turn fields and drops drafted candidates',
+    { timeout: MC_TEST_MS },
+    async () => {
+      const { app, context } = makeApp({ evalMode: 'mc', mcSamples: 12 })
+      call(context, 'GET', '/api/evaluate')
+      await app.settleEvaluation()
+      // Ten picks land: it becomes my turn while the MC refresh is still in flight.
+      const gone = ['p-RB1', 'p-RB2', 'p-RB3', 'p-RB4', 'p-WR1', 'p-WR2', 'p-WR3', 'p-QB1', 'p-QB2', 'p-TE1']
+      for (const playerId of gone) {
+        expect(call(context, 'POST', '/api/mark', { playerId, teamId: 'unknown' }).status).toBe(200)
+      }
+      const stale = call(context, 'GET', '/api/evaluate').json as {
+        computing: boolean
+        myTurn: boolean
+        currentOverall: number
+        onClockTeamId: number | null
+        candidates: { playerId: string }[]
+      }
+      expect(stale.computing).toBe(true)
+      expect(stale.myTurn).toBe(true)
+      expect(stale.currentOverall).toBe(11)
+      expect(stale.onClockTeamId).toBe(13)
+      expect(stale.candidates.length).toBeGreaterThan(0)
+      expect(stale.candidates.some((candidate) => gone.includes(candidate.playerId))).toBe(false)
+      await app.settleEvaluation()
+    },
+  )
 
-  it('a version bump mid-eval aborts the stale compute and recomputes for the live board', async () => {
-    const logs: string[] = []
-    const { app, context } = makeApp({ evalMode: 'mc', mcSamples: 12, log: (message) => logs.push(message) })
-    call(context, 'GET', '/api/evaluate')
-    expect(app.evaluating).toBe(true)
-    // The board moves one candidate into the flight: the stale eval must not finish.
-    expect(call(context, 'POST', '/api/mark', { playerId: 'p-RB1', teamId: 'unknown' }).status).toBe(200)
-    await app.settleEvaluation()
-    expect(logs.filter((message) => message.includes('superseded — aborted'))).toHaveLength(1)
-    const settled = call(context, 'GET', '/api/evaluate').json as {
-      computing: boolean
-      candidates: { playerId: string }[]
-    }
-    expect(settled.computing).toBe(false)
-    expect(settled.candidates.length).toBeGreaterThan(0)
-    expect(settled.candidates.some((candidate) => candidate.playerId === 'p-RB1')).toBe(false)
-  })
+  it(
+    'a version bump mid-eval aborts the stale compute and recomputes for the live board',
+    { timeout: MC_TEST_MS },
+    async () => {
+      const logs: string[] = []
+      const { app, context } = makeApp({ evalMode: 'mc', mcSamples: 12, log: (message) => logs.push(message) })
+      call(context, 'GET', '/api/evaluate')
+      expect(app.evaluating).toBe(true)
+      // The board moves one candidate into the flight: the stale eval must not finish.
+      expect(call(context, 'POST', '/api/mark', { playerId: 'p-RB1', teamId: 'unknown' }).status).toBe(200)
+      await app.settleEvaluation()
+      expect(logs.filter((message) => message.includes('superseded — aborted'))).toHaveLength(1)
+      const settled = call(context, 'GET', '/api/evaluate').json as {
+        computing: boolean
+        candidates: { playerId: string }[]
+      }
+      expect(settled.computing).toBe(false)
+      expect(settled.candidates.length).toBeGreaterThan(0)
+      expect(settled.candidates.some((candidate) => candidate.playerId === 'p-RB1')).toBe(false)
+    },
+  )
 
-  it('a complete-but-stale cache never serves a false settled window', async () => {
+  it('a complete-but-stale cache never serves a false settled window', { timeout: MC_TEST_MS }, async () => {
     const { app, context } = makeApp({ evalMode: 'mc', mcSamples: 12 })
     call(context, 'GET', '/api/evaluate')
     await app.settleEvaluation()
@@ -638,7 +649,7 @@ describe('routes', () => {
     expect(settled.computing).toBe(false)
   })
 
-  it('rapid version bumps keep computing continuously true until converged', async () => {
+  it('rapid version bumps keep computing continuously true until converged', { timeout: MC_TEST_MS }, async () => {
     const { app, context } = makeApp({ evalMode: 'mc', mcSamples: 12 })
     call(context, 'GET', '/api/evaluate')
     await app.settleEvaluation()

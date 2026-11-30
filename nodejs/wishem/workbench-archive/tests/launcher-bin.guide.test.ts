@@ -31,5 +31,5 @@ await test('the bin refuses an old Node.js with one line and no stack trace', as
     BIN_MS,
   )
   assert.equal(result.code, 1, result.lines.join('\n'))
-  assert.deepEqual(result.lines, ['wishem: the workbench needs Node.js 24. This is Node.js 20.10.0.'])
+  assert.deepEqual(result.lines, ['wishem: the workbench needs Node.js 26 or later. This is Node.js 20.10.0.'])
 })

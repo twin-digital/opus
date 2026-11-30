@@ -28,7 +28,7 @@ The milestone A4 delivered the sample product and a workbench that mounts a prod
 
 ## What you need
 
-- A Linux or macOS computer with Node.js 24 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
+- A Linux or macOS computer with Node.js 26 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
 - A new checkout of the repository.
 - A web browser, for the actions on the page.
 - Docker, local or remote through `DOCKER_HOST`, only for the script `page-driver.mjs`. A person with a web browser does not need it.

@@ -58,14 +58,14 @@ RUN arch="$(dpkg --print-architecture)" \
 ENV NVM_DIR=/usr/local/share/nvm
 ENV PATH=${NVM_DIR}/current/bin:${PATH}
 ARG NVM_VERSION=0.40.1
-ARG NODE_VERSION=24
+ARG NODE_VERSION=26
 RUN mkdir -p "$NVM_DIR" \
   && curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh" | PROFILE=/dev/null bash \
   && . "$NVM_DIR/nvm.sh" \
   && nvm install "$NODE_VERSION" \
   && nvm alias default "$NODE_VERSION" \
   && ln -s "$NVM_DIR/versions/node/$(nvm version default)" "$NVM_DIR/current" \
-  && corepack enable \
+  && npm install -g corepack@0.36.0 && corepack enable \
   && nvm cache clear \
   && printf '\nexport NVM_DIR=%s\n[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"\n' "$NVM_DIR" >> /etc/bash.bashrc \
   && chown -R vscode:vscode "$NVM_DIR"

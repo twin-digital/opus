@@ -42,3 +42,26 @@ if (!('ResizeObserver' in globalThis)) {
 // when called (TanStack Router calls it on navigation). Override it unconditionally
 // with a no-op to keep the test log clean.
 window.scrollTo = () => {}
+
+// Node.js 26 defines a global `localStorage` that is undefined without `--localstorage-file`.
+if (typeof window.localStorage === 'undefined') {
+  const items = new Map<string, string>()
+  const storage: Storage = {
+    get length() {
+      return items.size
+    },
+    clear: () => {
+      items.clear()
+    },
+    getItem: (key) => items.get(key) ?? null,
+    key: (index) => [...items.keys()][index] ?? null,
+    removeItem: (key) => {
+      items.delete(key)
+    },
+    setItem: (key, value) => {
+      items.set(key, value)
+    },
+  }
+  Object.defineProperty(window, 'localStorage', { value: storage, configurable: true })
+  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true })
+}

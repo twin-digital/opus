@@ -4,7 +4,7 @@ The workbench archive of Wishem. This package holds the archive writer, the `wis
 
 ## The archive writer
 
-The writer makes one file, `wishem-workbench-<version>.tgz`. The file is an npm package with the name `@thrashplay/wishem`, `"private": true`, the bin `wishem`, and the engine Node.js 24.
+The writer makes one file, `wishem-workbench-<version>.tgz`. The file is an npm package with the name `@thrashplay/wishem`, `"private": true`, the bin `wishem`, and the engine Node.js 26 or later (`>=26`).
 
 ```bash
 pnpm build --filter "@thrashplay/wishem..."

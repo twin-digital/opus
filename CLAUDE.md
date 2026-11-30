@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for agents working in **Opus** (`@twin-digital/monorepo`) — Twin Digital's monorepo of public works. ESM-only TypeScript, managed with **pnpm** + **turbo**. Node 24, pnpm 10.
+Guidance for agents working in **Opus** (`@twin-digital/monorepo`) — Twin Digital's monorepo of public works. ESM-only TypeScript, managed with **pnpm** + **turbo**. Node 26, pnpm 11.
 
 ## Layout
 

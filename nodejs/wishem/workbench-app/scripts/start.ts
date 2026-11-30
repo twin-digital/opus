@@ -355,6 +355,12 @@ const scriptHostStartLimit = (): number | undefined => {
   return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
+/** The call limit of the script host, from `WISHEM_TEST_SCRIPT_HOST_CALL_LIMIT_MS`. Only the tests set it. */
+const scriptHostCallLimit = (): number | undefined => {
+  const value = Number(process.env.WISHEM_TEST_SCRIPT_HOST_CALL_LIMIT_MS)
+  return Number.isInteger(value) && value > 0 ? value : undefined
+}
+
 /** Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once. */
 const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T> => {
   const before = new Set(process.listeners('SIGTERM'))
@@ -435,12 +441,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   let host: ScriptHost | undefined
   if (scripts !== undefined) {
     const startTimeoutMs = options.startTimeoutMs ?? scriptHostStartLimit()
+    const callTimeoutMs = options.callTimeoutMs ?? scriptHostCallLimit()
     try {
       host = await startScriptHost({
         folder: resolve(scripts),
         byteIndex: 'bytes',
         ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
-        ...(options.callTimeoutMs === undefined ? {} : { callTimeoutMs: options.callTimeoutMs }),
+        ...(callTimeoutMs === undefined ? {} : { callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
         onLine: (text) => {
           log(`wishem: scripts: ${text}`)

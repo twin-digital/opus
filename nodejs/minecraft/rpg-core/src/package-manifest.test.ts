@@ -38,7 +38,7 @@ describe('the package a consumer depends on', () => {
   })
 
   it('supports the current Node LTS', () => {
-    expect(manifest.engines?.node).toBe('24.x')
+    expect(manifest.engines?.node).toBe('26.x')
   })
 })
 
