@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { rmSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { extract } from 'tar'
@@ -14,10 +14,6 @@ import type { ProductBuild } from './build-product.js'
 // Measured: a build takes under 1 s. Limit: each test 15 s.
 const BUILD_MS = 15_000
 
-const IMAGE_TYPE = 'ct_8a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
-const IMAGE_FIELD = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
-const ENTITY = 'e_6b1f0c2a-9d3e-4f58-a7b4-1c2d3e4f5a6b'
-
 const names = async (folder: string) =>
   (await readdir(folder, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
@@ -29,25 +25,9 @@ describe('buildProduct with bytes', () => {
   let count = 0
 
   /** A product with an asset of `H1`, and an entity with a `bytes` value when `entityHash` is set. */
-  const product = async (options: AssetProductOptions & { entityHash?: string } = {}) => {
+  const product = async (options: AssetProductOptions = {}) => {
     const folder = join(root, `product-${String(count++)}`)
     await writeAssetProduct(folder, options)
-    if (options.entityHash !== undefined) {
-      const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as { entities: unknown[] }
-      state.entities.push({
-        id: ENTITY,
-        enabled: true,
-        components: [
-          {
-            id: 'c_00000000-0000-4000-8000-0000000000b2',
-            type: IMAGE_TYPE,
-            enabled: true,
-            fields: { [IMAGE_FIELD]: options.entityHash },
-          },
-        ],
-      })
-      await writeFile(join(folder, 'state.json'), JSON.stringify(state, null, 2))
-    }
     return folder
   }
 
