@@ -47,6 +47,7 @@ These rules apply to each agent, and also to a subagent that has only a brief.
 - For a break-test, follow `docs/break-test-rules.md`.
 - Do not run the pre-commit hook or the pre-push hook. Commit and push with `--no-verify`.
 - Each new package is private. Do not publish to npm.
+- A report of a subagent to the lead agent has at most about 15 lines. Put the detail in the report file.
 
 ## Autonomous work
 
