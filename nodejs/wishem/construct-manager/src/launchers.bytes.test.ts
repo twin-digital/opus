@@ -234,6 +234,19 @@ export default {
     expect(unhandled).toEqual([])
   })
 
+  it('answers 503 for bytes that cannot be encoded, and the next read works', { timeout: TEST_MS }, async () => {
+    let calls = 0
+    const readBytes: ReadBytes = () => {
+      calls += 1
+      // `Buffer.from` refuses a value that is not a byte array
+      return Promise.resolve(calls === 1 ? ({} as unknown as Uint8Array) : BYTES1)
+    }
+    const construct = await run({ readBytes, answerMs: 60000 })
+    expect((await within(get(construct, H1))).status).toBe(503)
+    expect((await within(get(construct, H1))).status).toBe(200)
+    expect(unhandled).toEqual([])
+  })
+
   it('answers 404 for a read that gives no bytes, and the next read works', { timeout: TEST_MS }, async () => {
     let calls = 0
     const readBytes: ReadBytes = () => {

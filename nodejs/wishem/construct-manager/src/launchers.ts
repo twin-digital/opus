@@ -142,7 +142,12 @@ const serveBytes = (child: ChildProcess, readBytes: ReadBytes, answerMs: number)
         done()
       })
     } catch {
-      done()
+      // A message that cannot be serialized gets the error answer
+      if (body.error === true) {
+        done()
+      } else {
+        answer(request, { error: true }, done)
+      }
     }
   }
 
@@ -181,14 +186,13 @@ const serveBytes = (child: ChildProcess, readBytes: ReadBytes, answerMs: number)
     } catch (error) {
       read = Promise.reject(error instanceof Error ? error : new Error(String(error)))
     }
-    read.then(
-      (bytes) => {
-        finish(bytes === undefined ? {} : { base64: Buffer.from(bytes).toString('base64') })
-      },
-      () => {
+    read
+      .then((bytes) => (bytes === undefined ? {} : { base64: Buffer.from(bytes).toString('base64') }))
+      .catch((): BytesAnswer => ({ error: true }))
+      .then(finish)
+      .catch(() => {
         finish({ error: true })
-      },
-    )
+      })
   }
 
   child.on('message', (message: unknown) => {

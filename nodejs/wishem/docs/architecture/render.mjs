@@ -264,6 +264,18 @@ const labelLines = (label) => {
   return split === -1 ? [label] : [label.slice(0, split), label.slice(split + 1)]
 }
 
+/** The chips that the current diagram draws. */
+const chips = []
+
+/** Fails the run when a chip is less than 4 units from an edge of the image. */
+const checkChips = (width, height) => {
+  for (const { x, y, w, h, line } of chips.splice(0)) {
+    if (x < 4 || y < 4 || x + w > width - 4 || y + h > height - 4) {
+      throw new Error(`The label "${line.replaceAll('\n', ' ')}" is less than 4 units from the edge of the image`)
+    }
+  }
+}
+
 /** The size of the chip of a label. */
 const chipSize = (label) => ({
   w: Math.max(...labelLines(label).map((line) => textWidth(line, { size: SIZE.detail, weight: 500 }))) + CHIP_PAD,
@@ -368,6 +380,7 @@ const arrow = (c, item) => {
     const { line, at } = item.label
     const lines = labelLines(line)
     const chip = chipSize(line)
+    chips.push({ x: at[0] - chip.w / 2, y: at[1] - chip.h / 2, w: chip.w, h: chip.h, line })
     const color = item.tone === 'flow' ? c.flow : c.fgMuted
     out.push(
       rect(
@@ -496,6 +509,7 @@ const relationship = (c, item) => {
   if (label !== undefined) {
     const chip = chipSize(label.line)
     const [ax, ay] = label.at
+    chips.push({ x: ax - chip.w / 2, y: ay - chip.h / 2, w: chip.w, h: chip.h, line: label.line })
     out.push(
       rect(
         { x: ax - chip.w / 2, y: ay - chip.h / 2, w: chip.w, h: chip.h },
@@ -1327,7 +1341,7 @@ const containers = {
       cProcess,
       cPcp,
       78,
-      'Starts, stops, reaches\nthe hub, and gives\nbytes [child process,\nlink and bytes\nover IPC]',
+      'Starts, stops,\nreaches the hub,\nand gives bytes\n[child process,\nlink and bytes\nover IPC]',
     ),
     stacked('flow', cProcess, cPcp, 240, 'Passes the\nproduct links\n[WebSocket]'),
     rel(
@@ -2148,7 +2162,7 @@ const componentsWorkbenchProcess = {
     rel(
       'flow',
       [bottom(wLauncher, 173), top(wPcp, 173)],
-      'Starts, stops, reaches the hub, and gives bytes\n[child process, link and bytes over IPC]',
+      'Starts, stops, reaches the hub, and\ngives bytes [child process, link, IPC]',
       [173, WP_GROUP_BOTTOM + 24],
     ),
 
@@ -2941,10 +2955,12 @@ const shadowFilter = (c, theme) =>
 const renderDiagram = (diagram, theme, tokens) => {
   const c = buildColors(tokens, theme)
   const { width, height } = diagram
+  chips.length = 0
   const body = order
     .flatMap((kind) => diagram.items.filter((item) => item.kind === kind))
     .map((item) => layers[item.kind](c, item))
     .join('\n')
+  checkChips(width, height)
   const title = text(c, {
     x: 24,
     y: 36,
