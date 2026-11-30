@@ -302,6 +302,8 @@ describe('a handler that returns a promise', () => {
       const native = Promise.prototype.then
       const { tick, update } = await begin(advance(() => Promise.resolve(1)))
       let fromSilence = 0
+      let pending: ReturnType<typeof tick>
+      // The replacement stays in place only during the synchronous call of the handler.
       Promise.prototype.then = function () {
         if (new Error('probe').stack?.includes('silence')) {
           fromSilence += 1
@@ -309,11 +311,12 @@ describe('a handler that returns a promise', () => {
         return Promise.reject(new Error('patched'))
       }
       try {
-        await tick()
-        await late()
+        pending = tick()
       } finally {
         Promise.prototype.then = native
       }
+      await pending
+      await late()
       expect(fromSilence).toBe(0)
       expect(rejections).toEqual([])
       expect(update().fault?.message).toBe(PROMISE)
