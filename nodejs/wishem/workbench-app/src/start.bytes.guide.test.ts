@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Runs the steps 9, 9a, 9b, 9c, and 10 of the test guide of the change 897-serve-bytes with a real `startWorkbench`.
+// Runs the bytes guide steps (9, 9a, 9b, 9c, 10) with a real `startWorkbench`.
 // A `connectLink` client is the page: it stays open and waits for the events of its port.
 import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
