@@ -41,7 +41,7 @@ The writer SHALL refuse to write the archive when a package that the archive hol
 
 ### Requirement: The workbench archive holds the runtime packages of the workbench
 
-The archive SHALL be an npm package with the name `@thrashplay/wishem`, `"private": true`, the bin `wishem`, and the engine Node.js 24. It SHALL hold each Wishem package that the workbench uses at run time, with `package.json`, `dist/`, `src/`, and the other files that the package reads at run time. It SHALL hold no test file and no third-party package.
+The archive SHALL be an npm package with the name `@thrashplay/wishem`, `"private": true`, the bin `wishem`, and the engine Node.js 26. It SHALL hold each Wishem package that the workbench uses at run time, with `package.json`, `dist/`, `src/`, and the other files that the package reads at run time. It SHALL hold no test file and no third-party package.
 
 #### Scenario: The files of the archive
 
@@ -100,9 +100,9 @@ The `wishem` command of an installed workbench SHALL have the subcommands `new`,
 - **WHEN** the designer runs `wishem start workbench/model --port 0` in a new project
 - **THEN** the command prints the address of the link, as the `wishem` command of a checkout does
 
-### Requirement: The installed workbench needs Node.js 24
+### Requirement: The installed workbench needs Node.js 26 or later
 
-The installed `wishem` command SHALL refuse to run on a Node.js with a major version other than 24. It SHALL print `wishem: the workbench needs Node.js 24. This is Node.js <version>.` and end with exit code 1.
+The installed `wishem` command SHALL refuse to run on a Node.js with a major version lower than 26. It SHALL print `wishem: the workbench needs Node.js 26. This is Node.js <version>.` and end with exit code 1.
 
 #### Scenario: A different Node.js
 

@@ -156,7 +156,7 @@ describe('writeWorkbenchArchive result', () => {
       private: true,
       type: 'module',
       bin: { wishem: 'bin/wishem.js' },
-      engines: { node: '24.x' },
+      engines: { node: '26.x' },
       dependencies: {
         '@thrashplay/wishem-a': '0.0.0',
         '@thrashplay/wishem-b': '0.0.0',
