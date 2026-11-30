@@ -1,8 +1,0 @@
-T5 fixer report (change 898)
-I1: single-line doc comments of added lines in renderer.ts, types.ts, renderer.assets.test.ts are multi-line. No other code file had one.
-I2: new src/images-example.test.ts runs the README "Images" snippet (ready, loading first/later, failed) and checks guide snippet == README snippet.
- Failing run: .superpowers/T5-fail3.txt (guide broken on purpose: 1 failed). README break (visible=true): 2 failed. Both restored.
-M2: removed .catch(() => undefined). Break (no bitmap.close in texture-cache.ts line 191): 2 tests fail "did not happen in 3000 ms". Restored.
-M3: removed `limits` from RendererInternals, startRendererWith and the test setup (no test used it).
-Checks of renderer-pixi: lint, typecheck, test (259 pass), build exit 0 (.superpowers/T5-fix-*.txt).
-Note: images-example.test.ts has one eslint-disable for new Function (runs README text).
