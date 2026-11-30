@@ -1,5 +1,6 @@
 import {
   enabledComponents,
+  type Asset,
   type ComponentTypeDefinition,
   type Entity,
   type FieldValue,
@@ -19,14 +20,15 @@ import {
   type ReactNode,
 } from 'react'
 import type { ViewProps, ViewTable } from './collect-views.js'
+import { bytesUrlOf } from './bytes-url.js'
 import { RESERVED_PROP_NAMES } from './field-names.js'
 import { findHolds } from './hold.js'
 import type { PropMap } from './sidecar.js'
-import { createViewTools, type InputPort } from './view-tools.js'
+import { createViewTools, type InputPort, type ViewTools } from './view-tools.js'
 import { describeWarning, holdWarnings, viewWarnings } from './view-warnings.js'
 
-/** The two operations of a port that a renderer uses. */
-export type PortReader = Pick<Port, 'read' | 'subscribe'>
+/** The operations of a port that a renderer uses. A renderer uses `bytesUrl` only for the function `bytesUrl` of a view. */
+export type PortReader = Pick<Port, 'read' | 'subscribe'> & { bytesUrl?: (hash: string) => string }
 
 export interface RendererProps {
   port: PortReader
@@ -44,13 +46,15 @@ interface ViewHostProps {
   /** The props of the fields. */
   fields: Readonly<Record<string, FieldValue | ReactNode>>
   input: InputPort | undefined
+  assets: readonly Asset[]
+  bytesUrl: ViewTools['bytesUrl']
 }
 
-/** Gives a view its fields and its tools. The tools stay the same until the input port, the component, the definition, or the prop map changes. */
-const ViewHost = ({ view: View, component, definition, propMap, fields, input }: ViewHostProps) => {
+/** Gives a view its fields and its tools. The tools stay the same until the input port, the component, the definition, the prop map, the list of assets, or the function `bytesUrl` changes. */
+const ViewHost = ({ view: View, component, definition, propMap, fields, input, assets, bytesUrl }: ViewHostProps) => {
   const wishem = useMemo(
-    () => createViewTools({ input, component, definition, props: propMap }),
-    [input, component, definition, propMap],
+    () => createViewTools({ input, component, definition, props: propMap, assets, bytesUrl }),
+    [input, component, definition, propMap, assets, bytesUrl],
   )
   return createElement(View, Object.assign({}, fields, { wishem }))
 }
@@ -67,6 +71,7 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
   const subscribe = useCallback((listener: () => void) => port.subscribe(listener), [port])
   const getStore = useCallback(() => port.read().store as Model | undefined, [port])
   const model = useSyncExternalStore(subscribe, getStore)
+  const bytesUrl = useMemo(() => bytesUrlOf(port), [port])
 
   const holds = useMemo(() => (model ? findHolds(views, model) : undefined), [views, model])
   const warnings = useMemo(
@@ -146,6 +151,8 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
             propMap={entry.props}
             fields={fields}
             input={input}
+            assets={model.assets}
+            bytesUrl={bytesUrl}
           />
         </div>,
       ]
