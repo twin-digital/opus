@@ -59,7 +59,7 @@ const fixtureText = (...parts: string[]) => readFile(join(fixture, ...parts), 'u
 const componentOf = (model: { entities: StateFile['entities'] } | undefined, id: string) =>
   model?.entities.flatMap((entity) => entity.components).find((component) => component.id === id)
 
-/** The image of the `Poster` Sprite in a `state.json` or a model, or `'no value'` and `'no component'`. */
+/** The image of the `Poster` Portrait in a `state.json` or a model, or `'no value'` and `'no component'`. */
 export const imageIn = (model: { entities: StateFile['entities'] } | undefined): unknown => {
   const component = componentOf(model, C_POSTER_SPRITE)
   return component === undefined ? 'no component' : (component.fields[IMAGE_FIELD] ?? 'no value')

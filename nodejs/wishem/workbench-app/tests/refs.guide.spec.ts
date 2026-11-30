@@ -18,9 +18,9 @@ const TARGET_FIELD = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
 const SPRITE_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 
-const SPRITE_OPTION = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+const SPRITE_OPTION = 'Portrait · c_9d8c7b6a in asset a_5f0e1d2c'
 const IMAGE_PROBLEM =
-  'The reference is not valid: Sprite · c_9d8c7b6a has no field "image" of the type "bytes" that accepts "image/*". Select a different component.'
+  'The reference is not valid: Portrait · c_9d8c7b6a has no field "image" of the type "bytes" that accepts "image/*". Select a different component.'
 const MISSING_PROBLEM = `The reference is not valid: no component has the ID ${SPRITE_COMPONENT}. Select a different component.`
 
 /** The limit of each wait: at least 3 times the expected time of less than 1 second. */
@@ -117,7 +117,7 @@ const restore = async () => {
       expect(isEqual(store.entities, wantedModel.entities)).toBe(true)
       expect(isEqual(product?.entities, wanted.entities)).toBe(true)
       expect(isEqual(product?.assets, wanted.assets)).toBe(true)
-      const sprite = product?.definitions.find((definition) => definition.label === 'Sprite')
+      const sprite = product?.definitions.find((definition) => definition.label === 'Portrait')
       expect(sprite?.fields[0]?.label).toBe('image')
     }).toPass({ timeout: WAIT, intervals: [25, 50, 100, 250] })
   } finally {
