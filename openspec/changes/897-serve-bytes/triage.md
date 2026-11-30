@@ -16,3 +16,10 @@ T4-I5 | I | label boxes cut at the edge in four SVG files | fixed | labels wrapp
 T4-I6 | I | bytes that cannot be encoded cause an unhandled rejection | fixed | error answer, test red first
 T4-M5 | M | the middle catch of the read chain is redundant | deferred | follow-up: the final fix wave of #897 removes it
 T4-M6 | M | fallback of answer for a message that cannot be serialized is untested | deferred | follow-up not needed: a test needs about 400 MB
+T5-I1 | I | render.mjs fails prettier check after the new rel | fixed | Prettier run; re-review clean
+T5-M1 | M | SVG style test loads an img so the CSP never applies | fixed | test opens the SVG as a page; CSP break fails it
+T5-M2 | M | 9b nextWrite resolves on a write of any store | fixed | filter on store product
+T5-M3 | M | guide test clients leak when a wait times out | fixed | cleanup on a timed-out wait
+T5-M4 | M | Vite row lost product views and passes the links | fixed | full row text restored, box taller, both themes viewed
+T5-M5 | M | workbench-app README names the change in permanent docs | fixed | text removed
+T5-M6 | M | removing only sandbox from the CSP leaves all tests green | deferred | follow-up (lead decides): default-src none already blocks the script
