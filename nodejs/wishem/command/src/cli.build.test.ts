@@ -102,7 +102,7 @@ describe('wishem build (the real command)', () => {
         `wishem: product ${MODEL}`,
         `wishem: product scripts ${SCRIPTS}`,
         `wishem: views ${VIEWS}`,
-        'wishem: 2 component types, 1 entity',
+        'wishem: 4 component types, 1 entity',
         `wishem: build at ${out}`,
         `wishem: archive at ${out}.tar.gz`,
       ])

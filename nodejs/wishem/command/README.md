@@ -29,7 +29,7 @@ With `--product`, the command prints the absolute path of the product folder aft
 wishem: model /path/to/model
 wishem: product /path/to/product
 wishem: 1 component type, 1 entity
-wishem: product: 2 component types, 1 entity
+wishem: product: 4 component types, 1 entity
 wishem: link at ws://127.0.0.1:4747/link
 ```
 
@@ -70,7 +70,7 @@ The command makes a product build of the model folder `--product`: the folder `-
 wishem: product /path/to/model
 wishem: product scripts /path/to/scripts
 wishem: views /path/to/views/react
-wishem: 2 component types, 1 entity
+wishem: 4 component types, 1 entity
 wishem: build at /tmp/w/sample-product
 wishem: archive at /tmp/w/sample-product.tar.gz
 ```

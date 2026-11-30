@@ -466,3 +466,98 @@ describe('sendInput', () => {
     expect(await sendInput(undefined, { type: 'a/b' })).toEqual({ ok: false, reason: 'not-permitted', problems: [] })
   })
 })
+
+describe('assetComponent and bytesUrl of createViewTools', () => {
+  const IMAGE = 'ct_aaaaaaaa-0000-4000-8000-0000000000a1'
+  const OTHER = 'ct_aaaaaaaa-0000-4000-8000-0000000000a2'
+  const A1 = 'a_aaaaaaaa-0000-4000-8000-0000000000b1'
+  const A2 = 'a_aaaaaaaa-0000-4000-8000-0000000000b2'
+  const A3 = 'a_aaaaaaaa-0000-4000-8000-0000000000b3'
+  const HASH = `sha256-${'b'.repeat(64)}`
+  const first = { id: 'c_00000000-0000-4000-8000-0000000000c1', type: IMAGE, enabled: true, fields: { h: 'one' } }
+  const second = { id: 'c_00000000-0000-4000-8000-0000000000c2', type: IMAGE, enabled: true, fields: { h: 'two' } }
+  const off = { id: 'c_00000000-0000-4000-8000-0000000000c3', type: OTHER, enabled: false, fields: {} }
+  const assets = [
+    { id: A1, enabled: true, components: [off, first, second] },
+    { id: A2, enabled: false, components: [{ ...first, id: 'c_00000000-0000-4000-8000-0000000000c4' }] },
+    { id: A3, enabled: true, components: [off] },
+  ]
+  const make = () => {
+    const sent: unknown[] = []
+    const input: InputPort = {
+      submit: (message) => {
+        sent.push(message)
+        return Promise.resolve({ ok: true, seq: 1 })
+      },
+    }
+    const tools = createViewTools({
+      input,
+      component: cid(E1, CT),
+      definition,
+      props,
+      assets,
+      bytesUrl: (hash) => (typeof hash === 'string' ? `u/${hash}` : undefined),
+    })
+    return { tools, sent }
+  }
+
+  it('gives the first enabled component of the type in the enabled asset', () => {
+    expect(make().tools.assetComponent(A1, IMAGE)).toBe(first)
+  })
+
+  it('gives no value for each case that has no component, and sends no input', () => {
+    const { tools, sent } = make()
+    const cases: [unknown, string][] = [
+      [E1, IMAGE],
+      ['a_unknown', IMAGE],
+      [A2, IMAGE],
+      [A3, IMAGE],
+      [A3, OTHER],
+      [A1, 'ct_unknown'],
+      [undefined, IMAGE],
+      [5, IMAGE],
+      [[A1], IMAGE],
+      [true, IMAGE],
+    ]
+    for (const [asset, type] of cases) {
+      expect(tools.assetComponent(asset as never, type)).toBeUndefined()
+    }
+    expect(sent).toEqual([])
+  })
+
+  it('gives no component when no list of assets is given', () => {
+    const tools = createViewTools({ input: undefined, component: cid(E1, CT), definition, props })
+    expect(tools.assetComponent(A1, IMAGE)).toBeUndefined()
+  })
+
+  it('gives the function bytesUrl of the target, and no value when the target has none', () => {
+    expect(make().tools.bytesUrl(HASH)).toBe(`u/${HASH}`)
+    expect(toolsFor().bytesUrl(HASH)).toBeUndefined()
+  })
+})
+
+describe('stubViewTools with images', () => {
+  it('gives no value by default and records no call', () => {
+    const { tools, calls } = stubViewTools()
+    expect(tools.assetComponent('a', 'ct')).toBeUndefined()
+    expect(tools.bytesUrl('sha256-x')).toBeUndefined()
+    expect(calls).toEqual([])
+  })
+
+  it('gives the results of the given functions and records no call', () => {
+    const component = { id: 'c', type: 'ct', enabled: true, fields: {} }
+    const { tools, calls } = stubViewTools(undefined, {
+      assetComponent: (asset, type) => (asset === 'a' && type === 'ct' ? component : undefined),
+      bytesUrl: (hash) => `http://x/${String(hash)}`,
+    })
+    expect(tools.assetComponent('a', 'ct')).toBe(component)
+    expect(tools.assetComponent('b', 'ct')).toBeUndefined()
+    expect(tools.bytesUrl('h')).toBe('http://x/h')
+    expect(calls).toEqual([])
+  })
+
+  it('uses the default for the function that the images leave out', () => {
+    const { tools } = stubViewTools(undefined, { bytesUrl: () => 'u' })
+    expect(tools.assetComponent('a', 'ct')).toBeUndefined()
+  })
+})

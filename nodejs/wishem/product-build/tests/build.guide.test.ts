@@ -53,7 +53,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
       `wishem: product ${join(import.meta.dirname, '..', '..', 'sample-product', 'model')}`,
       `wishem: product scripts ${join(import.meta.dirname, '..', '..', 'sample-product', 'scripts')}`,
       `wishem: views ${join(import.meta.dirname, '..', '..', 'sample-product', 'views', 'react')}`,
-      'wishem: 2 component types, 1 entity',
+      'wishem: 4 component types, 1 entity',
       `wishem: build at ${out}`,
       `wishem: archive at ${out}.tar.gz`,
     ])
@@ -87,7 +87,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     const first = start(process.execPath, ['run.mjs', '--port', '0'], root)
     const found = await waitFor('the link line', () => addresses(first.lines), WAIT_MS)
     assert.equal(first.lines.length, 4, first.lines.join('\n'))
-    assert.deepEqual(first.lines.slice(0, 2), ['wishem: product sample-product', 'wishem: 2 component types, 1 entity'])
+    assert.deepEqual(first.lines.slice(0, 2), ['wishem: product sample-product', 'wishem: 4 component types, 1 entity'])
     const port = new URL(found.link).port
     assert.equal(new URL(found.page).port, port, 'the page and the link have one port')
 

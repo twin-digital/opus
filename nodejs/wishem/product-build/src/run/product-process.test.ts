@@ -88,7 +88,7 @@ describe('startProductProcess', () => {
 
     expect(lines).toEqual([
       'wishem: product fixture',
-      'wishem: 2 component types, 1 entity',
+      'wishem: 4 component types, 1 entity',
       `wishem: page at http://127.0.0.1:${String(port)}/`,
       `wishem: link at ws://127.0.0.1:${String(port)}/link`,
     ])
@@ -315,7 +315,7 @@ describe('the manifest and the model of the product process', () => {
 
     const { lines } = await start(root)
 
-    expect(lines.filter((line) => line.startsWith('wishem: warning in definitions/ct_'))).toHaveLength(1)
+    expect(lines.filter((line) => line.startsWith('wishem: warning in definitions/ct_'))).toHaveLength(3)
   })
 })
 

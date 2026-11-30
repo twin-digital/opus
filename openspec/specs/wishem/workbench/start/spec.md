@@ -149,7 +149,7 @@ The option `--product-views <folder>` SHALL name a folder of React views and sid
 #### Scenario: The views of the sample product
 
 - **WHEN** a person runs the script with `--product nodejs/wishem/sample-product/model --product-scripts nodejs/wishem/sample-product/scripts --product-views nodejs/wishem/sample-product/views/react` from the root of the repository
-- **THEN** the command prints `wishem: product views <absolute path of nodejs/wishem/sample-product/views/react>` after the line of the product scripts, and the page gets the views `ClearColor` and `Count`
+- **THEN** the command prints `wishem: product views <absolute path of nodejs/wishem/sample-product/views/react>` after the line of the product scripts, and the page gets the views `ClearColor`, `Count`, and `Sprite`
 
 #### Scenario: A folder that does not exist
 

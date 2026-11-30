@@ -13,7 +13,11 @@ describe('the root entry', () => {
       'COUNTER_COMPONENT',
       'COUNTER_TYPE',
       'COUNT_FIELD',
+      'IMAGE_BYTES_FIELD',
+      'IMAGE_TYPE',
       'SAMPLE_ENTITY',
+      'SPRITE_IMAGE_FIELD',
+      'SPRITE_TYPE',
     ])
   })
 
@@ -42,7 +46,7 @@ describe('the root entry', () => {
     expect([...seen].sort()).toEqual(['./colors.ts', './ids.ts', './index.ts'])
   })
 
-  it('imports no view and no module of React', () => {
+  it('imports no view and no module of React or PixiJS', () => {
     for (const [name, text] of Object.entries(sources)) {
       if (name.endsWith('.test.ts')) {
         continue
@@ -51,6 +55,8 @@ describe('the root entry', () => {
       for (const specifier of specifiers) {
         expect(specifier, name).not.toMatch(/^react(-dom)?(\/|$)/)
         expect(specifier, name).not.toMatch(/wishem-renderer-react/)
+        expect(specifier, name).not.toMatch(/^pixi\.js(\/|$)/)
+        expect(specifier, name).not.toMatch(/wishem-renderer-pixi/)
         expect(specifier, name).not.toMatch(/views\//)
       }
     }

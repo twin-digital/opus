@@ -67,7 +67,7 @@ A `component` field of the workbench can name a component of the product. A `com
 
 ## The assets
 
-An asset is not live. It gets no event, it has no place in the model order, and no renderer draws it. No script gets an event for a component of an asset. A view gets the ID of an asset as the value of an `asset` field, and draws no asset.
+An asset is not live. It gets no event, it has no place in the model order, and no renderer draws it as an entity. No script gets an event for a component of an asset. A view gets the ID of an asset as the value of an `asset` field. It reads the components of the asset with `wishem.assetComponent`, and the URL of the bytes with `wishem.bytesUrl` (see the topic `view-api`).
 
 The collection `assets` holds the assets. A model literal always has `assets`, also when the list is empty. A tool that works on components acts on the components of the entities only. A component of an asset is not an argument of a change tool.
 

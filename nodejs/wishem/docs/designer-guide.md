@@ -206,7 +206,7 @@ wishem build --product product/model --product-scripts ./product/scripts \
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts ./product/scripts
 wishem: views /home/ana/games/my-game/product/views/react
-wishem: 2 component types, 1 entity
+wishem: 4 component types, 1 entity
 wishem: build at /home/ana/games/my-game/build/my-game
 wishem: archive at /home/ana/games/my-game/build/my-game.tar.gz
 ```
@@ -227,7 +227,7 @@ node run.mjs
 
 ```
 wishem: product my-game
-wishem: 2 component types, 1 entity
+wishem: 4 component types, 1 entity
 wishem: page at http://127.0.0.1:4770/
 wishem: link at ws://127.0.0.1:4770/link
 ```

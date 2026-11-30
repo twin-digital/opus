@@ -58,7 +58,7 @@ describe('run.mjs of a real build', () => {
       .filter((line) => !/ExperimentalWarning|--trace-warnings/.test(line))
     expect(lines).toEqual([
       'wishem: product fixture',
-      'wishem: 2 component types, 1 entity',
+      'wishem: 4 component types, 1 entity',
       expect.stringMatching(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/),
       '',
     ])
