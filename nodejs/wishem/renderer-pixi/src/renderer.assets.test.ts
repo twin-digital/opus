@@ -24,7 +24,11 @@ const VIEWPORT: Viewport = { width: 100, height: 50 }
  */
 const WAIT_MS = 3000
 /**
- * The most waits of one test is 8, so this is above their sum.
+ * The limit of the loop of one wait for each of up to 256 loads. The expected time is less than 1 second.
+ */
+const LOOP_MS = 10_000
+/**
+ * The most waits of one test is 8 (a loop of loads is one wait), so this is above the sum of their limits.
  */
 const TEST_MS = 40_000
 
@@ -115,6 +119,10 @@ interface SetupOptions {
    */
   body?: (seen: { hash: unknown; status: string }[]) => Body
   bytesUrl?: ((hash: string) => string) | 'none'
+  /**
+   * Gives true for the calls of `create` (counted from 0) that throw.
+   */
+  failCreate?: (call: number) => boolean
 }
 
 /**
@@ -147,8 +155,12 @@ const setup = (options: SetupOptions) => {
   const errors: unknown[] = []
   let wake: () => void = () => undefined
   const body = (options.body ?? drawTexture)(seen)
+  let creates = 0
   const view: PixiView<ViewProps, Sprite> & { create: ReturnType<typeof vi.fn<() => Sprite>> } = {
     create: vi.fn(() => {
+      if (options.failCreate?.(creates++)) {
+        throw new Error('create fails')
+      }
       const sprite = new Sprite(Texture.EMPTY)
       sprite.visible = false
       return sprite
@@ -198,12 +210,12 @@ const setup = (options: SetupOptions) => {
       wake = resolve
     })
 
-  const within = async <T>(promise: Promise<T>, what: string): Promise<T> => {
+  const within = async <T>(promise: Promise<T>, what: string, ms = WAIT_MS): Promise<T> => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const limit = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
-        reject(new Error(`${what} did not happen in ${String(WAIT_MS)} ms`))
-      }, WAIT_MS)
+        reject(new Error(`${what} did not happen in ${String(ms)} ms`))
+      }, ms)
     })
     try {
       return await Promise.race([promise, limit])
@@ -231,6 +243,21 @@ const setup = (options: SetupOptions) => {
     await within(updated, `the update after the load of ${hash}`)
     return bitmap
   }
+  /**
+   * Ends the first load of each hash `hashOf(1)` to `hashOf(last)` in order, with one wait for all of them.
+   */
+  const finishAll = (last: number, side = 2): Promise<void> =>
+    within(
+      (async () => {
+        for (let n = 1; n <= last; n += 1) {
+          const updated = nextUpdate()
+          loadOf(hashOf(n)).resolve(bitmapOf(side, side) as unknown as ImageBitmap)
+          await updated
+        }
+      })(),
+      `the updates after the loads of ${String(last)} hashes`,
+      LOOP_MS,
+    )
   const fail = async (hash: string, reason: Error, nth = 0): Promise<void> => {
     const updated = nextUpdate()
     loadOf(hash, nth).reject(reason)
@@ -269,6 +296,7 @@ const setup = (options: SetupOptions) => {
     loadOf,
     bitmapOf,
     finish,
+    finishAll,
     fail,
     set,
     sprites,
@@ -449,6 +477,18 @@ describe('the end of a load sets the display objects again', { timeout: TEST_MS 
     expect(t.view.create).toHaveBeenCalledTimes(2)
     expect(t.sprites()).toEqual(before)
     expect(t.sprites().every((sprite, index) => sprite === before[index])).toBe(true)
+  })
+
+  it('makes no object at the end of a load for a view whose create threw', async () => {
+    const t = setup({ entities: [pic(1, H1), pic(2, H2)], failCreate: (call) => call === 1 })
+    expect(t.sprites()).toHaveLength(1)
+    expect(t.errors).toHaveLength(1)
+
+    await t.finish(H1)
+
+    expect(t.view.create).toHaveBeenCalledTimes(2)
+    expect(t.sprites()).toHaveLength(1)
+    expect(t.errors).toHaveLength(1)
   })
 
   it('keeps the order of the objects at the end of a load', async () => {
@@ -670,9 +710,7 @@ describe('the renderer releases a hash that is not in use', { timeout: TEST_MS }
     const side = 4096
     const entities = Array.from({ length: 8 }, (_unused, index) => pic(index + 1, hashOf(index + 1)))
     const t = setup({ entities })
-    for (let n = 1; n <= 8; n += 1) {
-      await t.finish(hashOf(n), 0, side)
-    }
+    await t.finishAll(8, side)
     const [sprite] = t.sprites()
     const texture1 = sprite.texture
     const unloads1 = t.unloads(texture1)
@@ -691,9 +729,7 @@ describe('the renderer releases a hash that is not in use', { timeout: TEST_MS }
   it('gives failed with one error at the limit of hashes, then loads the new hash and gives ready', async () => {
     const entities = Array.from({ length: 256 }, (_unused, index) => pic(index + 1, hashOf(index + 1)))
     const t = setup({ entities })
-    for (let n = 1; n <= 256; n += 1) {
-      await t.finish(hashOf(n))
-    }
+    await t.finishAll(256)
     const [sprite] = t.sprites()
     const unloads1 = t.unloads(sprite.texture)
     const hash257 = hashOf(257)
