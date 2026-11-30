@@ -106,7 +106,9 @@ describe('the bytes of the sample construct', () => {
     await writeFile(path.join(folder, name), data)
   }
 
-  /** Adds an asset with the value `assetHash`, and its map. */
+  /**
+   * Adds an asset with the value `assetHash`, and its map.
+   */
   const addAsset = async (assetHash: string, withFile: Uint8Array | null = RING) => {
     const state = JSON.parse(await readFile(path.join(folder, 'state.json'), 'utf8')) as Record<string, unknown>
     state.assets = [

@@ -1,5 +1,5 @@
 import {
-  enabledComponents,
+  assetComponent,
   type Asset,
   type Component,
   type ComponentTypeDefinition,
@@ -97,8 +97,6 @@ export const sendInput = async (input: InputPort | undefined, message: Input): P
   }
 }
 
-const disabledOwner: Asset = { id: '', enabled: false, components: [] }
-
 const noUrl: ViewTools['bytesUrl'] = () => undefined
 
 /** The tools of one component. The tools keep the input port that they get. */
@@ -130,11 +128,7 @@ export const createViewTools = ({
     },
     submit: (message) => sendInput(input, message),
     assetComponent: (asset, componentType) =>
-      typeof asset === 'string' ?
-        enabledComponents(assets.find((candidate) => candidate.id === asset) ?? disabledOwner).find(
-          (component) => component.type === componentType,
-        )
-      : undefined,
+      typeof asset === 'string' ? assetComponent({ assets }, asset, componentType) : undefined,
     bytesUrl: bytesUrl ?? noUrl,
   }
 }

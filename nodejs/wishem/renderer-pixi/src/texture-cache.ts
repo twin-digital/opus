@@ -5,9 +5,13 @@ import type { TextureState } from './types.js'
 export interface TextureCacheOptions {
   load: ImageLoader
   bytesUrl: () => ((hash: string) => string) | undefined
-  /** The part `bytes` now. Not trusted. */
+  /**
+   * The part `bytes` now. Not trusted.
+   */
   index: () => unknown
-  /** Called after a load ended and its entry changed. */
+  /**
+   * Called after a load ended and its entry changed.
+   */
   onChange: (hash: string) => void
   onError: (error: unknown) => void
   limits?: Partial<{ loads: number; hashes: number; pixels: number; bytes: number; side: number }>
@@ -15,7 +19,9 @@ export interface TextureCacheOptions {
 
 export interface TextureCache {
   get(hash: string): TextureState
-  /** Releases each entry that is in no set, then tries the refused hashes of `asked` again. */
+  /**
+   * Releases each entry that is in no set, then tries the refused hashes of `asked` again.
+   */
   retain(asked: ReadonlySet<string>, kept: ReadonlySet<string>): void
   stop(): void
 }
@@ -32,22 +38,34 @@ interface Entry {
   status: Status
   url: string
   abort?: AbortController
-  /** True while the entry holds one of the places for loads. */
+  /**
+   * True while the entry holds one of the places for loads.
+   */
   slot: boolean
-  /** The source of the entry. A view can destroy the texture and set its own source to `null`. */
+  /**
+   * The source of the entry. A view can destroy the texture and set its own source to `null`.
+   */
   source?: ImageSource
   texture?: Texture
-  /** The decoded pixels of a ready entry, or of an entry that the limit of pixels refused. */
+  /**
+   * The decoded pixels of a ready entry, or of an entry that the limit of pixels refused.
+   */
   pixels: number
-  /** The limit of pixels refused the entry. */
+  /**
+   * The limit of pixels refused the entry.
+   */
   refused: boolean
-  /** The error handler got an error for the entry. */
+  /**
+   * The error handler got an error for the entry.
+   */
   reported: boolean
 }
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/** A number that is finite and not negative. Other values give `undefined`. */
+/**
+ * A number that is finite and not negative. Other values give `undefined`.
+ */
 const count = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 
@@ -60,7 +78,9 @@ export const createTextureCache = (options: TextureCacheOptions): TextureCache =
   const limits = { ...DEFAULT_LIMITS, ...options.limits }
   const entries = new Map<string, Entry>()
   const queue: Entry[] = []
-  /** The hashes that a limit refused, in the order of the refusal. */
+  /**
+   * The hashes that a limit refused, in the order of the refusal.
+   */
   const refusals = new Set<string>()
   let lastAsked: ReadonlySet<string> = new Set()
   let active = 0
@@ -95,7 +115,9 @@ export const createTextureCache = (options: TextureCacheOptions): TextureCache =
     }
   }
 
-  /** A ready entry whose texture or source a view destroyed becomes failed. */
+  /**
+   * A ready entry whose texture or source a view destroyed becomes failed.
+   */
   const checkDestroyed = (entry: Entry): void => {
     if (entry.status !== 'ready') {
       return
@@ -109,7 +131,9 @@ export const createTextureCache = (options: TextureCacheOptions): TextureCache =
     fail(entry, 'a view destroyed the texture')
   }
 
-  /** The pixels of the entries that count, without `except`. `onlyAsked` leaves out the entries of `kept`. */
+  /**
+   * The pixels of the entries that count, without `except`. `onlyAsked` leaves out the entries of `kept`.
+   */
   const pixelsOf = (except: Entry, onlyAsked: boolean): number => {
     let total = 0
     for (const entry of entries.values()) {
@@ -198,7 +222,9 @@ export const createTextureCache = (options: TextureCacheOptions): TextureCache =
     )
   }
 
-  /** The entry of the byte index for a hash. Not trusted. */
+  /**
+   * The entry of the byte index for a hash. Not trusted.
+   */
   const indexEntry = (hash: string): Record<string, unknown> | undefined => {
     try {
       const index = options.index()
@@ -274,7 +300,9 @@ export const createTextureCache = (options: TextureCacheOptions): TextureCache =
     }
   }
 
-  /** Tries the hashes of `asked` that a limit refused. Forgets the others. */
+  /**
+   * Tries the hashes of `asked` that a limit refused. Forgets the others.
+   */
   const retryRefused = (asked: ReadonlySet<string>, retry: boolean): void => {
     const accepted: Entry[] = []
     for (const hash of [...refusals]) {

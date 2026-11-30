@@ -36,7 +36,9 @@ export interface AssetProductOptions {
   entityHash?: string
 }
 
-/** Writes the sample model with one asset into `folder`: an asset, a file, a map, and a hidden store. */
+/**
+ * Writes the sample model with one asset into `folder`: an asset, a file, a map, and a hidden store.
+ */
 export const writeAssetProduct = async (folder: string, options: AssetProductOptions = {}): Promise<void> => {
   await cp(SAMPLE_MODEL, folder, { recursive: true })
   const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as Record<string, unknown> & {

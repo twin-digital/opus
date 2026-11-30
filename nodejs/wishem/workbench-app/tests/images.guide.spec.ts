@@ -17,8 +17,8 @@ import {
 } from './bytes-support.js'
 
 // Steps 2 to 6 and 8 of "The test guide": the stage draws the image of an asset.
-// The longest test has 12 waits of 10 seconds at most, and the expected time is 10 seconds: the timeout is 150 seconds.
-test.setTimeout(150_000)
+// The longest test has at most 23 waits of 10 seconds (WAIT_MS). The expected time is 10 seconds: the timeout is 240 seconds.
+test.setTimeout(240_000)
 
 const STAGE = 'section[aria-label="Stage"]'
 const COLORS = new Map([
@@ -41,7 +41,9 @@ const control = (page: Page, name: string) =>
     .getByRole('toolbar', { name: 'Product controls' })
     .getByRole('button', { name, exact: true })
 
-/** The natural size and the first pixel of the `img` of the stage, or `null` with no `img`. */
+/**
+ * The natural size and the first pixel of the `img` of the stage, or `null` with no `img`.
+ */
 const picture = (page: Page) =>
   page.evaluate((selector) => {
     const image = document.querySelector<HTMLImageElement>(`${selector} img`)
@@ -60,7 +62,9 @@ const picture = (page: Page) =>
     return { width: image.naturalWidth, height: image.naturalHeight, src: image.getAttribute('src'), pixel }
   }, STAGE)
 
-/** Waits until the `img` of the stage has the natural size and the color of the bytes with the hash. */
+/**
+ * Waits until the `img` of the stage has the natural size and the color of the bytes with the hash.
+ */
 const expectImage = async (page: Page, hash: string) => {
   const size = hash === H1 ? [2, 2] : [3, 1]
   await expect
@@ -80,7 +84,9 @@ const expectImage = async (page: Page, hash: string) => {
   }
 }
 
-/** Resolves when the stage has no `img`: now, and after each change of the page. */
+/**
+ * Resolves when the stage has no `img`: now, and after each change of the page.
+ */
 const imageGone = (page: Page) =>
   page.evaluate(
     ({ selector, ms }) =>
@@ -137,12 +143,16 @@ test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a s
     page.on('request', (request) => requests.push(request.url()))
 
     // Step 2: run, then pause. The stage shows the color, the count, and the image 2 by 2.
-    await page.goto('/')
-    await control(page, 'Run').click()
-    await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Running')
-    await control(page, 'Pause').click()
-    await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Paused')
-    await expect(page.locator(STAGE).getByRole('img', { name: /^Color #/ })).toBeVisible()
+    await page.goto('/', { timeout: WAIT_MS })
+    await control(page, 'Run').click({ timeout: WAIT_MS })
+    await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Running', {
+      timeout: WAIT_MS,
+    })
+    await control(page, 'Pause').click({ timeout: WAIT_MS })
+    await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Paused', {
+      timeout: WAIT_MS,
+    })
+    await expect(page.locator(STAGE).getByRole('img', { name: /^Color #/ })).toBeVisible({ timeout: WAIT_MS })
     await expectImage(page, H1)
     await page.evaluate(() => {
       ;(window as unknown as { marker: number }).marker = 1
@@ -165,19 +175,21 @@ test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a s
 
     // Step 5: a step, a new version, and a step back. The count is the count before the step, and the image stays.
     const before = await count(page)
-    await control(page, 'Step').click()
+    await control(page, 'Step').click({ timeout: WAIT_MS })
     await expect.poll(() => count(page), { timeout: WAIT_MS }).toBe(before + 1)
     await put(port, RING2, H2)
     await expectImage(page, H2)
-    await control(page, 'Step back').click()
+    await control(page, 'Step back').click({ timeout: WAIT_MS })
     await expect.poll(() => count(page), { timeout: WAIT_MS }).toBe(before)
     await expectImage(page, H2)
 
     // Step 6: a stop shows the zero state, and a run shows the image of the file.
-    await control(page, 'Stop').click()
-    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.')
+    await control(page, 'Stop').click({ timeout: WAIT_MS })
+    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
+      timeout: WAIT_MS,
+    })
     expect(await picture(page)).toBeNull()
-    await control(page, 'Run').click()
+    await control(page, 'Run').click({ timeout: WAIT_MS })
     await expectImage(page, H2)
     expect(await marker()).toBe(1)
   } finally {
@@ -193,8 +205,8 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
     // The file holds `RING2` before the page opens.
     await put(port, RING2, H2)
     const page = await context.newPage()
-    await page.goto('/')
-    await control(page, 'Run').click()
+    await page.goto('/', { timeout: WAIT_MS })
+    await control(page, 'Run').click({ timeout: WAIT_MS })
     await expectImage(page, H2)
     const sent: string[] = []
     page.on('request', (request) => {
@@ -224,9 +236,11 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
     expect(sent).toHaveLength(1)
 
     // A stop and a run make a new link, and the image draws.
-    await control(page, 'Stop').click()
-    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.')
-    await control(page, 'Run').click()
+    await control(page, 'Stop').click({ timeout: WAIT_MS })
+    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
+      timeout: WAIT_MS,
+    })
+    await control(page, 'Run').click({ timeout: WAIT_MS })
     await expectImage(page, H1)
   } finally {
     link.close()

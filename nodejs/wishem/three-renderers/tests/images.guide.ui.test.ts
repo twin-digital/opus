@@ -24,8 +24,28 @@ import {
 
 // Steps 9 to 12 of the test guide: the React page draws the image of an asset.
 const UNREACHABLE = 'The construct is not reachable. The page tries again.'
-// Each test has at most 8 waits of WAIT_MS. The test limit is above that sum.
+// The expected time of a wait is less than 2 seconds, and of a start or a close less than 5 seconds.
+// Each test has at most 20 waits of WAIT_MS and 12 waits of START_MS: the sum is 300 seconds, and the test limit is above it.
 const WAIT_MS = 6_000
+const START_MS = 15_000
+const TEST_MS = 330_000
+
+// Rejects when the promise does not settle in `ms`.
+const within = async <T>(name: string, ms: number, work: Promise<T>): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`Timeout of ${String(ms)} ms while waiting for: ${name}`))
+        }, ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 const SVG = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><style>rect{fill:#0a0}</style>' +
     '<rect width="20" height="20"/><script>window.top.ran=1;alert(1)</script></svg>',
@@ -36,6 +56,17 @@ const sizeOf = (page: Page) =>
     const image = document.querySelector<HTMLImageElement>('#box img')
     return image === null ? null : [image.naturalWidth, image.naturalHeight]
   })
+
+// Closes each target, even when a close fails. Rejects with the first failure.
+const closeAll = async (targets: ({ close: () => Promise<unknown> } | undefined)[]) => {
+  const closed = await Promise.allSettled(
+    targets.map((target, index) => within(`close ${String(index)}`, START_MS, target?.close() ?? Promise.resolve())),
+  )
+  const failed = closed.find((result) => result.status === 'rejected')
+  if (failed) {
+    throw failed.reason as Error
+  }
+}
 
 interface Stage {
   construct: () => SampleConstruct
@@ -55,15 +86,19 @@ const withStage = async (modelFolder: string, body: (stage: Stage) => Promise<vo
   let page: ReactPageStart | undefined
   let browser: Browser | undefined
   try {
-    construct = await startSampleConstruct({ port: 0, paused: true, modelFolder })
+    construct = await within(
+      'start of the construct',
+      START_MS,
+      startSampleConstruct({ port: 0, paused: true, modelFolder }),
+    )
     const hubPort = Number(new URL(construct.linkUrl).port)
-    page = await startReactPage({ port: 0, hubPort, log: () => undefined })
+    page = await within('start of the page', START_MS, startReactPage({ port: 0, hubPort, log: () => undefined }))
 
     const endpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
     assert.notEqual(endpoint, undefined, 'WISHEM_BROWSER_WS_ENDPOINT is set. Run the test with "test:ui".')
-    browser = await chromium.connect(endpoint as string, { exposeNetwork: '<loopback>' })
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
-    const tab = await context.newPage()
+    browser = await chromium.connect(endpoint as string, { exposeNetwork: '<loopback>', timeout: START_MS })
+    const context = await within('new context', WAIT_MS, browser.newContext({ viewport: { width: 1280, height: 720 } }))
+    const tab = await within('new page', WAIT_MS, context.newPage())
     const dialogs: string[] = []
     tab.on('dialog', (dialog) => {
       dialogs.push(dialog.message())
@@ -75,8 +110,12 @@ const withStage = async (modelFolder: string, body: (stage: Stage) => Promise<vo
     await body({
       construct: () => construct as SampleConstruct,
       restart: async (folder) => {
-        await construct?.close()
-        construct = await startSampleConstruct({ port: hubPort, paused: true, modelFolder: folder })
+        await within('close of the construct', START_MS, construct?.close() ?? Promise.resolve())
+        construct = await within(
+          'restart of the construct',
+          START_MS,
+          startSampleConstruct({ port: hubPort, paused: true, modelFolder: folder }),
+        )
       },
       hubPort,
       tab,
@@ -88,7 +127,7 @@ const withStage = async (modelFolder: string, body: (stage: Stage) => Promise<vo
           .toEqual(expected),
       pixel: (x, y, color) =>
         expect
-          .poll(async () => isPixel(await box.screenshot(), x, y, color), {
+          .poll(async () => isPixel(await box.screenshot({ timeout: WAIT_MS }), x, y, color), {
             timeout: WAIT_MS,
             message: `${color} at ${x}`,
           })
@@ -96,9 +135,7 @@ const withStage = async (modelFolder: string, body: (stage: Stage) => Promise<vo
       marker: () => tab.evaluate(() => (window as unknown as { marker?: number }).marker),
     })
   } finally {
-    await browser?.close()
-    await page?.close()
-    await construct?.close()
+    await closeAll([browser, page, construct])
   }
 }
 
@@ -126,37 +163,52 @@ const setMarker = (tab: Page) =>
 const applyHash = async (linkUrl: string, hash: string) => {
   let link: RemoteLink | undefined
   try {
-    link = await openLink(await webSocketChannel(new WebSocket(linkUrl)), [{ id: 'e2e-images', kind: 'input' }])
-    const result = await link.ports['e2e-images'].submit({
-      type: 'store/set-field',
-      payload: { component: ASSET_COMPONENT, field: IMAGE_BYTES_FIELD, value: hash },
-    })
+    const opened = await within(
+      'open of the link',
+      START_MS,
+      webSocketChannel(new WebSocket(linkUrl)).then((channel) =>
+        openLink(channel, [{ id: 'e2e-images', kind: 'input' }]),
+      ),
+    )
+    link = opened
+    const result = await within(
+      'submit of the hash',
+      START_MS,
+      opened.ports['e2e-images'].submit({
+        type: 'store/set-field',
+        payload: { component: ASSET_COMPONENT, field: IMAGE_BYTES_FIELD, value: hash },
+      }),
+    )
     assert.equal(result.ok, true, `the value ${hash} is applied`)
   } finally {
     link?.close()
   }
 }
 
-await test('step 9 and 10: the page draws the image, and a new hash draws a new one', { timeout: 55_000 }, async () => {
-  await withProduct([H1, H2], (product) =>
-    withStage(product, async ({ construct, tab, status, size, pixel, marker }) => {
-      await expect(status).toHaveText('Connected (link 1).', { timeout: WAIT_MS })
-      await size([2, 2])
-      await pixel(0, 0, '#c8a028')
-      await pixel(2, 0, '#1d4ed8')
-      await setMarker(tab)
-      await applyHash(construct().linkUrl, H2)
-      await size([3, 1])
-      await pixel(0, 0, '#2850c8')
-      await pixel(3, 0, '#1d4ed8')
-      assert.equal(await marker(), 1, 'the page is not reloaded')
-    }),
-  )
-})
+await test(
+  'step 9 and 10: the page draws the image, and a new hash draws a new one',
+  { timeout: TEST_MS },
+  async () => {
+    await withProduct([H1, H2], (product) =>
+      withStage(product, async ({ construct, tab, status, size, pixel, marker }) => {
+        await expect(status).toHaveText('Connected (link 1).', { timeout: WAIT_MS })
+        await size([2, 2])
+        await pixel(0, 0, '#c8a028')
+        await pixel(2, 0, '#1d4ed8')
+        await setMarker(tab)
+        await applyHash(construct().linkUrl, H2)
+        await size([3, 1])
+        await pixel(0, 0, '#2850c8')
+        await pixel(3, 0, '#1d4ed8')
+        assert.equal(await marker(), 1, 'the page is not reloaded')
+      }),
+    )
+  },
+)
 
 await test(
   'step 11: the page keeps the image when the construct stops, and draws it after a start',
-  { timeout: 55_000 },
+  { timeout: TEST_MS },
   async () => {
     await withProduct([H1, H2], (product) =>
       withStage(product, async ({ construct, restart, tab, status, size, pixel, marker }) => {
@@ -165,7 +217,7 @@ await test(
         await setMarker(tab)
         await applyHash(construct().linkUrl, H2)
         await size([3, 1])
-        await construct().close()
+        await within('close of the construct', START_MS, construct().close())
         await expect(status).toHaveText(UNREACHABLE, { timeout: WAIT_MS })
         assert.deepEqual(await sizeOf(tab), [3, 1], 'the image stays')
         assert.equal(await marker(), 1, 'the page is not reloaded after the stop')
@@ -181,7 +233,7 @@ await test(
 
 await test(
   'step 12: an SVG image with a script has its natural size, and the script does not run',
-  { timeout: 35_000 },
+  { timeout: TEST_MS },
   async () => {
     const svgHash = hashOf(SVG)
     await withProduct(

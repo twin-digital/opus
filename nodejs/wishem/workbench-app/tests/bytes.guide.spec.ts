@@ -63,7 +63,9 @@ const draw = (page: Page, path: string) =>
     }
   }, path)
 
-/** Waits until the `img` of the stage is loaded with the width 2 (`RING`). */
+/**
+ * Waits until the `img` of the stage is loaded with the width 2 (`RING`).
+ */
 const expectStageImage = (page: Page) =>
   expect(page.locator('section[aria-label="Stage"] img')).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })
 

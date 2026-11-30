@@ -8,7 +8,9 @@ import { PNG } from 'pngjs'
 
 const SAMPLE_MODEL = join(import.meta.dirname, '..', '..', 'sample-product', 'model')
 
-/** A PNG of 2 by 2 pixels, `#c8a028`, and a PNG of 3 by 1 pixels, `#2850c8`. */
+/**
+ * A PNG of 2 by 2 pixels, `#c8a028`, and a PNG of 3 by 1 pixels, `#2850c8`.
+ */
 export const RING =
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC'
 export const RING2 = 'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAIAAACUgoPjAAAADUlEQVR42mPQCDgBQQAQ6gPBPg3YTwAAAABJRU5ErkJggg=='
@@ -25,7 +27,9 @@ export const bytesOf = (base64: string) => Buffer.from(base64, 'base64')
 
 export const hashOf = (bytes: Buffer) => `sha256-${createHash('sha256').update(bytes).digest('hex')}`
 
-/** Writes a file in one step: a temporary file with a name that starts with `.`, and a rename. */
+/**
+ * Writes a file in one step: a temporary file with a name that starts with `.`, and a rename.
+ */
 export const save = (file: string, bytes: Buffer | string) => {
   const part = join(dirname(file), `.save-${file.slice(file.lastIndexOf('/') + 1)}`)
   mkdirSync(dirname(file), { recursive: true })
@@ -33,7 +37,9 @@ export const save = (file: string, bytes: Buffer | string) => {
   renameSync(part, file)
 }
 
-/** Makes a temporary folder with a copy of the model folder of the sample product. Gives the path of the copy. */
+/**
+ * Makes a temporary folder with a copy of the model folder of the sample product. Gives the path of the copy.
+ */
 export const makeProduct = () => {
   const folder = mkdtempSync(join(tmpdir(), 'wishem-images-'))
   const product = join(folder, 'product')
@@ -69,7 +75,9 @@ export const writeProduct = (product: string, value: string, second?: string) =>
   save(stateFile, JSON.stringify(state, null, 2))
 }
 
-/** Writes the asset files `RING` and `RING2` and their map for a product of `writeProduct(product, H1, H2)`. */
+/**
+ * Writes the asset files `RING` and `RING2` and their map for a product of `writeProduct(product, H1, H2)`.
+ */
 export const writeRings = (product: string) => {
   save(join(product, 'assets', 'ring.png'), bytesOf(RING))
   save(join(product, 'assets', 'ring2.png'), bytesOf(RING2))
@@ -84,19 +92,25 @@ export const writeRings = (product: string) => {
   )
 }
 
-/** Writes the bytes of a hash to the hidden store of a product folder. */
+/**
+ * Writes the bytes of a hash to the hidden store of a product folder.
+ */
 export const writeBlob = (product: string, hash: string, bytes: Buffer) => {
   save(join(product, '.wishem', 'blobs', hash), bytes)
 }
 
-/** The color of one pixel of a PNG, as `[red, green, blue]`. */
+/**
+ * The color of one pixel of a PNG, as `[red, green, blue]`.
+ */
 export const pixelOf = (png: Buffer, x: number, y: number) => {
   const { data, width } = PNG.sync.read(png)
   const offset = (y * width + x) * 4
   return [data[offset], data[offset + 1], data[offset + 2]]
 }
 
-/** True when the pixel has the color `#rrggbb`, with at most 2 of difference in each channel. */
+/**
+ * True when the pixel has the color `#rrggbb`, with at most 2 of difference in each channel.
+ */
 export const isPixel = (png: Buffer, x: number, y: number, color: string) => {
   const expected = [1, 3, 5].map((index) => Number.parseInt(color.slice(index, index + 2), 16))
   return pixelOf(png, x, y).every((value, channel) => Math.abs(value - expected[channel]) <= 2)

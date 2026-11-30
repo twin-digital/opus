@@ -41,7 +41,9 @@ const setup = (limits: TextureCacheOptions['limits'] = {}) => {
   const changes: string[] = []
   const errors: unknown[] = []
   let wake: () => void = () => undefined
-  /** Ends at the next change event or the next close of a bitmap. */
+  /**
+   * Ends at the next change event or the next close of a bitmap.
+   */
   const nextEvent = (): Promise<void> =>
     new Promise<void>((resolve) => {
       wake = resolve
@@ -71,7 +73,9 @@ const setup = (limits: TextureCacheOptions['limits'] = {}) => {
     onError: (error) => errors.push(error),
     limits,
   })
-  /** Ends the load at the index with a bitmap, and waits for the change event or the close of the bitmap. */
+  /**
+   * Ends the load at the index with a bitmap, and waits for the change event or the close of the bitmap.
+   */
   const finish = async (index: number, width = 2, height = 2): Promise<FakeBitmap> => {
     const bitmap: FakeBitmap = {
       width,
@@ -85,7 +89,9 @@ const setup = (limits: TextureCacheOptions['limits'] = {}) => {
     await event
     return bitmap
   }
-  /** Rejects the load at the index, and waits for the change event. */
+  /**
+   * Rejects the load at the index, and waits for the change event.
+   */
   const fail = async (index: number, reason: unknown): Promise<void> => {
     const event = nextEvent()
     loads[index]?.reject(reason)
@@ -102,7 +108,9 @@ const ready = (value: TextureState) => {
   return value.texture
 }
 
-/** Counts the unload events of the source of a texture. */
+/**
+ * Counts the unload events of the source of a texture.
+ */
 const countUnloads = (value: TextureState): (() => number) => {
   const texture = ready(value)
   let count = 0

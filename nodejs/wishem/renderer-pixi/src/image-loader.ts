@@ -1,10 +1,18 @@
-/** The limits of one load. */
+/**
+ * The limits of one load.
+ */
 export interface ImageLimits {
-  /** The most bytes of the body. */
+  /**
+   * The most bytes of the body.
+   */
   bytes: number
-  /** The most pixels of one side of the decoded image. */
+  /**
+   * The most pixels of one side of the decoded image.
+   */
   side: number
-  /** The most milliseconds for the request, the body, and the decode together. */
+  /**
+   * The most milliseconds for the request, the body, and the decode together.
+   */
   ms: number
 }
 
@@ -20,7 +28,9 @@ export interface ImageLoaderOptions {
  */
 export type ImageLoader = (url: string, signal: AbortSignal) => Promise<ImageBitmap>
 
-/** The image has the media type `image/svg+xml`, which PixiJS cannot draw. */
+/**
+ * The image has the media type `image/svg+xml`, which PixiJS cannot draw.
+ */
 export class SvgImageError extends Error {
   constructor() {
     super('PixiJS cannot draw an SVG image; the React renderer can')
@@ -34,11 +44,15 @@ const noop = (): void => undefined
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/** The media type without parameters, in lower case. */
+/**
+ * The media type without parameters, in lower case.
+ */
 const mediaTypeOf = (response: Response): string =>
   (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
 
-/** The value of a `Content-Length` that is a whole number. Other values give `undefined`. */
+/**
+ * The value of a `Content-Length` that is a whole number. Other values give `undefined`.
+ */
 const declaredLength = (response: Response): number | undefined => {
   const value = response.headers.get('content-length')
   return value !== null && /^\d+$/.test(value) ? Number(value) : undefined

@@ -6,7 +6,9 @@ interface ImportMeta {
   ) => Record<string, T>
 }
 
-/** The source text of a file, for the tests that read a view as text. */
+/**
+ * The source text of a file, for the tests that read a view as text.
+ */
 declare module '*?raw' {
   const text: string
   export default text

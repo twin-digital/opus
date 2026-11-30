@@ -28,7 +28,9 @@ interface Stream {
   cancels: () => number
 }
 
-/** A stream that gives one chunk for each pull, and nothing before the first read. */
+/**
+ * A stream that gives one chunk for each pull, and nothing before the first read.
+ */
 const streamOf = (chunks: Uint8Array[], onPull?: () => Promise<void>): Stream => {
   let pulls = 0
   let cancels = 0

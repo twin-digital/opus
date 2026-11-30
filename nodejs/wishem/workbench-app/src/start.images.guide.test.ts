@@ -26,7 +26,9 @@ const views = collectViews(
   import.meta.glob('../../sample-product/views/react/Sprite.tsx', { eager: true }),
 )
 
-/** The part of the jsdom `JSDOM` object that the test uses. */
+/**
+ * The part of the jsdom `JSDOM` object that the test uses.
+ */
 interface Dom {
   window: { document: unknown; HTMLElement: unknown; close: () => void }
 }

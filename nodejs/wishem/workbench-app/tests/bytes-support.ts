@@ -9,15 +9,21 @@ import { IMAGE_BYTES_FIELD } from '@thrashplay/wishem-sample-product'
 // The helpers of the specs that share the server `--bytes`: the server, its asset file, and the end state.
 export const BASE = 'http://127.0.0.1:4194'
 export const LINK = 'ws://127.0.0.1:4194/link'
-/** The limit of each wait. The expected time of each wait is less than 1 second. */
+/**
+ * The limit of each wait. The expected time of each wait is less than 1 second.
+ */
 export const WAIT_MS = 10_000
 export const FETCH_MS = 5_000
 
 export const ASSETS = resolve(import.meta.dirname, '..', '.e2e-bytes-product', 'assets')
-/** The asset of the file `ring.png` in the fixture product. */
+/**
+ * The asset of the file `ring.png` in the fixture product.
+ */
 const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 
-/** `RING` is 2 by 2 pixels, `#c8a028`. `RING2` is 3 by 1 pixels, `#2850c8`. */
+/**
+ * `RING` is 2 by 2 pixels, `#c8a028`. `RING2` is 3 by 1 pixels, `#2850c8`.
+ */
 export const RING = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC',
   'base64',
@@ -30,7 +36,9 @@ export const hashOf = (data: Buffer) => `sha256-${createHash('sha256').update(da
 export const H1 = hashOf(RING)
 export const H2 = hashOf(RING2)
 
-/** Waits for a state of a link: `check` holds after the next event, or now. */
+/**
+ * Waits for a state of a link: `check` holds after the next event, or now.
+ */
 export const until = (port: Port, name: string, check: () => boolean): Promise<void> =>
   new Promise((resolvePromise, reject) => {
     const timer = setTimeout(() => {
@@ -48,20 +56,26 @@ export const until = (port: Port, name: string, check: () => boolean): Promise<v
     done()
   })
 
-/** The hash of the `Image` component of the asset of `ring.png`, in the part `product`. */
+/**
+ * The hash of the `Image` component of the asset of `ring.png`, in the part `product`.
+ */
 export const assetHash = (port: Port) =>
   (port.read().product as Model | undefined)?.assets.find((asset) => asset.id === ASSET)?.components[0].fields[
     IMAGE_BYTES_FIELD
   ]
 
-/** Writes the asset file `ring.png` in one step: a temporary file with a name that starts with `.`, and a rename. */
+/**
+ * Writes the asset file `ring.png` in one step: a temporary file with a name that starts with `.`, and a rename.
+ */
 export const putRing = (bytes: Buffer) => {
   const partial = resolve(ASSETS, '.save-ring.png')
   writeFileSync(partial, bytes)
   renameSync(partial, resolve(ASSETS, 'ring.png'))
 }
 
-/** A link to the workbench with an input port. */
+/**
+ * A link to the workbench with an input port.
+ */
 export const openWorkbench = async () => {
   const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
@@ -69,7 +83,9 @@ export const openWorkbench = async () => {
   return { link, port, entry }
 }
 
-/** A link to the workbench with `play` running, paused at the tick 0. */
+/**
+ * A link to the workbench with `play` running, paused at the tick 0.
+ */
 export const startPlay = async () => {
   const { link, port, entry } = await openWorkbench()
   await port.submit(constructInputs.start('play', { running: false }))
@@ -77,7 +93,9 @@ export const startPlay = async () => {
   return { link, port }
 }
 
-/** Puts the file of the asset to `RING` (the wait is for the value in the part `product`), and stops `play`. */
+/**
+ * Puts the file of the asset to `RING` (the wait is for the value in the part `product`), and stops `play`.
+ */
 export const endState = async () => {
   const { link, port, entry } = await openWorkbench()
   try {

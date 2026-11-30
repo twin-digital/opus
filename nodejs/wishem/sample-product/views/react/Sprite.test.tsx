@@ -13,7 +13,9 @@ import source from './Sprite.tsx?raw'
 const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
 
-/** The prop `image` is the hash: the stub gives an `Image` component with this hash. */
+/**
+ * The prop `image` is the hash: the stub gives an `Image` component with this hash.
+ */
 const imagesOf = (base: string): StubImages => ({
   assetComponent: (asset: FieldValue | undefined, type: string): Component | undefined =>
     typeof asset === 'string' && asset.startsWith('sha256-') && type === IMAGE_TYPE ?

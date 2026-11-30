@@ -5,7 +5,9 @@ import type { Port } from '@thrashplay/wishem-hub'
 /** The two operations of a port that a renderer uses. */
 export type PortReader = Pick<Port, 'read' | 'subscribe'>
 
-/** The state of the texture of one content hash. */
+/**
+ * The state of the texture of one content hash.
+ */
 export type TextureState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly texture: Texture }
