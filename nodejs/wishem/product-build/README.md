@@ -12,7 +12,7 @@ A product build has two processes.
 ```
 $ node run.mjs
 wishem: product sample-product
-wishem: 2 component types, 1 entity
+wishem: 4 component types, 1 entity
 wishem: page at http://127.0.0.1:4770/
 wishem: link at ws://127.0.0.1:4770/link
 ```

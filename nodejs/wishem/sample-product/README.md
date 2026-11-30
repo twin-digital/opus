@@ -6,17 +6,23 @@ The package is private. The root entry uses no Node.js API.
 
 ## The model
 
-The folder `model/` is a model folder. It holds two files in `definitions/` and `state.json`.
+The folder `model/` is a model folder. It holds four files in `definitions/` and `state.json`.
 
-| Name                    | ID                                         | Constant            |
-| ----------------------- | ------------------------------------------ | ------------------- |
-| `Color`                 | `ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512`  | `COLOR_TYPE`        |
-| `color`                 | `fld_694d6cb2-97e8-444e-961e-aa76744837fb` | `COLOR_FIELD`       |
-| `Counter`               | `ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d`  | `COUNTER_TYPE`      |
-| `count`                 | `fld_ef085a2e-22ef-4409-bac4-9cd5648d0705` | `COUNT_FIELD`       |
-| The entity              | `e_99969ed3-f499-4dbb-bf6d-958db4542884`   | `SAMPLE_ENTITY`     |
-| The `Counter` component | `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`   | `COUNTER_COMPONENT` |
-| The `Color` component   | `c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94`   | `COLOR_COMPONENT`   |
+| Name                    | ID                                         | Constant             |
+| ----------------------- | ------------------------------------------ | -------------------- |
+| `Color`                 | `ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512`  | `COLOR_TYPE`         |
+| `color`                 | `fld_694d6cb2-97e8-444e-961e-aa76744837fb` | `COLOR_FIELD`        |
+| `Counter`               | `ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d`  | `COUNTER_TYPE`       |
+| `count`                 | `fld_ef085a2e-22ef-4409-bac4-9cd5648d0705` | `COUNT_FIELD`        |
+| `Image`                 | `ct_2835dcbe-2648-4881-90d5-75a8893d41c2`  | `IMAGE_TYPE`         |
+| `bytes`                 | `fld_88820135-b958-4773-8066-73a2691fafa5` | `IMAGE_BYTES_FIELD`  |
+| `Sprite`                | `ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93`  | `SPRITE_TYPE`        |
+| `image`                 | `fld_f2d89e57-4d4d-40a1-83b6-872b605cb182` | `SPRITE_IMAGE_FIELD` |
+| The entity              | `e_99969ed3-f499-4dbb-bf6d-958db4542884`   | `SAMPLE_ENTITY`      |
+| The `Counter` component | `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`   | `COUNTER_COMPONENT`  |
+| The `Color` component   | `c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94`   | `COLOR_COMPONENT`    |
+
+`Image` has the field `bytes` of the type `bytes`, which accepts `image/*`. `Sprite` has the field `image` of the type `asset`, which requires `Image`. The product has no asset and no `Sprite` component, so `Image` and `Sprite` change nothing in the product at the start. A product that adds an asset with an `Image` component uses these two types, and defines no type with the label `Image` or `Sprite`.
 
 The one entity has the color `#1d4ed8` and the count `0` at the start. The color is a string. The count is a number. The `components` list of the entity holds the `Counter` component first and the `Color` component second, the order of the definitions. Each component and the entity have `"enabled": true`.
 

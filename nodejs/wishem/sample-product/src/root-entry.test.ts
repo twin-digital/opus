@@ -13,7 +13,11 @@ describe('the root entry', () => {
       'COUNTER_COMPONENT',
       'COUNTER_TYPE',
       'COUNT_FIELD',
+      'IMAGE_BYTES_FIELD',
+      'IMAGE_TYPE',
       'SAMPLE_ENTITY',
+      'SPRITE_IMAGE_FIELD',
+      'SPRITE_TYPE',
     ])
   })
 
