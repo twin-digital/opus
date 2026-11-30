@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Eight builds in beforeAll (measured: about 0.2 s each). The limits add up to 15 + 8 * 20 = 175 seconds.
+// Twelve builds in beforeAll (measured: about 0.2 s each). The limits add up to 15 + 12 * 20 = 255 seconds.
 // Each test waits for at most 3 times 4 seconds, and each wait ends in less than 1 second.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { COUNT_FIELD, makeRunBuild } from './run-build.js'
@@ -30,6 +30,10 @@ let hostile: RunBuild
 let getter: RunBuild
 let twoTops: RunBuild
 let topAndHandler: RunBuild
+let messageLeak: RunBuild
+let getterAndHandler: RunBuild
+let loadOrder: RunBuild
+let helper: RunBuild
 
 beforeAll(async () => {
   floating = await makeRunBuild({ scripts: { Count: onTrigger("(async () => { throw new Error('float boom') })()") } })
@@ -66,6 +70,32 @@ beforeAll(async () => {
       Count: `void Promise.reject(new Error('top boom'))\n${onTrigger("(async () => { throw new Error('float boom') })()")}`,
     },
   })
+  messageLeak = await makeRunBuild({
+    scripts: {
+      Count: onTrigger(
+        "const error = new Error('a'); Object.defineProperty(error, 'message', { value: { toString() { void Promise.reject(new Error('leak boom')); return 'object text' } } }); throw error",
+      ),
+    },
+  })
+  getterAndHandler = await makeRunBuild({
+    scripts: {
+      Count: `export default { get changed() { void Promise.reject(new Error('getter boom')); return ({ count }) => { if (count === ${String(TRIGGER)}) { (async () => { throw new Error('float boom') })() } } } }\n`,
+    },
+  })
+  loadOrder = await makeRunBuild({
+    scripts: {
+      Color:
+        "await new Promise((resolve) => setTimeout(resolve, 300))\nconsole.log('order Color')\nexport default {}\n",
+      Count: `console.log('order Count')\n${onTrigger('')}`,
+    },
+  })
+  helper = await makeRunBuild({
+    helper: "setTimeout(() => { throw new Error('helper boom') }, 0)\nexport const x = 1\n",
+    scripts: {
+      Color: "import './helper.ts'\nexport default {}\n",
+      Count: `import './helper.ts'\n${onTrigger('')}`,
+    },
+  })
 }, BUILD_MS)
 
 afterAll(async () => {
@@ -78,6 +108,10 @@ afterAll(async () => {
     getter.dispose(),
     twoTops.dispose(),
     topAndHandler.dispose(),
+    messageLeak.dispose(),
+    getterAndHandler.dispose(),
+    loadOrder.dispose(),
+    helper.dispose(),
   ])
 })
 
@@ -197,7 +231,7 @@ describe('run.mjs of a real build: an asynchronous error of a script', () => {
       started.child.kill('SIGTERM')
       await started.exit
       const found = lines(started).map((line) => LINE.exec(line))
-      expect(found.map((match) => match?.[1]).sort()).toEqual(['Color', 'Count'])
+      expect(found.map((match) => match?.[1])).toEqual(['Color', 'Count'])
       expect(found.find((match) => match?.[1] === 'Count')?.[2]).toContain('count top')
       expect(found.find((match) => match?.[1] === 'Color')?.[2]).toContain('color top')
     },
@@ -218,6 +252,54 @@ describe('run.mjs of a real build: an asynchronous error of a script', () => {
       await started.exit
       expect(lines(started)).toHaveLength(1)
       expect(LINE.exec(lines(started)[0] ?? '')?.[2]).toContain('top boom')
+    },
+  )
+
+  it('records a fault with a string for an error whose message is an object', { timeout: TEST_MS }, async () => {
+    const started = runProduct(messageLeak.folder, ['--port', String(await freePort())])
+    const pid = await linkedConstruct(started)
+    const setCount = await countSetter(started)
+    expect((await setCount(TRIGGER)).ok).toBe(true)
+    await outputMatching(started, /wishem: the script Count failed at the event changed: object text/)
+    expect((await outputMatching(started, LINE))[2]).toContain('leak boom')
+    expect((await setCount(5)).ok).toBe(true)
+    expect(pidAlive(pid)).toBe(true)
+  })
+
+  it('prints one line for a getter of the check and a handler of one script', { timeout: TEST_MS }, async () => {
+    const started = runProduct(getterAndHandler.folder, ['--port', String(await freePort())])
+    const pid = await linkedConstruct(started)
+    const setCount = await countSetter(started)
+    expect((await setCount(TRIGGER)).ok).toBe(true)
+    expect((await setCount(5)).ok).toBe(true)
+    expect(pidAlive(pid)).toBe(true)
+    // The process has ended after the stop, so no later line is possible.
+    started.child.kill('SIGTERM')
+    await started.exit
+    expect(lines(started)).toHaveLength(1)
+  })
+
+  it('imports the scripts one after the other, in the order of the names', { timeout: TEST_MS }, async () => {
+    const started = runProduct(loadOrder.folder, ['--port', String(await freePort())])
+    await linkedConstruct(started)
+    const output = started.output()
+    expect(output).toContain('order Color')
+    expect(output).toContain('order Count')
+    expect(output.indexOf('order Color')).toBeLessThan(output.indexOf('order Count'))
+  })
+
+  it(
+    'prints one line with the name of the script that loads a shared helper file first',
+    { timeout: TEST_MS },
+    async () => {
+      const started = runProduct(helper.folder, ['--port', String(await freePort())])
+      const pid = await linkedConstruct(started)
+      expect(pidAlive(pid)).toBe(true)
+      // The process has ended after the stop, so no later line is possible.
+      started.child.kill('SIGTERM')
+      await started.exit
+      expect(lines(started).map((line) => LINE.exec(line)?.[1])).toEqual(['Color'])
+      expect(LINE.exec(lines(started)[0] ?? '')?.[2]).toContain('helper boom')
     },
   )
 

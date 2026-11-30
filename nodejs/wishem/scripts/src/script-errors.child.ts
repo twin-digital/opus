@@ -147,6 +147,8 @@ const reasonOf = (key: string): unknown => {
     }
     case 'newline':
       return new Error('a\nwishem: forged\u001b[31m\r\t')
+    case 'separators':
+      return new Error('a\u0080b\u0085c\u009fd\u2028e\u2029f\u007fg\u0000h')
     case 'surrogate':
       return new Error(`${'x'.repeat(499)}\u{1F600}tail`)
     case 'lone-surrogate':
@@ -216,6 +218,16 @@ switch (kind) {
     withLines()
     // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
     void Promise.reject(hostile())
+    break
+  case 'own-hostile-inspect':
+    withLines()
+    void Promise.reject(
+      Object.assign(new Error('own boom'), {
+        [Symbol.for('nodejs.util.inspect.custom')]: () => {
+          throw new Error('inspect trap')
+        },
+      }),
+    )
     break
   case 'own-after-scope':
     // The first error has a scope. The second error has none.
@@ -374,6 +386,68 @@ switch (kind) {
       // The load fails with a `ScriptError`.
     }
     break
+  case 'load-hostile': {
+    // `load-hostile:<case>`: a hostile value of the script. The process reads it in the scope of the script.
+    const leak = "{ toString() { void Promise.reject(new Error('leak')); return 'txt' } }"
+    const message = `(() => { const e = new Error('a'); Object.defineProperty(e, 'message', { value: ${leak} }); return e })()`
+    const proxy = `new Proxy({}, { getPrototypeOf() { throw ${leak} } })`
+    const cases: Record<string, string> = {
+      message: `throw ${message}\nexport default {}\n`,
+      proxy: `throw ${proxy}\nexport default {}\n`,
+      'getter-message': `export default { get 'time/advance'() { throw ${message} } }\n`,
+      'getter-proxy': `export default { get 'time/advance'() { throw ${proxy} } }\n`,
+    }
+    await writeScript('Bad', cases[scenario.split(':')[1] ?? ''] ?? '')
+    withLines()
+    try {
+      await loadScriptSet(folder)
+      process.stdout.write('ERR loaded\n')
+    } catch (error) {
+      const { ScriptError } = await import('./types.js')
+      process.stdout.write(`ERR ${error instanceof ScriptError ? error.message : 'not a ScriptError'}\n`)
+    }
+    endSoon()
+    break
+  }
+  case 'load-three': {
+    // The top-level code, a getter of the check, and a handler of one load: one line.
+    await writeScript(
+      'Top',
+      "void Promise.reject(new Error('top boom'))\nexport default { get 'time/advance'() { void Promise.reject(new Error('getter boom')); return () => undefined } }\n",
+    )
+    withLines()
+    const set = await loadScriptSet(folder)
+    pending++
+    const [loaded] = set.scripts
+    inLoadedScript(loaded, () => {
+      setTimeout(() => {
+        try {
+          throw new Error('handler boom')
+        } finally {
+          pending--
+          tryEnd()
+        }
+      }, 0)
+    })
+    break
+  }
+  case 'load-helper': {
+    // Two scripts import one helper file whose top-level code starts a timer that throws.
+    const { writeFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const types = ['ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512', 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0513']
+    for (const [index, name] of ['Color', 'Count'].entries()) {
+      writeFileSync(join(folder, `${name}.script.json`), JSON.stringify({ componentType: types[index], props: {} }))
+      writeFileSync(join(folder, `${name}.ts`), "import './helper.ts'\nexport default {}\n")
+    }
+    writeFileSync(
+      join(folder, 'helper.ts'),
+      "setTimeout(() => { throw new Error('helper boom') }, 0)\nexport const x = 1\n",
+    )
+    withLines()
+    await loadScriptSet(folder)
+    break
+  }
   case 'load-once': {
     // The top-level code and a handler of the same load each make an error: one line.
     await writeScript('Top', "void Promise.reject(new Error('top boom'))\nexport default {}\n")

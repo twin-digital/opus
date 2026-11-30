@@ -192,6 +192,15 @@ const isFieldValue = (value: unknown): value is FieldValue | undefined =>
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
 
+/** The error as a `ReferenceWriteError`, or `undefined` for another value, also one that throws at `instanceof`. */
+const referenceWriteOf = (error: unknown): ReferenceWriteError | undefined => {
+  try {
+    return error instanceof ReferenceWriteError ? error : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const eventOf = (event: ComponentEvent, tick: Tick | undefined): ScriptEvent => {
   if (event.event === 'time/advance' && tick) {
     return Object.freeze({ type: 'time/advance', ms: tick.ms, ticks: tick.ticks, now: tick.now })
@@ -342,15 +351,12 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           }
           return undefined
         } catch (error) {
-          if (
-            error instanceof ReferenceWriteError &&
-            options.invalidReference === 'refuse' &&
-            input.type !== UPDATE_START
-          ) {
+          const write = referenceWriteOf(error)
+          if (write !== undefined && options.invalidReference === 'refuse' && input.type !== UPDATE_START) {
             throw new InputRefusedError([
               {
-                message: `The script ${script.name} cannot write through the reference "${error.prop}" of the component ${event.component}: ${error.detail}.`,
-                path: ['through', event.component, error.prop],
+                message: `The script ${script.name} cannot write through the reference "${write.prop}" of the component ${event.component}: ${write.detail}.`,
+                path: ['through', event.component, write.prop],
               },
             ])
           }
@@ -360,7 +366,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
             entity: event.entity,
             component: event.component,
             message: errorText(error),
-            ...(error instanceof ReferenceWriteError ? { reference: error.prop } : {}),
+            ...(write === undefined ? {} : { reference: write.prop }),
           }
         }
       })

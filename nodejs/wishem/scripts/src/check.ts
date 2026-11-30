@@ -32,12 +32,21 @@ const readHandlers = (name: string, code: unknown): Record<string, AnyHandler> =
   return handlers
 }
 
+/** False for a value that throws at `instanceof`. */
+const isScriptError = (error: unknown): error is ScriptError => {
+  try {
+    return error instanceof ScriptError
+  } catch {
+    return false
+  }
+}
+
 /** Reads the default export in the scope of the script. A read that throws gives a `ScriptError`. */
 const handlersOf = (name: string, code: unknown): Record<string, AnyHandler> => {
   try {
     return readHandlers(name, code)
   } catch (error) {
-    if (error instanceof ScriptError) {
+    if (isScriptError(error)) {
       throw error
     }
     throw new ScriptError(`${name}.ts: the default export cannot be read: ${errorText(error)}`)

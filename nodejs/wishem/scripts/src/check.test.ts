@@ -185,6 +185,29 @@ describe('checkScripts', () => {
     expect(message([source('Count', { code })])).toBe('Count.ts: the default export cannot be read: keys')
   })
 
+  it('fails with a fixed text when a getter throws a value that throws at instanceof and at its text', () => {
+    const hostile = new Proxy(
+      {},
+      {
+        getPrototypeOf: () => {
+          // eslint-disable-next-line @typescript-eslint/only-throw-error
+          throw { toString: () => 'x' }
+        },
+      },
+    )
+    const code = {
+      default: {
+        get 'time/advance'(): never {
+          // eslint-disable-next-line @typescript-eslint/only-throw-error
+          throw hostile
+        },
+      },
+    }
+    expect(message([source('Count', { code })])).toBe(
+      'Count.ts: the default export cannot be read: The error has no text.',
+    )
+  })
+
   it('keeps the scope of the source on the loaded script', () => {
     const scope = { name: 'Count' }
     expect(checkScripts([source('Count', { scope })])[0]?.scope).toBe(scope)

@@ -18,6 +18,8 @@ const TEST_MS = 30_000
 interface Run {
   code: number | null
   lines: string[]
+  /** The lines `ERR <text>` of the child. */
+  errors: string[]
   stderr: string
 }
 
@@ -52,7 +54,11 @@ describe('script errors in a process', () => {
           .split('\n')
           .filter((line) => line.startsWith('LINE '))
           .map((line) => line.slice(5))
-        resolve({ code, lines, stderr })
+        const errors = stdout
+          .split('\n')
+          .filter((line) => line.startsWith('ERR '))
+          .map((line) => line.slice(4))
+        resolve({ code, lines, errors, stderr })
       })
     })
 
@@ -73,6 +79,17 @@ describe('script errors in a process', () => {
       expect(result.code).toBe(1)
       expect(result.stderr).toContain('{}')
     })
+
+    it(
+      'ends the process with code 1 and a fixed text for an error whose inspect throws',
+      { timeout: TEST_MS },
+      async () => {
+        const result = await run('own-hostile-inspect')
+        expect(result.code).toBe(1)
+        expect(result.stderr).toContain('The error has no text.')
+        expect(result.lines).toEqual([])
+      },
+    )
 
     it('ends the process with code 1 and its text when the line function throws', { timeout: TEST_MS }, async () => {
       const result = await run('online-throws')
@@ -109,7 +126,7 @@ describe('script errors in a process', () => {
     it('gives one line for each of two scripts', { timeout: TEST_MS }, async () => {
       const result = await run('scope-two-scopes')
       expect(result.code).toBe(0)
-      expect([...result.lines].sort()).toEqual([
+      expect(result.lines).toEqual([
         'the script A has an asynchronous error: first',
         'the script B has an asynchronous error: second',
       ])
@@ -176,18 +193,32 @@ describe('script errors in a process', () => {
       },
     )
 
-    it.each(['object-message', 'throwing-to-string', 'getter-message', 'proxy', 'revoked-proxy', 'hostile-name-stack'])(
-      'gives a fixed text for the hostile reason %s',
-      { timeout: TEST_MS },
-      async (key) => {
-        for (const channel of ['rejection', 'timer']) {
-          const result = await run(`reason:${channel}:${key}`)
-          expect(result.code, `${channel} ${key}`).toBe(0)
-          expect(result.lines, `${channel} ${key}`).toHaveLength(1)
-          expect(result.lines[0], `${channel} ${key}`).toMatch(/^the script A has an asynchronous error: /)
-        }
+    it(
+      'replaces each control character and line separator, also U+0080 to U+009F, U+2028, and U+2029',
+      async () => {
+        const result = await run('reason:rejection:separators')
+        expect(result.code).toBe(0)
+        expect(result.lines).toEqual([
+          'the script A has an asynchronous error: a\\u0080b\\u0085c\\u009fd\\u2028e\\u2029f\\u007fg\\u0000h',
+        ])
       },
+      TEST_MS,
     )
+
+    it.each([
+      ['object-message', 'The error has no text.'],
+      ['throwing-to-string', 'The error has no text.'],
+      ['getter-message', 'The error has no text.'],
+      ['proxy', 'The error has no text.'],
+      ['revoked-proxy', 'The error has no text.'],
+      ['hostile-name-stack', 'named'],
+    ])('gives the text of the hostile reason %s', { timeout: TEST_MS }, async (key, text) => {
+      for (const channel of ['rejection', 'timer']) {
+        const result = await run(`reason:${channel}:${key}`)
+        expect(result.code, `${channel} ${key}`).toBe(0)
+        expect(result.lines, `${channel} ${key}`).toEqual([`the script A has an asynchronous error: ${text}`])
+      }
+    })
 
     it('prints no second line for a text that makes a second error in the handler', { timeout: TEST_MS }, async () => {
       const result = await run('text-starts-error')
@@ -241,12 +272,48 @@ describe('script errors in a process', () => {
       expect(result.lines[0]).toMatch(new RegExp(`^the script (Top|Bad) has an asynchronous error: ${text}$`))
     })
 
+    it.each([
+      ['message', 'Bad.ts: the code file cannot be loaded: txt', true],
+      ['proxy', 'Bad.ts: the code file cannot be loaded: The error has no text.', false],
+      ['getter-message', 'Bad.ts: the default export cannot be read: txt', true],
+      ['getter-proxy', 'Bad.ts: the default export cannot be read: The error has no text.', false],
+    ])('keeps the process alive for a hostile value (%s)', { timeout: TEST_MS }, async (key, text, leaks) => {
+      folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
+      const result = await run(`load-hostile:${key}`, folder)
+      expect(result.code).toBe(0)
+      expect(result.errors).toEqual([text])
+      expect(result.lines).toEqual(leaks ? ['the script Bad has an asynchronous error: leak'] : [])
+    })
+
     it('gives one line for the top-level code and a handler of one load', { timeout: TEST_MS }, async () => {
       folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
       const result = await run('load-once', folder)
       expect(result.code).toBe(0)
       expect(result.lines).toEqual(['the script Top has an asynchronous error: top boom'])
     })
+
+    it(
+      'gives one line for the top-level code, a getter of the check, and a handler of one load',
+      async () => {
+        folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
+        const result = await run('load-three', folder)
+        expect(result.code).toBe(0)
+        expect(result.lines).toHaveLength(1)
+        expect(result.lines[0]).toMatch(/^the script Top has an asynchronous error: (top|getter|handler) boom$/)
+      },
+      TEST_MS,
+    )
+
+    it(
+      'gives one line with the name of the script that loads a shared helper file first',
+      async () => {
+        folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
+        const result = await run('load-helper', folder)
+        expect(result.code).toBe(0)
+        expect(result.lines).toEqual(['the script Color has an asynchronous error: helper boom'])
+      },
+      TEST_MS,
+    )
 
     it('gives a new line for a new load', { timeout: TEST_MS }, async () => {
       folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))

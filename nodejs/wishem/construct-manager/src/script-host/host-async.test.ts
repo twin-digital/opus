@@ -35,6 +35,41 @@ export default {
     void Promise.reject(error)
     return { title: 'hostile' }
   },
+  'message-leak': () => {
+    const error = new Error('a')
+    Object.defineProperty(error, 'message', {
+      value: {
+        toString() {
+          void Promise.reject(new Error('leak boom'))
+          return 'object text'
+        },
+      },
+    })
+    throw error
+  },
+  'message-json': () => {
+    const error = new Error('a')
+    Object.defineProperty(error, 'message', {
+      value: {
+        toJSON() {
+          void Promise.reject(new Error('json boom'))
+          return {}
+        },
+      },
+    })
+    throw error
+  },
+  'proxy-leak': () => {
+    throw new Proxy(
+      {},
+      {
+        getPrototypeOf() {
+          void Promise.reject(new Error('trap boom'))
+          throw 1
+        },
+      },
+    )
+  },
   inspect: () => {
     console.log({
       [Symbol.for('nodejs.util.inspect.custom')]() {
@@ -275,6 +310,33 @@ describe('an async handler in the workbench script process', () => {
     await host.close()
     expect(lines.filter((line) => line.startsWith('the script Widget has an asynchronous error: '))).toHaveLength(1)
   }, 60_000)
+
+  it.each([
+    ['message-leak', 'object text', 'leak boom'],
+    ['message-json', '[object Object]', undefined],
+    ['proxy-leak', 'The error has no text.', 'trap boom'],
+  ])(
+    'gives a fault with a string for the hostile value of %s, and the process runs',
+    async (name, message, leak) => {
+      const { host, downs, started } = await open()
+      const faulted = host.update.apply(started, send(name), context(TWO))
+      expect(faulted.fault).toMatchObject({ script: 'Widget', event: name, message })
+      if (leak !== undefined) {
+        expect(await lineBeforeDown(host)).toContain(leak)
+      }
+      const resumed = host.update.apply(faulted, input('update/resume'), context(TWO))
+      expect(resumed.fault).toBeNull()
+      expect(host.state).toBe('running')
+      expect(alive(host.pid)).toBe(true)
+      expect(downs).toEqual([])
+      // The process has ended after the close, so no later line is possible.
+      await host.close()
+      expect(lines.filter((line) => line.startsWith('the script Widget has an asynchronous error: '))).toHaveLength(
+        leak === undefined ? 0 : 1,
+      )
+    },
+    60_000,
+  )
 
   it('gives a line for an error that the format of the console starts in a script, and the process runs', async () => {
     const { host, downs, started } = await open()

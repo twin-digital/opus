@@ -2,15 +2,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { writeSync } from 'node:fs'
 import { inspect } from 'node:util'
-import { errorText } from './error-text.js'
+import { errorText, NO_TEXT } from './error-text.js'
 import type { LoadedScript, ScriptScope } from './types.js'
 
 export type { ScriptScope }
 
 /** The most characters of the error text in a line. The `...` after a cut text does not count. */
 export const TEXT_LIMIT = 500
-
-const NO_TEXT = 'The error has no text.'
 
 const scopes = new AsyncLocalStorage<ScriptScope>()
 
@@ -39,26 +37,27 @@ const isHighSurrogate = (unit: string): boolean => unit >= '\ud800' && unit <= '
 
 /** The text of the line: one line, well formed, at most `TEXT_LIMIT` characters before `...`. Never throws. */
 const safeText = (error: unknown): string => {
-  try {
-    const value: unknown = errorText(error)
-    const text = typeof value === 'string' ? value : String(value)
-    // An escape never makes the text shorter, so the first `TEXT_LIMIT` characters of the text are enough.
-    const escaped = escapeControls(text.length > TEXT_LIMIT ? text.slice(0, TEXT_LIMIT) : text)
-    const isCut = text.length > TEXT_LIMIT || escaped.length > TEXT_LIMIT
-    let kept = escaped.slice(0, TEXT_LIMIT)
-    if (isCut && isHighSurrogate(kept.charAt(kept.length - 1))) {
-      kept = kept.slice(0, -1)
-    }
-    return `${kept.toWellFormed()}${isCut ? '...' : ''}`
-  } catch {
-    return NO_TEXT
+  const text = errorText(error)
+  // An escape never makes the text shorter, so the first `TEXT_LIMIT` characters of the text are enough.
+  const escaped = escapeControls(text.length > TEXT_LIMIT ? text.slice(0, TEXT_LIMIT) : text)
+  const isCut = text.length > TEXT_LIMIT || escaped.length > TEXT_LIMIT
+  let kept = escaped.slice(0, TEXT_LIMIT)
+  if (isCut && isHighSurrogate(kept.charAt(kept.length - 1))) {
+    kept = kept.slice(0, -1)
   }
+  return `${kept.toWellFormed()}${isCut ? '...' : ''}`
 }
 
 /** Ends the process with exit code 1 and the text of an error of our own code. */
 const endWith = (error: unknown): never => {
   try {
-    writeSync(2, `${inspect(error)}\n`)
+    let text = NO_TEXT
+    try {
+      text = inspect(error)
+    } catch {
+      // A hostile value keeps the fixed text.
+    }
+    writeSync(2, `${text}\n`)
   } finally {
     process.exit(1)
   }

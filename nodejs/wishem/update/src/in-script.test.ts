@@ -137,6 +137,42 @@ describe('the option inScript of the update subsystem', () => {
     expect(part(hub).fault?.message).toBe('thrown text')
   })
 
+  it('records a fault with a text for a value that throws at instanceof', async () => {
+    const hub = open(() => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw new Proxy(
+        {},
+        {
+          getPrototypeOf: () => {
+            // eslint-disable-next-line @typescript-eslint/only-throw-error
+            throw { toString: () => 'x' }
+          },
+        },
+      )
+    }, tracker().option)
+    await advance(hub)
+    expect(part(hub).fault?.message).toBe('The error has no text.')
+    expect(part(hub).fault).not.toHaveProperty('reference')
+  })
+
+  it('records a fixed text for a value that has no text', async () => {
+    const hub = open(() => {
+      throw Object.create(null)
+    }, tracker().option)
+    await advance(hub)
+    expect(part(hub).fault?.message).toBe('The error has no text.')
+  })
+
+  it('records a string for an error with a message that is an object', async () => {
+    const hub = open(() => {
+      const error = new Error('a')
+      Object.defineProperty(error, 'message', { value: { toString: () => 'txt' } })
+      throw error
+    }, tracker().option)
+    await advance(hub)
+    expect(part(hub).fault?.message).toBe('txt')
+  })
+
   describe('with and without the option', () => {
     const counting: LoadedScript['handlers'][string] = (props) => ({ count: (props.count as number) + 1 })
     const results: [string, LoadedScript['handlers'][string]][] = [

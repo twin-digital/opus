@@ -133,6 +133,21 @@ const CASES: Case[] = [
     body: "throw { toString() { void Promise.reject(new Error('text boom')); return 'thrown text' } }",
     fault: 'thrown text',
   },
+  {
+    name: 'a thrown error whose message is an object that starts a rejection in toString',
+    body: "const error = new Error('a'); Object.defineProperty(error, 'message', { value: { toString() { void Promise.reject(new Error('text boom')); return 'object text' } } }); throw error",
+    fault: 'object text',
+  },
+  {
+    name: 'a thrown error whose message is an object with a toJSON that starts a rejection',
+    body: "const error = new Error('a'); Object.defineProperty(error, 'message', { value: { toJSON() { void Promise.reject(new Error('json boom')); return {} } } }); void Promise.reject(new Error('own boom')); throw error",
+    fault: '[object Object]',
+  },
+  {
+    name: 'a thrown Proxy whose getPrototypeOf starts a rejection and throws',
+    body: "throw new Proxy({}, { getPrototypeOf() { void Promise.reject(new Error('trap boom')); throw 1 } })",
+    fault: 'The error has no text.',
+  },
 ]
 
 describe('a product construct process with an asynchronous error of a script', () => {
@@ -398,6 +413,38 @@ describe('a product construct process with an asynchronous error of a script', (
       ),
     ).toHaveLength(2)
   })
+
+  it.each([
+    [
+      'an error with a message that starts a rejection',
+      "const e = new Error('a'); Object.defineProperty(e, 'message', { value: { toString() { void Promise.reject(new Error('leak boom')); return 'object text' } } }); throw e",
+      'object text',
+    ],
+    [
+      'a Proxy whose getPrototypeOf starts a rejection and throws',
+      "throw new Proxy({}, { getPrototypeOf() { void Promise.reject(new Error('trap boom')); throw 1 } })",
+      'The error has no text.',
+    ],
+  ])(
+    'keeps the process and the live state at a reload with a top-level throw of %s',
+    { timeout: TEST_MS },
+    async (_name, top, text) => {
+      await setup(scriptCode(step))
+      await start(false)
+      const { pid } = construct()
+      await send(setCount(7))
+      await write(`${top}\n${scriptCode(step)}`)
+      await lineMatching(
+        new RegExp(`the scripts cannot be loaded again: Counter\\.ts: the code file cannot be loaded: ${text}$`),
+      )
+      await send(setCount(9))
+      expect(alive(pid)).toBe(true)
+      expect(construct().pid).toBe(pid)
+      expect(entry()?.status).toBe('running')
+      expect(countOf(stateOf())).toBe(9)
+      expect(pids).toEqual([pid])
+    },
+  )
 
   it('gives a line for an error of the top-level code, and the construct runs', { timeout: TEST_MS }, async () => {
     await setup(scriptCode(step, "setTimeout(() => { throw new Error('top boom') }, 0)"))

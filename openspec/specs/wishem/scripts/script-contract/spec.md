@@ -230,7 +230,7 @@ A result of a handler with a function `then` SHALL fail the handler with the mes
 
 ### Requirement: An asynchronous error of a script does not end the process
 
-An asynchronous error of script code (after its handler ended, or in its top-level code) SHALL NOT end a process that runs scripts, except as the next requirement says. It SHALL give no fault, no input, and no state change. The process SHALL print `the script <name> has an asynchronous error: <message>` once for each script and load. The message SHALL be one line of at most 500 characters. An error of no script SHALL end the process with exit code 1.
+An asynchronous error of script code SHALL NOT end a process that runs scripts, except as the next requirement says. It SHALL give no fault, no input, and no state change. The process SHALL print `the script <name> has an asynchronous error: <message>` once for each script and load. The message SHALL be one line of at most 500 characters, and `...` SHALL follow a cut message. An error of no script SHALL end the process with exit code 1 and its text on the standard error.
 
 #### Scenario: A floating async function
 
@@ -252,9 +252,9 @@ An asynchronous error of script code (after its handler ended, or in its top-lev
 - **WHEN** the top-level code of a script file and a handler of the same load each start an asynchronous error
 - **THEN** the process prints one line for that script, and a new load of the file gives a new line
 
-#### Scenario: A shared helper file
+#### Scenario: A file that two scripts import
 
-- **WHEN** two scripts import one helper file whose top-level code starts a timer that throws
+- **WHEN** two scripts import one file whose top-level code starts a timer that throws
 - **THEN** the process prints one line with the name of the script that the loader runs first, in the order of the names
 
 #### Scenario: A read of the code of a script
@@ -274,7 +274,7 @@ An asynchronous error of script code (after its handler ended, or in its top-lev
 
 ### Requirement: Errors that the scope does not cover
 
-The scope SHALL NOT cover code that attacks the process (issue #911: it removes the listeners, calls `process.exit`, or replaces `console.error` or `process.send`), a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile`, and a function that a script gives to code of the process, which calls it later. An error of these cases MAY end the process with exit code 1.
+The scope SHALL NOT cover code that attacks the process (issue #911: it removes the listeners, calls `process.exit`, or replaces `console.error` or `process.send`), a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, and a list value of a result with a `toJSON` or a Proxy. An error of these cases MAY end the process with exit code 1.
 
 #### Scenario: A rejection of WebAssembly compile
 
