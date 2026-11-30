@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { rmSync } from 'node:fs'
+import { connect } from 'node:net'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
 import { CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
@@ -25,6 +26,7 @@ import { startSampleConstruct } from './sample-construct.js'
 // Each wait has its own limit: WAIT_MS (3 times the expected time) or START_MS.
 // The longest test (step 11) has the limits 4 of START_MS and 10 of WAIT_MS, so 96 seconds. A late start adds 2 of START_MS for
 // each of its 2 starts. The sum of all limits of a failed run is 132 seconds, and the test timeout is 145 seconds.
+// The test of the late start has 1 ms for the start, and then at most 2 of START_MS for the cleanup and 30 checks of the port with 1 second each (at most 52 seconds in all).
 const HUB_PORT = 4183
 const WAIT_MS = 6000
 const START_MS = 9000
@@ -94,10 +96,10 @@ const within = <T>(what: string, promise: Promise<T>, ms = WAIT_MS) => {
   })
 }
 
-const start = async (modelFolder: string) => {
+const start = async (modelFolder: string, startMs = START_MS) => {
   const starting = startSampleConstruct({ port: HUB_PORT, paused: true, modelFolder })
   try {
-    construct = await within('start of the construct', starting, START_MS)
+    construct = await within('start of the construct', starting, startMs)
     return construct
   } catch (error) {
     // A start that ends late is closed and awaited, so no construct keeps the port.
@@ -262,6 +264,32 @@ const lines = (page: Page) => {
       ),
   }
 }
+
+// True when a connection to the port is accepted.
+const portOpen = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const socket = connect({ port, host: '127.0.0.1' })
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve(true)
+    })
+    socket.once('error', () => {
+      resolve(false)
+    })
+  })
+
+test('a start that ends after its limit is closed and leaves no construct on the port', async () => {
+  const made = makeProduct()
+  folder = made.folder
+  await expect(start(made.product, 1)).rejects.toThrow('timeout: start of the construct')
+  // An open port during the expected time of a start (3 seconds) shows a construct that stays.
+  const opened: boolean[] = []
+  for (let tick = 0; tick < 30; tick += 1) {
+    opened.push(await within('check of the port', portOpen(HUB_PORT), 1000))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  expect(opened).not.toContain(true)
+})
 
 test('step 9: the page draws the image of the asset at the top left of the color', async ({ page }) => {
   await start(withRings())

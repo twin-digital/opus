@@ -450,7 +450,7 @@ Setup, from the root of the worktree after a build of `@thrashplay/wishem-comman
 ```sh
 R=$PWD; RAW=$R/nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs
 G=$(node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>{const f=g.makeFolders();g.writeProduct(f.product,g.H1);g.writeMap(f.product);g.save(f.product+'/assets/ring.png',g.bytesOf(g.RING));console.log(f.folder)})")
-# Steps 9 to 11: a product with two assets, whose values are H1 and H2, and a file for H1 only. Prints the product folder.
+# Steps 9 to 11: a product with two assets, whose values are H1 and H2, and a hidden blob for each. It has no asset file. Prints the product folder.
 G2=$(node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>{const f=g.makeFolders();g.writeProduct(f.product,g.H1,g.H2);g.writeBlob(f.product,g.H1,g.RING);g.writeBlob(f.product,g.H2,g.RING2);console.log(f.product)})")
 put() { node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>g.save('$G/product/assets/ring.png',g.bytesOf(g.$1)))"; }
 VALUE() { echo "{\"type\":\"store/set-field\",\"payload\":{\"component\":\"c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a\",\"field\":\"fld_88820135-b958-4773-8066-73a2691fafa5\",\"value\":\"$1\"}}"; }

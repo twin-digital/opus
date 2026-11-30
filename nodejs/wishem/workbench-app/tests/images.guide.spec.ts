@@ -7,8 +7,10 @@ import { ASSETS, H1, H2, LINK, RING, RING2, assetHash, putRing, until as untilIn
 
 // Steps 2 to 6 and 8 of "The test guide": the stage draws the image of an asset.
 // The expected time of a wait is less than 1 second. Each wait has its own limit of WAIT_MS (4 seconds).
-// The sum of the limits of a run that passes is at most 108 seconds (steps 5 and 6: 23 waits and the 4 waits of the reset)
-// and 124 seconds (step 8). A failed run adds at most LATE_MS for the cleanup. Each test limit is above its sum and below 150 seconds.
+// `expectImage` has 3 limits (the poll, its last call, and the last picture). The `beforeEach` hook (`endState`) has 4 waits
+// and the cleanup of LATE_MS, so 24 seconds, and the hook counts in the test limit.
+// The sum of the limits of a run that fails is at most 120 seconds (steps 2 to 4: 22 waits), 164 seconds (steps 5 and 6: 33 waits),
+// and 164 seconds (step 8: 33 waits), each with LATE_MS and the hook. Each test limit is above its sum.
 const WAIT_MS = 4_000
 const LATE_MS = 8_000
 
@@ -255,7 +257,7 @@ const marker = (page: Page) =>
   )
 
 test('steps 2 to 4: the stage draws the image, a new version with no reload, and an undo', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(130_000)
   const { close, port } = await openBounded()
   try {
     const requests: string[] = []
@@ -284,7 +286,7 @@ test('steps 2 to 4: the stage draws the image, a new version with no reload, and
 test('steps 5 and 6: a step back keeps the new image, and a stop with a run shows the image of the file', async ({
   page,
 }) => {
-  test.setTimeout(125_000)
+  test.setTimeout(170_000)
   const { close, port } = await openBounded()
   try {
     await runAndPause(page)
@@ -315,7 +317,7 @@ test('steps 5 and 6: a step back keeps the new image, and a stop with a run show
 })
 
 test('step 8: a failed load draws nothing, and a new URL or a new link draws again', async ({ browser, baseURL }) => {
-  test.setTimeout(145_000)
+  test.setTimeout(170_000)
   // A Playwright route turns off the HTTP cache. The test checks the failed-load flow, not a cache effect.
   let context: BrowserContext | undefined
   let closeLink: (() => void) | undefined

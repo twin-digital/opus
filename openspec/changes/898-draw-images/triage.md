@@ -8,7 +8,7 @@ T3-M1 | M | no failing run shown for the cache test | fixed | failing run added 
 T3-M2 | M | retrying assertions used for states other than the picture | fixed | not changed to a fixed wait: the retrying assertions stay, and each wait now has its own limit (a03fc657, 7f3400a3, 636e5026); the files that audit 2 found without limits (product-build, pixi-page, settleLate, test timeouts) are fixed in the final fix wave
 T3-M3 | M | step 8 comment hides the real reason for no cache effect | fixed | comment states the route reason in 300d1b24
 T3-M4 | M | page test has a third start that step 14 does not list | rejected | extra coverage of the same step, own test, no cost or risk
-T3-I2 | I | step 11 shows 2 by 2 before the stop and after the start | fixed | 3 by 1 before and after the stop, 2 by 2 after the start in 7534aebf; break shows a failing run
+T3-I2 | I | step 11 shows 2 by 2 before the stop and after the start | fixed | 7534aebf split the test; e3580824 restarted with the same product, so the value was 2 by 2 again (S-I1); the start test now restarts with a second product whose value is H2: 2 by 2 before the stop, 3 by 1 after the start; a break of ReactPage (the first port stays) fails it
 T4-I1 | I | loader tests check credentials and signal only in some tests | fixed | expectRequest in every request test in 1592cddb; break shows 26 failures
 T4-M1 | M | a throw of new Texture leaves the ImageSource not unloaded | fixed | unload once and entry failed in 1592cddb
 T4-M2 | M | a refused entry that waits keeps its old pixels | fixed | pixels reset at the end of the pass in 1592cddb
@@ -29,7 +29,7 @@ T6-M1 | M | chip of the components diagram touches the Table of views box | fixe
 T6-M2 | M | single-line doc comments in sample-construct.ts | fixed | multi-line in 836d5d00
 T6-M3 | M | header comment of the images spec gives a wrong sum of limits | fixed | 96 s stated and timeout 120 s in 836d5d00
 T6-M4 | M | design.md step 13 gives a limit text that differs from the code | fixed | text of the code in 836d5d00
-F-I1 | I | test guide steps 4 to 8 fail with the two assets of the Setup | fixed | Setup makes one asset for steps 2 to 8 and 14, and a second product with two values for steps 9 to 11; the browser spec fixture holds one asset and runs steps 2 to 8 (6405536d)
+F-I1 | I | test guide steps 4 to 8 fail with the two assets of the Setup | fixed | deviation from the ruling of the lead (accepted by the lead): one asset for steps 2 to 8 and 14, and a second product with two values for steps 9 to 11; the browser spec fixture holds one asset and runs steps 2 to 8 (6405536d)
 F-I2 | I | step 7 and the stage scenario claim no reload, but the Vite client reloads the page | fixed | text says "with no reload by hand"; no product change; the jsdom test proves the renderer keeps its root element and img (6405536d)
 F-I3 | I | two work files committed | fixed | both files removed from the index (a24227c2)
 F-M1 | M | .changeset/897-plan.md on the branch | fixed | removed (a24227c2)
@@ -46,8 +46,16 @@ A2-2 | M | triage line of T3-M2 says the waits are fixed | fixed | line correcte
 A2-3 | M | pixi-page waits without own limit | fixed | same as F-M4 (e3580824)
 A2-4 | M | settleLate without limit | fixed | same as F-M6 (e3580824)
 A2-5 | M | a late start leaves a construct on the port | fixed | late start closed and awaited with a limit in pixi-page and three-renderers (e3580824)
-A2-6 | M | test timeouts of 600 s and 400 s | fixed | each wait has a limit of 3 to 4 times its expected time; long tests split; each test below 150 s with the sum of its limits below its timeout (e3580824)
+A2-6 | M | test timeouts of 600 s and 400 s | fixed | each wait has a limit of 3 to 4 times its expected time; long tests split; the sum of the limits is below the timeout in each test (e3580824; S-M2 corrects the sums and the timeouts of images.guide.spec.ts and bytes.guide.spec.ts and the timeout of images.guide.ui.test.ts)
 A2-7 | M | work files tracked | fixed | same as F-I3 (a24227c2)
 A2-9 | M | design strings differ from the code | fixed | same as F-M7 (6405536d)
 A2-10 | M | design D2 shows the old argument of assetComponent | fixed | D2 says assetComponent gets { assets } (6405536d)
 A2-11 | M | comment of the 256-hash test is wrong | fixed | a loop of loads is one wait with its own limit; comment states it (a68bbf64)
+A2-8 | M | the fix of T6-M1 was checked by coordinates only | fixed | the final reviewer looked at the 4 SVGs (ruling of the lead, point 8)
+S-I1 | I | the split of step 11 restarts with the same product, so the new state is not shown | fixed | the start test restarts with a product whose value is H2; the failing run with the break "ReactPage keeps the first port" is in .superpowers/898-fix-wave2.txt; the unit test "draws the state of a new link" fails in the same break
+S-I2 | I | start.images.guide.test.ts writes a folder to the default Vite cache, and CI is red | escalated | issue #1040 owns the cause and start-bytes-guide.ts; after #1040 the branch merges main and checks that the test writes no folder with a cold cache (not in this wave)
+S-M1 | M | the comment of G2 says a file for H1 only | fixed | the comment says two hidden blobs and no asset file; no scenario of the specs needs two asset files for steps 9 to 11
+S-M2 | M | the limit of images.guide.spec.ts is below the sum of its limits | fixed | sums counted again (expectImage has 3 limits, the hook has 24 seconds); the timeouts are 130, 170, and 170 seconds (workbench-app), 180 seconds (three-renderers), and 80 seconds (bytes.guide.spec.ts)
+S-M3 | M | the header of bytes.guide.spec.ts counts 3 limits | fixed | header gives 3 limits of startPlay, 7 for step 9a, and the test limit of 80 seconds
+S-M4 | M | triage lines of T3-I2, A2-8, and F-I1 | fixed | lines corrected in this file
+S-L1 | M | no test shows that a late start of pixi-page is closed | fixed | test "a start that ends after its limit is closed" fails when the cleanup is removed (the port opens) and passes with it

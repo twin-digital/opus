@@ -19,8 +19,9 @@ import {
 } from './bytes-support.js'
 
 // Steps 9 and 9a of "The test guide": the browser draws the bytes of an asset from the address of the page.
-// 3 waits of 10 seconds (the start of `play` takes about 1 second) and the actions: the timeout is 60 seconds.
-test.setTimeout(60_000)
+// Each wait has its own limit of 10 seconds (the start of `play` takes about 1 second). `startPlay` has 3 limits.
+// Step 9a has 7 limits (70 seconds), the other tests at most 5 (50 seconds). The test limit is 80 seconds.
+test.setTimeout(80_000)
 
 const fixtureFile = (name: string) =>
   readFileSync(resolve(import.meta.dirname, 'fixtures', 'bytes', 'product', 'assets', name))

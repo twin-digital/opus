@@ -14,6 +14,8 @@ import {
   ASSET_COMPONENT,
   H1,
   H2,
+  RING2,
+  bytesOf,
   hashOf,
   isPixel,
   makeProduct,
@@ -25,12 +27,12 @@ import {
 // Steps 9 to 12 of the test guide: the React page draws the image of an asset.
 const UNREACHABLE = 'The construct is not reachable. The page tries again.'
 // The expected time of a wait is less than 2 seconds, and of a start or a close less than 3 seconds. Each wait has its own limit.
-// The sum of the limits of a run that passes is at most 129 seconds (the longest test is step 11, start). A failed run adds
-// at most LATE_MS for the cleanup. The test limit is above that sum. Each test ends in less than 150 seconds.
+// A poll counts as 2 limits (the poll and its last call). The setup is 45 seconds, and the cleanup is 18 seconds (a close and settleLate).
+// The longest test (steps 9 and 10) has 174 seconds of limits, and the test limit is above that.
 const WAIT_MS = 6_000
 const START_MS = 9_000
 const LATE_MS = 9_000
-const TEST_MS = 145_000
+const TEST_MS = 180_000
 
 const lateCleanups: Promise<unknown>[] = []
 
@@ -296,11 +298,18 @@ await test('step 11, start: the page draws the image after a new start', { timeo
       await setMarker(tab)
       await within('close of the construct', START_MS, construct().close())
       await expect(status).toHaveText(UNREACHABLE, { timeout: WAIT_MS })
-      await restart(product)
-      await expect(status).toHaveText('Connected (link 2).', { timeout: WAIT_MS })
-      await size([2, 2])
-      await pixel(0, 0, '#c8a028')
-      assert.equal(await marker(), 1, 'the page is not reloaded after the start')
+      // The second product has the value H2: the new state differs from the state before the stop.
+      await withProduct(
+        [H2],
+        async (second) => {
+          await restart(second)
+          await expect(status).toHaveText('Connected (link 2).', { timeout: WAIT_MS })
+          await size([3, 1])
+          await pixel(0, 0, '#2850c8')
+          assert.equal(await marker(), 1, 'the page is not reloaded after the start')
+        },
+        bytesOf(RING2),
+      )
     }),
   )
 })
