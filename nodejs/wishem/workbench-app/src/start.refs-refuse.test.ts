@@ -31,7 +31,10 @@ const START_LIMIT_MS = 10_000
 /** The limit of each wait after the start. */
 const WAIT_LIMIT_MS = 10_000
 const NONE_LIMIT_MS = 5000
+/** The time for the port of the reader to show an applied input. */
+const SETTLE_MS = 200
 
+const REFUSED_NO_FIELD = `The script Generator cannot write through the reference "target" of the component ${C_GENERATOR}: the component ${C_GENERATOR} of the type "Generator" has no field "image" of the type "bytes" that accepts "image/*".`
 const REFUSED = `The script Generator cannot write through the reference "target" of the component ${C_GENERATOR}: no component has the ID ${C_SPRITE}.`
 
 interface Entities {
@@ -114,7 +117,7 @@ describe('a write through a reference that is not valid refuses the input of the
     rmSync(folder, { recursive: true, force: true })
   }, 10_000)
 
-  it('refuses a hand edit and a reload, and keeps the last correct state', { timeout: 75_000 }, async () => {
+  it('refuses a hand edit and a reload, and keeps the last correct state', { timeout: 115_000 }, async () => {
     workbench = await within(
       startWorkbench({
         model: join(folder, 'model'),
@@ -172,25 +175,44 @@ describe('a write through a reference that is not valid refuses the input of the
         WAIT_LIMIT_MS,
         'the write of the file with prompt a',
       )
-      const before = readFileSync(stateFile, 'utf8')
-      const edited = JSON.parse(before) as {
-        entities: { components: { id: string; fields: Record<string, unknown> }[] }[]
+      const stateBefore = readFileSync(stateFile, 'utf8')
+      const storeBefore = structuredClone(reader.read().store)
+
+      /** Saves `state.json` with the prompt and the target, and checks the refusal at the line of the refused write. */
+      const handEdit = async (prompt: string, target: string | undefined, refusal: string, what: string) => {
+        const data = JSON.parse(stateBefore) as Entities
+        const part = componentOf(data, C_GENERATOR)
+        if (part === undefined) {
+          expect.fail('the fixture has no Generator')
+        }
+        part.fields[PROMPT] = prompt
+        if (target !== undefined) {
+          part.fields[TARGET] = target
+        }
+        const refused = nextLine(`${refusal} The input store/replace-model is refused.`)
+        const kept = nextLine('wishem: the last correct model stays')
+        writeOnce(stateFile, JSON.stringify(data))
+        await within(refused, WAIT_LIMIT_MS, `the line of the refused write of ${what}`)
+        // The port of the reader shows an applied input after a short time.
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
+        expect(reader.read().store).toEqual(storeBefore)
+        expect(promptInPart()).toBe('a')
+        await within(kept, WAIT_LIMIT_MS, `the line of ${what}`)
+        expect(lines).toContain(`wishem: ${refusal} The input store/replace-model is refused.`)
+        expect(readFileSync(stateFile, 'utf8')).not.toBe(stateBefore)
+        expect(reader.read().store).toEqual(storeBefore)
+        expect(promptInPart()).toBe('a')
       }
-      const generator = edited.entities.flatMap((entity) => entity.components).find((c) => c.id === C_GENERATOR)
-      if (generator === undefined) {
-        expect.fail('the fixture has no Generator')
-      }
-      generator.fields[PROMPT] = 'c'
-      const kept = nextLine('wishem: the last correct model stays')
-      writeOnce(stateFile, JSON.stringify(edited))
-      await within(kept, WAIT_LIMIT_MS, 'the line of the hand edit')
-      expect(lines).toContain(`wishem: ${REFUSED} The input store/replace-model is refused.`)
-      expect(readFileSync(stateFile, 'utf8')).not.toBe(before)
-      expect(promptInPart()).toBe('a')
+
+      // A hand edit: the prompt changes, so the handler writes through the target that is gone.
+      await handEdit('c', undefined, REFUSED, 'the hand edit')
+
+      // A hand edit that only the reference gate refuses: the target exists and has no field `image`.
+      await handEdit('d', C_GENERATOR, REFUSED_NO_FIELD, 'the second hand edit')
 
       // A reload: a handler of `reload` writes through the target that is gone.
-      const productBefore = reader.read().product
-      const updateBefore = reader.read().update
+      const productBefore = structuredClone(reader.read().product)
+      const updateBefore = structuredClone(reader.read().update) as { version: unknown; digest: unknown }
       const script = join(folder, 'scripts', 'Generator.ts')
       const reloaded = nextLine('The input update/reload is refused.')
       writeOnce(
@@ -201,7 +223,11 @@ describe('a write through a reference that is not valid refuses the input of the
         ),
       )
       await within(reloaded, WAIT_LIMIT_MS, 'the line of the reload')
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
       expect(lines).toContain(`wishem: ${REFUSED} The input update/reload is refused.`)
+      expect(reader.read().update).toMatchObject({ version: updateBefore.version, digest: updateBefore.digest })
+      expect(reader.read().product).toEqual(productBefore)
+      expect(promptInPart()).toBe('a')
 
       // The next input runs the earlier code: the reload handler made no write.
       const next = await within(
@@ -214,10 +240,6 @@ describe('a write through a reference that is not valid refuses the input of the
       expect(next).toMatchObject({ ok: true })
       expect(reader.read().product).toEqual(productBefore)
       expect(promptInPart()).toBe('a')
-      expect(reader.read().update).toMatchObject({
-        version: (updateBefore as { version: unknown }).version,
-        digest: (updateBefore as { digest: unknown }).digest,
-      })
     } finally {
       link.close()
     }
