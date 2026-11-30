@@ -13,6 +13,7 @@ import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
+import type { ReadBytes } from './product-construct.js'
 import { startReaper } from './reaper.js'
 import { scriptProcessOptions } from './script-process.js'
 import { watchProductScripts } from './watch-product-scripts.js'
@@ -79,6 +80,8 @@ export interface CheckProductScriptsOptions {
 }
 
 export interface InProcessLauncherOptions {
+  /** Reads the bytes of a hash of the product. Default: the construct serves no bytes. */
+  readBytes?: ReadBytes
   /** Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch. */
   scripts?: readonly LoadedScript[]
   /** For tests: loads and watches this folder in the test process. Not with `scripts`. */
@@ -350,6 +353,7 @@ export const inProcessLauncher =
       model: start.model,
       running: start.running,
       ...(start.bytes === undefined ? {} : { bytes: start.bytes }),
+      ...(options.readBytes === undefined ? {} : { readBytes: options.readBytes }),
       ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
       ...(productScripts === undefined || set === undefined ?
         {}
