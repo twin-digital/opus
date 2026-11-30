@@ -11,7 +11,7 @@ The folder [`flow`](flow/) holds the rules for events. Read the file for an even
 - [scripts](flow/scripts.md): you use a flow script that this file does not show
 - [sublead](flow/sublead.md): you start a sublead, or you take the task loop of a change back after a sublead ends
 - [limits](flow/limits.md): you change the number of slots, or the resource log shows memory above 80 % or throttling above 20 % for ten minutes
-- [tokens](flow/tokens.md): you run `token-log.mjs`, `usage-report.mjs`, or `compact-stats.mjs`
+- [tokens](flow/tokens.md): you run `token-log.mjs`, `usage-report.mjs`, `compact-stats.mjs`, or `compact-log.mjs`
 - [discovery-and-notices](flow/discovery-and-notices.md): you create a discovery issue, apply an answer of the owner, send a notice, or handle a stall of the credentials
 - [break-tests](flow/break-tests.md): you create or start a break-test
 - [milestone-complete](flow/milestone-complete.md): the last change of a milestone is merged, or you write a test guide
