@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Twelve builds in beforeAll (measured: about 0.2 s each). The limits add up to 15 + 12 * 20 = 255 seconds.
+// Twelve builds in beforeAll (measured: 0.2 s each here, more than 1.2 s each in CI). The limits add up to 60 + 12 * 20 = 300 seconds.
 // Each test waits for at most 3 times 4 seconds, and each wait ends in less than 1 second.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { COUNT_FIELD, makeRunBuild } from './run-build.js'
@@ -17,7 +17,7 @@ import {
 import type { RunningProduct } from './run-process.js'
 import { COUNTER, linkedConstruct, onTrigger, TRIGGER } from './stop-support.js'
 
-const BUILD_MS = 15_000
+const BUILD_MS = 60_000
 const TEST_MS = 20_000
 
 const LINE = /wishem: the script (.+?) has an asynchronous error: (.*)/
