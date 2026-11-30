@@ -13,7 +13,7 @@ The command `node run.mjs` in a product build SHALL read and check `model/`, sta
 #### Scenario: The sample product
 
 - **WHEN** the end user runs `node run.mjs` in a build of the sample product with a page
-- **THEN** the terminal shows `wishem: product sample-product`, `wishem: 2 component types, 1 entity`, `wishem: page at http://127.0.0.1:4770/`, and `wishem: link at ws://127.0.0.1:4770/link`
+- **THEN** the terminal shows `wishem: product sample-product`, `wishem: 4 component types, 1 entity`, `wishem: page at http://127.0.0.1:4770/`, and `wishem: link at ws://127.0.0.1:4770/link`
 
 #### Scenario: A build with no page
 

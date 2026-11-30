@@ -27,7 +27,7 @@ The type of a prop follows the type of its field:
 | `bytes`          | `string \| undefined`               |
 | `asset`          | `string \| undefined`               |
 
-The value of a `bytes` prop is the content hash. The value of an `asset` prop is the ID of the asset. The renderer draws no asset.
+The value of a `bytes` prop is the content hash. The value of an `asset` prop is the ID of the asset. The renderer gives the ID as it is. The view reads the asset with `wishem.assetComponent` (see "The prop wishem").
 
 Each view declares its own `Props` type. The generator writes the types in `<name>.view.gen.ts`: `Values` (the type of each value that `setField` takes) and `Props`.
 
@@ -52,9 +52,10 @@ export default TitleView
 
 ## The prop wishem
 
-Each view gets the prop `wishem` with two functions:
+Each view gets the prop `wishem` with the functions `setField`, `send`, `submit`, `assetComponent`, and `bytesUrl`. The functions `setField`, `send`, and `submit` send an input:
 
 - `wishem.setField(name, value)` sends one change for the field that the prop map gives for that name, in the component of the view. The view gives no ID. A name that the map does not have gives the outcome `invalid`, and sends nothing.
+- `wishem.send(name)` sends the custom event `name` for the component of the view. A name that is not a custom name gives the outcome `invalid`, and sends nothing.
 - `wishem.submit(input)` sends an input as it is.
 
 Each call gives a promise that never rejects. The promise has an outcome:
@@ -96,7 +97,51 @@ const EditableTitle = ({ title, wishem }: Props) => (
 export default EditableTitle
 ```
 
-A renderer with no input port gives `not-permitted` for each call. The stage of the workbench gives the views of the product no input port, so a view of the product sends no change there.
+The functions `assetComponent` and `bytesUrl` only read. They send no input and send no request:
+
+- `wishem.assetComponent(asset, componentType)` gives the first enabled component of that type in the enabled asset with that ID. It gives no value when the argument is not a string, when no asset has the ID, when the asset is disabled, or when the asset has no enabled component of the type. The view draws again when the asset changes.
+- `wishem.bytesUrl(hash)` gives the URL of the bytes of a content hash. It gives no value when the argument is not a content hash (`sha256-` and 64 lowercase hexadecimal digits), or when the port of the renderer gives no URL. The function is the same function while the link is the same. A view that draws a picture from the URL holds the state of the load. The state names the URL and the function `bytesUrl` at the failure, so a new link tries again.
+
+This view draws the image of an asset. It draws nothing when it has no URL or when the load failed:
+
+```tsx
+import { useState } from 'react'
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+const IMAGE_TYPE = 'ct_00000000-0000-4000-8000-000000000001'
+const BYTES_FIELD = 'fld_00000000-0000-4000-8000-000000000002'
+
+interface Values {
+  image: string
+}
+
+interface Props {
+  image: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const Picture = ({ image, wishem }: Props) => {
+  const [failed, setFailed] = useState<{ url: string | null; by: ViewTools['bytesUrl'] }>()
+  const bytes = wishem.assetComponent(image, IMAGE_TYPE)?.fields[BYTES_FIELD]
+  const url = wishem.bytesUrl(bytes)
+  if (url === undefined || (failed?.url === url && failed.by === wishem.bytesUrl)) {
+    return null
+  }
+  return (
+    <img
+      src={url}
+      alt=''
+      onError={(event) => {
+        setFailed({ url: event.currentTarget.getAttribute('src'), by: wishem.bytesUrl })
+      }}
+    />
+  )
+}
+
+export default Picture
+```
+
+A renderer with no input port gives `not-permitted` for each call that sends. The stage of the workbench gives the views of the product no input port, so a view of the product sends no change there.
 
 ## A nested entity
 

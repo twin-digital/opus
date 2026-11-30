@@ -259,6 +259,47 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     expect(events[2]).toBe('idle after 2 reads, 1 renames')
   })
 
+  it('calls onIdle after the read of the window of a write job, and not when only the write job ends', async () => {
+    let idles = 0
+    start(undefined, {
+      onIdle: () => {
+        idles += 1
+      },
+    })
+    await eventually(() => idles === 1)
+    const release = holdWrite(2)
+    expect((await client.submit(inputs.removeField({ componentType: CT, field: FLD }))).ok).toBe(true)
+    await eventually(() => writtenFiles().length === 1)
+    const releaseRead = holdNextRead()
+    gates.push(releaseRead)
+    watcher.change()
+    await eventually(() => reads() === 2)
+    release()
+    await eventually(() => writtenFiles().length === 2)
+    await pause(150)
+    expect(idles).toBe(1)
+    releaseRead()
+    await eventually(() => idles >= 2)
+  })
+
+  it('calls onIdle for a write job that ends during close', async () => {
+    let idles = 0
+    start(undefined, {
+      onIdle: () => {
+        idles += 1
+      },
+    })
+    await eventually(() => idles === 1)
+    const release = holdNextWrite()
+    gates.push(release)
+    await setTitle('A')
+    await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
+    const closing = storage.close()
+    release()
+    await closing
+    expect(idles).toBe(2)
+  })
+
   it('keeps an input that arrives during a read, although the read ends with the old file', async () => {
     start()
     await firstRead()

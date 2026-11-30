@@ -79,7 +79,7 @@ The page server runs with `server.ws: false`. The Vite client does not open its 
 2. Add the sidecar `src/views/<Name>.view.json`: `{ "kind": "pixi", "componentType": "<ID of the component type>", "props": { "<name>": "<ID of a field>" } }`. To write the prop map, run the `generate` command of `@thrashplay/wishem-workbench-app` (see the README of `@thrashplay/wishem-renderer-pixi`).
 3. Add a test in `src/views/<Name>.test.ts`.
 
-`src/views.ts` collects each view of the folder. The README of `@thrashplay/wishem-renderer-pixi` describes the contract of a view.
+`src/views.ts` collects each view of the folder, and the view `Sprite` of `views/pixi/` of `sample-product` (exact file names). The page draws the image of a `Sprite` component at the point (0, 0) above the color. The README of `@thrashplay/wishem-renderer-pixi` describes the contract of a view.
 
 ## The screenshot test
 

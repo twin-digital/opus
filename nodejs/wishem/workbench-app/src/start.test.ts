@@ -763,7 +763,7 @@ describe('the start script of the workbench', () => {
       expect(await refuses('127.0.0.1', hubPort)).toBe(true)
     })
 
-    it('starts the sample product alone with 2 component types and 1 entity', async () => {
+    it('starts the sample product alone with 4 component types and 1 entity', async () => {
       const actual = await vi.importActual<typeof import('@thrashplay/wishem-host-nodejs')>(
         '@thrashplay/wishem-host-nodejs',
       )
@@ -771,7 +771,7 @@ describe('the start script of the workbench', () => {
 
       try {
         const { definitions, entities } = construct.hub.read().store as { definitions: unknown[]; entities: unknown[] }
-        expect([definitions.length, entities.length]).toEqual([2, 1])
+        expect([definitions.length, entities.length]).toEqual([4, 1])
       } finally {
         await construct.close()
       }
@@ -797,7 +797,7 @@ describe('the start script of the workbench', () => {
         expect(lines.slice(0, 3)).toEqual([
           `wishem: model ${model}`,
           `wishem: product ${sampleProduct}`,
-          'wishem: product: 2 component types, 1 entity',
+          'wishem: product: 4 component types, 1 entity',
         ])
       } finally {
         await workbench.close()
@@ -1636,7 +1636,7 @@ describe('the start script of the workbench', () => {
       const body = (await (await fetch(new URL('/@wishem/product-views.json', page))).json()) as unknown
 
       expect(body).toEqual({
-        views: ['ClearColor', 'Count'].map((name) => ({
+        views: ['ClearColor', 'Count', 'Sprite'].map((name) => ({
           sidecar: `/@fs${productViews}/${name}.view.json`,
           view: `/@fs${productViews}/${name}.tsx`,
         })),
@@ -1812,10 +1812,6 @@ describe('the start script of the workbench', () => {
     it('writes the cache of the page server in cacheDir', { timeout: 60000 }, async () => {
       await useRealVite()
       const cacheDir = join(folder, 'vite-cache')
-      const defaultCache = join(import.meta.dirname, '..', 'node_modules', '.vite')
-      const listDefault = () =>
-        existsSync(defaultCache) ? readdirSync(defaultCache).filter((n) => n.startsWith('deps')) : []
-      const before = listDefault()
       const workbench = await startWorkbench({
         model,
         views,
@@ -1835,7 +1831,8 @@ describe('the start script of the workbench', () => {
           () => existsSync(cacheDir) && readdirSync(cacheDir).length > 0,
           () => `no file in ${cacheDir}`,
         )
-        expect(listDefault()).toEqual(before)
+        const server = (await vite.createServer.mock.results[0]?.value) as { config: { cacheDir: string } }
+        expect(server.config.cacheDir).toBe(cacheDir)
       } finally {
         await workbench.close()
       }

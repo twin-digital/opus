@@ -85,6 +85,89 @@ interface Tick {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
+/**
+ * True for a native promise and for each object with a function `then`.
+ */
+const isThenable = (value: unknown): boolean =>
+  value instanceof Promise ||
+  ((typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function')
+
+const NativePromise = Promise
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const nativeThen = Promise.prototype.then
+const nativeApply = Reflect.apply
+const nativeDefine = Reflect.defineProperty
+const nativeDescriptor = Reflect.getOwnPropertyDescriptor
+const nativeDelete = Reflect.deleteProperty
+const nativePrototypeOf = Reflect.getPrototypeOf
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const nativeToString = Object.prototype.toString
+
+/** True when the built-in `toString` names the value an object (a class instance too). It can throw. */
+const isObjectResult = (value: unknown): value is Record<string, unknown> =>
+  nativeApply(nativeToString, value, []) === '[object Object]'
+
+/**
+ * True when the first `constructor` on the prototype chain of the value is a data property that holds the built-in
+ * `Promise`.
+ */
+const hasNativeConstructor = (value: object): boolean => {
+  let owner: object | null = value
+  while (owner !== null) {
+    const descriptor = nativeDescriptor(owner, 'constructor')
+    if (descriptor) {
+      return descriptor.value === NativePromise
+    }
+    owner = nativePrototypeOf(owner)
+  }
+  return false
+}
+
+/**
+ * Handles the rejection of a native promise with the built-in `then`.
+ * During the call, the value has an own `constructor` that is `undefined`, so the engine uses the built-in `Promise` and
+ * reads no species of the script. Afterwards the original descriptor of `constructor` is back. When the define fails,
+ * the call runs only if the constructor of the value is the built-in `Promise`. The built-in `then` checks the brand
+ * of the value, so it has no effect on a value that is not a native promise. The helpers are the built-ins of the load
+ * time, because the script can replace the globals.
+ *
+ * A rejection of a native promise does not end the process, with these exceptions. A `Proxy` with a `getPrototypeOf`
+ * trap or a `defineProperty` trap can still run code of the script (issue #1037). A rejection can still end the process
+ * when the `constructor` of the promise cannot be replaced and is not the built-in `Promise`, or when the promise has a
+ * null prototype.
+ */
+const silence = (value: unknown): void => {
+  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {
+    return
+  }
+  let original: PropertyDescriptor | undefined
+  let defined = false
+  try {
+    original = nativeDescriptor(value, 'constructor')
+    defined = nativeDefine(value, 'constructor', { value: undefined, configurable: true, writable: true })
+    if (!defined && !hasNativeConstructor(value)) {
+      return
+    }
+    void nativeApply(nativeThen, value, [undefined, () => undefined])
+  } catch {
+    // The value is not a native promise, or a trap threw.
+  } finally {
+    if (defined) {
+      try {
+        if (original) {
+          nativeDefine(value, 'constructor', original)
+        } else {
+          nativeDelete(value, 'constructor')
+        }
+      } catch {
+        // A trap threw.
+      }
+    }
+  }
+}
+
 const readTick = (input: RecordedInput, context: ApplyContext): Tick => {
   const time = context.read()[TIME_ID]
   const ticks = isRecord(time) ? time.ticks : undefined
@@ -202,7 +285,11 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         if (result === undefined) {
           continue
         }
-        if (!isRecord(result)) {
+        if (isThenable(result)) {
+          silence(result)
+          throw new TypeError('The handler gives a promise.')
+        }
+        if (!isObjectResult(result)) {
           throw new TypeError('The handler gives no object.')
         }
         const apply = (write: StoreWrite) => {
@@ -225,7 +312,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           if (name === 'through') {
             continue
           }
-          const field = script.props[name] as Id | undefined
+          const field = Object.hasOwn(script.props, name) ? script.props[name] : undefined
           if (field === undefined) {
             throw new TypeError(`The prop "${name}" is not in the prop map.`)
           }
@@ -242,7 +329,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
             : { type: 'set-field', payload: { component: event.component, field, value }, script: script.name },
           )
         }
-        if ('through' in result) {
+        if (Object.hasOwn(result, 'through')) {
           const after = componentOf(model, event.component) ?? current
           for (const write of throughWrites(scopeOf(), script, definition, after, result.through)) {
             apply(write)
@@ -389,10 +476,49 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return { version: payload.version, next, names }
   }
 
+  /** The held names of the changed props, by the prop map of the new code (through the fields). */
+  const renamed = (
+    changed: MissedEvents['changed'],
+    current: ScriptSet,
+    next: ScriptSet,
+    context: ApplyContext,
+  ): MissedEvents['changed'] => {
+    const types = new Map(
+      (context.read()[store.id] as Model).entities.flatMap((entity) =>
+        entity.components.map((component) => [component.id, component.type] as const),
+      ),
+    )
+    const propsOf = (set: ScriptSet, id: Id) =>
+      set.scripts.find((script) => script.componentType === types.get(id))?.props
+    const result: Record<Id, readonly string[]> = {}
+    for (const [id, names] of Object.entries(changed)) {
+      const old = propsOf(current, id)
+      const fresh = propsOf(next, id)
+      if (fresh === undefined) {
+        result[id] = names
+        continue
+      }
+      const fields = new Set(names.map((name) => old?.[name]))
+      const kept = Object.keys(fresh).filter((name) =>
+        old === undefined ? names.includes(name) : fields.has(fresh[name]),
+      )
+      if (kept.length > 0) {
+        result[id] = kept
+      }
+    }
+    return isEqual(result, changed) ? changed : result
+  }
+
   /** `update/reload` while a fault is held: the code changes, no handler runs, and `missed.reloaded` and `missed.corrected` keep the names. */
-  const holdReload = (part: UpdatePart, current: ScriptSet, input: RecordedInput): UpdatePart => {
+  const holdReload = (
+    part: UpdatePart,
+    current: ScriptSet,
+    input: RecordedInput,
+    context: ApplyContext,
+  ): UpdatePart => {
     const { version, next, names } = resolveReload(part, current, input)
-    const missed = part.missed ?? { live: [], changed: {}, reloaded: [], corrected: [] }
+    const held = part.missed ?? { live: [], changed: {}, reloaded: [], corrected: [] }
+    const missed = { ...held, changed: renamed(held.changed, current, next, context) }
     const reloaded = [...new Set([...missed.reloaded, ...names])].sort()
     const corrected = [...new Set([...missed.corrected, ...names])].sort()
     return {
@@ -480,7 +606,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       }
       if (held !== null) {
         if (input.type === UPDATE_RELOAD) {
-          return holdReload(part, current, input)
+          return holdReload(part, current, input, context)
         }
         if (input.type === UPDATE_RELOAD_FAILED) {
           return reloadFailed(part, input)

@@ -72,8 +72,9 @@ export interface ScriptContext<
 type Through<R extends object> = { readonly [K in keyof R]?: Partial<R[K]> }
 
 /**
- * The result of a handler: the own props that it changes, and the props of each target that it writes. A `P` with an
- * index signature (an untyped script) also allows `through` beside the props.
+ * The result of a handler: the own props that it changes, and the props of each target that it writes. It is an object
+ * of any class, not an array, a `Map`, a `Date`, an `Error`, a `RegExp`, or a function. A `P` with an index signature
+ * (an untyped script) also allows `through` beside the props.
  */
 export type HandlerResult<P, R extends object = ScriptRefs> =
   string extends keyof P ? Readonly<Record<string, PropValue | Through<R>>> & { readonly through?: Through<R> }

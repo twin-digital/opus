@@ -190,10 +190,34 @@ A handler SHALL return an object of props or `undefined`. Each name SHALL be a n
 - **WHEN** the handler of `Color` returns `{ colour: '#b91c1c' }`
 - **THEN** the handler fails with the message `The handler returned the prop "colour", which the prop map of Color.script.json does not hold.`
 
+#### Scenario: A name that only Object.prototype holds
+
+- **WHEN** the handler of `Color` returns `{ constructor: 1 }` or `{ toString: undefined }`
+- **THEN** the handler fails: only an own name that the prop map holds is a valid name
+
+#### Scenario: A result that is not an object of props
+
+- **WHEN** the handler of `Color` returns an array, a `Map`, a `Date`, an `Error`, a `RegExp`, or a function
+- **THEN** the handler fails with the message `The handler gives no object.`
+
+#### Scenario: A class instance with own props
+
+- **WHEN** the handler of `Color` returns an instance of a class with the own prop `color`
+- **THEN** the handler gives the props of the instance, as for a literal object
+
 #### Scenario: The own props and a write through a reference
 
 - **WHEN** the handler of `Generator` returns `{ prompt: 'a', through: { target: { image: 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' } } }`
 - **THEN** the store gets the `set-field` of `prompt` for the component of the handler, and then the `set-field` of the field `image` of the target
+
+### Requirement: A handler is synchronous
+
+A result of a handler with a function `then` SHALL fail the handler with the message `The handler gives a promise.` A rejection that comes later from a native promise that a handler returns SHALL NOT end the process. A `Proxy` with a `getPrototypeOf` trap or a `defineProperty` trap is an exception. Issue #1037 covers these two cases. A native promise whose `constructor` cannot be replaced and is not the built-in `Promise`, or that has a null prototype, is also an exception.
+
+#### Scenario: A promise
+
+- **WHEN** a handler of `time/advance` is `async` and returns `{ count: 1 }`
+- **THEN** the handler fails with the message `The handler gives a promise.`, and the store gets no input from that handler
 
 ### Requirement: The root entry of the package scripts uses no Node.js API
 

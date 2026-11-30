@@ -15,6 +15,10 @@ const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
+const SAMPLE_IMAGE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
+const SAMPLE_IMAGE_BYTES = 'fld_88820135-b958-4773-8066-73a2691fafa5'
+const SAMPLE_SPRITE = 'ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93'
+const SAMPLE_SPRITE_IMAGE = 'fld_f2d89e57-4d4d-40a1-83b6-872b605cb182'
 const IMAGE = 'ct_0a1b2c3d-1111-4222-8333-444455556666'
 const BYTES_FIELD = 'fld_0a1b2c3d-1111-4222-8333-444455556667'
 const HASH = `sha256-${'a'.repeat(64)}`
@@ -77,12 +81,28 @@ describe('query for the product', () => {
       target: 'product',
       componentTypes: [
         {
+          id: SAMPLE_IMAGE,
+          label: 'Image',
+          fields: [{ id: SAMPLE_IMAGE_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
+          scripts: [],
+          views: [],
+          components: 0,
+        },
+        {
           id: COUNTER,
           label: 'Counter',
           fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }],
           scripts: [{ name: 'Count', props: { count: COUNT_FIELD } }],
           views: [{ name: 'Count', kind: 'react', props: { count: COUNT_FIELD } }],
           components: 1,
+        },
+        {
+          id: SAMPLE_SPRITE,
+          label: 'Sprite',
+          fields: [{ id: SAMPLE_SPRITE_IMAGE, label: 'image', type: 'asset', requires: SAMPLE_IMAGE }],
+          scripts: [],
+          views: [{ name: 'Sprite', kind: 'react', props: { image: SAMPLE_SPRITE_IMAGE } }],
+          components: 0,
         },
         {
           id: COLOR,

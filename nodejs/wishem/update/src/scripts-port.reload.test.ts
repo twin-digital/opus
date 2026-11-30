@@ -199,13 +199,13 @@ describe('the current code after a rewind', () => {
     expect(update(hub)).toMatchObject({ version: 2, reloadError: { message: 'Thing.ts: broken' } })
   })
 
-  it('sends update/start and then update/reload after a rewind to the position 0 across a reload', async () => {
+  it('sends update/reload and then update/start after a rewind to the position 0 across a reload', async () => {
     const { hub, controls, library } = build(setOf('d1'))
     const port = attachScripts(hub, { library })
     await port.reload(setOf('d2'))
     await controls.submit(hubInputs.rewind(0))
     await flush()
-    expect(types(hub).slice(-3)).toEqual(['controls:hub/rewind', 'scripts:update/start', 'scripts:update/reload'])
+    expect(types(hub).slice(-3)).toEqual(['controls:hub/rewind', 'scripts:update/reload', 'scripts:update/start'])
     expect(update(hub)).toMatchObject({ version: 2, begun: true })
   })
 

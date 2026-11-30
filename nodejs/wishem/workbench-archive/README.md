@@ -45,7 +45,7 @@ The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/
 
 ## The launcher
 
-`bin/wishem.js` checks that Node.js has major version 24, and prints one line with exit code 1 when it has not. The check runs before the launcher modules load. The bin then imports `dist/launcher/cli.js`. The launcher prints four usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
+`bin/wishem.js` checks that Node.js has major version 26 or later, and prints one line with exit code 1 when it has not. The check runs before the launcher modules load. The bin then imports `dist/launcher/cli.js`. The launcher prints four usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
 
 | Subcommand  | What it does                                                                                                          |
 | ----------- | --------------------------------------------------------------------------------------------------------------------- |

@@ -12,7 +12,7 @@ A product build has two processes.
 ```
 $ node run.mjs
 wishem: product sample-product
-wishem: 2 component types, 1 entity
+wishem: 4 component types, 1 entity
 wishem: page at http://127.0.0.1:4770/
 wishem: link at ws://127.0.0.1:4770/link
 ```
@@ -100,11 +100,12 @@ After a loss of the link, the page keeps the last picture and opens the link aga
 
 `pnpm test:ui` runs the tests that do the steps of the test guide with real processes. It needs Docker.
 
-| File                        | Runner        | Steps of the guide                                                                              |
-| --------------------------- | ------------- | ----------------------------------------------------------------------------------------------- |
-| `tests/build.guide.test.ts` | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs`                  |
-| `tests/page.ui.test.ts`     | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`) |
-| `tests/godot.ui.test.ts`    | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                    |
+| File                           | Runner        | Steps of the guide                                                                              |
+| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------- |
+| `tests/build.guide.test.ts`    | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs`                  |
+| `tests/page.ui.test.ts`        | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`) |
+| `tests/images.page.ui.test.ts` | Playwright    | The page of a build with an image asset: the image, a stop, and a new start                     |
+| `tests/godot.ui.test.ts`       | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                    |
 
 - Each test uses port 0, or the port of its own run. No fixed port is in use.
 - Each test builds the sample product once, extracts the archive in a folder outside the repository, and removes each process group and each container of its own run.

@@ -179,7 +179,7 @@ An undo is a rewind. A rewind restores the model and the part of the scripts of 
 
 ### What a workbench script can reach
 
-A workbench script runs in a Node.js process with the permission model. It reads the code of Wishem and its own folder. In the installed workbench, it also reads the whole `node_modules` folder of the installed workbench. It does not read the files of your project. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable of the workbench. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the callout shows it. The network is not limited on Node.js 24. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
+A workbench script runs in a Node.js process with the permission model. It reads the code of Wishem and its own folder. In the installed workbench, it also reads the whole `node_modules` folder of the installed workbench. It does not read the files of your project. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable of the workbench. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the callout shows it. A workbench script has no network. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
 
 ### When the script process fails
 
@@ -206,7 +206,7 @@ wishem build --product product/model --product-scripts ./product/scripts \
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts ./product/scripts
 wishem: views /home/ana/games/my-game/product/views/react
-wishem: 2 component types, 1 entity
+wishem: 4 component types, 1 entity
 wishem: build at /home/ana/games/my-game/build/my-game
 wishem: archive at /home/ana/games/my-game/build/my-game.tar.gz
 ```
@@ -227,7 +227,7 @@ node run.mjs
 
 ```
 wishem: product my-game
-wishem: 2 component types, 1 entity
+wishem: 4 component types, 1 entity
 wishem: page at http://127.0.0.1:4770/
 wishem: link at ws://127.0.0.1:4770/link
 ```

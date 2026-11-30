@@ -101,11 +101,11 @@ The two field types: (**Agreed**)
 - A `bytes` field holds a content hash. The model never holds the bytes. The definition of the field has `accept`, a list of the media types that it accepts, such as `image/*`. The helper `acceptsMediaType` applies the list.
 - An `asset` field holds the ID of an asset. The definition can have `requires`, the ID of a component type that the asset must have.
 
-The store refuses a value that names no asset, and an asset that has no component of that type. A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. A change of a flag does not make the model incorrect.
+The store refuses a value that names no asset, and an asset that has no component of that type. A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. The sample product has the types `Image` and `Sprite`, and each of the two renderers has a view `Sprite` that draws the image of the asset that a `Sprite` component names. A change of a flag does not make the model incorrect.
 
 The bytes are in two places. The **asset file** is a file in `assets/` of the model folder, with a name that a person can read. It holds the current bytes of the `bytes` values of assets with one hash. The **hidden store** is a local cache in `.wishem/blobs/<hash>`: it holds each earlier version, and the bytes of a `bytes` value of an entity. The **byte index** is a model subsystem. It holds the media type, the size, and, for an image, the width and the height of each hash. Each store has one (`bytes`, `product-bytes`). The store refuses a `bytes` value whose hash the byte index does not have, and a value whose media type the field does not accept.
 
-A renderer gets the bytes in two steps. The hash comes through the link, as the value of a `bytes` field. The bytes come over HTTP: the construct serves `/bytes/<hash>` on the port of its link, and the remote port of the renderer gives the URL with `bytesUrl(hash)`. A page uses the URL in `<img src>` or in a texture load. The response never changes for a hash, so a browser keeps it with no limit. The route takes only `GET` and `HEAD`, refuses an origin that the link refuses, and sends a policy that stops a script in an SVG. A hash that the byte index of the construct does not hold gets status 404. A product construct gets the bytes from its parent process, and a product build serves them from its own files. The workbench serves the bytes of each product construct at `/constructs/<id>/bytes/<hash>` of its page address. (**Proposed**)
+A renderer gets the bytes in two steps. The hash comes through the link, as the value of a `bytes` field. The bytes come over HTTP: the construct serves `/bytes/<hash>` on the port of its link, and the remote port of the renderer gives the URL with `bytesUrl(hash)`. The React renderer draws an image with `<img src>`. The PixiJS renderer loads the bytes as a texture, keeps one texture for each hash in use, and releases it when no view asks for it. The PixiJS renderer draws no SVG image, and the React renderer draws it. The response never changes for a hash, so a browser keeps it with no limit. The route takes only `GET` and `HEAD`, refuses an origin that the link refuses, and sends a policy that stops a script in an SVG. A hash that the byte index of the construct does not hold gets status 404. A product construct gets the bytes from its parent process, and a product build serves them from its own files. The workbench serves the bytes of each product construct at `/constructs/<id>/bytes/<hash>` of its page address. (**Proposed**)
 
 The file `asset-files.json` ties each asset file to the asset, the component, and the field of its values. At a start, `state.json` is the truth: the start reads the file of each entry, and a file with a hash that differs from `state.json` is a new version that the first scan sends. A person can save an asset file while no construct runs. A start needs only `state.json`, `definitions/`, `assets/`, and `asset-files.json`. The hidden store is not necessary for a start, but it is the source of a missing asset file.
 
@@ -596,6 +596,8 @@ A behavior has these parts (**Agreed**):
 | **Fields**  | Declared values. Answers to clarifying questions become fields.                                                           |
 | **Checks**  | Small repeatable tests that the agent writes from the prompt.                                                             |
 
+The source of a behavior is a wish (the agent writes the code from it) or code that a person wrote. Other sources are possible later, for example rules as data. A script is the code of a behavior that runs. The runtime runs only scripts. (**Agreed**, #839) Question #1038 asks for the text of rule R9.
+
 How the agent writes and runs a check is not designed. See [#481](https://github.com/twin-digital/opus/issues/481).
 
 Two kinds of problem have two different fixes (rule R9):
@@ -613,7 +615,7 @@ Two kinds of problem have two different fixes (rule R9):
 
 ### Native behaviors
 
-A person can view and edit the code behind a behavior. The edit makes a new version in the history, written by hand. A behavior whose current version was written by hand is a **native behavior**. (**Agreed**)
+A person can view and edit the code behind a behavior. The edit makes a new version in the history, written by hand. (**Agreed**) A behavior whose current script a person wrote is a **native behavior**. (**Agreed**, #839)
 
 A native behavior is not locked. The designer can give it a new prompt. The agent then writes a new version, and the behavior is not native. (**Agreed**)
 

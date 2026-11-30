@@ -169,7 +169,7 @@ describe('the test guide of the tool server', () => {
     // Step 4
     await fileHolds(join(folder, 'model', 'state.json'), '"enabled": false', STATUS_LIMIT_MS)
     const definitions = readdirSync(join(folder, 'model', 'definitions'))
-    expect(definitions).toHaveLength(3)
+    expect(definitions).toHaveLength(5)
     const texts = definitions.map((name) => readFileSync(join(folder, 'model', 'definitions', name), 'utf8'))
     expect(texts.filter((text) => text.includes('"Flicker"'))).toHaveLength(1)
     const color = texts.find((text) => text.includes('"Color"'))
@@ -197,7 +197,7 @@ describe('the test guide of the tool server', () => {
 
     const again = run(start, productArgs)
     await again.line('wishem: workbench at', START_LIMIT_MS)
-    expect(again.output()).toContain('wishem: product: 3 component types, 2 entities')
+    expect(again.output()).toContain('wishem: product: 5 component types, 2 entities')
     expect(again.output()).not.toMatch(/problem|error/i)
     again.child.kill('SIGTERM')
     expect(await within(again.exit, EXIT_LIMIT_MS, () => again.output())).toBe(0)
