@@ -1975,7 +1975,7 @@ const wHost = wpComponent(
 
 const WP_GROUP_Y = 244
 const WP_GROUP_BOTTOM = WP_ROW(6) + CARD_H + 30
-const WP_FOLDER_Y = WP_GROUP_BOTTOM + 72
+const WP_FOLDER_Y = WP_GROUP_BOTTOM + 96
 const WP_FOLDER_H = 112
 const wModel = el(
   'store',
@@ -2162,8 +2162,8 @@ const componentsWorkbenchProcess = {
     rel(
       'flow',
       [bottom(wLauncher, 173), top(wPcp, 173)],
-      'Starts, stops, reaches the hub, and\ngives bytes [child process, link, IPC]',
-      [173, WP_GROUP_BOTTOM + 24],
+      'Starts, stops, reaches the hub,\nand gives bytes [child process,\nlink and bytes over IPC]',
+      [173, WP_GROUP_BOTTOM + 40],
     ),
 
     // The storage subsystems and the generator
