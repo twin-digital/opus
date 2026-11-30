@@ -34,4 +34,4 @@ The stage SHALL draw the image of the asset of each `Sprite` component of `play`
 #### Scenario: A new start of the workbench
 
 - **WHEN** the workbench stops and starts again with the same folders, and the page connects again
-- **THEN** after the start of `play` the stage shows the image of the model, with no reload
+- **THEN** after the start of `play` the stage shows the image of the model, with no reload by hand

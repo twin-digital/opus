@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Step 7 of the test guide of the change 898: the stage link draws the image of an asset after a restart of the workbench.
 // A `connectLink` client of the link of `play` is the page. The React renderer draws it with the view `Sprite`.
+// The test proves that the renderer keeps its root element and `img`. jsdom has no Vite client, so a reload by Vite is not tested.
 // Limits: the waits of the support (5 s, fetch 3 s, start 6 s, stop 5 s). The timeout exceeds the sum of the waits.
 import { collectViews, Renderer } from '@thrashplay/wishem-renderer-react'
 import { act, createElement } from 'react'

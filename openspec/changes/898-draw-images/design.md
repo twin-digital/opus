@@ -44,7 +44,7 @@ One change with seven tasks. The options and the reasons are in `design-record.m
 
 ### D2 The React tools
 
-`createViewTools` gets `assets` and `bytesUrl`. `assetComponent` uses the function of the core on `{ definitions: [], entities: [], assets }`, only for a string. `bytesUrl` of the prop is made one time for each read port (`useMemo([port])` in `Renderer`): it checks `isBytesHash`, then calls `port.bytesUrl` in a `try`, and gives no value for an error, a missing function, or a result that is not a string. The function is the identity of the link for a view.
+`createViewTools` gets `assets` and `bytesUrl`. `assetComponent` calls the function of the core with `{ assets }`, only for a string. `bytesUrl` of the prop is made one time for each read port (`useMemo([port])` in `Renderer`): it checks `isBytesHash`, then calls `port.bytesUrl` in a `try`, and gives no value for an error, a missing function, or a result that is not a string. The function is the identity of the link for a view.
 
 The memo of the tools gets the keys `assets` (of the drawn part) and `bytesUrl`. `submit`, `setField`, and `send` do not change. `input` stays the only way to send.
 
@@ -383,7 +383,7 @@ update: (sprite, { image }, viewport, tools) => {
 
 `create` gives a sprite with `visible: false`. While the first texture loads, the sprite stays not visible. The renderer sets `visible = true` again after a failed update, so the view sets `visible` in each state.
 
-Errors for `onError` (`console.error` by default): `The image sha256-… is not drawn: PixiJS cannot draw an SVG image. The React renderer can draw it.`; `The image sha256-… is not drawn: the status is 404`; `…: a side of 4097 pixels is not from 1 to 4096`; `…: 256 images are in use. It loads when one of them is not in use.`
+Errors for `onError` (`console.error` by default): `<hash>: <reason>`. Examples: `sha256-…: PixiJS cannot draw an SVG image; the React renderer can`; `sha256-…: the server answered with the status 404`; `sha256-…: a side of 4097 pixels is not from 1 to 4096`; `sha256-…: the renderer has 256 hashes, and no room for more`.
 
 ## UI
 
@@ -449,7 +449,9 @@ Setup, from the root of the worktree after a build of `@thrashplay/wishem-comman
 
 ```sh
 R=$PWD; RAW=$R/nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs
-G=$(node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>{const f=g.makeFolders();g.writeProduct(f.product,g.H1,g.H2);g.writeMap(f.product);g.save(f.product+'/assets/ring.png',g.bytesOf(g.RING));g.writeBlob(f.product,g.H2,g.RING2);console.log(f.folder)})")
+G=$(node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>{const f=g.makeFolders();g.writeProduct(f.product,g.H1);g.writeMap(f.product);g.save(f.product+'/assets/ring.png',g.bytesOf(g.RING));console.log(f.folder)})")
+# Steps 9 to 11: a product with two assets, whose values are H1 and H2, and a file for H1 only. Prints the product folder.
+G2=$(node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>{const f=g.makeFolders();g.writeProduct(f.product,g.H1,g.H2);g.writeBlob(f.product,g.H1,g.RING);g.writeBlob(f.product,g.H2,g.RING2);console.log(f.product)})")
 put() { node -e "import('$R/nodejs/wishem/command/src/test/bytes-guide.ts').then(g=>g.save('$G/product/assets/ring.png',g.bytesOf(g.$1)))"; }
 VALUE() { echo "{\"type\":\"store/set-field\",\"payload\":{\"component\":\"c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a\",\"field\":\"fld_88820135-b958-4773-8066-73a2691fafa5\",\"value\":\"$1\"}}"; }
 H1=sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228
@@ -467,9 +469,9 @@ construct() { node -e "import('$R/nodejs/wishem/three-renderers/src/sample-const
 4. Undo: `node $RAW --once --send '{"type":"hub/rewind","payload":{"seq":SEQ}}'` → 2x2; `assets/ring.png` holds `RING` again.
 5. Press Step, then `put RING2` (3x1), then press Step back → the count is the count before the tick, and the image is still 3x1 (a step back keeps the authored changes).
 6. Press Stop → zero state. Press Run → 3x1.
-7. Restart: stop the workbench with `Ctrl+C`, start it with the same command, and keep the page open. The page connects; start `play` → 3x1 with no reload.
+7. Restart: stop the workbench with `Ctrl+C`, start it with the same command, and keep the page open. The page connects; start `play` → 3x1 with no reload by hand (the Vite client of the page can reload it by itself after a few seconds).
 8. Failed load: close the page, and open it in a new private window. The stage shows 3x1, and this window never loaded `H1`, so no cache holds it. Block the URL of `H1` in the network tool, then `put RING` → no image and no broken picture. Remove the block, `put RING2` → 3x1, `put RING` → no image (the same URL on the same link). Press Stop, Run → 2x2. Stop the workbench.
-9. `construct "$G/product"`, then `pnpm --filter @thrashplay/wishem-three-renderers react-page` and `pnpm --filter @thrashplay/wishem-pixi-page start`. Both pages show 2x2 (`#c8a028`) at the top left of the color.
+9. `construct "$G2"`, then `pnpm --filter @thrashplay/wishem-three-renderers react-page` and `pnpm --filter @thrashplay/wishem-pixi-page start`. Both pages show 2x2 (`#c8a028`) at the top left of the color.
 10. `node $RAW --url ws://127.0.0.1:4750/link --once --send "$(VALUE $H2)"` → both pages show 3x1 (`#2850c8`) with no reload. With `VALUE $H1` → 2x2, and with `VALUE $H2` → 3x1.
 11. Stop the sample construct → both pages keep 3x1. Start it again → both connect and show 2x2 (the model folder holds `H1`).
 12. SVG: `printf '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><style>rect{fill:#0a0}</style><rect width="20" height="20"/><script>alert(1)</script></svg>' > $G/a.svg`, and `construct "$(mk $G/a.svg)"` in place of the construct of step 9. The React page shows a green square and no alert. The PixiJS page shows no image, and its console has one line `PixiJS cannot draw an SVG image`; the color stays.
@@ -482,7 +484,7 @@ Automated:
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1            | `command/src/cli.test.ts`, `sample-product/src/root-entry.test.ts`                                                                                       |
 | 2–6          | `workbench-app/tests/images.guide.spec.ts` (browser; the server `--bytes` of #897)                                                                       |
-| 7            | `workbench-app/src/start.images.guide.test.ts` (two starts on one port; a `connectLink` client of the stage link draws with the React renderer in jsdom) |
+| 7            | `workbench-app/src/start.images.guide.test.ts` (two starts on one port; a `connectLink` client of the stage link draws with the React renderer in jsdom; jsdom has no Vite client, so the test does not show a reload by Vite) |
 | 8            | `sample-product/views/react/Sprite.test.tsx`, `workbench-app/tests/images.guide.spec.ts` (a new browser context, a blocked route)                        |
 | 9–12, React  | `three-renderers/tests/images.guide.ui.test.ts`                                                                                                          |
 | 9–13, PixiJS | `pixi-page/tests/images.guide.spec.ts` (pixels: first, new version, rewind, construct stopped, new link, SVG, wide image)                                |

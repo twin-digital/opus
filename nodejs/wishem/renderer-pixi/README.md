@@ -80,7 +80,7 @@ Rules for a view:
 - Ask for the texture in each `update`. The renderer counts the hashes that the last `update` asked for.
 - Keep the picture while the state is `loading`. The renderer keeps the old texture ready until the new one is ready.
 - Never destroy a texture of the renderer. The renderer unloads a texture that no view uses, and a destroyed texture breaks the render.
-- The state `failed` is final while the hash is in use. The error goes to `onError` one time.
+- The state `failed` is final while the hash is in use, except for a hash that a limit refused (see Limits). The error goes to `onError` one time.
 
 The renderer loads the bytes of each hash one time, from the URL that `bytesUrl` of the port gives (no credentials). It ends a load that takes more than 30 seconds. At the end of a load, it calls `update` again for each drawn component. It makes and removes no display object then.
 

@@ -70,7 +70,7 @@ update: (sprite, { image }, viewport, tools) => {
 - Ask for the texture in each `update`. The renderer frees a texture that the last `update` did not ask for.
 - Keep the picture while the state is `loading`.
 - Never destroy a texture of the renderer.
-- An image has at most 32 MiB and a side of 1 to 4096 pixels. A renderer has at most 256 hashes, 4 loads at one time, and 134217728 decoded pixels in use. An image above a limit has the state `failed`.
+- An image has at most 32 MiB and a side of 1 to 4096 pixels. A renderer has at most 256 hashes, 4 loads at one time, and 134217728 decoded pixels in use. An image above a limit has the state `failed`. A hash that a limit refused loads when a release gives room.
 - PixiJS draws no image of the type `image/svg+xml`. The state is `failed`. The React renderer draws it.
 
 The prop of a `reference` field is the ID of the entity. The renderer draws each entity that a field names at the top level. A view that throws is hidden, and the error goes to `onError`. The renderer sends no input.
