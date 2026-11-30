@@ -100,7 +100,7 @@ describe('the bytes guide: the command serves the bytes of the product at its li
     expect(groupAlive(pgid)).toBe(false)
     const again = await started(runs, folders)
     const base2 = baseOf(again.address)
-    // The value of the asset has the hash of RING2 since step 3, so H2 is the hash of the model.
+    // No step 6 here (it saves RING again), so the value of the asset is H2 and H2 is the hash of the model.
     expect((await request(base2, `/bytes/${H2}`)).status).toBe(200)
     const old = await request(base2, `/bytes/${H1}`)
     expect(old.status).toBe(404)

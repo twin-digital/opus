@@ -349,13 +349,13 @@ The results are the results after the change. On `main`, each `/bytes/` path giv
 Setup, from the root of the worktree after a build: `G=$(mktemp -d)`, `RAW=nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs`; make `$G/model` and `$G/product` with the asset product of `bytes-guide.ts` (`makeFolders`, `writeProduct(product, H1)`, `writeMap`, `save(assets/ring.png, RING)`). `H1` and `H2` as above, `B="curl -s -o $G/out -D $G/head -w '%{http_code}\n'"`.
 
 1. Start: `node nodejs/wishem/command/dist/cli.js start "$G/model" --product "$G/product" --port 4747`. The output has `wishem: link at ws://127.0.0.1:4747/link`.
-2. `$B http://127.0.0.1:4747/bytes/$H1` → `200`; `$G/head` has the status line and the seven headers of "Examples"; `sha256sum $G/out` is the hex of `H1`. With `$H2` → `404` and `{"error":"No bytes for this hash"}`.
+2. `$B http://127.0.0.1:4747/bytes/$H1` → `200`; `$G/head` has the status line, the seven headers of "Examples", and the `Date`, `Connection`, and `Keep-Alive` headers of Node.js; `sha256sum $G/out` is the hex of `H1`. With `$H2` → `404` and `{"error":"No bytes for this hash"}`.
 3. Hand edit: write `RING2` to `assets/ring.png` (temporary file, rename). After the part `product-bytes` has `H2`: `$H2` → `200`, and `$H1` → `200` still.
 4. `curl -H 'Origin: https://example.com'` for `$H2` → `403`; `-X POST` → `405`; `--path-as-is …/bytes/..%2f..%2fstate.json` → `404`; `/snapshot` → `404`.
-5. Start `play` (`node $RAW --once --send '{"type":"constructs/start","payload":{"construct":"play","running":false}}'`). At the port of its link line: `$H1` and `$H2` → `200` with the headers of step 2 (`play` gets each entry of `product-bytes` at its start); the hash of 64 zeros → `404`.
-6. Save `RING` again while `play` runs, then read both hashes at `play` → `200`, `200`.
-7. Stop `play`: the port refuses the connection. Start it again: both hashes → `200` at the new port.
-8. Stop the command with `Ctrl+C` (exit code 0, no process stays), and start it again: `$H1` → `200`; `$H2` → `404` (the byte index of a start holds only the hashes of the model), and the blob of `H2` is still in `.wishem/blobs/`.
+5. Start `play` (`node $RAW --once --send '{"type":"constructs/start","payload":{"construct":"play","running":false}}'`). At the port of its link line: `$H1` and `$H2` → `200` with the headers of step 2 (`play` gets each entry of `product-bytes` at its start); the hash of 64 zeros → `404`. The port is in the line `wishem: construct play runs, link at ws://127.0.0.1:<port>/link`; a line `ExperimentalWarning` of the process of `play` can follow it.
+6. Save `RING` again while `play` runs, then read both hashes at `play` → `200`, `200`. The value of the asset is `H1` again.
+7. Stop `play` (`constructs/stop`, payload `{"construct":"play"}`): the port refuses the connection (`curl` gives code `000`). Start it again: both hashes → `200` at the new port.
+8. Stop the command with `Ctrl+C` (exit code 0, no process stays), and start it again: `$H1` → `200`; `$H2` → `404` (the byte index of a start holds only the hashes of the model), and the blob of `H2` is still in `.wishem/blobs/`. This result needs step 6: the value of the asset is `H1`. A run of steps 1 to 4 and 8 with no step 6 has the value `H2`, and then `$H2` → `200` and `$H1` → `404`.
 9. Workbench: `pnpm --filter @thrashplay/wishem-workbench-app start --model "$G/model" --product "$G/product"` (the options of its `README.md`). In the page console, with `play` running: `fetch('/bytes/'+H1)` and `fetch('/constructs/play/bytes/'+H1)` → 200; `/constructs/other/bytes/…` → 404. `new Image()` with each URL loads 2 by 2. A reload shows `(disk cache)` or `(memory cache)` for both.
    - 9a. Keep the page open and `play` running. Run `node $RAW --once` and note `seq` of `welcome` as `SEQ`. Save `RING2` (temporary file, rename). After `product-bytes` has `H2` (a `node $RAW --once` shows it): `fetch` of both routes with `H2` → 200, `new Image()` with each URL loads 3 by 1, and both routes with `H1` → 200.
    - 9b. `node $RAW --once --send '{"type":"hub/rewind","payload":{"seq":SEQ}}'` → `ok` (the workbench hub accepts a rewind from each source). With `cache: 'reload'`: `/bytes/<H2>` → 404, `/constructs/play/bytes/<H2>` → 200, `/bytes/<H1>` → 200. The file `assets/ring.png` holds `RING` again (the storage subsystem writes the bytes of the model after a rewind).
@@ -363,7 +363,7 @@ Setup, from the root of the worktree after a build: `G=$(mktemp -d)`, `RAW=nodej
 10. Stop `play` in the run controls, and read `/constructs/play/bytes/<H1>` with `fetch(…, {cache:'reload'})` → 404. Start it → 200.
 11. An asset with an SVG that holds a style and a script: `<img>` shows the colour; opened in a tab, the script does not run.
 12. Page servers: start the sample construct and the React page; `/bytes/<H2>` at the page → 404 with `no-store` (the sample product has no asset). Stop the sample construct → 502 and one line; start it → 404 again.
-13. Product build: `wishem build` of `$G/product` → no `bytes/` folder. Run it: `/bytes/<H1>` → 200. Write `RING2` in `model/assets/ring.png` of the build → 404 for `H1`. Restore it → 200. Remove `asset-files.json` from the product and build again → `bytes/<H1>` exists, and the run gives 200.
+13. Product build: `wishem build --product "$G/product" --product-views nodejs/wishem/sample-product/views/react --out "$G/build1"` → no `bytes/` folder, and the `bytes.json` file. `node $G/build1/run.mjs --port 0` gives the port in its line `wishem: link at`. Run it: `/bytes/<H1>` → 200. Write `RING2` in `model/assets/ring.png` of the build → 404 for `H1`. Restore it → 200. Remove `asset-files.json` from the product and build again → `bytes/<H1>` exists, and the run gives 200.
     - 13a. Run the build at `--port <P>` with its page open. Stop `run.mjs` with `Ctrl+C` and start it again with the same port: the page connects again, and in its console `fetch('/bytes/'+H1, {cache:'reload'})` → 200 and `new Image()` with the URL loads 2 by 2.
 
 Automated (each step with a program has a test):
@@ -375,7 +375,7 @@ Automated (each step with a program has a test):
 | 12      | `browser-server/src/link-page.bytes.test.ts`, `three-renderers/src/sample-construct.bytes.test.ts`                                                                                      |
 | 13, 13a | `product-build/src/build/build-product.bytes.test.ts`, `product-build/src/run/main.serve-bytes.test.ts` (13a with a `connectLink` client as the page)                                   |
 
-Only a person checks the text of the developer tools in step 9; the browser test reads `transferSize` and the requests that the server gets. The result of step 9b for the file is the behavior that `model-folder-storage.assets.test.ts` tests on `main`; Task 8 runs the step.
+Only a person checks the text of the developer tools in step 9 (a run by hand with no browser uses these tests as the evidence); the browser test reads `transferSize` and the requests that the server gets. The result of step 9b for the file is the behavior that `model-folder-storage.assets.test.ts` tests on `main`; Task 8 runs the step.
 
 ## Limits of the result
 
