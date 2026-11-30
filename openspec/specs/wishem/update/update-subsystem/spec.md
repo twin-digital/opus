@@ -936,3 +936,22 @@ A rewind and a replay SHALL give the parts of each store after the writes throug
 
 - **WHEN** a new hub with the same subsystems replays the record of that run
 - **THEN** the parts `store`, `product`, and `update` are equal to the parts of the first hub
+
+### Requirement: The code of a script runs in the script scope
+
+The update subsystem SHALL run the code of a script (its handler, the reads of its result, and the text of its error) in the function of the option `inScript`. The default function SHALL call the code with no scope. The option SHALL NOT change a fault, a write, or the record of an input.
+
+#### Scenario: The construct manager
+
+- **WHEN** a product construct process of the construct manager runs a handler that starts a rejection that nobody handles
+- **THEN** the process prints one line with the name of the script, and the construct stays `running` with the same process
+
+#### Scenario: The workbench scripts
+
+- **WHEN** the workbench script process runs a handler that starts a rejection that nobody handles
+- **THEN** the process prints one line with the name of the script, and the host stays `running`
+
+#### Scenario: The product process
+
+- **WHEN** the construct process of a product build runs a handler that opens a socket with no listener of the event `error`
+- **THEN** the process prints `wishem: the script <name> has an asynchronous error: <message>`, and the product runs on

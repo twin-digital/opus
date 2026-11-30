@@ -135,8 +135,8 @@ const hasNativeConstructor = (value: object): boolean => {
  * of the value, so it has no effect on a value that is not a native promise. The helpers are the built-ins of the load
  * time, because the script can replace the globals.
  *
- * A rejection that this function does not handle is an asynchronous error of the scope of the script. The process
- * handlers of `handleScriptErrors` receive it, so it does not end the process.
+ * A rejection that this function does not handle is an asynchronous error of the scope of the script. With the option
+ * `inScript` and `handleScriptErrors` in the process, it does not end the process.
  */
 const silence = (value: unknown): void => {
   if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {

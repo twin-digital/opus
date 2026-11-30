@@ -84,7 +84,11 @@ const countSetter = async (started: RunningProduct) => {
     link.ports.input.submit({ type: 'store/set-field', payload: { component: COUNTER, field: COUNT_FIELD, value } })
 }
 
-const lines = (started: RunningProduct) => started.output().split('\n').filter((line) => LINE.test(line))
+const lines = (started: RunningProduct) =>
+  started
+    .output()
+    .split('\n')
+    .filter((line) => LINE.test(line))
 
 describe('run.mjs of a real build: an asynchronous error of a script', () => {
   it('prints one line for a floating async function, and the product runs', { timeout: TEST_MS }, async () => {

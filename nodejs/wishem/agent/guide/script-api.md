@@ -27,7 +27,7 @@ The default export has one handler for each event that the script uses. A handle
 - `props`: one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A `reference` field gives the ID of an entity. A `reference-list` field gives a list of IDs.
 - `context`: the event, the component, `random`, `ref`, and the lookups. See "The context".
 
-A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise."
+A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise." Do not start asynchronous work in a handler: an error of that work gives no fault and no input. The process prints one line, `the script <name> has an asynchronous error: <message>`, one time for each load of the script, and it continues.
 
 This script adds 1 to `count` at each tick:
 
@@ -174,7 +174,7 @@ A product that does not run gets no event. The product construct sends `start` f
 
 ## A fault
 
-A handler faults when it throws, returns a promise, returns a value that is not an object (an array, a `Map`, a `Date`, an `Error`, a `RegExp`, and a function are not), returns a prop that the prop map does not have, or returns a value that the store refuses. Then:
+A handler faults when it throws, returns a promise, returns a value that is not an object (an array, a `Map`, a `Date`, an `Error`, a `RegExp`, a function, and an object with another `Symbol.toStringTag` such as a module namespace are not; a `Map` with the tag `Object` is accepted), returns a prop that the prop map does not have, or returns a value that the store refuses. Then:
 
 - The change that caused the event applies to the model. No write of a handler of that change applies.
 - The product records the fault: the script, the event, the entity, the component, and the message.

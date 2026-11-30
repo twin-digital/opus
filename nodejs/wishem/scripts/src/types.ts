@@ -73,7 +73,8 @@ type Through<R extends object> = { readonly [K in keyof R]?: Partial<R[K]> }
 
 /**
  * The result of a handler: the own props that it changes, and the props of each target that it writes. It is an object
- * of any class, not an array, a `Map`, a `Date`, an `Error`, a `RegExp`, or a function. A `P` with an index signature
+ * of any class (the built-in `Object.prototype.toString` gives `[object Object]`), not an array, a `Map`, a `Date`, an
+ * `Error`, a `RegExp`, a function, or an object with another `Symbol.toStringTag`. A `P` with an index signature
  * (an untyped script) also allows `through` beside the props.
  */
 export type HandlerResult<P, R extends object = ScriptRefs> =

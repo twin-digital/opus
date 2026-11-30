@@ -36,17 +36,42 @@ const hostile = () =>
     },
   )
 
+let pending = 0
+let seen = 0
+let wantEnd = false
+
+/** Ends after two turns of the event loop, so that an error of the next turn can still arrive. */
+const exitSoon = () => {
+  setImmediate(() => {
+    setImmediate(() => {
+      process.exit(0)
+    })
+  })
+}
+
+const tryEnd = () => {
+  if (wantEnd && pending === 0) {
+    wantEnd = false
+    exitSoon()
+  }
+}
+
 const throwLater = (text: string) => {
+  pending++
   setTimeout(() => {
-    throw new Error(text)
+    try {
+      throw new Error(text)
+    } finally {
+      pending--
+      tryEnd()
+    }
   }, 0)
 }
 
-/** Ends the process with exit code 0 after a grace time, so that a second error can still arrive. */
+/** Ends the process with exit code 0 when no error that a case started is left. */
 const endSoon = () => {
-  setTimeout(() => {
-    process.exit(0)
-  }, 100)
+  wantEnd = true
+  tryEnd()
 }
 
 const script = (name: string) => ({ name })
@@ -122,6 +147,9 @@ switch (scenario) {
   case 'scope-two-scopes':
     handleScriptErrors((line) => {
       process.stdout.write(`LINE ${line}\n`)
+      if (++seen === 2) {
+        exitSoon()
+      }
     })
     inScript(script('A'), () => {
       void Promise.reject(new Error('first'))
@@ -129,9 +157,6 @@ switch (scenario) {
     inScript(script('B'), () => {
       void Promise.reject(new Error('second'))
     })
-    setTimeout(() => {
-      process.exit(0)
-    }, 50)
     break
   case 'scope-hostile':
     withLines()

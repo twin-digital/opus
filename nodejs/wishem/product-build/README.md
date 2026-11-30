@@ -25,6 +25,8 @@ wishem: link at ws://127.0.0.1:4770/link
 
 When a handler of a script throws, the construct process writes `wishem: the script <name> failed at the event <event>: <message>`, the time pauses, and the link stays up.
 
+When script code makes an asynchronous error (an unhandled rejection, an event `error` with no listener, or a callback that throws), the construct process writes `wishem: the script <name> has an asynchronous error: <message>` one time for each script and load, and it runs on. The name of an error of the top-level code is `of the product`. An error that no script made ends the construct process with exit code 1 and its text.
+
 On `SIGINT` or `SIGTERM`, `run.mjs` sends `SIGTERM` to the construct process, stops the Godot application, and ends with exit code 0 when the construct process ends. The construct process stops the clock and the hub, closes each link, and releases the port. When the construct process ends for a different reason, `run.mjs` stops the Godot application and ends with its exit code (1 for a signal). A port in use gives exit code 1. A build with no Godot application refuses `--godot` with exit code 2.
 
 The limits of the two processes:

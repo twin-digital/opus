@@ -39,7 +39,7 @@ type Handler<Props, Refs> = (
 
 The first argument holds one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A reference field gives the ID of an entity. A reference list gives a list of IDs. The props and the context are frozen.
 
-A handler returns the props that it changes, or `undefined`. A key of a different name is an error. The result is an object of any class. An array, a `Map`, a `Date`, an `Error`, a `RegExp`, and a function are faults with the message "The handler gives no object." A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise."
+A handler returns the props that it changes, or `undefined`. A key of a different name is an error. The result is an object of any class. A result is an object when the built-in `Object.prototype.toString` gives `[object Object]`. An array, a `Map`, a `Date`, an `Error`, a `RegExp`, a function, and an object with another `Symbol.toStringTag` (a module namespace, for example) are faults with the message "The handler gives no object." A `Map` with the tag `Object` is accepted. A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise."
 
 The key `through` of the result holds the writes into the targets of the `component` props: `{ color: '#fff', through: { target: { image: 'sha256-…' } } }`. Each key of `through` is a `component` prop. Each key of its value is a name of the requirement of that field. A result with no write leaves the key `through` out. `through: undefined` is a fault: `The value of "through" is not an object.`
 
@@ -186,6 +186,18 @@ scriptTypesLines(result).forEach((line) => console.log(line))
 - With `check: true`, the generator changes no file and gives the status `not-current` for each file that is not current.
 
 `scriptTypesLines(result)` gives one line for each warning, each error, and each file that is not current.
+
+## Asynchronous errors
+
+The entry `script-errors` (`@thrashplay/wishem-scripts/script-errors`) keeps a process alive when a script makes an error in a later turn. It uses `AsyncLocalStorage`, so it is not in the root entry.
+
+- `inScript({ name }, body)` runs `body` in the scope of the script `name`. Each promise, timer, and socket that `body` makes belongs to the scope. The loader runs the import of each code file in the scope. A process that runs handlers passes `inScript` to the update subsystem.
+- `handleScriptErrors(onLine)` registers the listeners of `uncaughtException` and `unhandledRejection`. An error with a scope gives the line `the script <name> has an asynchronous error: <message>` to `onLine`, and the process continues. The error gives no fault, no input, and no change of the state.
+- Each scope object (each load of a script file) gives one line. The second error of the same load prints nothing.
+- The text of the line is `errorText` of the error, at most 500 characters. A reason with no readable text gives `The error has no text.`
+- An error with no scope ends the process with exit code 1 and its text on the standard error.
+- `outOfScript(body)` runs `body` with no scope. Code of the process that a script can start, for example a log function, runs in it, so that an error of its own asynchronous work ends the process.
+- These errors are not covered: code that removes the listeners or calls `process.exit`, a WebAssembly rejection, and a script function that code of the process calls later (issue #911).
 
 ## Errors
 

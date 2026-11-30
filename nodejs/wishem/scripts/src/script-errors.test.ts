@@ -31,7 +31,9 @@ describe('script errors in a process', () => {
 
   const run = (scenario: string, folder = ''): Promise<Run> =>
     new Promise((resolve, reject) => {
-      const started = spawn(process.execPath, ['--conditions=source', CHILD, scenario, folder], { stdio: ['ignore', 'pipe', 'pipe'] })
+      const started = spawn(process.execPath, ['--conditions=source', CHILD, scenario, folder], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
       child = started
       let stdout = ''
       let stderr = ''
@@ -138,17 +140,21 @@ describe('script errors in a process', () => {
     it.each([
       ['a timer', "setTimeout(() => { throw new Error('top boom') }, 0)"],
       ['a rejection', "void Promise.reject(new Error('top boom'))"],
-    ])('gives one line for an error of the top-level code that starts %s', { timeout: TEST_MS }, async (_name, code) => {
-      folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
-      await writeFile(
-        join(folder, 'Top.script.json'),
-        JSON.stringify({ componentType: 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512', props: {} }),
-      )
-      await writeFile(join(folder, 'Top.ts'), `${code}\nexport default {}\n`)
-      const result = await run('load-folder', folder)
-      expect(result.code).toBe(0)
-      expect(result.lines).toEqual(['the script Top has an asynchronous error: top boom'])
-    })
+    ])(
+      'gives one line for an error of the top-level code that starts %s',
+      { timeout: TEST_MS },
+      async (_name, code) => {
+        folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
+        await writeFile(
+          join(folder, 'Top.script.json'),
+          JSON.stringify({ componentType: 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512', props: {} }),
+        )
+        await writeFile(join(folder, 'Top.ts'), `${code}\nexport default {}\n`)
+        const result = await run('load-folder', folder)
+        expect(result.code).toBe(0)
+        expect(result.lines).toEqual(['the script Top has an asynchronous error: top boom'])
+      },
+    )
   })
 
   describe('code of ours that a script starts', () => {
