@@ -8,7 +8,7 @@
 # Build context is the MONOREPO ROOT (see opus-scripts/bin/artifact.js) so `turbo prune` can
 # see the full workspace; this Dockerfile lives in the package dir.
 # ----------------------------------------------------------------------------------------------------------------------
-FROM node:24-bookworm-slim AS base
+FROM node:26-bookworm-slim AS base
 ENV DO_NOT_TRACK=1
 ENV HUSKY=0
 ENV TURBO_TELEMETRY_DISABLED=1
@@ -16,7 +16,7 @@ ENV PNPM_HOME=/root/.pnpm
 # pnpm 11 installs global bins into $PNPM_HOME/bin (pnpm 10 used $PNPM_HOME directly);
 # include both so `pnpm add -g` works across the pinned version
 ENV PATH=$PNPM_HOME/bin:$PNPM_HOME:$PATH
-RUN mkdir -p $PNPM_HOME && corepack enable
+RUN npm install -g corepack@0.36.0 && mkdir -p $PNPM_HOME && corepack enable
 
 # ----------------------------------------------------------------------------------------------------------------------
 # PREPARE: install turbo (version from root package.json) and prune the workspace to this package
@@ -43,7 +43,7 @@ RUN pnpm deploy --filter @twin-digital/credential-shelf-trigger --legacy --prod 
 
 # ----------------------------------------------------------------------------------------------------------------------
 # RUNNER: small image with just the built bundle (prod deps only) — no AWS CLI, no secrets
-FROM node:24-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 ENV NODE_ENV=production
 ENV DO_NOT_TRACK=1
 ENV TURBO_TELEMETRY_DISABLED=1

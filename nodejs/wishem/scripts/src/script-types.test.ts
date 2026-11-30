@@ -36,8 +36,11 @@ export interface Props {
   readonly color: string | undefined
 }
 
+/** The props of the target of each component field, by the names of its requirement. */
+export type Refs = Record<string, never>
+
 /** The handlers of a script of the component type "Color" (${COLOR}). */
-export type Handlers<Custom extends string = never> = Script<Props, Custom>
+export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>
 `
 
 describe('generateScriptTypes', () => {
@@ -123,8 +126,45 @@ describe('generateScriptTypes', () => {
     const TARGET_FIELD = 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091a2b3c4'
     sidecar('Task', COUNTER, { target: TARGET_FIELD })
     await run([{ id: COUNTER, label: 'Task', fields: [{ id: TARGET_FIELD, label: 'target', type: 'component' }] }])
-    const members = [...text('Task.script.gen.ts').matchAll(/^ {2}readonly (.*)$/gm)].map((match) => match[1])
+    const props = text('Task.script.gen.ts').split('export interface Props {')[1].split('\n}')[0]
+    const members = [...props.matchAll(/^ {2}readonly (.*)$/gm)].map((match) => match[1])
     expect(members).toEqual(['target: string | undefined'])
+  })
+
+  it('gives the type of a reference with the names of the requirement', async () => {
+    const TARGET_FIELD = 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091a2b3c4'
+    const OTHER_FIELD = 'fld_9c0d1e2f-3a4b-4c5d-8e6f-8091a2b3c4d5'
+    sidecar('Task', COUNTER, { target: TARGET_FIELD, other: OTHER_FIELD })
+    await run([
+      {
+        id: COUNTER,
+        label: 'Task',
+        fields: [
+          {
+            id: TARGET_FIELD,
+            label: 'target',
+            type: 'component',
+            requires: [
+              { name: 'image', type: 'bytes', accept: 'image/*' },
+              { name: 'tags', type: 'reference-list' },
+            ],
+          },
+          { id: OTHER_FIELD, label: 'other', type: 'component' },
+        ],
+      },
+    ])
+    expect(text('Task.script.gen.ts')).toContain(
+      `/** The props of the target of each component field, by the names of its requirement. */
+export interface Refs {
+  /** The target of the field "target" (${TARGET_FIELD}). */
+  readonly target: { readonly image: string | undefined; readonly tags: readonly string[] | undefined }
+  /** The target of the field "other" (${OTHER_FIELD}). */
+  readonly other: Record<string, never>
+}
+
+`,
+    )
+    expect(text('Task.script.gen.ts')).toContain('Script<Props, Custom, Refs>')
   })
 
   it('writes the command of the caller in the header', async () => {
@@ -197,6 +237,17 @@ describe('generateScriptTypes', () => {
       expect(text('Count.script.gen.ts')).toContain('readonly count: number | undefined')
       expect(text('Count.script.gen.ts')).toContain('The field "Total"')
       expect(files(result)).toEqual([{ file: 'Count.script.gen.ts', status: 'changed' }])
+    })
+
+    it('gives an error for a label that gives the reserved name', async () => {
+      sidecar('Pipe', COUNTER)
+      const before = text('Pipe.script.json')
+      const result = await run([counter('Through')])
+      expect(result.errors).toEqual([
+        `Pipe.script.json: the label of the field ${COUNT_FIELD} of the component type ${COUNTER} gives the reserved name "through"`,
+      ])
+      expect(text('Pipe.script.json')).toBe(before)
+      expect(existsSync(join(folder, 'Pipe.script.gen.ts'))).toBe(false)
     })
 
     it('gives an error for a label with no usable name, and writes no map and no file', async () => {

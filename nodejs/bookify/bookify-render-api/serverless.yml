@@ -71,7 +71,7 @@ provider:
   name: aws
   region: ${param:region}
   profile: ${param:profile, ''}
-  runtime: nodejs24.x
+  runtime: nodejs26.x
   stage: ${opt:stage, 'dev'}
   # Enable X-Ray tracing for all Lambda functions
   tracing:

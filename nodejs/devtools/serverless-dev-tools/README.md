@@ -181,7 +181,7 @@ The new route will automatically be available at `http://localhost:9000/my/endpo
 
 ## Requirements
 
-- Node.js 24+
+- Node.js 26+
 - Docker and Docker Compose
 - Serverless Framework v4 project with `serverless.yml`
 

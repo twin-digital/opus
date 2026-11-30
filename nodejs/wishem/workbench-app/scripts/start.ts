@@ -65,6 +65,8 @@ export interface WorkbenchOptions {
   cacheDir?: string
   /** More folders that the page server can serve. Default: none. */
   serveFolders?: readonly string[]
+  /** For tests: called when the queue of writes of a `state.json` is empty. `store` is `store` or `product`. */
+  onStorageIdle?: (store: 'store' | 'product') => void
   /** Default: write to the terminal. */
   log?: (line: string) => void
 }
@@ -353,6 +355,12 @@ const scriptHostStartLimit = (): number | undefined => {
   return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
+/** The call limit of the script host, from `WISHEM_TEST_SCRIPT_HOST_CALL_LIMIT_MS`. Only the tests set it. */
+const scriptHostCallLimit = (): number | undefined => {
+  const value = Number(process.env.WISHEM_TEST_SCRIPT_HOST_CALL_LIMIT_MS)
+  return Number.isInteger(value) && value > 0 ? value : undefined
+}
+
 /** Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once. */
 const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T> => {
   const before = new Set(process.listeners('SIGTERM'))
@@ -433,11 +441,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   let host: ScriptHost | undefined
   if (scripts !== undefined) {
     const startTimeoutMs = options.startTimeoutMs ?? scriptHostStartLimit()
+    const callTimeoutMs = options.callTimeoutMs ?? scriptHostCallLimit()
     try {
       host = await startScriptHost({
         folder: resolve(scripts),
         byteIndex: 'bytes',
-        ...(options.callTimeoutMs === undefined ? {} : { callTimeoutMs: options.callTimeoutMs }),
+        ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
+        ...(callTimeoutMs === undefined ? {} : { callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
         onLine: (text) => {
           log(`wishem: scripts: ${text}`)
@@ -465,10 +475,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       port: hubPort,
       log,
       subsystems: product === undefined ? undefined : [createConstructList()],
+      ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
       ...(scriptHost === undefined ?
         {}
       : {
           wrapStore: (store) => [scriptHost.update, createWritesStore(store)],
+          wrapProduct: (store) => createWritesStore(store, { owner: 'store', inputs: scriptHost.update.inputs }),
           onStart: async (hub: Hub) => {
             attached = await attachScriptHost(hub, scriptHost, {
               onLine: log,

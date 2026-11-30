@@ -121,6 +121,24 @@ A reference that is not valid is a warning and not an error. The store accepts a
 
 `checkComponentReference(scope, field, value)` gives the target and the map `props` from each name of the requirement to the ID of a field of the target. `componentTargets(scope, field)` gives each component that meets the requirement. A script that reads or writes through a reference uses `props`.
 
+#### Reads and writes
+
+A handler reads the target of a `component` field of its own component with `ref(name)`. `name` is a prop of the prop map. `ref` gives a frozen object with one key for each name of the requirement, with the value of the field of the target. It gives no value when the field has no value or the reference is not valid. A disabled target is read. A `name` that is not a prop of a `component` field fails the handler.
+
+A handler writes into the target with the key `through` of its result: `{ through: { target: { image: hash } } }`. Each key is a prop of a `component` field. Each key of the value is a name of the requirement. A value is a `set-field`, and `undefined` is a `clear-field`. A handler names only its own props and the props of `through`, so it cannot write to a different component. `through` is a reserved name of a prop map. These forms are settled by this change.
+
+A script uses the names of the requirement and never the IDs of the fields of the target. The map `props` of `checkComponentReference` gives the field ID of each name.
+
+The writes of one input apply in the order in which the handlers run. In one result, the own props come first, and then `through`. When two writes change one field, the last write gives the value. A handler reads the writes of the handlers before it. A write through a reference sends no `changed` to its target.
+
+A write through a reference that is not valid is an error of the handler: the field has no value, no component has the ID, or the target does not meet the requirement. In a product construct, the error is a fault with `reference`, the name of the prop. The scripts port pauses the time.
+
+In the workbench construct, the hub refuses the input. The problem is `The script <name> cannot write through the reference "<prop>" of the component <ID>: <reason>.`, with the path `["through", <ID>, <prop>]`. The workbench shows the error on the component. The refusal applies to a hand edit, `update/send`, `update/resume`, and `update/reload`. The last model stays.
+
+The exception: `update/start` of the workbench gives a fault with `reference`, and no refusal. The owner accepted this exception in #934 (option A). The page cannot continue from a refused start, and the callout `Script error` with `Resume` can continue from a fault.
+
+When a product is mounted, a workbench script writes into the store of the product through a reference. The update subsystem has the target product, and the wrapped product store applies the write.
+
 ### References (**Open**)
 
 The blueprint has several ways for one thing to point at another, and no shared terms for them. This needs a brainstorm in milestone 1.
@@ -544,7 +562,7 @@ A built-in subsystem needs no adapter. A library can replace a built-in subsyste
 - Each archive holds the notice "All rights reserved." and the licence text of each third-party package that a bundle holds. Wishem has no licence. (**Agreed**, owner, 2026-11-27)
 - A release of Wishem is the changesets release `@thrashplay/wishem@<version>` that the CI run of `main` makes when the Version Packages pull request merges. It holds the sample product build and the workbench archive. (**Agreed**, owner, 2026-11-29, [#851](https://github.com/twin-digital/opus/issues/851))
 - The workbench is distributed as a workbench archive: one `.tgz` file of an npm package (`@thrashplay/wishem`, private) that holds the Wishem packages. The release `@thrashplay/wishem@<version>` holds it (see the item above). (**Proposed**, decision of the lead agent in #544)
-- The designer installs the workbench with `npm install --global <archive>`. npm gets the third-party packages from the npm registry. The designer needs Node.js 24 and npm, and no checkout and no pnpm. (**Proposed**, decision of the lead agent in #544)
+- The designer installs the workbench with `npm install --global <archive>`. npm gets the third-party packages from the npm registry. The designer needs Node.js 26 or later and npm, and no checkout and no pnpm. (**Proposed**, decision of the lead agent in #544)
 - The designer makes a project folder with `wishem new <folder>` and starts the workbench with `wishem workbench`. The folder holds the model of the workbench and the product. The workbench writes its cache in `.wishem/` of the project and no file in the install folder. (**Proposed**, decision of the lead agent in #544)
 - The hub stays in a Node.js process: the workbench process holds the workbench hub, and each product construct runs in a product construct process. The page reaches the hubs through links. (**Proposed**, decision of the lead agent in #544)
 - `wishem build` runs in an installed workbench and writes the same product build as in a checkout. The notices never name a package of Wishem as a third party. (**Proposed**, decision of the lead agent in #544)

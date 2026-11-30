@@ -51,7 +51,12 @@ describe('run.mjs of a real build', () => {
       () => started.output(),
     )
 
-    expect(started.output().split('\n')).toEqual([
+    // Node.js prints a warning on stderr for --allow-net (Active development).
+    const lines = started
+      .output()
+      .split('\n')
+      .filter((line) => !/ExperimentalWarning|--trace-warnings/.test(line))
+    expect(lines).toEqual([
       'wishem: product fixture',
       'wishem: 2 component types, 1 entity',
       expect.stringMatching(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/),

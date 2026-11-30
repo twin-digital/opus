@@ -27,7 +27,7 @@ The milestone W1 delivered fifteen React components for the workbench, one token
 
 ## What you need
 
-- A Linux or macOS computer with Node.js 24 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
+- A Linux or macOS computer with Node.js 26 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
 - A new checkout of the repository.
 - A web browser, for the actions on the pages.
 - Docker, local or remote through `DOCKER_HOST`, only for the screenshot and accessibility tests (section 10). A person who only looks at the pages does not need it.

@@ -48,27 +48,51 @@ export interface CustomEvent<Name extends string = string> {
   readonly type: Name
 }
 
-export interface ScriptContext<E extends ScriptEvent | CustomEvent = ScriptEvent> extends Lookups {
+/** The props of the target of one `component` prop, by the names of the requirement. */
+export type RefProps = Readonly<Record<string, PropValue>>
+
+/** The default type of the references of a script: each `component` prop gives its `RefProps`. */
+export type ScriptRefs = Readonly<Record<string, RefProps>>
+
+export interface ScriptContext<
+  E extends ScriptEvent | CustomEvent = ScriptEvent,
+  R extends object = ScriptRefs,
+> extends Lookups {
   readonly event: E
   readonly self: ScriptSelf
   /** From 0 to less than 1. The same values in a replay. */
   random(): number
+  /**
+   * The props of the target of the `component` prop `name`, by the names of the requirement. No value when the field
+   * has no value or the reference is not valid.
+   */
+  ref<K extends keyof R & string>(name: K): Readonly<R[K]> | undefined
 }
 
-export type Handler<P, E extends ScriptEvent | CustomEvent = ScriptEvent> = (
-  props: Readonly<P>,
-  context: ScriptContext<E>,
-) => Partial<P> | undefined | void // eslint-disable-line @typescript-eslint/no-invalid-void-type -- a handler can return nothing
+type Through<R extends object> = { readonly [K in keyof R]?: Partial<R[K]> }
 
-/** The handlers of a script. `Custom` lists the custom names. */
-export type Script<P = Record<string, PropValue>, Custom extends string = never> = {
-  readonly 'time/advance'?: Handler<P, Extract<ScriptEvent, { type: 'time/advance' }>>
-  readonly start?: Handler<P, { readonly type: 'start' }>
-  readonly enable?: Handler<P, { readonly type: 'enable' }>
-  readonly disable?: Handler<P, { readonly type: 'disable' }>
-  readonly changed?: Handler<P, Extract<ScriptEvent, { type: 'changed' }>>
-  readonly reload?: Handler<P, { readonly type: 'reload' }>
-} & { readonly [Name in Custom]?: Handler<P, CustomEvent<Name>> }
+/**
+ * The result of a handler: the own props that it changes, and the props of each target that it writes. A `P` with an
+ * index signature (an untyped script) also allows `through` beside the props.
+ */
+export type HandlerResult<P, R extends object = ScriptRefs> =
+  string extends keyof P ? Readonly<Record<string, PropValue | Through<R>>> & { readonly through?: Through<R> }
+  : Partial<P> & { readonly through?: Through<R> }
+
+export type Handler<P, E extends ScriptEvent | CustomEvent = ScriptEvent, R extends object = ScriptRefs> = (
+  props: Readonly<P>,
+  context: ScriptContext<E, R>,
+) => HandlerResult<P, R> | undefined | void // eslint-disable-line @typescript-eslint/no-invalid-void-type -- a handler can return nothing
+
+/** The handlers of a script. `Custom` lists the custom names. `R` types the references. */
+export type Script<P = Record<string, PropValue>, Custom extends string = never, R extends object = ScriptRefs> = {
+  readonly 'time/advance'?: Handler<P, Extract<ScriptEvent, { type: 'time/advance' }>, R>
+  readonly start?: Handler<P, { readonly type: 'start' }, R>
+  readonly enable?: Handler<P, { readonly type: 'enable' }, R>
+  readonly disable?: Handler<P, { readonly type: 'disable' }, R>
+  readonly changed?: Handler<P, Extract<ScriptEvent, { type: 'changed' }>, R>
+  readonly reload?: Handler<P, { readonly type: 'reload' }, R>
+} & { readonly [Name in Custom]?: Handler<P, CustomEvent<Name>, R> }
 
 export interface ScriptSidecar {
   readonly componentType: Id

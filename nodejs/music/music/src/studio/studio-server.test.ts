@@ -182,9 +182,11 @@ describe('createStudioServer', () => {
     try {
       const service = makeService()
       // the lookup answers only after the client has gone
+      let reached: () => void = () => undefined
       const clipFile = vi.fn(
         () =>
           new Promise<string>((resolve) => {
+            reached()
             setTimeout(() => {
               resolve(file)
             }, 20)
@@ -193,9 +195,12 @@ describe('createStudioServer', () => {
       server = await createStudioServer({ service, port: 0, clipFile })
       const before = openFdCount()
       for (let i = 0; i < 10; i += 1) {
+        const lookup = new Promise<void>((resolve) => {
+          reached = resolve
+        })
         const request = http.get(`${server.url}/clips/1.wav`)
         request.on('error', () => undefined)
-        await new Promise((resolve) => setTimeout(resolve, 5))
+        await lookup
         request.destroy()
         await new Promise((resolve) => setTimeout(resolve, 40))
       }

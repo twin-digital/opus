@@ -8,6 +8,8 @@ export interface ScriptFault {
   readonly entity: Id
   readonly component: Id
   readonly message: string
+  /** The prop of the reference of a write through a reference that is not valid. */
+  readonly reference?: string
   /** The sequence number of the input of the fault. */
   readonly seq: number
 }
@@ -19,6 +21,8 @@ export type StoreWrite = (
 ) & {
   /** The name of the script of the handler that made the write. */
   readonly script: string
+  /** The ID of the store of a write through a reference into a different store. No value: the store of the update subsystem. */
+  readonly store?: string
 }
 
 /** The state of a held fault. */

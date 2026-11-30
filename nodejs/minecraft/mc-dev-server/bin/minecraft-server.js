@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // minecraft-server CLI launcher.
 //
-// In-repo, the TypeScript source sits next to this file, so we run straight from `src` — Node 24 strips the types
+// In-repo, the TypeScript source sits next to this file, so we run straight from `src` — Node.js strips the types
 // itself and a resolve hook makes the monorepo's source-first layout resolvable (inject the `source` export
 // condition; map the repo's NodeNext `.js` specifiers to their `.ts` source).
 //

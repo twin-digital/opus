@@ -4,7 +4,7 @@ This guide shows how to install the Wishem workbench, how to make a project and 
 
 ## What you need
 
-- Node.js 24 with npm. The `wishem` command stops with a message on a different major version of Node.js.
+- Node.js 26 or later, with npm. The `wishem` command stops with a message on an earlier version of Node.js.
 - A network connection for the install. npm gets the third-party packages from the npm registry.
 - Docker, only for a build with a Godot view.
 

@@ -234,9 +234,14 @@ export interface Welcome {
   state: Record<string, unknown>
 }
 
+let welcomes = 0
+
 /** What a new client of the link gets as the `welcome` message: the sequence number and the parts. */
 export const welcome = (address: string) =>
   new Promise<Welcome>((resolve, reject) => {
+    // Each call has its own ID: the hub detaches the port of a closed socket after the close.
+    welcomes += 1
+    const id = `raw-${String(process.pid)}-${String(welcomes)}`
     const socket = new WebSocket(address)
     const timer = setTimeout(() => {
       socket.close()
@@ -244,7 +249,11 @@ export const welcome = (address: string) =>
     }, WAIT_MS)
     socket.addEventListener('open', () => {
       socket.send(
-        JSON.stringify({ t: 'hello', protocol: 1, subsystems: [{ id: `raw-${String(process.pid)}`, kind: 'input' }] }),
+        JSON.stringify({
+          t: 'hello',
+          protocol: 1,
+          subsystems: [{ id, kind: 'input' }],
+        }),
       )
     })
     socket.addEventListener('message', ({ data }) => {

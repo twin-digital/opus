@@ -4,8 +4,9 @@ import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { GENERATED_SUFFIX, SIDECAR_SUFFIX } from './suffixes.js'
 import {
-  mappedProps,
-  newPropMap,
+  isFieldRequirementList,
+  mappedProps as coreMappedProps,
+  newPropMap as coreNewPropMap,
   type ComponentTypeDefinition,
   type FieldType,
   type Id,
@@ -13,7 +14,7 @@ import {
   type PropMap,
 } from '@thrashplay/wishem-core'
 import { errorText } from './error-text.js'
-import { parseScriptSidecar } from './sidecar.js'
+import { SCRIPT_RESERVED_PROP_NAMES, parseScriptSidecar } from './sidecar.js'
 import { ScriptError } from './types.js'
 
 export interface ScriptTypesOptions {
@@ -51,6 +52,11 @@ const propType = (type: FieldType): string =>
   : type === 'reference-list' ? 'readonly string[] | undefined'
   : `${type} | undefined`
 
+const newPropMap = (definition: ComponentTypeDefinition) => coreNewPropMap(definition, SCRIPT_RESERVED_PROP_NAMES)
+
+const mappedProps = (props: PropMap, definition: ComponentTypeDefinition) =>
+  coreMappedProps(props, definition, SCRIPT_RESERVED_PROP_NAMES)
+
 const quote = (text: string) => JSON.stringify(text).replaceAll('*/', '*\\/')
 
 /** The text of a generated file. */
@@ -61,10 +67,24 @@ const renderScriptTypes = (
   definition: ComponentTypeDefinition,
   propMap: PropMap,
 ): string => {
-  const members = mappedProps(propMap, definition).props.map(
+  const mapped = mappedProps(propMap, definition)
+  const members = mapped.props.map(
     ({ name, field }) =>
       `  /** The field ${quote(field.label)} (${field.id}). */\n  readonly ${name}: ${propType(field.type)}\n`,
   )
+  const refs = mapped.props.flatMap(({ name, field }) => {
+    if (field.type !== 'component') {
+      return []
+    }
+    const items = isFieldRequirementList(field.requires) ? field.requires : []
+    const shape =
+      items.length === 0 ?
+        'Record<string, never>'
+      : `{ ${items.map((item) => `readonly ${item.name}: ${propType(item.type)}`).join('; ')} }`
+    return [`  /** The target of the field ${quote(field.label)} (${field.id}). */\n  readonly ${name}: ${shape}\n`]
+  })
+  const refsType =
+    refs.length === 0 ? 'export type Refs = Record<string, never>\n' : `export interface Refs {\n${refs.join('')}}\n`
   const component = `${quote(definition.label)} (${componentType})`
   return (
     `// Generated from ${sidecarFile} and the definition of its component type. Do not edit.\n` +
@@ -72,8 +92,10 @@ const renderScriptTypes = (
     "import type { Script } from '@thrashplay/wishem-scripts'\n\n" +
     `/** The props of the component type ${component}. */\n` +
     `export interface Props {\n${members.join('')}}\n\n` +
+    '/** The props of the target of each component field, by the names of its requirement. */\n' +
+    `${refsType}\n` +
     `/** The handlers of a script of the component type ${component}. */\n` +
-    'export type Handlers<Custom extends string = never> = Script<Props, Custom>\n'
+    'export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>\n'
   )
 }
 

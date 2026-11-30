@@ -31,7 +31,7 @@ The milestone A5 delivered three renderers. Each one draws a construct through i
 
 ## What you need
 
-- A Linux or macOS computer with Node.js 24 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
+- A Linux or macOS computer with Node.js 26 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
 - A new checkout of the repository.
 - A web browser on the same computer, for sections 2, 3, and 5 to 9.
 - Docker, local or remote through `DOCKER_HOST`, for the Godot application and for section 12. You do not install Godot. The Godot application runs in a container.

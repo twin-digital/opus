@@ -1,0 +1,23 @@
+{
+  "id": "ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+  "label": "Generator",
+  "fields": [
+    {
+      "id": "fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f",
+      "label": "target",
+      "type": "component",
+      "requires": [
+        {
+          "name": "image",
+          "type": "bytes",
+          "accept": "image/*"
+        }
+      ]
+    },
+    {
+      "id": "fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d",
+      "label": "prompt",
+      "type": "string"
+    }
+  ]
+}

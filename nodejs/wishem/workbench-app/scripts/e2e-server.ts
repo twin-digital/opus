@@ -1,11 +1,16 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --scripts | --stage-send] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
 // `.e2e-list-product/`, and its model is in `.e2e-list-model/`.
 // With `--refs`, the workbench model is the base model with the fixture `tests/fixtures/refs/model` in `.e2e-refs-model/`,
 // and the product is the sample product with the fixture `tests/fixtures/refs/product` in `.e2e-refs-product/`.
+// With `--refs-write`, the workbench model is the base model with the fixture `tests/fixtures/refs-write/model` in
+// `.e2e-refs-write-model/`. The workbench scripts are the fixture `scripts` in `.e2e-refs-write-scripts/`. The product
+// is the sample product with the fixture `product` in `.e2e-refs-write-product/`, its scripts with the fixture
+// `product-scripts` are in `.e2e-refs-write-product-scripts/`, and its views with the fixture `product-views` are in
+// `.e2e-refs-write-views/`.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -26,6 +31,7 @@ const { values } = parseArgs({
     run: { type: 'boolean' },
     list: { type: 'boolean' },
     refs: { type: 'boolean' },
+    'refs-write': { type: 'boolean' },
     scripts: { type: 'boolean' },
     'stage-send': { type: 'boolean' },
     port: { type: 'string' },
@@ -33,7 +39,8 @@ const { values } = parseArgs({
   },
 })
 const withStageSend = values['stage-send'] === true
-const withRun = values.run === true || withStageSend
+const withRefsWrite = values['refs-write'] === true
+const withRun = values.run === true || withStageSend || withRefsWrite
 const withList = values.list === true
 const withRefs = values.refs === true
 const withScripts = values.scripts === true
@@ -43,6 +50,7 @@ const withProduct = values.product === true || withRun || withList || withRefs
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
   : withStageSend ? 4191
+  : withRefsWrite ? 4193
   : withScripts ? 4189
   : withList ? 4188
   : withRefs ? 4192
@@ -54,6 +62,7 @@ const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
   : withStageSend ? '.e2e-stage-model'
+  : withRefsWrite ? '.e2e-refs-write-model'
   : withScripts ? '.e2e-scripts-model'
   : withList ? '.e2e-list-model'
   : withRefs ? '.e2e-refs-model'
@@ -65,17 +74,35 @@ const productCopy = resolve(
   root,
   withList ? '.e2e-list-product'
   : withRefs ? '.e2e-refs-product'
+  : withRefsWrite ? '.e2e-refs-write-product'
   : withStageSend ? '.e2e-stage-product'
   : withRun ? '.e2e-run-product'
   : '.e2e-product',
 )
-const viewsCopy = resolve(root, withStageSend ? '.e2e-stage-views' : '.e2e-run-views')
-const scriptsCopy = resolve(root, withStageSend ? '.e2e-stage-scripts' : '.e2e-run-scripts')
+const viewsCopy = resolve(
+  root,
+  withStageSend ? '.e2e-stage-views'
+  : withRefsWrite ? '.e2e-refs-write-views'
+  : '.e2e-run-views',
+)
+const scriptsCopy = resolve(
+  root,
+  withStageSend ? '.e2e-stage-scripts'
+  : withRefsWrite ? '.e2e-refs-write-product-scripts'
+  : '.e2e-run-scripts',
+)
+const refsWriteScriptsCopy = resolve(root, '.e2e-refs-write-scripts')
 const workbenchScriptsCopy = resolve(root, '.e2e-scripts')
 
 // Overwrites files. Deletes nothing.
 await cp(modelFolder, copy, { recursive: true })
-if (withRefs) {
+if (withRefsWrite) {
+  const fixture = resolve(root, 'tests', 'fixtures', 'refs-write')
+  await cp(resolve(fixture, 'model'), copy, { recursive: true })
+  await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
+  await cp(resolve(fixture, 'product'), productCopy, { recursive: true })
+  await cp(resolve(fixture, 'scripts'), refsWriteScriptsCopy, { recursive: true })
+} else if (withRefs) {
   await cp(resolve(root, 'tests', 'fixtures', 'refs', 'model'), copy, { recursive: true })
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
   await cp(resolve(root, 'tests', 'fixtures', 'refs', 'product'), productCopy, { recursive: true })
@@ -94,6 +121,11 @@ if (withRun) {
     recursive: true,
     filter: (source) => !/\.test\.tsx?$/.test(source),
   })
+}
+if (withRefsWrite) {
+  const fixture = resolve(root, 'tests', 'fixtures', 'refs-write')
+  await cp(resolve(fixture, 'product-scripts'), scriptsCopy, { recursive: true })
+  await cp(resolve(fixture, 'product-views'), viewsCopy, { recursive: true })
 }
 if (withStageSend) {
   const fixtures = resolve(root, 'tests', 'fixtures', 'stage-send')
@@ -122,6 +154,7 @@ process.on('SIGTERM', stop)
 const workbench = await startWorkbench({
   model: copy,
   ...(withScripts ? { scripts: workbenchScriptsCopy } : {}),
+  ...(withRefsWrite ? { scripts: refsWriteScriptsCopy } : {}),
   product: withProduct ? productCopy : undefined,
   productScripts: withRun ? scriptsCopy : undefined,
   productViews: withRun ? viewsCopy : undefined,

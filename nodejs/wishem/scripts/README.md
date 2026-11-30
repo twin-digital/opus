@@ -24,19 +24,24 @@ A helper file is a file of the folder that is not a code file, a sidecar, a gene
 }
 ```
 
-The prop map maps the name of each prop to the ID of a field. Each name matches `^[A-Za-z][A-Za-z0-9]*$`. A script has no reserved name. `parseScriptSidecar(file, value)` returns the sidecar, or throws a `ScriptError` that starts with the name of the file.
+The prop map maps the name of each prop to the ID of a field. Each name matches `^[A-Za-z][A-Za-z0-9]*$`. The name `through` is reserved: a prop map that holds it is an error (`<file>: the prop map has the reserved name "through"`). `parseScriptSidecar(file, value)` returns the sidecar, or throws a `ScriptError` that starts with the name of the file.
 
 ## The handlers
 
 The default export has one handler for each event that the script uses:
 
 ```ts
-type Handler<Props> = (props: Readonly<Props>, context: ScriptContext) => Partial<Props> | undefined
+type Handler<Props, Refs> = (
+  props: Readonly<Props>,
+  context: ScriptContext<Event, Refs>,
+) => HandlerResult<Props, Refs> | undefined
 ```
 
 The first argument holds one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A reference field gives the ID of an entity. A reference list gives a list of IDs. The props and the context are frozen.
 
 A handler returns the props that it changes, or `undefined`. A key of a different name is an error. A value of `undefined` clears the field.
+
+The key `through` of the result holds the writes into the targets of the `component` props: `{ color: '#fff', through: { target: { image: 'sha256-…' } } }`. Each key of `through` is a `component` prop. Each key of its value is a name of the requirement of that field. A result with no write leaves the key `through` out. `through: undefined` is a fault: `The value of "through" is not an object.`
 
 A handler is a pure function (rule R4). A script keeps no state at module level and does not use `Math.random` or `Date.now`, because a replay then gives a different result. Use `random()` of the context and the fields of the component. A reload loads the module again, so state at module level is lost at each reload.
 
@@ -79,10 +84,11 @@ const script: Script<{ title: string | undefined }, 'reset-title'> = {
 
 ## The context
 
-The context holds `event`, `self`, `random`, and five lookups.
+The context holds `event`, `self`, `random`, `ref`, and five lookups.
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends only on the sequence number of the input and the ID of the component. A replay and a rewind give the same values for the same input. A new input gets a new sequence number. For example, a `Step` after a `Step back` gets a new sequence number, and can give different values.
+- `ref(name)`: the props of the target of the `component` prop `name`, by the names of the requirement, or `undefined` when the field has no value or the reference is not valid.
 - `entity(id)`: the entity with the flag `enabled` and its components, or `undefined`.
 - `component(id)`: the component with its `props`, or `undefined`. A component of a type with no script has `props: undefined`.
 - `components(entity, componentType)`: the components of one type, in order.
@@ -172,9 +178,9 @@ const result = await generateScriptTypes({ definitions, scripts: '/abs/scripts',
 scriptTypesLines(result).forEach((line) => console.log(line))
 ```
 
-`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers<Custom extends string = never>`, which is `Script<Props, Custom>`. A `component` field has the type `string | undefined`: the ID of a component, or no value. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`. A script with custom names lists them: `satisfies Handlers<'reset-title'>`.
+`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers<Custom extends string = never>`, which is `Script<Props, Custom, Refs>`, and `Refs`, with one member for each `component` prop, in the order of the map (`readonly target: { readonly image: string | undefined }`). A `component` field with no requirement gives `Record<string, never>`, and a script with no `component` prop has `Refs = Record<string, never>`. `Script<P, Custom, R>` types `ref(name)` and the key `through` with the names of `R`. A `component` field has the type `string | undefined`: the ID of a component, or no value. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`. A script with custom names lists them: `satisfies Handlers<'reset-title'>`.
 
-- A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name is an error, and the generator writes no map for that sidecar.
+- A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name, or the reserved name `through`, is an error, and the generator writes no map for that sidecar.
 - A generated file with no sidecar is removed.
 - A component type with no definition gives a warning, and no file is written.
 - With `check: true`, the generator changes no file and gives the status `not-current` for each file that is not current.

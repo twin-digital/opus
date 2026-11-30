@@ -1,5 +1,12 @@
 import { createStore, storeInputs, type Model } from '@thrashplay/wishem-core'
-import { InputRefusedError, createHub, hubInputs, type ApplyContext, type RecordedInput } from '@thrashplay/wishem-hub'
+import {
+  InputRefusedError,
+  createHub,
+  hubInputs,
+  type ApplyContext,
+  type InputProblem,
+  type RecordedInput,
+} from '@thrashplay/wishem-hub'
 import { UPDATE_ID, createWritesStore, type UpdatePart } from '@thrashplay/wishem-update'
 import { describe, expect, it } from 'vitest'
 import type { CallResult } from './call-sync.js'
@@ -48,7 +55,11 @@ const input = (seq: number, type = 'store/set-field'): RecordedInput => ({ seq, 
 const context = (joined: Record<string, unknown>): ApplyContext => ({ read: () => joined })
 
 describe('the proxy of the update subsystem', () => {
-  const make = (answer: (request: ApplyRequest) => CallResult<HostReply>, byteIndex?: string) => {
+  const make = (
+    answer: (request: ApplyRequest) => CallResult<HostReply>,
+    byteIndex?: string,
+    extra: Partial<Parameters<typeof createUpdateProxy>[0]> = {},
+  ) => {
     const requests: ApplyRequest[] = []
     const limits: number[] = []
     const downs: string[] = []
@@ -63,6 +74,7 @@ describe('the proxy of the update subsystem', () => {
         return answer(request)
       },
       onDown: (message) => downs.push(message),
+      ...extra,
     })
     return { proxy, requests, limits, downs }
   }
@@ -106,6 +118,60 @@ describe('the proxy of the update subsystem', () => {
     const { proxy, requests } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } }))
     proxy.update.apply(initial, input(2), context({ bytes: { entries: {} }, store: model }))
     expect(Object.keys(requests[0]?.state ?? {})).toEqual(['store'])
+  })
+
+  it('sends the parts store, bytes, product, and product-bytes with targets, and no part constructs or time', () => {
+    const { proxy, requests } = make(
+      (request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } }),
+      'bytes',
+      { targets: ['product'] },
+    )
+    const bytes = { entries: {} }
+    const productBytes = { entries: {} }
+    const product: Model = { ...model, definitions: [] }
+    proxy.update.apply(
+      initial,
+      input(2),
+      context({ bytes, store: model, product, 'product-bytes': productBytes, constructs: { y: 2 } }),
+    )
+    expect(requests[0]?.state).toEqual({ store: model, bytes, product, 'product-bytes': productBytes })
+    expect(Object.keys(requests[0]?.state ?? {}).sort()).toEqual(['bytes', 'product', 'product-bytes', 'store'])
+  })
+
+  it('sends no part product with no targets', () => {
+    const { proxy, requests } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } }), 'bytes')
+    proxy.update.apply(
+      initial,
+      input(2),
+      context({ bytes: { entries: {} }, store: model, product: model, 'product-bytes': { entries: {} } }),
+    )
+    expect(Object.keys(requests[0]?.state ?? {}).sort()).toEqual(['bytes', 'store'])
+  })
+
+  it('sends no part product with targets when the joined state has none', () => {
+    const { proxy, requests } = make(
+      (request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } }),
+      'bytes',
+      {
+        targets: ['product'],
+      },
+    )
+    proxy.update.apply(initial, input(2), context({ bytes: { entries: {} }, store: model }))
+    expect(Object.keys(requests[0]?.state ?? {}).sort()).toEqual(['bytes', 'store'])
+  })
+
+  it('calls onRefused with the input and the problems of the answer refused, and throws InputRefusedError', () => {
+    const refusals: { input: RecordedInput; problems: readonly InputProblem[] }[] = []
+    const problems = [{ message: 'no.', path: ['through', C1, 'target'] }]
+    const { proxy } = make(
+      (request) => ({ kind: 'reply', reply: { id: request.id, type: 'refused', problems } }),
+      undefined,
+      { onRefused: (refused, found) => refusals.push({ input: refused, problems: found }) },
+    )
+    const one = input(2, 'update/reload')
+    expect(() => proxy.update.apply(initial, one, context({ store: model }))).toThrow(InputRefusedError)
+    expect(refusals).toEqual([{ input: one, problems }])
+    expect(proxy.state).toBe('running')
   })
 
   it('gives the same part object for the answer same', () => {

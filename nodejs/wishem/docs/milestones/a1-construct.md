@@ -25,7 +25,7 @@ The milestone A1 delivered a construct that runs in a Node.js process and a work
 
 ## What you need
 
-- A Linux or macOS computer with Node.js 24 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
+- A Linux or macOS computer with Node.js 26 and pnpm 11. The file `.nvmrc` of the repository gives the version of Node.js.
 - A new checkout of the repository.
 - A web browser, for section 7.
 - On macOS, write `sed -i ''` where the guide writes `sed -i`.

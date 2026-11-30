@@ -97,6 +97,57 @@ const colorFault = {
   component: COLOR_COMPONENT,
   text: 'The script Color failed at the event time/advance: boom',
 }
+const SPRITE_TYPE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+const PAINTER_TYPE = 'ct_5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f'
+const IMAGE_FIELD = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+const PAINTER_TARGET = 'fld_7d8e9f0a-1b2c-4d3e-9f4a-5b6c7d8e9f0a'
+const POSTER_ENTITY = 'e_7f8a9b0c-1d2e-4f3a-9b4c-5d6e7f8a9b0c'
+const SPRITE_COMPONENT = 'c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b'
+const PAINTER_COMPONENT = 'c_6e7f8a9b-0c1d-4e2f-8a3b-4c5d6e7f8a9b'
+const referenceFault = {
+  component: PAINTER_COMPONENT,
+  text: `The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID ${SPRITE_ID}.`,
+}
+const posterComponents: InspectedComponent[] = [
+  {
+    id: SPRITE_COMPONENT,
+    definition: {
+      id: SPRITE_TYPE,
+      label: 'Sprite',
+      fields: [{ id: IMAGE_FIELD, label: 'image', type: 'bytes', accept: ['image/*'] }],
+    },
+    enabled: true,
+    values: {},
+  },
+  {
+    id: PAINTER_COMPONENT,
+    definition: {
+      id: PAINTER_TYPE,
+      label: 'Painter',
+      fields: [
+        {
+          id: PAINTER_TARGET,
+          label: 'target',
+          type: 'component',
+          requires: [{ name: 'image', type: 'bytes', accept: 'image/*' }],
+        },
+      ],
+    },
+    enabled: true,
+    values: { [PAINTER_TARGET]: SPRITE_ID },
+    componentFields: {
+      [PAINTER_TARGET]: {
+        groups: [
+          { label: 'Product', options: [{ id: SPRITE_COMPONENT, text: 'Sprite · c_8e9f0a1b in Poster · e_7f8a9b0c' }] },
+        ],
+        reference: {
+          text: 'c_9d8c7b6a',
+          problem: `The reference is not valid: no component has the ID ${SPRITE_ID}. Select a different component.`,
+        },
+      },
+    },
+  },
+]
 const SECOND_COLOR_COMPONENT = 'c_5e0c2f6a-1d4b-4c8e-9a7f-3b2d1e0f9a8c'
 const sampleComponents: InspectedComponent[] = [
   { id: COUNTER_COMPONENT, definition: counterType, enabled: true, values: { [COUNT_FIELD]: 0 } },
@@ -347,6 +398,17 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         fault={colorFault}
+      />
+    </Specimen>
+    <Specimen label='Inspector, reference fault'>
+      <EntityInspector
+        entity={{ id: POSTER_ENTITY, name: 'Sprite, Painter', enabled: true, components: posterComponents }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+        fault={referenceFault}
       />
     </Specimen>
     <Specimen label='Inspector, flag saving'>

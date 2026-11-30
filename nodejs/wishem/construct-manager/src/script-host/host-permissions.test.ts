@@ -42,8 +42,11 @@ export default {
   },
   env: () => ({ title: process.env.WISHEM_TEST_SECRET }),
   connect: () => {
-    net.connect(${String(port)}, '127.0.0.1')
+    net.connect(${String(port)}, '127.0.0.1').on('error', (error) => {
+      globalThis.connectError = error.code
+    })
   },
+  'connect-result': () => ({ title: globalThis.connectError }),
 }
 `
 
@@ -126,8 +129,9 @@ export default {
   it.skipIf(major < 25)(
     'denies a TCP connection on Node.js 25 or later',
     async () => {
-      expectDenied('connect')
+      expect(call('connect').fault).toBeNull()
       await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(JSON.stringify(call('connect-result'))).toContain('ERR_ACCESS_DENIED')
       expect(connections).toBe(0)
     },
     10_000,

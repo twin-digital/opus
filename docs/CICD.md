@@ -193,7 +193,7 @@ advisory-database scanner cannot. Setup, the block/warn policy, and the activati
 ## Serverless services
 
 Deployable apps (e.g. `nodejs/bookify/bookify-render-api`, `nodejs/apps/discord-bot`) each own a
-`serverless.yml` (org `twindigital`, Serverless Dashboard, `provider: aws`, `runtime: nodejs24.x`).
+`serverless.yml` (org `twindigital`, Serverless Dashboard, `provider: aws`, `runtime: nodejs26.x`).
 Notes that hold across services:
 
 - **Stages** are the deploy unit: `dev` (local default), `prod`, and ephemeral `pr-<number>`
