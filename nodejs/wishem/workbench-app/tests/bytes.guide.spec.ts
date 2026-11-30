@@ -141,6 +141,15 @@ test.describe('the bytes of the workbench page', () => {
     })
   })
 
+  test('an img of an SVG with a style draws the colour of the style at each route', async ({ page }) => {
+    await withPlay(async () => {
+      await page.goto('/')
+      for (const route of ROUTES) {
+        expect(await draw(page, route(STYLED))).toEqual({ width: 4, height: 4, pixels: solid(4, 4, [255, 0, 0]) })
+      }
+    })
+  })
+
   test('an SVG with a style that is opened as a page draws its colour', async ({ page }) => {
     await withPlay(async () => {
       for (const route of ROUTES) {
