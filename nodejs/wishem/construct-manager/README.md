@@ -183,6 +183,14 @@ The launcher gives each line of the standard output and the standard error of th
 
 The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. The launcher also starts a reaper for each product construct process and each check. The reaper is a small detached Node.js process with no permission model. It checks the parent and the child each 500 ms, kills the child with `SIGKILL` when the parent is gone, and ends when the child is gone. So a child with a blocked event loop also ends within about 1 s after a `SIGKILL` of the parent. The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
 
+### The bytes of a product construct
+
+The option `readBytes` (a `ReadBytes`: `(hash) => Promise<Uint8Array | undefined>`) makes a product construct serve `GET /bytes/<hash>` on its link port. The product construct uses the bytes handler of `host-nodejs` (`withBytes`) with the part `bytes` of its hub. `ProductConstructOptions`, `ChildProcessLauncherOptions`, and `InProcessLauncherOptions` have the option.
+
+A product construct process has no file access. For a request, it sends `{ t: 'bytes', request, hash }` to the launcher. The launcher calls `readBytes` and answers `{ t: 'bytes-answer', request, base64 }`. `base64` is absent when `readBytes` gives `undefined`. The answer has `error: true` when `readBytes` rejects or does not end in `answerMs`.
+
+The launcher runs at most 4 reads at a time and holds at most 256 more. A request over the limit gets `error: true` at once. A product construct process gives status 503 for an `error` answer. A close of the process drops the waiting requests.
+
 ### The trust model of a process that loads product scripts
 
 `scriptProcessOptions(folder, { link })` (entry `node`) makes the `execArgv` and the `env` of each product construct process (`link: true`) and each check (`link: false`). The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path. A product construct process gets `--allow-net` on Node.js 25 or later. A check never gets it. Node.js 24 has no network permission, so the network is not limited there. The `env` is empty (on Windows, only `SystemRoot`).

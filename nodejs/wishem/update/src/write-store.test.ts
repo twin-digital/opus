@@ -123,3 +123,68 @@ describe('review: an input of the target store that update does not handle', () 
     expect(prompt()).toBe('edited')
   })
 })
+
+describe('createWritesStore', () => {
+  const wrapped = () => {
+    const store = createStore({ model: product, id: 'product' })
+    return { store, writes: createWritesStore(store, { owner: 'store', inputs: ['time/advance'] }) }
+  }
+  const input = { seq: 1, type: 'time/advance', payload: { ms: 1 }, source: 'input' } as unknown as Parameters<
+    ModelSubsystem<Model>['apply']
+  >[1]
+
+  it.each([
+    ['no part update', {}],
+    ['a part update that is null', { update: null }],
+    ['a part update with no writes', { update: {} }],
+  ])('gives the same part for %s', (_name, joined) => {
+    const { writes } = wrapped()
+    expect(writes.apply(product, input, { read: () => joined })).toBe(product)
+  })
+})
+
+describe('a write through a reference that two components make in one input', () => {
+  const C_SECOND = 'c_33333333-3333-4333-8333-333333333333'
+  const reader: LoadedScript = {
+    ...generator,
+    handlers: {
+      start: (_props, { ref }) => ({
+        prompt: ref('target')?.image ?? 'none',
+        through: { target: { image: H1 } },
+      }),
+    },
+  }
+
+  it('gives the second handler the value that the first handler wrote', async () => {
+    const two: Model = {
+      ...workbench,
+      entities: [
+        ...workbench.entities,
+        {
+          id: 'e_33333333-3333-4333-8333-333333333333',
+          enabled: true,
+          components: [{ id: C_SECOND, type: GENERATOR, enabled: true, fields: { [TARGET]: C_SPRITE } }],
+        },
+      ],
+    }
+    const bytes = createByteIndex({ id: 'bytes', entries: { [H1]: PNG } })
+    const store = createStore({ model: two, byteIndex: 'bytes' })
+    const productStore = createStore({ id: 'product', model: product, byteIndex: 'bytes' })
+    const update = createUpdateSubsystem({ store, scripts: [reader], byteIndex: 'bytes', targets: [productStore] })
+    const hub = createHub({
+      subsystems: [
+        createTime(),
+        bytes,
+        update,
+        createWritesStore(store),
+        createWritesStore(productStore, { owner: 'store', inputs: update.inputs }),
+      ],
+      checkpointInterval: 1000,
+    })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    await input.submit({ type: 'update/start' })
+    const components = (hub.read().store as Model).entities.flatMap((entity) => entity.components)
+    expect(components.map((component) => component.fields[PROMPT])).toEqual(['none', H1])
+  })
+})

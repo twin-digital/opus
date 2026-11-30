@@ -854,6 +854,49 @@ describe('startConstruct with a product', () => {
         expect(warnings()[0]).toContain('field "target"')
         expect(warnings()[0]).toContain('has no field "image" of the type "bytes"')
       })
+
+      it('finds a component that a hand edit of the product folder added after the start', async () => {
+        const SECOND_ASSET = 'a_6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4e'
+        const SECOND_COMPONENT = 'c_7b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5f'
+        await writeModel(folder, [generator], generatorState(E, SPRITE_COMPONENT))
+        await writeModel(productFolder, [spriteType], spriteState)
+        const started = await start()
+        const productReplaced = new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            reject(new Error('no replace-model of the storage of the product'))
+          }, 2000)
+          const watcher = started.hub.attach({ id: 'watcher', kind: 'output' })
+          watcher.subscribe((event) => {
+            if (event.type === 'applied' && event.input.source === PRODUCT_FILES_ID) {
+              clearTimeout(timer)
+              watcher.close()
+              resolve()
+            }
+          })
+        })
+        await replaceFile(
+          productFile(),
+          JSON.stringify({
+            entities: [],
+            assets: [
+              ...spriteState.assets,
+              {
+                id: SECOND_ASSET,
+                enabled: true,
+                components: [{ id: SECOND_COMPONENT, type: SPRITE, enabled: true, fields: {} }],
+              },
+            ],
+          }),
+        )
+        await productReplaced
+        const replaced = nextReplace(started)
+        await replaceFile(path.join(folder, 'state.json'), JSON.stringify(generatorState(E, SECOND_COMPONENT)))
+        await replaced
+        // One yield: the storage prints its warnings in the continuation of the `submit` await.
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(part(started, 'store').entities[0]?.components[0]?.fields[TARGET]).toBe(SECOND_COMPONENT)
+        expect(warnings()).toEqual([])
+      })
     })
   })
 
@@ -998,6 +1041,14 @@ describe('startConstruct with a product', () => {
     it('rejects a result with the ID store, and opens no server', async () => {
       vi.mocked(serveHub).mockClear()
       await expect(start({ wrapProduct: (store) => ({ ...store, id: 'store' }) })).rejects.toThrow('product')
+      expect(serveHub).not.toHaveBeenCalled()
+    })
+
+    it('rejects a result with an ID that is not product, and names both IDs', async () => {
+      vi.mocked(serveHub).mockClear()
+      await expect(start({ wrapProduct: (store) => ({ ...store, id: 'wrapped' }) })).rejects.toThrow(
+        'wrapProduct must give a subsystem with the ID "product", but it gave the ID "wrapped"',
+      )
       expect(serveHub).not.toHaveBeenCalled()
     })
 

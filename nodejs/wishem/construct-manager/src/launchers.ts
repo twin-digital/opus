@@ -3,6 +3,7 @@ import type { ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import type { ClockTimer } from '@thrashplay/wishem-clock'
+import { isBytesHash } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { openLink } from '@thrashplay/wishem-hub'
 import type { Hub, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
@@ -13,6 +14,7 @@ import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
+import type { ReadBytes } from './product-construct.js'
 import { startReaper } from './reaper.js'
 import { scriptProcessOptions } from './script-process.js'
 import { watchProductScripts } from './watch-product-scripts.js'
@@ -64,8 +66,10 @@ export interface ChildProcessLauncherOptions {
   startMs?: number
   /** The time between two pings in milliseconds. Default 1000. */
   pingMs?: number
-  /** The limit of the answer to a ping or to a submit in milliseconds. Default 5000. */
+  /** The limit of the answer to a ping, to a submit, or to a read of bytes in milliseconds. Default 5000. */
   answerMs?: number
+  /** Reads the bytes of a hash of the product for the child. Default: the construct serves no bytes. */
+  readBytes?: ReadBytes
 }
 
 export type ProductScriptsCheck =
@@ -79,6 +83,8 @@ export interface CheckProductScriptsOptions {
 }
 
 export interface InProcessLauncherOptions {
+  /** Reads the bytes of a hash of the product. Default: the construct serves no bytes. */
+  readBytes?: ReadBytes
   /** Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch. */
   scripts?: readonly LoadedScript[]
   /** For tests: loads and watches this folder in the test process. Not with `scripts`. */
@@ -98,6 +104,8 @@ const DEFAULT_STOP_MS = 2000
 const DEFAULT_START_MS = 10000
 const DEFAULT_PING_MS = 1000
 const DEFAULT_ANSWER_MS = 5000
+const MAX_ACTIVE_READS = 4
+const MAX_QUEUED_READS = 256
 
 const PROCESS_FILE = fileURLToPath(new URL('../dist/product-construct-process.js', import.meta.url))
 
@@ -111,6 +119,103 @@ const exitText = (code: number | null, signal: NodeJS.Signals | null): string =>
 const secondsText = (ms: number): string => {
   const seconds = ms / 1000
   return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`
+}
+
+interface BytesAnswer {
+  base64?: string
+  error?: true
+}
+
+/**
+ * Answers the requests `bytes` of a child with `readBytes`: at most 4 reads at a time, at most 256 in a queue.
+ * Gives a function that drops the queue and the timers.
+ */
+const serveBytes = (child: ChildProcess, readBytes: ReadBytes, answerMs: number): (() => void) => {
+  const queue: { request: number; hash: string }[] = []
+  const timers = new Set<NodeJS.Timeout>()
+  let active = 0
+  let dropped = false
+
+  const answer = (request: number, body: BytesAnswer, done: () => void) => {
+    try {
+      child.send({ t: 'bytes-answer', request, ...body }, () => {
+        done()
+      })
+    } catch {
+      // A message that cannot be serialized gets the error answer
+      if (body.error === true) {
+        done()
+      } else {
+        answer(request, { error: true }, done)
+      }
+    }
+  }
+
+  const pump = () => {
+    while (!dropped && active < MAX_ACTIVE_READS) {
+      const next = queue.shift()
+      if (next === undefined) {
+        return
+      }
+      run(next)
+    }
+  }
+
+  const run = ({ request, hash }: { request: number; hash: string }) => {
+    active += 1
+    let settled = false
+    const finish = (body: BytesAnswer) => {
+      if (settled) {
+        return
+      }
+      settled = true
+      clearTimeout(timer)
+      timers.delete(timer)
+      answer(request, body, () => {
+        active -= 1
+        pump()
+      })
+    }
+    const timer = setTimeout(() => {
+      finish({ error: true })
+    }, answerMs)
+    timers.add(timer)
+    let read: Promise<Uint8Array | undefined>
+    try {
+      read = readBytes(hash)
+    } catch (error) {
+      read = Promise.reject(error instanceof Error ? error : new Error(String(error)))
+    }
+    read
+      .then((bytes) => (bytes === undefined ? {} : { base64: Buffer.from(bytes).toString('base64') }))
+      .then(finish)
+      .catch(() => {
+        finish({ error: true })
+      })
+  }
+
+  child.on('message', (message: unknown) => {
+    const item = objectOf(message)
+    if (dropped || item.t !== 'bytes' || typeof item.request !== 'number' || !isBytesHash(item.hash)) {
+      return
+    }
+    const entry = { request: item.request, hash: item.hash }
+    if (active >= MAX_ACTIVE_READS && queue.length >= MAX_QUEUED_READS) {
+      answer(entry.request, { error: true }, () => undefined)
+      return
+    }
+    queue.push(entry)
+    pump()
+  })
+
+  return () => {
+    dropped = true
+    queue.length = 0
+    for (const timer of timers) {
+      clearTimeout(timer)
+    }
+    timers.clear()
+  }
 }
 
 const objectOf = (message: unknown): Record<string, unknown> =>
@@ -201,6 +306,10 @@ export const childProcessLauncher =
     const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
     const answerText = `The construct did not answer in ${secondsText(answerMs)}.`
     const startText = `The construct did not start in ${secondsText(options.startMs ?? DEFAULT_START_MS)}.`
+    if (options.readBytes !== undefined) {
+      const drop = serveBytes(child, options.readBytes, answerMs)
+      void closed.then(drop)
+    }
     const startTimer = setTimeout(() => {
       killFor(startText)
     }, options.startMs ?? DEFAULT_START_MS)
@@ -228,6 +337,7 @@ export const childProcessLauncher =
         ...(start.bytes === undefined ? {} : { bytes: start.bytes }),
         ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
         ...(options.productScripts === undefined ? {} : { productScripts: options.productScripts }),
+        ...(options.readBytes === undefined ? {} : { readsBytes: true, answerMs }),
       })
       await ready
       link = await Promise.race([
@@ -350,6 +460,7 @@ export const inProcessLauncher =
       model: start.model,
       running: start.running,
       ...(start.bytes === undefined ? {} : { bytes: start.bytes }),
+      ...(options.readBytes === undefined ? {} : { readBytes: options.readBytes }),
       ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
       ...(productScripts === undefined || set === undefined ?
         {}

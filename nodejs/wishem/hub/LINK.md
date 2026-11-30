@@ -27,6 +27,47 @@ The program that holds the hub gives the address of the link. The package `host-
 
 A request with no `Origin` header is accepted. A client that is not a web browser, for example a game engine, usually sends no `Origin` header. A request that has an `Origin` header with a host other than `127.0.0.1`, `localhost`, or `[::1]` gets the HTTP status 403 before the WebSocket opens. The hub side sends no `refused` message in this case. A client that is not a web browser can send no `Origin` header, or an `Origin` header with one of these hosts.
 
+### The bytes
+
+A hub side that serves bytes serves them over HTTP at the same address as the link, with the path `bytes/<hash>` in place of the last segment of the path of the link. `<hash>` is a content hash, in percent-encoding (`encodeURIComponent`).
+
+To make the URL of the bytes of a hash from the address of the link:
+
+1. The address must start with `ws://` or `wss://`, in any case. Otherwise the client has no URL of bytes.
+2. `ws` becomes `http`, and `wss` becomes `https`. The scheme is in lowercase.
+3. Keep the host and the port. Remove the query and the fragment.
+4. Remove the last segment of the path. A path with no `/` gives `/`.
+5. Add `bytes/` and the hash in percent-encoding.
+
+| Address of the link                       | URL of the bytes of `sha256-ab`                 |
+| ----------------------------------------- | ----------------------------------------------- |
+| `ws://127.0.0.1:4749/link`                | `http://127.0.0.1:4749/bytes/sha256-ab`         |
+| `WSS://example.com`                       | `https://example.com/bytes/sha256-ab`           |
+| `ws://h:1/constructs/pl%20ay/link?x=/a#b` | `http://h:1/constructs/pl%20ay/bytes/sha256-ab` |
+| `http://h/link`                           | no URL                                          |
+
+The hash `a/b c` gives the segment `a%2Fb%20c`. The derivation sends no request, and it does not check the hash.
+
+A request for the URL uses `GET` or `HEAD`. The hub side checks the `Origin` header with the rule of the link. Each response has `Vary: Origin`.
+
+| Status | Body                                       | More headers                                  |
+| ------ | ------------------------------------------ | --------------------------------------------- |
+| 200    | the bytes                                  | the headers of the list below                 |
+| 403    | `{"error":"This origin is not allowed"}`   | `Cache-Control: no-store`                     |
+| 404    | `{"error":"No bytes for this hash"}`       | `Cache-Control: no-store`                     |
+| 405    | `{"error":"Use GET or HEAD"}`              | `Cache-Control: no-store`, `Allow: GET, HEAD` |
+| 503    | `{"error":"The bytes cannot be read now"}` | `Cache-Control: no-store`                     |
+
+A response with an error has `Content-Type: application/json`. A `HEAD` response has no body.
+
+A 200 response has these headers:
+
+- `Content-Type` of the bytes, and `Content-Length`
+- `Cache-Control: public, max-age=31536000, immutable`: the bytes of a hash never change, so a client keeps them with no limit
+- `X-Content-Type-Options: nosniff`
+- `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox`
+- `Access-Control-Allow-Origin: *`
+
 ### The kind of message
 
 Send each message as a WebSocket text message. The hub side answers a binary message with `refused` with the reason `malformed`, and closes the connection. Example: in Godot, use `send_text`. Do not use `send` or `put_packet`.

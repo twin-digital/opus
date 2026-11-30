@@ -18,6 +18,8 @@ const STOP_MS = 20_000
 const POLL_MS = 15_000
 // Measured: the save of an asset file to the new hash in the part, less than 0.1 s.
 const BYTES_MS = 30_000
+// Measured: a request for bytes, less than 0.1 s.
+const BYTES_REQUEST_MS = 5_000
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
 const WORKBENCH_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
@@ -480,7 +482,7 @@ await test('the project of the installed workbench', async (t) => {
       await writeFile(join(model, 'assets', 'ring.png'), Buffer.from(RING, 'base64'))
 
       const proc = startWorkbench(project)
-      const { ws } = await addressesOf(proc)
+      const { page, ws } = await addressesOf(proc)
       const link = await connect(`${ws}link`)
       const reader = port(link)
       assert.deepEqual(reader.read()['product-bytes'], {
@@ -499,6 +501,11 @@ await test('the project of the installed workbench', async (t) => {
         [H1]: { mediaType: 'image/png', size: 75, width: 2, height: 2 },
         [H2]: { mediaType: 'image/png', size: 70, width: 3, height: 1 },
       })
+
+      // The page address serves the new bytes.
+      const served = await fetch(new URL(`bytes/${H2}`, page), { signal: AbortSignal.timeout(BYTES_REQUEST_MS) })
+      assert.equal(served.status, 200)
+      assert.ok(Buffer.from(await served.arrayBuffer()).equals(Buffer.from(RING2, 'base64')))
 
       // The hidden store holds the new bytes, the map holds the asset file, and the install holds the image reader.
       assert.ok(readdirSync(join(model, '.wishem', 'blobs')).includes(H2))
