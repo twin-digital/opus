@@ -14,6 +14,8 @@ import { nodeVersionProblem } from './node-version.js'
 
 const START_LIMIT_MS = 20_000
 const STOP_LIMIT_MS = 5000
+// The wait for the own signal of run.mjs after the construct process ended from SIGINT or SIGTERM.
+const SIGNAL_WAIT_MS = 500
 
 const USAGE = 'usage: node run.mjs [--port <number>] [--paused] [--godot <path> [-- <godot argument>...]]'
 
@@ -196,14 +198,21 @@ const main = async () => {
     )
   })
 
-  child.on('exit', (code) => {
+  child.on('exit', (code, signal) => {
     clearTimeout(startTimer)
     clearTimeout(stopTimer)
-    if (!stopping) {
-      beginStop(code ?? 1)
-    }
     const finish = () => process.exit(exitCode)
-    void (godot === undefined ? Promise.resolve() : godot.stop()).then(finish, finish)
+    const end = () => {
+      if (!stopping) {
+        beginStop(code ?? 1)
+      }
+      void (godot === undefined ? Promise.resolve() : godot.stop()).then(finish, finish)
+    }
+    if (!stopping && (signal === 'SIGINT' || signal === 'SIGTERM')) {
+      setTimeout(end, SIGNAL_WAIT_MS)
+      return
+    }
+    end()
   })
   child.on('error', (error) => {
     complain(`wishem: cannot start the construct process: ${error.message}`)
