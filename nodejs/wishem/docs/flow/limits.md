@@ -1,0 +1,42 @@
+# Limits on agents: caps, steps, and slots
+
+Read this file before you change the number of slots, or when you read the resource log to decide on slots.
+
+The caps of the section [Limits on agents](../autonomous-flow.md#limits-on-agents) in [`autonomous-flow.md`](../autonomous-flow.md) are the current ones: at most one subagent on the implementation of changes, and at most 7 subagents in total. The caps override the target of ten subagents and the steps for the limit of subagents in this file. The rules for the slots of heavy commands apply.
+
+## The caps
+
+- At most one subagent works at one time on the implementation of changes. The owner set the cap to 2 on 2026-11-29 at 03:50 UTC ([note](https://github.com/twin-digital/opus/issues/521#issuecomment-7250213359)) and to one on 2026-11-29 at 19:28 UTC ([note](https://github.com/twin-digital/opus/issues/521#issuecomment-7261305936)). It overrides the target and the steps of [Limits on agents](../autonomous-flow.md#limits-on-agents) until the owner changes it. Reason: with 4 to 5 subagents, the work used about 6 % of the weekly limit in one hour. The lead agent compares the spend rate with an even pace at each report of the owner.
+- **The cap does not count the delegation of the lead agent.** The cap of working subagents (now one) is for the implementation work of changes: implementers, fixers of a change, task reviews, break-tests, and finishers. A subagent for work that the lead agent does not do inline (the investigation of a failure, the read of logs, a diagnosis run, a fix of CI) does not count against that cap. The total of subagents that run at one time, of both kinds, is at most 7 (the step 6 to 7 of 2026-11-28 at 05:22 UTC in the Process notes of #521: [note](https://github.com/twin-digital/opus/issues/521#issuecomment-7234630922)), as long as the resource log shows memory below 80 % and CPU throttling below 20 %. The heavy slots stay as they are. Use a delegation agent when it keeps work out of the context of the lead agent, not to start more work. The owner decided this on 2026-11-30.
+
+## The steps for the limit of subagents
+
+The caps above override these steps until the owner changes the caps.
+
+Lint, type checks, tests, and builds use much memory. They can stop the container.
+
+- The owner raised the target to ten subagents at one time on 2026-11-28. The lead agent raises the limit one step at a time, from six.
+- The limit goes up one step when the current step lasted at least 30 minutes or had at least three task reports of build-and-test work (an implementer, a break-test, or a final review that ran tests), and the resource log shows memory below 70 % and CPU throttling below 10 % in that period. The owner set this minimum on 2026-11-28.
+- The harness of Claude Code also limits the subagents (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, six by default). Only the owner can change it. A step above that limit waits for the owner.
+- The limit goes back one step when memory is above 80 % or throttling is above 20 % for ten minutes.
+- The lead agent adds a note to **Process notes** at each step.
+
+## The slots
+
+- Lint, type check, test, and build commands run in slots. One lock for each slot makes sure that each slot runs one command at a time. The file `~/.local/state/wishem/heavy-slots` holds the number of slots (default 2, at most 4). The owner set two slots on 2026-11-28 (#686), and asked for a target of four, reached one step at a time. Each agent, and this includes the lead agent, runs each such command from the root of its worktree in this form:
+
+  ```bash
+  node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>
+  ```
+
+  The script takes the lock of a free slot (`/tmp/wishem-heavy.lock`, then `/tmp/wishem-heavy-2.lock` to `-4.lock`) and runs `timeout 140 <command>`. It holds one lock only, so two commands cannot block each other. The locks are the same files for each worktree. The system releases a lock when the command ends or its agent stops.
+
+- Each call of `heavy.mjs` adds one line to `~/.local/state/wishem/heavy-log.csv`: the slot (or `busy`), the wait before the run, the time of the run, and the exit code. `node nodejs/wishem/docs/flow-scripts/heavy-stats.mjs [<since>]` gives the share of busy calls, the median and the 90th percentile of the wait, and the use of each slot.
+- The lead agent adds one slot when the current number of slots lasted at least 30 minutes or had at least three task reports of build-and-test work, and, over at least 20 calls at the current number, the 90th percentile of the wait is more than 30 seconds or more than 20 % of the calls are busy, and the resource log shows memory below 70 % and CPU throttling below 10 %.
+- If the resource log (`~/.local/state/wishem/resources.csv`) shows memory above 80 % or CPU throttling above 20 % for ten minutes, the lead agent removes one slot.
+- The lead agent changes the number of slots or the limit of subagents, not both in one step, and adds a note to **Process notes** at each step. It also counts the task reports in each hour, to see if a step gives more work done or only more waits.
+- The system moves a foreground command of a subagent to the background after approximately 180 seconds, and the subagent then loses the result. Thus each command, with its wait for the lock, ends in less than 150 seconds. Divide a longer job into parts, for example one package for each command.
+- The script stops the wait for a slot after 15 seconds, with exit code 75 and no run of the command. The agent then tries the same command again, at most 40 times. Each other exit code is the exit code of the command: do not run the command again for it.
+- A command that does not end holds the lock. `timeout 140` stops the command after 140 seconds, with exit code 124.
+- A subagent that gets exit code 124, or that does not get the lock in 40 tries, does not try again. It stops and reports the result, with the output of `lslocks`, which shows the process that holds the lock.
+- Reading, writing, and design work of an agent need no lock.

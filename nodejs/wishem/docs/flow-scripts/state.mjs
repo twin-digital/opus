@@ -1,4 +1,5 @@
-// Usage: node nodejs/wishem/docs/flow-scripts/state.mjs
+// Usage: node nodejs/wishem/docs/flow-scripts/state.mjs [--sheet]
+// With --sheet, it also prints the lead sheet. Without it, it prints one line with the path of the sheet.
 // Prints the state of the autonomous Wishem work from its sources. Nothing in this output is kept by hand.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -138,6 +139,10 @@ section('Processes that can hold the lock or that stayed alive')
 const alive = run('pgrep', ['-af', 'vitest|playwright|wishem.js start'])
 console.log(alive === '' || alive.startsWith('error:') ? 'none' : alive)
 
-section('Lead sheet (~/.local/state/wishem/lead.md)')
-const sheet = join(homedir(), '.local/state/wishem/lead.md')
-console.log(existsSync(sheet) ? readFileSync(sheet, 'utf8') : 'none')
+const sheet = process.env.WISHEM_LEAD_SHEET ?? join(homedir(), '.local/state/wishem/lead.md')
+if (process.argv.includes('--sheet')) {
+  section(`Lead sheet (${sheet})`)
+  console.log(existsSync(sheet) ? readFileSync(sheet, 'utf8') : 'none')
+} else {
+  console.log(`\nLead sheet: ${sheet} (${existsSync(sheet) ? 'exists' : 'none'}). Run with --sheet to print it.`)
+}

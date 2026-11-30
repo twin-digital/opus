@@ -1,0 +1,37 @@
+# Retrospective
+
+Read this file before you do a retrospective, add a note to Process notes, or change a procedure of [`autonomous-flow.md`](../autonomous-flow.md).
+
+A retrospective examines this process, not the product. Its result is a change to `autonomous-flow.md`, to a file of `flow/`, to a brief, or to nothing.
+
+## Notes during the work
+
+The issue [Process notes](https://github.com/twin-digital/opus/issues/521) holds the notes. The events that need a note are in "How a session continues the work" of [`autonomous-flow.md`](../autonomous-flow.md#how-a-session-continues-the-work). Add one comment, of one or two lines, immediately after each of them.
+
+Reason: a session loses the details of an event when its context is summarized. A note that is written at the time of the event stays.
+
+## When to do a retrospective
+
+- When a milestone is complete, before you create its review issue.
+- Immediately after each stop that [When to stop](../autonomous-flow.md#when-to-stop) names.
+
+Do not do a retrospective for each pull request or at fixed times. One pull request gives too little data, and the quantity of work in a period of time is not constant.
+
+## How to do a retrospective
+
+1. Collect the facts for the period: the number of changes, the rounds of corrections for each pull request, the faults that each review found, the discovery questions and how long each one blocked a task, the notes in **Process notes**, the tokens of the period by change and by model (`token-log.mjs`), the weekly pace (`usage-report.mjs status`), the table of `compact-stats.mjs --windows 200000,250000` (see [tokens](tokens.md#tools)), and each gap of a plan that a task review or a final review found (see [The token budget](../autonomous-flow.md#the-token-budget)).
+2. For each note and each fact that is not usual, find the cause. Ask which rule, which brief, or which missing rule permitted it.
+3. Select at most three improvements. Prefer an improvement that removes a cause to one that adds a check.
+4. Make the improvements in one pull request that changes `autonomous-flow.md`, `flow/`, or the briefs. See "Changes to this process".
+5. Write the result in the review issue of the milestone: the facts, the causes, the improvements that were made, and the improvements that wait for the owner. After a stop, write the result in the message to the owner.
+6. Add a comment to **Process notes** that says which notes the retrospective used.
+
+## Changes to this process
+
+- The lead agent can change a procedure of `autonomous-flow.md` or of `flow/` with no question. Examples: the parts of a discovery issue, the events that get a note, the content of a brief.
+- A change that makes a limit of the owner less strict needs a discovery question. These limits are: [Limits on agents](../autonomous-flow.md#limits-on-agents), [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted), [When to ask the owner](../autonomous-flow.md#when-to-ask-the-owner), [When to stop](../autonomous-flow.md#when-to-stop), and the rule to open a pull request and to wait for green checks before a merge.
+- Divide a section of `autonomous-flow.md` or of `flow/` into a skill in `nodejs/wishem/.claude/skills/` when a subagent needs the section, or when the section is longer than this file can hold clearly.
+
+## Why the lead agent repeats the steps after a summary
+
+On 2026-11-29, after a summary at about 12:15 UTC, the lead agent did no commit of a ledger for nine tasks, wrote no note for four events, and did not set the status of two issues, until the owner asked (#521). The steps are in "How a session continues the work" of [`autonomous-flow.md`](../autonomous-flow.md#how-a-session-continues-the-work).
