@@ -5,3 +5,6 @@
 - Review IDs: triage-check.mjs accepts `T<digits>-<letter><digits>` only. Tasks 1a and 1b both use the prefix `T1`, with continued numbers (no ID twice). Files: `.superpowers/T1a-review.txt` and `.superpowers/T1b-review.txt`.
 - Task 1a: base c45ad9de09fb3af4d39bfba6607ab614224f8e05, head 90a96185. Review (T1a-review.txt): 1 finding, T1-M1 (Minor, rejected).
 - Ruling: no failing run for refs-write and refs-fault is a Minor gap and needs no fix.
+- Task 1b: base e2680a83d12c425a2088ba976b636ad2a29717e1.
+- Task 1b: implementer head 04a60d49. Report: .superpowers/T1b-report.txt. Not run by the implementer: `workbench-archive` `project.guide.test.ts` (needs Node 26, machine has Node 24) and `product-build` `build.guide.test.ts` (Docker). The reviewer must run or judge them.
+- Stop: resources. Throttled percent was 24.0 at 15:22:12Z (limit 20) in the ten minutes before the review of 1b. Next step: the review of 1b (`#898 T1b reviewer`) on e2680a83..HEAD, then the fix rounds, triage, ship.
