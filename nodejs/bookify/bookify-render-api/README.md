@@ -4,7 +4,7 @@ Serverless API for the Bookify rendering platform using AWS Lambda.
 
 ## Prerequisites
 
-- Node.js 24+
+- Node.js 26+
 - pnpm 10.x
 - Docker and Docker Compose
 - AWS CLI configured with appropriate credentials (for deployment)

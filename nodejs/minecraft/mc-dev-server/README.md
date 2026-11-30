@@ -15,7 +15,7 @@ leaves the server running.
 
 ## Requirements
 
-- Node 24, on Linux or macOS. Windows is out of scope.
+- Node 26, on Linux or macOS. Windows is out of scope.
 - Docker with Compose v2. The connection is whatever the environment already selects —
   `DOCKER_HOST`, or the active Docker context — and there is no setting of its own for it. A daemon
   on another host works: nothing is bind-mounted, and everything reaches the server by

@@ -27,7 +27,7 @@ catalog:
   '@minecraft/vanilla-data': 1.26.33
   '@types/aws-lambda': ^8.10.159
   '@types/lodash-es': ^4.17.12
-  '@types/node': 24.13.3
+  '@types/node': 26.6.11
   '@types/pngjs': ^6.0.5
   '@types/ws': ^8.18.1
   chalk: ^6.0.0

@@ -1,6 +1,6 @@
 # ----------------------------------------------------------------------------------------------------------------------
-# Base image with pnpm/corepack
-FROM node:24-alpine AS base
+# Base image with pnpm and corepack (Node.js 25 and later images have no corepack)
+FROM node:26-alpine AS base
 
 ENV DO_NOT_TRACK=1
 ENV HUSKY=0
@@ -10,7 +10,7 @@ ENV PNPM_HOME=/root/.pnpm
 # pnpm 11 installs global bins into $PNPM_HOME/bin (pnpm 10 used $PNPM_HOME directly);
 # include both so `pnpm add -g` works across the pinned version
 ENV PATH=$PNPM_HOME/bin:$PNPM_HOME:$PATH
-RUN mkdir -p $PNPM_HOME && corepack enable
+RUN npm install -g corepack@0.36.0 && mkdir -p $PNPM_HOME && corepack enable
 
 # ----------------------------------------------------------------------------------------------------------------------
 # PREPARE: install turbo & prune monorepo down to just the current package
@@ -64,7 +64,7 @@ RUN pnpm deploy --filter @twin-digital/codex --legacy --prod /app
 
 # ----------------------------------------------------------------------------------------------------------------------
 # RUNTIME: small image with only prod deps + built bundle
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 
 WORKDIR /app
 

@@ -152,7 +152,7 @@ features:
         options:
           file: .nvmrc
           content: |
-            lts/krypton
+            lts/lithium
   - name: bundle
     actions:
       - name: Create tsdown config file
@@ -328,7 +328,7 @@ features:
           file: package.json
           patch: |
             engines:
-              node: 24.x
+              node: 26.x
               pnpm: 11.x
   - name: eslint
     actions:

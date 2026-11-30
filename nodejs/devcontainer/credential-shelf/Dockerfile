@@ -4,7 +4,7 @@
 # see the full workspace; this Dockerfile lives in the package dir. Debian (not Alpine) base
 # because the runtime shells out to the official AWS CLI v2, which is glibc-only.
 # ----------------------------------------------------------------------------------------------------------------------
-FROM node:24-bookworm-slim AS base
+FROM node:26-bookworm-slim AS base
 ENV DO_NOT_TRACK=1
 ENV HUSKY=0
 ENV TURBO_TELEMETRY_DISABLED=1
@@ -12,7 +12,7 @@ ENV PNPM_HOME=/root/.pnpm
 # pnpm 11 installs global bins into $PNPM_HOME/bin (pnpm 10 used $PNPM_HOME directly);
 # include both so `pnpm add -g` works across the pinned version
 ENV PATH=$PNPM_HOME/bin:$PNPM_HOME:$PATH
-RUN mkdir -p $PNPM_HOME && corepack enable
+RUN npm install -g corepack@0.36.0 && mkdir -p $PNPM_HOME && corepack enable
 
 # ----------------------------------------------------------------------------------------------------------------------
 # PREPARE: install turbo (version from root package.json) and prune the workspace to this package
@@ -39,7 +39,7 @@ RUN pnpm deploy --filter @twin-digital/credential-shelf --legacy --prod /app
 
 # ----------------------------------------------------------------------------------------------------------------------
 # RUNNER: small image with AWS CLI v2 + the built bundle (prod deps only)
-FROM node:24-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 ENV NODE_ENV=production
 ENV DO_NOT_TRACK=1
 ENV TURBO_TELEMETRY_DISABLED=1
