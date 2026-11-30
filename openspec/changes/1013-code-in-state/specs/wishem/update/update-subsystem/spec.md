@@ -1,0 +1,62 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: The scripts port sends the current code after a rewind
+
+With no digest of the code of the state, after each rewind, when `version` of the part `update` is not the last version that the process loaded, or when the last load succeeded and `reloadError` is not `null`, the scripts port SHALL send `update/reload` with the last version. When the last load failed and `reloadError` does not hold its message, the port SHALL send `update/reload-failed` with that message. These inputs SHALL come before each input of a timer after the rewind.
+
+#### Scenario: A step back across a reload
+
+- **WHEN** a construct applies a tick, a reload to the version 2, and `hub/rewind` to the state before the tick
+- **THEN** the record holds `update/reload` with the version 2 after the `hub/rewind`, with no `time/advance` between them, and the next tick runs the handlers of the version 2
+
+#### Scenario: A step back to a position after a corrected failure
+
+- **WHEN** a load fails (`reloadError` is set), a later `update/reload` with the same version corrects it, and then a rewind returns to a position between the failure and the correction
+- **THEN** the port sends `update/reload` with the last version after the `hub/rewind`, and `reloadError` is `null`
+
+#### Scenario: A rewind to before the start across a reload
+
+- **WHEN** a construct loaded the version 2 after `update/start`, and `hub/rewind` returns to the sequence number 0
+- **THEN** the record holds `hub/rewind`, `update/reload` with the version 2, and then `update/start` (the reload comes first), and the handler of `start` of the version 2 runs, and no handler of the version 1 runs
+
+#### Scenario: A rewind with no reload
+
+- **WHEN** a construct that loaded only the version 1 rewinds
+- **THEN** the port sends no `update/reload`
+
+## ADDED Requirements
+
+### Requirement: The scripts port follows the code of the state
+
+A scripts port can get the digest of the code of the state. After a rewind, when that digest is the digest of the part `update`, the version of the part SHALL take the place of the last version, so the port sends no other version. When the digest of the code of the state becomes the digest of the last load, and the part `update` has a different digest, the port SHALL send `update/reload` with the last load.
+
+#### Scenario: A rewind that restores the code
+
+- **WHEN** a port loaded the version 2, the digest of the code becomes the one of the version 2, and a rewind returns to a position with the version 1 and its digest of the code
+- **THEN** the port sends no `update/reload` and no `update/reload-failed`, and no handler of the version 2 runs
+
+#### Scenario: A hand edit that comes back after the rewind
+
+- **WHEN** after that rewind, the digest of the code of the state becomes the digest of the version 2 again, and the process loads nothing
+- **THEN** the port sends one `update/reload` with the version 2
+
+#### Scenario: A digest that does not agree
+
+- **WHEN** a rewind returns to a position whose part `update` does not have the digest of the code of the state
+- **THEN** the port sends the last version as with no digest
+
+#### Scenario: A restored position with a failed reload
+
+- **WHEN** a rewind returns to a position with a `reloadError` whose part `update` has the digest of the code of the state, and the last load succeeded
+- **THEN** the port sends `update/reload` with the version of the part, and `reloadError` is `null`
+
+### Requirement: A library can hold chosen versions
+
+The package `update` SHALL make a library from a map of versions and sets. The library SHALL give no set for a version that the map does not have, also when a later version exists. The version of an added set SHALL be one more than the last version.
+
+#### Scenario: A gap
+
+- **WHEN** a test makes a library with the versions 1 and 4
+- **THEN** `get(1)` and `get(4)` give their sets, `get(2)` gives none, `latest` is 4, and an added set gets the version 5
