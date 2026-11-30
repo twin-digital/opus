@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { startProductConstruct } from '@thrashplay/wishem-construct-manager/node'
 import type { ProductConstruct } from '@thrashplay/wishem-construct-manager/node'
-import type { Model } from '@thrashplay/wishem-core'
+import { validateModel } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
 import { readModelBytes } from '@thrashplay/wishem-host-nodejs/model-bytes'
@@ -33,7 +33,13 @@ export const startSampleConstruct = async (options: SampleConstructOptions = {})
   if (data === undefined) {
     throw new Error(`cannot read the model folder of the sample product: ${problems.map((p) => p.message).join('; ')}`)
   }
-  const model = data as Model
+  const checked = validateModel(data)
+  if (!checked.ok) {
+    throw new Error(
+      `the model folder of the sample product is not correct: ${checked.problems.map((p) => p.message).join('; ')}`,
+    )
+  }
+  const { model } = checked
   const found = await readModelBytes(modelFolder, model)
   const readAsset = await createModelBytesReader({ folder: modelFolder, model, files: found.files })
   const store = createByteStore({ folder: modelFolder })
