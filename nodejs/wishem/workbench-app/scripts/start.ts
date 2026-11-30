@@ -21,12 +21,20 @@ import {
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import { ModelError, type Model } from '@thrashplay/wishem-core'
-import { PRODUCT_ID, startConstruct } from '@thrashplay/wishem-host-nodejs'
+import {
+  PRODUCT_BYTES_ID,
+  PRODUCT_ID,
+  startConstruct,
+  type AssetScan,
+  type AssetWrite,
+} from '@thrashplay/wishem-host-nodejs'
 import { createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
+import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
+import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
 
 export interface WorkbenchOptions {
@@ -67,6 +75,12 @@ export interface WorkbenchOptions {
   serveFolders?: readonly string[]
   /** For tests: called when the queue of writes of a `state.json` is empty. `store` is `store` or `product`. */
   onStorageIdle?: (store: 'store' | 'product') => void
+  /** More plugins of the page server. Only a test sets it. */
+  plugins?: readonly Plugin[]
+  /** For tests: called after each scan of the asset files. `store` is `store` or `product`. */
+  onAssetScan?: (store: string, scan: AssetScan) => void
+  /** For tests: called after each write of the asset files. `store` is `store` or `product`. */
+  onAssetWrite?: (store: string, write: AssetWrite) => void
   /** Default: write to the terminal. */
   log?: (line: string) => void
 }
@@ -184,11 +198,7 @@ const passProductLinks = (server: ViteDevServer, manager: ConstructManager | und
   const idOf = (request: IncomingMessage) => {
     const path = (request.url ?? '').split('?')[0] ?? ''
     const encoded = PRODUCT_LINK_PATH.exec(path)?.[1]
-    try {
-      return encoded === undefined ? undefined : decodeURIComponent(encoded)
-    } catch {
-      return ''
-    }
+    return encoded === undefined ? undefined : decodeConstructId(encoded)
   }
 
   server.httpServer?.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -476,6 +486,8 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       log,
       subsystems: product === undefined ? undefined : [createConstructList()],
       ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
+      ...(options.onAssetScan === undefined ? {} : { onAssetScan: options.onAssetScan }),
+      ...(options.onAssetWrite === undefined ? {} : { onAssetWrite: options.onAssetWrite }),
       ...(scriptHost === undefined ?
         {}
       : {
@@ -570,14 +582,21 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         configLoader: 'runner',
         ...(cacheDir === undefined ? {} : { cacheDir }),
         logLevel: 'warn',
-        plugins: [productViewsPlugin(productViews)],
+        plugins: [
+          ...(options.plugins ?? []),
+          productViewsPlugin(productViews),
+          productBytesPlugin(() => manager, {
+            entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,
+            read: (hash) => construct.bytes.product.read(hash),
+          }),
+        ],
         ...(productViews === undefined ? {} : { resolve: { dedupe: ['react', 'react-dom'] } }),
         server: {
           ...(allowedFolders === undefined ? {} : { fs: { allow: allowedFolders } }),
           host: PAGE_ADDRESS,
           port,
           strictPort: true,
-          proxy: { '^/link$': proxy },
+          proxy: { '^/(?:link$|bytes/)': proxy },
         },
       }),
     )

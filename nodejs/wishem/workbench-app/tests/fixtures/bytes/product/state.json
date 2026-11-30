@@ -1,0 +1,78 @@
+{
+  "entities": [
+    {
+      "id": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+          "type": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+          "enabled": true,
+          "fields": {
+            "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705": 0
+          }
+        },
+        {
+          "id": "c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94",
+          "type": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+          "enabled": true,
+          "fields": {
+            "fld_694d6cb2-97e8-444e-961e-aa76744837fb": "#1d4ed8"
+          }
+        },
+        {
+          "id": "c_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b",
+          "type": "ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+          "enabled": true,
+          "fields": {
+            "fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f"
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "type": "ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b",
+          "enabled": true,
+          "fields": {
+            "fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d": "sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a_6a1f2e3d-4c5b-4d6e-8f9a-8b7c6d5e4f3a",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_7b2a3f4e-5d6c-4e7f-9a0b-9c8d7e6f5a4b",
+          "type": "ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b",
+          "enabled": true,
+          "fields": {
+            "fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d": "sha256-1af9b8ed04d1964150e2c3551fbdc8c81cab9e18765d9ebb8f4813c86d4ae930"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a_7b2a3f4e-5d6c-4e7f-8a0b-9c8d7e6f5a4b",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_8c3b4a5f-6e7d-4f8a-8b1c-0d9e8f7a6b5c",
+          "type": "ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b",
+          "enabled": true,
+          "fields": {
+            "fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d": "sha256-ac8626f255ee3df968a11072cef049abadfba1d0c3a21e2c1733128394842d41"
+          }
+        }
+      ]
+    }
+  ]
+}
