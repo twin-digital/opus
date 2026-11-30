@@ -1468,7 +1468,7 @@ const containers = {
         [LANE_COMMAND_PCP_X, cPcp.y + LY.mp.en],
         right(cPcp, cPcp.y + LY.mp.en),
       ],
-      'Starts, stops,\nreaches the\nhub, and gives\nbytes [IPC]',
+      'Starts, stops,\nreaches the hub,\nand gives bytes\n[child process,\nlink and bytes\nover IPC]',
       [LANE_COMMAND_PCP_X, cCheck.y + 190],
     ),
     stacked('quiet', cCommand, cModel, 150, 'Reads, watches, and\nwrites [file system]'),

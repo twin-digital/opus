@@ -177,19 +177,19 @@ The order of the start:
 
 The manager holds both IDs before any WebSocket client can connect. A WebSocket client that asks for one of them gets `refused` with `id-in-use`. Only the source `construct-manager` can send `hub/rewind`. The texts of one turn go in one IPC message, so the hub queues the inputs of a step back before the next tick.
 
-### The bytes of a product construct
-
-`ProductConstructStart.readBytes` (a `ReadBytes`: `(hash) => Promise<Uint8Array | undefined>`) makes the product construct serve `GET /bytes/<hash>` on its link port. The product construct uses the bytes handler of `host-nodejs` (`withBytes`) with the part `bytes` of its hub. `inProcessLauncher` and `childProcessLauncher` accept the option `readBytes`.
-
-A product construct process has no file access. For a request, it sends `{ t: 'bytes', request, hash }` to the launcher. The launcher calls `readBytes` and answers `{ t: 'bytes-answer', request, base64 }`. `base64` is absent when `readBytes` gives `undefined`. The answer has `error: true` when `readBytes` rejects or does not end in `answerMs`.
-
-The launcher runs at most 4 reads at a time and holds at most 256 more. A request over the limit gets `error: true` at once. A product construct process gives status 503 for an `error` answer. A close of the process drops the waiting requests.
-
 The launcher gives each line of the standard output and the standard error of the child to `onLine`. A start that fails rejects with the message of the child, and then no process stays.
 
 `close()` sends `stop`. The child sends `stopping` on each WebSocket link, frees its port, and ends. The launcher sends `SIGKILL` after `stopMs` (default 2000). Each call gives the same promise.
 
 The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. The launcher also starts a reaper for each product construct process and each check. The reaper is a small detached Node.js process with no permission model. It checks the parent and the child each 500 ms, kills the child with `SIGKILL` when the parent is gone, and ends when the child is gone. So a child with a blocked event loop also ends within about 1 s after a `SIGKILL` of the parent. The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
+
+### The bytes of a product construct
+
+The option `readBytes` (a `ReadBytes`: `(hash) => Promise<Uint8Array | undefined>`) makes a product construct serve `GET /bytes/<hash>` on its link port. The product construct uses the bytes handler of `host-nodejs` (`withBytes`) with the part `bytes` of its hub. `ProductConstructOptions`, `ChildProcessLauncherOptions`, and `InProcessLauncherOptions` have the option.
+
+A product construct process has no file access. For a request, it sends `{ t: 'bytes', request, hash }` to the launcher. The launcher calls `readBytes` and answers `{ t: 'bytes-answer', request, base64 }`. `base64` is absent when `readBytes` gives `undefined`. The answer has `error: true` when `readBytes` rejects or does not end in `answerMs`.
+
+The launcher runs at most 4 reads at a time and holds at most 256 more. A request over the limit gets `error: true` at once. A product construct process gives status 503 for an `error` answer. A close of the process drops the waiting requests.
 
 ### The trust model of a process that loads product scripts
 

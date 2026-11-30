@@ -219,6 +219,32 @@ export default {
     expect(construct.reader.read().bytes).toEqual({ [H1]: ENTRY })
   })
 
+  it('answers 503 for a readBytes that throws, and the next read works', { timeout: TEST_MS }, async () => {
+    let calls = 0
+    const readBytes: ReadBytes = () => {
+      calls += 1
+      if (calls === 1) {
+        throw new Error('sync')
+      }
+      return Promise.resolve(BYTES1)
+    }
+    const construct = await run({ readBytes, answerMs: 60000 })
+    expect((await within(get(construct, H1))).status).toBe(503)
+    expect((await within(get(construct, H1))).status).toBe(200)
+    expect(unhandled).toEqual([])
+  })
+
+  it('answers 404 for a read that gives no bytes, and the next read works', { timeout: TEST_MS }, async () => {
+    let calls = 0
+    const readBytes: ReadBytes = () => {
+      calls += 1
+      return Promise.resolve(calls === 1 ? undefined : BYTES1)
+    }
+    const construct = await run({ readBytes })
+    expect((await within(get(construct, H1))).status).toBe(404)
+    expect((await within(get(construct, H1))).status).toBe(200)
+  })
+
   it('answers 503 for a read that does not end, and frees its place', { timeout: TEST_MS }, async () => {
     const hold = makeHold()
     const construct = await run({ readBytes: hold.readBytes, answerMs: 1500 })
@@ -270,6 +296,7 @@ export default {
     await run({ readBytes: hold.readBytes, productScripts: await writeScripts(sends) })
     await lineWhere(answerLine(261))
     expect(lines.find(answerLine(261))).toBe('ANSWER {"t":"bytes-answer","request":261,"error":true}')
+    expect(lines.filter((line) => line.startsWith('ANSWER'))).toHaveLength(1)
     expect(hold.reads).toHaveLength(4)
     hold.reads[0]?.resolve(BYTES1)
     await hold.calls(5)
@@ -283,13 +310,13 @@ export default {
     await lineWhere(answerLine(1))
     expect(lines.find(answerLine(1))).toBe('ANSWER {"t":"bytes-answer","request":1,"error":true}')
     await hold.calls(5)
-    const before = lines.filter((line) => line.startsWith('ANSWER')).length
     hold.reads[0]?.resolve(BYTES1)
     hold.reads[4]?.resolve(BYTES1)
     await lineWhere(answerLine(5))
     const last = lines.filter((line) => line.startsWith('ANSWER'))
     expect(last.filter((line) => answerLine(1)(line))).toHaveLength(1)
-    expect(last.length).toBeGreaterThanOrEqual(before)
+    expect(last.filter((line) => answerLine(5)(line))).toHaveLength(1)
+    expect(lines.find(answerLine(5))).toBe('ANSWER {"t":"bytes-answer","request":5,"base64":"AQID"}')
   })
 
   it('makes no call for a waiting request after the child closed', { timeout: TEST_MS }, async () => {
