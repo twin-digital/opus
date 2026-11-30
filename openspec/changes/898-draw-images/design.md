@@ -2,7 +2,7 @@
 
 ## Context
 
-The plan builds on the plan of #897 (`openspec/changes/897-serve-bytes/`, branch `897-serve-bytes`), not on its partial code. From #897: `RemotePort.bytesUrl(hash)` (throws when the link has no address; valid after the end of the link), `connectLink` with `onLink(ports: readonly RemotePort[])`, the route `/bytes/<hash>` of each process and page server, `/constructs/<id>/bytes/<hash>` of the workbench, `startSampleConstruct({ modelFolder })` of `three-renderers`, `createModelBytesReader` of `host-nodejs`, and `ProductConstructOptions.readBytes`.
+From #897 (merged): `RemotePort.bytesUrl(hash)` (throws when the link has no address; valid after the end of the link), `connectLink` with `onLink(ports: readonly RemotePort[])`, the route `/bytes/<hash>` of each process and page server, `/constructs/<id>/bytes/<hash>` of the workbench, `startSampleConstruct({ modelFolder })` of `three-renderers`, `createModelBytesReader` of `host-nodejs`, and `ProductConstructOptions.readBytes`.
 
 On `main`:
 
@@ -38,7 +38,7 @@ One change with seven tasks. The options and the reasons are in `design-record.m
 
 `state.json` does not change: the product has no asset and no `Sprite` component, so each page of it looks as before. Each line `2 component types, 1 entity` becomes `4 component types, 1 entity`.
 
-**Label collisions.** Tests put their own types on a copy of the sample product. A second `Image` or `Sprite` gives a warning line and a double label. So: `bytes-guide.ts`, `asset-product.ts`, `cli.assets.guide.test.ts`, and `project.guide.test.ts` use the types of the sample and write no definition (their count lines stay when the total stays 4; the text of a problem names `"bytes" of "Image"`). The fixtures `refs` and `refs-write` of `workbench-app/tests` rename their label and view files `Sprite` to `Portrait`, and their count lines `4 component types` become `6`. A view file with the same name would replace the view of the sample. Task 1a does the rename, Task 1b the rest.
+**Label collisions.** Tests put their own types on a copy of the sample product. A second `Image` or `Sprite` gives a warning line and a double label. So: `bytes-guide.ts`, `asset-product.ts`, `cli.assets.guide.test.ts`, `project.guide.test.ts`, `sample-construct.bytes.test.ts`, and the fixture `bytes` of `workbench-app/tests` use the types of the sample and write no definition (their count lines stay when the total stays 4; the text of a problem names `"bytes" of "Image"`). The fixtures `refs` and `refs-write` of `workbench-app/tests` rename their label and view files `Sprite` to `Portrait`, and their count lines `4 component types` become `6`. A view file with the same name would replace the view of the sample. Task 1a does the rename, Task 1b the rest.
 
 **Not affected**, because the test has its own model with its own `Image` or `Sprite`: `update/src/*.test.ts`; `construct-manager/src/{product-construct,product-construct.refs,product-construct.scripts}.test.ts`, `script-host/{attach.test,host-refs.bytes.test,refs-support}.ts`; `agent/src/tools/query.test.ts` (its own types, not its counts of the sample); `core/src/*.test.ts`; `host-nodejs/src/*.test.ts`; `renderer-react/src/view-types.test.ts`; `renderer-pixi/src/{renderer,readme-example}.test.ts`; the unit tests, the comments, and the style guide of `workbench-app`. `product-{light,dark}.png` of `product.spec.ts` show one entity and no list of types: no change. No spec of the refs has a screenshot. Step 8 of `project.guide.test.ts` copies each file of `model/definitions`, so its step 10 has the type `Image` of the sample, and its copy of two views stays.
 
@@ -314,7 +314,7 @@ React: `applied` → `useSyncExternalStore` → new tools (new `assets`) → the
 
 ## Container diagram
 
-The set of containers does not change, and no relation changes: the labels "Gets page code and bytes [HTTP]" are of #897, and this change makes their first requests. The **component diagram of the page** changes one label: the view tools to the hub link "Send inputs [wishem]" becomes "Send inputs, read assets [wishem]". The package view gets the arrow `sample-product` → `renderer-pixi` (development). Task 6 runs `render.mjs` and looks at each theme.
+The set of containers does not change, and no relation changes: the labels "Gets page code and bytes [HTTP]" are of #897, and this change makes their first requests. The **component diagram of the page** changes one label: the views to the renderer "Send inputs [wishem]" becomes "Send inputs, read assets [wishem]". The package view gets the arrow `sample-product` → `renderer-pixi` (development). Task 6 runs `render.mjs` and looks at each theme.
 
 ## Examples
 
