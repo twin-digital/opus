@@ -17,19 +17,35 @@ interface Load {
   reject: (reason: unknown) => void
 }
 
-const set = (...hashes: string[]): ReadonlySet<string> => new Set(hashes)
+const textureFlag = vi.hoisted(() => ({ throws: false }))
 
-/** Lets the handlers of the settled promises of the test run. */
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 8; i++) {
-    await Promise.resolve()
+vi.mock('pixi.js', async (importOriginal) => {
+  const pixi = await importOriginal<typeof import('pixi.js')>()
+  return {
+    ...pixi,
+    Texture: class extends pixi.Texture {
+      constructor(options: ConstructorParameters<typeof pixi.Texture>[0]) {
+        if (textureFlag.throws) {
+          throw new Error('no texture')
+        }
+        super(options)
+      }
+    },
   }
-}
+})
+
+const set = (...hashes: string[]): ReadonlySet<string> => new Set(hashes)
 
 const setup = (limits: TextureCacheOptions['limits'] = {}) => {
   const loads: Load[] = []
   const changes: string[] = []
   const errors: unknown[] = []
+  let wake: () => void = () => undefined
+  /** Ends at the next change event or the next close of a bitmap. */
+  const nextEvent = (): Promise<void> =>
+    new Promise<void>((resolve) => {
+      wake = resolve
+    })
   const state = {
     index: {} as unknown,
     bytesUrl: ((hash: string) => `u/${hash}`) as ((hash: string) => string) | undefined,
@@ -48,19 +64,35 @@ const setup = (limits: TextureCacheOptions['limits'] = {}) => {
       }),
     bytesUrl: () => state.bytesUrl,
     index: () => state.index,
-    onChange: (hash) => changes.push(hash),
+    onChange: (hash) => {
+      changes.push(hash)
+      wake()
+    },
     onError: (error) => errors.push(error),
     limits,
   })
-  /** Ends the load at the index with a bitmap, and waits for the handlers. */
+  /** Ends the load at the index with a bitmap, and waits for the change event or the close of the bitmap. */
   const finish = async (index: number, width = 2, height = 2): Promise<FakeBitmap> => {
-    const bitmap: FakeBitmap = { width, height, close: vi.fn() }
+    const bitmap: FakeBitmap = {
+      width,
+      height,
+      close: vi.fn(() => {
+        wake()
+      }),
+    }
+    const event = nextEvent()
     loads[index]?.resolve(bitmap)
-    await flush()
+    await event
     return bitmap
   }
+  /** Rejects the load at the index, and waits for the change event. */
+  const fail = async (index: number, reason: unknown): Promise<void> => {
+    const event = nextEvent()
+    loads[index]?.reject(reason)
+    await event
+  }
   const urls = (): string[] => loads.map((load) => load.url)
-  return { cache, loads, changes, errors, state, finish, urls }
+  return { cache, loads, changes, errors, state, finish, fail, urls }
 }
 
 const ready = (value: TextureState) => {
@@ -139,21 +171,22 @@ describe('createTextureCache: loads', () => {
   })
 
   it('gives no error and no change for a rejection after an abort', async () => {
-    const { cache, loads, changes, errors } = setup()
+    const { cache, loads, changes, errors, finish } = setup()
     cache.get('h1')
     cache.retain(set(), set())
+    cache.get('h2')
     loads[0]?.reject(new Error('aborted'))
-    await flush()
-    expect(changes).toEqual([])
+    // the load of h2 ends after the rejection of h1, so the handler of h1 has run
+    await finish(1)
+    expect(changes).toEqual(['h2'])
     expect(errors).toEqual([])
   })
 
   it('makes a failed entry with one error for a rejected load, and loads it again only after its use ends', async () => {
-    const { cache, loads, changes, errors } = setup()
+    const { cache, loads, changes, errors, fail } = setup()
     cache.get('h1')
     cache.retain(set('h1'), set())
-    loads[0]?.reject(new Error('the status 404'))
-    await flush()
+    await fail(0, new Error('the status 404'))
     expect(changes).toEqual(['h1'])
     expect(errors).toHaveLength(1)
     expect((errors[0] as Error).message).toContain('h1')
@@ -166,6 +199,30 @@ describe('createTextureCache: loads', () => {
     cache.retain(set(), set())
     expect(cache.get('h1').status).toBe('loading')
     expect(loads).toHaveLength(2)
+  })
+})
+
+describe('createTextureCache: a texture that cannot be made', () => {
+  it('unloads the new source one time, and gives failed with one error', async () => {
+    const unload = vi.spyOn(ImageSource.prototype, 'unload')
+    textureFlag.throws = true
+    try {
+      const { cache, errors, finish } = setup()
+      cache.get('h1')
+      cache.retain(set('h1'), set())
+      const bitmap = await finish(0)
+      expect(cache.get('h1').status).toBe('failed')
+      expect(errors).toHaveLength(1)
+      expect((errors[0] as Error).message).toContain('no texture')
+      expect(bitmap.close).toHaveBeenCalledTimes(1)
+      expect(unload).toHaveBeenCalledTimes(1)
+      cache.retain(set(), set())
+      cache.stop()
+      expect(unload).toHaveBeenCalledTimes(1)
+    } finally {
+      textureFlag.throws = false
+      unload.mockRestore()
+    }
   })
 })
 
@@ -322,6 +379,28 @@ describe('createTextureCache: the limit of pixels', () => {
     await finish(2, 10, 6)
     expect(cache.get('h2').status).toBe('ready')
     expect(errors).toHaveLength(1)
+  })
+
+  it('does not count the old pixels of a refused entry that waits in the queue', async () => {
+    const { cache, loads, errors, finish } = setup({ pixels: 100 })
+    cache.get('h1')
+    cache.get('h2')
+    cache.retain(set('h1', 'h2'), set())
+    await finish(0, 10, 9)
+    await finish(1, 10, 6)
+    expect(cache.get('h2').status).toBe('failed')
+    for (const hash of ['h3', 'h4', 'h5', 'h6']) {
+      cache.get(hash)
+    }
+    // h1 leaves asked: h2 waits in the queue, because four loads run
+    cache.retain(set('h2', 'h3', 'h4', 'h5', 'h6'), set())
+    expect(loads).toHaveLength(6)
+    expect(errors).toHaveLength(1)
+    await finish(2, 10, 6)
+    expect(cache.get('h3').status).toBe('ready')
+    expect(errors).toHaveLength(1)
+    expect(loads).toHaveLength(7)
+    expect(loads[6]?.url).toBe('u/h2')
   })
 
   it('sends no request when a release gives too little room', async () => {
@@ -575,14 +654,13 @@ describe('createTextureCache: release and stop', () => {
   })
 
   it('stops with ready, loading, queued, and failed entries, and stops two times', async () => {
-    const { cache, loads, changes, errors, finish } = setup()
+    const { cache, loads, changes, errors, finish, fail } = setup()
     for (const hash of ['h1', 'h2', 'h3', 'h4', 'h5']) {
       cache.get(hash)
     }
     cache.retain(set('h1', 'h2', 'h3', 'h4', 'h5'), set())
     await finish(0)
-    loads[1]?.reject(new Error('the status 500'))
-    await flush()
+    await fail(1, new Error('the status 500'))
     // h1 ready, h2 failed, h3 and h4 and h5 load or wait
     expect(loads).toHaveLength(5)
     const unloads = countUnloads(cache.get('h1'))

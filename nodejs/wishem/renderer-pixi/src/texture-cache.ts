@@ -181,6 +181,7 @@ export const createTextureCache = (options: TextureCacheOptions): TextureCache =
             entry.status = 'ready'
           } catch (error) {
             bitmap.close()
+            unloadSource(entry)
             entry.pixels = 0
             fail(entry, errorMessage(error))
           }
@@ -275,6 +276,7 @@ export const createTextureCache = (options: TextureCacheOptions): TextureCache =
 
   /** Tries the hashes of `asked` that a limit refused. Forgets the others. */
   const retryRefused = (asked: ReadonlySet<string>, retry: boolean): void => {
+    const accepted: Entry[] = []
     for (const hash of [...refusals]) {
       const entry = entries.get(hash)
       if (!asked.has(hash)) {
@@ -298,7 +300,12 @@ export const createTextureCache = (options: TextureCacheOptions): TextureCache =
         entry.status = 'queued'
         refusals.delete(hash)
         queue.push(entry)
+        accepted.push(entry)
       }
+    }
+    // the pixels count only inside this pass; a waiting entry holds no texture
+    for (const entry of accepted) {
+      entry.pixels = 0
     }
   }
 

@@ -120,6 +120,7 @@ describe('createImageLoader', () => {
     const stream = streamOf([bytes(4)])
     fetchFn.mockResolvedValue(respond(stream, headers))
     await expect(load(URL_1, new AbortController().signal)).rejects.toThrow(/not an image/)
+    expectRequest(fetchFn)
     expect(decode).not.toHaveBeenCalled()
     expect(stream.cancels()).toBe(1)
     expect(stream.pulls()).toBe(0)
@@ -129,6 +130,7 @@ describe('createImageLoader', () => {
     const { load, fetchFn, decoded } = setup()
     fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), { 'content-type': 'IMAGE/PNG; a=b' }))
     await expect(load(URL_1, new AbortController().signal)).resolves.toBe(decoded)
+    expectRequest(fetchFn)
   })
 
   it('rejects an SVG image with a SvgImageError and gives the bytes to no decoder', async () => {
@@ -139,6 +141,7 @@ describe('createImageLoader', () => {
     expect(error).toBeInstanceOf(SvgImageError)
     expect((error as Error).message).toContain('PixiJS cannot draw an SVG image')
     expect((error as Error).message).toContain('React')
+    expectRequest(fetchFn)
     expect(decode).not.toHaveBeenCalled()
     expect(stream.cancels()).toBe(1)
     expect(stream.pulls()).toBe(0)
@@ -149,6 +152,7 @@ describe('createImageLoader', () => {
     const stream = streamOf([bytes(4)])
     fetchFn.mockResolvedValue(respond(stream, { ...png, 'content-length': '11' }))
     await expect(load(URL_1, new AbortController().signal)).rejects.toThrow(/above 10 bytes/)
+    expectRequest(fetchFn)
     expect(stream.pulls()).toBe(0)
     expect(stream.cancels()).toBe(1)
     expect(decode).not.toHaveBeenCalled()
@@ -165,6 +169,7 @@ describe('createImageLoader', () => {
         return Promise.resolve(respond(stream, { ...png, 'content-length': length }))
       })
       await expect(load(URL_1, new AbortController().signal)).rejects.toThrow(/above 10 bytes/)
+      expectRequest(fetchFn)
       expect(stream.pulls()).toBe(2)
       expect(stream.cancels()).toBe(1)
       expect(signal?.aborted).toBe(true)
@@ -176,6 +181,7 @@ describe('createImageLoader', () => {
     const { load, fetchFn, decode, decoded } = setup()
     fetchFn.mockResolvedValue(respond(streamOf([bytes(5), bytes(5)]), { ...png, 'content-length': '10' }))
     await expect(load(URL_1, new AbortController().signal)).resolves.toBe(decoded)
+    expectRequest(fetchFn)
     expect(decode.mock.calls[0]?.[0].size).toBe(10)
   })
 
@@ -183,6 +189,7 @@ describe('createImageLoader', () => {
     const { load, fetchFn } = setup({ decode: () => Promise.reject(new Error('bad data')) })
     fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), png))
     await expect(load(URL_1, new AbortController().signal)).rejects.toThrow(/cannot decode.*bad data/)
+    expectRequest(fetchFn)
   })
 
   it.each([
@@ -204,6 +211,7 @@ describe('createImageLoader', () => {
       await expect(result).rejects.toThrow(/side/)
       expect(wrong.close).toHaveBeenCalledTimes(1)
     }
+    expectRequest(fetchFn)
   })
 
   it('uses the side limit of the options', async () => {
@@ -211,6 +219,7 @@ describe('createImageLoader', () => {
     const { load, fetchFn } = setup({ decode: () => Promise.resolve(asBitmap(wrong)), limits: { side: 4 } })
     fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), png))
     await expect(load(URL_1, new AbortController().signal)).rejects.toThrow(/1 to 4/)
+    expectRequest(fetchFn)
     expect(wrong.close).toHaveBeenCalledTimes(1)
   })
 
@@ -239,6 +248,7 @@ describe('createImageLoader', () => {
         return Promise.resolve(respond(stream, png))
       })
       await expect(load(URL_1, new AbortController().signal)).rejects.toThrow(/30 ms/)
+      expectRequest(fetchFn)
       expect(signal?.aborted).toBe(true)
       expect(decode).not.toHaveBeenCalled()
       held.resolve(undefined)
@@ -254,6 +264,7 @@ describe('createImageLoader', () => {
       const { load, fetchFn, decode } = setup({ decode: () => held.promise, limits: { ms: 30 } })
       fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), png))
       await expect(load(URL_1, new AbortController().signal)).rejects.toThrow(/30 ms/)
+      expectRequest(fetchFn)
       expect(decode).toHaveBeenCalledTimes(1)
       expect(late.close).not.toHaveBeenCalled()
       held.resolve(asBitmap(late))
@@ -284,6 +295,7 @@ describe('createImageLoader', () => {
       expect(signal.aborted).toBe(false)
       controller.abort()
       await expect(result).rejects.toThrow(/aborted/)
+      expectRequest(fetchFn)
       expect(signal.aborted).toBe(true)
       expect(decode).not.toHaveBeenCalled()
     })
@@ -306,6 +318,7 @@ describe('createImageLoader', () => {
       await reading.promise
       controller.abort()
       await expect(result).rejects.toThrow(/aborted/)
+      expectRequest(fetchFn)
       expect(signal?.aborted).toBe(true)
       expect(decode).not.toHaveBeenCalled()
       held.resolve(undefined)
@@ -331,6 +344,7 @@ describe('createImageLoader', () => {
       await decoding.promise
       controller.abort()
       await expect(result).rejects.toThrow(/aborted/)
+      expectRequest(fetchFn)
       expect(decode).toHaveBeenCalledTimes(1)
       held.resolve(asBitmap(late))
       await closed.promise
