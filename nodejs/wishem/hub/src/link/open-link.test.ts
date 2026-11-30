@@ -940,3 +940,45 @@ describe('the same behavior on two kinds of port', () => {
     expect(direct.events).toHaveLength(3)
   })
 })
+
+describe('openLink bytesUrl', () => {
+  const NO_ADDRESS = 'This link has no address, so it gives no URL of bytes.'
+
+  const open = async (url?: string) => {
+    const [client, server] = createChannelPair()
+    serveLink(makeHub(), server)
+    return openLink(client, [page, controls], url === undefined ? {} : { url })
+  }
+
+  it('gives the URL of bytes of a link with an address', async () => {
+    const link = await open('ws://127.0.0.1:4747/link')
+    expect(link.ports.page.bytesUrl('sha256-ab')).toBe('http://127.0.0.1:4747/bytes/sha256-ab')
+    expect(link.ports['page-controls'].bytesUrl('a/b c')).toBe('http://127.0.0.1:4747/bytes/a%2Fb%20c')
+  })
+
+  it('throws on the call with no address, and the port still works', async () => {
+    const link = await open()
+    const port = link.ports['page-controls']
+    expect(() => port.bytesUrl('sha256-ab')).toThrow(NO_ADDRESS)
+    expect(await port.submit(setField('a'))).toMatchObject({ ok: true })
+    expect(port.read()).toMatchObject({ store: { fields: { a: '1' } } })
+  })
+
+  it('throws for an address that is not a WebSocket address', async () => {
+    const link = await open('http://h/link')
+    expect(() => link.ports.page.bytesUrl('sha256-ab')).toThrow(NO_ADDRESS)
+  })
+
+  it('gives the same URL after the link ends', async () => {
+    const link = await open('ws://127.0.0.1:4747/link')
+    const before = link.ports.page.bytesUrl('sha256-ab')
+    link.close()
+    await link.closed
+    expect(link.ports.page.bytesUrl('sha256-ab')).toBe(before)
+  })
+
+  it('gives a local port of the hub no bytesUrl', () => {
+    const port = makeHub().attach(page)
+    expect('bytesUrl' in port).toBe(false)
+  })
+})

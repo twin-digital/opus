@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-
 import { normalizeMediaType } from '@thrashplay/wishem-core'
 import type { ByteEntry } from '@thrashplay/wishem-core'
 import { imageSize } from 'image-size'
@@ -22,9 +20,6 @@ const EXTENSION_TYPES: Record<string, string> = {
 }
 
 const OCTET_STREAM = 'application/octet-stream'
-
-/** The content hash of bytes: `sha256-` and 64 lowercase hexadecimal digits. */
-export const contentHash = (data: Uint8Array): string => `sha256-${createHash('sha256').update(data).digest('hex')}`
 
 const isPositiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value > 0

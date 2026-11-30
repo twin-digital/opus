@@ -1,10 +1,10 @@
 // Usage: node heavy-stats.mjs [<since, ISO time>]
-// Summarizes ~/.local/state/wishem/heavy-log.csv: calls, busy share, waits, and the use of each slot.
+// Summarizes /workspace/.agent/wishem/heavy-log.csv: calls, busy share, waits, and the use of each slot.
 import { existsSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { STATE_DIR } from './state-dir.mjs'
 
-const LOG = join(homedir(), '.local', 'state', 'wishem', 'heavy-log.csv')
+const LOG = join(STATE_DIR, 'heavy-log.csv')
 const since = process.argv[2] ? Date.parse(process.argv[2]) : 0
 
 if (!existsSync(LOG)) {

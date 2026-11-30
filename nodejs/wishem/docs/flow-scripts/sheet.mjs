@@ -1,12 +1,13 @@
 // Usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match>
-// Edits the lead sheet (default ~/.local/state/wishem/lead.md, override with WISHEM_LEAD_SHEET).
+// Edits the lead sheet (default /workspace/.agent/wishem/lead.md, override with WISHEM_LEAD_SHEET).
 // `row` and `drop` need exactly one table row that contains <match> (else exit 1).
 // `add` appends a row to the first table. Each command sets the `Updated:` stamp (UTC) and prints the changed row.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 
-const file = process.env.WISHEM_LEAD_SHEET ?? join(homedir(), '.local', 'state', 'wishem', 'lead.md')
+if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('sheet')
+const file = process.env.WISHEM_LEAD_SHEET ?? join(STATE_DIR, 'lead.md')
 const [command, first, second] = process.argv.slice(2)
 const fail = (message) => {
   console.error(`sheet: ${message}`)

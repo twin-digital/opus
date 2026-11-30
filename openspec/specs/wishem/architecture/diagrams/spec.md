@@ -193,7 +193,7 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: A product construct runs in a process of its own
 
 - **WHEN** the construct manager of the workbench process starts each product construct in a Node.js child process, and reaches its hub through a link on the IPC channel
-- **THEN** the container diagram shows the product construct process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and reaches the hub [child process, link over IPC]", and a relationship from the workbench process to it with the label "Passes the links of the product constructs [WebSocket]", and the table row of the workbench process does not say that it runs the product constructs
+- **THEN** the container diagram shows the product construct process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, reaches the hub, and gives bytes [child process, link and bytes over IPC]", and a relationship from the workbench process to it with the label "Passes the links of the product constructs [WebSocket]", and the table row of the workbench process does not say that it runs the product constructs
 
 #### Scenario: The wishem command runs a construct with no page
 
@@ -203,12 +203,12 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: The wishem command runs the product constructs
 
 - **WHEN** the `wishem` command runs with `--product`, and its construct manager starts each product construct in a product construct process
-- **THEN** the container diagram shows a relationship from the Wishem command process to the product construct process with the label "Starts, stops, and reaches the hub [child process, link over IPC]", and the row of the Wishem command process names the packages `construct-manager` and `host-nodejs`
+- **THEN** the container diagram shows a relationship from the Wishem command process to the product construct process with the label "Starts, stops, reaches the hub, and gives bytes [child process, link and bytes over IPC]", and the row of the Wishem command process names the packages `construct-manager` and `host-nodejs`
 
 #### Scenario: The PixiJS process serves the PixiJS page
 
 - **WHEN** the `start` script of `@thrashplay/wishem-pixi-page` runs only the page server of the PixiJS page, and passes the WebSocket at `/link` to the sample construct process
-- **THEN** the container diagram shows the PixiJS process as a Node.js container, relationships from the designer to the PixiJS process and to the PixiJS page, relationships from the PixiJS page to the PixiJS process with the labels "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]", and a relationship from the PixiJS process to the sample construct process with the label "Passes the link [WebSocket]"
+- **THEN** the container diagram shows the PixiJS process as a Node.js container, relationships from the designer to the PixiJS process and to the PixiJS page, relationships from the PixiJS page to the PixiJS process with the labels "Gets page code and bytes [HTTP]" and "Connects to the hub [WebSocket link]", and a relationship from the PixiJS process to the sample construct process with the label "Passes the link and bytes [WebSocket, HTTP]"
 
 #### Scenario: The sample construct process runs the sample product
 
@@ -218,7 +218,7 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: The React page draws the sample construct
 
 - **WHEN** the `react-page` script of `@thrashplay/wishem-three-renderers` runs the page server of the React page
-- **THEN** the container diagram shows the React page server as a Node.js container and the React page as a container in a web browser, relationships from the designer to both, relationships from the React page to the React page server with the labels "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]", and a relationship from the React page server to the sample construct process with the label "Passes the link [WebSocket]"
+- **THEN** the container diagram shows the React page server as a Node.js container and the React page as a container in a web browser, relationships from the designer to both, relationships from the React page to the React page server with the labels "Gets page code and bytes [HTTP]" and "Connects to the hub [WebSocket link]", and a relationship from the React page server to the sample construct process with the label "Passes the link and bytes [WebSocket, HTTP]"
 
 #### Scenario: The Godot application connects to the sample construct through the Godot runner
 
@@ -228,7 +228,7 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: The wishem command builds a product
 
 - **WHEN** the designer runs `wishem build`, and an end user runs `node run.mjs` in the product build, which starts the construct process `construct.mjs`
-- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process (`run.mjs`) and the construct process (`construct.mjs`) as Node.js containers, a relationship from the product process to the construct process with the label "Starts and stops [child process, IPC]", a relationship from the construct process to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code [HTTP]" and "Connects to the hub [WebSocket link]" to the construct process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the construct process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
+- **THEN** the container diagram shows the product build as a store of files, a relationship from the Wishem command process to it with the label "Writes [file system]", the product process (`run.mjs`) and the construct process (`construct.mjs`) as Node.js containers, a relationship from the product process to the construct process with the label "Starts and stops [child process, IPC]", a relationship from the construct process to the product build with the label "Reads [file system]", the product page as a container in a web browser with the relationships "Gets page code and bytes [HTTP]" and "Connects to the hub [WebSocket link]" to the construct process, the Godot application of the build as a Godot container with a relationship "Connects to the hub [WebSocket link]" to the construct process, a relationship from the product process to it with the label "Starts [child process]", and relationships from the end user to the product process, the product page, and the Godot application of the build
 
 #### Scenario: The archive writer writes the workbench archive
 
@@ -264,6 +264,11 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 - **WHEN** the storage subsystem of each model folder keeps the bytes of each hash in `.wishem/blobs/`, a local cache
 - **THEN** the container diagram shows the hidden byte stores as a store of files by content hash and a local cache, a relationship from the workbench process to it with the label "Reads and writes [file system]", a relationship from the Wishem command process to it with the same label, and no relationship from the designer to it, the rows of the model folder and of the product model folder name `assets/`, the row of the product build says that it holds `model/assets/` and `bytes.json` and no `.wishem/`, and no relationship from a product construct process, the check process, a reaper, or the construct process of a build to it
+
+#### Scenario: A page that gets bytes
+
+- **WHEN** the workbench process answers `/bytes/<hash>` and `/constructs/<id>/bytes/<hash>` for the page
+- **THEN** the container diagram shows the relationship "Gets page code and bytes [HTTP]" from the page to the workbench process
 
 ### Requirement: The package dependency view
 
@@ -392,7 +397,7 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 #### Scenario: The construct manager runs the product constructs
 
 - **WHEN** the start script attaches the construct manager to the hub of the workbench construct, and the construct manager starts a product construct process with the launcher for each item of the construct list
-- **THEN** the component diagram shows a relationship from the construct manager to the workbench construct, a relationship from the construct manager to the launcher, and a relationship from the launcher to the product construct process with the label "Starts, stops, and reaches the hub [child process, link over IPC]"
+- **THEN** the component diagram shows a relationship from the construct manager to the workbench construct, a relationship from the construct manager to the launcher, and a relationship from the launcher to the product construct process with the label "Starts, stops, reaches the hub, and gives bytes [child process, link and bytes over IPC]"
 
 #### Scenario: A product construct runs the behaviors
 
@@ -406,8 +411,8 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 
 #### Scenario: The page connects through the Vite development server
 
-- **WHEN** the Vite development server serves the page code and passes the WebSocket at `/link` to the workbench construct
-- **THEN** the component diagram shows the page outside the process boundary, a relationship from the page to the Vite development server, and a relationship from the Vite development server to the workbench construct
+- **WHEN** the Vite development server serves the page code and passes the WebSocket at `/link` and the requests for `/bytes/` to the workbench construct
+- **THEN** the component diagram shows the page outside the process boundary, a relationship from the page to the Vite development server with the label "Gets page code and bytes [HTTP]", and a relationship from the Vite development server to the workbench construct with the label "Passes the link and bytes [WebSocket, HTTP]", and the row of the Vite development server names the paths `/bytes/<hash>` and `/constructs/<id>/bytes/<hash>`
 
 #### Scenario: A change adds a part to the workbench process
 

@@ -1,7 +1,7 @@
 export { attachConstructManager } from './construct-manager.js'
 export type { ConstructManager, ConstructManagerOptions } from './construct-manager.js'
 export { startProductConstruct } from './product-construct.js'
-export type { ProductConstruct, ProductConstructOptions } from './product-construct.js'
+export type { ProductConstruct, ProductConstructOptions, ReadBytes } from './product-construct.js'
 export { checkProductScripts, childProcessLauncher, inProcessLauncher } from './launchers.js'
 export type {
   CheckProductScriptsOptions,

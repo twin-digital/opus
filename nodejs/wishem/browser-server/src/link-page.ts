@@ -96,7 +96,7 @@ export const startLinkPage = async (
           strictPort: true,
           ws: false,
           proxy: {
-            '^/link$': {
+            '^/(?:link$|bytes/)': {
               target: `http://${ADDRESS}:${String(hubPort)}`,
               ws: true,
               changeOrigin: false,

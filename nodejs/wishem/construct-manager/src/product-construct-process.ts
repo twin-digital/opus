@@ -2,6 +2,7 @@
  * The entry of a product construct process. The launcher `childProcessLauncher` forks this file.
  * The messages on the IPC channel are in `launchers.ts`.
  */
+import { withBytes } from '@thrashplay/wishem-host-nodejs/bytes-handler'
 import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import type { HubServer } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { serveLink } from '@thrashplay/wishem-hub'
@@ -12,6 +13,8 @@ import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
+import { createBytesRequests } from './process-bytes.js'
+import type { BytesRequests } from './process-bytes.js'
 import { attachScriptsWithLines, createProductHub, startProductClock } from './product-construct.js'
 import { watchProductScripts } from './watch-product-scripts.js'
 
@@ -23,6 +26,8 @@ interface StartMessage {
   bytes?: ByteIndexPart
   stepMs?: number
   productScripts?: string
+  readsBytes?: boolean
+  answerMs?: number
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -43,6 +48,7 @@ let server: HubServer | undefined
 let clock: { stop(): void } | undefined
 let watch: ScriptsWatch | undefined
 let stepMs: number | undefined
+let bytesRequests: BytesRequests | undefined
 let ending = false
 
 const end = async (code: number): Promise<void> => {
@@ -75,6 +81,9 @@ const onStart = async (message: StartMessage): Promise<void> => {
     const set = folder === undefined ? undefined : await loadScriptSet(folder)
     const library = set === undefined ? undefined : createScriptLibrary(set)
     stepMs = message.stepMs
+    if (message.readsBytes === true) {
+      bytesRequests = createBytesRequests({ send, answerMs: message.answerMs ?? 5000 })
+    }
     hub = createProductHub({
       model: message.model,
       ...(library === undefined ? {} : { library }),
@@ -121,7 +130,18 @@ const onServe = async (): Promise<void> => {
     if (hub === undefined) {
       throw new Error('The construct has not started.')
     }
-    server = await serveHub(hub, { port: 0 })
+    const requests = bytesRequests
+    const liveHub = hub
+    server = await serveHub(hub, {
+      port: 0,
+      ...(requests === undefined ?
+        {}
+      : {
+          handleRequest: withBytes([
+            { entries: () => liveHub.read().bytes as ByteIndexPart | undefined, read: (hash) => requests.read(hash) },
+          ]),
+        }),
+    })
     clock = startProductClock(hub, stepMs === undefined ? {} : { stepMs })
     await send({ t: 'serving', linkUrl: server.linkUrl })
   } catch (error) {
@@ -147,6 +167,8 @@ process.on('message', (message: unknown) => {
     void onStart(message as StartMessage)
   } else if (t === 'serve') {
     void onServe()
+  } else if (t === 'bytes-answer') {
+    bytesRequests?.answer(message)
   } else if (t === 'ping') {
     void send({ t: 'pong' })
   } else if (t === 'check-scripts') {

@@ -1,4 +1,5 @@
-import type { HubEvent, Input, IoSubsystem, JoinedState, Port, SubmitResult } from '../types.js'
+import type { HubEvent, Input, IoSubsystem, JoinedState, RemotePort, SubmitResult } from '../types.js'
+import { bytesUrl } from './bytes-url.js'
 import type { Channel } from './channel.js'
 import { LINK_PROTOCOL_VERSION, parseHubMessage } from './messages.js'
 import type { HubMessage, RefusalReason } from './messages.js'
@@ -6,10 +7,12 @@ import type { HubMessage, RefusalReason } from './messages.js'
 export interface OpenLinkOptions {
   /** Gets each error that a listener throws. */
   onError?: (error: unknown) => void
+  /** The address of the link, for `bytesUrl`. Default: the link has no address. */
+  url?: string
 }
 
 export interface RemoteLink {
-  readonly ports: Readonly<Record<string, Port>>
+  readonly ports: Readonly<Record<string, RemotePort>>
   readonly closed: Promise<void>
   close(): void
 }
@@ -135,13 +138,14 @@ export const openLink = async (
       }
     }
 
-    const makePort = (subsystem: IoSubsystem): Port => {
+    const makePort = (subsystem: IoSubsystem): RemotePort => {
       const identity = Object.freeze({ id: subsystem.id, kind: subsystem.kind })
       const portState: PortState = { registrations: new Set(), closed: false }
       portStates.set(identity.id, portState)
       return {
         subsystem: identity,
         read: () => state,
+        bytesUrl: (hash) => bytesUrl(options.url, hash),
         subscribe: (listener) => {
           const registration = { listener }
           portState.registrations.add(registration)

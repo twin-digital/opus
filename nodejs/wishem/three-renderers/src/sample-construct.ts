@@ -1,7 +1,11 @@
 import { fileURLToPath } from 'node:url'
 import { startProductConstruct } from '@thrashplay/wishem-construct-manager/node'
-import type { Model } from '@thrashplay/wishem-core'
-import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
+import { validateModel } from '@thrashplay/wishem-core'
+import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs'
+import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
+import { formatProblem } from '@thrashplay/wishem-host-nodejs/format'
+import { readModelBytes } from '@thrashplay/wishem-host-nodejs/model-bytes'
+import { createModelBytesReader } from '@thrashplay/wishem-host-nodejs/model-files'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 
@@ -19,6 +23,8 @@ export interface SampleConstructOptions {
   port?: number
   /** Default `false`. */
   paused?: boolean
+  /** The model folder to serve. Default: the model folder of the sample product. Only the tests set it. */
+  modelFolder?: string
 }
 
 export interface SampleConstruct {
@@ -29,17 +35,37 @@ export interface SampleConstruct {
   close(): Promise<void>
 }
 
-/** Reads the model folder of the sample product and starts its product construct. Rejects with `EADDRINUSE` when the port is in use. */
+/**
+ * Reads the model folder and starts its product construct. The construct serves the bytes of the model at
+ * `/bytes/<hash>`. Rejects with `EADDRINUSE` when the port is in use. Rejects with a message, and writes no file, when
+ * the model or an asset file is not correct.
+ */
 export const startSampleConstruct = async (options: SampleConstructOptions = {}): Promise<SampleConstruct> => {
-  const { port = DEFAULT_HUB_PORT, paused = false } = options
-  const { data, problems } = await readModelFolder(MODEL_FOLDER)
-  if (data === undefined) {
-    throw new Error(`cannot read the model folder of the sample product: ${problems.map((p) => p.message).join('; ')}`)
+  const { port = DEFAULT_HUB_PORT, paused = false, modelFolder = MODEL_FOLDER } = options
+  const read = await readModelFolder(modelFolder)
+  const checked = read.data === undefined ? undefined : validateModel(read.data)
+  if (checked?.ok !== true) {
+    const problems = checked === undefined ? read.problems : withSource(checked.problems, read)
+    throw new Error(`the model folder ${modelFolder} is not correct: ${problems.map(formatProblem).join('; ')}`)
   }
+  const { model } = checked
+  const bytes = await readModelBytes(modelFolder, model)
+  const lines = [
+    ...bytes.edits.map((edit) => `the asset file ${edit.path} holds bytes that state.json does not name`),
+    ...bytes.restores.map((entry) => `the asset file ${entry.path} does not exist`),
+    ...bytes.problems.map(formatProblem),
+  ]
+  if (lines.length > 0) {
+    throw new Error(`the bytes of the model folder ${modelFolder} are not correct: ${lines.join('; ')}`)
+  }
+  const readAsset = await createModelBytesReader({ folder: modelFolder, model, files: bytes.files })
+  const store = createByteStore({ folder: modelFolder })
 
   const construct = await startProductConstruct({
     id: 'sample',
-    model: data as Model,
+    model,
+    bytes: bytes.entries,
+    readBytes: async (hash) => (await readAsset(hash)) ?? store.read(hash),
     scripts: await loadScripts(SCRIPTS_FOLDER),
     running: !paused,
     stepMs: SAMPLE_STEP_MS,

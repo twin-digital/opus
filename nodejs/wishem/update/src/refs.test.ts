@@ -324,6 +324,12 @@ describe('a write through a reference that is not valid', () => {
     expect(update(hub).fault).not.toHaveProperty('reference')
   })
 
+  it('is a fault for a through that is undefined', async () => {
+    const { hub, input } = setup([generator({ start: () => ({ through: undefined }) })])
+    await input.submit({ type: 'update/start' })
+    expect(update(hub).fault).toMatchObject({ message: 'The value of "through" is not an object.' })
+  })
+
   it('is a fault for a key that is not a component field', async () => {
     const { hub, input } = setup([generator({ start: () => ({ through: { prompt: { image: H2 } } }) })])
     await input.submit({ type: 'update/start' })

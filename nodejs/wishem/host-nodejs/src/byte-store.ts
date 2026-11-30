@@ -6,7 +6,7 @@ import { isBytesHash } from '@thrashplay/wishem-core'
 import type { ByteEntry, Problem } from '@thrashplay/wishem-core'
 import type { InputProblem, RejectionReason } from '@thrashplay/wishem-hub'
 
-import { contentHash } from './describe-bytes.js'
+import { contentHash } from './content-hash.js'
 
 export interface PutBytesOptions {
   /** The media type that the writer knows. A media type of the bytes of an image wins. */

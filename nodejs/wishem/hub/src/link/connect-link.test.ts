@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHub } from '../hub.js'
-import type { Hub, ModelSubsystem, Port } from '../types.js'
+import type { Hub, ModelSubsystem, RemotePort } from '../types.js'
 import { createChannelPair } from './channel.js'
 import type { Channel, WebSocketLike } from './channel.js'
 import { connectLink } from './connect-link.js'
@@ -174,7 +174,7 @@ const idsOf = (socket: FakeSocket) =>
 describe('connectLink', () => {
   let env: Env
   let clients: LinkClient[]
-  let links: (readonly Port[])[]
+  let links: (readonly RemotePort[])[]
   let downs: number
   let refusals: LinkRefusedError[]
   let errors: unknown[]
@@ -733,6 +733,35 @@ describe('connectLink', () => {
       expect(env.sockets).toHaveLength(1)
       expect(links).toHaveLength(1)
       expect(downs).toBe(before)
+    })
+  })
+
+  describe('bytesUrl', () => {
+    it('gives the URL of bytes from the address of the client', async () => {
+      connect({ url: 'ws://h:1/constructs/pl%20ay/link?x=/a#b' })
+      await waitForLinks(1)
+      expect(links[0]?.[0]?.bytesUrl('sha256-ab')).toBe('http://h:1/constructs/pl%20ay/bytes/sha256-ab')
+    })
+
+    it('gives the same URL on the old and the new ports after a new link', async () => {
+      connect()
+      await waitForLinks(1)
+      const old = links[0]?.[0]
+      expect(old.bytesUrl('sha256-ab')).toBe('http://link.test/bytes/sha256-ab')
+      env.last().drop()
+      await flush()
+      await flush(500)
+      await waitForLinks(2)
+      expect(old.bytesUrl('sha256-ab')).toBe('http://link.test/bytes/sha256-ab')
+      expect(links[1]?.[0]?.bytesUrl('sha256-ab')).toBe('http://link.test/bytes/sha256-ab')
+    })
+
+    it('throws on the call when the address is not a WebSocket address', async () => {
+      connect({ url: 'http://link.test/link' })
+      await waitForLinks(1)
+      expect(() => links[0]?.[0]?.bytesUrl('sha256-ab')).toThrow(
+        'This link has no address, so it gives no URL of bytes.',
+      )
     })
   })
 })

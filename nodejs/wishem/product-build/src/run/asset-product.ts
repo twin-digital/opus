@@ -23,6 +23,8 @@ const IMAGE_TYPE = 'ct_8a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
 const IMAGE_FIELD = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
 const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const COMPONENT = 'c_00000000-0000-4000-8000-0000000000a1'
+const ENTITY = 'e_6b1f0c2a-9d3e-4f58-a7b4-1c2d3e4f5a6b'
+const ENTITY_COMPONENT = 'c_00000000-0000-4000-8000-0000000000b2'
 
 export interface AssetProductOptions {
   /** The hash that `state.json` holds. Default: the hash of `RING`. */
@@ -31,6 +33,8 @@ export interface AssetProductOptions {
   file?: Uint8Array | null
   /** The bytes in the hidden store, by hash. Default: `RING` and `RING2`. */
   hidden?: Uint8Array[]
+  /** The hash of the `bytes` value of an entity of the model. Default: no such entity. */
+  entityHash?: string
 }
 
 /** Writes the sample model with one asset into `folder`: a definition, an asset, a file, a map, and a hidden store. */
@@ -44,7 +48,18 @@ export const writeAssetProduct = async (folder: string, options: AssetProductOpt
       fields: [{ id: IMAGE_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
     }),
   )
-  const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as Record<string, unknown>
+  const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as Record<string, unknown> & {
+    entities: unknown[]
+  }
+  if (options.entityHash !== undefined) {
+    state.entities.push({
+      id: ENTITY,
+      enabled: true,
+      components: [
+        { id: ENTITY_COMPONENT, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_FIELD]: options.entityHash } },
+      ],
+    })
+  }
   state.assets = [
     {
       id: ASSET,

@@ -25,6 +25,14 @@ import { runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
 
+const fsModule = vi.hoisted(() => ({ watch: vi.fn() }))
+
+vi.mock('node:fs', async (importActual) => {
+  const actual = await importActual<typeof import('node:fs')>()
+  fsModule.watch.mockImplementation(actual.watch)
+  return { ...actual, watch: fsModule.watch }
+})
+
 const hostModule = vi.hoisted(() => ({ startConstruct: vi.fn() }))
 
 const managerModule = vi.hoisted(() => ({ attachConstructManager: vi.fn() }))
@@ -504,12 +512,18 @@ describe('the start script of the workbench', () => {
       async () => {
         const hubPort = await freePort()
         const actual = await vi.importActual<typeof import('vite')>('vite')
-        vite.createServer.mockImplementation(async (config) => {
-          const server = await actual.createServer(config)
-          server.watcher.off = () => {
-            throw new Error('keeper failed')
+        vite.createServer.mockImplementation(actual.createServer)
+        const actualWatch = fsModule.watch.getMockImplementation() as typeof import('node:fs').watch
+        fsModule.watch.mockImplementation((...args: Parameters<typeof actualWatch>) => {
+          const watcher = actualWatch(...args)
+          if (args[0] === views) {
+            const close = watcher.close.bind(watcher)
+            watcher.close = () => {
+              close()
+              throw new Error('keeper failed')
+            }
           }
-          return server
+          return watcher
         })
         let managerClosed = false
         const actualAttach = managerModule.attachConstructManager.getMockImplementation()
@@ -527,6 +541,7 @@ describe('the start script of the workbench', () => {
         const workbench = await startWorkbench({ model, product, views, port: 0, hubPort, log: () => undefined })
 
         await expect(workbench.close()).rejects.toThrow('keeper failed')
+        fsModule.watch.mockImplementation(actualWatch)
 
         expect(managerClosed).toBe(true)
         expect(await refuses('127.0.0.1', hubPort)).toBe(true)
@@ -1264,6 +1279,44 @@ describe('the start script of the workbench', () => {
             .split('\n')
             .filter((line) => line.includes('Header.view.json')),
         ).toEqual(['wishem: changed Header.view.json: added title, renames'])
+      },
+    )
+
+    it(
+      'writes the generated file of a sidecar that arrives before the scan of the watcher ends',
+      { timeout: 40000 },
+      async () => {
+        const actual = await vi.importActual<typeof import('vite')>('vite')
+        const held: (() => void)[] = []
+        vite.createServer.mockImplementation(async (...args: Parameters<typeof actual.createServer>) => {
+          const server = await actual.createServer(...args)
+          const add = server.watcher.add.bind(server.watcher)
+          // Hold point: the scan of the views folder starts only at the release.
+          server.watcher.add = (paths) => {
+            held.push(() => add(paths))
+            return server.watcher
+          }
+          return server
+        })
+        const workbench = await startWorkbench({ model, views, port: 0, hubPort: 0, log: () => undefined })
+        try {
+          await vi.waitFor(() => {
+            expect(existsSync(generated())).toBe(true)
+          })
+          writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
+          held.forEach((release) => {
+            release()
+          })
+
+          await vi.waitFor(
+            () => {
+              expect(existsSync(join(views, 'Header.view.gen.ts'))).toBe(true)
+            },
+            { timeout: 15000 },
+          )
+        } finally {
+          await workbench.close()
+        }
       },
     )
 

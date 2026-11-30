@@ -3,6 +3,7 @@ import { createTime, startClock } from '@thrashplay/wishem-clock'
 import type { Clock, ClockTimer } from '@thrashplay/wishem-clock'
 import { createByteIndex, createStore } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
+import { withBytes } from '@thrashplay/wishem-host-nodejs/bytes-handler'
 import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
@@ -12,6 +13,9 @@ import type { ScriptFault, ScriptLibrary, ScriptsPort } from '@thrashplay/wishem
 import { CONSTRUCT_MANAGER_ID } from './ids.js'
 
 const DEFAULT_STEP_MS = 50
+
+/** Reads the bytes of a hash of the product. Gives `undefined` for no bytes. */
+export type ReadBytes = (hash: string) => Promise<Uint8Array | undefined>
 
 export interface ProductConstructOptions {
   /** The ID in the construct list. */
@@ -34,6 +38,8 @@ export interface ProductConstructOptions {
   running: boolean
   /** The entries of the byte index. With it, the construct has the part `bytes`, and its store checks each hash. Default: no byte index. */
   bytes?: ByteIndexPart
+  /** Reads the bytes of a hash. With it, `/bytes/<hash>` on the port of the link answers each hash of the part `bytes`. Default: no bytes. */
+  readBytes?: ReadBytes
   /** The port of the link. Default 0: the system selects a free port. */
   port?: number
   /**
@@ -155,9 +161,19 @@ const closeWatch = async (watch: Promise<{ close(): void }> | undefined): Promis
  */
 export const startProductConstruct = async (options: ProductConstructOptions): Promise<ProductConstruct> => {
   const hub = createProductHub(options)
+  const { readBytes, handleRequest } = options
   const server = await serveHub(hub, {
     port: options.port ?? 0,
-    ...(options.handleRequest === undefined ? {} : { handleRequest: options.handleRequest }),
+    ...(readBytes === undefined ?
+      handleRequest === undefined ?
+        {}
+      : { handleRequest }
+    : {
+        handleRequest: withBytes(
+          [{ entries: () => hub.read().bytes as ByteIndexPart | undefined, read: readBytes }],
+          handleRequest,
+        ),
+      }),
   })
 
   let clock: { stop(): void } | undefined

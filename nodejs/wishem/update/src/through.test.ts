@@ -224,6 +224,58 @@ describe('throughWrites', () => {
     expect(() => through({ target: value })).toThrow(new TypeError('The value of "through.target" is not an object.'))
   })
 
+  it('fails for a name when the field has no requirement', () => {
+    const { scope, generator } = setup()
+    const bare: ComponentTypeDefinition = {
+      ...generatorType,
+      fields: [{ id: TARGET, label: 'target', type: 'component' }],
+    }
+    expect(() => throughWrites(scope, script, bare, generator, { target: { image: H1 } })).toThrow(
+      new TypeError('The reference "target" has no name "image" in its requirement.'),
+    )
+  })
+
+  it('fails for a name that the requirement does not hold after a name that it holds', () => {
+    expect(() => through({ target: { image: H1, picture: H2 } })).toThrow(
+      new TypeError('The reference "target" has no name "picture" in its requirement.'),
+    )
+  })
+
+  it('gives no write for a list that has the items of the current list', () => {
+    const holder: ComponentTypeDefinition = {
+      ...generatorType,
+      fields: [
+        { id: TARGET, label: 'target', type: 'component', requires: [{ name: 'items', type: 'reference-list' }] },
+      ],
+    }
+    const items: ComponentTypeDefinition = {
+      id: SPRITE,
+      label: 'Sprite',
+      fields: [{ id: IMAGE, label: 'items', type: 'reference-list' }],
+    }
+    const generator: Component = {
+      id: C_GENERATOR,
+      type: GENERATOR,
+      enabled: true,
+      fields: { [TARGET]: C_SPRITE },
+    }
+    const model: Model = {
+      assets: [],
+      definitions: [holder, items],
+      entities: [
+        { id: E_GENERATOR, enabled: true, components: [generator] },
+        {
+          id: E_SPRITE,
+          enabled: true,
+          components: [{ id: C_SPRITE, type: SPRITE, enabled: true, fields: { [IMAGE]: [E_GENERATOR] } }],
+        },
+      ],
+    }
+    const scope: ReferenceScope = [{ store: 'store', model }]
+    expect(throughWrites(scope, script, holder, generator, { target: { items: [E_GENERATOR] } })).toEqual([])
+    expect(throughWrites(scope, script, holder, generator, { target: { items: [E_SPRITE] } })).toHaveLength(1)
+  })
+
   it('compares each write with the writes before it in the same call', () => {
     const { scope, generator } = setup({ image: H1 })
     const twice: LoadedScript = { ...script, props: { ...script.props, other: TARGET } }

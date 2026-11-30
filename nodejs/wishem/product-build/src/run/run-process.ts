@@ -168,6 +168,12 @@ export const constructPid = (product: RunningProduct): number | undefined => {
   }
 }
 
+/** The arguments of a process, from `ps`. */
+export const argsOf = (pid: number): string[] =>
+  execFileSync('ps', ['-ww', '-o', 'args=', '-p', String(pid)], { encoding: 'utf8' })
+    .trim()
+    .split(' ')
+
 /** Tells if a process exists. */
 export const pidAlive = (pid: number): boolean => {
   try {
