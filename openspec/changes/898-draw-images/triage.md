@@ -24,3 +24,8 @@ T5-I2 | I | README Images example not run by any test | fixed | images-example.t
 T5-M1 | M | cache error text differs from the design example | rejected | the spec needs only the hash and the reason
 T5-M2 | M | late-load test swallows its wait and cannot fail | fixed | waits for the close; fails without close in 107d86fc
 T5-M3 | M | limits public in RendererInternals with one user | fixed | removed in 107d86fc; renderer limit cases use real limits
+T6-I1 | I | changeset set lacks the package wishem-workbench-archive | escalated | false finding: the package is @thrashplay/wishem and 898-10 lists it; reviewer 2 confirmed; the lead can close it
+T6-M1 | M | chip of the components diagram touches the Table of views box | fixed | chip and lane moved in 836d5d00; render --check passes
+T6-M2 | M | single-line doc comments in sample-construct.ts | fixed | multi-line in 836d5d00
+T6-M3 | M | header comment of the images spec gives a wrong sum of limits | fixed | 96 s stated and timeout 120 s in 836d5d00
+T6-M4 | M | design.md step 13 gives a limit text that differs from the code | fixed | text of the code in 836d5d00
