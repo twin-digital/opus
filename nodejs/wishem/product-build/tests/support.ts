@@ -28,7 +28,7 @@ export interface Proc {
 }
 
 // Node.js prints a warning on stderr for --allow-net (experimental).
-const NODE_WARNING = /ExperimentalWarning|--trace-warnings/
+const NODE_WARNING = /^\(node:\d+\) ExperimentalWarning: |^\(Use `node --trace-warnings /
 
 const groups = new Set<number>()
 const folders: string[] = []

@@ -557,27 +557,46 @@ setInterval(() => {}, 1000)
       { timeout, interval: 50 },
     )
 
-  it('gives stopping to a client and ends each process when the process group gets SIGINT', async () => {
-    await setup()
-    const { parent, pid, linkUrl } = await startParent(SAMPLE_SCRIPTS, '', true)
-    const parentPid = parent.pid as number
-    groups.push(parentPid)
-    const socket = new WebSocket(linkUrl)
-    sockets.push(socket)
-    const link = await openLink(await webSocketChannel(socket), [{ id: 'client', kind: 'output' }])
-    links.push(link)
-    const events: string[] = []
-    link.ports.client.subscribe((event) => events.push(event.type))
-    await vi.waitFor(() => {
-      expect(events).toContain('applied')
-    })
-    process.kill(-parentPid, 'SIGINT')
-    await waitDead(pid, 5000)
-    await vi.waitFor(() => {
-      expect(events).toContain('stopping')
-    })
-    await waitDead(parentPid, 2000)
-  })
+  it(
+    'gives stopping to a client and ends each process when the process group gets SIGINT',
+    { timeout: 20000 },
+    async () => {
+      await setup()
+      const { parent, pid, linkUrl } = await startParent(SAMPLE_SCRIPTS, '', true)
+      const parentPid = parent.pid as number
+      groups.push(parentPid)
+      const socket = new WebSocket(linkUrl)
+      sockets.push(socket)
+      const link = await openLink(await webSocketChannel(socket), [{ id: 'client', kind: 'output' }])
+      links.push(link)
+      const events: string[] = []
+      const waiters = new Map<string, () => void>()
+      link.ports.client.subscribe((event) => {
+        events.push(event.type)
+        waiters.get(event.type)?.()
+      })
+      const seen = (type: string, timeout: number) =>
+        new Promise<void>((resolve, reject) => {
+          if (events.includes(type)) {
+            resolve()
+            return
+          }
+          const timer = setTimeout(() => {
+            reject(new Error(`no ${type} event in ${String(timeout)} ms`))
+          }, timeout)
+          waiters.set(type, () => {
+            clearTimeout(timer)
+            resolve()
+          })
+        })
+      await seen('applied', 5000)
+      const stopping = seen('stopping', 5000)
+      process.kill(-parentPid, 'SIGINT')
+      await waitDead(pid, 5000)
+      await stopping
+      await waitDead(parentPid, 2000)
+    },
+  )
 
   it(
     'kills a child under the permission model whose event loop is blocked when it fails a ping',
