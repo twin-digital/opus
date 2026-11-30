@@ -195,6 +195,15 @@ A handler SHALL return an object of props or `undefined`. Each name SHALL be a n
 - **WHEN** the handler of `Generator` returns `{ prompt: 'a', through: { target: { image: 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' } } }`
 - **THEN** the store gets the `set-field` of `prompt` for the component of the handler, and then the `set-field` of the field `image` of the target
 
+### Requirement: A handler is synchronous
+
+A result of a handler with a function `then` SHALL fail the handler with the message `The handler gives a promise.` A rejection that comes later from a native promise that a handler returns SHALL NOT end the process. A `Proxy` with a `getPrototypeOf` trap or a `defineProperty` trap is an exception. Issue #1037 covers these two cases. A native promise whose `constructor` cannot be replaced and is not the built-in `Promise`, or that has a null prototype, is also an exception.
+
+#### Scenario: A promise
+
+- **WHEN** a handler of `time/advance` is `async` and returns `{ count: 1 }`
+- **THEN** the handler fails with the message `The handler gives a promise.`, and the store gets no input from that handler
+
 ### Requirement: The root entry of the package scripts uses no Node.js API
 
 The root entry of `@thrashplay/wishem-scripts` SHALL use no Node.js API. The test `no-node-types.test.ts` SHALL compile the root entry with no Node.js types. The entry `node` SHALL hold the loader, and the entry `script-types` SHALL hold the generator. The package SHALL be private.
