@@ -21,8 +21,8 @@ import type { Workbench, WorkbenchOptions } from './attach-test-support.js'
 import type { HostScan } from './host.js'
 import { untilNone } from './host-test-support.js'
 
-const WAIT_LIMIT_MS = 10_000
-const TEST_LIMIT_MS = 35_000
+const WAIT_LIMIT_MS = 3000
+const TEST_LIMIT_MS = 12_000
 const HOOK_LIMIT_MS = 7000
 
 type Scan = HostScan & { submitted?: Promise<unknown> }
@@ -31,8 +31,8 @@ describe('a script that changes while the workbench runs', () => {
   let bench: Workbench | undefined
   let scripts = ''
   const folders: string[] = []
-  const scans = collector<Scan>()
-  const lines = collector<string>()
+  const scans = collector<Scan>(WAIT_LIMIT_MS)
+  const lines = collector<string>(WAIT_LIMIT_MS)
 
   afterEach(async () => {
     if (bench !== undefined) {
@@ -70,23 +70,6 @@ describe('a script that changes while the workbench runs', () => {
       ?.components[0]?.fields[RENAMES]
   const rename = (client: Port, value: string) =>
     client.submit(storeInputs().setField({ component: C1, field: TITLE, value }))
-  /** Resolves when `renames` has `value`. Rejects with the last value after `WAIT_LIMIT_MS`. */
-  const untilRenames = (client: Port, value: number) =>
-    new Promise<void>((resolve, reject) => {
-      const check = () => {
-        if (renames(client) === value) {
-          clearTimeout(timer)
-          unsubscribe()
-          resolve()
-        }
-      }
-      const timer = setTimeout(() => {
-        unsubscribe()
-        reject(new Error(`renames did not reach ${String(value)}. It is ${String(renames(client))}.`))
-      }, WAIT_LIMIT_MS)
-      const unsubscribe = client.subscribe(check)
-      check()
-    })
   const reloads = (hub: Hub) => hub.record().filter((input) => input.type === 'update/reload')
 
   /** Writes the script and waits for its scan and for the submit of the scan. */
@@ -110,7 +93,7 @@ describe('a script that changes while the workbench runs', () => {
       expect(reloads(hub).map((input) => input.payload)).toMatchObject([{ version: 2 }])
       await lines.until((line) => line === 'wishem: the scripts are loaded again (version 2): AppBar')
       await rename(client, 'T3')
-      await untilRenames(client, 11)
+      expect(renames(client)).toBe(11)
       expect(part(client).version).toBe(2)
       expect(lines.items.filter((line) => line.includes('loaded again'))).toHaveLength(1)
     },
@@ -211,7 +194,7 @@ describe('a script that changes while the workbench runs', () => {
       const rewound = result.ok ? result.seq : 0
       expect(renames(client)).toBe(1)
       expect(atRewind).toEqual([1])
-      await untilApplied(hub, (input) => input.type === 'update/reload' && input.seq > rewound)
+      await untilApplied(hub, (input) => input.type === 'update/reload' && input.seq > rewound, WAIT_LIMIT_MS)
       expect(part(client).version).toBe(2)
       await rename(client, 'T4')
       expect(renames(client)).toBe(11)

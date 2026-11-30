@@ -155,8 +155,8 @@ export interface Collector<T> {
   until(predicate: (item: T) => boolean): Promise<T>
 }
 
-/** Makes a collector. Each wait ends at the arrival of an item, or after 10 seconds with an error. */
-export const collector = <T>(): Collector<T> => {
+/** Makes a collector. Each wait ends at the arrival of an item, or after `limitMs` (default 10 seconds) with an error. */
+export const collector = <T>(limitMs = WAIT_LIMIT_MS): Collector<T> => {
   const items: T[] = []
   const waiting: { predicate: (item: T) => boolean; resolve: (item: T) => void }[] = []
   return {
@@ -175,8 +175,8 @@ export const collector = <T>(): Collector<T> => {
       }
       return new Promise<T>((resolve, reject) => {
         const timer = setTimeout(() => {
-          reject(new Error(`No matching item came in ${String(WAIT_LIMIT_MS)} ms. Items: ${JSON.stringify(items)}`))
-        }, WAIT_LIMIT_MS)
+          reject(new Error(`No matching item came in ${String(limitMs)} ms. Items: ${JSON.stringify(items)}`))
+        }, limitMs)
         waiting.push({
           predicate,
           resolve: (item) => {
@@ -190,7 +190,11 @@ export const collector = <T>(): Collector<T> => {
 }
 
 /** Resolves when an input that matches `predicate` is in the record, or when it is applied later. */
-export const untilApplied = (hub: Hub, predicate: (input: RecordedInput) => boolean): Promise<RecordedInput> => {
+export const untilApplied = (
+  hub: Hub,
+  predicate: (input: RecordedInput) => boolean,
+  limitMs = WAIT_LIMIT_MS,
+): Promise<RecordedInput> => {
   const found = hub.record().find(predicate)
   if (found !== undefined) {
     return Promise.resolve(found)
@@ -200,8 +204,8 @@ export const untilApplied = (hub: Hub, predicate: (input: RecordedInput) => bool
     const timer = setTimeout(() => {
       unsubscribe()
       port.close()
-      reject(new Error('The input did not come in 10 seconds.'))
-    }, WAIT_LIMIT_MS)
+      reject(new Error(`The input did not come in ${String(limitMs)} ms.`))
+    }, limitMs)
     const unsubscribe = port.subscribe((event) => {
       if (event.type === 'applied' && predicate(event.input)) {
         clearTimeout(timer)
