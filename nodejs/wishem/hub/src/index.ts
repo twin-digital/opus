@@ -13,6 +13,7 @@ export type {
   ModelSubsystem,
   Port,
   RecordedInput,
+  RemotePort,
   RejectionReason,
   RewindPayload,
   SubmitResult,

@@ -3,7 +3,8 @@ import path from 'node:path'
 import type { ByteEntry, ByteIndexPart, Model, Problem } from '@thrashplay/wishem-core'
 import { ASSETS_FOLDER, assetValues, parseAssetFileMap } from './asset-files.js'
 import { createByteStore } from './byte-store.js'
-import { contentHash, describeBytes } from './describe-bytes.js'
+import { contentHash } from './content-hash.js'
+import { describeBytes } from './describe-bytes.js'
 
 /** The entry of the map `asset-files.json` for one `bytes` value of an asset. */
 export interface AssetFileEntry {

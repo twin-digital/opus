@@ -6,6 +6,7 @@ import { buildProduct } from '../build/build-product.js'
 import { writeAssetProduct } from './asset-product.js'
 
 const SAMPLE = join(import.meta.dirname, '..', '..', '..', 'sample-product')
+const SAMPLE_VIEWS = join(SAMPLE, 'views', 'react')
 const GODOT_VIEWS = join(import.meta.dirname, '..', '..', '..', 'renderer-godot', 'godot', 'views')
 
 export const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
@@ -19,6 +20,10 @@ export interface RunBuildOptions {
   stepMs?: number
   /** The product folder holds an asset of `RING` (`writeAssetProduct`), so the build holds `bytes.json`. */
   asset?: boolean
+  /** The hash of the `bytes` value of an entity, with the bytes in the hidden store only. Needs `asset`. */
+  entityHash?: string
+  /** The build gets the product page of the sample views. */
+  page?: boolean
 }
 
 export interface RunBuild {
@@ -28,7 +33,7 @@ export interface RunBuild {
   dispose(): Promise<void>
 }
 
-/** Builds the sample model with the scripts of a test and no page. No Docker starts. */
+/** Builds the sample model with the scripts of a test, and no page unless `page` is set. No Docker starts. */
 export const makeRunBuild = async (options: RunBuildOptions = {}): Promise<RunBuild> => {
   const root = await mkdtemp(join(tmpdir(), 'wishem-run-build-'))
   try {
@@ -45,11 +50,12 @@ export const makeRunBuild = async (options: RunBuildOptions = {}): Promise<RunBu
     let product = join(SAMPLE, 'model')
     if (options.asset === true) {
       product = join(root, 'product-folder')
-      await writeAssetProduct(product)
+      await writeAssetProduct(product, options.entityHash === undefined ? {} : { entityHash: options.entityHash })
     }
     await buildProduct({
       product,
       productScripts: scripts,
+      ...(options.page === true ? { productViews: SAMPLE_VIEWS } : {}),
       ...(options.godot === true ?
         {
           godotViews: GODOT_VIEWS,

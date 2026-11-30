@@ -266,3 +266,27 @@ func test_closing_a_port_closes_the_link() -> void:
 	assert_equal(h.sockets.size(), 1)
 	assert_equal(h.sockets[0].close_count, 1)
 	assert_equal(h.down_count, 0)
+
+
+func _bare_port(bytes_base: Variant = null) -> RefCounted:
+	var RemotePort = load("res://wishem/remote_port.gd")
+	var link = RemotePort.LinkState.new({})
+	if bytes_base == null:
+		return RemotePort.new(link, "id", "output", Callable(), Callable())
+	return RemotePort.new(link, "id", "output", Callable(), Callable(), bytes_base)
+
+
+func test_bytes_url_adds_the_hash_to_the_base() -> void:
+	assert_equal(_bare_port("http://h:1/bytes/").bytes_url("sha256-ab"), "http://h:1/bytes/sha256-ab")
+
+
+func test_bytes_url_is_empty_with_an_empty_base() -> void:
+	assert_equal(_bare_port("").bytes_url("sha256-ab"), "")
+
+
+func test_bytes_url_is_empty_with_the_default_base() -> void:
+	assert_equal(_bare_port().bytes_url("sha256-ab"), "")
+
+
+func test_bytes_url_encodes_a_space_and_a_slash_in_the_hash() -> void:
+	assert_equal(_bare_port("http://h/bytes/").bytes_url("a b/c"), "http://h/bytes/a%20b%2Fc")

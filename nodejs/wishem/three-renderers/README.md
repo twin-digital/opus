@@ -2,7 +2,7 @@
 
 `@thrashplay/wishem-three-renderers` holds the sample construct of Wishem and its command, and the React page that draws it. It is private.
 
-The sample construct (**Proposed** term) is the product construct of the sample product. It runs in a Node.js process of its own. It has the `time` subsystem, the update subsystem with the scripts `Count` and `Color` of the sample product (`sample-product/scripts`, loaded with `loadScripts`), and a clock with a step of 500 milliseconds. It reads the model folder of `sample-product` and writes no file. The renderers draw it through its link.
+The sample construct (**Proposed** term) is the product construct of the sample product. It runs in a Node.js process of its own. It has the `time` subsystem, the update subsystem with the scripts `Count` and `Color` of the sample product (`sample-product/scripts`, loaded with `loadScripts`), and a clock with a step of 500 milliseconds. It reads the model folder of `sample-product` and writes no file. The renderers draw it through its link. It serves the bytes of the asset files of the model folder at `GET /bytes/<hash>` on the port of its link, and gives the part `bytes` to each client. The option `modelFolder` of `startSampleConstruct` selects the folder. The start rejects, before it opens a port, for a model that `validateModel` refuses, and for an asset file that does not agree with the model, a missing asset file, or a hash with no bytes. It writes no file in each case. The hidden store `.wishem/blobs/` of the folder gives the bytes of a hash of an entity.
 
 ## Start the sample construct
 
@@ -57,7 +57,7 @@ wishem: React page at http://127.0.0.1:5175/
 wishem: the page connects to ws://127.0.0.1:4750/link
 ```
 
-The page server starts also when no construct runs. The page then shows "The construct is not reachable. The page tries again." and connects when the construct starts. While no construct runs, the page server prints one line, for example `wishem: no construct at ws://127.0.0.1:4750/link; the page connects again`. It prints the line again only after a link succeeds. When the construct resets an open link, the server prints `wishem: the link to ws://127.0.0.1:4750/link closed; the page connects again` in place of that line. A browser that closes its own link prints nothing. A plain HTTP request to `/link` gets status 502.
+The page server starts also when no construct runs. The page then shows "The construct is not reachable. The page tries again." and connects when the construct starts. While no construct runs, the page server prints one line, for example `wishem: no construct at ws://127.0.0.1:4750/link; the page connects again`. It prints the line again only after a link succeeds. When the construct resets an open link, the server prints `wishem: the link to ws://127.0.0.1:4750/link closed; the page connects again` in place of that line. A browser that closes its own link prints nothing. A plain HTTP request to `/link` gets status 502. The page server passes each request to `/bytes/<hash>` to the sample construct with its status, headers, and body. When no construct runs, it gives status 502 and prints at most the same line.
 
 If the page port is in use, the command prints `wishem: port <n> is in use` and ends with exit code 1. A value of `--port` or `--hub-port` that is not a number from 0 to 65535 also gives exit code 1. `SIGINT` and `SIGTERM` stop the page server and end the command with exit code 0. The command does not stop the sample construct.
 

@@ -1,4 +1,4 @@
-import type { Port } from '../types.js'
+import type { RemotePort } from '../types.js'
 import { webSocketChannel } from './channel.js'
 import type { WebSocketLike } from './channel.js'
 import { LinkRefusedError, openLink } from './open-link.js'
@@ -24,7 +24,7 @@ export interface ConnectLinkOptions {
   /** One or more. */
   subsystems: readonly LinkClientSubsystem[]
   /** Called after each `welcome`, with one remote port for each subsystem, in the order of `subsystems`. */
-  onLink: (ports: readonly Port[]) => void
+  onLink: (ports: readonly RemotePort[]) => void
   /** Called one time when the client has no link: after the first attempt fails, or after a link ends. Not called after `close()`. */
   onDown?: () => void
   /** Called one time for each period with no link, for the first refusal. */
@@ -114,7 +114,7 @@ export const connectLink = (options: ConnectLinkOptions): LinkClient => {
         channel.close()
         return
       }
-      const next = await openLink(channel, attempted, { onError: report })
+      const next = await openLink(channel, attempted, { onError: report, url })
       if (isClosed()) {
         next.close()
         return

@@ -495,3 +495,35 @@ func test_seq_gives_the_number_of_the_last_input() -> void:
 	assert_equal(h.client.seq(), 3, "after welcome")
 	h.receive(_applied(4))
 	assert_equal(h.client.seq(), 4, "after applied")
+
+
+func _bytes_urls(url: String) -> Array:
+	var h := Fake.Harness.new(Fake.Harness.DEFAULT_SUBSYSTEMS, {"url": url})
+	var urls: Array = []
+	for port: RefCounted in h.link():
+		urls.append(port.bytes_url("sha256-ab"))
+	return urls
+
+
+func test_bytes_url_of_a_link_at_link() -> void:
+	assert_equal(_bytes_urls("ws://127.0.0.1:4749/link"), ["http://127.0.0.1:4749/bytes/sha256-ab", "http://127.0.0.1:4749/bytes/sha256-ab"])
+
+
+func test_bytes_url_of_wss_in_capitals_with_no_path() -> void:
+	assert_equal(_bytes_urls("WSS://example.com")[0], "https://example.com/bytes/sha256-ab")
+
+
+func test_bytes_url_keeps_the_path_and_drops_the_query_and_the_fragment() -> void:
+	assert_equal(_bytes_urls("ws://h:1/constructs/pl%20ay/link?x=/a#b")[1], "http://h:1/constructs/pl%20ay/bytes/sha256-ab")
+
+
+func test_bytes_url_is_empty_for_an_http_address() -> void:
+	assert_equal(_bytes_urls("http://h/link"), ["", ""])
+
+
+func test_bytes_url_is_empty_with_no_address() -> void:
+	var h := Fake.Harness.new(Fake.Harness.DEFAULT_SUBSYSTEMS, {"url": ""})
+	assert_true(h.client.error != "", "error")
+	var script = load("res://wishem/remote_port.gd")
+	var port = script.new(script.LinkState.new({}), "id", "output", Callable(), Callable())
+	assert_equal(port.bytes_url("sha256-ab"), "")

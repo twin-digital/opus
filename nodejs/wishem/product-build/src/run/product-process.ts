@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { ModelError, validateModel } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model, Problem } from '@thrashplay/wishem-core'
 import { startProductConstruct } from '@thrashplay/wishem-construct-manager/product-construct'
+import { createModelBytesReader } from '@thrashplay/wishem-host-nodejs/model-files'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs/read-model-folder'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
@@ -72,7 +73,7 @@ const readManifest = async (root: string): Promise<ProductManifest> => {
 }
 
 /** The entries of `bytes.json`, or `undefined` when the build has no such file. */
-const readBytes = async (root: string): Promise<ByteIndexPart | undefined> => {
+const readByteEntries = async (root: string): Promise<ByteIndexPart | undefined> => {
   let text: string
   try {
     text = await readFile(join(root, 'bytes.json'), 'utf8')
@@ -117,7 +118,12 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
     })
   const manifest = await readManifest(root)
   const model = await readModel(root, log)
-  const bytes = await readBytes(root)
+  const bytes = await readByteEntries(root)
+  const readBytes = await createModelBytesReader({
+    folder: join(root, 'model'),
+    model,
+    bytesFolder: join(root, 'bytes'),
+  })
 
   log(`wishem: product ${manifest.name}`)
   log(`wishem: ${describeCounts(model)}`)
@@ -131,6 +137,7 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
     id: 'product',
     model,
     ...(bytes === undefined ? {} : { bytes }),
+    readBytes,
     scripts: options.scripts ?? [],
     onFaultLine: (line) => {
       log(`wishem: ${line}`)

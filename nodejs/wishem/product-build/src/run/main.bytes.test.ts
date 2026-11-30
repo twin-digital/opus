@@ -1,12 +1,11 @@
 // @vitest-environment node
 // One build in beforeAll (measured: under 1 s). Limits: beforeAll 20 s, one test of 40 s (waits of 10 s each: the line
 // of the address, the welcome, and the end of the process).
-import { readFile } from 'node:fs/promises'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { RING, RING_HASH } from './asset-product.js'
 import { makeRunBuild } from './run-build.js'
 import type { RunBuild } from './run-build.js'
-import { cleanupRuns, connect, constructPid, groupAlive, linkOf, runProduct, until } from './run-process.js'
+import { argsOf, cleanupRuns, connect, constructPid, groupAlive, linkOf, runProduct, until } from './run-process.js'
 import type { RunningProduct } from './run-process.js'
 
 const BUILD_MS = 20_000
@@ -61,7 +60,7 @@ describe('run.mjs of a build with an asset', () => {
     expect(JSON.stringify(parts.store)).toContain(RING_HASH)
     const pid = constructPid(product)
     expect(pid).toBeDefined()
-    expect((await readFile(`/proc/${String(pid)}/cmdline`, 'utf8')).split('\0')).toContain('--permission')
+    expect(argsOf(pid ?? 0)).toContain('--permission')
     product.signalGroup('SIGINT')
     expect(await product.exit).toBe(0)
   })
