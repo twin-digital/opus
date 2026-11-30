@@ -100,6 +100,15 @@ func _problem() -> String:
 	return ""
 
 
+## The base of the URLs of bytes. Empty when the URL is not a WebSocket address.
+func _bytes_base() -> String:
+	var found := RegEx.create_from_string("^(?i:(ws)(s?))://([^/?#]+)([^?#]*)").search(_url)
+	if found == null:
+		return ""
+	var path := found.get_string(4)
+	return "http%s://%s%s/bytes/" % [found.get_string(2).to_lower(), found.get_string(3), path.substr(0, maxi(path.rfind("/"), 0))]
+
+
 func _make_ids() -> void:
 	_ids = []
 	for subsystem: Dictionary in _subsystems:
@@ -181,7 +190,7 @@ func _welcome(message: Dictionary) -> void:
 	_phase = Phase.LINKED
 	_ports = []
 	for index in _subsystems.size():
-		_ports.append(RemotePort.new(_link, _ids[index], _subsystems[index]["kind"], _send_submit, close))
+		_ports.append(RemotePort.new(_link, _ids[index], _subsystems[index]["kind"], _send_submit, close, _bytes_base()))
 	linked.emit(_ports)
 
 

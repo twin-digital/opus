@@ -68,7 +68,7 @@ While the command runs, a saved change to a view file SHALL show in the open pag
 
 ### Requirement: The page address also carries the link
 
-The address that serves the page SHALL pass a WebSocket at the path `/link` to the server of the construct. The page server SHALL pass no other path to the server of the construct.
+The address that serves the page SHALL pass a WebSocket at the path `/link` and the HTTP requests whose path starts with `/bytes/` to the server of the construct. The page server SHALL pass no other path to the server of the construct.
 
 #### Scenario: A link through the address of the page
 
@@ -78,6 +78,11 @@ The address that serves the page SHALL pass a WebSocket at the path `/link` to t
 #### Scenario: A path that only starts with /link
 
 - **WHEN** the workbench runs and a client asks for `/linkx` at the address of the page
+- **THEN** the server of the construct does not get the request
+
+#### Scenario: A path that starts with /bytes and not with /bytes/
+
+- **WHEN** the workbench runs and a client asks for `/bytesx` at the address of the page
 - **THEN** the server of the construct does not get the request
 
 ### Requirement: The start script mounts a product

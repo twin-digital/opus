@@ -8,12 +8,12 @@ Defines the sample construct: the one construct of the sample product that the R
 
 ### Requirement: The sample construct runs in its own Node.js process
 
-The sample construct SHALL be a product construct of the sample product, in a Node.js process of its own. It SHALL NOT use the hub or the process of the workbench. It SHALL have the model subsystems `time` and `store`, the clock as an input subsystem, and no storage subsystem. The process SHALL serve the link at `/link` on `127.0.0.1`, with the rules of `wishem/host-nodejs/server`.
+The sample construct SHALL be a product construct of the sample product, in a Node.js process of its own. It SHALL NOT use the hub or the process of the workbench. It SHALL have the model subsystems `time`, `bytes`, and `store`, the clock as an input subsystem, and no storage subsystem. The process SHALL serve the link at `/link` on `127.0.0.1`, with the rules of `wishem/host-nodejs/server`.
 
 #### Scenario: A client of the link
 
 - **WHEN** the process runs and a client opens a link at `ws://127.0.0.1:4750/link` with one output subsystem
-- **THEN** the client gets `welcome`, and the joined state has the parts `time` and `store`
+- **THEN** the client gets `welcome`, and the joined state has the parts `time`, `bytes`, and `store`
 
 #### Scenario: Three clients at the same time
 
@@ -162,3 +162,22 @@ The package `@thrashplay/wishem-sample-product` SHALL export a table of color ca
 
 - **WHEN** the JSON copy of the table in `renderer-godot` differs from the table of the sample product
 - **THEN** a unit test of `renderer-godot` fails
+
+### Requirement: The sample construct serves the bytes of its model folder
+
+The sample construct SHALL have the part `bytes` with the entries of the hashes of its model, and SHALL serve their bytes at `/bytes/<hash>` on the port of its link. It SHALL NOT start when an asset file of the model folder does not agree with the model. A model with no `bytes` value SHALL give a part `bytes` with no entry.
+
+#### Scenario: A model folder with an asset
+
+- **WHEN** the sample construct starts for a model folder with an asset that has `H1`
+- **THEN** `/bytes/<H1>` at its address gets status 200 and the bytes of `H1`
+
+#### Scenario: The sample product
+
+- **WHEN** the sample construct starts for the sample product, which has no asset
+- **THEN** it starts, and `/bytes/<H1>` gets status 404
+
+#### Scenario: A changed asset file
+
+- **WHEN** an asset file of the model folder does not have the hash of its value, and the sample construct starts
+- **THEN** the start fails with a message, and no file changes

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer } from 'node:net'
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { TIME_ID } from '@thrashplay/wishem-clock'
 import type { TimePart } from '@thrashplay/wishem-clock'
@@ -10,7 +10,7 @@ import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import type { HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
-import { RING, RING_HASH } from './asset-product.js'
+import { RING, RING2, RING2_HASH, RING_HASH } from './asset-product.js'
 import { makeFixtureBuild } from './fixture-build.js'
 import { startProductProcess } from './product-process.js'
 import type { ProductProcess } from './product-process.js'
@@ -416,5 +416,121 @@ describe('the clock and the scripts of the product process', () => {
         await new Promise((resolve) => blocker.close(resolve))
       }
     }
+  })
+})
+
+describe('the bytes of the product process', () => {
+  const origin = (product: ProductProcess) => `http://127.0.0.1:${String(portOf(product.linkUrl))}`
+  const get = (product: ProductProcess, path: string, init: RequestInit = {}) =>
+    fetch(`${origin(product)}${path}`, { signal: AbortSignal.timeout(WAIT_MS), ...init })
+  const replace = async (file: string, data: Uint8Array) => {
+    const temporary = join(join(file, '..'), '.ring.tmp')
+    await writeFile(temporary, data)
+    await rename(temporary, file)
+  }
+
+  it('serves the bytes of an asset file, with the page beside', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build({ asset: true }))
+
+    const response = await get(product, `/bytes/${RING_HASH}`)
+
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(RING)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('vary')).toBe('Origin')
+    const page = await get(product, '/')
+    expect(page.status).toBe(200)
+    expect(await page.text()).toContain('<title>fixture</title>')
+  })
+
+  it('serves the bytes of a build with no page, and 404 for the page', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build({ asset: true, page: false }))
+
+    const bytes = await get(product, `/bytes/${RING_HASH}`)
+    const page = await get(product, '/')
+
+    expect(bytes.status).toBe(200)
+    expect(new Uint8Array(await bytes.arrayBuffer())).toEqual(RING)
+    expect(page.status).toBe(404)
+  })
+
+  it('answers HEAD for the bytes with no body', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build({ asset: true }))
+
+    const response = await get(product, `/bytes/${RING_HASH}`, { method: 'HEAD' })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-length')).toBe(String(RING.length))
+    expect((await response.arrayBuffer()).byteLength).toBe(0)
+  })
+
+  it('gives 404 for a changed asset file and 200 after its restore', { timeout: TEST_MS }, async () => {
+    const root = await build({ asset: true })
+    const { product } = await start(root)
+    const file = join(root, 'model', 'assets', 'ring.png')
+
+    await replace(file, RING2)
+    const changed = await get(product, `/bytes/${RING_HASH}`)
+    await replace(file, RING)
+    const restored = await get(product, `/bytes/${RING_HASH}`)
+
+    expect(changed.status).toBe(404)
+    expect(await changed.json()).toEqual({ error: 'No bytes for this hash' })
+    expect(restored.status).toBe(200)
+    expect(new Uint8Array(await restored.arrayBuffer())).toEqual(RING)
+  })
+
+  it('serves the bytes of a hash of an entity from bytes/<hash>', { timeout: TEST_MS }, async () => {
+    const root = await build({ asset: true })
+    const entry = { mediaType: 'image/png', size: RING2.length, width: 3, height: 1 }
+    await writeFile(
+      join(root, 'bytes.json'),
+      JSON.stringify({ [RING_HASH]: { ...entry, size: RING.length, width: 2, height: 2 }, [RING2_HASH]: entry }),
+    )
+    await mkdir(join(root, 'bytes'))
+    await writeFile(join(root, 'bytes', RING2_HASH), RING2)
+    const { product } = await start(root)
+
+    const response = await get(product, `/bytes/${RING2_HASH}`)
+
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(RING2)
+  })
+
+  it('gives 404 for bytes/<hash> that holds other bytes', { timeout: TEST_MS }, async () => {
+    const root = await build({ asset: true })
+    await writeFile(
+      join(root, 'bytes.json'),
+      JSON.stringify({ [RING2_HASH]: { mediaType: 'image/png', size: RING2.length, width: 3, height: 1 } }),
+    )
+    await mkdir(join(root, 'bytes'))
+    await writeFile(join(root, 'bytes', RING2_HASH), RING)
+    const { product } = await start(root)
+
+    expect((await get(product, `/bytes/${RING2_HASH}`)).status).toBe(404)
+  })
+
+  it(
+    'gives 404 with no-store for a build with no bytes.json, and keeps the page and the link',
+    { timeout: TEST_MS },
+    async () => {
+      const { product } = await start(await build())
+
+      const response = await get(product, `/bytes/${RING_HASH}`)
+
+      expect(response.status).toBe(404)
+      expect(response.headers.get('cache-control')).toBe('no-store')
+      expect((await get(product, '/')).status).toBe(200)
+      expect(Object.keys((await connect(product)).ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+    },
+  )
+
+  it('serves no file outside the page and the bytes', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build({ asset: true }))
+
+    expect((await get(product, '/model/assets/ring.png')).status).toBe(404)
+    expect((await get(product, '/bytes.json')).status).toBe(404)
   })
 })

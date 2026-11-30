@@ -39,7 +39,7 @@ The remote port opens a link to a hub in a Node.js process. It follows `nodejs/w
 
 - `link_messages.gd`: static functions for the messages (`hello`, `submit`, `parse`, `is_id`, `new_id`, `as_int`).
 - `link_client.gd`: opens the link, keeps the joined state, and opens a new link after each end.
-- `remote_port.gd`: one port for each subsystem. It gives `read()`, `subscribe(listener)`, `submit(input)`, and `close()`.
+- `remote_port.gd`: one port for each subsystem. It gives `read()`, `subscribe(listener)`, `submit(input)`, `bytes_url(hash)`, and `close()`.
 
 The files use `preload` and no `class_name`. Load them with `preload("res://wishem/link_client.gd")`.
 
@@ -84,6 +84,17 @@ func _on_linked(ports: Array) -> void:
 	print(ports[0].read())
 	ports[0].subscribe(func(event: Dictionary) -> void: print(event["type"]))
 ```
+
+### The URL of bytes
+
+`bytes_url(hash)` of a port gives the URL of the bytes with that hash. It follows the rule of `LINK.md`: the scheme `ws` gives `http`, `wss` gives `https`, the path keeps all text before its last `/`, and `/bytes/` plus the encoded hash follows. The query and the fragment of the link address do not count. When the link address is not a WebSocket address, `bytes_url` gives an empty text.
+
+```gdscript
+# The link address is ws://127.0.0.1:4749/link
+ports[0].bytes_url("sha256-ab")  # http://127.0.0.1:4749/bytes/sha256-ab
+```
+
+The relay of the runner carries one TCP connection. A Godot program in the container cannot open an HTTP request with this URL until the relay carries more connections.
 
 ### The fixture of the link examples
 

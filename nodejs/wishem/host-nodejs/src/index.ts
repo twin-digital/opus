@@ -11,6 +11,8 @@ export {
   startConstruct,
 } from './start-construct.js'
 export type { Construct, ConstructOptions } from './start-construct.js'
+export { createBytesHandler, withBytes } from './bytes-handler.js'
+export type { BytesSource, RequestHandler } from './bytes-handler.js'
 export { serveHub } from './serve-hub.js'
 export type { HubServer, ServeHubOptions } from './serve-hub.js'
 export type { PutBytesOptions, PutBytesResult, StoredBytes } from './byte-store.js'

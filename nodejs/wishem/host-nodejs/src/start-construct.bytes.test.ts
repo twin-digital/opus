@@ -7,7 +7,8 @@ import { hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { RemoteLink, WebSocketLike } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
-import { contentHash, describeBytes } from './describe-bytes.js'
+import { contentHash } from './content-hash.js'
+import { describeBytes } from './describe-bytes.js'
 import type { AssetScan, AssetWrite } from './model-folder-storage.js'
 import { startConstruct } from './start-construct.js'
 import type { Construct, ConstructOptions } from './start-construct.js'
@@ -515,6 +516,85 @@ describe('startConstruct gives each store a byte index', () => {
       expect(result.ok).toBe(true)
       expect(writesOf('product').flatMap((write) => write.written)).toEqual(['assets/iron-ring.png'])
       expect(new Uint8Array(await readFile(p('assets/iron-ring.png')))).toEqual(RING)
+    })
+  })
+
+  describe('a construct serves the bytes of its stores', () => {
+    const get = (target: Construct, rawPath: string) =>
+      fetch(`${target.url}${rawPath}`, { signal: AbortSignal.timeout(LIMIT_MS) })
+    const bytesOf = async (response: Response) => new Uint8Array(await response.arrayBuffer())
+
+    it('serves the bytes of an asset file of the product with the headers of D3', async () => {
+      await makeProduct([[A1, RING_HASH]])
+      await put('assets/ring.png', RING)
+      const started = await start()
+      await writeAfter(0)
+
+      const response = await get(started, `/bytes/${RING_HASH}`)
+
+      expect(response.status).toBe(200)
+      expect(await bytesOf(response)).toEqual(RING)
+      expect(response.headers.get('content-type')).toBe('image/png')
+      expect(response.headers.get('content-length')).toBe('75')
+      expect(response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+      expect(response.headers.get('vary')).toBe('Origin')
+    })
+
+    it('serves a new version after its entry exists, and still serves the old hash', async () => {
+      await makeProduct([[A1, RING_HASH]])
+      await put('assets/ring.png', RING)
+      const started = await start()
+      await writeAfter(0)
+      const scanned = scansOf('product').length
+
+      await saveInOneStep('assets/ring.png', RING2)
+      await scanAfter(scanned)
+      await until(
+        () => RING2_HASH in (started.hub.read()['product-bytes'] as ByteIndexPart),
+        'the entry of the new hash',
+      )
+
+      const fresh = await get(started, `/bytes/${RING2_HASH}`)
+      const old = await get(started, `/bytes/${RING_HASH}`)
+
+      expect(fresh.status).toBe(200)
+      expect(await bytesOf(fresh)).toEqual(RING2)
+      expect(old.status).toBe(200)
+      expect(await bytesOf(old)).toEqual(RING)
+    })
+
+    it('answers 404 for a hash with no entry', async () => {
+      await makeProduct([[A1, RING_HASH]])
+      await put('assets/ring.png', RING)
+      const started = await start()
+      await writeAfter(0)
+
+      const response = await get(started, `/bytes/${RING2_HASH}`)
+
+      expect(response.status).toBe(404)
+      expect(await response.json()).toEqual({ error: 'No bytes for this hash' })
+      expect(response.headers.get('cache-control')).toBe('no-store')
+    })
+
+    it('answers 404 with an error message for a path that is not known', async () => {
+      await makeProduct([])
+      const started = await start()
+
+      const response = await get(started, '/snapshot')
+
+      expect(response.status).toBe(404)
+      expect(await response.json()).toEqual({ error: expect.any(String) })
+    })
+
+    it('serves the bytes of the store store for a construct with no product', async () => {
+      const started = await start({ product: undefined })
+      const stored = await started.bytes.store.put(RING)
+      expect(stored.ok).toBe(true)
+
+      const response = await get(started, `/bytes/${RING_HASH}`)
+
+      expect(response.status).toBe(200)
+      expect(await bytesOf(response)).toEqual(RING)
     })
   })
 })

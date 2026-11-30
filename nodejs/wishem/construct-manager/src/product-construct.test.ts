@@ -478,6 +478,59 @@ describe('a product construct with a byte index', () => {
     expect(await port.submit(setHash(H2))).toMatchObject({ ok: true })
   })
 
+  describe('readBytes', () => {
+    const PNG = new Uint8Array([1, 2, 3])
+    const fetchWith = (construct: ProductConstruct, hash: string) =>
+      fetch(`${construct.url}/bytes/${hash}`, { signal: AbortSignal.timeout(10000) })
+
+    it('serves the bytes of a hash of the part bytes', async () => {
+      const readBytes = vi.fn((_hash: string) => Promise.resolve<Uint8Array | undefined>(PNG))
+      const construct = await begin({ bytes: { [H1]: RING }, readBytes })
+      const response = await fetchWith(construct, H1)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toBe('image/png')
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+      expect(readBytes).toHaveBeenCalledExactlyOnceWith(H1)
+    })
+
+    it('answers 404 for a hash with no entry, and does not call readBytes', async () => {
+      const readBytes = vi.fn((_hash: string) => Promise.resolve<Uint8Array | undefined>(PNG))
+      const construct = await begin({ bytes: { [H1]: RING }, readBytes })
+      const response = await fetchWith(construct, H2)
+      expect(response.status).toBe(404)
+      expect(readBytes).not.toHaveBeenCalled()
+    })
+
+    it('gives other requests to handleRequest', async () => {
+      const readBytes = () => Promise.resolve<Uint8Array | undefined>(PNG)
+      const construct = await begin({
+        bytes: { [H1]: RING },
+        readBytes,
+        handleRequest: (_request, response) => {
+          response.writeHead(200, { 'Content-Type': 'text/plain' })
+          response.end('ok')
+        },
+      })
+      const page = await fetch(`${construct.url}/`, { signal: AbortSignal.timeout(10000) })
+      expect(await page.text()).toBe('ok')
+      expect((await fetchWith(construct, H1)).status).toBe(200)
+    })
+
+    it('answers 404 with no-store for readBytes and no part bytes', async () => {
+      const readBytes = vi.fn((_hash: string) => Promise.resolve<Uint8Array | undefined>(PNG))
+      const construct = await begin({ readBytes })
+      const response = await fetchWith(construct, H1)
+      expect(response.status).toBe(404)
+      expect(response.headers.get('cache-control')).toBe('no-store')
+      expect(readBytes).not.toHaveBeenCalled()
+    })
+
+    it('answers 404 with no readBytes', async () => {
+      const construct = await begin({ bytes: { [H1]: RING } })
+      expect((await fetchWith(construct, H1)).status).toBe(404)
+    })
+  })
+
   it('makes the same parts with createProductHub', () => {
     const hub = createProductHub({ model: assetModel, running: false, bytes: { [H1]: RING } })
     hub.start()

@@ -206,7 +206,7 @@ const wrap = (line, maxWidth, maxLines) => {
  * `shape` is `person`, `system`, `external`, `container`, `store`, or `component`.
  */
 const element = (c, item) => {
-  const { x, y, w, h, shape, name, type, description, pkg, focus = false } = item
+  const { x, y, w, h, shape, name, type, description, pkg, focus = false, descriptionLines = DESCRIPTION_LINES } = item
   const style = shapeStyle(c, shape, focus)
   const attributes = `fill="${style.fill}" stroke="${style.stroke}" filter="url(#shadow)"`
   const out = [shape === 'store' ? `<path d="${cylinder(item, STORE_RY)}" ${attributes}/>` : rect(item, 14, attributes)]
@@ -220,7 +220,7 @@ const element = (c, item) => {
     { line: name, size: SIZE.name, weight: 600, color: style.ink, lead: LEAD.name },
     { line: type, size: SIZE.detail, weight: 400, color: style.muted, lead: LEAD.type },
     ...(pkg === undefined ? [] : [{ line: pkg, size: SIZE.detail, weight: 400, color: style.muted, lead: LEAD.type }]),
-    ...(description === undefined ? [] : wrap(description, inner, DESCRIPTION_LINES)).map((line) => ({
+    ...(description === undefined ? [] : wrap(description, inner, descriptionLines)).map((line) => ({
       line,
       size: SIZE.detail,
       weight: 400,
@@ -262,6 +262,18 @@ const labelLines = (label) => {
   }
   const split = label.indexOf(' [')
   return split === -1 ? [label] : [label.slice(0, split), label.slice(split + 1)]
+}
+
+/** The chips that the current diagram draws. */
+const chips = []
+
+/** Fails the run when a chip is less than 4 units from an edge of the image. */
+const checkChips = (width, height) => {
+  for (const { x, y, w, h, line } of chips.splice(0)) {
+    if (x < 4 || y < 4 || x + w > width - 4 || y + h > height - 4) {
+      throw new Error(`The label "${line.replaceAll('\n', ' ')}" is less than 4 units from the edge of the image`)
+    }
+  }
 }
 
 /** The size of the chip of a label. */
@@ -368,6 +380,7 @@ const arrow = (c, item) => {
     const { line, at } = item.label
     const lines = labelLines(line)
     const chip = chipSize(line)
+    chips.push({ x: at[0] - chip.w / 2, y: at[1] - chip.h / 2, w: chip.w, h: chip.h, line })
     const color = item.tone === 'flow' ? c.flow : c.fgMuted
     out.push(
       rect(
@@ -496,6 +509,7 @@ const relationship = (c, item) => {
   if (label !== undefined) {
     const chip = chipSize(label.line)
     const [ax, ay] = label.at
+    chips.push({ x: ax - chip.w / 2, y: ay - chip.h / 2, w: chip.w, h: chip.h, line: label.line })
     out.push(
       rect(
         { x: ax - chip.w / 2, y: ay - chip.h / 2, w: chip.w, h: chip.h },
@@ -814,7 +828,7 @@ const cProcess = el(
 const cPcp = el(
   'container',
   COLUMN,
-  cProcess.y + CARD_H + 150,
+  cProcess.y + CARD_H + 200,
   'Product construct process',
   '[Container: Node.js]',
   'Runs one product construct.',
@@ -917,7 +931,7 @@ const cReactServer = el(
   cReactPage.y + CARD_H + 150,
   'React page server',
   '[Container: Node.js]',
-  'Serves the page and passes its link.',
+  'Serves the page and passes its link and bytes.',
   { pkg: 'Package: three-renderers' },
 )
 const cSample = el(
@@ -926,7 +940,7 @@ const cSample = el(
   cReactServer.y + CARD_H + 110,
   'Sample construct process',
   '[Container: Node.js]',
-  'Runs the sample construct and serves its link.',
+  'Runs the sample construct and serves its link and bytes.',
   { pkg: 'Package: three-renderers' },
 )
 const cPixiProcess = el(
@@ -935,7 +949,7 @@ const cPixiProcess = el(
   cSample.y + CARD_H + 110,
   'PixiJS process',
   '[Container: Node.js]',
-  'Serves the page and passes its link.',
+  'Serves the page and passes its link and bytes.',
   { pkg: 'Package: pixi-page' },
 )
 const cPixiPage = el(
@@ -981,7 +995,7 @@ const cBuild = el(
   cGodotExport.y + CARD_H + 110,
   'Product build',
   '[Container: files]',
-  'Holds run.mjs, construct.mjs, the page, and the model.',
+  'Holds run.mjs, construct.mjs, the page, the bytes, the model.',
   { h: STORE_H, pkg: 'Package: product-build' },
 )
 const cProductPage = el(
@@ -999,7 +1013,7 @@ const cConstructProcess = el(
   cProductPage.y + CARD_H + 150,
   'Construct process',
   '[Container: Node.js]',
-  'Runs the product and its scripts, serves its page.',
+  'Runs the product and its scripts, serves page and bytes.',
   { pkg: 'Package: product-build' },
 )
 const cReaperRun = el(
@@ -1082,7 +1096,7 @@ const LY = {
   pr: { x: 580, ex: 90, en: 90 },
   pc: { x: 355, ex: 18, en: 70 },
   mr: { x: 442, ex: 14, en: 51 },
-  mp: { x: 518, ex: 14, en: 21 },
+  mp: { x: 620, ex: 14, en: 21 },
   ps: { x: 558, ex: 78, en: 90 },
   cs: { x: 542, ex: 81, en: 70 },
   ms: { x: 520, ex: 38, en: 14 },
@@ -1268,7 +1282,7 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has twenty-eight containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder and the workbench scripts folder, and looks at the three pages. The page gets page code over HTTP and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads the product scripts folder. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers. The React page server and the PixiJS process pass the link over a WebSocket to the sample construct process, which reads the product model folder. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm.',
+    'Wishem has twenty-eight containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder and the workbench scripts folder, and looks at the three pages. The page gets page code and bytes over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads the product scripts folder. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its asset files. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page, the bytes of the build, and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm.',
   width: CONTAINERS_WIDTH,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1320,9 +1334,15 @@ const containers = {
     designerArrow(12, 'quiet', cWorkbenchScripts, cWorkbenchScripts.y + 40, 'Edits files [text editor]', 625),
 
     // The workbench process
-    stacked('quiet', cPage, cProcess, 100, 'Gets page code [HTTP]'),
+    stacked('quiet', cPage, cProcess, 100, 'Gets page code\nand bytes\n[HTTP]'),
     stacked('flow', cPage, cProcess, 265, 'Connects to the hub\nand to each product\nconstruct [WebSocket]'),
-    stacked('flow', cProcess, cPcp, 100, 'Starts, stops, and\nreaches the hub\n[child process,\nlink over IPC]'),
+    stacked(
+      'flow',
+      cProcess,
+      cPcp,
+      110,
+      'Starts, stops,\nreaches the hub,\nand gives bytes\n[child process,\nlink and bytes\nover IPC]',
+    ),
     stacked('flow', cProcess, cPcp, 240, 'Passes the\nproduct links\n[WebSocket]'),
     rel(
       'flow',
@@ -1462,7 +1482,7 @@ const containers = {
         [LANE_COMMAND_PCP_X, cPcp.y + LY.mp.en],
         right(cPcp, cPcp.y + LY.mp.en),
       ],
-      'Starts, stops,\nand reaches\nthe hub [IPC]',
+      'Starts, stops,\nreaches the hub,\nand gives bytes\n[child process,\nlink and bytes\nover IPC]',
       [LANE_COMMAND_PCP_X, cCheck.y + 190],
     ),
     stacked('quiet', cCommand, cModel, 150, 'Reads, watches, and\nwrites [file system]'),
@@ -1483,9 +1503,9 @@ const containers = {
     blobsFromCommand(),
 
     // The React page server
-    stacked('quiet', cReactPage, cReactServer, 100, 'Gets page code [HTTP]'),
+    stacked('quiet', cReactPage, cReactServer, 100, 'Gets page code\nand bytes\n[HTTP]'),
     stacked('flow', cReactPage, cReactServer, 250, 'Connects to the hub [WebSocket link]'),
-    stacked('flow', cReactServer, cSample, 165, 'Passes the link [WebSocket]'),
+    stacked('flow', cReactServer, cSample, 165, 'Passes the link and\nbytes [WebSocket, HTTP]'),
 
     // The sample construct process reads the product model folder
     rel(
@@ -1501,8 +1521,8 @@ const containers = {
     ),
 
     // The PixiJS process
-    stacked('flow', cPixiProcess, cSample, 165, 'Passes the link [WebSocket]'),
-    stacked('quiet', cPixiPage, cPixiProcess, 100, 'Gets page code [HTTP]'),
+    stacked('flow', cPixiProcess, cSample, 165, 'Passes the link and\nbytes [WebSocket, HTTP]'),
+    stacked('quiet', cPixiPage, cPixiProcess, 100, 'Gets page code\nand bytes\n[HTTP]'),
     stacked('flow', cPixiPage, cPixiProcess, 250, 'Connects to the hub [WebSocket link]'),
 
     // The Godot application and the Godot runner
@@ -1554,7 +1574,7 @@ const containers = {
       'Reads\n[file system]',
       [BUILD_LANE_X, cBuild.y + STORE_H + UNIT_GAP / 2],
     ),
-    stacked('quiet', cProductPage, cConstructProcess, 100, 'Gets page code [HTTP]'),
+    stacked('quiet', cProductPage, cConstructProcess, 100, 'Gets page code\nand bytes\n[HTTP]'),
     stacked('flow', cProductPage, cConstructProcess, 250, 'Connects to the hub [WebSocket link]'),
     stacked('quiet', cProductProcess, cReaperRun, 100, 'Starts [child process,\ndetached]'),
     stacked('quiet', cReaperRun, cConstructProcess, 100, 'Kills [SIGKILL]'),
@@ -1871,7 +1891,8 @@ const wVite = wpComponent(
   1,
   'Vite development server',
   '[Component: Vite]',
-  'Serves the page code and the product views, and passes the links.',
+  'Serves the page and the product views, gives /bytes/<hash> and /constructs/<id>/bytes/<hash>, and passes the links.',
+  { y: WP_ROW(1) - 20, h: CARD_H + 20, descriptionLines: 4 },
 )
 const wConstruct = wpComponent(
   RIGHT,
@@ -1955,7 +1976,7 @@ const wHost = wpComponent(
 
 const WP_GROUP_Y = 244
 const WP_GROUP_BOTTOM = WP_ROW(6) + CARD_H + 30
-const WP_FOLDER_Y = WP_GROUP_BOTTOM + 72
+const WP_FOLDER_Y = WP_GROUP_BOTTOM + 96
 const WP_FOLDER_H = 112
 const wModel = el(
   'store',
@@ -2024,7 +2045,7 @@ const componentsWorkbenchProcess = {
   name: 'components-workbench-process',
   title: 'Component diagram: the workbench process',
   description:
-    'The workbench process has ten components. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. An MCP client outside the process calls the tools of the tool server with a bearer token. The tool server reads the model and sends the changes through a port of the workbench construct, and reads the views, the scripts, the guide, and the system prompt in the files of its store. The page gets page code from the Vite development server and connects to the hub and to each product construct through it. The Vite development server passes the link to the workbench construct, and the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, and the asset files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script.',
+    'The workbench process has ten components. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. An MCP client outside the process calls the tools of the tool server with a bearer token. The tool server reads the model and sends the changes through a port of the workbench construct, and reads the views, the scripts, the guide, and the system prompt in the files of its store. The page gets page code and bytes from the Vite development server, and connects to the hub and to each product construct through it. The Vite development server passes the link and the requests for /bytes/ to the workbench construct, answers /constructs/<id>/bytes/<hash> from the bytes of the product construct and of the workbench construct, and passes the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, and the asset files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link, and gives it bytes. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script.',
   width: WP_WIDTH,
   height: WP_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -2056,14 +2077,17 @@ const componentsWorkbenchProcess = {
     wBlobs,
 
     // The path of the page to the construct
-    rel('quiet', [bottom(wPage, 790), top(wVite, 790)], 'Gets page code [HTTP]', [790, 216]),
+    rel('quiet', [bottom(wPage, 790), top(wVite, 790)], 'Gets page code\nand bytes [HTTP]', [790, 216]),
     rel(
       'flow',
       [bottom(wPage, 600), top(wVite, 600)],
       'Connects to the hub and each\nproduct construct [WebSocket]',
       [600, 216],
     ),
-    rel('flow', [bottom(wVite, 630), top(wConstruct, 630)], 'Passes the link [WebSocket]', [630, WP_MID(1)]),
+    rel('flow', [bottom(wVite, 665), top(wConstruct, 665)], 'Passes the link and\nbytes [WebSocket, HTTP]', [
+      665,
+      WP_MID(1),
+    ]),
     rel(
       'flow',
       [
@@ -2142,8 +2166,8 @@ const componentsWorkbenchProcess = {
     rel(
       'flow',
       [bottom(wLauncher, 173), top(wPcp, 173)],
-      'Starts, stops, and reaches the hub\n[child process, link over IPC]',
-      [173, WP_GROUP_BOTTOM + 24],
+      'Starts, stops, reaches the hub,\nand gives bytes [child process,\nlink and bytes over IPC]',
+      [173, WP_GROUP_BOTTOM + 40],
     ),
 
     // The storage subsystems and the generator
@@ -2935,10 +2959,12 @@ const shadowFilter = (c, theme) =>
 const renderDiagram = (diagram, theme, tokens) => {
   const c = buildColors(tokens, theme)
   const { width, height } = diagram
+  chips.length = 0
   const body = order
     .flatMap((kind) => diagram.items.filter((item) => item.kind === kind))
     .map((item) => layers[item.kind](c, item))
     .join('\n')
+  checkChips(width, height)
   const title = text(c, {
     x: 24,
     y: 36,

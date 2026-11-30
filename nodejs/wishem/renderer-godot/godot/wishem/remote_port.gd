@@ -36,14 +36,16 @@ var _link: LinkState
 var _send: Callable
 var _close: Callable
 var _listeners: Array[Callable] = []
+var _bytes_base: String
 
 
-func _init(link: LinkState, port_id: String, port_kind: String, send: Callable, close_link: Callable) -> void:
+func _init(link: LinkState, port_id: String, port_kind: String, send: Callable, close_link: Callable, bytes_base: String = "") -> void:
 	_link = link
 	id = port_id
 	kind = port_kind
 	_send = send
 	_close = close_link
+	_bytes_base = bytes_base
 
 
 ## Gives the joined state. After the link ends, it gives the last state.
@@ -66,6 +68,13 @@ func submit(input: Dictionary) -> Submission:
 	else:
 		_send.call(id, input, submission)
 	return submission
+
+
+## Gives the URL of the bytes with this hash, or an empty text when the link address is not a WebSocket address.
+func bytes_url(hash: String) -> String:
+	if _bytes_base.is_empty():
+		return ""
+	return _bytes_base + hash.uri_encode()
 
 
 ## Closes the link of this port.
