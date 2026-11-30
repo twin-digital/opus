@@ -186,7 +186,7 @@ test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a s
 })
 
 test('step 8: a failed load draws nothing, and a new URL or a new link draws again', async ({ browser, baseURL }) => {
-  // A new context never loaded `H1`, so no cache holds it.
+  // A Playwright route turns off the HTTP cache. The test checks the failed-load flow, not a cache effect.
   const context = await browser.newContext({ baseURL })
   const { link, port } = await openWorkbench()
   try {

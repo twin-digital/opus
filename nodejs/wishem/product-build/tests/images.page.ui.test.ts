@@ -8,9 +8,10 @@ import { ASSET_COMPONENT, H1, H2, makeProduct, writeProduct, writeRings } from '
 import { addresses, cleanup, extract, SAMPLE, SCRIPTS, start, tempFolder, waitFor, WISHEM, within } from './support.ts'
 
 const DOWN = 'No link. The page tries again.'
-const WAIT_MS = 20_000
-const SHOW_MS = 30_000
-const BUILD_MS = 90_000
+// Each test has at most 4 waits of WAIT_MS and 4 of SHOW_MS. The test limit is above that sum.
+const WAIT_MS = 5_000
+const SHOW_MS = 6_000
+const BUILD_MS = 25_000
 
 let root = ''
 
@@ -24,7 +25,7 @@ const expectSize = (page: Page, size: number[]) =>
   expect.poll(() => sizeOf(page), { timeout: SHOW_MS, message: `the image is ${size.join(' by ')}` }).toEqual(size)
 
 test.beforeAll(async () => {
-  test.setTimeout(240_000)
+  test.setTimeout(35_000)
   const made = makeProduct()
   writeProduct(made.product, H1, H2)
   writeRings(made.product)
@@ -58,13 +59,13 @@ test.beforeAll(async () => {
 test.afterAll(cleanup)
 
 test('the page draws the image of an asset, and draws it again after a new start', async ({ page }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(55_000)
   const status = page.locator('#status')
   // The first start.
   const first = start(process.execPath, ['run.mjs', '--port', '0', '--paused'], root)
   const found = await waitFor('the link line', () => addresses(first.lines), WAIT_MS)
   const port = new URL(found.link).port
-  await page.goto(found.page)
+  await page.goto(found.page, { timeout: WAIT_MS })
   await expectSize(page, [2, 2])
   await page.evaluate(() => {
     ;(window as unknown as { reloadMarker: boolean }).reloadMarker = true
@@ -79,10 +80,24 @@ test('the page draws the image of an asset, and draws it again after a new start
   await waitFor('the link line', () => addresses(second.lines), WAIT_MS)
   await expect(status).toHaveText('', { timeout: SHOW_MS })
   await expectSize(page, [2, 2])
-
-  // A third start with the hash of the second image: the new link draws it.
+  expect(await page.evaluate(() => (window as unknown as { reloadMarker?: boolean }).reloadMarker)).toBe(true)
   second.kill('SIGINT')
   expect(await within('the stop', second.exit, WAIT_MS)).toBe(0)
+})
+
+test('a new start with the hash of the second image draws it', async ({ page }) => {
+  test.setTimeout(50_000)
+  const status = page.locator('#status')
+  const first = start(process.execPath, ['run.mjs', '--port', '0', '--paused'], root)
+  const found = await waitFor('the link line', () => addresses(first.lines), WAIT_MS)
+  const port = new URL(found.link).port
+  await page.goto(found.page, { timeout: WAIT_MS })
+  await expectSize(page, [2, 2])
+  await page.evaluate(() => {
+    ;(window as unknown as { reloadMarker: boolean }).reloadMarker = true
+  })
+  first.kill('SIGINT')
+  expect(await within('the stop', first.exit, WAIT_MS)).toBe(0)
   await expect(status).toHaveText(DOWN, { timeout: SHOW_MS })
   const statePath = join(root, 'model', 'state.json')
   const state = (await readFile(statePath, 'utf8')).replace(
@@ -91,10 +106,10 @@ test('the page draws the image of an asset, and draws it again after a new start
   )
   expect(state).toContain(ASSET_COMPONENT)
   await writeFile(statePath, state)
-  const third = start(process.execPath, ['run.mjs', '--port', port, '--paused'], root)
-  await waitFor('the link line', () => addresses(third.lines), WAIT_MS)
+  const second = start(process.execPath, ['run.mjs', '--port', port, '--paused'], root)
+  await waitFor('the link line', () => addresses(second.lines), WAIT_MS)
   await expectSize(page, [3, 1])
   expect(await page.evaluate(() => (window as unknown as { reloadMarker?: boolean }).reloadMarker)).toBe(true)
-  third.kill('SIGINT')
-  expect(await within('the stop', third.exit, WAIT_MS)).toBe(0)
+  second.kill('SIGINT')
+  expect(await within('the stop', second.exit, WAIT_MS)).toBe(0)
 })
