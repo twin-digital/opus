@@ -24,9 +24,9 @@ import { startSampleConstruct } from './sample-construct.js'
 
 // Steps 9 to 13 of the test guide, PixiJS page. The expected time of each wait is less than 2 seconds (a start: 3 seconds).
 // Each wait has its own limit: WAIT_MS (3 times the expected time) or START_MS.
-// The longest test (step 11) has the limits 4 of START_MS and 10 of WAIT_MS, so 96 seconds. A late start adds 2 of START_MS for
-// each of its 2 starts. The sum of all limits of a failed run is 132 seconds, and the test timeout is 145 seconds.
-// The test of the late start has 1 ms for the start, and then at most 2 of START_MS for the cleanup and 30 checks of the port with 1 second each (at most 52 seconds in all).
+// The longest test is step 10: 17 of WAIT_MS and 1 of START_MS, so 111 seconds (120 with the close of the construct in afterEach).
+// Step 11 has 10 of WAIT_MS and 4 of START_MS: 96 seconds (105 with the close). A failed run of step 11 is at most 141 seconds. The test timeout is 145 seconds.
+// The test of the late start holds the start until the limit of 1 ms. The cleanup has at most 2 of START_MS, the port check 1 of 1 second, and the close in finally 1 of START_MS.
 const HUB_PORT = 4183
 const WAIT_MS = 6000
 const START_MS = 9000
@@ -96,12 +96,18 @@ const within = <T>(what: string, promise: Promise<T>, ms = WAIT_MS) => {
   })
 }
 
-const start = async (modelFolder: string, startMs = START_MS) => {
-  const starting = startSampleConstruct({ port: HUB_PORT, paused: true, modelFolder })
+interface HeldStart {
+  starting: Promise<ProductConstruct>
+  atLimit: () => void
+}
+
+const start = async (modelFolder: string, startMs = START_MS, held?: HeldStart) => {
+  const starting = held?.starting ?? startSampleConstruct({ port: HUB_PORT, paused: true, modelFolder })
   try {
     construct = await within('start of the construct', starting, startMs)
     return construct
   } catch (error) {
+    held?.atLimit()
     // A start that ends late is closed and awaited, so no construct keeps the port.
     await within(
       'close of a late start',
@@ -281,14 +287,20 @@ const portOpen = (port: number) =>
 test('a start that ends after its limit is closed and leaves no construct on the port', async () => {
   const made = makeProduct()
   folder = made.folder
-  await expect(start(made.product, 1)).rejects.toThrow('timeout: start of the construct')
-  // An open port during the expected time of a start (3 seconds) shows a construct that stays.
-  const opened: boolean[] = []
-  for (let tick = 0; tick < 30; tick += 1) {
-    opened.push(await within('check of the port', portOpen(HUB_PORT), 1000))
-    await new Promise((resolve) => setTimeout(resolve, 100))
+  const gate = Promise.withResolvers<void>()
+  const starting = gate.promise.then(() =>
+    startSampleConstruct({ port: HUB_PORT, paused: true, modelFolder: made.product }),
+  )
+  let late: ProductConstruct | undefined
+  try {
+    await expect(start(made.product, 1, { starting, atLimit: gate.resolve })).rejects.toThrow(
+      'timeout: start of the construct',
+    )
+    late = await starting
+    expect(await within('check of the port', portOpen(HUB_PORT), 1000)).toBe(false)
+  } finally {
+    await within('close of the late construct', late?.close() ?? Promise.resolve(), START_MS)
   }
-  expect(opened).not.toContain(true)
 })
 
 test('step 9: the page draws the image of the asset at the top left of the color', async ({ page }) => {

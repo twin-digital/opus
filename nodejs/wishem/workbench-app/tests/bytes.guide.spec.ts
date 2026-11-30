@@ -19,9 +19,9 @@ import {
 } from './bytes-support.js'
 
 // Steps 9 and 9a of "The test guide": the browser draws the bytes of an asset from the address of the page.
-// Each wait has its own limit of 10 seconds (the start of `play` takes about 1 second). `startPlay` has 3 limits.
-// Step 9a has 7 limits (70 seconds), the other tests at most 5 (50 seconds). The test limit is 80 seconds.
-test.setTimeout(80_000)
+// Waits have their own limit: WAIT_MS (10 seconds), or FETCH_MS (5 seconds) for a request count. `page.goto`, `context.newPage`, and the direct `page.evaluate` calls have no limit of their own.
+// The test "a second page of the context" has the most limits (`startPlay` 30 seconds, 2 stage images, 2 draws, 3 request counts): 85 seconds. The test limit is 100 seconds.
+test.setTimeout(100_000)
 
 const fixtureFile = (name: string) =>
   readFileSync(resolve(import.meta.dirname, 'fixtures', 'bytes', 'product', 'assets', name))
