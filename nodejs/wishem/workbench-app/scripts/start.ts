@@ -1,7 +1,7 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
-import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -301,12 +301,29 @@ const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
   server.watcher.add(views)
   server.watcher.on('add', onSidecar).on('change', onSidecar).on('unlink', onSidecar)
 
+  // The watcher of Vite gives no event for a file that arrives during its scan. This watch exists before the first run.
+  let startWatch: FSWatcher | undefined
+  const watchFailed = (error: unknown) => {
+    log(`wishem: error: the watch of the sidecars failed (${errorMessage(error)})`)
+  }
+  try {
+    startWatch = watch(views, (_event, name) => {
+      if (name?.endsWith(SIDECAR_SUFFIX) === true) {
+        request()
+      }
+    })
+    startWatch.on('error', watchFailed)
+  } catch (error) {
+    watchFailed(error)
+  }
+
   request()
 
   return {
     stop: async () => {
       unsubscribe()
       port.close()
+      startWatch?.close()
       server.watcher.off('add', onSidecar).off('change', onSidecar).off('unlink', onSidecar)
       server.watcher.unwatch(views)
       await state.running
