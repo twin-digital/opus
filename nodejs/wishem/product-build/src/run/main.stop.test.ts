@@ -25,6 +25,8 @@ import { earlyConstruct, KILL_WAIT_MS, linkedConstruct } from './stop-support.js
 const BUILD_MS = 15_000
 const TEST_MS = 15_000
 const SLOW_TEST_MS = 25_000
+// The signal of run.mjs follows the death of the construct process by this time. The wait of run.mjs is 10 times longer.
+const LATE_SIGNAL_MS = 50
 
 let build: RunBuild
 
@@ -139,6 +141,45 @@ describe('run.mjs of a real build: the stop', () => {
       started.signalGroup('SIGINT')
 
       expect(await started.exit).toBe(0)
+      expect(pidAlive(pid)).toBe(false)
+      expect(await isFree(port)).toBe(true)
+      expect(groupAlive(started)).toBe(false)
+    },
+  )
+
+  it(
+    'ends with exit code 0 when the signal of run.mjs arrives after the construct process died from SIGINT',
+    { timeout: TEST_MS },
+    async () => {
+      const port = await freePort()
+      const started = runProduct(build.folder, ['--port', String(port)], { preload: HOLD_EARLY })
+      const pid = await earlyConstruct(started)
+
+      process.kill(pid, 'SIGINT')
+      await until(
+        () => !pidAlive(pid),
+        () => started.output(),
+      )
+      await new Promise((resolve) => setTimeout(resolve, LATE_SIGNAL_MS))
+      started.child.kill('SIGINT')
+
+      expect(await started.exit).toBe(0)
+      expect(await isFree(port)).toBe(true)
+      expect(groupAlive(started)).toBe(false)
+    },
+  )
+
+  it.each(['SIGINT', 'SIGTERM'] as const)(
+    'ends with exit code 1 when only the construct process gets %s',
+    { timeout: TEST_MS },
+    async (signal) => {
+      const port = await freePort()
+      const started = runProduct(build.folder, ['--port', String(port)], { preload: HOLD_EARLY })
+      const pid = await earlyConstruct(started)
+
+      process.kill(pid, signal)
+
+      expect(await started.exit).toBe(1)
       expect(pidAlive(pid)).toBe(false)
       expect(await isFree(port)).toBe(true)
       expect(groupAlive(started)).toBe(false)
