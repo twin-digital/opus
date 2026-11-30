@@ -1,29 +1,22 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
-import { hubInputs, type Port } from '@thrashplay/wishem-hub'
-import {
-  ASSETS,
-  H1,
-  H2,
-  RING,
-  RING2,
-  WAIT_MS,
-  assetHash,
-  endState,
-  openWorkbench,
-  putRing,
-  until,
-} from './bytes-support.js'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
+import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { ASSETS, H1, H2, LINK, RING, RING2, WAIT_MS, assetHash, putRing, until } from './bytes-support.js'
 
 // Steps 2 to 6 and 8 of "The test guide": the stage draws the image of an asset.
-// The longest test has at most 27 waits of 10 seconds (WAIT_MS). The expected time of a wait is less than 2 seconds: the timeout is 300 seconds.
-test.setTimeout(300_000)
+// The expected time of a wait is less than 1 second. Each wait has its own limit of WAIT_MS (10 seconds).
+// The longest test has at most 48 waits (beforeEach 4, steps 2 to 6 at most 44): the sum is 480 seconds, and the timeout is 600 seconds.
+test.setTimeout(600_000)
+
+const lateCleanups: Promise<unknown>[] = []
 
 /**
- * Rejects when the work does not settle in WAIT_MS. A late result goes to `onLate`.
+ * Rejects when the work does not settle in `ms`. A result that arrives after the limit goes to `onLate`.
+ * `settleLate` awaits that cleanup.
  */
-const bounded = async <T>(name: string, work: Promise<T>, onLate?: (value: T) => unknown): Promise<T> => {
+const bounded = async <T>(name: string, work: Promise<T>, onLate?: (value: T) => unknown, ms = WAIT_MS): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   const state = { late: false }
   try {
@@ -32,22 +25,74 @@ const bounded = async <T>(name: string, work: Promise<T>, onLate?: (value: T) =>
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
           state.late = true
-          reject(new Error(`Timeout of ${String(WAIT_MS)} ms while waiting for: ${name}`))
-        }, WAIT_MS)
+          reject(new Error(`Timeout of ${String(ms)} ms while waiting for: ${name}`))
+        }, ms)
       }),
     ])
   } finally {
     clearTimeout(timer)
     if (state.late) {
-      void work.then((value) => onLate?.(value)).catch(() => undefined)
+      lateCleanups.push(work.then((value) => onLate?.(value)).catch(() => undefined))
     }
   }
 }
 
-const openBounded = () =>
-  bounded('open of the workbench', openWorkbench(), (late) => {
-    late.link.close()
-  })
+// Awaits the cleanup of each result that arrived after its limit.
+const settleLate = async () => {
+  await Promise.allSettled(lateCleanups.splice(0))
+}
+
+/**
+ * A link to the workbench with an input port. `close` closes the link and its socket.
+ * A link that opens after the limit is closed.
+ */
+const openBounded = async () => {
+  const socket = new WebSocket(LINK)
+  try {
+    const link = await bounded(
+      'open of the workbench',
+      webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }])),
+      (late) => {
+        late.close()
+      },
+    )
+    const port: Port = link.ports.guide
+    const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
+    return {
+      port,
+      entry,
+      close: () => {
+        link.close()
+        socket.close()
+      },
+    }
+  } catch (error) {
+    socket.close()
+    await settleLate()
+    throw error
+  }
+}
+
+/**
+ * Puts the asset file to `RING` and stops `play`.
+ */
+const endState = async () => {
+  const { port, entry, close } = await openBounded()
+  try {
+    if (assetHash(port) !== H1) {
+      const applied = until(port, 'H1 in the asset', () => assetHash(port) === H1)
+      putRing(RING)
+      await applied
+    }
+    if (entry() !== undefined && entry()?.status !== 'stopped') {
+      await bounded('stop of play', port.submit(constructInputs.stop('play')))
+      await until(port, 'play stopped', () => entry()?.status === 'stopped')
+    }
+  } finally {
+    close()
+    await settleLate()
+  }
+}
 
 const STAGE = 'section[aria-label="Stage"]'
 const COLORS = new Map([
@@ -73,23 +118,24 @@ const control = (page: Page, name: string) =>
 /**
  * The natural size and the first pixel of the `img` of the stage, or `null` with no `img`.
  */
-const picture = (page: Page) =>
-  page.evaluate((selector) => {
-    const image = document.querySelector<HTMLImageElement>(`${selector} img`)
-    if (image === null) {
-      return null
-    }
-    const canvas = document.createElement('canvas')
-    canvas.width = image.naturalWidth
-    canvas.height = image.naturalHeight
-    const context = canvas.getContext('2d')
-    const pixel: number[] = []
-    if (image.naturalWidth > 0 && context !== null) {
-      context.drawImage(image, 0, 0)
-      pixel.push(...context.getImageData(0, 0, 1, 1).data)
-    }
-    return { width: image.naturalWidth, height: image.naturalHeight, src: image.getAttribute('src'), pixel }
-  }, STAGE)
+const picture = (page: Page) => bounded('picture of the stage', page.evaluate(pictureOf, STAGE))
+
+const pictureOf = (selector: string) => {
+  const image = document.querySelector<HTMLImageElement>(`${selector} img`)
+  if (image === null) {
+    return null
+  }
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const context = canvas.getContext('2d')
+  const pixel: number[] = []
+  if (image.naturalWidth > 0 && context !== null) {
+    context.drawImage(image, 0, 0)
+    pixel.push(...context.getImageData(0, 0, 1, 1).data)
+  }
+  return { width: image.naturalWidth, height: image.naturalHeight, src: image.getAttribute('src'), pixel }
+}
 
 /**
  * Waits until the `img` of the stage has the natural size and the color of the bytes with the hash.
@@ -116,31 +162,33 @@ const expectImage = async (page: Page, hash: string) => {
 /**
  * Resolves when the stage has no `img`: now, and after each change of the page.
  */
-const imageGone = (page: Page) =>
-  page.evaluate(
-    ({ selector, ms }) =>
-      new Promise<void>((resolveGone, reject) => {
-        const gone = () => document.querySelector(`${selector} img`) === null
-        const timer = setTimeout(() => {
-          observer.disconnect()
-          reject(new Error(`the image is still in the stage after ${String(ms)} ms`))
-        }, ms)
-        const observer = new MutationObserver(() => {
-          if (gone()) {
-            clearTimeout(timer)
-            observer.disconnect()
-            resolveGone()
-          }
-        })
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true })
-        if (gone()) {
-          clearTimeout(timer)
-          observer.disconnect()
-          resolveGone()
-        }
-      }),
-    { selector: STAGE, ms: WAIT_MS },
-  )
+const imageGone = (page: Page) => {
+  const work = bounded('image gone', page.evaluate(goneIn, { selector: STAGE, ms: WAIT_MS }), undefined, 2 * WAIT_MS)
+  work.catch(() => undefined)
+  return work
+}
+
+const goneIn = ({ selector, ms }: { selector: string; ms: number }) =>
+  new Promise<void>((resolveGone, reject) => {
+    const gone = () => document.querySelector(`${selector} img`) === null
+    const timer = setTimeout(() => {
+      observer.disconnect()
+      reject(new Error(`the image is still in the stage after ${String(ms)} ms`))
+    }, ms)
+    const observer = new MutationObserver(() => {
+      if (gone()) {
+        clearTimeout(timer)
+        observer.disconnect()
+        resolveGone()
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true })
+    if (gone()) {
+      clearTimeout(timer)
+      observer.disconnect()
+      resolveGone()
+    }
+  })
 
 /**
  * Writes the asset file, and waits for the value in the part `product`.
@@ -163,10 +211,11 @@ const put = async (port: Port, bytes: Buffer, hash: string) => {
   return seq
 }
 
-const count = async (page: Page) => Number(/Count:? (\d+)/.exec((await page.locator(STAGE).textContent()) ?? '')?.[1])
+const count = async (page: Page) =>
+  Number(/Count:? (\d+)/.exec((await page.locator(STAGE).textContent({ timeout: WAIT_MS })) ?? '')?.[1])
 
 test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a stop with a run', async ({ page }) => {
-  const { link, port } = await openBounded()
+  const { close, port } = await openBounded()
   try {
     const requests: string[] = []
     page.on('request', (request) => requests.push(request.url()))
@@ -183,10 +232,17 @@ test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a s
     })
     await expect(page.locator(STAGE).getByRole('img', { name: /^Color #/ })).toBeVisible({ timeout: WAIT_MS })
     await expectImage(page, H1)
-    await page.evaluate(() => {
-      ;(window as unknown as { marker: number }).marker = 1
-    })
-    const marker = () => page.evaluate(() => (window as unknown as { marker?: number }).marker)
+    await bounded(
+      'set of the marker',
+      page.evaluate(() => {
+        ;(window as unknown as { marker: number }).marker = 1
+      }),
+    )
+    const marker = () =>
+      bounded(
+        'marker',
+        page.evaluate(() => (window as unknown as { marker?: number }).marker),
+      )
 
     // Step 3: the new version draws with no reload, and the page asks once for `H2`.
     const seq = await put(port, RING2, H2)
@@ -222,18 +278,22 @@ test('steps 2 to 6: the stage draws a new version, an undo, a step back, and a s
     await expectImage(page, H2)
     expect(await marker()).toBe(1)
   } finally {
-    link.close()
+    close()
+    await settleLate()
   }
 })
 
 test('step 8: a failed load draws nothing, and a new URL or a new link draws again', async ({ browser, baseURL }) => {
   // A Playwright route turns off the HTTP cache. The test checks the failed-load flow, not a cache effect.
-  const context = await browser.newContext({ baseURL })
-  const { link, port } = await openBounded()
+  let context: BrowserContext | undefined
+  let closeLink: (() => void) | undefined
   try {
+    context = await bounded('new context', browser.newContext({ baseURL }), (late) => late.close())
+    const { close, port } = await openBounded()
+    closeLink = close
     // The file holds `RING2` before the page opens.
     await put(port, RING2, H2)
-    const page = await context.newPage()
+    const page = await bounded('new page', context.newPage())
     await page.goto('/', { timeout: WAIT_MS })
     await control(page, 'Run').click({ timeout: WAIT_MS })
     await expectImage(page, H2)
@@ -245,7 +305,10 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
     })
 
     // The URL of `H1` is blocked: no image and no broken picture.
-    await context.route(`**/bytes/${H1}`, (route) => route.abort())
+    await bounded(
+      'route',
+      context.route(`**/bytes/${H1}`, (route) => route.abort()),
+    )
     const gone = imageGone(page)
     await put(port, RING, H1)
     await gone
@@ -253,7 +316,7 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
     expect(sent).toHaveLength(1)
 
     // The block ends. A new URL draws.
-    await context.unroute(`**/bytes/${H1}`)
+    await bounded('unroute', context.unroute(`**/bytes/${H1}`))
     await put(port, RING2, H2)
     await expectImage(page, H2)
 
@@ -272,7 +335,13 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
     await control(page, 'Run').click({ timeout: WAIT_MS })
     await expectImage(page, H1)
   } finally {
-    link.close()
-    await context.close()
+    closeLink?.()
+    try {
+      if (context !== undefined) {
+        await bounded('close of the context', context.close())
+      }
+    } finally {
+      await settleLate()
+    }
   }
 })

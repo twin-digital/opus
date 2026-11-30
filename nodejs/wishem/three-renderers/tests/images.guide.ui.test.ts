@@ -25,7 +25,7 @@ import {
 // Steps 9 to 12 of the test guide: the React page draws the image of an asset.
 const UNREACHABLE = 'The construct is not reachable. The page tries again.'
 // The expected time of a wait is less than 2 seconds, and of a start or a close less than 5 seconds.
-// Each test has at most 30 waits of WAIT_MS and 12 waits of START_MS: the sum is 360 seconds, and the test limit is above it.
+// The longest test (step 11) has 18 waits of WAIT_MS and 11 of START_MS: 273 seconds. The ceiling of 30 and 12 is 360 seconds, below the test limit.
 const WAIT_MS = 6_000
 const START_MS = 15_000
 const TEST_MS = 400_000
@@ -198,6 +198,14 @@ const setMarker = (tab: Page) =>
     }),
   )
 
+// The value `ran` of the window of the page, or of its top window.
+const ranOf = (tab: Page, where: 'page' | 'top') =>
+  within(
+    `ran of the ${where}`,
+    WAIT_MS,
+    tab.evaluate((name) => ((name === 'top' ? window.top : window) as unknown as { ran?: number } | null)?.ran, where),
+  )
+
 // Submits the hash of the image as an input of its own link.
 const applyHash = async (linkUrl: string, hash: string) => {
   let link: RemoteLink | undefined
@@ -287,12 +295,8 @@ await test(
           await size([20, 20])
           await pixel(0, 0, '#00aa00')
           assert.deepEqual(dialogs, [], 'the script of the SVG shows no dialog')
-          assert.equal(
-            await tab.evaluate(() => (window as unknown as { ran?: number }).ran),
-            undefined,
-            'the script sets nothing',
-          )
-          assert.equal(await tab.evaluate(() => (window.top as unknown as { ran?: number }).ran), undefined)
+          assert.equal(await ranOf(tab, 'page'), undefined, 'the script sets nothing')
+          assert.equal(await ranOf(tab, 'top'), undefined)
         }),
       SVG,
     )
