@@ -7,9 +7,9 @@ import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { cleanup, installWorkbench, REPO, run, start, tempFolder, waitFor, within } from './support.ts'
 
-// Measured: the writer 0.5 s, the install 3 to 8 s, a build 0.5 s, the start of a build 1 s.
+// Measured: the writer 0.5 s, the install 40 s in CI, a build 0.5 s, the start of a build 1 s.
 const WRITE_MS = 15_000
-const INSTALL_MS = 60_000
+const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const BUILD_MS = 15_000
 const START_MS = 20_000
@@ -55,7 +55,7 @@ const addSample = async (project: string) => {
 
 const BUILD_ARGS = ['build', '--product', 'product/model', '--product-scripts', 'product/scripts']
 
-await test('a product build from the installed workbench', { timeout: 120_000 }, async (t) => {
+await test('a product build from the installed workbench', { timeout: 320_000 }, async (t) => {
   const { root, wishem, work } = await installWorkbench(WRITE_MS, INSTALL_MS)
 
   await run('wishem new', wishem, ['new', 'my-game'], COMMAND_MS, work)
@@ -76,7 +76,7 @@ await test('a product build from the installed workbench', { timeout: 120_000 },
 
   await addSample(project)
 
-  await t.test('steps 10 and 11: the build, its notices, and its run', { timeout: 90_000 }, async () => {
+  await t.test('steps 10 and 11: the build, its notices, and its run', { timeout: 120_000 }, async () => {
     const out = join(project, 'build', 'my-game')
     const built = await run(
       'wishem build',
