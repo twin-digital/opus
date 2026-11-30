@@ -14,3 +14,5 @@ T4-M3 | M | assertion that cannot fail | fixed | replaced by exact answer checks
 T4-M4 | M | report lacks 4.2 break evidence and full runs | deferred | follow-up not needed (audit by the lead)
 T4-I5 | I | label boxes cut at the edge in four SVG files | fixed | labels wrapped, render.mjs fails within 4 units of an edge; lead viewed both diagrams
 T4-I6 | I | bytes that cannot be encoded cause an unhandled rejection | fixed | error answer, test red first
+T4-M5 | M | the middle catch of the read chain is redundant | deferred | follow-up: the final fix wave of #897 removes it
+T4-M6 | M | fallback of answer for a message that cannot be serialized is untested | deferred | follow-up not needed: a test needs about 400 MB
