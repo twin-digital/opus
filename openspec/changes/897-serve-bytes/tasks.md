@@ -114,11 +114,11 @@ Files: `command`: `src/cli.serve-bytes.guide.test.ts` (new), `src/cli.serve-byte
 
 Interfaces: consumes the behavior of Tasks 1 to 7 and the helpers of `command/src/test/bytes-guide.ts`
 
-- [ ] 8.1 Write `cli.serve-bytes.guide.test.ts` for steps 1 to 4 and 8, and `cli.serve-bytes-play.guide.test.ts` for steps 5 to 7, with the real `dist/cli.js` on port 0, the exact statuses, bodies, and headers of the guide, and the waits of the rules. Break the handler of `start-construct.ts` and the answer of `launchers.ts` on purpose, and show the failing runs. Verify `build` for `@thrashplay/wishem-command`, and `test` for each file; give the measured times.
-- [ ] 8.2 Add to the step of `project.guide.test.ts` that saves `RING2`: `fetch` of `/bytes/<H2>` at the address of the page of `wishem workbench` gives 200 and the bytes. Give the time of the file before and after. Verify `test:ui` passes for the file.
-- [ ] 8.3 Write `concepts.md` and `glossary.md` (design.md "Blueprint changes"). Compare each README and each row of the architecture document with the code of Tasks 4 to 7.
-- [ ] 8.4 Remove `.changeset/897-plan.md`. Add one changeset for each distinct change of "Package Impact" (`897-01-…md` and more), and one combined `patch` changeset for the dependents. Read the dependents with `grep -l` on the `package.json` files of `nodejs/wishem`. Verify `pnpm exec changeset status` names no package without a changeset.
-- [ ] 8.5 Run the test guide by hand one time with its commands, and record each result that differs. Correct the guide in `design.md` to the real results, and the code when a result does not agree with a spec (report it).
+- [x] 8.1 Write `cli.serve-bytes.guide.test.ts` for steps 1 to 4 and 8, and `cli.serve-bytes-play.guide.test.ts` for steps 5 to 7, with the real `dist/cli.js` on port 0, the exact statuses, bodies, and headers of the guide, and the waits of the rules. Break the handler of `start-construct.ts` and the answer of `launchers.ts` on purpose, and show the failing runs. Verify `build` for `@thrashplay/wishem-command`, and `test` for each file; give the measured times.
+- [x] 8.2 Add to the step of `project.guide.test.ts` that saves `RING2`: `fetch` of `/bytes/<H2>` at the address of the page of `wishem workbench` gives 200 and the bytes. Give the time of the file before and after. Verify `test:ui` passes for the file.
+- [x] 8.3 Write `concepts.md` and `glossary.md` (design.md "Blueprint changes"). Compare each README and each row of the architecture document with the code of Tasks 4 to 7.
+- [x] 8.4 Remove `.changeset/897-plan.md`. Add one changeset for each distinct change of "Package Impact" (`897-01-…md` and more), and one combined `patch` changeset for the dependents. Read the dependents with `grep -l` on the `package.json` files of `nodejs/wishem`. Verify `pnpm exec changeset status` names no package without a changeset.
+- [x] 8.5 Run the test guide by hand one time with its commands, and record each result that differs. Correct the guide in `design.md` to the real results, and the code when a result does not agree with a spec (report it).
 
 ## Workflow follow-up
 

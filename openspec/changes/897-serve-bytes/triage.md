@@ -33,3 +33,6 @@ T7-M1 | M | hash check in writeByteFiles has no test | fixed | redundant check r
 T7-M2 | M | read error of a byte file gives a raw error | fixed | BuildError line, test red first
 T7-M3 | M | afterEach hook timeout below the stop waits | fixed | hook timeout 60 s
 T7-M6 | M | design.md still describes the removed readVerified loop | fixed | design.md corrected in step 8.5 of Task 8
+T8-M1 | M | guide tests set a timeout above the 150 s ceiling | fixed | timeouts 100 s and 115 s, request limit 1500 ms
+T8-M2 | M | pid of the play test can be NaN and the check passes | fixed | finite pid asserted, break shown
+T8-M3 | M | guide step 8 after step 6 has no automated test | deferred | follow-up (lead decides): the hand run covers the full sequence, the test file states its variant
