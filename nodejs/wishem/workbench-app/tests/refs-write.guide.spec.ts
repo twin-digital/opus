@@ -1,5 +1,5 @@
 // Runs the steps 1, 2, and 4 to 7 of the test guide of the change 926-write-through-reference.
-// 8 waits in the test and at most 2 in `afterEach` are 88 seconds or less. The timeout is 100 seconds.
+// 9 waits in the test and at most 2 in `afterEach` are 96 seconds or less. The timeout is 100 seconds.
 import { expect, test } from '@playwright/test'
 import { hubInputs } from '@thrashplay/wishem-hub'
 import {
@@ -69,6 +69,15 @@ test('does the steps 1, 2, and 4 to 7: a write through a reference, its undo, an
     expect(await imageInFile()).toBe(H1)
     expect(await promptInFile()).toBe('a')
   })
+
+  // Step 2, the panel of the product: the row image of the Sprite group shows H1.
+  await selectModel(page, 'Product')
+  await page.getByRole('button', { name: /Sprite, Painter/ }).click()
+  await settled(async () => {
+    await expect(page.getByRole('textbox', { name: 'image' })).toHaveValue(H1, NOW)
+  })
+  await selectModel(page, 'Workbench')
+  await page.getByRole('button', { name: /^Generator/ }).click()
 
   // The write of b gives the value that step 4 undoes.
   await commitPrompt(page, 'b')

@@ -1,6 +1,7 @@
-// Runs the commit of `a` and the step 3 of the test guide of the change 926-write-through-reference.
-// 4 waits in the test and at most 3 in `afterEach` are 56 seconds or less. The timeout is 100 seconds.
+// Runs the commit of `a` and the steps 3 and 4 of the test guide of the change 926-write-through-reference.
+// 5 waits in the test and at most 3 in `afterEach` are 64 seconds or less. The timeout is 100 seconds.
 import { expect, test } from '@playwright/test'
+import { hubInputs } from '@thrashplay/wishem-hub'
 import {
   ACTION,
   H1,
@@ -62,5 +63,16 @@ test('does the commit of a and the step 3: the stage shows the image that a writ
   await settled(async () => {
     await expect(stage).toContainText('image sha256-cfe82242', NOW)
     await expect(stage).not.toContainText('image sha256-a3239354', NOW)
+  })
+
+  // Step 4: the rewind before the write of b restores H1, and the stage of the running product shows it.
+  const second = appliedOf(link, 'store/set-field')[1].input.seq
+  expect(typeof second).toBe('number')
+  let rewound: unknown
+  void link.port.submit(hubInputs.rewind(second - 1)).then((result) => (rewound = result))
+  await settled(async () => {
+    expect(rewound).toMatchObject({ ok: true })
+    await expect(stage).toContainText('image sha256-a3239354', NOW)
+    await expect(stage).not.toContainText('image sha256-cfe82242', NOW)
   })
 })
