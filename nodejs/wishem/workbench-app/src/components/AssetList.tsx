@@ -7,7 +7,9 @@ import { ZeroState } from './ZeroState.js'
 export interface AssetListProps {
   items: readonly AssetItem[]
   bytesUrl: (hash: string) => string
-  /** Drawn below the header, or above the zero state. */
+  /**
+   * Drawn below the header, or above the zero state.
+   */
   controls?: ReactNode
 }
 

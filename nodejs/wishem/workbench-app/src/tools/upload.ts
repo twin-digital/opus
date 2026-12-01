@@ -1,16 +1,24 @@
 import { isBytesHash } from '@thrashplay/wishem-core'
 
-/** The most bytes of a file that the page imports: 32 MiB. */
+/**
+ * The most bytes of a file that the page imports: 32 MiB.
+ */
 export const MAX_IMPORT_BYTES = 33_554_432
 
 export type UploadResult = { ok: true; hash: string } | { ok: false; text: string }
 
 export interface UploadOptions {
-  /** The end of the product panel. */
+  /**
+   * The end of the product panel.
+   */
   signal?: AbortSignal
-  /** Default: 60 000. */
+  /**
+   * Default: 60 000.
+   */
   timeoutMs?: number
-  /** Default: the `fetch` of the page. */
+  /**
+   * Default: the `fetch` of the page.
+   */
   fetch?: typeof globalThis.fetch
 }
 
@@ -25,7 +33,9 @@ const TEXTS: Readonly<Record<number, string>> = {
 const GENERAL = 'The workbench did not import the file.'
 const ENDED = 'The connection to the workbench ended. Try again.'
 
-/** The text of a file that the page does not send, or `undefined`. */
+/**
+ * The text of a file that the page does not send, or `undefined`.
+ */
 export const fileProblem = (file: File): string | undefined =>
   file.type !== 'image/png' ? 'Only a PNG file can be imported.'
   : file.size === 0 ? 'The file is empty.'

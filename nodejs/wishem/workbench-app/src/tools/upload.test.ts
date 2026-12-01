@@ -10,7 +10,9 @@ interface Call {
   init: RequestInit
 }
 
-/** A `fetch` of the test that records its call and gives `answer`. */
+/**
+ * A `fetch` of the test that records its call and gives `answer`.
+ */
 const fakeFetch = (answer: (init: RequestInit) => Promise<Response>) => {
   const calls: Call[] = []
   const fetch = (url: string | URL | Request, init: RequestInit = {}) => {
@@ -28,7 +30,9 @@ const fakeFetch = (answer: (init: RequestInit) => Promise<Response>) => {
 const json = (status: number, body: unknown) =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
 
-/** A `fetch` that rejects when its signal aborts. */
+/**
+ * A `fetch` that rejects when its signal aborts.
+ */
 const hung = () =>
   fakeFetch(
     (init) =>

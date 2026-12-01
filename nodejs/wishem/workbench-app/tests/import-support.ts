@@ -47,7 +47,9 @@ export const assetCount = (port: { read: () => Record<string, unknown> }) =>
 export interface DropFile {
   name: string
   type: string
-  /** Default: `RING2`. */
+  /**
+   * Default: `RING2`.
+   */
   bytes?: Buffer
 }
 

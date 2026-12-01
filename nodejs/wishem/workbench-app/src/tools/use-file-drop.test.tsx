@@ -12,7 +12,9 @@ interface Transfer {
 
 const file = (name: string) => new File(['x'], name, { type: 'image/png' })
 
-/** A drag event of the test: a plain event with a `dataTransfer` and a `relatedTarget`. */
+/**
+ * A drag event of the test: a plain event with a `dataTransfer` and a `relatedTarget`.
+ */
 const dragEvent = (
   type: string,
   options: { files?: File[]; types?: string[]; relatedTarget?: EventTarget | null } = {},

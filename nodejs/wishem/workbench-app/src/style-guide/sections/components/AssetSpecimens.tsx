@@ -26,7 +26,9 @@ export const specimenItems: AssetItem[] = [
 
 const noop = () => undefined
 
-/** The import controls of the specimens of the product panel: idle, with the button enabled. */
+/**
+ * The import controls of the specimens of the product panel: idle, with the button enabled.
+ */
 export const idleImports: ImportControlsProps = { results: [], skipped: 0, onFiles: noop, onClear: noop }
 
 const results: ImportResult[] = [

@@ -11,7 +11,7 @@ import {
 } from '@thrashplay/wishem-sample-product'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cid, comp } from '../test/components.js'
+import { comp } from '../test/components.js'
 import { pressElement } from '../test/press.js'
 import { useRender } from '../test/render.js'
 import { STAGE_OFF } from '../test/stage.js'
@@ -83,7 +83,9 @@ describe('ProductTool, the import', () => {
     const input: Port = hub.attach({ id: 'screen-input', kind: 'input' })
     return { hub, output, input }
   }
-  /** An input port whose `submit` tells the test, and waits for the result of the real port. */
+  /**
+   * An input port whose `submit` tells the test, and waits for the result of the real port.
+   */
   const watched = (input: InputPort) => {
     const submitted = deferred<undefined>()
     const port: InputPort = {
@@ -121,6 +123,11 @@ describe('ProductTool, the import', () => {
     })
   }
   const lines = () => Array.from(view.container.querySelectorAll('[role="status"] li')).map((item) => item.textContent)
+  const importButton = () =>
+    Array.from(view.container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Import PNG',
+    ) as HTMLButtonElement
+  const assetItems = () => view.container.querySelectorAll('[data-assets] [data-asset-uses]').length
   const assetsOf = (output: Port) => (output.read().product as Model).assets
 
   it('sends one product/add-asset with a new asset that has the hash, and shows Imported', async () => {
@@ -163,10 +170,13 @@ describe('ProductTool, the import', () => {
       await submitted
     })
     expect(assetsOf(output)).toHaveLength(1)
+    const shown = assetItems()
+    expect(shown).toBeGreaterThanOrEqual(1)
     await act(async () => {
       await input.submit(hubInputs.rewind(before))
     })
     expect(assetsOf(output)).toHaveLength(0)
+    expect(assetItems()).toBe(shown - 1)
   })
 
   it('imports to the product with the model Workbench, and shows the note', async () => {
@@ -202,6 +212,7 @@ describe('ProductTool, the import', () => {
   it('prevents the default, sends no request, and shows not-running with no input port', async () => {
     const { output } = setup()
     draw(output, undefined)
+    expect(importButton().disabled).toBe(true)
     const events = drop([png()])
     await flush()
     expect(events.map((e) => e.defaultPrevented)).toEqual([true, true, true])
@@ -299,8 +310,10 @@ describe('ProductTool, the import', () => {
     })
     drop([png()])
     await flush()
+    const after = Array.from(view.container.querySelectorAll('label')).find((l) => l.textContent === 'color')
+    expect(after?.control).toBe(field)
+    expect(field.isConnected).toBe(true)
     expect(field.value).toBe('#ff0000')
-    expect(cid(SAMPLE_ENTITY, COLOR_TYPE)).toBeTruthy()
   })
 
   it('aborts the upload at the unmount, and sends no add-asset after it', async () => {

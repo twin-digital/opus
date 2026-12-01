@@ -42,7 +42,9 @@ export interface ProductPanelProps {
   scope: ReferenceScope
   /** The address of the bytes of a hash, for the thumbnails. */
   bytesUrl: (hash: string) => string
-  /** The import controls of the assets section. */
+  /**
+   * The import controls of the assets section.
+   */
   imports: ImportControlsProps
   /** The value of the select Model. */
   source: PanelModel

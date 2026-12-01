@@ -24,7 +24,9 @@ const deferred = <T>(): Deferred<T> => {
 }
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve))
 
-/** A queue whose uploads and `add-asset` calls the test holds and settles. */
+/**
+ * A queue whose uploads and `add-asset` calls the test holds and settles.
+ */
 const setup = (precheck: () => string | undefined = () => undefined) => {
   const states: ImportState[] = []
   const uploads: { name: string; signal: AbortSignal; held: Deferred<UploadResult> }[] = []
@@ -45,7 +47,9 @@ const setup = (precheck: () => string | undefined = () => undefined) => {
   })
   const last = () => states[states.length - 1]
   const names = () => last().results.map((r) => `${r.name}:${r.state}`)
-  /** Finishes the upload and the `add-asset` of the file that runs. */
+  /**
+   * Finishes the upload and the `add-asset` of the file that runs.
+   */
   const finish = async (n: number, add: AddResult = { ok: true }) => {
     const upload = uploads[n]
     upload.held.resolve({ ok: true, hash: HASH(n) })

@@ -1,18 +1,24 @@
 import type { ImportResult } from '../components/ImportControls.js'
 import { fileProblem } from './upload.js'
 
-/** The most files that wait or run at one time. */
+/**
+ * The most files that wait or run at one time.
+ */
 export const MAX_QUEUED = 20
 
 export interface ImportState {
   results: readonly ImportResult[]
-  /** The number of files that the queue did not read. */
+  /**
+   * The number of files that the queue did not read.
+   */
   skipped: number
   running: boolean
 }
 
 export interface ImportQueueOptions {
-  /** A text: the file fails with no upload. */
+  /**
+   * A text: the file fails with no upload.
+   */
   precheck: () => string | undefined
   upload: (file: File, signal: AbortSignal) => Promise<{ ok: true; hash: string } | { ok: false; text: string }>
   addAsset: (hash: string) => Promise<{ ok: true } | { ok: false; text: string }>
@@ -21,9 +27,13 @@ export interface ImportQueueOptions {
 
 export interface ImportQueue {
   add(files: readonly File[]): void
-  /** Removes the finished results. The files that wait or run stay. */
+  /**
+   * Removes the finished results. The files that wait or run stay.
+   */
   clear(): void
-  /** Aborts the upload and removes the files that wait. The queue sets no state after it. */
+  /**
+   * Aborts the upload and removes the files that wait. The queue sets no state after it.
+   */
   close(): void
 }
 

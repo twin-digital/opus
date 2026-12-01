@@ -13,7 +13,9 @@ const lines = (page: Page) => status(page).locator('li')
 const importButton = (page: Page) => page.getByRole('button', { name: 'Import PNG' })
 const items = (page: Page) => page.locator('[data-assets] [data-asset-uses]')
 
-/** Opens the page and gives the number of assets that the server has now. */
+/**
+ * Opens the page and gives the number of assets that the server has now.
+ */
 const open = async (page: Page) => {
   await page.goto('/', { timeout: WAIT_MS })
   await expect(importButton(page)).toBeEnabled(WAIT)
@@ -26,11 +28,15 @@ test('step 5: the button imports a selected file, and the same file again', asyn
   for (const round of [1, 2]) {
     await importButton(page).focus()
     const chooser = page.waitForEvent('filechooser', WAIT)
+    // A round trip to the page makes sure that the browser intercepts the chooser before the key.
+    await page.evaluate(() => undefined)
     await page.keyboard.press('Enter')
     await (await chooser).setFiles({ name: 'Gold Ring.png', mimeType: 'image/png', buffer: RING })
     await expect(lines(page)).toHaveText(['Gold Ring.pngImported'], WAIT)
     await expect(items(page)).toHaveCount(before + round, WAIT)
     await expect(importButton(page)).toBeFocused(WAIT)
+    // The input forgets the file, so that a selection of the same file fires a change again.
+    await expect(page.locator('input[type="file"]')).toHaveValue('', WAIT)
     if (round === 1) {
       afterFirst = assetFiles('gold-ring')
     }
@@ -80,7 +86,9 @@ test('step 7: a drag of text keeps its behavior, and a drag of files shows the o
   await expect(overlay).toHaveCount(0, WAIT)
 })
 
-/** A trusted drag of `/srv/drop/Gold Ring.png` of the browser container, with the CDP of the page. */
+/**
+ * A trusted drag of `/srv/drop/Gold Ring.png` of the browser container, with the CDP of the page.
+ */
 const trustedDrop = async (page: Page) => {
   const session = await page.context().newCDPSession(page)
   const data = { items: [], files: ['/srv/drop/Gold Ring.png'], dragOperationsMask: 1 }

@@ -1,7 +1,9 @@
 import { createPortal } from 'react-dom'
 
 export interface DropOverlayProps {
-  /** Draws inside the frame of the parent, with no portal. For a specimen. */
+  /**
+   * Draws inside the frame of the parent, with no portal. For a specimen.
+   */
   contained?: boolean
 }
 

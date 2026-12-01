@@ -5,16 +5,22 @@ export interface ImportResult {
   id: number
   name: string
   state: 'waiting' | 'importing' | 'imported' | 'failed'
-  /** The reason of a failure. */
+  /**
+   * The reason of a failure.
+   */
   text?: string
 }
 
 export interface ImportControlsProps {
   results: readonly ImportResult[]
-  /** The number of files that were not read. */
+  /**
+   * The number of files that were not read.
+   */
   skipped: number
   note?: string
-  /** With no value, the button is disabled. */
+  /**
+   * With no value, the button is disabled.
+   */
   onFiles?: (files: File[]) => void
   onClear: () => void
 }
