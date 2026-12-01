@@ -1,6 +1,7 @@
 // Usage: node --test mutate-safety.test.mjs
 // Tests of the safety rules of mutate.mjs: the sandbox, the lock, the process cleanup, and the time limits.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -329,4 +330,19 @@ test('a test that aborts Node leaves no core file, and the next call is not refu
   )
   assert.equal(run(repo, ['--only', id]).status, 0)
   assert.equal(readState(repo).format, 3)
+})
+
+test('after a SIGKILL the lock helper ends the test processes, and no slot or source file stays held', async (t) => {
+  const repo = makeRepo(t)
+  const hanging = await startHanging(repo, realHeavy)
+  const testPid = hanging.pid()
+  hanging.child.kill('SIGKILL')
+  await hanging.exited
+  await waitFor(() => !isAlive(testPid), 'the sweep of the test process', 100)
+  const locks = join(repo.base, 'locks')
+  for (const name of readdirSync(locks))
+    assert.equal(spawnSync('flock', ['-n', join(locks, name), 'true']).status, 0, `${name} is free`)
+  assert.equal(read(repo), SOURCE)
+  assert.equal(git(repo.wt, 'status', '--porcelain').stdout, '')
+  assert.equal(mutate(repo, ['list', 'pkg', 'src/a.ts']).status, 0)
 })
