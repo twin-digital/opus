@@ -20,8 +20,9 @@ import {
 
 // Steps 9 and 9a of "The test guide": the browser draws the bytes of an asset from the address of the page.
 // Waits have their own limit: WAIT_MS (10 seconds), or FETCH_MS (5 seconds) for a request count. `page.goto`, `context.newPage`, and the direct `page.evaluate` calls have no limit of their own.
-// The test "a second page of the context" has the most limits (`startPlay` 30 seconds, 2 stage images, 2 draws, 3 request counts): 85 seconds. The test limit is 100 seconds.
-test.setTimeout(100_000)
+// The test "a second page of the context" has the most waits: `startPlay` (30 seconds), 12 waits of 10 seconds (2 `newPage`, 2 `goto`, 2 stage images, 2 thumbnails, 2 draws, 2 `evaluate`), and 3 request counts of 5 seconds: 165 seconds. Its limit is 190 seconds.
+// The limit of each other test is 130 seconds.
+test.setTimeout(130_000)
 
 const fixtureFile = (name: string) =>
   readFileSync(resolve(import.meta.dirname, 'fixtures', 'bytes', 'product', 'assets', name))
@@ -33,6 +34,7 @@ const ROUTES = [(hash: string) => `/bytes/${hash}`, (hash: string) => `/construc
 
 // The server is shared with `images.guide.spec.ts`: the file ends with `RING` in the asset file and `play` stopped.
 test.afterAll(async () => {
+  test.setTimeout(60_000)
   await endState()
 })
 
@@ -69,6 +71,22 @@ const draw = (page: Page, path: string) =>
  */
 const expectStageImage = (page: Page) =>
   expect(page.locator('section[aria-label="Stage"] img')).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })
+
+/**
+ * Waits until the three thumbnails of the assets section are complete, so that no request of a thumbnail is in flight.
+ */
+const thumbnailsLoaded = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          Array.from(document.querySelectorAll<HTMLImageElement>('[data-assets] img')).map(
+            (image) => image.complete && image.naturalWidth > 0,
+          ),
+        ),
+      { timeout: WAIT_MS, message: 'the three thumbnails are complete' },
+    )
+    .toEqual([true, true, true])
 
 const requestCount = async () =>
   (
@@ -153,11 +171,13 @@ test.describe('the bytes of the workbench page', () => {
   test('a second page of the context reads the bytes from the cache with no request at the server', async ({
     context,
   }) => {
+    test.setTimeout(190_000)
     await withPlay(async () => {
       const first = await context.newPage()
       const start = await requestCount()
       await first.goto(`${BASE}/`)
       await expectStageImage(first)
+      await thumbnailsLoaded(first)
       await draw(first, ROUTES[0](H1))
       const before = await requestCount()
       // The stage and the route each send one request.
@@ -165,6 +185,7 @@ test.describe('the bytes of the workbench page', () => {
       const second = await context.newPage()
       await second.goto(`${BASE}/`)
       await expectStageImage(second)
+      await thumbnailsLoaded(second)
       await draw(second, ROUTES[0](H1))
       expect(await requestCount()).toBe(before)
       for (const route of ROUTES) {

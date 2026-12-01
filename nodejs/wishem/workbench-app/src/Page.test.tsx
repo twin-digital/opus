@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { createStore, storeInputs } from '@thrashplay/wishem-core'
 import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
-import type { ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
+import type { PortReader, ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
 import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -51,9 +51,15 @@ describe('Page', () => {
     container.remove()
   })
 
-  const draw = (props: Omit<PageProps, 'productViews'> & { productViews?: PageProps['productViews'] }) => {
+  const draw = (
+    props: Omit<PageProps, 'productViews' | 'port'> & {
+      port: PortReader | undefined
+      productViews?: PageProps['productViews']
+    },
+  ) => {
+    const port = props.port && Object.assign(props.port, { bytesUrl: (hash: string) => `/bytes/${hash}` })
     act(() => {
-      root.render(<Page productViews={{ views: new Map() }} {...props} />)
+      root.render(<Page productViews={{ views: new Map() }} {...props} port={port} />)
     })
   }
 

@@ -33,10 +33,12 @@ import {
 import type { Child, Renderer } from './guide-helpers.ts'
 
 const SHOTS_DIR = join(PACKAGE_DIR, '.out', 'test-shots')
-const PAUSED_POLL_MS = 2000
+// Waits of the test: 9 of START_MS (60 s) and 14 of POLL_MS (10 s), 680 s. The stops at the end add 30 s.
+// `runGodot` has its own limits. The limit of the test is 800 s.
+const TEST_MS = 800_000
 const [BLUE, RED] = COLORS
 
-await test('the three renderers draw the state of the hub', async () => {
+await test('the three renderers draw the state of the hub', { timeout: TEST_MS }, async () => {
   const godotLines: string[] = []
   let construct: Child | undefined
   let reactPage: Child | undefined
@@ -152,7 +154,7 @@ await test('the three renderers draw the state of the hub', async () => {
     assert.equal((await port.submit(timeInputs.setRunning(false))).ok, true, 'the clock stops')
     const last = ticks()
     assert.equal(last > 1, true, 'the clock made ticks')
-    const [reactLast, pixiLast] = await colors(COLORS[last % COLORS.length], PAUSED_POLL_MS)
+    const [reactLast, pixiLast] = await colors(COLORS[last % COLORS.length], POLL_MS)
     const finalShotCount = shotsOf(godotLines).length
     await sleep(1500)
     assert.deepEqual(await react.picture(), reactLast, 'the React picture stays after the pause')
@@ -172,7 +174,7 @@ await test('the three renderers draw the state of the hub', async () => {
     await waitFor('the space key runs the clock', () => (ticks() > stepped + 1 ? true : undefined), POLL_MS)
     await pixiTab.keyboard.press(' ')
     await waitFor('the space key stops the clock', () => (isRunning() ? undefined : true), POLL_MS)
-    await colors(COLORS[ticks() % COLORS.length], PAUSED_POLL_MS)
+    await colors(COLORS[ticks() % COLORS.length], POLL_MS)
     const stoppedTicks = ticks()
     await sleep(1500)
     assert.equal(ticks(), stoppedTicks, 'the clock stays stopped')
