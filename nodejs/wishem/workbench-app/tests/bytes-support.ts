@@ -10,10 +10,22 @@ import { IMAGE_BYTES_FIELD } from '@thrashplay/wishem-sample-product'
 export const BASE = 'http://127.0.0.1:4194'
 export const LINK = 'ws://127.0.0.1:4194/link'
 /**
- * The limit of each wait. The expected time of each wait is less than 1 second.
+ * The limit of each wait that has no limit of its own. The expected time of each wait is less than 1 second.
  */
 export const WAIT_MS = 10_000
 export const FETCH_MS = 5_000
+
+/**
+ * The limits of the waits of `openWorkbench`, `startPlay`, and `endState`. The slowest of each wait takes 0.12 seconds
+ * locally, and the expected time on a loaded machine is 1 second. Each limit is 10 times that time.
+ * `startPlay` has 3 waits (30 seconds). `endState` has 4 waits (40 seconds).
+ */
+export const OPEN_MS = 10_000
+export const START_PLAY_MS = 10_000
+export const PLAY_RUNS_MS = 10_000
+export const RESTORE_MS = 10_000
+export const STOP_PLAY_MS = 10_000
+export const PLAY_STOPPED_MS = 10_000
 
 export const ASSETS = resolve(import.meta.dirname, '..', '.e2e-bytes-product', 'assets')
 /**
@@ -96,7 +108,7 @@ export const openWorkbench = async () => {
   const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }]))
   let link
   try {
-    link = await within('open of the workbench', opening)
+    link = await within('open of the workbench', opening, OPEN_MS)
   } catch (error) {
     socket.close()
     void opening.then(
@@ -118,8 +130,8 @@ export const openWorkbench = async () => {
 export const startPlay = async () => {
   const { link, port, entry } = await openWorkbench()
   try {
-    await within('start of play', port.submit(constructInputs.start('play', { running: false })))
-    await until(port, 'play runs', () => entry()?.status === 'running')
+    await within('start of play', port.submit(constructInputs.start('play', { running: false })), START_PLAY_MS)
+    await until(port, 'play runs', () => entry()?.status === 'running', PLAY_RUNS_MS)
   } catch (error) {
     link.close()
     throw error
@@ -134,13 +146,13 @@ export const endState = async () => {
   const { link, port, entry } = await openWorkbench()
   try {
     if (assetHash(port) !== H1) {
-      const applied = until(port, 'H1 in the asset', () => assetHash(port) === H1)
+      const applied = until(port, 'H1 in the asset', () => assetHash(port) === H1, RESTORE_MS)
       putRing(RING)
       await applied
     }
     if (entry() !== undefined && entry()?.status !== 'stopped') {
-      await within('stop of play', port.submit(constructInputs.stop('play')))
-      await until(port, 'play stopped', () => entry()?.status === 'stopped')
+      await within('stop of play', port.submit(constructInputs.stop('play')), STOP_PLAY_MS)
+      await until(port, 'play stopped', () => entry()?.status === 'stopped', PLAY_STOPPED_MS)
     }
   } finally {
     link.close()
