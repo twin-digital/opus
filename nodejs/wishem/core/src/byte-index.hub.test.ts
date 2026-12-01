@@ -52,7 +52,7 @@ describe('the byte index in a hub', () => {
 describe('the byte index with no Node.js API', () => {
   it('has no import of a node: module and no Node.js global in its source', () => {
     const source = readFileSync(new URL('./byte-index.ts', import.meta.url), 'utf8')
-    expect(source).not.toMatch(/from 'node:|require\(|\bBuffer\b|\bprocess\./)
+    expect(source).not.toMatch(/from 'node:|import 'node:|require\(|\bBuffer\b|\bprocess\./)
   })
 
   it('makes a hub and applies an add when the Node.js globals are absent', async () => {
