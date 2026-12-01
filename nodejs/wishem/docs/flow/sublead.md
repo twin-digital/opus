@@ -16,7 +16,7 @@ For each task, the sublead does these steps:
 
 1. Check the memory and the throttling (the resource log, see [limits](limits.md)).
 2. Start the implementer (sonnet).
-3. Start the reviewer (sonnet). Start a new fixer (sonnet) if the review has a finding to fix. Then start the re-review.
+3. Start the reviewer (sonnet). Start a new fixer (sonnet) if the review has a finding to fix. Then start the re-review. A text-only fix (see [Reviews](briefs-and-reviews.md#reviews)) needs no re-review. Give its commit to the lead agent in the report.
 4. Write the triage lines (see [The triage](#the-triage)).
 5. Update the ledger and the board.
 6. Push with `ship.mjs`.
@@ -80,7 +80,7 @@ Rules for the dispositions:
 
 - The sublead can defer a Minor finding only. The reason has the text `follow-up`, for example `follow-up #123`.
 - The sublead rejects no Critical or Important finding.
-- An Important finding is fixed and re-reviewed, or escalated.
+- An Important finding is fixed and re-reviewed, or escalated. A text-only fix needs no re-review.
 - A Critical finding has the disposition `escalated`, at once. This is a stop. Any other disposition of a Critical finding is a failure.
 
 The sublead runs `node nodejs/wishem/docs/flow-scripts/triage-check.mjs openspec/changes/<change>/triage.md <review file>...` before it ends. It gives the lines to the lead agent. It commits the triage file with the ledger.
