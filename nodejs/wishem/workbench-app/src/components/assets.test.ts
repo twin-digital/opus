@@ -1,0 +1,206 @@
+import type { Asset, ComponentTypeDefinition, Entity, Model } from '@thrashplay/wishem-core'
+import { describe, expect, it } from 'vitest'
+import { assetImageHash, assetItems, assetLabel, assetUses } from './assets.js'
+
+const HASH_A = `sha256-${'a'.repeat(64)}`
+const HASH_B = `sha256-${'b'.repeat(64)}`
+
+const IMAGE = 'ct_image'
+const SPRITE = 'ct_sprite'
+const SOUND = 'ct_sound'
+const PICTURE = 'fld_picture'
+const SAMPLE = 'fld_sample'
+const FIRST = 'fld_first'
+const SECOND = 'fld_second'
+
+const definitions: ComponentTypeDefinition[] = [
+  { id: IMAGE, label: 'Image', fields: [{ id: PICTURE, label: 'picture', type: 'bytes', accept: ['image/png'] }] },
+  {
+    id: SPRITE,
+    label: 'Sprite',
+    fields: [
+      { id: FIRST, label: 'first', type: 'asset' },
+      { id: SECOND, label: 'second', type: 'asset' },
+    ],
+  },
+  { id: SOUND, label: 'Sound', fields: [{ id: SAMPLE, label: 'sample', type: 'bytes', accept: ['audio/*'] }] },
+]
+
+const sprite = (fields: Record<string, string | number>, enabled = true) => ({
+  id: 'c_sprite',
+  type: SPRITE,
+  enabled,
+  fields,
+})
+const entity = (id: string, components: Entity['components']): Entity => ({ id, enabled: true, components })
+const asset = (id: string, components: Asset['components'] = []): Asset => ({ id, enabled: true, components })
+const model = (parts: Partial<Model>): Model => ({ definitions, entities: [], assets: [], ...parts })
+
+describe('assetUses', () => {
+  it('counts the values of the components of an entity', () => {
+    const uses = assetUses(
+      model({
+        entities: [entity('e_1', [sprite({ [FIRST]: 'a_ring' })]), entity('e_2', [sprite({ [FIRST]: 'a_ring' })])],
+      }),
+    )
+    expect(uses.get('a_ring')).toBe(2)
+  })
+
+  it('counts the values of the components of an asset', () => {
+    const uses = assetUses(model({ assets: [asset('a_other', [sprite({ [SECOND]: 'a_ring' })])] }))
+    expect(uses.get('a_ring')).toBe(1)
+  })
+
+  it('counts the values of a disabled component', () => {
+    const uses = assetUses(model({ entities: [entity('e_1', [sprite({ [FIRST]: 'a_ring' }, false)])] }))
+    expect(uses.get('a_ring')).toBe(1)
+  })
+
+  it('counts two fields of one component as two uses', () => {
+    const uses = assetUses(model({ entities: [entity('e_1', [sprite({ [FIRST]: 'a_ring', [SECOND]: 'a_ring' })])] }))
+    expect(uses.get('a_ring')).toBe(2)
+  })
+
+  it('does not count a value under an unknown field', () => {
+    const uses = assetUses(model({ entities: [entity('e_1', [sprite({ fld_unknown: 'a_ring' })])] }))
+    expect(uses.size).toBe(0)
+  })
+
+  it('does not count a value of a field that is not an asset field, or a component of an unknown type', () => {
+    const uses = assetUses(
+      model({
+        entities: [
+          entity('e_1', [
+            { id: 'c_1', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_A } },
+            { id: 'c_2', type: 'ct_unknown', enabled: true, fields: { [FIRST]: 'a_ring' } },
+          ]),
+        ],
+      }),
+    )
+    expect(uses.size).toBe(0)
+  })
+
+  it('counts an ID such as constructor', () => {
+    const uses = assetUses(model({ entities: [entity('e_1', [sprite({ [FIRST]: 'constructor' })])] }))
+    expect(uses.get('constructor')).toBe(1)
+    expect(uses.get('toString')).toBeUndefined()
+  })
+
+  it('has no use in a model with no value', () => {
+    expect(assetUses(model({ entities: [entity('e_1', [sprite({})])] })).size).toBe(0)
+  })
+
+  it('does not count a value that is not a string', () => {
+    expect(assetUses(model({ entities: [entity('e_1', [sprite({ [FIRST]: 3 })])] })).size).toBe(0)
+  })
+})
+
+describe('assetLabel', () => {
+  it('joins the labels of the components in their order', () => {
+    const value = asset('a_1', [
+      { id: 'c_1', type: SOUND, enabled: true, fields: {} },
+      { id: 'c_2', type: IMAGE, enabled: true, fields: {} },
+    ])
+    expect(assetLabel(value, definitions)).toBe('Sound, Image')
+  })
+
+  it('skips a component of an unknown type', () => {
+    const value = asset('a_1', [
+      { id: 'c_1', type: 'ct_unknown', enabled: true, fields: {} },
+      { id: 'c_2', type: IMAGE, enabled: true, fields: {} },
+    ])
+    expect(assetLabel(value, definitions)).toBe('Image')
+  })
+
+  it('gives Asset for an asset with no label', () => {
+    expect(assetLabel(asset('a_1'), definitions)).toBe('Asset')
+  })
+})
+
+describe('assetImageHash', () => {
+  const holder = (...components: [string, string, unknown][]) =>
+    asset(
+      'a_1',
+      components.map(([type, field, value], index) => ({
+        id: `c_${index}`,
+        type,
+        enabled: true,
+        fields: { [field]: value as string },
+      })),
+    )
+  const withAccept = (accept: string[]): ComponentTypeDefinition[] => [
+    { id: IMAGE, label: 'Image', fields: [{ id: PICTURE, label: 'picture', type: 'bytes', accept }] },
+  ]
+
+  it('gives the first hash of two, in the order of the components', () => {
+    const value = asset('a_1', [
+      { id: 'c_0', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_B } },
+      { id: 'c_1', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_A } },
+    ])
+    expect(assetImageHash(value, definitions)).toBe(HASH_B)
+  })
+
+  it('gives the hash of a field with accept */*', () => {
+    expect(assetImageHash(holder([IMAGE, PICTURE, HASH_A]), withAccept(['*/*']))).toBe(HASH_A)
+  })
+
+  it('gives the hash of a field with accept image/*', () => {
+    expect(assetImageHash(holder([IMAGE, PICTURE, HASH_A]), withAccept(['image/*']))).toBe(HASH_A)
+  })
+
+  it('gives the hash of a field with an item that starts with image/', () => {
+    expect(assetImageHash(holder([IMAGE, PICTURE, HASH_A]), withAccept(['audio/*', 'image/png']))).toBe(HASH_A)
+  })
+
+  it('gives no hash for a field that accepts only audio/*', () => {
+    expect(assetImageHash(holder([SOUND, SAMPLE, HASH_A]), definitions)).toBeUndefined()
+  })
+
+  it('gives no hash for a value that is not a hash', () => {
+    expect(assetImageHash(holder([IMAGE, PICTURE, 'not-a-hash']), definitions)).toBeUndefined()
+  })
+
+  it('gives no hash for a value that is not a string', () => {
+    expect(assetImageHash(holder([IMAGE, PICTURE, 7]), definitions)).toBeUndefined()
+  })
+
+  it('goes on to the next value when the first is not a hash', () => {
+    const value = asset('a_1', [
+      { id: 'c_0', type: IMAGE, enabled: true, fields: { [PICTURE]: 'bad' } },
+      { id: 'c_1', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_A } },
+    ])
+    expect(assetImageHash(value, definitions)).toBe(HASH_A)
+  })
+
+  it('gives no hash with no component and for a component of an unknown type', () => {
+    expect(assetImageHash(asset('a_1'), definitions)).toBeUndefined()
+    expect(assetImageHash(holder(['ct_unknown', PICTURE, HASH_A]), definitions)).toBeUndefined()
+  })
+})
+
+describe('assetItems', () => {
+  it('gives one item for each asset in the order of the model', () => {
+    const items = assetItems(
+      model({
+        assets: [
+          asset('a_5f0e1d2c-aaaa', [{ id: 'c_0', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_A } }]),
+          { id: 'a_77aa12bc-bbbb', enabled: false, components: [] },
+        ],
+        entities: [entity('e_1', [sprite({ [FIRST]: 'a_5f0e1d2c-aaaa' })])],
+      }),
+    )
+    expect(items).toEqual([
+      { id: 'a_5f0e1d2c-aaaa', label: 'Image', shortId: 'a_5f0e1d2c', enabled: true, uses: 1, hash: HASH_A },
+      { id: 'a_77aa12bc-bbbb', label: 'Asset', shortId: 'a_77aa12bc', enabled: false, uses: 0 },
+    ])
+    expect('hash' in (items[1] ?? {})).toBe(false)
+  })
+
+  it('gives no item for a model with no asset', () => {
+    expect(assetItems(model({}))).toEqual([])
+  })
+
+  it('gives 0 uses for an asset whose ID is an Object.prototype key', () => {
+    expect(assetItems(model({ assets: [asset('constructor')] }))[0]?.uses).toBe(0)
+  })
+})

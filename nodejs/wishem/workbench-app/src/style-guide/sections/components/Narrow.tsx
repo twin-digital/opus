@@ -1,6 +1,7 @@
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { AppBar } from '../../../components/AppBar.js'
+import { AssetList } from '../../../components/AssetList.js'
 import { Button } from '../../../components/Button.js'
 import { Callout } from '../../../components/Callout.js'
 import { EntityInspector } from '../../../components/EntityInspector.js'
@@ -12,6 +13,7 @@ import { Select, type SelectOption } from '../../../components/Select.js'
 import { TextInput } from '../../../components/TextInput.js'
 import { ScriptFaultCallout } from '../../../tools/ScriptFault.js'
 import { Specimen } from '../../Specimen.js'
+import { longItems, specimenBytesUrl, specimenItems } from './AssetSpecimens.js'
 import { GENERATOR_ENTITY, workbenchModel, workbenchScope } from './workbench-panel.js'
 
 const noop = () => undefined
@@ -127,6 +129,16 @@ export const Narrow = () => (
         </div>
       </Specimen>
     </div>
+    <Specimen label='Asset list, narrow'>
+      <div className='w-[390px] max-w-full' data-testid='asset-list-narrow'>
+        <AssetList items={[...specimenItems, ...longItems]} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, empty, narrow'>
+      <div className='w-[390px] max-w-full' data-testid='asset-list-empty-narrow'>
+        <AssetList items={[]} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
     <Specimen label='App bar, reset title, narrow'>
       <div className='w-[390px]' data-testid='app-bar-reset-narrow'>
         <AppBar title='A title that is much longer than the bar can show' onResetTitle={reset} />

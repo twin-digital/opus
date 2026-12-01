@@ -1,0 +1,70 @@
+import { AssetList } from '../../../components/AssetList.js'
+import type { AssetItem } from '../../../components/assets.js'
+import { Thumbnail } from '../../../components/Thumbnail.js'
+import { Specimen } from '../../Specimen.js'
+
+const RING_HASH = `sha256-${'1'.repeat(64)}`
+const WIDE_HASH = `sha256-${'2'.repeat(64)}`
+const RING_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP4tNL6v6zfjf8MIALEAQBYxwov8sTjXwAAAABJRU5ErkJggg=='
+const WIDE_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGP4tNL6v6zfjf9ii73+AwAu1gcapbvY2AAAAABJRU5ErkJggg=='
+
+/** The addresses of the specimens are `data:` URLs, so the style guide requests nothing from a different host. */
+export const specimenBytesUrl = (hash: string): string => {
+  const data = hash === WIDE_HASH ? WIDE_PNG : RING_PNG
+  return `data:image/png;base64,${data}`
+}
+
+export const specimenItems: AssetItem[] = [
+  { id: 'a_5f0e1d2c-0001', label: 'Image', shortId: 'a_5f0e1d2c', enabled: true, uses: 1, hash: RING_HASH },
+  { id: 'a_77aa12bc-0002', label: 'Image, Sound', shortId: 'a_77aa12bc', enabled: false, uses: 0 },
+  { id: 'a_3c9d8e7f-0003', label: 'Wide banner', shortId: 'a_3c9d8e7f', enabled: true, uses: 2, hash: WIDE_HASH },
+]
+
+export const longItems: AssetItem[] = [
+  {
+    id: 'a_9b8a7c6d-0004',
+    label: 'An image with a very long name that does not fit the width of the column',
+    shortId: 'a_9b8a7c6d',
+    enabled: false,
+    uses: 12,
+    hash: WIDE_HASH,
+  },
+]
+
+/**
+ * The thumbnail in each state, and the asset list with assets and with none. The images are `data:` URLs.
+ * The loading state is the empty square that the thumbnail draws until its image loads.
+ */
+export const AssetSpecimens = () => (
+  <>
+    <Specimen label='Thumbnail'>
+      <div className='flex flex-wrap items-start gap-4 p-4' data-testid='thumbnails'>
+        <div data-testid='thumbnail-loading' className='size-12 border border-line bg-ground' />
+        <div data-testid='thumbnail-square'>
+          <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} />
+        </div>
+        <div data-testid='thumbnail-wide'>
+          <Thumbnail hash={WIDE_HASH} bytesUrl={specimenBytesUrl} />
+        </div>
+        <div data-testid='thumbnail-none'>
+          <Thumbnail bytesUrl={specimenBytesUrl} />
+        </div>
+        <div data-testid='thumbnail-not-shown'>
+          <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} initial='not-shown' />
+        </div>
+      </div>
+    </Specimen>
+    <Specimen label='Asset list'>
+      <div className='w-72' data-testid='asset-list'>
+        <AssetList items={specimenItems} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, empty'>
+      <div className='w-72' data-testid='asset-list-empty'>
+        <AssetList items={[]} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
+  </>
+)

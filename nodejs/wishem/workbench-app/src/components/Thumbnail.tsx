@@ -1,0 +1,77 @@
+import { useMemo, useState } from 'react'
+
+export interface ThumbnailProps {
+  /** The hash of the image. With no hash, the thumbnail shows `no image`. */
+  hash?: string
+  bytesUrl: (hash: string) => string
+  /** The first state. `not-shown` is for a specimen. Default: `loading`. */
+  initial?: 'loading' | 'not-shown'
+}
+
+interface State {
+  hash: string | undefined
+  bytesUrl: ThumbnailProps['bytesUrl']
+  /** Counts the pairs, so that each pair has its own `img`. */
+  generation: number
+  status: 'loading' | 'shown' | 'failed'
+}
+
+const text = 'px-0.5 text-center font-mono text-[9px] leading-tight break-words text-fg-muted'
+
+const addressOf = (hash: string, bytesUrl: ThumbnailProps['bytesUrl']): string | undefined => {
+  try {
+    return bytesUrl(hash)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The image of an asset in a square of 48 pixels.
+ *
+ * The states loading and not shown belong to the pair (`hash`, `bytesUrl`). A new pair starts again with a new `img`.
+ * The image is decorative.
+ */
+export const Thumbnail = ({ hash, bytesUrl, initial = 'loading' }: ThumbnailProps) => {
+  const [state, setState] = useState<State>({
+    hash,
+    bytesUrl,
+    generation: 0,
+    status: initial === 'not-shown' ? 'failed' : 'loading',
+  })
+  let current = state
+  if (state.hash !== hash || state.bytesUrl !== bytesUrl) {
+    current = { hash, bytesUrl, generation: state.generation + 1, status: 'loading' }
+    setState(current)
+  }
+  const address = useMemo(() => (hash === undefined ? undefined : addressOf(hash, bytesUrl)), [hash, bytesUrl])
+  const shownText =
+    hash === undefined ? 'no image'
+    : address === undefined || current.status === 'failed' ? 'not shown'
+    : undefined
+
+  return (
+    <div className='grid size-12 shrink-0 place-items-center overflow-hidden border border-line bg-ground'>
+      {shownText === undefined ?
+        <img
+          key={current.generation}
+          src={address}
+          alt=''
+          loading='lazy'
+          draggable={false}
+          onLoad={() => {
+            setState((previous) =>
+              previous.generation === current.generation ? { ...previous, status: 'shown' } : previous,
+            )
+          }}
+          onError={() => {
+            setState((previous) =>
+              previous.generation === current.generation ? { ...previous, status: 'failed' } : previous,
+            )
+          }}
+          className={`size-full object-contain [image-rendering:pixelated] ${current.status === 'loading' ? 'invisible' : ''}`}
+        />
+      : <span className={text}>{shownText}</span>}
+    </div>
+  )
+}

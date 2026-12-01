@@ -48,6 +48,15 @@ const fitViewport = async (page: Page, testId: string) => {
   )
 }
 
+/** Scrolls each image of the element into view, and waits for its `load`. */
+const imagesLoaded = async (page: Page, testId: string) => {
+  const images = page.getByTestId(testId).locator('img')
+  for (const image of await images.all()) {
+    await image.scrollIntoViewIfNeeded()
+    await expect.poll(async () => image.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true)
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/style-guide.html')
   await page.evaluate(async () => document.fonts.ready)
@@ -58,6 +67,7 @@ for (const section of sections) {
     const id = `${section}-${theme}`
 
     test(`${id}: screenshot`, async ({ page }) => {
+      await imagesLoaded(page, id)
       await isolate(page, id)
       await fitViewport(page, id)
       await expect(page.getByTestId(id)).toHaveScreenshot(`${id}.png`)
@@ -448,6 +458,75 @@ test.describe('components section', () => {
       await expect(specimen(page, id, 'Field row, asset, not saved').getByRole('alert')).toHaveText(
         'The value is not saved. The workbench does not run. Start it, and try again.',
       )
+    })
+
+    test(`${id}: the thumbnails show each state, and a wide image keeps its ratio`, async ({ page }) => {
+      const thumbnails = specimen(page, id, 'Thumbnail')
+      await imagesLoaded(page, id)
+      await expect(thumbnails.getByTestId('thumbnail-none')).toHaveText('no image')
+      await expect(thumbnails.getByTestId('thumbnail-not-shown')).toHaveText('not shown')
+      await expect(thumbnails.getByTestId('thumbnail-not-shown').locator('img')).toHaveCount(0)
+      await expect(thumbnails.getByTestId('thumbnail-loading')).toHaveText('')
+      const wide = thumbnails.getByTestId('thumbnail-wide').locator('img')
+      const look = await wide.evaluate((e: HTMLImageElement) => ({
+        width: e.getBoundingClientRect().width,
+        natural: [e.naturalWidth, e.naturalHeight],
+        fit: getComputedStyle(e).objectFit,
+        rendering: getComputedStyle(e).imageRendering,
+        alt: e.alt,
+        draggable: e.draggable,
+      }))
+      expect(look.width).toBeGreaterThanOrEqual(46)
+      expect(look).toMatchObject({ natural: [3, 1], fit: 'contain', rendering: 'pixelated', alt: '', draggable: false })
+      const square = await thumbnails.getByTestId('thumbnail-square').boundingBox()
+      expect([square?.width, square?.height]).toEqual([48, 48])
+    })
+
+    test(`${id}: a drag of a thumbnail starts no dragstart`, async ({ page }) => {
+      await imagesLoaded(page, id)
+      await page.evaluate(() => {
+        ;(window as { dragstarts?: number }).dragstarts = 0
+        window.addEventListener('dragstart', () => {
+          ;(window as { dragstarts?: number }).dragstarts = ((window as { dragstarts?: number }).dragstarts ?? 0) + 1
+        })
+      })
+      const box = await specimen(page, id, 'Thumbnail').getByTestId('thumbnail-wide').locator('img').boundingBox()
+      expect(box).not.toBeNull()
+      const x = (box?.x ?? 0) + (box?.width ?? 0) / 2
+      const y = (box?.y ?? 0) + (box?.height ?? 0) / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 60, y + 40, { steps: 5 })
+      await page.mouse.up()
+      expect(await page.evaluate(() => (window as { dragstarts?: number }).dragstarts)).toBe(0)
+    })
+
+    test(`${id}: the asset list shows the items, and the empty list shows the zero state`, async ({ page }) => {
+      const list = specimen(page, id, 'Asset list')
+      await expect(list.locator('[data-assets-header]')).toHaveText('Assets3')
+      await expect(list.locator('li')).toHaveCount(3)
+      await expect(list.locator('[data-asset-uses]')).toHaveText(['1 use', '0 uses', '2 uses'])
+      await expect(list.getByText('Disabled', { exact: true })).toHaveCount(1)
+      await expect(list.locator('button, a, input, select, [tabindex]')).toHaveCount(0)
+      await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
+    })
+
+    test(`${id}: at 390 pixels the asset list wraps a long label and needs no horizontal scroll`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      for (const [testId, label] of [
+        ['asset-list-narrow', 'Asset list, narrow'],
+        ['asset-list-empty-narrow', 'Asset list, empty, narrow'],
+      ] as const) {
+        const box = specimen(page, id, label).getByTestId(testId)
+        await expect(box).toBeVisible()
+        expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
+      const label = specimen(page, id, 'Asset list, narrow').locator('[data-asset-label]').last()
+      const lineHeight = await label.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+      expect((await label.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5)
     })
 
     test(`${id}: at 390 pixels the select Model is above the list and the panel needs no horizontal scroll`, async ({
