@@ -44,7 +44,9 @@ A script or a view gets one prop for each name of the map. A field that the map 
 
 ## How the names are made
 
-You have no tool that writes a sidecar yet. The tools that write scripts and views come later (#875). Now you read a sidecar with `readScript` or `readView`. This section tells you how the names in a sidecar come to be.
+No tool writes a sidecar yet. The tool that writes scripts and views comes later (#1015). Read a sidecar with `readScript` or `readView`. This section tells you how the names in a sidecar come to be.
+
+`checkScript` and `checkView` take a sidecar with no `props`. The check then makes the prop map from the labels of the fields of the component type, with the rule of the generator, and gives the map in the result. The check writes no file. A label that gives no usable name is a problem of the sidecar.
 
 The generator makes the name of each prop from the label of the field: it joins the words of the label in camel case. The label `Hit points` gives the name `hitPoints`. A label that gives no usable name is an error: an empty name, a name that starts with a digit, a reserved name, or the same name for two fields.
 
@@ -77,7 +79,7 @@ export default {
 } satisfies Handlers
 ```
 
-In a real script, `Props` and `Handlers` come from `./<Name>.script.gen.js` with `import type`.
+In a real script, `Props` and `Handlers` come from `./<Name>.script.gen.ts` with `import type`. `checkScript` and `checkView` make the generated file in memory, so the import is correct before the file is on the disk.
 
 ## What a change of the model does to a sidecar
 

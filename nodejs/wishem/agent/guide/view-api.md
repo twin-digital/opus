@@ -11,6 +11,16 @@ A view is two files in the folder of the React views of the product:
 
 The renderer draws one picture for each enabled component of the component type. It draws the pictures in the order of the entities, and for one entity in the order of its components. It draws nothing for a disabled component or a disabled entity. A file that ends with `.test.tsx` is not a view. Use `readView` to read both files of a view.
 
+Use `checkView` to check the code of a view. `checkView` writes nothing. No tool writes a view yet. The tool that writes views comes later (#1015).
+
+## What a view imports
+
+A view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page can also import files of the source folder of the page. A value import of `@thrashplay/wishem-renderer-react`, any other package, a path out of the folder, a reference directive, and `// @ts-nocheck` are problems. The generated types come from `./<name>.view.gen.ts` with `import type`. The check makes this file in memory.
+
+The check takes only views of the kind `react`. It also checks that the default export is a function component, and that its prop `wishem` has the type `ViewTools` or `ViewTools<Values>`.
+
+Correct each problem of a check, and call `checkView` again. Tell the designer that code is correct only when the check has no problem.
+
 ## The props
 
 A view gets one prop for each name of the prop map, in the order of the map. The value is the value of the field. A field with no value gives a prop with no value, so declare each prop with `| undefined`. A field that the map does not name gives no prop.
@@ -173,4 +183,4 @@ export default List
 
 - A view draws from its props. The model holds the data of the product, not the view.
 - The names `wishem` and `key` are reserved. A prop map cannot use them.
-- The generator writes the type of each view prop. You have no tool that writes a view yet. The tools that write scripts and views come later (#875). Now you read views with `readView`.
+- The generator writes the type of each view prop. No tool writes a view yet. The tool that writes views comes later (#1015). Read views with `readView` and check them with `checkView`.

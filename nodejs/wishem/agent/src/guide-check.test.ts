@@ -1,0 +1,167 @@
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { blocksOf } from '../tests/markdown-blocks.js'
+import { createCodeChecker } from './check/checker.js'
+import type { CodeChecker } from './check/checker.js'
+import { readSystemPrompt } from './system-prompt.js'
+
+// The examples run through the real check process of `dist/check/process.js`. Build the package first.
+const TIMEOUT = 60_000
+
+const ID = (letter: string) =>
+  `${letter.repeat(8)}-${letter.repeat(4)}-4${letter.repeat(3)}-8${letter.repeat(3)}-${letter.repeat(12)}`
+
+interface Fixture {
+  readonly sidecar: object
+  readonly definition: ComponentTypeDefinition
+}
+
+type FieldType = ComponentTypeDefinition['fields'][number]['type']
+
+const fixtureOf = (letter: string, fields: readonly (readonly [name: string, type: FieldType])[]): Fixture => ({
+  sidecar: {
+    componentType: `ct_${ID(letter)}`,
+    props: Object.fromEntries(fields.map(([name], index) => [name, `fld_${ID(String(index + 1))}`])),
+  },
+  definition: {
+    id: `ct_${ID(letter)}`,
+    label: 'Example',
+    fields: fields.map(([name, type], index) => ({ id: `fld_${ID(String(index + 1))}`, label: name, type })),
+  } as ComponentTypeDefinition,
+})
+
+const referenceFixture = (): Fixture => {
+  const base = fixtureOf('4', [
+    ['target', 'component'],
+    ['prompt', 'string'],
+  ])
+  const fields = base.definition.fields.map((field) =>
+    field.label === 'target' ? { ...field, requires: [{ name: 'image', type: 'string' }] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
+}
+
+interface GuideCase {
+  readonly file: string
+  readonly kind: 'script' | 'view'
+  readonly language: 'ts' | 'tsx'
+  readonly fixtures: readonly Fixture[]
+}
+
+const GUIDES: readonly GuideCase[] = [
+  {
+    file: 'script-api.md',
+    kind: 'script',
+    language: 'ts',
+    fixtures: [
+      fixtureOf('1', [['count', 'number']]),
+      fixtureOf('2', [
+        ['total', 'number'],
+        ['seed', 'number'],
+      ]),
+      referenceFixture(),
+    ],
+  },
+  { file: 'sidecars.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('1', [['count', 'number']])] },
+  {
+    file: 'view-api.md',
+    kind: 'view',
+    language: 'tsx',
+    fixtures: [
+      fixtureOf('1', [['title', 'string']]),
+      fixtureOf('2', [['title', 'string']]),
+      fixtureOf('3', [['image', 'asset']]),
+      fixtureOf('4', [['items', 'reference-list']]),
+    ],
+  },
+  { file: 'renderers.md', kind: 'view', language: 'tsx', fixtures: [fixtureOf('5', [['color', 'string']])] },
+]
+
+const guideText = (file: string): Promise<string> => readFile(new URL(`../guide/${file}`, import.meta.url), 'utf8')
+
+let base: string
+let checker: CodeChecker
+
+beforeAll(async () => {
+  base = await mkdtemp(join(tmpdir(), 'wishem-guide-check-'))
+  await mkdir(join(base, 'scripts'))
+  await mkdir(join(base, 'views'))
+  checker = createCodeChecker()
+})
+
+afterAll(async () => {
+  await checker.close()
+  await rm(base, { recursive: true, force: true })
+})
+
+describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, language, fixtures }) => {
+  it(
+    'give no problem in the real check process',
+    async () => {
+      const examples = blocksOf(await guideText(file)).filter((block) => block.language === language)
+      expect(examples).toHaveLength(fixtures.length)
+      for (const [index, example] of examples.entries()) {
+        const { sidecar, definition } = fixtures[index]
+        const full = kind === 'view' ? { ...sidecar, kind: 'react' } : sidecar
+        const result = await checker.checkCode(kind, 'Example', example.text, JSON.stringify(full), [definition], {
+          folder: join(base, kind === 'view' ? 'views' : 'scripts'),
+        })
+        expect({ file, line: example.line, problems: result.problems }).toEqual({
+          file,
+          line: example.line,
+          problems: [],
+        })
+      }
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the text of the guide', () => {
+  it('script-api tells the agent to check a script and gives what a script imports', async () => {
+    const text = await guideText('script-api.md')
+    expect(text).toContain('`checkScript`')
+    expect(text).toContain('imports only files of its folder and types of `@thrashplay/wishem-scripts`')
+    expect(text).toContain('`.ts` path')
+  })
+
+  it('view-api tells the agent to check a view and gives what a view imports', async () => {
+    const text = await guideText('view-api.md')
+    expect(text).toContain('`checkView`')
+    expect(text).toContain(
+      'imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`',
+    )
+  })
+
+  it('sidecars says how the check makes a prop map from the labels', async () => {
+    const text = await guideText('sidecars.md')
+    expect(text).toContain('`checkScript`')
+    expect(text).toContain('`checkView`')
+    expect(text).toContain('no `props`')
+    expect(text).toContain('label')
+  })
+
+  it('workbench-and-product says that each target can have a scripts folder', async () => {
+    const text = await guideText('workbench-and-product.md')
+    expect(text).toContain('Each target can have a scripts folder')
+    expect(text).not.toContain('The target `workbench` has no folder of scripts')
+  })
+
+  it('names #1015 in place of #875 as the issue of the tools that write code', async () => {
+    for (const file of ['script-api.md', 'view-api.md', 'sidecars.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('#1015')
+      expect(text, file).not.toContain('#875')
+    }
+  })
+
+  it('the system prompt tells the agent to correct each problem before it says that code is correct', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('#1015')
+    expect(prompt).not.toContain('#875')
+    expect(prompt).toContain('Correct each problem of a check')
+  })
+})

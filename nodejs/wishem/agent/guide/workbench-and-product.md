@@ -25,11 +25,12 @@ A call with the target `product` gives the error `The workbench has no product.`
 
 ## What each target has
 
-Each target has its own model, its own folder of views, and its own folder of scripts.
+Each target has its own model, its own folder of views, and its own folder of scripts. Each target can have a scripts folder. The workbench has the script `AppBar` in its scripts folder.
 
 - `query` reads the component types and the entities of the target.
 - `readView` reads a view of the target. `readScript` reads a script of the target.
-- The target `workbench` has no folder of scripts. `readScript` gives the error `The workbench has no scripts folder.`
+- `checkView` checks the code of a view of the target. `checkScript` checks the code of a script of the target. Neither tool writes a file.
+- A target with no scripts folder gives the error `The workbench has no scripts folder.` or `The product has no scripts folder.`, for `readScript` and for `checkScript`.
 
 The IDs of one target are not the IDs of the other. Never use an ID of the workbench with the target `product`.
 
