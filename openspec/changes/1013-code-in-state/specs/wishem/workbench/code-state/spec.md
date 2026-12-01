@@ -8,7 +8,7 @@ Defines the code of the workbench and of the product in the state of the workben
 
 ### Requirement: The workbench construct holds the code of the workbench and of the product
 
-The `start` script SHALL keep the part `code` for the workbench scripts folder and the workbench views folder, and, with `--product` and a product scripts folder or a product views folder, the part `product-code` for these folders. With `--no-scripts`, `code` SHALL hold no script. `wishem start` and a product build SHALL have no code part.
+The `start` script SHALL keep the part `code` for the workbench scripts folder and the workbench views folder, and, with `--product` and a product scripts folder or a product views folder, the part `product-code` for these folders. With `--no-scripts`, `code` SHALL hold no script. `wishem workbench` SHALL keep the same parts. `wishem start` and a product build SHALL have no code part.
 
 #### Scenario: A workbench with a product
 
@@ -27,7 +27,7 @@ The `start` script SHALL keep the part `code` for the workbench scripts folder a
 
 ### Requirement: A rewind of the workbench restores the code files
 
-A `hub/rewind` of the workbench construct SHALL restore the files of the scripts, the views, and the sidecars of both targets. A rewind to a later position SHALL give the later files again. A rewind SHALL restore each file, also a file that a person edited after the position and that no wish changed. The terminal SHALL name these hand edits, the folder with the replaced files, and the position that gives them again.
+A `hub/rewind` of the workbench construct SHALL restore the files of the scripts, the views, and the sidecars of both targets, except a folder that is only read. A rewind to a later position SHALL give the later files again. A rewind SHALL restore each file, also a file that a person edited after the position and that no wish changed. The terminal SHALL name the hand edits that it replaced or removed, the folder with the replaced files, and the position that gives them again.
 
 #### Scenario: Undo and redo of three files
 
@@ -49,9 +49,18 @@ A `hub/rewind` of the workbench construct SHALL restore the files of the scripts
 - **WHEN** a rewind takes an edit of `AppBar.ts` and an edit of `Count.ts` from the disk
 - **THEN** `.wishem/replaced/<time>/scripts/` of the workbench model folder has the edited `AppBar.ts`, the one of the product model folder has the edited `Count.ts`, and `git status` of a project of `wishem new` shows neither
 
+### Requirement: A rewind does not write the views of the installed workbench
+
+With `wishem workbench`, the views folder of the installed workbench SHALL be only read (`wishem/host-nodejs/code-storage`). A rewind SHALL NOT restore a view of it: the state follows the disk, and one line says it.
+
+#### Scenario: A view of the installed workbench
+
+- **WHEN** `wishem workbench` runs for a project, a person edits `AppBar.tsx` of the installed workbench and `Count.tsx` of the project, and a client rewinds to the position before the edits
+- **THEN** `Count.tsx` has its first bytes, `AppBar.tsx` and the part `code` have the edit, the terminal shows one line that the folder is only read, and after a restart the part `code` has the edit
+
 ### Requirement: A start repairs the code folders before a program reads them
 
-The `start` script SHALL repair the code folders of both targets (`wishem/host-nodejs/code-storage`) before it checks the product scripts and before it starts the workbench script process.
+The `start` script SHALL repair the code folders of both targets that it can write (`wishem/host-nodejs/code-storage`) before it checks the product scripts and before it starts the workbench script process.
 
 #### Scenario: A start after a crash
 

@@ -26,6 +26,15 @@
 - **WHEN** a start with code folders fails because the port is in use
 - **THEN** no watch, no port, and no temporary file of the code storage remains
 
+### Requirement: startConstruct can keep a folder that is only read
+
+The caller of `startConstruct` MAY name code folders that are only read (`wishem/host-nodejs/code-storage`). The start, the run, and the stop of the construct SHALL change nothing in them.
+
+#### Scenario: A folder that is only read
+
+- **WHEN** a test starts a construct with a views folder that is only read, a person edits a view, and a rewind returns to the state before
+- **THEN** the part `code` has the text of the folder, and the file keeps the edit
+
 ### Requirement: The link of a construct with code refuses the inputs that change code
 
 The link of a construct with code SHALL refuse the input `set-files` of each of its code parts for each client.

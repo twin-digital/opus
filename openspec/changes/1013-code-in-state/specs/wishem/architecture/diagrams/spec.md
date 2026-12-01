@@ -166,7 +166,12 @@ The component diagram of the workbench process SHALL show the code storages as a
 - **WHEN** the start script starts the workbench construct with the code folders of the workbench and of the product
 - **THEN** the component diagram shows the code storages, a relationship from them to the workbench construct with the label "Send hand edits, read the code", a relationship from them to the views and the scripts with the label "Reads, watches, and writes [file system]", and a relationship from them to the model folder and to the product model folder with the label "Moves replaced files [file system]"
 
+#### Scenario: The replaced files in the entity diagram
+
+- **WHEN** a code storage moves a file to `.wishem/replaced/` of a model folder
+- **THEN** the entity diagram of the model folder shows `ReplacedFile` with the primary key `path` and no relationship, and the text of the document says that no program reads or removes it
+
 #### Scenario: The text of the document
 
 - **WHEN** a person reads the architecture document
-- **THEN** it says that a rewind of the workbench writes the code files, that the model folders also hold the replaced files, which no program reads and no program removes, and that the link refuses the inputs that change code
+- **THEN** it says that a rewind of the workbench writes the code files, and never the views of an installed workbench, that the model folders also hold the replaced files, which no program reads and no program removes, and that the link refuses the inputs that change code
