@@ -1646,13 +1646,13 @@ describe('The option targets', () => {
         }
       })
     })
-    // One step: a temporary file in the same folder, and a rename.
-    const file = path.join(folder, 'state.json')
+    // One step: a temporary file outside the watched folder, and a rename.
+    const temporary = `${folder}.part`
     await actualWriteFile(
-      `${file}.part`,
+      temporary,
       JSON.stringify(generatorState({ [TARGET]: SPRITE_COMPONENT, [OTHER_TARGET]: SPRITE_COMPONENT })),
     )
-    await actualFs.rename(`${file}.part`, file)
+    await actualFs.rename(temporary, path.join(folder, 'state.json'))
     await replaced
     await new Promise((resolve) => setImmediate(resolve))
   }
@@ -1679,7 +1679,9 @@ describe('The option targets', () => {
   it('gives no target when the option is absent', async () => {
     await editAndWait()
     const found = lines.filter((line) => line.includes('warning'))
-    expect(found).toHaveLength(2)
-    expect(found[0]).toContain('and no component has that ID')
+    expect(found).toEqual([
+      expect.stringContaining('and no component has that ID'),
+      expect.stringContaining('and no component has that ID'),
+    ])
   })
 })
