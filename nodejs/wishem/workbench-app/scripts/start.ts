@@ -34,6 +34,7 @@ import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
+import { importPlugin } from './import-bytes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
 
@@ -606,6 +607,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,
             read: (hash) => construct.bytes.product.read(hash),
           }),
+          importPlugin(() => (product === undefined ? undefined : construct.bytes.product), { log }),
         ],
         ...(productViews === undefined ? {} : { resolve: { dedupe: ['react', 'react-dom'] } }),
         server: {

@@ -1,12 +1,15 @@
 // Test support: the bytes guide steps with a real `startWorkbench`. A `connectLink` client is the page: it stays open
 // and waits for the events of its port.
-import { cpSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { cpSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach } from 'vitest'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
+import { storeInputs } from '@thrashplay/wishem-core'
 import { connectLink, type RemotePort } from '@thrashplay/wishem-hub'
+import { IMAGE_BYTES_FIELD, IMAGE_TYPE } from '@thrashplay/wishem-sample-product'
 import { startWorkbench, type Workbench } from '../../scripts/start.js'
 
 const baseModel = join(import.meta.dirname, '..', '..', '..', 'workbench', 'model')
@@ -28,7 +31,7 @@ export const STOP_MS = 5000
 /** More than the stop and the removal of the folder. */
 export const HOOK_MS = 10000
 
-export const bytesOf = (base64: string) => new Uint8Array(Buffer.from(base64, 'base64'))
+export const bytesOf = (base64: string) => Uint8Array.from(Buffer.from(base64, 'base64'))
 
 export interface Page {
   port: RemotePort
@@ -83,6 +86,34 @@ export const constructsOf = (page: Page) =>
 export const hasEntry = (part: string, hash: string) => (state: Record<string, unknown>) =>
   Object.hasOwn(state[part] as object, hash)
 
+/** Posts the bytes to `POST /import` with the origin of the page. */
+export const postImport = (
+  base: string,
+  name: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  headers: Record<string, string> = {},
+) =>
+  get(`${base}import?name=${encodeURIComponent(name)}`, {
+    method: 'POST',
+    headers: { Origin: base.replace(/\/$/, ''), 'Content-Type': 'image/png', ...headers },
+    body: bytes,
+  })
+
+/** Sends `product/add-asset` with an `Image` component that has the hash. Gives the outcome of the submit. */
+export const addImageAsset = (page: Page, hash: string, assetId = `a_${randomUUID()}`) =>
+  within(
+    page.port.submit(
+      storeInputs('product').addAsset({
+        id: assetId,
+        enabled: true,
+        components: [
+          { id: `c_${randomUUID()}`, type: IMAGE_TYPE, enabled: true, fields: { [IMAGE_BYTES_FIELD]: hash } },
+        ],
+      }),
+    ),
+    'add-asset',
+  ) as Promise<{ ok: boolean }>
+
 export const get = (url: string, init: RequestInit = {}) =>
   fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_MS) })
 
@@ -114,7 +145,7 @@ export const setupBytesGuide = () => {
   let product = ''
   let starting: Promise<Workbench> | undefined
   const clients: { close: () => void }[] = []
-  const writes: (() => void)[] = []
+  const writes: { file: string; resolve: () => void }[] = []
 
   const ringFile = () => join(product, 'assets', 'ring.png')
 
@@ -159,27 +190,34 @@ export const setupBytesGuide = () => {
       `link ${path}`,
     )
 
-  const start = (ports?: { page: number; hub: number }) => {
+  const start = (ports?: { page: number; hub: number }, startOptions: { noProduct?: boolean } = {}) => {
     starting = startWorkbench({
       model,
-      product,
+      ...(startOptions.noProduct === true ? {} : { product }),
       viewTypes: false,
       port: ports?.page ?? 0,
       hubPort: ports?.hub ?? 0,
       log: () => undefined,
       onAssetWrite: (store, write) => {
-        if (store === 'product' && write.written.includes('assets/ring.png')) {
-          writes.splice(0).forEach((resolve) => {
-            resolve()
-          })
+        if (store === 'product') {
+          writes
+            .filter((waiting) => write.written.includes(waiting.file))
+            .forEach((waiting) => {
+              writes.splice(writes.indexOf(waiting), 1)
+              waiting.resolve()
+            })
         }
       },
     })
     return within(starting, 'the start of the workbench', START_MS)
   }
 
-  /** Resolves at the next write of `assets/ring.png` of the product. Call it before the action that writes. */
-  const nextWrite = () => within(new Promise<void>((resolve) => writes.push(resolve)), 'a write of ring.png')
+  /** Resolves at the next write of an asset file of the product (default `assets/ring.png`). Call it before the action. */
+  const nextWrite = (file = 'assets/ring.png') =>
+    within(new Promise<void>((resolve) => writes.push({ file, resolve })), `a write of ${file}`)
+
+  /** The names in `assets/` of the product, sorted. */
+  const assetFiles = () => readdirSync(join(product, 'assets')).sort()
 
   const startPlay = async (page: Page) => {
     const result = await within(page.port.submit(constructInputs.start('play', { running: false })), 'play start')
@@ -220,5 +258,14 @@ export const setupBytesGuide = () => {
     }
   }, HOOK_MS)
 
-  return { start, open, nextWrite, startPlay, save, ringFile }
+  return {
+    start,
+    open,
+    nextWrite,
+    startPlay,
+    save,
+    ringFile,
+    assetFiles,
+    paths: () => ({ folder, model, product }),
+  }
 }
