@@ -609,12 +609,22 @@ When a handler of `reload` throws in an `update/reload`, `missed.reloaded` SHALL
 
 ### Requirement: The scripts port sends the current code after a rewind
 
-After each rewind, when `version` of the part `update` is not the last version that the process loaded, or when the last load succeeded and `reloadError` is not `null`, the scripts port SHALL send `update/reload` with the last version. When the last load failed and `reloadError` does not hold its message, the port SHALL send `update/reload-failed` with that message. These inputs SHALL come before each input of a timer after the rewind.
+After each rewind, the scripts port SHALL send the accepted load first, and then the last load. For each load: when `version` of the part `update` is not the version of the load, or when the load succeeded and `reloadError` is not `null`, the port SHALL send `update/reload` with that version. When the load failed and `reloadError` does not hold its message, the port SHALL send `update/reload-failed` with that message. These inputs SHALL come before each input of a timer after the rewind. The handlers of `reload` of the accepted code run first. They can give a fault, or cause the refusal again. After a failed load and a later refused load, each rewind adds one more `update/reload-failed`. A load that queues behind a rewind in a listener runs again after the rewind. A listener that resumes the clock after each pause makes the drain endless. A user of the port SHALL NOT do this.
 
 #### Scenario: A step back across a reload
 
 - **WHEN** a construct applies a tick, a reload to the version 2, and `hub/rewind` to the state before the tick
 - **THEN** the record holds `update/reload` with the version 2 after the `hub/rewind`, with no `time/advance` between them, and the next tick runs the handlers of the version 2
+
+#### Scenario: A rewind that removes the cause of a refused reload
+
+- **WHEN** the hub refuses `update/reload` with the version 2 because a handler of `reload` writes through a reference with no target, and `hub/rewind` returns to a state in which the target exists
+- **THEN** the port sends `update/reload` with the version 2 after the `hub/rewind`, and `version` is 2
+
+#### Scenario: A rewind in the turn of a refused load
+
+- **WHEN** the version 2 is loaded, the hub refuses a later `update/reload`, and `hub/rewind` to a state before the version 2 applies in the same turn as that load
+- **THEN** the port sends `update/reload` with the version 2 in the same drain as the `hub/rewind`, and no handler of the version 1 runs for an input after the `hub/rewind`
 
 #### Scenario: A step back to a position after a corrected failure
 
@@ -758,7 +768,7 @@ The scripts port SHALL send `time/set-running` only when the joined state has a 
 
 ### Requirement: The scripts port starts the scripts again after a rewind to a position before the start
 
-After each rewind that leaves `begun` `false` and no fault in the part `update`, the scripts port SHALL send `update/start`. After each applied `update/resume` that leaves `begun` `false` and no fault, the port SHALL send `update/start` too, as it does after `time/set-running` with `running` `true`. The port SHALL send it in the same drain as the rewind or the resume, before an input of a timer. The rule SHALL hold for each construct, also a product construct with a part `time`.
+After each rewind that leaves `begun` `false` and no fault in the part `update`, the scripts port SHALL send `update/start`. After each applied `update/resume` that leaves `begun` `false` and no fault, the port SHALL send `update/start` too, as it does after `time/set-running` with `running` `true`. The port SHALL send it in the same drain as the rewind or the resume, before an input of a timer, except for the case that follows. When the hub refused or rejected an earlier `update/start` of the port, and the rewind or the resume applied before the port saw that result, the port SHALL send `update/start` one time after that result, in a microtask after the submit, when `begun` is still `false`, no fault is held, the port is open, and the hub runs. An input of a timer that applied before that result gets no handler of the update subsystem. The rule SHALL hold for each construct, also a product construct with a part `time`.
 
 #### Scenario: A rewind to the first state
 
