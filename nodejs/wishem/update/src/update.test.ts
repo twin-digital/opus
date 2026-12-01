@@ -657,6 +657,14 @@ describe('createUpdate: scripts', () => {
       expect(events).toEqual([])
     })
 
+    it('runs no changed for a disabled component', async () => {
+      const { events, scripts } = watch()
+      const { input } = await begin(scripts, counters([E1, [[C1, 1]]]))
+      await input.submit(storeInputs().setComponentEnabled({ component: C1, enabled: false }))
+      await input.submit(storeInputs().setField({ component: C1, field: COUNT, value: 8 }))
+      expect(events).toEqual([])
+    })
+
     it('runs no changed for an unmapped field', async () => {
       const { events, scripts } = watch()
       const only = [{ ...scripts[0], props: { ticks: TICKS } } as LoadedScript]
@@ -875,5 +883,41 @@ describe('createUpdate: update/send and update/resume with a held fault', () => 
     expect((await input.submit({ type: 'update/resume' })).ok).toBe(true)
     expect((hub.read()[UPDATE_ID] as UpdatePart).fault).toBeNull()
     expect((hub.read()[UPDATE_ID] as UpdatePart).missed).toBeNull()
+  })
+
+  it('sends no disable at the resume for a component that was disabled before a fault of update/send', async () => {
+    const calls: string[] = []
+    const watching: LoadedScript = {
+      ...faulty,
+      handlers: { ...faulty.handlers, disable: (_props, { self }) => void calls.push(self.component) },
+    }
+    const { input } = setup([watching], { time: false })
+    await input.submit({ type: 'update/start' })
+    await input.submit(storeInputs().setComponentEnabled({ component: C2, enabled: false }))
+    calls.length = 0
+    await input.submit({ type: 'update/send', payload: { component: C1, name: 'boom' } })
+    await input.submit({ type: 'update/resume' })
+    expect(calls).toEqual([])
+  })
+})
+
+describe('the exports of the package', () => {
+  it('has the names of the public surface', async () => {
+    const api = await import('./index.js')
+    expect(Object.keys(api).sort()).toEqual([
+      'ReferenceWriteError',
+      'UPDATE_ID',
+      'UPDATE_RELOAD',
+      'UPDATE_RELOAD_FAILED',
+      'UPDATE_RESUME',
+      'UPDATE_SEND',
+      'UPDATE_START',
+      'attachScripts',
+      'createScriptLibrary',
+      'createUpdate',
+      'createUpdateSubsystem',
+      'createWritesStore',
+      'scriptWrites',
+    ])
   })
 })
