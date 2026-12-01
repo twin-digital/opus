@@ -210,14 +210,76 @@ A handler SHALL return an object of props or `undefined`. Each name SHALL be a n
 - **WHEN** the handler of `Generator` returns `{ prompt: 'a', through: { target: { image: 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' } } }`
 - **THEN** the store gets the `set-field` of `prompt` for the component of the handler, and then the `set-field` of the field `image` of the target
 
+### Requirement: The built-in tag of a result tells if it is an object
+
+A result of a handler SHALL be an object when the built-in `Object.prototype.toString` gives `[object Object]`. An object with another `Symbol.toStringTag`, such as a module namespace, SHALL fail the handler. A `Map` with the tag `Object` is accepted.
+
+#### Scenario: A result with another toStringTag
+
+- **WHEN** the handler of `Color` returns a module namespace object, or an object with `Symbol.toStringTag` set to `Color`
+- **THEN** the handler fails with the message `The handler gives no object.`
+
 ### Requirement: A handler is synchronous
 
-A result of a handler with a function `then` SHALL fail the handler with the message `The handler gives a promise.` A rejection that comes later from a native promise that a handler returns SHALL NOT end the process. A `Proxy` with a `getPrototypeOf` trap or a `defineProperty` trap is an exception. Issue #1037 covers these two cases. A native promise whose `constructor` cannot be replaced and is not the built-in `Promise`, or that has a null prototype, is also an exception.
+A result of a handler with a function `then` SHALL fail the handler with the message `The handler gives a promise.` In a process with `handleScriptErrors`, a later rejection of that promise SHALL NOT end the process. A process without it can still end for a `Proxy` with a `getPrototypeOf` or `defineProperty` trap, a promise with a `constructor` that cannot be replaced, or a promise with a null prototype.
 
 #### Scenario: A promise
 
 - **WHEN** a handler of `time/advance` is `async` and returns `{ count: 1 }`
 - **THEN** the handler fails with the message `The handler gives a promise.`, and the store gets no input from that handler
+
+### Requirement: An asynchronous error of a script does not end the process
+
+An asynchronous error of script code SHALL NOT end a process that runs scripts, except as the next requirement says. It SHALL give no fault, no input, and no state change. The process SHALL print `the script <name> has an asynchronous error: <message>` once for each script and load. The message SHALL be one line of at most 500 characters, and `...` SHALL follow a cut message. An error of no script SHALL end the process with exit code 1 and its text on the standard error.
+
+#### Scenario: A floating async function
+
+- **WHEN** a handler starts an `async` function that throws, and returns `{ count: 1 }`
+- **THEN** the store gets the `set-field` of `count`, the process prints one line with the name of the script and the message, and the process runs on
+
+#### Scenario: A socket with no listener of the event error
+
+- **WHEN** a handler opens a socket to a port with no server, and adds no listener of the event `error`
+- **THEN** the process prints one line with the name of the script, the handler gives no fault, and the process runs on
+
+#### Scenario: A timer of the top-level code
+
+- **WHEN** the top-level code of a script file starts a timer whose callback throws
+- **THEN** the process prints one line with the name of the script, and the process runs on
+
+#### Scenario: The top-level code and a handler of one load
+
+- **WHEN** the top-level code of a script file and a handler of the same load each start an asynchronous error
+- **THEN** the process prints one line for that script, and a new load of the file gives a new line
+
+#### Scenario: A file that two scripts import
+
+- **WHEN** two scripts import one file whose top-level code starts a timer that throws
+- **THEN** the process prints one line with the name of the script that the loader runs first, in the order of the names
+
+#### Scenario: A read of the code of a script
+
+- **WHEN** a getter of the default export of a script, or the text of the error of a failed import, starts a rejection that nobody handles
+- **THEN** the process prints one line with the name of the script, and the process runs on
+
+#### Scenario: A message that is not a string
+
+- **WHEN** a script rejects with an error whose `message` is a `Symbol`, or whose text contains line breaks
+- **THEN** the process prints one line, and the process runs on
+
+#### Scenario: An error of our own code
+
+- **WHEN** code of the process that no script started rejects a promise that nobody handles
+- **THEN** the process ends with exit code 1 and the text of the error on the standard error
+
+### Requirement: Errors that the scope does not cover
+
+The scope SHALL cover script code, but it MAY miss code that attacks the process (issue #911: it removes the listeners, calls `process.exit`, or replaces `console.error` or `process.send`), a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, a list value of a result that has code, and an error of a Wishem class that a script imports. A missed error MAY end the process.
+
+#### Scenario: A rejection of WebAssembly compile
+
+- **WHEN** script code starts `WebAssembly.compile` with bytes that are not a module
+- **THEN** the process ends with exit code 1
 
 ### Requirement: The root entry of the package scripts uses no Node.js API
 

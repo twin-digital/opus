@@ -134,12 +134,14 @@ for (const issue of waiting) {
 }
 
 section('Break-test issues that are open')
-const open =
-  json('gh', ['api', `repos/${REPO}/issues?state=open&labels=app:wishem&sort=created&direction=desc&per_page=100`]) ??
-  []
-for (const issue of open.filter((entry) => entry.title.startsWith('Break-test:'))) {
-  console.log(`- #${issue.number} ${issue.title}`)
-}
+const open = run('gh', [
+  'api',
+  '--paginate',
+  `repos/${REPO}/issues?state=open&milestone=33&per_page=100`,
+  '--jq',
+  '.[] | select(.pull_request == null) | "- #\\(.number) \\(.title)"',
+])
+console.log(open === '' ? 'none' : open)
 
 section('Processes that can hold the lock or that stayed alive')
 const alive = run('pgrep', ['-af', 'vitest|playwright|wishem.js start'])

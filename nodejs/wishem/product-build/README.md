@@ -25,6 +25,8 @@ wishem: link at ws://127.0.0.1:4770/link
 
 When a handler of a script throws, the construct process writes `wishem: the script <name> failed at the event <event>: <message>`, the time pauses, and the link stays up.
 
+When script code makes an asynchronous error (an unhandled rejection, an event `error` with no listener, or a callback that throws), the construct process writes `wishem: the script <name> has an asynchronous error: <message>` one time for each script and load, and it runs on. An error of the top-level code has the name of its script. A file that more than one script imports has the name of the script that loads first, in the order of the names. The construct process imports the scripts one after the other in that order. An error that no script made ends the construct process with exit code 1 and its text.
+
 On `SIGINT` or `SIGTERM`, `run.mjs` sends `SIGTERM` to the construct process, stops the Godot application, and ends with exit code 0 when the construct process ends. The construct process stops the clock and the hub, closes each link, and releases the port. When the construct process ends for a different reason, `run.mjs` stops the Godot application and ends with its exit code (1 for a signal). A port in use gives exit code 1. A build with no Godot application refuses `--godot` with exit code 2.
 
 The limits of the two processes:
@@ -90,7 +92,7 @@ After a loss of the link, the page keeps the last picture and opens the link aga
 | `page/`                   | The product page, with `--product-views`.                                      |
 | `godot/product.pck`       | The Godot pack, with `--godot-views`. `exportGodotPack` makes it in Docker.    |
 
-- The page bundle uses `pageConfig`. The bundles of `run.mjs` and `construct.mjs` use `runConfig` (`src/build/run-config.ts`) with `entry: 'run'` or `entry: 'construct'`. Each one is an SSR build with `ssr.noExternal: true`, of `src/run/main.ts` or `src/run/construct.ts`. In `construct.mjs`, the module `virtual:wishem-product-scripts` replaces `src/run/product-scripts.ts` with the code file and the sidecar of each script of `--product-scripts`, or with an empty list. `construct.ts` checks them with `checkScripts`. `run.mjs` holds no script.
+- The page bundle uses `pageConfig`. The bundles of `run.mjs` and `construct.mjs` use `runConfig` (`src/build/run-config.ts`) with `entry: 'run'` or `entry: 'construct'`. Each one is an SSR build with `ssr.noExternal: true`, of `src/run/main.ts` or `src/run/construct.ts`. In `construct.mjs`, the module `virtual:wishem-product-scripts` replaces `src/run/product-scripts.ts` with a function `load` that imports the code file of each script of `--product-scripts` with its own dynamic import, in the order of the names, and gives the sidecars (or with a function that gives an empty list). `construct.ts` runs each import in the scope of its script and checks the sources with `checkScripts`. `run.mjs` holds no script.
 - The bytes of the model: an asset file that holds bytes that `state.json` does not name, a missing asset file, and a hash with no bytes stop the build with a problem that names the file or the hash. For each hash that no asset file of the copied `model/` gives (`createModelBytesReader`), `buildProduct` writes `bytes/<hash>` from an asset file of the copied `model/` that has that hash (found with the map or by content), or else from the hidden store. It checks the hash of each file it writes. When it cannot read the bytes of a hash, it stops with the line `wishem: the bytes of <hash> cannot be read`. A build with no such hash has no `bytes/` folder. The bundles of `run.mjs` and `construct.mjs` hold no module of `image-size`: the construct process reads `bytes.json` and does not describe bytes.
 - `findWorkbenchModule` (`src/build/module-check.ts`) checks the modules of the three bundles. A module of `workbench`, `workbench-app`, `command`, `vite`, or of `construct-manager` other than `product-construct.ts` and `ids.ts` refuses the build before the archive.
 - `writeNotices` (`src/build/notices.ts`) reads the licence file of each third-party package. A package with no licence file stops the build. A package with a name that starts with `@thrashplay/wishem-` is not a third party and gets no entry. The option `notice` of `NoticeOptions` gives the text of `NOTICE.txt`. The default is the notice of a product build.
@@ -135,7 +137,7 @@ Each archive has the notice "All rights reserved." Wishem has no licence. Each n
 
 - `src/run/product-process.ts`: `startProductProcess`, which the construct process calls.
 - `src/run/static-files.ts`: the handler of the files of the page.
-- `src/run/product-scripts.ts`: the sources of the product scripts. The builder replaces this module in `construct.mjs`.
+- `src/run/product-scripts.ts`: `load(run)`, which gives the sources of the product scripts. The builder replaces this module in `construct.mjs` with one dynamic import for each script, in the order of the names.
 - `src/run/main.ts`: the entry of `run.mjs` (the product process).
 - `src/run/construct.ts`: the entry of `construct.mjs` (the construct process).
 - `src/run/construct-options.ts`: `constructProcessOptions`, the flags and the environment of the construct process.

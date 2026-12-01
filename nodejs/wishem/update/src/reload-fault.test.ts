@@ -131,6 +131,17 @@ describe('a reload while a fault is held', () => {
     expect(update().missed?.corrected).toEqual(['Color', 'Other'])
   })
 
+  it('keeps the names of an earlier held reload when a later reload changes other scripts', async () => {
+    const { reload, update } = await faulted([])
+    const first = setOf('v2', colorScript({}), otherScript({}))
+    await reload({ ...first, digests: { Color: 'Color:v2', Other: 'Other:v1' } })
+    expect(update().missed?.corrected).toEqual(['Color'])
+    const second = setOf('v3', colorScript({}), otherScript({}))
+    await reload({ ...second, digests: { Color: 'Color:v2', Other: 'Other:v3' } })
+    expect(update().missed?.reloaded).toEqual(['Color', 'Other'])
+    expect(update().missed?.corrected).toEqual(['Color', 'Other'])
+  })
+
   it('gives reload at the clear to the components of each script that a held reload changed', async () => {
     const seen: string[] = []
     const C = 'c_33333333-3333-4333-8333-333333333333'

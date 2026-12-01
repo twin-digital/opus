@@ -1,5 +1,30 @@
-import { describe, expectTypeOf, it } from 'vitest'
-import type { Handler, HandlerResult, PropValue, Script, ScriptContext, ScriptRefs } from './types.js'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import {
+  SCRIPT_EVENTS,
+  ScriptError,
+  type Handler,
+  type HandlerResult,
+  type PropValue,
+  type Script,
+  type ScriptContext,
+  type ScriptRefs,
+  type ScriptSelf,
+} from './types.js'
+
+describe('SCRIPT_EVENTS', () => {
+  it('lists the names of the events in order', () => {
+    expect([...SCRIPT_EVENTS]).toEqual(['time/advance', 'start', 'enable', 'disable', 'changed', 'reload'])
+  })
+})
+
+describe('ScriptError', () => {
+  it('is an Error with the name ScriptError', () => {
+    const error = new ScriptError('text')
+    expect(error).toBeInstanceOf(Error)
+    expect(error.name).toBe('ScriptError')
+    expect(error.message).toBe('text')
+  })
+})
 
 interface Props {
   readonly prompt: string | undefined
@@ -122,6 +147,51 @@ describe('Script with references, for each handler', () => {
   })
 })
 
+describe('the props and the references of a handler', () => {
+  interface MutableProps {
+    prompt: string | undefined
+  }
+
+  interface MutableRefs {
+    target: { image: string | undefined }
+  }
+
+  it('gives the props as read-only', () => {
+    const script = {
+      start: (props) => {
+        // @ts-expect-error -- the props are read-only
+        props.prompt = 'x'
+        return undefined
+      },
+    } satisfies Script<MutableProps, never, MutableRefs>
+    expectTypeOf(script).toBeObject()
+  })
+
+  it('gives the props of a target as read-only', () => {
+    const script = {
+      start: (_props, context) => {
+        const target = context.ref('target')
+        if (target) {
+          // @ts-expect-error -- the props of a target are read-only
+          target.image = 'x'
+        }
+        return undefined
+      },
+    } satisfies Script<MutableProps, never, MutableRefs>
+    expectTypeOf(script).toBeObject()
+  })
+
+  it('gives the props of the event changed as a list of names', () => {
+    const script = {
+      changed: (_props, { event }) => {
+        expectTypeOf(event.props).toEqualTypeOf<readonly string[]>()
+        return undefined
+      },
+    } satisfies Script<Props, never, Refs>
+    expectTypeOf(script).toBeObject()
+  })
+})
+
 describe('the defaults of the references', () => {
   it('gives through the default references in HandlerResult', () => {
     const result: HandlerResult<Props> = { through: { anything: { member: 'v' } } }
@@ -134,6 +204,7 @@ describe('the defaults of the references', () => {
   it('gives ref the default references in Handler', () => {
     type Context = Parameters<Handler<Props>>[1]
     expectTypeOf<Context['ref']>().parameter(0).toEqualTypeOf<string>()
+    expectTypeOf<ReturnType<Context['ref']>>().toEqualTypeOf<Readonly<Record<string, PropValue>> | undefined>()
   })
 
   it('types through of an untyped result as an object', () => {
@@ -155,8 +226,14 @@ describe('an untyped Script', () => {
     expectTypeOf(script.start!).toBeFunction()
   })
 
+  it('gives the context the self of the component and a random function', () => {
+    expectTypeOf<ScriptContext['self']>().toEqualTypeOf<ScriptSelf>()
+    expectTypeOf<ScriptContext['random']>().toEqualTypeOf<() => number>()
+  })
+
   it('has the default references of ScriptRefs', () => {
     expectTypeOf<ScriptContext['ref']>().parameter(0).toEqualTypeOf<string>()
+    expectTypeOf<ReturnType<ScriptContext['ref']>>().toEqualTypeOf<Readonly<Record<string, PropValue>> | undefined>()
     expectTypeOf<ScriptRefs>().toEqualTypeOf<Readonly<Record<string, Readonly<Record<string, PropValue>>>>>()
   })
 })

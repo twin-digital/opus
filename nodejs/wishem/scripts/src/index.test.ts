@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import * as api from './index.js'
+
+describe('the root entry', () => {
+  it('gives the values of the contract of a script', () => {
+    expect(Object.keys(api).sort()).toEqual(
+      [
+        'SCRIPT_EVENTS',
+        'SCRIPT_RESERVED_PROP_NAMES',
+        'SEND_INPUT',
+        'ScriptError',
+        'changedScripts',
+        'checkScripts',
+        'createLookups',
+        'createRandom',
+        'errorText',
+        'isCustomEventName',
+        'parseScriptSidecar',
+      ].sort(),
+    )
+  })
+
+  it('gives the reserved prop names', () => {
+    expect([...api.SCRIPT_RESERVED_PROP_NAMES]).toEqual(['through'])
+  })
+})

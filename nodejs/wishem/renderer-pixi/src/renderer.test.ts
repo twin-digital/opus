@@ -1,4 +1,4 @@
-import { Container, Sprite, Texture } from 'pixi.js'
+import { Bounds, Container, Sprite, Texture } from 'pixi.js'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createStore, storeInputs } from '@thrashplay/wishem-core'
 import type { Component, Entity, Model } from '@thrashplay/wishem-core'
@@ -209,6 +209,18 @@ describe('startRenderer: drawing', () => {
     const stage = new Container()
 
     startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT, onError })
+
+    expect(objectsOf(stage)).toHaveLength(0)
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('adds no object for a component type with a view and no definition', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { port } = fakePort(() => ({ store: { ...modelOf(entity(E1, BLUE)), definitions: [] } }))
+    const onError = vi.fn()
+    const stage = new Container()
+
+    startRenderer({ port, views: tableOf(makeView()), stage, viewport: VIEWPORT, onError })
 
     expect(objectsOf(stage)).toHaveLength(0)
     expect(onError).not.toHaveBeenCalled()
@@ -915,8 +927,8 @@ describe('startRenderer: a view that fails', () => {
 
 describe('startRenderer: reading only', () => {
   it('leaves a record with no input of the renderer', async () => {
-    const { hub, editor, screen } = makeHub(modelOf(entity(E1, BLUE)))
-    startRenderer({ port: screen, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
+    const { hub, editor } = makeHub(modelOf(entity(E1, BLUE)))
+    startRenderer({ port: editor, views: tableOf(makeView()), stage: new Container(), viewport: VIEWPORT })
     expect(hub.record()).toEqual([])
 
     await editor.submit(storeInputs().setField({ component: cid(E1, CLEAR_COLOR), field: COLOR_FIELD, value: RED }))
@@ -1082,12 +1094,20 @@ describe('startRenderer: entityAt', () => {
 
   it('gives no value when the only object is hidden', () => {
     const { screen } = makeHub(modelOf(entity(E1)))
-    const renderer = startRenderer({
-      port: screen,
-      views: tableOf(makeView()),
-      stage: new Container(),
-      viewport: VIEWPORT,
-    })
+    const stage = new Container()
+    const renderer = startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+    const sprite = objectsOf(stage)[0] as Sprite
+    vi.spyOn(sprite, 'getBounds').mockReturnValue(new Bounds(0, 0, 100, 50))
+
+    expect(sprite.visible).toBe(false)
+    expect(renderer.entityAt(10, 10)).toBeUndefined()
+  })
+
+  it('gives no value, and no error, for an object that was destroyed', () => {
+    const { screen } = makeHub(modelOf(entity(E1, BLUE)))
+    const stage = new Container()
+    const renderer = startRenderer({ port: screen, views: tableOf(makeView()), stage, viewport: VIEWPORT })
+    objectsOf(stage)[0].destroy()
 
     expect(renderer.entityAt(10, 10)).toBeUndefined()
   })

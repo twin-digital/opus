@@ -3,8 +3,9 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { errorText } from './error-text.js'
+import { inScript } from './script-errors.js'
 import { SIDECAR_SUFFIX } from './suffixes.js'
-import { ScriptError, type ScriptSource } from './types.js'
+import { ScriptError, type ScriptScope, type ScriptSource } from './types.js'
 import { registerVersionHook } from './version-hook.js'
 
 const readSidecar = async (folder: string, file: string): Promise<unknown> => {
@@ -57,13 +58,16 @@ export const readScriptSources = async (
       throw new ScriptError(`${file}: the script has no code file ${codeFile}`)
     }
     const sidecar = await readSidecar(folder, file)
+    const scope: ScriptScope = { name }
     let code: unknown
     try {
-      code = await import(/* @vite-ignore */ `${pathToFileURL(join(folder, codeFile)).href}?load=${token}`)
+      const url = `${pathToFileURL(join(folder, codeFile)).href}?load=${token}`
+      code = await inScript(scope, () => import(/* @vite-ignore */ url) as Promise<unknown>)
     } catch (error) {
-      throw new ScriptError(`${codeFile}: the code file cannot be loaded: ${errorText(error)}`)
+      const text = inScript(scope, () => errorText(error))
+      throw new ScriptError(`${codeFile}: the code file cannot be loaded: ${text}`)
     }
-    sources.push({ name, sidecar, code })
+    sources.push({ name, scope, sidecar, code })
   }
   return sources
 }

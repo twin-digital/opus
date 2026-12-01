@@ -5,6 +5,7 @@ import { rmSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { TestContext } from 'node:test'
 
 export const PACKAGE = join(import.meta.dirname, '..')
 export const REPO = join(PACKAGE, '..', '..', '..')
@@ -182,7 +183,10 @@ export interface Finished {
   lines: string[]
 }
 
-/** Runs a program to its end within `ms`. The process group is killed when the limit passes. */
+/**
+ * Runs a program to its end within `ms`. The process group is killed when the limit passes.
+ * A timeout error holds the output of the program until then.
+ */
 export const run = async (
   what: string,
   command: string,
@@ -196,6 +200,9 @@ export const run = async (
   try {
     const code = await within(what, proc.exit, ms)
     return { code, lines: proc.lines }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(`${message}\nOutput until then:\n${proc.lines.join('\n')}`, { cause: error })
   } finally {
     proc.kill('SIGKILL')
   }
@@ -210,17 +217,34 @@ export interface Installed {
   work: string
 }
 
+/**
+ * Runs `scripts/write-archive.ts` with `args`. The test shows the time of the writer as a diagnostic line,
+ * also when the writer fails or reaches the limit.
+ */
+export const writeArchive = async (
+  t: Pick<TestContext, 'diagnostic'>,
+  what: string,
+  args: string[],
+  ms: number,
+): Promise<Finished> => {
+  const started = Date.now()
+  try {
+    return await run(what, process.execPath, [join(PACKAGE, 'scripts', 'write-archive.ts'), ...args], ms)
+  } finally {
+    t.diagnostic(`${what}: ${String(Date.now() - started)} ms (limit ${String(ms)} ms)`)
+  }
+}
+
 /** Writes the archive and installs it with npm in a new prefix, outside the repository. */
-export const installWorkbench = async (writeMs: number, installMs: number): Promise<Installed> => {
+export const installWorkbench = async (
+  t: Pick<TestContext, 'diagnostic'>,
+  writeMs: number,
+  installMs: number,
+): Promise<Installed> => {
   const out = await tempFolder()
   const prefix = await tempFolder()
   const work = await tempFolder()
-  const written = await run(
-    'the writer',
-    process.execPath,
-    [join(PACKAGE, 'scripts', 'write-archive.ts'), '--version', '0.1.0-test', '--out', out],
-    writeMs,
-  )
+  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out], writeMs)
   if (written.code !== 0) {
     throw new Error(`The writer failed:\n${written.lines.join('\n')}`)
   }

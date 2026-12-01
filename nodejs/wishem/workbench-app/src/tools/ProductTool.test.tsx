@@ -78,7 +78,13 @@ describe('ProductTool', () => {
     stage: StageState = STAGE_OFF,
   ) => {
     act(() => {
-      root.render(<ProductTool port={output} input={input} stage={stage} />)
+      root.render(
+        <ProductTool
+          port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+          input={input}
+          stage={stage}
+        />,
+      )
     })
   }
   const items = () => Array.from(container.querySelectorAll<HTMLButtonElement>('nav button'))
@@ -332,32 +338,20 @@ describe('ProductTool', () => {
     })
   }
 
-  describe('a bytes field and an asset field', () => {
+  describe('a bytes field', () => {
     const MEDIA_TYPE = 'ct_5f0c1d2e-bbbb-4bbb-8ccc-0123456789ab'
-    const IMAGE_FIELD = 'fld_5f0c1d2e-bbbb-4bbb-8ccc-0123456789ac'
     const BYTES_FIELD = 'fld_5f0c1d2e-bbbb-4bbb-8ccc-0123456789ad'
-    const RING = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
-    const MISSING = 'a_00000000-0000-4000-8000-000000000000'
     const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
     const mediaModel: Model = {
-      assets: [{ id: RING, enabled: true, components: [] }],
+      assets: [],
       definitions: [
         {
           id: MEDIA_TYPE,
           label: 'Media',
-          fields: [
-            { id: IMAGE_FIELD, label: 'image', type: 'asset' },
-            { id: BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] },
-          ],
+          fields: [{ id: BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
         },
       ],
-      entities: [
-        {
-          id: SAMPLE_ENTITY,
-          enabled: true,
-          components: [comp(SAMPLE_ENTITY, MEDIA_TYPE, { [IMAGE_FIELD]: RING })],
-        },
-      ],
+      entities: [{ id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, MEDIA_TYPE)] }],
     }
     const setupMedia = () => {
       const hub: Hub = createHub({
@@ -375,18 +369,11 @@ describe('ProductTool', () => {
     }
     const alertText = () => container.querySelector('[role="alert"]')?.textContent
 
-    it('shows the ID of the asset in a text field', () => {
-      const { output, input } = setupMedia()
-      draw(output, input)
-      select(0)
-      expect(textbox('image').value).toBe(RING)
-      expect(textbox('image').type).toBe('text')
-    })
-
-    it('sends one product/set-field with the string of a bytes field', async () => {
+    it('shows a text field and sends one product/set-field with the string', async () => {
       const { hub, output, input } = setupMedia()
       draw(output, input)
       select(0)
+      expect(textbox('bytes').type).toBe('text')
       type(textbox('bytes'), HASH)
       await enter(textbox('bytes'))
       expect(hub.record()).toHaveLength(1)
@@ -397,21 +384,6 @@ describe('ProductTool', () => {
       expect(alertText()).toBeUndefined()
     })
 
-    it('shows the problem of the store for an asset that does not exist', async () => {
-      const { hub, output, input } = setupMedia()
-      const submit = vi.spyOn(input, 'submit')
-      draw(output, input)
-      select(0)
-      type(textbox('image'), MISSING)
-      await enter(textbox('image'))
-      expect(submit).toHaveBeenCalledTimes(1)
-      expect(submit).toHaveBeenCalledWith(expect.objectContaining({ type: PRODUCT_SET_FIELD }))
-      expect(hub.record()).toHaveLength(0)
-      expect(alertText()).toMatch(/^The value is not saved\. /)
-      expect(alertText()).toContain(MISSING)
-      expect(textbox('image').value).toBe(MISSING)
-    })
-
     it('shows the problem of the store for a hash that is not correct', async () => {
       const { hub, output, input } = setupMedia()
       draw(output, input)
@@ -420,6 +392,205 @@ describe('ProductTool', () => {
       await enter(textbox('bytes'))
       expect(hub.record()).toHaveLength(0)
       expect(alertText()).toMatch(/^The value is not saved\. .*sha256-abc/)
+    })
+  })
+
+  describe('an asset field', () => {
+    const IMAGE_TYPE = 'ct_5f0c1d2e-cccc-4bbb-8ccc-0123456789ab'
+    const SOUND_TYPE = 'ct_5f0c1d2e-cccc-4bbb-8ccc-0123456789ac'
+    const MEDIA_TYPE = 'ct_5f0c1d2e-cccc-4bbb-8ccc-0123456789ad'
+    const PICTURE = 'fld_5f0c1d2e-cccc-4bbb-8ccc-0123456789ae'
+    const ANY = 'fld_5f0c1d2e-cccc-4bbb-8ccc-0123456789af'
+    const A1 = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const A2 = 'a_77aa12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const A3 = 'a_99bb34de-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const SOUND = 'a_aa11cc22-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const A1_TEXT = 'Image · a_5f0e1d2c'
+    const A2_TEXT = 'Image · a_77aa12bc'
+    const asset = (id: string, type: string) => ({
+      id,
+      enabled: true,
+      components: [{ id: `c_${id.slice(2)}`, type, enabled: true, fields: {} }],
+    })
+    const mediaModel = (picture: string | undefined): Model => ({
+      assets: [asset(A1, IMAGE_TYPE), asset(A2, IMAGE_TYPE), asset(A3, IMAGE_TYPE), asset(SOUND, SOUND_TYPE)],
+      definitions: [
+        { id: IMAGE_TYPE, label: 'Image', fields: [] },
+        { id: SOUND_TYPE, label: 'Sound', fields: [] },
+        {
+          id: MEDIA_TYPE,
+          label: 'Media',
+          fields: [
+            { id: PICTURE, label: 'picture', type: 'asset', requires: IMAGE_TYPE },
+            { id: ANY, label: 'any', type: 'asset' },
+          ],
+        },
+      ],
+      entities: [
+        {
+          id: SAMPLE_ENTITY,
+          enabled: true,
+          components: [comp(SAMPLE_ENTITY, MEDIA_TYPE, picture === undefined ? {} : { [PICTURE]: picture })],
+        },
+      ],
+    })
+    const setupMedia = (model: Model, workbench?: Model) => {
+      const hub: Hub = createHub({
+        subsystems: [
+          createStore({ model: workbench ?? { assets: [], definitions: [], entities: [] } }),
+          createStore({ id: 'product', model }),
+        ],
+      })
+      hub.start()
+      return {
+        hub,
+        output: hub.attach({ id: 'screen', kind: 'output' }),
+        input: hub.attach({ id: 'screen-input', kind: 'input' }),
+        other: hub.attach({ id: 'other', kind: 'input' }),
+      }
+    }
+    const pictureSelect = () => textbox('picture') as unknown as HTMLSelectElement
+    const optionTexts = (control: HTMLSelectElement) => Array.from(control.options).map((option) => option.textContent)
+    const choose = async (control: HTMLSelectElement, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(control, value)
+        control.dispatchEvent(new Event('change', { bubbles: true }))
+        await new Promise((done) => setTimeout(done, 0))
+      })
+    }
+    const alertText = () => container.querySelector('[role="alert"]')?.textContent
+    const pictureOf = (output: Port) => (output.read().product as Model).entities[0]?.components[0]?.fields[PICTURE]
+
+    it('shows a select with the assets that meet the requirement, and the asset of the value selected', () => {
+      const { output, input } = setupMedia(mediaModel(A2))
+      draw(output, input)
+      select(0)
+      expect(pictureSelect().tagName).toBe('SELECT')
+      expect(optionTexts(pictureSelect())).toEqual([A1_TEXT, A2_TEXT, 'Image · a_99bb34de'])
+      expect(pictureSelect().selectedOptions[0].textContent).toBe(A2_TEXT)
+      expect(optionTexts(textbox('any') as unknown as HTMLSelectElement)).toContain('Sound · a_aa11cc22')
+    })
+
+    it('sends one product/set-field with the ID, and a rewind selects the first asset again', async () => {
+      const { hub, output, input } = setupMedia(mediaModel(A1))
+      draw(output, input)
+      select(0)
+      const before = hub.seq
+      await choose(pictureSelect(), A2)
+      expect(hub.record()).toHaveLength(1)
+      expect(hub.record()[0]).toMatchObject({
+        type: PRODUCT_SET_FIELD,
+        payload: { component: cid(SAMPLE_ENTITY, MEDIA_TYPE), field: PICTURE, value: A2 },
+      })
+      expect(pictureSelect().value).toBe(A2)
+      await act(async () => {
+        await input.submit(hubInputs.rewind(before))
+      })
+      expect(pictureOf(output)).toBe(A1)
+      expect(pictureSelect().value).toBe(A1)
+    })
+
+    it('shows the alert after a refusal, and the value stays', async () => {
+      const { output } = setupMedia(mediaModel(A1))
+      const input: InputPort = { submit: () => Promise.resolve({ ok: false, reason: 'not-running', problems: [] }) }
+      draw(output, input)
+      select(0)
+      await choose(pictureSelect(), A2)
+      expect(alertText()).toMatch(/^The value is not saved\. /)
+      expect(pictureOf(output)).toBe(A1)
+    })
+
+    describe('a selection whose asset a different client removed', () => {
+      const setupRemoval = (picture: string | undefined) => {
+        const { hub, output, input, other } = setupMedia(mediaModel(picture))
+        const removing: InputPort = {
+          submit: async (change) => {
+            await other.submit(storeInputs('product').removeAsset(A2))
+            return input.submit(change)
+          },
+        }
+        draw(output, removing)
+        select(0)
+        return { hub, output }
+      }
+
+      it('refuses it, keeps the value, and shows the short ID of the removed asset in a disabled option', async () => {
+        const { output } = setupRemoval(A3)
+        await choose(pictureSelect(), A2)
+        expect(alertText()).toMatch(/^The value is not saved\. /)
+        expect(pictureOf(output)).toBe(A3)
+        expect(pictureSelect().selectedOptions[0].textContent).toBe('a_77aa12bc')
+        expect(pictureSelect().selectedOptions[0].disabled).toBe(true)
+      })
+
+      it('sends one input for a choice of the first asset', async () => {
+        const { hub, output } = setupRemoval(A3)
+        await choose(pictureSelect(), A2)
+        const before = hub.record().length
+        await choose(pictureSelect(), A1)
+        expect(
+          hub
+            .record()
+            .slice(before)
+            .filter((entry) => entry.type === PRODUCT_SET_FIELD),
+        ).toHaveLength(1)
+        expect(pictureOf(output)).toBe(A1)
+      })
+
+      it('shows the removed draft with no stored value', async () => {
+        const { output } = setupRemoval(undefined)
+        await choose(pictureSelect(), A2)
+        expect(alertText()).toMatch(/^The value is not saved\. /)
+        expect(pictureOf(output)).toBeUndefined()
+        expect(pictureSelect().selectedOptions[0].textContent).toBe('a_77aa12bc')
+        expect(pictureSelect().selectedOptions[0].disabled).toBe(true)
+        expect(container.textContent).toContain('no value')
+      })
+    })
+
+    describe('a stored value that no option has', () => {
+      /**
+       * A port whose part holds a value that the store refuses.
+       */
+      const fakePort = (model: Model): Pick<Port, 'read' | 'subscribe'> => {
+        const parts = { product: model, store: { assets: [], definitions: [], entities: [] } }
+        return { read: () => parts, subscribe: () => () => undefined }
+      }
+
+      it('shows a string with no asset as a disabled selected option with the short ID', () => {
+        draw(fakePort(mediaModel('a_00000000-0000-4000-8000-000000000000')), undefined)
+        select(0)
+        expect(pictureSelect().selectedOptions[0].textContent).toBe('a_00000000')
+        expect(pictureSelect().selectedOptions[0].disabled).toBe(true)
+      })
+
+      it('shows an asset that does not meet the requirement with its text', () => {
+        draw(fakePort(mediaModel(SOUND)), undefined)
+        select(0)
+        expect(pictureSelect().selectedOptions[0].textContent).toBe('Sound · a_aa11cc22')
+        expect(pictureSelect().selectedOptions[0].disabled).toBe(true)
+      })
+    })
+
+    it('shows no option of a product asset for the model Workbench', () => {
+      const workbench: Model = {
+        assets: [],
+        definitions: mediaModel(undefined).definitions,
+        entities: mediaModel(undefined).entities,
+      }
+      const { output, input } = setupMedia(mediaModel(A1), workbench)
+      draw(output, input)
+      pressElement(
+        Array.from(container.querySelectorAll('label')).find((label) => label.textContent === 'Model')
+          ?.control as HTMLElement,
+      )
+      pressElement(
+        Array.from(document.querySelectorAll('[role="option"]')).find(
+          (option) => option.textContent === 'Workbench',
+        ) as Element,
+      )
+      select(0)
+      expect(optionTexts(pictureSelect())).toEqual(['No value'])
     })
   })
 

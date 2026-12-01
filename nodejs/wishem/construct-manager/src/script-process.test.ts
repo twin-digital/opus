@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { scriptProcessOptions } from './script-process.js'
@@ -73,8 +73,10 @@ describe('scriptProcessOptions read paths', () => {
 
   it('holds no folder of scripts when the folder is undefined', () => {
     const paths = readPaths(scriptProcessOptions(undefined, { link: true }).execArgv)
+    const scripts = SAMPLE_SCRIPTS.replace(/\/$/, '')
     expect(paths).toContain(PACKAGE_FOLDER)
-    expect(paths).not.toContain(SAMPLE_SCRIPTS.replace(/\/$/, ''))
+    expect(paths).not.toContain(scripts)
+    expect(readPaths(scriptProcessOptions(SAMPLE_SCRIPTS, { link: true }).execArgv)).toEqual([...paths, scripts])
   })
 
   it('holds the real folder of construct-manager and of each package of its dependencies', async () => {
@@ -138,5 +140,46 @@ describe('scriptProcessOptions installed layout', () => {
   it('holds no node_modules folder for a package of the checkout', () => {
     const paths = readPaths(scriptProcessOptions(SAMPLE_SCRIPTS, { link: true }).execArgv)
     expect(paths).not.toContain(join(PACKAGE_FOLDER, 'node_modules'))
+  })
+})
+
+describe('scriptProcessOptions folders that differ from their real paths', () => {
+  const roots: string[] = []
+
+  afterEach(async () => {
+    await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+  })
+
+  const makeRoot = async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-paths-')))
+    roots.push(root)
+    return root
+  }
+
+  it('holds the real path of a folder of scripts that is a symbolic link', async () => {
+    const root = await makeRoot()
+    await mkdir(join(root, 'real'))
+    await symlink(join(root, 'real'), join(root, 'link'))
+    const paths = readPaths(scriptProcessOptions(join(root, 'link'), { link: false }).execArgv)
+    expect(paths).toContain(join(root, 'real'))
+    expect(paths).not.toContain(join(root, 'link'))
+  })
+
+  it('holds the absolute path of a folder of scripts that does not exist', () => {
+    const paths = readPaths(scriptProcessOptions('missing-scripts-folder', { link: false }).execArgv)
+    expect(paths).toContain(resolve('missing-scripts-folder'))
+    expect(paths).not.toContain('missing-scripts-folder')
+  })
+
+  it('holds the real folder of a package.json that is a symbolic link', async () => {
+    const root = await makeRoot()
+    await mkdir(join(root, 'real'))
+    await mkdir(join(root, 'link'))
+    await writeFile(join(root, 'real', 'package.json'), JSON.stringify({ name: 'x', dependencies: {} }))
+    await symlink(join(root, 'real', 'package.json'), join(root, 'link', 'package.json'))
+    const paths = readPaths(
+      scriptProcessOptions(undefined, { link: false, packageJson: join(root, 'link', 'package.json') }).execArgv,
+    )
+    expect(paths).toEqual([join(root, 'real')])
   })
 })

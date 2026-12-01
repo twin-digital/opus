@@ -131,6 +131,14 @@ describe('generateScriptTypes', () => {
     expect(members).toEqual(['target: string | undefined'])
   })
 
+  it('escapes the end of a comment in a label', async () => {
+    sidecar('Color', COLOR, { color: COLOR_FIELD })
+    await run([color('a */ b')])
+    const generated = text('Color.script.gen.ts')
+    expect(generated).toContain('/** The field "a *\\/ b" (')
+    expect(generated).not.toContain('*/ b')
+  })
+
   it('gives the type of a reference with the names of the requirement', async () => {
     const TARGET_FIELD = 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091a2b3c4'
     const OTHER_FIELD = 'fld_9c0d1e2f-3a4b-4c5d-8e6f-8091a2b3c4d5'

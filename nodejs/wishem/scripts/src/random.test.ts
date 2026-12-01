@@ -27,7 +27,7 @@ describe('createRandom', () => {
   })
 
   it('does not join the sequence number and the component in an ambiguous way', () => {
-    expect(createRandom(1, '2:x')()).not.toBe(createRandom(12, 'x')())
+    expect(createRandom(1, '23')()).not.toBe(createRandom(12, '3')())
   })
 
   it('gives the numbers of the fixed algorithm', () => {
