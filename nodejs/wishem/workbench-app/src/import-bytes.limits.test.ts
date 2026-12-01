@@ -221,7 +221,7 @@ describe('the import route: a client that goes away', () => {
     gone.req.write(PNG.subarray(0, 4))
     await within(server.received(1), 'the first byte')
     gone.req.destroy()
-    await within(server.closed(1), 'the close at the server')
+    await within(server.ended(1), 'the end of the handler')
     // With one slot, the 200 shows that the slot of the closed request is free.
     expect((await within(whole().done, 'the next import')).status).toBe(200)
     expect(server.puts).toHaveLength(1)

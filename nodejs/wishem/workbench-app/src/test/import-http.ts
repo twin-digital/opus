@@ -49,8 +49,10 @@ export interface ImportServer {
   unhandled: unknown[]
   /** Resolves when n requests have had a first byte of the body at the server. */
   received: (n: number) => Promise<void>
-  /** Resolves when n requests have closed at the server, after the plugin has handled the close. */
+  /** Resolves when n requests have closed at the server. */
   closed: (n: number) => Promise<void>
+  /** Resolves when the handler of the plugin has ended for n requests. */
+  ended: (n: number) => Promise<void>
   close: () => Promise<void>
 }
 
@@ -123,6 +125,7 @@ export const startImportServer = async (options: ImportServerOptions = {}): Prom
   })
   const data = counter()
   const closes = counter()
+  const ends = counter()
   const server: Server = createServer((request, response) => {
     middleware(request, response, () => {
       nexts.push(request.url ?? '')
@@ -130,8 +133,13 @@ export const startImportServer = async (options: ImportServerOptions = {}): Prom
       response.end('next')
     })
     request.once('data', data.add)
-    // The plugin has its listener first. `setImmediate` runs after the microtasks of its handler.
-    response.once('close', () => setImmediate(closes.add))
+    response.once('close', () => {
+      closes.add()
+      // The handler of the plugin ends in one microtask after the close; the second hop follows it.
+      queueMicrotask(() => {
+        queueMicrotask(ends.add)
+      })
+    })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as AddressInfo
@@ -143,6 +151,7 @@ export const startImportServer = async (options: ImportServerOptions = {}): Prom
     unhandled,
     received: data.until,
     closed: closes.until,
+    ended: ends.until,
     close: async () => {
       process.off('unhandledRejection', onUnhandled)
       const closed = new Promise<void>((resolve) =>

@@ -1,5 +1,5 @@
 // The waits: each test ends in less than 100 ms. The test of the limit waits for its own limit of 20 ms.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fileProblem, MAX_IMPORT_BYTES, uploadPng } from './upload.js'
 
 const HASH = `sha256-${'a'.repeat(64)}`
@@ -111,6 +111,17 @@ describe('uploadPng', () => {
       ok: false,
       text: 'The upload took too long. Try again.',
     })
+  })
+
+  it('sets the limit of 60 s when the caller gives none', async () => {
+    const spy = vi.spyOn(AbortSignal, 'timeout')
+    try {
+      const { fetch } = fakeFetch(() => Promise.resolve(json(200, { hash: HASH })))
+      await uploadPng(png(), { fetch })
+      expect(spy).toHaveBeenCalledExactlyOnceWith(60_000)
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('ends the request with the signal of the caller', async () => {
