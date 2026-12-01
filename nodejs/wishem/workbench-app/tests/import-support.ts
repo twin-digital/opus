@@ -1,4 +1,4 @@
-import { readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
@@ -147,3 +147,17 @@ export const saveAssetFile = (file: string, bytes: Buffer) => {
  */
 export const assetIds = (port: { read: () => Record<string, unknown> }) =>
   ((port.read().product as Model | undefined)?.assets ?? []).map((asset) => asset.id)
+
+/**
+ * The file name in the asset folder of the first `bytes` value of an asset, from the map `asset-files.json`.
+ */
+export const assetFileOf = (assetId: string): string => {
+  const map = JSON.parse(readFileSync(resolve(IMPORT_ASSETS, '..', 'asset-files.json'), 'utf8')) as {
+    files: { path: string; asset: string }[]
+  }
+  const found = map.files.find((entry) => entry.asset === assetId)
+  if (!found) {
+    throw new Error(`The map of the asset files has no entry for ${assetId}.`)
+  }
+  return found.path.replace(/^assets\//, '')
+}

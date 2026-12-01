@@ -4,9 +4,11 @@ import { IMAGE_BYTES_FIELD } from '@thrashplay/wishem-sample-product'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import {
   H1,
+  H2,
   RING,
   RING2,
   WAIT_MS,
+  assetFileOf,
   assetFiles,
   assetIds,
   dropFiles,
@@ -17,11 +19,14 @@ import {
   within,
 } from './import-support.js'
 
-// Steps 3, 3a, 3b, 3c, 3d, 4, and 4a of "The test guide", and the import with the model Workbench, on the server `--import`.
-// The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
-// Each wait counts: `page.goto`, `page.evaluate`, `context.newPage`, each action and `expect`, and the link.
-// Test 1 (steps 3 to 4a): 40 waits, 400 seconds. Test 2 (same bytes): 19 waits, 190 seconds.
-// Test 3 (model Workbench): 18 waits, 180 seconds. The test limits are 450, 220, and 220 seconds.
+/**
+ * Steps 3, 3a, 3b, 3c, 3d, 4, and 4a of "The test guide", and the import with the model Workbench, on the server
+ * `--import`. The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
+ * Each wait counts: `page.goto`, `page.evaluate`, `context.newPage`, each action and `expect`, and the link.
+ *
+ * Test 1 (steps 3 to 4a): 45 waits, 450 seconds. Test 2 (same bytes): 19 waits, 190 seconds.
+ * Test 3 (model Workbench): 18 waits, 180 seconds. The test limits are 480, 220, and 220 seconds.
+ */
 const STAMP = String(Date.now())
 
 /**
@@ -58,12 +63,13 @@ const rewindTo = async (port: Port, seq: number, ids: string[]) => {
 
 test.describe('the import of a file, with two pages', () => {
   test('steps 3 to 4a: the drop, the hand edit, the selection, the rewind, and a new drop', async ({ context }) => {
-    test.setTimeout(450_000)
+    test.setTimeout(480_000)
     const { link, port } = await openImportWorkbench()
     const bytes = ownPng('coin')
     const name = `Coin ${STAMP}`
     const file = `coin-${STAMP}.png`
     const startIds = assetIds(port)
+    const start = startIds[0] ?? ''
     const seq = await importSeq()
     const applied: RecordedInput[] = []
     port.subscribe((event) => {
@@ -81,7 +87,6 @@ test.describe('the import of a file, with two pages', () => {
       await expect(lines(one.page)).toHaveText([`${name}.pngImported`], WAIT)
       await expect(items(one.page)).toHaveCount(before + 1, WAIT)
       await expect(items(two.page)).toHaveCount(before + 1, WAIT)
-      await expect(lines(two.page)).toHaveCount(0, WAIT)
       const added = assetIds(port).find((id) => !startIds.includes(id))
       expect(added).toBeDefined()
       const id = added ?? ''
@@ -92,6 +97,8 @@ test.describe('the import of a file, with two pages', () => {
       for (const { page } of [one, two]) {
         await expect(itemOf(page, id).locator('img')).toHaveJSProperty('naturalWidth', 3, WAIT)
       }
+      // The import result is in page 1, and page 2 has the asset and its image: page 2 has no line.
+      await expect(lines(two.page)).toHaveCount(0, WAIT)
       await expect.poll(() => assetFiles(`coin-${STAMP}`), WAIT).toEqual([file])
 
       // A hand edit: the file of the asset gets `RING`.
@@ -110,11 +117,20 @@ test.describe('the import of a file, with two pages', () => {
       }
       await expect(itemOf(one.page, startIds[0] ?? '').locator('[data-asset-uses]')).toHaveText('0 uses', WAIT)
 
+      // A hand edit of the file of the start asset: the rewind restores the image `RING`.
+      const swapped = until(port, 'H2 in the start asset', () => hashOfAsset(port, start) === H2)
+      saveAssetFile(assetFileOf(start), RING2)
+      await swapped
+      for (const { page } of [one, two]) {
+        await expect(itemOf(page, start).locator('img')).toHaveJSProperty('naturalWidth', 3, WAIT)
+      }
+
       // The rewind to before the drop.
       await rewindTo(port, seq, startIds)
       for (const { page } of [one, two]) {
         await expect(items(page)).toHaveCount(before, WAIT)
-        await expect(itemOf(page, startIds[0] ?? '').locator('[data-asset-uses]')).toHaveText('1 use', WAIT)
+        await expect(itemOf(page, start).locator('img')).toHaveJSProperty('naturalWidth', 2, WAIT)
+        await expect(itemOf(page, start).locator('[data-asset-uses]')).toHaveText('1 use', WAIT)
       }
       await expect.poll(() => assetFiles(`coin-${STAMP}`), WAIT).toEqual([])
 

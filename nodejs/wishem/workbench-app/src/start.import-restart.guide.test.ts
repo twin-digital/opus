@@ -1,6 +1,8 @@
 // @vitest-environment node
-// Runs the import guide step 8 (a restart keeps the imported asset) with a real `startWorkbench` on port 0.
-// Limits: the waits of the support (5 s, fetch 3 s, start 6 s, stop 5 s). The timeout exceeds the sum of the waits.
+/**
+ * Runs the import guide step 8 (a restart keeps the imported asset) with a real `startWorkbench` on port 0.
+ * Limits: the waits of the support (5 s, fetch 3 s, start 6 s, stop 5 s). The timeout exceeds the sum of the waits.
+ */
 import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -31,8 +33,10 @@ const hashOf = (state: Record<string, unknown>, assetId: string) =>
 describe('the test guide: a restart keeps an imported asset', () => {
   const guide = setupBytesGuide()
 
-  // Sum: start 6, link 5, post 3, wait 5, add 5, write 5, stop 5, start 6, link 5, fetch 3, 2 welcomes 10, post 3,
-  // wait 5, 2 fetches 6.
+  /**
+   * Sum: start 6, link 5, post 3, wait 5, add 5, write 5, stop 5, start 6, link 5, fetch 3, 2 welcomes 10, post 3,
+   * wait 5, 2 fetches 6.
+   */
   it(
     '8: the asset, its bytes, and a hand edit after a restart, and the same post again adds no entry',
     { timeout: 90000 },

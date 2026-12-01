@@ -1,6 +1,8 @@
 // @vitest-environment node
-// Runs the import guide steps 3 (the route and its asset file) and 9 with a real `startWorkbench` on port 0.
-// Limits: the waits of the support (5 s, fetch 3 s, start 6 s). The timeout of each test exceeds the sum of its waits.
+/**
+ * Runs the import guide steps 3 (the route and its asset file) and 9 with a real `startWorkbench` on port 0.
+ * Limits: the waits of the support (5 s, fetch 3 s, start 6 s). The timeout of each test exceeds the sum of its waits.
+ */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
