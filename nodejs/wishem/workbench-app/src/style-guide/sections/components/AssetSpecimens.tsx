@@ -3,8 +3,8 @@ import type { AssetItem } from '../../../components/assets.js'
 import { Thumbnail } from '../../../components/Thumbnail.js'
 import { Specimen } from '../../Specimen.js'
 
-const RING_HASH = `sha256-${'1'.repeat(64)}`
-const WIDE_HASH = `sha256-${'2'.repeat(64)}`
+export const RING_HASH = `sha256-${'1'.repeat(64)}`
+export const WIDE_HASH = `sha256-${'2'.repeat(64)}`
 const RING_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP4tNL6v6zfjf8MIALEAQBYxwov8sTjXwAAAABJRU5ErkJggg=='
 const WIDE_PNG =

@@ -78,7 +78,13 @@ describe('ProductTool', () => {
     stage: StageState = STAGE_OFF,
   ) => {
     act(() => {
-      root.render(<ProductTool port={output} input={input} stage={stage} />)
+      root.render(
+        <ProductTool
+          port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+          input={input}
+          stage={stage}
+        />,
+      )
     })
   }
   const items = () => Array.from(container.querySelectorAll<HTMLButtonElement>('nav button'))

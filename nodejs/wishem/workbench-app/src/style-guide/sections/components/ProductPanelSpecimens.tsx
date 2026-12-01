@@ -6,6 +6,8 @@ import {
   COUNT_FIELD,
   COUNTER_COMPONENT,
   COUNTER_TYPE,
+  IMAGE_BYTES_FIELD,
+  IMAGE_TYPE,
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
 import { EntityInspector, type InspectedComponent } from '../../../components/EntityInspector.js'
@@ -18,6 +20,7 @@ import {
 } from '../../../components/FieldRow.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
 import { Specimen } from '../../Specimen.js'
+import { RING_HASH, specimenBytesUrl, WIDE_HASH } from './AssetSpecimens.js'
 import { GENERATOR_ENTITY, workbenchModel, workbenchScope } from './workbench-panel.js'
 
 const field = (id: string, type: FieldDefinition['type']): FieldDefinition => ({ id: `f_${id}`, label: id, type })
@@ -66,9 +69,40 @@ const switchType = {
   fields: [{ id: TARGET_FIELD, label: 'target', type: 'reference' }],
 } satisfies Model['definitions'][number]
 
+const imageType = {
+  id: IMAGE_TYPE,
+  label: 'Image',
+  fields: [{ id: IMAGE_BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/png'] }],
+} satisfies Model['definitions'][number]
+
 const model: Model = {
-  assets: [],
-  definitions: [colorType, counterType, switchType],
+  assets: [
+    {
+      id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+      enabled: true,
+      components: [
+        {
+          id: 'c_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2e',
+          type: IMAGE_TYPE,
+          enabled: true,
+          fields: { [IMAGE_BYTES_FIELD]: RING_HASH },
+        },
+      ],
+    },
+    {
+      id: 'a_77aa12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+      enabled: false,
+      components: [
+        {
+          id: 'c_77aa12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2e',
+          type: IMAGE_TYPE,
+          enabled: true,
+          fields: { [IMAGE_BYTES_FIELD]: WIDE_HASH },
+        },
+      ],
+    },
+  ],
+  definitions: [colorType, counterType, switchType, imageType],
   entities: [
     {
       id: SAMPLE_ENTITY,
@@ -486,6 +520,7 @@ export const ProductPanelSpecimens = () => (
           model={model}
           scope={[{ store: 'product', model }]}
           source='product'
+          bytesUrl={specimenBytesUrl}
           onSource={select}
           selected={SAMPLE_ENTITY}
           onSelect={select}
@@ -500,6 +535,7 @@ export const ProductPanelSpecimens = () => (
           model={workbenchModel}
           scope={workbenchScope}
           source='workbench'
+          bytesUrl={specimenBytesUrl}
           onSource={select}
           selected={GENERATOR_ENTITY}
           onSelect={select}

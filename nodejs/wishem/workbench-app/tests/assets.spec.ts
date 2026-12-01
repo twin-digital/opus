@@ -1,0 +1,102 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import {
+  BASE,
+  H1,
+  H2,
+  RING,
+  RING2,
+  WAIT_MS,
+  assetHash,
+  endState,
+  hashOf,
+  openWorkbench,
+  putRing,
+  until,
+} from './bytes-support.js'
+
+// Steps 1 and 3c of "The test guide": the assets section of the page, on the server `--bytes`.
+// The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
+// The longest test ("a save of RING2") has 10 waits (100 seconds) and the hooks `endState` (4 waits, 40 seconds).
+// The test limit is 150 seconds.
+test.setTimeout(150_000)
+
+const fixtureFile = (name: string) =>
+  readFileSync(resolve(import.meta.dirname, 'fixtures', 'bytes', 'product', 'assets', name))
+const STYLED = hashOf(fixtureFile('styled.svg'))
+const SCRIPTED = hashOf(fixtureFile('scripted.svg'))
+
+// The server is shared with `bytes.guide.spec.ts` and `images.guide.spec.ts`: the file ends with `RING` in the asset file and `play` stopped.
+test.beforeEach(async () => {
+  await endState()
+})
+
+test.afterAll(async () => {
+  await endState()
+})
+
+/** An image of the assets section. A locator starts at `[data-assets]`, because the stage can draw the same image. */
+const thumbnail = (page: Page, hash: string) => page.locator(`[data-assets] img[src$="/bytes/${hash}"]`)
+
+const open = async (page: Page) => {
+  await page.goto('/', { timeout: WAIT_MS })
+  await expect(page.locator('[data-assets] li')).toHaveCount(3, { timeout: WAIT_MS })
+}
+
+test('the thumbnails draw the PNG and the two SVG', async ({ page }) => {
+  await open(page)
+  await expect(thumbnail(page, H1)).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })
+  await expect(thumbnail(page, STYLED)).toHaveJSProperty('naturalWidth', 4, { timeout: WAIT_MS })
+  await expect(thumbnail(page, SCRIPTED)).toHaveJSProperty('complete', true, { timeout: WAIT_MS })
+  await expect(page.locator('[data-assets] li').filter({ hasText: 'not shown' })).toHaveCount(0)
+})
+
+test('a save of RING2 over the asset file draws 3 by 1 with no reload', async ({ page }) => {
+  const { link, port } = await openWorkbench()
+  try {
+    await open(page)
+    await expect(thumbnail(page, H1)).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })
+    await page.evaluate(() => {
+      ;(window as unknown as { marker: number }).marker = 1
+    })
+    const applied = until(port, 'H2 in the asset', () => assetHash(port) === H2)
+    putRing(RING2)
+    await applied
+    const image = thumbnail(page, H2)
+    await expect(image).toHaveJSProperty('naturalWidth', 3, { timeout: WAIT_MS })
+    await expect(image).toHaveJSProperty('naturalHeight', 1, { timeout: WAIT_MS })
+    expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1)
+    const restored = until(port, 'H1 in the asset', () => assetHash(port) === H1)
+    putRing(RING)
+    await restored
+    await expect(thumbnail(page, H1)).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })
+  } finally {
+    link.close()
+  }
+})
+
+test('a 404 for the bytes of the page address shows not shown', async ({ page }) => {
+  let requests = 0
+  await page.route(`${BASE}/bytes/${H1}`, (route) => {
+    requests += 1
+    return route.fulfill({ status: 404, body: '' })
+  })
+  await open(page)
+  const item = page.locator('[data-assets] li').filter({ hasText: 'a_5f0e1d2c' })
+  await expect(item).toContainText('not shown', { timeout: WAIT_MS })
+  await expect(item.locator('img')).toHaveCount(0)
+  expect(requests).toBeGreaterThan(0)
+  await expect(thumbnail(page, STYLED)).toHaveJSProperty('naturalWidth', 4, { timeout: WAIT_MS })
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the assets section in ${colorScheme} mode: accessibility`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    await open(page)
+    await expect(thumbnail(page, H1)).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect(results.violations).toEqual([])
+  })
+}

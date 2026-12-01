@@ -444,6 +444,33 @@ test.describe('components section', () => {
       await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset a_5f0e1d2c')
     })
 
+    test(`${id}: the product panel has the assets section, 288 pixels wide, below the list`, async ({ page }) => {
+      await imagesLoaded(page, id)
+      const panel = specimen(page, id, 'Product panel')
+      const list = panel.getByRole('navigation', { name: 'Entities' })
+      const assets = panel.getByRole('region', { name: 'Assets', exact: true })
+      await expect(assets.locator('li')).toHaveCount(2)
+      await expect(assets.locator('[data-asset-uses]')).toHaveText(['0 uses', '0 uses'])
+      const listBox = await list.boundingBox()
+      const assetsBox = await assets.boundingBox()
+      expect((await list.locator('..').boundingBox())?.width).toBe(288)
+      expect(assetsBox?.width).toBe(listBox?.width)
+      expect(assetsBox?.x).toBe(listBox?.x)
+      expect(assetsBox?.y ?? 0).toBeGreaterThanOrEqual((listBox?.y ?? 0) + (listBox?.height ?? 0))
+      const inspector = panel.getByText('Select an entity to change it.').or(panel.getByRole('group').first())
+      expect((await inspector.first().boundingBox())?.x ?? 0).toBeGreaterThanOrEqual(
+        (assetsBox?.x ?? 0) + (assetsBox?.width ?? 0),
+      )
+    })
+
+    test(`${id}: the specimen of the workbench model shows the zero state in the assets section`, async ({ page }) => {
+      const assets = specimen(page, id, 'Product panel, workbench').getByRole('region', {
+        name: 'Assets',
+        exact: true,
+      })
+      await expect(assets).toHaveText('AssetsNo assets yet.')
+    })
+
     test(`${id}: the specimens of an asset field show a select with the states of a select`, async ({ page }) => {
       const select = (label: string) => specimen(page, id, label).getByRole('combobox', { name: 'image' })
       await expect(select('Field row, asset')).toBeEnabled()
@@ -538,6 +565,12 @@ test.describe('components section', () => {
       const model = panel.getByRole('combobox', { name: 'Model' })
       const list = panel.getByRole('navigation', { name: 'Entities' })
       expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
+      const assets = panel.getByRole('region', { name: 'Assets', exact: true })
+      const field = panel.getByRole('combobox', { name: 'target' })
+      const listBox = await list.boundingBox()
+      const assetsBox = await assets.boundingBox()
+      expect(assetsBox?.y ?? 0).toBeGreaterThanOrEqual((listBox?.y ?? 0) + (listBox?.height ?? 0))
+      expect(assetsBox?.y ?? 0).toBeLessThan((await field.boundingBox())?.y ?? 0)
       const box = panel.getByTestId('product-panel-workbench-narrow')
       expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
       expect(

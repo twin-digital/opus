@@ -9,6 +9,8 @@ import type {
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
 import { assetFieldView } from './asset-field.js'
+import { assetItems } from './assets.js'
+import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
@@ -37,6 +39,8 @@ export interface ProductPanelProps {
   model: Model
   /** The models that the `component` fields of `model` can name, `model` first. */
   scope: ReferenceScope
+  /** The address of the bytes of a hash, for the thumbnails. */
+  bytesUrl: (hash: string) => string
   /** The value of the select Model. */
   source: PanelModel
   onSource: (source: PanelModel) => void
@@ -48,10 +52,11 @@ export interface ProductPanelProps {
   fault?: { entity: Id; component: Id; text: string }
 }
 
-/** The entity list and the inspector of a model: two columns from 768 pixels, one column below. */
+/** The entity list, the assets section, and the inspector of a model: two columns from 768 pixels, one column below. */
 export const ProductPanel = ({
   model,
   scope,
+  bytesUrl,
   source,
   onSource,
   selected,
@@ -114,6 +119,9 @@ export const ProductPanel = ({
           </Field>
         </div>
         <EntityList items={items} selected={entity?.id} onSelect={onSelect} />
+        <section aria-label='Assets' data-assets className='border-t border-line'>
+          <AssetList items={assetItems(model)} bytesUrl={bytesUrl} />
+        </section>
       </div>
       <EntityInspector
         key={entity?.id}

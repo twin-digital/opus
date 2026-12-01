@@ -166,7 +166,7 @@ export default defineConfig({
     },
     {
       name: 'bytes',
-      testMatch: ['bytes.guide.spec.ts', 'images.guide.spec.ts'],
+      testMatch: ['bytes.guide.spec.ts', 'images.guide.spec.ts', 'assets.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: BYTES_URL,

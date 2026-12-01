@@ -93,6 +93,17 @@ test('the list shows the sample entity, and the inspector shows its fields', asy
   await expect(page.getByText(SAMPLE_ENTITY)).toBeVisible()
 })
 
+test('the assets section is below the list, 288 pixels wide, and shows the zero state', async ({ page }) => {
+  const assets = page.getByRole('region', { name: 'Assets', exact: true })
+  await expect(assets).toHaveText('AssetsNo assets yet.')
+  const list = await page.getByRole('navigation', { name: 'Entities' }).boundingBox()
+  const box = await assets.boundingBox()
+  expect((await page.getByRole('navigation', { name: 'Entities' }).locator('..').boundingBox())?.width).toBe(288)
+  expect(box?.width).toBe(list?.width)
+  expect(box?.x).toBe(list?.x)
+  expect(box?.y ?? 0).toBeGreaterThanOrEqual((list?.y ?? 0) + (list?.height ?? 0))
+})
+
 test('a commit of the count shows in the page, in state.json, and in the record with the source of the page', async ({
   page,
 }) => {

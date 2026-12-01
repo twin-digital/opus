@@ -120,6 +120,7 @@ export const Narrow = () => (
             model={workbenchModel}
             scope={workbenchScope}
             source='workbench'
+            bytesUrl={specimenBytesUrl}
             onSource={noop}
             selected={GENERATOR_ENTITY}
             onSelect={noop}

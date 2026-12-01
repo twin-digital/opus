@@ -60,6 +60,7 @@ describe('ProductPanel', () => {
           model={model}
           scope={[{ store: 'product', model }]}
           source='product'
+          bytesUrl={(hash) => `/bytes/${hash}`}
           onSource={() => undefined}
           onSelect={() => undefined}
           {...props}
@@ -230,6 +231,7 @@ describe('ProductPanel', () => {
             model={deckModel}
             scope={[{ store: 'product', model: deckModel }]}
             source='product'
+            bytesUrl={(hash) => `/bytes/${hash}`}
             onSource={() => undefined}
             selected={DECK}
             onSelect={() => undefined}
@@ -585,6 +587,42 @@ describe('ProductPanel', () => {
       const select = container.querySelector('select')
       expect(Array.from(select?.options ?? []).map((option) => option.textContent)).toEqual(['Frame · a_5f0e1d2c'])
       expect(select?.selectedOptions[0]?.textContent).toBe('Frame · a_5f0e1d2c')
+    })
+  })
+
+  describe('the assets section', () => {
+    it('is a section named Assets below the entity list, with the zero state for no asset', () => {
+      draw()
+      const section = container.querySelector('section[aria-label="Assets"]')
+      expect(section?.hasAttribute('data-assets')).toBe(true)
+      expect(container.querySelector('nav')?.compareDocumentPosition(section as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(section?.textContent).toContain('No assets yet.')
+    })
+
+    it('gives bytesUrl to the thumbnails', () => {
+      const hash = `sha256-${'3'.repeat(64)}`
+      const withAsset: Model = {
+        ...model,
+        definitions: [
+          ...model.definitions,
+          {
+            id: 'ct_img',
+            label: 'Image',
+            fields: [{ id: 'fld_b', label: 'bytes', type: 'bytes', accept: ['image/*'] }],
+          },
+        ],
+        assets: [
+          {
+            id: 'a_5f0e1d2c-0000',
+            enabled: true,
+            components: [{ id: 'c_img', type: 'ct_img', enabled: true, fields: { fld_b: hash } }],
+          },
+        ],
+      }
+      draw({ model: withAsset, bytesUrl: (value) => `/probe/${value}` })
+      expect(container.querySelector('section[aria-label="Assets"] img')?.getAttribute('src')).toBe(`/probe/${hash}`)
     })
   })
 })
