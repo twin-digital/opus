@@ -13,3 +13,5 @@ Task 4: complete (2840cc77..682a41cb), review 4 findings (2 Important fixed, M1 
 Sublead 2. Task 5: complete (3613008e..717559f4), review 3 findings (M1, M2, I1), fix round 1, re-review 3 new findings (I2, M3, M4), fix round 2, re-review 0. Node 26 ran the unit tests and the Playwright import tests.
 
 Task 6: complete (784146aa..7d819ff2), review 3 findings (I1, M1, M2), fix round 1, re-review 0. Node 26 ran the new tests, the real-process tests of Tasks 3 and 4, and the bytes and import test:ui projects. Full vitest (82 files) and full test:ui of workbench-app pass after #1055.
+
+Task 7: complete (161bfa79..ee98ef02), review 1 Minor (fixed, diff checked by the sublead). Test guide ran once: all steps matched, two lines of design.md corrected. Tasks 5 to 7 done. Open for the lead: the final fix wave (T3-M1, T4-M2), break-test, final review.

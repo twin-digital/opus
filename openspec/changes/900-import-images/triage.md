@@ -16,3 +16,4 @@ T5-M4 | M | unit break log lacked lines for M1 to M5, M7 to M10 | fixed | all br
 T6-I1 | I | rewind assertions have no failing run | fixed | breaks K1 to K3 shown, one weak assertion dropped, re-review 0
 T6-M1 | M | multi-line // file headers | fixed | headers are multi-line doc comments
 T6-M2 | M | instant toHaveCount(0) on page 2 cannot catch a late line | fixed | check runs after the page 2 asset shows, break shown
+T7-M1 | M | glossary entry Assets section out of alphabetical order | fixed | entry moved, one-file diff checked by the sublead, no re-review
