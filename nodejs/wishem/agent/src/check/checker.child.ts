@@ -1,11 +1,12 @@
 // Starts a check of the script `A` with a code checker and prints one JSON line for each event.
 // Arguments: <case> <folder> <memoryMb> <timeoutMs> <mode>. The cases are in `limit-cases.ts`.
-// Modes: `check` (one check, then close), `idle` (one check, print `idle`, then wait), `fork` (print the
-// process ID of the check process as soon as it exists, then wait).
-import { readFileSync, readdirSync } from 'node:fs'
+// Modes: `check` (one check, then close), `idle` (one check, print `idle`, then wait), `abort` (one check, send SIGABRT to the process at `started`, then close), `fork` (fork the check
+// process, send a check, print `sent` when the send is complete, then wait).
+import { fork } from 'node:child_process'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { createCodeChecker } from '@thrashplay/wishem-agent/check/checker'
 import { CASES } from './limit-cases.ts'
+import { PROCESS_FILE, processArguments, processForkOptions } from './options.ts'
 
 const [caseName = 'good', folder = '', memory = '512', timeout = '10000', mode = 'check'] = process.argv.slice(2)
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
@@ -26,6 +27,9 @@ const checker = createCodeChecker({
   timeoutMs: Number(timeout),
   onStarted: (pid) => {
     print({ event: 'started', pid })
+    if (mode === 'abort') {
+      process.kill(pid, 'SIGABRT')
+    }
   },
   onExit: (pid, code, signal) => {
     print({ event: 'exit', pid, code, signal })
@@ -41,35 +45,27 @@ const run = async (name: string): Promise<void> => {
   }
 }
 
-const childrenOf = (parent: number): number[] =>
-  readdirSync('/proc')
-    .filter((entry) => /^\d+$/.test(entry))
-    .filter((entry) => {
-      try {
-        const stat = readFileSync(`/proc/${entry}/stat`, 'utf8')
-        return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]) === parent
-      } catch {
-        return false
-      }
-    })
-    .map(Number)
-
 const hold = (): void => {
   setInterval(() => undefined, 1000)
 }
 
 if (mode === 'fork') {
-  void run(caseName)
-  const poll = (): void => {
-    const child = childrenOf(process.pid).at(0)
-    if (child === undefined) {
-      setImmediate(poll)
-    } else {
-      print({ event: 'forked', pid: child })
-      hold()
-    }
+  const child = fork(PROCESS_FILE, processArguments(Number(memory), Number(timeout)), processForkOptions())
+  print({ event: 'forked', pid: child.pid })
+  const request = {
+    kind: 'script',
+    name: 'A',
+    code: CASES[caseName] ?? '',
+    sidecar,
+    definitions: [definition],
+    folder,
+    root: folder,
+    others: [],
   }
-  poll()
+  child.send({ kind: 'check', id: 1, request }, () => {
+    print({ event: 'sent' })
+    hold()
+  })
 } else {
   await run(caseName)
   if (mode === 'idle') {

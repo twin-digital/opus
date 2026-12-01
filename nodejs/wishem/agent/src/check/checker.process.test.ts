@@ -415,10 +415,11 @@ afterEach(() => {
 /** Starts `checker.child.ts`; `viaSh` opens the core limit of the shell to its hard limit. */
 const startProgram = (args: string[], options: { cwd: string; viaSh?: boolean; mode?: string }): Program => {
   const command = options.viaSh === true ? 'sh' : process.execPath
+  const modeArgs = options.mode === undefined ? [] : [options.mode]
   const full =
     options.viaSh === true ?
-      ['-c', 'ulimit -S -c "$(ulimit -H -c)" && exec "$0" "$@"', process.execPath, CHILD, ...args]
-    : [CHILD, ...args, ...(options.mode === undefined ? [] : [options.mode])]
+      ['-c', 'ulimit -S -c "$(ulimit -H -c)" && exec "$0" "$@"', process.execPath, CHILD, ...args, ...modeArgs]
+    : [CHILD, ...args, ...modeArgs]
   const child = spawn(command, full, { cwd: options.cwd, stdio: ['ignore', 'pipe', 'ignore'] })
   const events: ProgramEvent[] = []
   const listeners: ((event: ProgramEvent) => void)[] = []
@@ -491,6 +492,22 @@ describe('the files that the memory limit leaves', () => {
       await program.waitFor((event) => event.event === 'done', 55_000)
       expect(await coreFiles(folders)).toEqual(before)
       expect(program.events.find((event) => event.event === 'exit')).toMatchObject({ signal: 'SIGKILL' })
+      expect(program.events.find((event) => event.event === 'error')).toMatchObject({ reason: 'memory' })
+    },
+    60_000,
+  )
+
+  it.skipIf(!isLinux || process.getuid?.() === 0)(
+    'ends with SIGABRT and the reason memory for a real abort, and leaves no core file',
+    async () => {
+      const work = join(base, 'work')
+      await mkdir(work)
+      const folders = ['/', work, folder, PACKAGE_FOLDER]
+      const before = await coreFiles(folders)
+      const program = startProgram(['good', folder, '512', '20000'], { cwd: work, viaSh: true, mode: 'abort' })
+      await program.waitFor((event) => event.event === 'done', 55_000)
+      expect(await coreFiles(folders)).toEqual(before)
+      expect(program.events.find((event) => event.event === 'exit')).toMatchObject({ signal: 'SIGABRT' })
       expect(program.events.find((event) => event.event === 'error')).toMatchObject({ reason: 'memory' })
     },
     60_000,
@@ -621,6 +638,7 @@ describe('a kill of the program that holds the checker', () => {
     async () => {
       const program = startProgram(['union', folder, '512', '60000'], { cwd: base, mode: 'fork' })
       const forked = await program.waitFor((event) => event.event === 'forked', 20_000)
+      await program.waitFor((event) => event.event === 'sent', 20_000)
       program.child.kill('SIGKILL')
       expect(await goneAfter(forked.pid as number, WAIT_LIMIT_MS)).toBeLessThan(GONE_MS)
     },
