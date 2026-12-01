@@ -1,4 +1,4 @@
-import { readFile, readdir, realpath } from 'node:fs/promises'
+import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { isPropName } from '@thrashplay/wishem-core'
 import type { Id, PropMap } from '@thrashplay/wishem-core'
@@ -10,6 +10,14 @@ export class FolderError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'FolderError'
+  }
+}
+
+/** A file that is larger than the limit of the read. */
+export class FileLimitError extends FolderError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'FileLimitError'
   }
 }
 
@@ -42,8 +50,8 @@ const isNotFound = (error: unknown): boolean => (error as NodeJS.ErrnoException)
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/** The text of `file` in `folder`. No value when the file does not exist. Throws `FolderError` for a link out of the folder. */
-export const readCodeFile = async (folder: string, file: string): Promise<string | undefined> => {
+/** The real path of `file` in `folder`. No value when the file does not exist. Throws `FolderError` for a link out of the folder. */
+const resolveCodeFile = async (folder: string, file: string): Promise<string | undefined> => {
   let base: string
   let real: string
   try {
@@ -62,6 +70,38 @@ export const readCodeFile = async (folder: string, file: string): Promise<string
   if (!real.startsWith(base + sep)) {
     throw new FolderError(`The file ${file} is a link to a file out of its folder.`)
   }
+  return real
+}
+
+/** The size of the regular file at `real`. Throws `FolderError` for any other kind of file. */
+const regularSize = async (real: string, file: string): Promise<number> => {
+  try {
+    const stats = await stat(real)
+    if (!stats.isFile()) {
+      throw new FolderError(`The file ${file} is not a regular file.`)
+    }
+    return stats.size
+  } catch (error) {
+    if (error instanceof FolderError) {
+      throw error
+    }
+    throw new FolderError(`The file ${file} cannot be read: ${message(error)}`)
+  }
+}
+
+/**
+ * The text of `file` in `folder`. No value when the file does not exist. Throws `FolderError` for a link out of the
+ * folder. With `limit` (bytes), the file must be a regular file and must have at most `limit` bytes. Else the call
+ * throws `FolderError` or `FileLimitError` with no read.
+ */
+export const readCodeFile = async (folder: string, file: string, limit?: number): Promise<string | undefined> => {
+  const real = await resolveCodeFile(folder, file)
+  if (real === undefined) {
+    return undefined
+  }
+  if (limit !== undefined && (await regularSize(real, file)) > limit) {
+    throw new FileLimitError(`The file ${file} has more than ${String(limit)} bytes.`)
+  }
   try {
     return await readFile(real, 'utf8')
   } catch (error) {
@@ -69,7 +109,21 @@ export const readCodeFile = async (folder: string, file: string): Promise<string
   }
 }
 
-const parseViewSidecar = (file: string, value: unknown): Omit<ViewEntry, 'name'> => {
+/** True when `file` in `folder` is a regular file. It reads no text. Throws `FolderError` for a link out of the folder. */
+export const codeFileExists = async (folder: string, file: string): Promise<boolean> => {
+  const real = await resolveCodeFile(folder, file)
+  if (real === undefined) {
+    return false
+  }
+  try {
+    return (await stat(real)).isFile()
+  } catch {
+    return false
+  }
+}
+
+/** Parses a view sidecar. `file` is the name of the sidecar file, for the error text. */
+export const parseViewSidecar = (file: string, value: unknown): Omit<ViewEntry, 'name'> => {
   if (!isObject(value) || typeof value.kind !== 'string' || typeof value.componentType !== 'string') {
     throw new Error(`${file}: the sidecar is not an object with a text "kind" and a text "componentType"`)
   }
