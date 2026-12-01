@@ -11,7 +11,7 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 
 ## The runner
 
-- Use the runner of the skill, `scripts/mutants.mjs` in the folder of the `break-test` skill. Do not write your own script for the mutations.
+- Use [`mutate.mjs`](flow/scripts.md#mutatemjs) for the mutations of its kinds, and the runner of the skill, `scripts/mutants.mjs` in the folder of the `break-test` skill, for each other mutation. Do not write your own script for the mutations. Run `init` of `mutants.mjs` once before the first mutation that you run by hand, and `verify` after the last one. `mutate.mjs` needs neither.
 - The runner keeps its files in `.superpowers/break-test/` of your own worktree. Git ignores that folder. Put your list of mutations in that folder also.
 - Do not write a file to a place that other agents share, such as the scratchpad of the session or `/tmp`.
 - The runner restores each mutant from the object database of git and compares the git blob ID of each protected file with its ID at `init`. Do not use `git checkout` or `git stash` to restore: a different git process in the worktree can make them fail.
@@ -22,19 +22,19 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 
 It replaces these steps of the skill:
 
-- Step 3 (run each mutation) for the mutations that it makes: apply in a sandbox, type check, run the tests that import the file, and record the first failed test of a machine report. A kill needs a failed test; `invalid`, `unclear`, and `timeout` results are outside the score and stay open for you to judge. It never writes to the worktree of the agent. It runs the tests with no mutation at the start and at the end of each call. It replaces neither the full suite of step 3 nor `init` and `verify`: run those yourself. Commit the source and test files before each call.
+- Step 3 (run each mutation) for the mutations that it makes: apply in a sandbox, type check the mutated file, run the tests that import the file, and record the first failed test of a machine report (`--bail=1`: one name for each kill, no count of the others, no log of the output). A kill needs a failed test; `invalid`, `unclear`, and `timeout` results are outside the score and stay open for you to judge. It never writes to the worktree of the agent. It runs the tests with no mutation at the start and at the end of each call. It runs the tests that import the file, not the full suite: say so in your report, and run the full suite yourself. It replaces neither `init` nor `verify` of `mutants.mjs`. Commit the source and test files before each call: `run` refuses a file that differs from HEAD.
 - Step 4 (first-pass totals): `report` gives the totals for each file and for all files. Record the score before you change a test or run `--only`.
-- In step 2, the list of the mutations of its kinds. The limit of 90 mutations for one source file stays (`--max-per-file`).
+- In step 2, the list of the mutations of its kinds. The limit of 90 mutations for one source file stays and counts the mutations that you write by hand: set `--max-per-file` to 90 minus their number. `list` and `report` print how many mutations the limit left out.
 
 It does not replace these steps:
 
 - Step 1 and the rest of step 2: you still read the requirements and the code, and you list the mutations that a requirement needs and that the script cannot make (a different constant, a different method, a removed property, a changed return value, a message, a data file, a sequence of features, real processes). Run these with the runner `mutants.mjs`.
-- Step 5 and the pass by test (the inventory of the tests, the helpers, the fixtures). Use the results of `report` and the full report file as input.
-- The decision for each survivor: you decide if the behavior is required. Mark an equivalent survivor with `judge <id> equivalent "<reason>"`. Write the missing tests. Prove each new test with a mutation: `run ... --only <id>` gives the proof.
+- Step 5 and the pass by test (the inventory of the tests, the helpers, the fixtures). Use the results of `report` and the full report file as input. The inventory needs a test for each kill, and `report` has one name for each kill, so it needs more runs.
+- The decision for each survivor: you decide if the behavior is required. Mark an equivalent survivor with `judge <id> equivalent "<reason>"`. Write the missing tests. Prove each new test with a mutation: commit the test, then `run ... --only <id>` gives the proof. A kill stays only when its test passes with no mutation.
 - Step 7 and the end of this file: three runs of the suite, the final check, the report with its nine items, and the commit.
 - A timeout is not a kill. Decide by the rule of the skill, or run it again with a longer `--timeout`.
 
-Each other rule of the skill and of this file stays: one run at a time in a tree, no background work, no `git checkout` or `git stash` to restore, and no commit while a mutation is in place. Do not run `mutate.mjs` and `mutants.mjs` at the same time in one tree.
+Each other rule of the skill and of this file stays: one run at a time in a tree and no background work. `mutate.mjs` changes only its sandbox, so a commit in your worktree is safe. Run `mutate.mjs clean <package folder>` after your report. Do not run `mutate.mjs` and `mutants.mjs` at the same time in one tree.
 
 ## The lock
 

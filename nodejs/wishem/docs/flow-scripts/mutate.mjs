@@ -10,7 +10,7 @@
 // It mutates a sandbox: a detached git worktree of HEAD in `.superpowers/mutate/<package>/tree`.
 // The tests run through vitest (JSON report) or `node --test` (TAP report). MUTATE_COMMAND replaces the command; it
 // must write a vitest JSON report to $MUTATE_REPORT. A kill needs a failed test that the report names.
-// Exit codes: 0 done, 1 error, 2 usage error or refusal, 3 stopped by time (run again), 4 baseline fails or is flaky,
+// Exit codes: 0 done, 1 error, 2 usage error or refusal, 3 stopped by time (run again), 4 baseline fails,
 // 5 stopped by resources (run later), 75 no free slot (run again). `report`: 0 nothing open, 1 open items, 2 no state.
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -417,7 +417,10 @@ const refresh = (pkg, state, max, out) => {
 }
 
 const printListSummary = (state, files, listFile, out) => {
-  for (const { rel } of files) out(`MUTATE ${rel}: ${state.mutations.filter((m) => m.file === rel).length} mutations`)
+  for (const { rel } of files) {
+    const { total, kept } = state.files[rel]
+    out(`MUTATE ${rel}: ${kept} mutations${total > kept ? `; left out by --max-per-file ${total - kept}` : ""}`)
+  }
   out(`MUTATE list: ${listFile}`)
 }
 

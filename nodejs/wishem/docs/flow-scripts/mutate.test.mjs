@@ -93,6 +93,10 @@ test('list keeps at most --max-per-file mutations of a file', (t) => {
   mutate(repo, ['list', 'pkg', 'src/a.ts'])
   const all = listLines(repo)
   assert.ok(all.length > 10)
+  const total = all.length
+  const cut = mutate(repo, ['list', 'pkg', 'src/a.ts', '--max-per-file', '5'])
+  assert.match(cut.out, new RegExp(`pkg/src/a\\.ts: 5 mutations; left out by --max-per-file ${total - 5}\\n`))
+  assert.doesNotMatch(mutate(repo, ['list', 'pkg', 'src/a.ts']).out, /left out/)
   mutate(repo, ['list', 'pkg', 'src/a.ts', '--max-per-file', '5'])
   const few = listLines(repo)
   assert.equal(few.length, 5)
