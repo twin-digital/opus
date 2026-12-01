@@ -30,7 +30,7 @@ const fixtureOf = (letter: string, fields: readonly (readonly [name: string, typ
     id: `ct_${ID(letter)}`,
     label: 'Example',
     fields: fields.map(([name, type], index) => ({ id: `fld_${ID(String(index + 1))}`, label: name, type })),
-  } as ComponentTypeDefinition,
+  },
 })
 
 const referenceFixture = (): Fixture => {
