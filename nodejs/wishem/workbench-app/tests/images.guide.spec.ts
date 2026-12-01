@@ -6,6 +6,7 @@ import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wi
 import { ASSETS, H1, H2, LINK, RING, RING2, assetHash, putRing, until as untilIn } from './bytes-support.js'
 
 // Steps 2 to 6 and 8 of "The test guide": the stage draws the image of an asset.
+// The requests and the routes use the path of the stage, `/constructs/play/bytes/<hash>`, because the thumbnails of the assets section request `/bytes/<hash>`.
 // The expected time of a wait is less than 1 second. Each wait has its own limit of WAIT_MS (4 seconds).
 // `expectImage` has 3 limits (the poll, its last call, and the last picture). The `beforeEach` hook (`endState`) has 4 waits
 // and the cleanup of LATE_MS, so 24 seconds, and the hook counts in the test limit.
@@ -267,7 +268,7 @@ test('steps 2 to 4: the stage draws the image, a new version with no reload, and
     // Step 3: the new version draws with no reload, and the page asks once for `H2`.
     const seq = await put(port, RING2, H2)
     await expectImage(page, H2)
-    expect(requests.filter((url) => url.endsWith(H2))).toHaveLength(1)
+    expect(requests.filter((url) => url.endsWith(`/constructs/play/bytes/${H2}`))).toHaveLength(1)
     expect(await marker(page)).toBe(1)
 
     // Step 4: a rewind of the hub gives `RING` again, in the picture and in the file.
@@ -333,7 +334,7 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
     await expectImage(page, H2)
     const sent: string[] = []
     page.on('request', (request) => {
-      if (request.url().endsWith(H1)) {
+      if (request.url().endsWith(`/constructs/play/bytes/${H1}`)) {
         sent.push(request.url())
       }
     })
@@ -341,7 +342,7 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
     // The URL of `H1` is blocked: no image and no broken picture.
     await bounded(
       'route',
-      context.route(`**/bytes/${H1}`, (route) => route.abort()),
+      context.route(`**/constructs/play/bytes/${H1}`, (route) => route.abort()),
     )
     const gone = imageGone(page)
     await put(port, RING, H1)
@@ -350,7 +351,7 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
     expect(sent).toHaveLength(1)
 
     // The block ends. A new URL draws.
-    await bounded('unroute', context.unroute(`**/bytes/${H1}`))
+    await bounded('unroute', context.unroute(`**/constructs/play/bytes/${H1}`))
     await put(port, RING2, H2)
     await expectImage(page, H2)
 

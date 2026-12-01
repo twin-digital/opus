@@ -6,6 +6,8 @@ import {
   COUNT_FIELD,
   COUNTER_COMPONENT,
   COUNTER_TYPE,
+  IMAGE_BYTES_FIELD,
+  IMAGE_TYPE,
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
 import { EntityInspector, type InspectedComponent } from '../../../components/EntityInspector.js'
@@ -18,6 +20,7 @@ import {
 } from '../../../components/FieldRow.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
 import { Specimen } from '../../Specimen.js'
+import { idleImports, RING_HASH, specimenBytesUrl, WIDE_HASH } from './AssetSpecimens.js'
 import { GENERATOR_ENTITY, workbenchModel, workbenchScope } from './workbench-panel.js'
 
 const field = (id: string, type: FieldDefinition['type']): FieldDefinition => ({ id: `f_${id}`, label: id, type })
@@ -66,9 +69,40 @@ const switchType = {
   fields: [{ id: TARGET_FIELD, label: 'target', type: 'reference' }],
 } satisfies Model['definitions'][number]
 
+const imageType = {
+  id: IMAGE_TYPE,
+  label: 'Image',
+  fields: [{ id: IMAGE_BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/png'] }],
+} satisfies Model['definitions'][number]
+
 const model: Model = {
-  assets: [],
-  definitions: [colorType, counterType, switchType],
+  assets: [
+    {
+      id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+      enabled: true,
+      components: [
+        {
+          id: 'c_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2e',
+          type: IMAGE_TYPE,
+          enabled: true,
+          fields: { [IMAGE_BYTES_FIELD]: RING_HASH },
+        },
+      ],
+    },
+    {
+      id: 'a_77aa12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+      enabled: false,
+      components: [
+        {
+          id: 'c_77aa12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2e',
+          type: IMAGE_TYPE,
+          enabled: true,
+          fields: { [IMAGE_BYTES_FIELD]: WIDE_HASH },
+        },
+      ],
+    },
+  ],
+  definitions: [colorType, counterType, switchType, imageType],
   entities: [
     {
       id: SAMPLE_ENTITY,
@@ -135,7 +169,7 @@ const posterComponents: InspectedComponent[] = [
     },
     enabled: true,
     values: { [PAINTER_TARGET]: SPRITE_ID },
-    componentFields: {
+    targetFields: {
       [PAINTER_TARGET]: {
         groups: [
           { label: 'Product', options: [{ id: SPRITE_COMPONENT, text: 'Sprite · c_8e9f0a1b in Poster · e_7f8a9b0c' }] },
@@ -156,6 +190,19 @@ const sampleComponents: InspectedComponent[] = [
 const twoColors: InspectedComponent[] = [
   ...sampleComponents,
   { id: SECOND_COLOR_COMPONENT, definition: colorType, enabled: true, values: { [COLOR_FIELD]: '#b91c1c' } },
+]
+const assetField = { id: 'fld_9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', label: 'image', type: 'asset' as const }
+const RING_ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+const SECOND_ASSET = 'a_77aa12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+const MISSING_ASSET = 'a_00000000-0000-4000-8000-000000000000'
+const RING_TEXT = 'Image · a_5f0e1d2c'
+const assetGroups = [
+  {
+    options: [
+      { id: RING_ASSET, text: RING_TEXT },
+      { id: SECOND_ASSET, text: 'Image, Sound · a_77aa12bc' },
+    ],
+  },
 ]
 const reject = 'The workbench does not run. Start it, and try again.'
 const select = (): void => undefined
@@ -351,6 +398,40 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Field row, component, no input port'>
       <FieldRow field={componentField} value={SPRITE_ID} groups={componentGroups} reference={validReference} />
     </Specimen>
+    <Specimen label='Field row, asset'>
+      <FieldRow
+        field={assetField}
+        value={RING_ASSET}
+        groups={assetGroups}
+        reference={{ text: RING_TEXT }}
+        onChange={keep}
+        onClear={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, asset, no value'>
+      <FieldRow field={assetField} value={undefined} groups={assetGroups} onChange={keep} onClear={keep} />
+    </Specimen>
+    <Specimen label='Field row, asset, not an option'>
+      <FieldRow
+        field={assetField}
+        value={MISSING_ASSET}
+        groups={assetGroups}
+        reference={{ text: 'a_00000000' }}
+        onChange={keep}
+        onClear={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, asset, not saved'>
+      <FieldRow
+        field={assetField}
+        value={RING_ASSET}
+        groups={assetGroups}
+        reference={{ text: RING_TEXT }}
+        onChange={keep}
+        onClear={keep}
+        initial={{ state: 'not-saved', draft: SECOND_ASSET, reason: reject }}
+      />
+    </Specimen>
     <Specimen label='Inspector, nothing selected'>
       <EntityInspector options={options} />
     </Specimen>
@@ -439,6 +520,8 @@ export const ProductPanelSpecimens = () => (
           model={model}
           scope={[{ store: 'product', model }]}
           source='product'
+          bytesUrl={specimenBytesUrl}
+          imports={idleImports}
           onSource={select}
           selected={SAMPLE_ENTITY}
           onSelect={select}
@@ -453,6 +536,8 @@ export const ProductPanelSpecimens = () => (
           model={workbenchModel}
           scope={workbenchScope}
           source='workbench'
+          bytesUrl={specimenBytesUrl}
+          imports={{ ...idleImports, note: 'An import adds an asset to the product.' }}
           onSource={select}
           selected={GENERATOR_ENTITY}
           onSelect={select}

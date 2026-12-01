@@ -8,12 +8,12 @@ Defines the product panel: the tool of the workbench page that lists the entitie
 
 ### Requirement: The page shows the product panel when a product is mounted
 
-When the joined state of the link has the part `product`, the page SHALL show the product panel in the space below the pictures of the views. When the joined state has no part `product`, the page SHALL NOT show the product panel. The product panel SHALL read the parts `product` and `store` only, and SHALL NOT read the part `constructs`. It SHALL read the part `store` only for the model `Workbench` of the select `Model` and for the options of a `component` field of the workbench.
+When the joined state of the link has the part `product`, the page SHALL show the product panel in the space below the pictures of the views. With no part `product`, the page SHALL NOT show it. The product panel SHALL read the parts `product` and `store` only, and SHALL NOT read the parts `constructs`, `bytes`, and `product-bytes`. It SHALL read `store` only for the model `Workbench` of the select `Model` and for the options of a `component` field of the workbench.
 
 #### Scenario: A workbench with the sample product
 
 - **WHEN** the workbench runs with the sample product mounted, and a web browser opens the page
-- **THEN** the page shows the app bar, and below it the product panel with the select `Model` at `Product` and one entity in the list
+- **THEN** the page shows the app bar, and below it the product panel with the select `Model` at `Product`, one entity in the list, and the assets section with `No assets yet.`
 
 #### Scenario: A workbench with no product
 
@@ -64,7 +64,7 @@ When no entity is selected, the inspector SHALL show the zero state with the tex
 
 ### Requirement: Each field type has its control
 
-A row SHALL show a control for the type of its field. A `string` field SHALL have a text field. A `number` field SHALL have a text field that shows the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components that meet its requirement.
+A row SHALL show a control for the type of its field. A `string` field SHALL have a text field, and a `number` field one with the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components, and an `asset` field one of the assets, that meet its requirement.
 
 #### Scenario: A reference field
 
@@ -80,6 +80,11 @@ A row SHALL show a control for the type of its field. A `string` field SHALL hav
 
 - **WHEN** the selected entity has a `component` field
 - **THEN** the row of the field shows a select of the components that meet the requirement of the field
+
+#### Scenario: An asset field
+
+- **WHEN** the selected entity has an `asset` field, and the model has two assets that meet its requirement
+- **THEN** the row of the field shows a select of the assets that meet the requirement of the field, with two options, and the option of the asset that the field names is selected
 
 ### Requirement: A commit sends one set-field input to the product
 
@@ -328,25 +333,6 @@ The inspector SHALL show the check box `Enabled` of the selected entity. Each gr
 - **WHEN** the selected entity has two `Color` components with the colors `#1d4ed8` and `#b91c1c`
 - **THEN** the inspector shows two groups `Color`, each with the short ID of its own component, the first with `#1d4ed8` and the second with `#b91c1c`
 
-### Requirement: A bytes field and an asset field have a text field
-
-A row of a `bytes` field and a row of an `asset` field SHALL have the text field of a `string` field. A commit SHALL send the text as a string in one `<store>/set-field` input. The store checks the value.
-
-#### Scenario: An asset field
-
-- **WHEN** the selected entity has an `asset` field that holds the ID of the asset `ring`
-- **THEN** the row of the field shows a text field with the ID of `ring`
-
-#### Scenario: An asset that does not exist
-
-- **WHEN** the designer types `a_00000000-0000-4000-8000-000000000000` in the row of an `asset` field, no asset has that ID, and the designer presses Enter
-- **THEN** the page sends one `product/set-field` input with that text, the store refuses it, and the row shows `The value is not saved.` and the problem of the store
-
-#### Scenario: A bytes field
-
-- **WHEN** the selected entity has a `bytes` field, and the designer commits `sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
-- **THEN** the hub applies one `product/set-field` input with that string
-
 ### Requirement: The inspector shows the fault of a script on its component
 
 While the part `update` of the stage link of `play` holds a fault, and the selected entity has the component of the fault, the group of that component SHALL show a callout of the variant `danger` with the title `Script error` and the text `The script <name> failed at the event <event>: <message>`. The callout SHALL come after the checkbox `Enabled` of the group and before its rows. No other group SHALL show it.
@@ -391,7 +377,7 @@ The model of the panel SHALL be the part `product` when the select `Model` is `P
 
 ### Requirement: The select Model selects the model of the panel
 
-The product panel SHALL show the select `Model` above the entity list, with the options `Product` and `Workbench`. The first value SHALL be `Product`. With `Product`, the list and the inspector SHALL show the part `product`. With `Workbench`, they SHALL show the part `store`. A change of the select SHALL clear the selection of the entity.
+The product panel SHALL show the select `Model` above the entity list, with the options `Product` and `Workbench`. The first value SHALL be `Product`. With `Product`, the list, the inspector, and the assets section SHALL show the part `product`. With `Workbench`, they SHALL show the part `store`. A change of the select SHALL clear the selection of the entity.
 
 #### Scenario: The workbench model
 
@@ -403,9 +389,14 @@ The product panel SHALL show the select `Model` above the entity list, with the 
 - **WHEN** an entity of the workbench is selected, and the designer selects `Product`
 - **THEN** the list shows the entities of the part `product`, and no entity is selected
 
+#### Scenario: The assets of the workbench model
+
+- **WHEN** the workbench model has no asset, the product has one asset, and the designer selects `Workbench`
+- **THEN** the assets section shows `No assets yet.`, and after a change back to `Product` it shows the asset of the product
+
 ### Requirement: A change of the workbench model goes to the store store
 
-With the model `Workbench`, each change of the panel SHALL send the input of the same operation to the store `store`: `store/set-field`, `store/clear-field`, `store/add-reference`, `store/remove-reference`, `store/set-entity-enabled`, or `store/set-component-enabled`. The hub SHALL record the input with the source of the input subsystem of the page, and a rewind of the workbench construct to the sequence number before it SHALL restore the value.
+With the model `Workbench`, each change of the panel, other than an import of a file, SHALL send the input of the same operation to the store `store`: `store/set-field`, `store/clear-field`, `store/add-reference`, `store/remove-reference`, `store/set-entity-enabled`, or `store/set-component-enabled`. The hub SHALL record the input with the source of the input subsystem of the page, and a rewind of the workbench construct to the sequence number before it SHALL restore the value.
 
 #### Scenario: A commit in the workbench model
 
@@ -497,3 +488,114 @@ When the part `update` of `play` holds a fault of a write through a reference, t
 
 - **WHEN** `play` runs, the asset of the target of `target` of the `Painter` component is removed, and the designer selects the entity of `Painter`
 - **THEN** the group of the `Painter` component shows the callout `Script error` with the text `The script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a.`
+
+### Requirement: A bytes field has a text field
+
+A row of a `bytes` field SHALL have the text field of a `string` field. A commit SHALL send the text as a string in one `<store>/set-field` input. The store checks the value.
+
+#### Scenario: A bytes field
+
+- **WHEN** the selected entity has a `bytes` field, and the designer commits `sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+- **THEN** the hub applies one `product/set-field` input with that string
+
+#### Scenario: A text that is not a hash
+
+- **WHEN** the designer commits `ring.png` in the row of a `bytes` field
+- **THEN** the page sends one `product/set-field` input with that text, the store refuses it, and the row shows `The value is not saved.` and the problem of the store
+
+### Requirement: An asset field has a select of the assets that meet its requirement
+
+The select of an `asset` field SHALL have one option for each asset of the model of the panel that has a component of the type `requires`, in the order of the model. With no `requires`, each asset SHALL be an option. The flag `enabled` SHALL NOT remove an option. The text of an option SHALL be the labels of the components of the asset, `·`, and the short ID of the asset. A selection SHALL send one `<store>/set-field` input with the ID of the asset.
+
+#### Scenario: A requirement
+
+- **WHEN** the field `picture` has `requires` of the type `Image`, one asset has an `Image`, and one asset has only a `Sound`
+- **THEN** the select has one option, the asset with the `Image`
+
+#### Scenario: A selection
+
+- **WHEN** the designer selects a second asset in the row
+- **THEN** the page sends one `product/set-field` input with the ID of that asset, and a rewind to the sequence number before the input selects the first asset again
+
+#### Scenario: A disabled asset
+
+- **WHEN** the only asset with an `Image` has `enabled` `false`
+- **THEN** the asset is an option
+
+#### Scenario: A refused selection
+
+- **WHEN** a different client removes the asset before the store applies the selection
+- **THEN** the row shows `The value is not saved.` and the problem of the store, the value of the field does not change, and the selected option of the select is disabled and shows the short ID of the removed asset
+
+#### Scenario: A choice after a refused selection
+
+- **WHEN** the designer selects the first asset in the list after that refusal
+- **THEN** the page sends one `product/set-field` input with the ID of that asset
+
+#### Scenario: A value that no option has
+
+- **WHEN** the field has a string that no asset has as its ID, or that names an asset that does not meet the requirement
+- **THEN** the selected option is disabled and shows the short ID of the string, or the text of that asset, and no asset option is selected
+
+#### Scenario: No asset
+
+- **WHEN** no asset meets the requirement, and the field has no value
+- **THEN** the select has no asset option, and the row shows `no value`
+
+### Requirement: The assets section shows each asset of the model
+
+The product panel SHALL show an assets section below the entity list. The section SHALL show each asset of the model of the panel, in the order of the model, with the labels of its components, its short ID, a thumbnail, and its number of uses. The number of uses SHALL be the number of `asset` values in the components of the entities and of the assets of that model that name the asset. A disabled asset SHALL have the badge `Disabled`. The section SHALL be read only, other than the import.
+
+#### Scenario: One asset with two uses
+
+- **WHEN** two entities name the asset `ring` in an `asset` field
+- **THEN** the section shows one item with `Image`, the short ID of `ring`, its thumbnail, and `2 uses`
+
+#### Scenario: An asset that an asset names
+
+- **WHEN** one component of an asset names `ring`, and no entity does
+- **THEN** the item of `ring` shows `1 use`
+
+#### Scenario: No use
+
+- **WHEN** no value names `ring`
+- **THEN** the item of `ring` shows `0 uses`
+
+#### Scenario: No asset
+
+- **WHEN** the model of the panel has no asset
+- **THEN** the section shows `No assets yet.`
+
+#### Scenario: A different client adds an asset
+
+- **WHEN** a different client sends `product/add-asset`
+- **THEN** the section shows the new asset with no reload
+
+### Requirement: A thumbnail shows the image of an asset
+
+The thumbnail of an asset SHALL show the bytes of its first `bytes` value whose field accepts an image media type, in the order of the components and of the fields of each definition. An image media type is an item of `accept` that is `*/*` or starts with `image/`. The page SHALL load the bytes only as an image, from `bytesUrl(hash)`. An asset with no such value SHALL show `no image`. A load that fails SHALL show `not shown`, and a new link SHALL load the image again.
+
+#### Scenario: A hand edit of the file
+
+- **WHEN** the panel shows the thumbnail of `H1`, 2 by 2 pixels, and a person saves an image of 3 by 1 pixels in the asset file
+- **THEN** the thumbnail shows the image of `H2`, 3 by 1 pixels, with no reload
+
+#### Scenario: Bytes that the workbench does not have
+
+- **WHEN** the request for the bytes gets status 404
+- **THEN** the thumbnail shows `not shown`, and the rest of the panel works
+
+#### Scenario: An asset with only a sound
+
+- **WHEN** the only `bytes` value of the asset is in a field that accepts `audio/*`
+- **THEN** the thumbnail shows `no image`, and the page requests no bytes for it
+
+#### Scenario: An SVG with a script
+
+- **WHEN** the bytes are an SVG that holds a script
+- **THEN** the thumbnail shows the picture, and the script does not run
+
+#### Scenario: A new link
+
+- **WHEN** the load of a thumbnail failed while the workbench was down, and the page opens a new link
+- **THEN** the page requests the image again and shows it

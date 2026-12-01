@@ -1,14 +1,9 @@
-import {
-  collectViews,
-  ViewCollectionError,
-  type InputPort,
-  type PortReader,
-  type ViewTable,
-} from '@thrashplay/wishem-renderer-react'
+import { collectViews, ViewCollectionError, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { createRoot } from 'react-dom/client'
 import { connectHub } from './hub-client.js'
 import { Page } from './Page.js'
 import { reloadOnRestore } from './reload-on-restore.js'
+import type { PagePort } from './tools/page-port.js'
 import { loadProductViews, type ProductViews } from './tools/product-views.js'
 import { collectAppViews } from './views.js'
 import './styles/theme.css'
@@ -30,7 +25,7 @@ if (root) {
   const views = loadViews()
   const page = createRoot(root)
   let productViews: ProductViews | undefined
-  let ports: { output: PortReader; input: InputPort } | undefined
+  let ports: { output: PagePort; input: InputPort } | undefined
   const draw = () => {
     page.render(<Page port={ports?.output} input={ports?.input} views={views} productViews={productViews} />)
   }
