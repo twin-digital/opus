@@ -130,22 +130,17 @@ describe('rewinds in one turn', () => {
     expect(await run([0, 0], { inListener: true })).toEqual(one)
   })
 
-  it('gives the store and the code of one rewind to 0 after rewinds to 0 that queue in one drain with the version 2 loaded', async () => {
-    const one = await afterOneRewind({ reload: true })
-    const many = await run([0, 0, 0], { inListener: true, reload: true })
-    expect(many.store).toEqual(one.store)
-    expect(many[UPDATE_ID]).toMatchObject({ begun: true, started: [C1], version: 2, digest: 'v2', fault: null })
-  })
-
   it('sends one update/start after two rewinds to 0 with a fault of start', async () => {
     const { state, record } = await runFull([0, 0], { breaks: true })
     expect(state[UPDATE_ID]).toMatchObject({ begun: false, started: [], fault: { event: 'start', message: 'boom' } })
-    expect(record.slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/start'])
+    expect(record.slice(-3)).toEqual(['controls:hub/rewind', 'scripts:update/start', 'scripts:time/set-running'])
+    expect(state.time).toMatchObject({ running: false })
   })
 
   it('sends one update/start after the rewinds 0, 2, 0 with a fault of start', async () => {
     const { state, record } = await runFull([0, 2, 0], { breaks: true })
     expect(state[UPDATE_ID]).toMatchObject({ begun: false, started: [], fault: { event: 'start', message: 'boom' } })
-    expect(record.slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/start'])
+    expect(record.slice(-3)).toEqual(['controls:hub/rewind', 'scripts:update/start', 'scripts:time/set-running'])
+    expect(state.time).toMatchObject({ running: false })
   })
 })

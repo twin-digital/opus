@@ -4,7 +4,7 @@ import { createHub, hubInputs, type Hub } from '@thrashplay/wishem-hub'
 import type { LoadedScript, ScriptSet } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { createScriptLibrary, type ScriptLibrary } from './library.js'
-import type { UpdatePart } from './part.js'
+import type { ScriptFault, UpdatePart } from './part.js'
 import { attachScripts } from './scripts-port.js'
 import { UPDATE_ID, UPDATE_START, createUpdate } from './update.js'
 
@@ -27,7 +27,6 @@ const flush = async () => {
   }
 }
 
-/** The handler `start` throws while `state.broken` is true. */
 const build = (handlers: LoadedScript['handlers'] = {}) => {
   const script: LoadedScript = { name: 'Thing', componentType: THING, props: { count: COUNT }, handlers }
   const library = createScriptLibrary({ scripts: [script], digests: { Thing: 'v1' }, digest: 'v1' } satisfies ScriptSet)
@@ -54,6 +53,7 @@ const build = (handlers: LoadedScript['handlers'] = {}) => {
   return { hub, controls, library, gate }
 }
 
+/** The handler `start` throws while `state.broken` is true. */
 const breaking = () => {
   const state = { broken: true }
   const handlers: LoadedScript['handlers'] = {
@@ -84,7 +84,7 @@ const attachOnHeldFault = async () => {
   return { hub, controls, port }
 }
 
-describe('the count of starts of the scripts port', () => {
+describe('the start in flight of the scripts port', () => {
   it('sends update/start after Resume when the hub refused the first start', async () => {
     const { hub, controls } = await attachOnHeldFault()
     await controls.submit(timeInputs.setRunning(true))
@@ -103,10 +103,11 @@ describe('the count of starts of the scripts port', () => {
 
 /**
  * Closes the port and attaches a new port while the start of the closed port waits in the queue.
- * The start of the closed port applies with the source `scripts` while the new port counts one start.
+ * The start of the closed port applies with the source `scripts` while the new port has a start in flight.
  */
 const swapPorts = async (handlers: LoadedScript['handlers'], rejectAfterStart = false) => {
   const { hub, controls, gate } = build(handlers)
+  const faults: ScriptFault[] = []
   let first: ReturnType<typeof attachScripts> | undefined
   let step = 0
   const stop = controls.subscribe((event) => {
@@ -122,20 +123,22 @@ const swapPorts = async (handlers: LoadedScript['handlers'], rejectAfterStart = 
       first = attachScripts(hub)
     } else if (step === 2) {
       first?.close()
-      attachScripts(hub)
+      attachScripts(hub, { onFault: (fault) => faults.push(fault) })
     }
   })
   await controls.submit(timeInputs.setRunning(false))
   await flush()
   stop()
   gate.rejecting = false
-  return { hub, controls }
+  return { hub, controls, faults }
 }
 
-describe('the count of starts when a port replaces another port', () => {
+describe('the starts in flight when a port replaces another port', () => {
   it('sends update/start after Resume when the hub refused the start of the new port', async () => {
     const { state, handlers } = breaking()
-    const { hub, controls } = await swapPorts(handlers)
+    const { hub, controls, faults } = await swapPorts(handlers)
+    expect(types(hub).filter((type) => type === `scripts:${UPDATE_START}`)).toHaveLength(1)
+    expect(faults.filter((fault) => fault.event === UPDATE_START)).toHaveLength(1)
     expect(update(hub)).toMatchObject({ begun: false })
     state.broken = false
     await controls.submit(timeInputs.setRunning(true))
@@ -145,7 +148,9 @@ describe('the count of starts when a port replaces another port', () => {
 
   it('sends update/start after Resume when the hub rejected the start of the new port', async () => {
     const { state, handlers } = breaking()
-    const { hub, controls } = await swapPorts(handlers, true)
+    const { hub, controls, faults } = await swapPorts(handlers, true)
+    expect(types(hub).filter((type) => type === `scripts:${UPDATE_START}`)).toHaveLength(1)
+    expect(faults.filter((fault) => fault.event === UPDATE_START)).toHaveLength(0)
     expect(update(hub)).toMatchObject({ begun: false })
     state.broken = false
     await controls.submit(timeInputs.setRunning(true))
@@ -164,7 +169,7 @@ describe('the count of starts when a port replaces another port', () => {
   })
 })
 
-describe('the count of starts of other inputs', () => {
+describe('the starts in flight of other inputs', () => {
   it('does not count an update/start of another source', async () => {
     const { hub, controls } = build()
     let step = 0
@@ -201,7 +206,7 @@ describe('the count of starts of other inputs', () => {
   })
 })
 
-describe('the count of starts that the hub rejects', () => {
+describe('the starts in flight that the hub rejects', () => {
   it('sends update/start after Resume when the hub rejected the first start', async () => {
     const { hub, controls, gate } = build()
     gate.rejecting = true
