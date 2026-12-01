@@ -104,6 +104,92 @@ describe('buildProduct with bytes', () => {
     expect(new Uint8Array(await readFile(join(built.folder, 'bytes', RING_HASH)))).toEqual(RING)
   })
 
+  it('holds bytes/<hash> of two hashes in one bytes folder', { timeout: BUILD_MS }, async () => {
+    const folder = await product({ entityHash: RING2_HASH })
+    await rm(join(folder, 'asset-files.json'))
+
+    const built = await run(folder, 'two-hashes')
+
+    expect(await bytesFiles(built)).toEqual([`bytes/${RING_HASH}`, `bytes/${RING2_HASH}`].sort())
+  })
+
+  it('writes bytes.json as JSON with two spaces of indent and a final new line', { timeout: BUILD_MS }, async () => {
+    const built = await run(await product({ entityHash: RING2_HASH }), 'json-format')
+    const text = await readFile(join(built.folder, 'bytes.json'), 'utf8')
+
+    expect(text).toBe(`${JSON.stringify(JSON.parse(text), null, 2)}\n`)
+    expect(text.split('\n').length).toBeGreaterThan(3)
+  })
+
+  it('copies a .wishem folder that is not at the top of the product', { timeout: BUILD_MS }, async () => {
+    const folder = await product()
+    await mkdir(join(folder, 'sub', '.wishem'), { recursive: true })
+    await writeFile(join(folder, 'sub', '.wishem', 'keep.txt'), 'x')
+
+    const built = await run(folder, 'nested-hidden')
+
+    expect(await names(built.folder)).toContain('model/sub/.wishem/keep.txt')
+  })
+
+  it('logs the warning of a map of asset files that is not valid', { timeout: BUILD_MS }, async () => {
+    const folder = await product()
+    await writeFile(join(folder, 'asset-files.json'), '{}')
+    const lines: string[] = []
+
+    await run(folder, 'map-warning', (line) => lines.push(line))
+
+    expect(lines.some((line) => line.includes('the map of the asset files is not valid, so it is ignored'))).toBe(
+      true,
+    )
+  })
+
+  it('refuses an asset file with bytes that state.json does not name', { timeout: BUILD_MS }, async () => {
+    const folder = await product({ file: RING2 })
+
+    const error = await run(folder, 'edited').catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(BuildError)
+    expect((error as BuildError).reason).toBe('model')
+    expect((error as BuildError).lines).toEqual([
+      'wishem: problem in assets/ring.png: the asset file holds bytes that state.json does not name; start a construct for the product folder to send the edit',
+      'wishem: the bytes of the model are not correct, so nothing was built',
+    ])
+    expect(await outputs('edited')).toEqual([])
+  })
+
+  it('refuses a missing asset file, and names the file', { timeout: BUILD_MS }, async () => {
+    const folder = await product({ file: null })
+
+    const error = await run(folder, 'restore').catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(BuildError)
+    expect((error as BuildError).lines).toEqual([
+      'wishem: problem in assets/ring.png: the asset file does not exist; start a construct for the product folder to write it',
+      'wishem: the bytes of the model are not correct, so nothing was built',
+    ])
+    expect(await outputs('restore')).toEqual([])
+  })
+
+  it('empties an existing output folder with sub-folders when a later step fails', { timeout: BUILD_MS }, async () => {
+    const views = join(root, 'views-for-failure')
+    await mkdir(views, { recursive: true })
+    const out = join(root, 'out-existing-empty')
+    await mkdir(out)
+
+    const error = await buildProduct({
+      product: await product(),
+      name: 'failing',
+      stepMs: 50,
+      out,
+      godotViews: views,
+      exportPack: () => Promise.reject(new Error('export failed')),
+    }).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(BuildError)
+    expect((error as BuildError).reason).toBe('godot')
+    expect(await readdir(out)).toEqual([])
+  })
+
   it('refuses an entity hash with no bytes, and writes no build', { timeout: BUILD_MS }, async () => {
     const lost = hashOf(new Uint8Array([9, 9, 9]))
 
