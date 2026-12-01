@@ -11,6 +11,7 @@ import { RING, RING2, RING2_HASH, RING_HASH } from './test/bytes.js'
 const renames = vi.hoisted(() => [] as { from: string; to: string }[])
 const writes = vi.hoisted(() => [] as string[])
 const reads = vi.hoisted(() => [] as string[])
+const failure = vi.hoisted(() => ({ rename: false }))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -18,6 +19,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     ...actual,
     rename: async (from: string, to: string) => {
       renames.push({ from, to })
+      if (failure.rename) {
+        throw new Error('disk full')
+      }
       return actual.rename(from, to)
     },
     readFile: async (file: string, ...rest: unknown[]) => {
@@ -41,6 +45,7 @@ describe('the hidden store', () => {
     renames.length = 0
     writes.length = 0
     reads.length = 0
+    failure.rename = false
   })
 
   afterEach(async () => {
@@ -79,6 +84,35 @@ describe('the hidden store', () => {
     expect(await store.has(RING_HASH)).toBe(true)
     expect(await store.has(RING2_HASH)).toBe(false)
     expect(await store.has('../x')).toBe(false)
+  })
+
+  it('says that a file outside the blobs folder is not a hash', async () => {
+    await mkdir(blobs(), { recursive: true })
+    await writeFile(path.join(folder, '.wishem', 'secret'), 'secret')
+    const store = open()
+
+    expect(await store.has('../secret')).toBe(false)
+    expect(await store.has('..')).toBe(false)
+  })
+
+  it('gives each of two writes of the same bytes its own temporary file', async () => {
+    const store = open()
+
+    const hashes = await Promise.all([store.write(RING), store.write(RING)])
+
+    expect(hashes).toEqual([RING_HASH, RING_HASH])
+    expect(new Set(writes).size).toBe(writes.length)
+    expect(await readdir(blobs())).toEqual([RING_HASH])
+  })
+
+  it('rejects, and leaves no temporary file, when the rename fails', async () => {
+    const store = open()
+    failure.rename = true
+
+    await expect(store.write(RING)).rejects.toThrow('disk full')
+
+    expect(await readdir(blobs())).toEqual([])
+    expect(await store.has(RING_HASH)).toBe(false)
   })
 
   it('reads the bytes of a hash', async () => {
