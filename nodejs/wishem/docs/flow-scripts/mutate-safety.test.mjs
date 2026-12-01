@@ -346,3 +346,53 @@ test('after a SIGKILL the lock helper ends the test processes, and no slot or so
   assert.equal(git(repo.wt, 'status', '--porcelain').stdout, '')
   assert.equal(mutate(repo, ['list', 'pkg', 'src/a.ts']).status, 0)
 })
+
+const buildLines = (log) =>
+  (existsSync(log) ? readFileSync(log, 'utf8') : '').split('\n').filter((line) => line.includes('turbo run build'))
+
+test('setup builds the package itself and builds again after a move to a new HEAD', (t) => {
+  const repo = makeRepo(t)
+  const log = join(repo.base, 'heavy.log')
+  const env = { MUTATE_BUILD: undefined, FAKE_HEAVY_DRY: '1', HEAVY_LOG: log }
+  assert.equal(mutate(repo, ['setup', 'pkg'], { env }).status, 0)
+  const first = buildLines(log)
+  assert.equal(first.length, 1)
+  assert.match(first[0], /--filter=@t\/pkg\.\.\.$/, 'the filter includes the package, not only its dependencies')
+  assert.equal(mutate(repo, ['setup', 'pkg'], { env }).status, 0)
+  assert.equal(buildLines(log).length, 1, 'the same HEAD does not build again')
+  writeFileSync(join(repo.wt, 'pkg/src/b.ts'), 'export const b = 1\n')
+  git(repo.wt, 'add', '-A')
+  git(repo.wt, 'commit', '-qm', 'new head')
+  assert.equal(mutate(repo, ['setup', 'pkg'], { env }).status, 0)
+  assert.equal(buildLines(log).length, 2, 'a new HEAD builds again')
+})
+
+const DIST_TEST = "import { flag } from './a.js'\nconst built = '../dist/a.js'\nexport const both = [flag, built]\n"
+
+test('a test that reads dist/ is named in the report and marks the survivors that it covers', (t) => {
+  const repo = makeRepo(t, { 'pkg/src/a.ts': SOURCE, 'pkg/src/a.test.ts': DIST_TEST })
+  const done = run(repo, ['--max-per-file', '5'])
+  assert.equal(done.status, 0, done.out)
+  const report = mutate(repo, ['report', 'pkg'])
+  assert.match(report.out, /MUTATE DIST TESTS: src\/a\.test\.ts /)
+  const survivors = report.out.split('\n').filter((line) => line.startsWith('SURVIVED '))
+  assert.ok(survivors.length > 0)
+  for (const line of survivors) assert.match(line, /\(dist tests do not see it\)$/)
+})
+
+test('a test that imports a source file with dist/ is named; a package with no dist/ has no line', (t) => {
+  const named = makeRepo(t, {
+    'pkg/src/a.ts': SOURCE,
+    'pkg/src/helper.ts': "export const built = '../dist/a.js'\n",
+    'pkg/src/a.test.ts': "import { flag } from './a.js'\nimport { built } from './helper.js'\nexport const both = [flag, built]\n",
+  })
+  assert.equal(run(named, ['--max-per-file', '5']).status, 0)
+  assert.match(mutate(named, ['report', 'pkg']).out, /MUTATE DIST TESTS: src\/a\.test\.ts /)
+  const plain = makeRepo(t, {
+    'pkg/src/a.ts': SOURCE,
+    'pkg/src/a.test.ts': "import { flag } from './a.js'\nexport const one = flag\n",
+  })
+  assert.equal(run(plain, ['--max-per-file', '5']).status, 0)
+  const report = mutate(plain, ['report', 'pkg'])
+  assert.doesNotMatch(report.out, /DIST TESTS|dist tests/)
+})

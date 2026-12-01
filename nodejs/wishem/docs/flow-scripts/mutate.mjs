@@ -36,6 +36,7 @@ const FORMAT = 3
 const DEFAULT_MAX_PER_FILE = 90
 const CALL_MAX_MS = 140_000
 const SLOT_WAIT_MS = 15_000
+const DIST_PATH = /\bdist\//
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage'])
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
@@ -583,6 +584,41 @@ const resolveSpecifier = (from, spec, known) => {
   return guesses.find((guess) => known.has(guess))
 }
 
+/** Returns a map from each source file to the source files of the package that it imports. */
+const importGraph = (sources) => {
+  const known = new Set(sources)
+  const graph = new Map()
+  for (const file of sources) {
+    let specs = []
+    try {
+      specs = ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles.map((entry) => entry.fileName)
+    } catch {
+      /* unreadable file: no imports */
+    }
+    graph.set(file, specs.map((spec) => resolveSpecifier(file, spec, known)).filter((target) => target !== undefined))
+  }
+  return graph
+}
+
+/**
+ * Returns the test files (relative to the package) that read built output: the test file, or a source file that
+ * it imports in the package, holds a path with `dist/`. A mutation in `src` cannot change built output.
+ */
+const distTests = (folder) => {
+  const sources = walkSources(folder)
+  const graph = importGraph(sources)
+  const reads = new Map(sources.map((file) => [file, DIST_PATH.test(readFileSync(file, 'utf8'))]))
+  return sources
+    .filter((file) => TEST_FILE.test(file))
+    .filter((test) => {
+      const seen = new Set([test])
+      for (const next of seen) for (const target of graph.get(next) ?? []) seen.add(target)
+      return [...seen].some((file) => reads.get(file))
+    })
+    .map((file) => relative(folder, file))
+    .sort()
+}
+
 /** Returns {all, files}: the test files (relative to the package) that cover a source file. */
 const selectTests = (folder, fileAbs, explicit) => {
   const sources = walkSources(folder)
@@ -591,20 +627,9 @@ const selectTests = (folder, fileAbs, explicit) => {
     .map((file) => relative(folder, file))
     .sort()
   if (explicit.length > 0) return { all: false, files: explicit }
-  const known = new Set(sources)
   const importers = new Map()
-  for (const file of sources) {
-    let specs = []
-    try {
-      specs = ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles.map((entry) => entry.fileName)
-    } catch {
-      continue
-    }
-    for (const spec of specs) {
-      const target = resolveSpecifier(file, spec, known)
-      if (target !== undefined) importers.set(target, [...(importers.get(target) ?? []), file])
-    }
-  }
+  for (const [file, targets] of importGraph(sources))
+    for (const target of targets) importers.set(target, [...(importers.get(target) ?? []), file])
   const seen = new Set([fileAbs])
   const queue = [fileAbs]
   for (const next of queue) {
@@ -874,6 +899,8 @@ const commandSetup = async (pkg, options, out) => {
     const added = git(pkg.root, ['worktree', 'add', '--detach', pkg.tree, pkg.commit])
     if (added.status !== 0) throw new Stop(2, `MUTATE refused: git worktree add fails: ${added.stderr.trim()}`)
   }
+  if (state.setup.commit !== pkg.commit) delete state.setup.build
+  state.setup.commit = pkg.commit
   state.setup.lock = pkg.stamp.lock
   saveState(pkg, state)
   const step = async (label, commands) => {
@@ -905,7 +932,7 @@ const commandSetup = async (pkg, options, out) => {
       ],
   )
   await step('build', [
-    build !== undefined ? words(build) : ['pnpm', 'exec', 'turbo', 'run', 'build', `--filter=${pkg.packageName}^...`],
+    build !== undefined ? words(build) : ['pnpm', 'exec', 'turbo', 'run', 'build', `--filter=${pkg.packageName}...`],
   ])
   const used = Math.max(0, free - diskFree(pkg.root))
   out(
@@ -959,6 +986,7 @@ const commandRun = async (pkg, options, out) => {
   checkoutTree(pkg)
   const folder = join(pkg.tree, pkg.folderRel)
   refresh(pkg, state, Number(options.maxPerFile ?? DEFAULT_MAX_PER_FILE), out)
+  state.dist = distTests(folder)
   saveState(pkg, state)
   const unknown = options.only.filter((id) => !state.mutations.some((m) => m.id === id))
   if (unknown.length > 0) throw usage(`no mutation ${unknown[0]}`)
@@ -1151,8 +1179,16 @@ const reportOf = (name, state, fullFile, stale) => {
         )}`,
     ),
   ]
-  const survivors = open.map(({ record }) => [
-    `SURVIVED ${record.id} ${placeOf(record)}`,
+  const dist = state.dist ?? []
+  const seenDist = (result) => (result.tests === 'all' ? dist : result.tests.split(' ').filter((t) => dist.includes(t)))
+  const distNames = [...new Set(open.flatMap(({ result }) => seenDist(result)))].sort()
+  const distLine =
+    distNames.length === 0 ? [] : (
+      [`MUTATE DIST TESTS: ${distNames.join(' ')} read built output (dist/); a mutation in the source does not change it`]
+    )
+  head.push(...distLine)
+  const survivors = open.map(({ record, result }) => [
+    `SURVIVED ${record.id} ${placeOf(record)}${seenDist(result).length > 0 ? ' (dist tests do not see it)' : ''}`,
     `  - ${record.before}`,
     `  + ${record.after}`,
   ])
