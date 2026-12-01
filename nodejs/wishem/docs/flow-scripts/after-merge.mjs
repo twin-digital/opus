@@ -18,11 +18,13 @@ const RUN_POLL_MS = 5_000
 const USAGE =
   'usage: node after-merge.mjs <pr> --issue <number>... [--worktree <path> [--reports-copied]] [--row <match>]'
 const MAX_NAMED = 3
+const BREAK_TEST_TIMEOUT_MS = 90_000
 
 /** Runs `break-test-issue.mjs --change --pr <pr>`. Returns `{ output, code }`. A child that a signal killed gives code 1. */
 export const runBreakTest = (pr, spawn = spawnSync) => {
   const result = spawn(process.execPath, [join(import.meta.dirname, 'break-test-issue.mjs'), '--change', '--pr', pr], {
     encoding: 'utf8',
+    timeout: BREAK_TEST_TIMEOUT_MS,
   })
   if (result.error) throw result.error
   const output = `${result.stdout}${result.stderr}`.trim()
@@ -31,7 +33,7 @@ export const runBreakTest = (pr, spawn = spawnSync) => {
   return { output, code: result.status }
 }
 
-const defaults = () => ({
+export const defaults = () => ({
   now: () => Date.now(),
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   gh: (args) =>

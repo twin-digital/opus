@@ -1,5 +1,7 @@
 // Usage: node --test break-test-issue.test.mjs
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import * as bt from './break-test-issue.mjs'
 
@@ -163,6 +165,7 @@ describe('listsPr', () => {
   test('finds a list line of the old form', () => {
     assert.equal(bt.listsPr('## Scope\n- #12: Source\n- #13: x', 12), true)
     assert.equal(bt.listsPr('- #12: x\r\n', 12), true)
+    assert.equal(bt.listsPr('## Scope\n  - #928: x', 928), true)
   })
   test('the old form needs the colon and the line start', () => {
     assert.equal(bt.listsPr('- #12\n', 12), false)
@@ -271,6 +274,17 @@ describe('changeMode', () => {
       ['6', '5'],
     )
     assert.match(result.output, /core: created #50/)
+  })
+  test('the item of the project 6 gets the status Todo', async () => {
+    const { deps, calls } = make({ files: [FILE], issues: [whole({ item6: undefined, status: undefined })] })
+    await bt.changeMode({ pr: 7, dry: false }, deps)
+    assert.deepEqual(
+      calls.filter((call) => ['item', 'todo'].includes(call[0])).map((call) => call.slice(0, 2)),
+      [
+        ['item', '6'],
+        ['todo', 'item-6'],
+      ],
+    )
   })
   test('a package with no source change gets no issue', async () => {
     const { deps, calls } = make({ files: ['nodejs/wishem/core/src/a.test.ts', 'nodejs/wishem/core/README.md'] })
@@ -590,6 +604,43 @@ describe('defaults', () => {
       assert.equal(method, 'GET')
       assert.equal(call.args.includes('item-add'), false)
       assert.equal(call.args.includes('item-edit'), false)
+    }
+  })
+  test('readFiles drops removed files and readIssues drops pull requests', () => {
+    const { deps, calls } = build({ 'pulls/7/files': '', 'issues?': '', 'item-list': { items: [] } })
+    deps.readFiles(7)
+    deps.readIssues()
+    const jq = (call) => call.args[call.args.indexOf('--jq') + 1]
+    const [files, issues] = gh(calls).filter((call) => call.args.includes('--jq'))
+    assert.match(jq(files), /select\(\.status != "removed"\)/)
+    assert.match(jq(issues), /select\(\.pull_request == null\)/)
+  })
+  test('readIssues matches the item by repository and number', () => {
+    const other = { id: 'x', status: 'Todo', content: { number: 9, repository: 'twin-digital/other' } }
+    const { deps } = build({
+      'repos/twin-digital/opus/issues?': '{"number":9,"title":"t","state":"open","body":"b","url":"u","type":"Review"}',
+      'item-list': { items: [other] },
+    })
+    const [issue] = deps.readIssues()
+    assert.equal(issue.status, undefined)
+    assert.equal(issue.item6, undefined)
+    assert.equal(issue.in5, false)
+  })
+  test('the root is read from the folder of the script', () => {
+    const { exec, calls } = makeExec({ 'rev-parse --show-toplevel': '/the/root\n' })
+    bt.defaults({ exec })
+    assert.equal(calls[0].options.cwd, import.meta.dirname)
+  })
+})
+
+describe('the command line', () => {
+  test('a call without --change exits with code 2', () => {
+    for (const args of [[], ['--pr', '5']]) {
+      const result = spawnSync(process.execPath, [join(import.meta.dirname, 'break-test-issue.mjs'), ...args], {
+        encoding: 'utf8',
+      })
+      assert.equal(result.status, 2)
+      assert.match(result.stderr, /usage:/)
     }
   })
 })

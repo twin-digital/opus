@@ -531,3 +531,33 @@ test('a break-test child that cannot start throws', () => {
   const spawn = () => ({ error: new Error('spawn failed'), status: null, stdout: '', stderr: '' })
   assert.throws(() => afterMergeModule.runBreakTest('5', spawn), /spawn failed/)
 })
+test('the exit code of a failed break-test child is kept', () => {
+  const spawn = () => ({ status: 3, stdout: 'out', stderr: 'err' })
+  const result = afterMergeModule.runBreakTest('5', spawn)
+  assert.equal(result.code, 3)
+  assert.match(result.output, /out/)
+  assert.match(result.output, /err/)
+})
+test('the default break-test step runs the real script', () => {
+  const result = afterMergeModule.defaults().breakTest('x')
+  assert.equal(result.code, 2)
+  assert.match(result.output, /usage: node break-test-issue\.mjs/)
+})
+test('the break-test child has a timeout of 90 seconds, and a timeout is reported', async () => {
+  const seen = []
+  const spawn = (_command, _args, options) => {
+    seen.push(options)
+    const error = Object.assign(new Error('spawnSync node ETIMEDOUT'), { code: 'ETIMEDOUT' })
+    return { error, status: null, stdout: '', stderr: '' }
+  }
+  let error
+  try {
+    afterMergeModule.runBreakTest('5', spawn)
+  } catch (thrown) {
+    error = thrown
+  }
+  const result = await run(['5', '--issue', '11'], { breakTest: error })
+  assert.equal(seen[0].timeout, 90_000)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /break-test step failed: spawnSync node ETIMEDOUT/)
+})
