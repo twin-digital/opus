@@ -1,6 +1,7 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
-import { Renderer, type InputPort, type PortReader, type ViewTable } from '@thrashplay/wishem-renderer-react'
+import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { ZeroState } from './components/ZeroState.js'
+import type { PagePort } from './tools/page-port.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
 import { ScriptFault } from './tools/ScriptFault.js'
@@ -11,7 +12,7 @@ import { useWideLayout } from './use-wide-layout.js'
 
 export interface PageProps {
   /** No value before the first link. */
-  port: PortReader | undefined
+  port: PagePort | undefined
   /** The port for the inputs of the views. No value before the first link. */
   input: InputPort | undefined
   views: ViewTable
@@ -20,7 +21,7 @@ export interface PageProps {
 }
 
 interface BelowProps {
-  port: PortReader
+  port: PagePort
   input: InputPort | undefined
   stage: StageState
 }

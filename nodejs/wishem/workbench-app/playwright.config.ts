@@ -27,6 +27,9 @@ const REFS_WRITE_URL = 'http://127.0.0.1:4193'
 // The workbench with the fixture product of images (`--bytes`).
 const BYTES_URL = 'http://127.0.0.1:4194'
 
+// The workbench with the fixture product of imports (`--import`).
+const IMPORT_URL = 'http://127.0.0.1:4195'
+
 const server = (command: string, url: string, timeout?: number) => ({
   name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
   command,
@@ -64,6 +67,7 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --refs', REFS_URL),
     server('node scripts/e2e-server.ts --refs-write', REFS_WRITE_URL, 20_000),
     server('node scripts/e2e-server.ts --bytes', BYTES_URL),
+    server('node scripts/e2e-server.ts --import', IMPORT_URL),
   ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -166,10 +170,19 @@ export default defineConfig({
     },
     {
       name: 'bytes',
-      testMatch: ['bytes.guide.spec.ts', 'images.guide.spec.ts'],
+      testMatch: ['bytes.guide.spec.ts', 'images.guide.spec.ts', 'assets.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: BYTES_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'import',
+      testMatch: ['import-files.guide.spec.ts', 'import.guide.spec.ts'],
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: IMPORT_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

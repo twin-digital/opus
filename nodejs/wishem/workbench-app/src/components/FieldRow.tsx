@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from './Button.js'
+import { shortId } from './entity-name.js'
 import type { FieldDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
 
 export type ChangeOutcome = { saved: true } | { saved: false; reason: string }
@@ -41,9 +42,13 @@ export interface FieldRowProps {
   value: FieldValue | undefined
   /** The options of a `reference` field, and the entities that a `reference-list` field can name. */
   options?: readonly ReferenceOption[]
-  /** The options of a `component` field. */
+  /**
+   * The options of a `component` field and of an `asset` field.
+   */
   groups?: readonly ComponentOptionGroup[]
-  /** The state of the value of a `component` field. */
+  /**
+   * The state of the value of a `component` field and of an `asset` field.
+   */
   reference?: ReferenceState
   /** With no value, the control is disabled. */
   onChange?: (value: FieldValue) => Promise<ChangeOutcome>
@@ -390,7 +395,8 @@ export const FieldRow = ({
         </div>
       </div>
     )
-  } else if (field.type === 'component') {
+  } else if (field.type === 'component' || field.type === 'asset') {
+    const isAsset = field.type === 'asset'
     // The state of the reference describes the stored value, not a draft that is saved or not saved.
     const known =
       holdsDraft && typeof draft === 'string' ? draft
@@ -398,7 +404,7 @@ export const FieldRow = ({
       : ''
     const listed = groups.some(({ options: items }) => items.some((option) => option.id === known))
     const invalid = reference?.problem !== undefined && known === value
-    const selected = known !== '' && (listed || reference !== undefined) ? known : ''
+    const selected = known !== '' && (listed || reference !== undefined || isAsset) ? known : ''
     control = (
       <select
         id={id}
@@ -417,7 +423,12 @@ export const FieldRow = ({
             No value
           </option>
         )}
-        {invalid && selected !== '' && !listed && (
+        {isAsset && selected !== '' && !listed && (
+          <option value={selected} disabled>
+            {reference && known === value ? reference.text : shortId(selected)}
+          </option>
+        )}
+        {!isAsset && invalid && selected !== '' && !listed && (
           <option value={selected} disabled>
             {reference.text} (not valid)
           </option>

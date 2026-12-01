@@ -8,12 +8,16 @@ import type {
   SetEntityEnabledPayload,
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
+import { assetFieldView } from './asset-field.js'
+import { assetItems } from './assets.js'
+import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Field } from './Field.js'
+import { ImportControls, type ImportControlsProps } from './ImportControls.js'
 import { Select, type SelectOption } from './Select.js'
 
 /** A change that the panel sends: the operation of the store input and its payload. */
@@ -36,6 +40,14 @@ export interface ProductPanelProps {
   model: Model
   /** The models that the `component` fields of `model` can name, `model` first. */
   scope: ReferenceScope
+  /**
+   * The address of the bytes of a hash, for the thumbnails.
+   */
+  bytesUrl: (hash: string) => string
+  /**
+   * The import controls of the assets section.
+   */
+  imports: ImportControlsProps
   /** The value of the select Model. */
   source: PanelModel
   onSource: (source: PanelModel) => void
@@ -47,10 +59,14 @@ export interface ProductPanelProps {
   fault?: { entity: Id; component: Id; text: string }
 }
 
-/** The entity list and the inspector of a model: two columns from 768 pixels, one column below. */
+/**
+ * The entity list, the assets section, and the inspector of a model: two columns from 768 pixels, one column below.
+ */
 export const ProductPanel = ({
   model,
   scope,
+  bytesUrl,
+  imports,
   source,
   onSource,
   selected,
@@ -84,10 +100,13 @@ export const ProductPanel = ({
                 definition,
                 enabled: component.enabled,
                 values: component.fields,
-                componentFields: Object.fromEntries(
-                  definition.fields
-                    .filter((field) => field.type === 'component')
-                    .map((field) => [field.id, componentFieldView(scope, field, component.fields[field.id])]),
+                targetFields: Object.fromEntries(
+                  definition.fields.flatMap((field) =>
+                    field.type === 'component' ?
+                      [[field.id, componentFieldView(scope, field, component.fields[field.id])]]
+                    : field.type === 'asset' ? [[field.id, assetFieldView(model, field, component.fields[field.id])]]
+                    : [],
+                  ),
                 ),
               },
             ]
@@ -110,6 +129,9 @@ export const ProductPanel = ({
           </Field>
         </div>
         <EntityList items={items} selected={entity?.id} onSelect={onSelect} />
+        <section aria-label='Assets' data-assets className='border-t border-line'>
+          <AssetList items={assetItems(model)} bytesUrl={bytesUrl} controls={<ImportControls {...imports} />} />
+        </section>
       </div>
       <EntityInspector
         key={entity?.id}
