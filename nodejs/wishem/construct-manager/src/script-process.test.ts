@@ -73,8 +73,10 @@ describe('scriptProcessOptions read paths', () => {
 
   it('holds no folder of scripts when the folder is undefined', () => {
     const paths = readPaths(scriptProcessOptions(undefined, { link: true }).execArgv)
+    const scripts = SAMPLE_SCRIPTS.replace(/\/$/, '')
     expect(paths).toContain(PACKAGE_FOLDER)
-    expect(paths).not.toContain(SAMPLE_SCRIPTS.replace(/\/$/, ''))
+    expect(paths).not.toContain(scripts)
+    expect(readPaths(scriptProcessOptions(SAMPLE_SCRIPTS, { link: true }).execArgv)).toEqual([...paths, scripts])
   })
 
   it('holds the real folder of construct-manager and of each package of its dependencies', async () => {
