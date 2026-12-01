@@ -100,7 +100,7 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup
 
-      - run: pnpm exec turbo run test:ui --affected
+      - run: pnpm exec turbo run test:ui --affected --continue
 
       - name: Upload the Playwright report
         if: ${{ failure() }}
