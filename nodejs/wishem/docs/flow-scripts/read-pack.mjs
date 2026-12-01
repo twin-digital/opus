@@ -164,6 +164,15 @@ const specQualifier = (group) => {
   return { unapplied: group }
 }
 
+// The text of a spec piece, outside quotes and parentheses, that no rule uses.
+const leftover = (top, caps) => {
+  let rest = top
+  for (const cap of caps) rest = rest.replaceAll(cap, ' ')
+  rest = rest.replace(/\b(?:specs?|requirements?|scenarios?|and|or)\b/gi, ' ')
+  rest = rest.replace(/[\s,;.:]+/g, ' ').trim()
+  return rest === '' ? undefined : rest
+}
+
 // The text of a design piece that is no name, as a qualifier that the script does not apply.
 const designQualifier = (top, parens) => {
   const rest = top
@@ -205,7 +214,7 @@ export const parseRead = (body) => {
     const parens = groups(rest)
     const caps = top.match(CAP) ?? []
     const specRef = (useCaps) => {
-      const ref = { kind: 'spec', caps: useCaps, names: [...quotedTop], unapplied: [] }
+      const ref = { kind: 'spec', caps: useCaps, names: [...quotedTop], unapplied: [], extra: leftover(top, useCaps) }
       for (const group of parens) {
         const { names, unapplied, ...select } = specQualifier(group)
         if (names) ref.names.push(...names)
@@ -406,35 +415,12 @@ export const readPack = (argv, { cwd = process.cwd() } = {}) => {
       .toSorted((a, b) => Number(a.loose) - Number(b.loose))
       .map((where) => ({ ...where, index: requirementOf(load(where.path), name, where.loose) }))
       .find((where) => where.index >= 0)
-  const printSpec = ({ caps, names, from, first, last, unapplied }) => {
+  const printSpec = ({ caps, names, from, first, last, extra, unapplied }) => {
     const label = `spec ${caps.join(', ')}`
     const unplaced = unapplied.length > 0 ? unapplied.join('; ') : undefined
-    if (from !== undefined || first !== undefined || last) {
-      for (const cap of caps) {
-        const [path] = specSources(cap)
-        if (path === undefined) {
-          notes.push(`NOT FOUND: spec ${cap}`)
-          continue
-        }
-        const file = load(path)
-        if (from !== undefined) {
-          const hit = findRequirement([cap], from)
-          if (hit) section(hit.path, load(hit.path), hit.index, `from requirement: ${from}`, true)
-          else notes.push(`NOT FOUND: spec ${cap} "${from}"`)
-          continue
-        }
-        const all = file.headings.flatMap((h, index) => (h.text.startsWith('Requirement:') ? [index] : []))
-        const picked = last ? all.slice(-1) : all.slice(0, first)
-        if (!last && all.length < first)
-          notes.push(`NOT FOUND: spec ${cap} has ${all.length} requirements, not ${first}`)
-        if (picked.length === 0) notes.push(`NOT FOUND: spec ${cap} has no requirement`)
-        for (const index of picked)
-          section(path, file, index, last ? 'last requirement' : `first ${first} requirements`)
-      }
-      wholeNote(label, unplaced)
-      return
-    }
-    if (names.length === 0) {
+    if (extra) notes.push(`NOT APPLIED: ${extra}`)
+    const ranged = from !== undefined || first !== undefined || last
+    if (!ranged && names.length === 0) {
       for (const cap of caps) {
         const [path] = specSources(cap)
         if (path === undefined) notes.push(`NOT FOUND: spec ${cap}`)
@@ -442,6 +428,27 @@ export const readPack = (argv, { cwd = process.cwd() } = {}) => {
       }
       wholeNote(label, unplaced)
       return
+    }
+    for (const cap of ranged ? caps : []) {
+      const [path] = specSources(cap)
+      if (path === undefined) {
+        notes.push(`NOT FOUND: spec ${cap}`)
+        continue
+      }
+      const file = load(path)
+      if (from !== undefined) {
+        const hit = findRequirement([cap], from)
+        if (hit) section(hit.path, load(hit.path), hit.index, `from requirement: ${from}`, true)
+        else notes.push(`NOT FOUND: spec ${cap} "${from}"`)
+      }
+      if (first === undefined && !last) continue
+      const all = file.headings.flatMap((h, index) => (h.text.startsWith('Requirement:') ? [index] : []))
+      if (first !== undefined && all.length < first)
+        notes.push(`NOT FOUND: spec ${cap} has ${all.length} requirements, not ${first}`)
+      if (all.length === 0) notes.push(`NOT FOUND: spec ${cap} has no requirement`)
+      if (first !== undefined)
+        for (const index of all.slice(0, first)) section(path, file, index, `first ${first} requirements`)
+      if (last) for (const index of all.slice(-1)) section(path, file, index, 'last requirement')
     }
     for (const name of names) {
       const hit = findRequirement(caps, name)

@@ -61,6 +61,33 @@ test('a path in the footer stays whole', () => {
   const { text } = fit([block('a.md', 300), block(path, 300)], [], { max: 3000 })
   assert.ok(text.includes(`read: ${path}:1-300`))
 })
+test('a footer that does not fit lists whole arguments, counts the rest, and sets overflow', () => {
+  const far = 'dir/'.repeat(20)
+  const blocks = Array.from({ length: 1200 }, (_, i) => block(`${far}f${i}.md`, 20))
+  const notes = Array.from({ length: 60 }, (_, i) => `NOT FOUND: note ${i} ${'n'.repeat(120)}`)
+  const { text, overflow } = fit(blocks, notes)
+  assert.ok(bytes(text) <= LIMIT, String(bytes(text)))
+  assert.equal(overflow, true)
+  const lines = text.split('\n')
+  const command = lines.find((l) => l.startsWith('READ THE REST: '))
+  const listed = command.split(' ').filter((arg) => /:1-20$/.test(arg))
+  assert.ok(listed.length > 0)
+  for (const arg of listed) assert.match(arg, /^(dir\/)+f\d+\.md:1-20$/)
+  const more = /^and (\d+) more not listed: run again with fewer reads$/.exec(lines[lines.indexOf(command) + 1])
+  assert.ok(more, lines[lines.indexOf(command) + 1])
+  const printed = lines.filter((l) => l.startsWith('==> ') && l.includes('f') && l.includes(':1-20')).length
+  assert.equal(listed.length + Number(more[1]) + printed, 1200)
+})
+test('a part with no path says that no command prints it again, and sets overflow', () => {
+  const lines = Array.from({ length: 3000 }, (_, i) => `name line ${i} ${'n'.repeat(40)}`)
+  const cut = fit([{ label: 'names', first: 1, plain: true, lines }])
+  assert.equal(cut.overflow, true)
+  assert.match(cut.text, /^CUT: names after line \d+; no command prints the rest$/m)
+  const names = { label: 'names', first: 1, plain: true, lines: ['x'.repeat(2900)] }
+  const none = fit([block('a.md', 40), block('b.md', 40), names], [], { max: 3000 })
+  assert.equal(none.overflow, true)
+  assert.match(none.text, /^NOT PRINTED: names; no command prints it again alone$/m)
+})
 test('the footer lists at most 20 parts, counts the rest, and keeps the command with all arguments', () => {
   const blocks = Array.from({ length: 40 }, (_, i) => block(`f${i}.md`, 20))
   const { text } = fit(blocks, [], { max: 6000 })
@@ -84,7 +111,15 @@ test('a line over 8 KB prints cut with its byte range and the argument for the r
   assert.ok(marker, text.slice(-200))
   assert.equal(marker[1], marker[2])
   assert.equal(Number(marker[1]) % 2, 0)
-  assert.equal(Number(marker[3]), Number(marker[2]) + 8192)
+  assert.equal(Number(marker[3]), 20_000)
+})
+test('a marker in a later block counts its bytes from 0, and the first block from its offset', () => {
+  const long = (path, extra) => ({ label: path, first: 1, path, lines: ['é'.repeat(10_000)], ...extra })
+  const { text } = fit([long('a.md'), long('b.md', { offset: 100, fullBytes: 20_000 })])
+  assert.match(text, /^==> a\.md <==\n1 {2}é+ \[bytes 0-8192 of 20000; rest: a\.md:1@8192-20000\]$/m)
+  assert.match(text, /\[bytes 100-8292 of 20000; rest: b\.md:1@8292-20000\]$/m)
+  const lines = fit([long('c.md', { offset: 100, fullBytes: 5, lines: ['ok', 'é'.repeat(10_000)] })])
+  assert.match(lines.text, /^2 {2}é+ \[bytes 0-8192 of 20000; rest: c\.md:2@8192-20000\]$/m)
 })
 test('sliceBytes moves both ends down to whole characters', () => {
   assert.deepEqual(sliceBytes('aé€b', 0, 2), { text: 'a', from: 0, to: 1, total: 7 })
@@ -96,6 +131,11 @@ test('EMPTY, SKIPPED, and WHOLE are no errors', () => {
   assert.equal(isError('WHOLE: a'), false)
   assert.equal(isError('NOT FOUND: a'), true)
   assert.equal(isError('NOTE: a'), true)
+})
+test('the argument of a hint is quoted like the argument of the command', () => {
+  const { text } = fit([block('a b.md', 300), block('c d.md', 300)], [], { max: 3000 })
+  assert.match(text, /^CUT: a b\.md:1-300 after line \d+; rest: 'a b\.md:\d+-300'$/m)
+  assert.match(text, /^NOT PRINTED: c d\.md:1-300; read: 'c d\.md:1-300'$/m)
 })
 test('a path with a space is quoted in the command', () => {
   const { text } = fit([block('a b.md', 300), block('c d.md', 300)], [], { max: 3000 })

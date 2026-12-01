@@ -38,7 +38,7 @@ const display = (block) => {
       const full = index === 0 && block.fullBytes !== undefined ? block.fullBytes : size(line)
       const cut = sliceBytes(line, 0, LINE_MAX)
       const end = base + cut.to
-      const rest = block.path ? `; rest: ${block.path}:${number}@${end}-${Math.min(full, end + LINE_MAX)}` : ''
+      const rest = block.path ? `; rest: ${quote(`${block.path}:${number}@${end}-${full}`)}` : ''
       text = `${cut.text} [bytes ${base}-${end} of ${full}${rest}]`
     }
     return block.plain ? text : `${String(number).padStart(width)}  ${text}`
@@ -78,7 +78,7 @@ export const fit = (blocks, notes = [], { max = LIMIT, tail } = {}) => {
   const tailOut = tail ? [`==> ${tail.label} <==`, ...display(tail)] : []
   const rendered = blocks.map((block) => [`==> ${block.label} <==`, ...display(block)])
 
-  const layout = (budget, cap) => {
+  const layout = (budget, cap, bounded) => {
     let left = budget
     const state = rendered.map(() => ({ count: undefined }))
     let first = -1
@@ -102,21 +102,44 @@ export const fit = (blocks, notes = [], { max = LIMIT, tail } = {}) => {
     const out = []
     const entries = []
     const args = []
+    let alone = false
     blocks.forEach((block, index) => {
       const { whole, count = 0 } = state[index]
       if (whole) return out.push(...rendered[index])
       const arg = restArg(block, count)
       if (arg) args.push(arg)
-      const hint = arg ? `; ${count > 0 ? 'rest' : 'read'}: ${arg}` : ''
+      else alone = true
+      const none = count > 0 ? 'no command prints the rest' : 'no command prints it again alone'
+      const hint = `; ${arg ? `${count > 0 ? 'rest' : 'read'}: ${quote(arg)}` : none}`
       if (count > 0) {
         out.push(...rendered[index].slice(0, count + 1))
         entries.push(`CUT: ${block.label} after line ${block.first + count - 1}${hint}`)
       } else entries.push(`NOT PRINTED: ${block.label}${hint}`)
     })
-    const footer = entries.slice(0, cap)
-    if (entries.length > footer.length) footer.push(`and ${entries.length - footer.length} more`)
-    if (args.length > 1) footer.push(`READ THE REST: ${READ_MANY} ${args.map(quote).join(' ')}`)
-    return { text: [...out, ...footer, ...noteOut, ...tailOut].join('\n'), truncated: entries.length > 0 }
+    let room = bounded ? max - bytesOf([...out, ...noteOut, ...tailOut]) : Infinity
+    const footer = []
+    for (const entry of entries.slice(0, cap)) {
+      if (size(entry) + 1 > room) break
+      footer.push(entry)
+      room -= size(entry) + 1
+    }
+    if (entries.length > footer.length) {
+      footer.push(`and ${entries.length - footer.length} more`)
+      room -= size(footer.at(-1)) + 1
+    }
+    let unlisted = 0
+    if (args.length > 1) {
+      const line = (count) => `READ THE REST: ${READ_MANY} ${args.slice(0, count).map(quote).join(' ')}`
+      const tailLine = (count) => `and ${args.length - count} more not listed: run again with fewer reads`
+      const need = (count) => size(line(count)) + 1 + (count < args.length ? size(tailLine(count)) + 1 : 0)
+      let count = args.length
+      while (count > 0 && need(count) > room) count -= 1
+      if (count > 0) footer.push(line(count))
+      if (count < args.length) footer.push(tailLine(count))
+      unlisted = args.length - count
+    }
+    const text = [...out, ...footer, ...noteOut, ...tailOut].join('\n')
+    return { text, truncated: entries.length > 0, lost: unlisted > 0 || alone }
   }
 
   let budget = max - bytesOf(noteOut) - bytesOf(tailOut)
@@ -125,5 +148,6 @@ export const fit = (blocks, notes = [], { max = LIMIT, tail } = {}) => {
     budget = Math.max(0, budget - (size(result.text) - max))
     result = layout(budget, MAX_ENTRIES)
   }
-  return { ...result, overflow }
+  if (size(result.text) > max) result = layout(0, MAX_ENTRIES, true)
+  return { text: result.text, truncated: result.truncated, overflow: overflow || result.lost }
 }

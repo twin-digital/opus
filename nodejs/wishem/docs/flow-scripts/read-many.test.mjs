@@ -176,6 +176,33 @@ test('the byte ranges of a line print every character once', () => {
   }
   assert.equal(text, long)
 })
+test('a byte range that ends at or before its start is a bad range', () => {
+  const repo = makeRepo({ 'a.txt': 'abcdefghij\n' })
+  for (const arg of ['a.txt:1@5-5', 'a.txt:1@5-3']) {
+    const { output, code } = run(repo, [arg])
+    assert.equal(code, 1)
+    assert.equal(output, `BAD RANGE: ${arg}`)
+  }
+})
+test('a chain of the hints of a 30,000-byte line gives each byte', () => {
+  const long = Array.from({ length: 3000 }, (_, i) => `${String(i).padStart(4, '0')}éabcd`).join('')
+  const repo = makeRepo({ 'long.txt': `${long}\n` })
+  let arg = 'long.txt:1'
+  let text = ''
+  for (let guard = 0; arg !== undefined && guard < 10; guard += 1) {
+    const { output } = run(repo, [arg])
+    const [, body, marker] = /^==> .* <==\n1  (.*?)(?: \[bytes \d+-\d+ of \d+; rest: (\S+)\])?$/s.exec(output)
+    text += body
+    arg = marker
+  }
+  assert.ok(bytes(long) >= 30_000)
+  assert.equal(text, long)
+})
+test('the argument of a marker is quoted when the path has a space', () => {
+  const repo = makeRepo({ 'a b.txt': `${'x'.repeat(20_000)}\n` })
+  const { output } = run(repo, ['a b.txt'])
+  assert.match(output, /rest: 'a b\.txt:1@8192-20000'\]/)
+})
 test('an empty file prints EMPTY with exit 0, and a line argument is that one line', () => {
   const repo = makeRepo({ 'empty.txt': '', 'a.txt': 'A\nB\nC\n' })
   const empty = run(repo, ['empty.txt'])

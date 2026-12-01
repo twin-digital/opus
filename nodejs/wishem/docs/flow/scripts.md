@@ -86,9 +86,10 @@ node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit
 - **Read scripts of a planner and of a reviewer.** Each script uses no model and reads only files and Git. Both scripts share `read-limit.mjs`. Each has a test.
   - Output limit: at most 40,960 bytes in one output. The limit counts bytes, not characters.
   - A part that does not fit prints as far as the space goes. Later parts that fit still print.
-  - A cut or unprinted part has one line with the full argument `<path>:<from>-<to>` for `read-many.mjs`. The path is relative to the repository root.
-  - Several unprinted parts also have one last command line with all arguments.
-  - A line over 8 KB prints cut. The marker gives the byte range. The argument `<path>:<line>@<fromByte>-<toByte>` reads the rest. A cut ends at a whole character.
+  - A cut or unprinted part has one line with the full argument `<path>:<from>-<to>` for `read-many.mjs`. The path is relative to the repository root. An argument with a space or a special character is in quotes.
+  - Several unprinted parts also have one last command line with all arguments. The hint lines, the notes, and this command count in the limit. When all arguments do not fit, the command has whole arguments only. The next line is `and <n> more not listed: run again with fewer reads`. The exit code is 1.
+  - A part with no path (the requirement names) has no argument. Its line says `no command prints the rest` or `no command prints it again alone`. The exit code is 1.
+  - A line over 8 KB prints cut. The marker gives the byte range. The argument `<path>:<line>@<fromByte>-<toByte>` reads the rest to the end of the line, so a chain of the markers gives each byte. A cut ends at a whole character.
   - A list of notes that is too long ends with `and <n> more`.
   - Exit codes: 1 for an error note or a cut note list (it wins over 3), 3 for a cut output, 2 for a bad call.
   - `read-pack.mjs <change> [--task <n>] [--base <ref>]` reads `openspec/changes/<change>/` or the same name in `openspec/changes/archive/` (the newest archive wins).
@@ -99,7 +100,9 @@ node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit
     - The words `test guide` print the section "The test guide".
     - A requirement name, or a scenario name (it prints its requirement), prints the requirement from the delta spec of the change first, then from `openspec/specs/`.
     - Spec qualifiers: `(from "<name>")` prints from that requirement to the end of the spec. `(the first <number> requirements)` (one to ten, or digits) and `(the last requirement)` print exactly these. `(all)` prints the whole spec.
-    - A qualifier that the script does not know prints the whole section or spec. The line `WHOLE: <label> (the qualifier "<text>" is not applied)` follows.
+    - A requirement name together with `from`, `first`, or `last` prints the union. `from` together with `first` or `last` prints the union.
+    - A qualifier in parentheses that the script does not know prints the whole section or spec. The line `WHOLE: <label> (the qualifier "<text>" is not applied)` follows.
+    - Text of a spec reference outside quotes, parentheses, and the words `spec`, `requirement`, `scenario`, `and`, `or` gives the line `NOT APPLIED: <text>` and exit 1.
     - A capability with no name prints the whole delta spec, or the main spec when there is no delta.
     - A section that two names select, or that overlaps another, prints once. The label names all names.
     - A `design-record.md` name prints the line `SKIPPED:`.
