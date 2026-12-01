@@ -169,8 +169,8 @@ export const listOthers = async (
     }
     let text: string | null | undefined
     if (Object.hasOwn(texts, file)) {
-      text = texts[file]
-      if (text !== null && text !== undefined && Buffer.byteLength(text) > FILE_LIMITS.sidecarBytes) {
+      text = texts[file] ?? null
+      if (text !== null && Buffer.byteLength(text) > FILE_LIMITS.sidecarBytes) {
         throw new FolderError(`The file ${file} has more than ${String(FILE_LIMITS.sidecarBytes)} bytes.`)
       }
     } else {

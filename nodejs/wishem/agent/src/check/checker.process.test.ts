@@ -1,14 +1,19 @@
-import { fork } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { execFile, fork, spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, parse } from 'node:path'
+import { createInterface } from 'node:readline'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CodeCheckError, createCodeChecker } from './checker.js'
 import type { CodeChecker, CodeCheckerOptions } from './checker.js'
 import { NESTED, TIME2, UNION } from './limit-cases.js'
 import type { FromProcess } from './messages.js'
-import { PROCESS_FILE, processArguments, processForkOptions } from './options.js'
+import { PROCESS_FILE, processArguments, processForkOptions, workerOptions } from './options.js'
 import { COUNT_SIDECAR, countDefinition, countHead } from './view-test-support.js'
 
 // The tests start real processes of `dist/check/process.js`. Build the package first.
@@ -208,7 +213,7 @@ describe('createCodeChecker with a real process', () => {
       await script(probe, GOOD)
       const [first] = probe.started
       expect(first).toBeDefined()
-      await probe.exited(first as number)
+      await probe.exited(first)
       await script(probe, GOOD)
       expect(probe.started).toHaveLength(2)
       expect(probe.started[1]).not.toBe(first)
@@ -230,7 +235,7 @@ describe('createCodeChecker with a real process', () => {
       holder.probe = probe
       await script(probe, GOOD)
       const [first] = probe.started
-      await probe.exited(first as number)
+      await probe.exited(first)
       expect((await (next as ReturnType<typeof script>)).problems).toEqual([])
       expect(probe.started).toHaveLength(2)
       expect(probe.started[1]).not.toBe(first)
@@ -254,7 +259,7 @@ describe('createCodeChecker with a real process', () => {
       expect(caught.reason).toBe('failed')
       expect(caught.message).toBe('The check process ended (SIGKILL). Check again.')
       const [killed] = probe.started
-      await probe.exited(killed as number)
+      await probe.exited(killed)
       expect((await script(probe, GOOD)).problems).toEqual([])
       expect(probe.started[1]).not.toBe(killed)
     },
@@ -379,4 +384,375 @@ describe('the limits of a check', () => {
     ])
     expect(signal).toBe('SIGKILL')
   }, 30_000)
+})
+
+const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'checker.child.ts')
+const PACKAGE_FOLDER = fileURLToPath(new URL('../../', import.meta.url))
+const isLinux = process.platform === 'linux'
+
+interface ProgramEvent {
+  readonly event: string
+  readonly [key: string]: unknown
+}
+
+interface Program {
+  readonly child: ChildProcess
+  readonly events: ProgramEvent[]
+  /** Resolves with the first event that fits, or rejects after `limitMs`. */
+  waitFor(match: (event: ProgramEvent) => boolean, limitMs: number): Promise<ProgramEvent>
+  /** Resolves at the exit event of the program. */
+  readonly exited: Promise<string | null>
+}
+
+const programs: Program[] = []
+
+afterEach(() => {
+  for (const program of programs.splice(0)) {
+    program.child.kill('SIGKILL')
+  }
+})
+
+/** Starts `checker.child.ts`; `viaSh` opens the core limit of the shell to its hard limit. */
+const startProgram = (args: string[], options: { cwd: string; viaSh?: boolean; mode?: string }): Program => {
+  const command = options.viaSh === true ? 'sh' : process.execPath
+  const full =
+    options.viaSh === true ?
+      ['-c', 'ulimit -S -c "$(ulimit -H -c)" && exec "$0" "$@"', process.execPath, CHILD, ...args]
+    : [CHILD, ...args, ...(options.mode === undefined ? [] : [options.mode])]
+  const child = spawn(command, full, { cwd: options.cwd, stdio: ['ignore', 'pipe', 'ignore'] })
+  const events: ProgramEvent[] = []
+  const listeners: ((event: ProgramEvent) => void)[] = []
+  createInterface({ input: child.stdout }).on('line', (line) => {
+    const event = JSON.parse(line) as ProgramEvent
+    if (event.event === 'started' || event.event === 'forked') {
+      pids.add(event.pid as number)
+    }
+    events.push(event)
+    for (const listener of [...listeners]) {
+      listener(event)
+    }
+  })
+  const exited = new Promise<string | null>((resolve) => {
+    child.on('exit', (_code, signal) => {
+      resolve(signal)
+    })
+  })
+  const program: Program = {
+    child,
+    events,
+    exited,
+    waitFor: (match, limitMs) =>
+      new Promise<ProgramEvent>((resolve, reject) => {
+        const found = events.find(match)
+        if (found) {
+          resolve(found)
+          return
+        }
+        const timer = setTimeout(() => {
+          reject(new Error(`The program printed no fitting event in ${String(limitMs)} ms.`))
+        }, limitMs)
+        listeners.push((event) => {
+          if (match(event)) {
+            clearTimeout(timer)
+            resolve(event)
+          }
+        })
+      }),
+  }
+  programs.push(program)
+  return program
+}
+
+const coreFiles = async (folders: string[]): Promise<string[]> => {
+  const found: string[] = []
+  for (const directory of folders) {
+    try {
+      for (const name of await readdir(directory)) {
+        if (name.startsWith('core')) {
+          found.push(join(directory, name))
+        }
+      }
+    } catch {
+      // A folder that cannot be read has no file to report.
+    }
+  }
+  return found.sort()
+}
+
+describe('the files that the memory limit leaves', () => {
+  it.skipIf(!isLinux)(
+    'ends the process with SIGKILL, not SIGABRT, and leaves no core file',
+    async () => {
+      const work = join(base, 'work')
+      await mkdir(work)
+      const folders = ['/', work, folder, PACKAGE_FOLDER]
+      const before = await coreFiles(folders)
+      const program = startProgram(['time2', folder, '128', '20000'], { cwd: work, viaSh: true })
+      await program.waitFor((event) => event.event === 'done', 55_000)
+      expect(await coreFiles(folders)).toEqual(before)
+      expect(program.events.find((event) => event.event === 'exit')).toMatchObject({ signal: 'SIGKILL' })
+      expect(program.events.find((event) => event.event === 'error')).toMatchObject({ reason: 'memory' })
+    },
+    60_000,
+  )
+})
+
+describe('the end of a checker', () => {
+  it(
+    'rejects the running check with closed at close(), and onExit came when close ends',
+    async () => {
+      const holder: { closing?: Promise<void>; probe?: Probe; exitsAtClose?: number } = {}
+      const probe = start({
+        timeoutMs: 60_000,
+        onStarted: () => {
+          holder.closing = holder.probe?.checker.close().then(() => {
+            holder.exitsAtClose = holder.probe?.exits.length
+          })
+        },
+      })
+      holder.probe = probe
+      const caught = await error(script(probe, UNION))
+      expect(caught.reason).toBe('closed')
+      await holder.closing
+      expect(holder.exitsAtClose).toBe(1)
+      expect(probe.exits).toHaveLength(1)
+      expect(probe.exits[0]?.pid).toBe(probe.started[0])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it('gives the same promise for each call of close()', async () => {
+    const probe = start()
+    const first = probe.checker.close()
+    expect(probe.checker.close()).toBe(first)
+    await first
+    await probe.checker.close()
+  })
+
+  it('rejects checkCode after close with closed', async () => {
+    const probe = start()
+    await probe.checker.close()
+    const caught = await error(script(probe, GOOD))
+    expect(caught.reason).toBe('closed')
+    expect(probe.started).toEqual([])
+  })
+
+  it('ends an idle process at close()', async () => {
+    const probe = start()
+    await script(probe, GOOD)
+    await probe.checker.close()
+    expect(probe.exits.map((exit) => exit.pid)).toEqual(probe.started.slice(0, 1))
+  })
+
+  it('closes with no process', async () => {
+    const probe = start()
+    await probe.checker.close()
+    expect(probe.started).toEqual([])
+    expect(probe.exits).toEqual([])
+  })
+
+  it('rejects a waiting check with closed at close()', async () => {
+    const holder: { closing?: Promise<void>; waiting?: Promise<CodeCheckError> } = {}
+    const probe = start({
+      timeoutMs: 60_000,
+      onStarted: () => {
+        holder.waiting = error(script(probe, GOOD))
+        holder.closing = probe.checker.close()
+      },
+    })
+    const running = error(script(probe, UNION))
+    expect((await running).reason).toBe('closed')
+    expect((await (holder.waiting as Promise<CodeCheckError>)).reason).toBe('closed')
+    await holder.closing
+  })
+})
+
+const isAlive = async (pid: number): Promise<boolean> => {
+  try {
+    const stat = await readFile(`/proc/${String(pid)}/stat`, 'utf8')
+    return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) !== 'Z'
+  } catch {
+    return false
+  }
+}
+
+/** Polls a process of a killed program until it is gone. Gives the time in ms. Rejects after `limitMs`. */
+const goneAfter = async (pid: number, limitMs: number): Promise<number> => {
+  const begin = performance.now()
+  while (await isAlive(pid)) {
+    if (performance.now() - begin > limitMs) {
+      throw new Error(`The process ${String(pid)} was not gone in ${String(limitMs)} ms.`)
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 20))
+  }
+  return performance.now() - begin
+}
+
+describe('a kill of the program that holds the checker', () => {
+  const GONE_MS = 2000
+  const WAIT_LIMIT_MS = 6000
+
+  it.skipIf(!isLinux)(
+    'ends the process of a check that does not end',
+    async () => {
+      const program = startProgram(['union', folder, '512', '60000'], { cwd: base })
+      const started = await program.waitFor((event) => event.event === 'started', 20_000)
+      program.child.kill('SIGKILL')
+      expect(await goneAfter(started.pid as number, WAIT_LIMIT_MS)).toBeLessThan(GONE_MS)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.skipIf(!isLinux)(
+    'ends an idle process',
+    async () => {
+      const program = startProgram(['good', folder, '512', '60000'], { cwd: base, mode: 'idle' })
+      await program.waitFor((event) => event.event === 'idle', 20_000)
+      const started = program.events.find((event) => event.event === 'started')
+      expect(await isAlive(started?.pid as number)).toBe(true)
+      program.child.kill('SIGKILL')
+      expect(await goneAfter(started?.pid as number, WAIT_LIMIT_MS)).toBeLessThan(GONE_MS)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.skipIf(!isLinux)(
+    'ends a process that starts when the program dies',
+    async () => {
+      const program = startProgram(['union', folder, '512', '60000'], { cwd: base, mode: 'fork' })
+      const forked = await program.waitFor((event) => event.event === 'forked', 20_000)
+      program.child.kill('SIGKILL')
+      expect(await goneAfter(forked.pid as number, WAIT_LIMIT_MS)).toBeLessThan(GONE_MS)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+const nodeMajor = Number(process.versions.node.split('.')[0])
+const PERMISSIONS = join(dirname(fileURLToPath(import.meta.url)), 'permissions.child.ts')
+
+interface Attempt {
+  readonly name: string
+  readonly outcome: string
+  readonly code?: string
+}
+interface Report {
+  readonly main: Attempt[]
+  readonly env: string[]
+  readonly cwd: string
+  readonly worker: { attempts: Attempt[]; env: string[]; cwd: string }
+}
+
+describe.skipIf(nodeMajor < 26)('what the process can do (Node.js 26)', () => {
+  it(
+    'refuses a write, a link, a process, a connection, and a server, in the main thread and the worker',
+    async () => {
+      const target = join(base, 'target')
+      await mkdir(target)
+      const source = join(base, 'source.js')
+      await writeFile(source, '0')
+      let connections = 0
+      const server = createServer(() => {
+        connections += 1
+      })
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const port = (server.address() as { port: number }).port
+      try {
+        const input = JSON.stringify({ workerOptions: workerOptions(512), port, target, source })
+        const child = fork(PERMISSIONS, [input], processForkOptions())
+        if (child.pid !== undefined) {
+          pids.add(child.pid)
+        }
+        const report = await new Promise<Report>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            reject(new Error('The program sent no report.'))
+          }, 20_000)
+          child.on('message', (message: Report) => {
+            clearTimeout(timer)
+            resolve(message)
+          })
+          child.on('exit', () => {
+            clearTimeout(timer)
+            reject(new Error('The program ended with no report.'))
+          })
+        })
+        const names = ['write', 'hard link', 'symbolic link', 'spawn', 'fork', 'connect', 'server']
+        for (const attempts of [report.main, report.worker.attempts]) {
+          expect(attempts.map((attempt) => attempt.name)).toEqual(names)
+          for (const attempt of attempts) {
+            expect(attempt).toEqual({ name: attempt.name, outcome: 'refused', code: 'ERR_ACCESS_DENIED' })
+          }
+        }
+        expect(report.env).toEqual([])
+        expect(report.worker.env).toEqual([])
+        expect(report.cwd).toBe(parse(process.execPath).root)
+        expect(report.worker.cwd).toBe(report.cwd)
+        expect(await readdir(target)).toEqual([])
+        expect(connections).toBe(0)
+      } finally {
+        await new Promise<void>((resolve) =>
+          server.close(() => {
+            resolve()
+          }),
+        )
+      }
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'runs no code of the designer: a top level that writes a file gives no file',
+    async () => {
+      const written = join(base, 'ran.txt')
+      const code = `process.getBuiltinModule('node:fs').writeFileSync(${JSON.stringify(written)}, 'x')\nexport default {}\n`
+      const probe = start()
+      const result = await script(probe, code)
+      expect(result.problems.length).toBeGreaterThan(0)
+      await expect(stat(written)).rejects.toMatchObject({ code: 'ENOENT' })
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the import graphs', () => {
+  const run = promisify(execFile)
+  const INDEX = fileURLToPath(new URL('../../dist/index.js', import.meta.url))
+  const PROCESS = fileURLToPath(new URL('../../dist/check/process.js', import.meta.url))
+
+  it('does not load typescript in the main thread of the workbench', async () => {
+    const program = [
+      "import { registerHooks } from 'node:module'",
+      'const seen = new Set()',
+      'registerHooks({ resolve: (specifier, context, next) => { const result = next(specifier, context); seen.add(result.url); return result } })',
+      'await import(process.argv[1])',
+      "console.log(JSON.stringify([...seen].filter((url) => url.includes('/typescript/') || url.endsWith('/check/check-program.js'))))",
+    ].join('\n')
+    const { stdout } = await run(process.execPath, ['--input-type=module', '-e', program, pathToFileURL(INDEX).href], {
+      timeout: 60_000,
+    })
+    expect(JSON.parse(stdout.trim()) as string[]).toEqual([])
+  }, 60_000)
+
+  it('does not import typescript in the main thread of the process', async () => {
+    const seen = new Set<string>()
+    const bare = new Set<string>()
+    const crawl = async (file: string): Promise<void> => {
+      if (seen.has(file)) {
+        return
+      }
+      seen.add(file)
+      const text = await readFile(file, 'utf8').catch(() => '')
+      for (const match of text.matchAll(/^(?:import|export)\b[^'"\n]*?['"]([^'"]+)['"]/gm)) {
+        const specifier = match[1]
+        if (specifier.startsWith('.')) {
+          await crawl(join(dirname(file), specifier))
+        } else {
+          bare.add(specifier)
+        }
+      }
+    }
+    await crawl(PROCESS)
+    expect([...bare].filter((name) => !name.startsWith('node:'))).toEqual([])
+    expect([...seen].map((file) => file.slice(file.lastIndexOf('/') + 1)).sort()).toEqual(['options.js', 'process.js'])
+  })
 })

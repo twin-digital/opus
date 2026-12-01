@@ -219,9 +219,9 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
     const proc = current ?? spawn()
     const id = (nextId += 1)
     return new Promise<CodeCheck>((resolve, reject) => {
-      let timer: NodeJS.Timeout | undefined
+      const state: { timer?: NodeJS.Timeout } = {}
       const settle = (settleWith: () => void): void => {
-        clearTimeout(timer)
+        clearTimeout(state.timer)
         proc.child.off('message', onMessage)
         if (active === self) {
           active = undefined
@@ -237,7 +237,7 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
             return
           }
           self.isEnding = true
-          clearTimeout(timer)
+          clearTimeout(state.timer)
           if (!mustKill) {
             settle(() => {
               reject(new CodeCheckError(reason, message))
@@ -294,7 +294,7 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
       }
       active = self
       proc.child.on('message', onMessage)
-      timer = setTimeout(() => {
+      state.timer = setTimeout(() => {
         self.fail('time', timeText(timeoutMs), true)
       }, timeoutMs)
       send({

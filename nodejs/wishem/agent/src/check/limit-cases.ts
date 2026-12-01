@@ -33,4 +33,9 @@ export const TIME2 = [
 /** A fault of TypeScript: a stack overflow. */
 export const NESTED = `export const a = ${'['.repeat(20000)}${']'.repeat(20000)}\n`
 
-export const CASES: Readonly<Record<string, string>> = { union: UNION, time2: TIME2, nested: NESTED }
+/** Code that passes the check of the script `A`. */
+export const GOOD = `import type { Handlers } from './A.script.gen.ts'
+export default { 'time/advance': () => ({ color: '#fff' }) } satisfies Handlers
+`
+
+export const CASES: Readonly<Record<string, string>> = { union: UNION, time2: TIME2, nested: NESTED, good: GOOD }
