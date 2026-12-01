@@ -1,0 +1,258 @@
+// Usage: node --test map.test.mjs
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { run } from './map.mjs'
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'map.mjs')
+const temps = []
+after(() => {
+  for (const dir of temps) rmSync(dir, { recursive: true, force: true })
+})
+
+const tree = (files) => {
+  const root = mkdtempSync(join(tmpdir(), 'map-test-'))
+  temps.push(root)
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
+  }
+  return root
+}
+
+const json = (value) => JSON.stringify(value)
+
+const BASE = {
+  '.gitignore': '.superpowers/\ndist/\n',
+  'nodejs/wishem/core/package.json': json({
+    name: '@x/core',
+    exports: { '.': { source: './src/index.ts' }, './util': { source: './src/util.ts' } },
+  }),
+  'nodejs/wishem/core/src/index.ts': "export * from './store.js'\nexport { helper } from './util.js'\n",
+  'nodejs/wishem/core/src/store.ts':
+    '/** The store holds entities. */\nexport const createStore = () => 1\n\nexport interface Model {}\n',
+  'nodejs/wishem/core/src/util.ts': 'export const helper = () => 2\n',
+  'nodejs/wishem/core/src/store.test.ts':
+    "import { createStore } from './index.js'\n\ndescribe('store', () => {\n  it('creates a store', () => {\n    createStore()\n  })\n})\n",
+  'nodejs/wishem/hub/package.json': json({ name: '@x/hub', exports: { '.': { source: './src/hub.ts' } } }),
+  'nodejs/wishem/hub/src/hub.ts':
+    "import { createStore } from '@x/core'\nimport { helper } from '@x/core/util'\nimport { gone } from './missing.js'\n\nexport const startHub = () => createStore() + helper() + gone\n",
+  'nodejs/wishem/hub/src/hub.test.ts': "import { startHub } from './hub.js'\n\ntest('starts a hub', () => startHub())\n",
+  'nodejs/wishem/hub/node_modules/junk/index.ts': 'export const junk = 1\n',
+  'nodejs/wishem/hub/dist/out.ts': 'export const built = 1\n',
+  'nodejs/wishem/docs/glossary.md':
+    '# Glossary\n\n## Things\n\n**Hub**: The part that connects subsystems.\n\n## Terms that are not used\n\n| Do not use | Use | Reason |\n| --- | --- | --- |\n| Kernel, microkernel | Hub | One word. |\n| Core, for the hub | Store, for the entities | Two meanings. |\n',
+  'nodejs/wishem/docs/rules.md':
+    '# Rules\n\n## R1. Keep one store\n\nCall `createStore` once. Use `StoreLimit` for the size.\n',
+  'nodejs/wishem/agent/guide/script-api.md': '# Script API\n\nUse `createStore` in a script.\n',
+  'nodejs/wishem/hub/tsconfig.json': '{}\n',
+  'openspec/specs/wishem/core/store/spec.md':
+    '# Store\n\n## Requirements\n\n### Requirement: The store keeps entities\n\nThe store SHALL expose `createStore` and `StoreLimit`.\n\n#### Scenario: Create\n\n- **WHEN** a script calls `createStore`\n- **THEN** a store exists\n',
+  'openspec/changes/7-grow/proposal.md': '# Grow the store\n',
+  'openspec/changes/7-grow/specs/wishem/core/store/spec.md':
+    '## MODIFIED Requirements\n\n### Requirement: The store keeps entities\n\nThe store SHALL grow.\n\n## ADDED Requirements\n\n### Requirement: A new thing\n\nText.\n',
+  'openspec/changes/archive/2026-01-01-1-old/proposal.md': '# Old oldmarker\n',
+}
+
+const q = (root, args) => run([...args, '--root', root])
+
+test('maps roots, kinds, and skipped folders', () => {
+  const root = tree(BASE)
+  const all = JSON.parse(q(root, ['find', 'store', '--json', '--max', '60000']).output)
+  assert.deepEqual(Object.keys(all.groups).toSorted(), ['change', 'config', 'doc', 'guide', 'source', 'spec', 'test'])
+  const paths = Object.values(all.groups).flatMap((g) => g.entries.map((e) => e.path))
+  assert.ok(!paths.some((p) => p.includes('node_modules') || p.includes('/dist/')))
+  assert.ok(!paths.some((p) => p.includes('archive')))
+  assert.ok(paths.includes('nodejs/wishem/agent/guide/script-api.md'))
+})
+
+test('a file row has its first doc line, and exports have lines', () => {
+  const root = tree(BASE)
+  const out = q(root, ['find', 'store']).output
+  assert.match(out, /nodejs\/wishem\/core\/src\/store\.ts:1 +file The store holds entities\./)
+  assert.match(out, /nodejs\/wishem\/core\/src\/store\.ts:2 +export createStore/)
+  assert.match(out, /nodejs\/wishem\/core\/src\/store\.ts:4 +export Model/)
+})
+
+test('Markdown headings, requirements, scenarios, and test titles have lines', () => {
+  const root = tree(BASE)
+  const out = q(root, ['find', 'store', 'keeps', 'creates', 'create']).output
+  assert.match(out, /spec\.md:5 +requirement The store keeps entities/)
+  assert.match(out, /spec\.md:9 +scenario Create/)
+  assert.match(out, /store\.test\.ts:4 +test creates a store/)
+  assert.match(q(root, ['find', 'keep']).output, /rules\.md:3 +heading R1\. Keep one store/)
+})
+
+test('around a symbol: definition, importers through names, subpaths, and barrels, and tests', () => {
+  const root = tree(BASE)
+  const out = q(root, ['around', 'createStore']).output
+  assert.match(out, /EXACT/)
+  assert.match(out, /definition +nodejs\/wishem\/core\/src\/store\.ts:2/)
+  assert.match(out, /importer +nodejs\/wishem\/hub\/src\/hub\.ts:1/)
+  assert.match(out, /importer +nodejs\/wishem\/core\/src\/index\.ts/)
+  assert.match(out, /test +nodejs\/wishem\/core\/src\/store\.test\.ts:1/)
+  const sub = q(root, ['around', 'helper']).output
+  assert.match(sub, /importer +nodejs\/wishem\/hub\/src\/hub\.ts:2/)
+  assert.doesNotMatch(sub, /missing\.js/)
+})
+
+test('around a symbol names the links by shared identifiers separately', () => {
+  const root = tree(BASE)
+  const out = q(root, ['around', 'createStore']).output
+  const [exact, shared] = out.split(/BY SHARED IDENTIFIERS/)
+  assert.match(exact, /importer/)
+  assert.doesNotMatch(exact, /rules\.md/)
+  assert.match(shared, /rules\.md/)
+  assert.match(shared, /spec\.md:7/)
+})
+
+test('around a requirement: code, tests, docs by shared identifiers, and the open change', () => {
+  const root = tree(BASE)
+  const out = q(root, ['around', 'The store keeps entities']).output
+  const [exact, shared] = out.split(/BY SHARED IDENTIFIERS/)
+  assert.match(shared, /store\.ts:2/)
+  assert.match(shared, /store\.test\.ts/)
+  assert.match(shared, /rules\.md/)
+  assert.match(shared, /script-api\.md/)
+  assert.match(shared, /createStore/)
+  assert.match(exact, /change +openspec\/changes\/7-grow\/specs\/wishem\/core\/store\/spec\.md:3 +modifies/)
+})
+
+test('a common identifier is left out and the limit is printed', () => {
+  const files = { ...BASE }
+  for (let i = 0; i < 6; i += 1) files[`nodejs/wishem/core/src/c${i}.ts`] = `export const c${i} = 'StoreLimit'\n`
+  const root = tree(files)
+  const out = q(root, ['around', 'The store keeps entities', '--common-limit', '5']).output
+  assert.match(out, /common-identifier limit: 5 files/)
+  assert.match(out, /ignored: .*StoreLimit/)
+  assert.doesNotMatch(out, /c0\.ts/)
+})
+
+test('glossary table gives synonyms only from the glossary', () => {
+  const root = tree(BASE)
+  const out = q(root, ['find', 'kernel']).output
+  assert.match(out, /synonyms: .*hub/i)
+  assert.match(out, /hub\.ts/)
+  assert.doesNotMatch(q(root, ['find', 'zebra']).output, /synonyms:/)
+  assert.doesNotMatch(q(root, ['find', 'store']).output, /kernel/i)
+})
+
+test('find ranks, groups by kind, and says which kinds have no hit', () => {
+  const root = tree(BASE)
+  const out = q(root, ['find', 'startHub']).output
+  assert.match(out, /source: \d+ hits?/)
+  assert.match(out, /test: 1 hit/)
+  assert.match(out, /spec: no hit/)
+  assert.match(out, /guide: no hit/)
+  assert.ok(out.indexOf('hub.ts:5') < out.indexOf('hub.test.ts'))
+})
+
+test('find with no hit says so for each kind', () => {
+  const root = tree(BASE)
+  const { output, code } = q(root, ['find', 'zzzunknown'])
+  assert.equal(code, 0)
+  for (const kind of ['source', 'test', 'spec', 'change', 'guide', 'doc', 'config'])
+    assert.match(output, new RegExp(`${kind}: no hit`))
+})
+
+test('a cut shows the count of left-out entries', () => {
+  const files = { ...BASE }
+  for (let i = 0; i < 12; i += 1) files[`nodejs/wishem/core/src/w${i}.ts`] = `export const widget${i} = 1\n`
+  const root = tree(files)
+  const out = q(root, ['find', 'widget', '--cap', '3']).output
+  assert.match(out, /source: 12 hits, 3 shown/)
+  assert.match(out, /9 more source hits not shown/)
+  const all = JSON.parse(q(root, ['find', 'widget', '--cap', '3', '--json']).output)
+  assert.equal(all.groups.source.total, 12)
+  assert.equal(all.groups.source.entries.length, 3)
+})
+
+test('the output stays under --max and cuts with a count', () => {
+  const files = { ...BASE }
+  for (let i = 0; i < 80; i += 1) files[`nodejs/wishem/core/src/w${i}.ts`] = `export const widget${i} = 1\n`
+  const root = tree(files)
+  const out = q(root, ['find', 'widget', '--max', '1500']).output
+  assert.ok(Buffer.byteLength(out) <= 1600)
+  assert.match(out, /more source hits not shown/)
+  assert.ok(Buffer.byteLength(q(root, ['find', 'widget']).output) <= 6600)
+})
+
+test('an ambiguous name lists the candidates', () => {
+  const root = tree({ ...BASE, 'nodejs/wishem/hub/src/other.ts': 'export const helper = 3\n' })
+  const { output, code } = q(root, ['around', 'helper'])
+  assert.equal(code, 3)
+  assert.match(output, /ambiguous: 2 candidates/)
+  assert.match(output, /nodejs\/wishem\/core\/src\/util\.ts#helper:1 +symbol/)
+  assert.match(output, /nodejs\/wishem\/hub\/src\/other\.ts#helper:1 +symbol/)
+  const picked = q(root, ['around', 'nodejs/wishem/hub/src/other.ts#helper'])
+  assert.equal(picked.code, 0)
+  assert.match(picked.output, /definition +nodejs\/wishem\/hub\/src\/other\.ts:1/)
+})
+
+test('a name that exists nowhere exits 1, and a missing root exits 2', () => {
+  const root = tree(BASE)
+  const none = q(root, ['around', 'nothingHere'])
+  assert.equal(none.code, 1)
+  assert.match(none.output, /not found: "nothingHere"/)
+  const bad = run(['find', 'x', '--root', join(root, 'nope')])
+  assert.equal(bad.code, 2)
+  assert.match(bad.output, /root not found/)
+})
+
+test('hyphen, underscore, and case differences in terms match', () => {
+  const root = tree({ ...BASE, 'nodejs/wishem/core/src/rp.ts': 'export const readPack = 1\n' })
+  for (const term of ['Read-Pack', 'read_pack', 'READPACK', 'readPack', 'read pack']) {
+    assert.match(q(root, ['find', term]).output, /rp\.ts:1 +export readPack/, term)
+  }
+})
+
+test('archive changes are off by default and on with --archive', () => {
+  const root = tree(BASE)
+  assert.match(q(root, ['find', 'oldmarker']).output, /change: no hit/)
+  assert.match(q(root, ['find', 'oldmarker', '--archive']).output, /archive\/2026-01-01-1-old\/proposal\.md:1/)
+})
+
+test('the cache serves the same map, and a content change invalidates it', () => {
+  const root = tree(BASE)
+  const first = q(root, ['find', 'createStore'])
+  assert.ok(first.stats.parsed > 0)
+  assert.equal(first.stats.cached, 0)
+  const second = q(root, ['find', 'createStore'])
+  assert.equal(second.stats.parsed, 0)
+  assert.equal(second.output, first.output)
+  writeFileSync(join(root, 'nodejs/wishem/core/src/util.ts'), 'export const helper = () => 2\nexport const fresh = 1\n')
+  const third = q(root, ['find', 'fresh'])
+  assert.equal(third.stats.parsed, 1)
+  assert.match(third.output, /util\.ts:2 +export fresh/)
+})
+
+test('no cache is written when .superpowers is not ignored', () => {
+  const root = tree({ ...BASE, '.gitignore': 'dist/\n' })
+  q(root, ['find', 'store'])
+  const again = q(root, ['find', 'store'])
+  assert.equal(again.stats.cached, 0)
+})
+
+test('output is deterministic and --json parses', () => {
+  const root = tree(BASE)
+  const a = q(root, ['around', 'createStore', '--no-cache']).output
+  const b = q(root, ['around', 'createStore']).output
+  assert.equal(a, b)
+  const data = JSON.parse(q(root, ['around', 'createStore', '--json']).output)
+  assert.equal(data.target.name, 'createStore')
+  assert.ok(data.exact.source.length > 0)
+  assert.ok(data.shared.doc.length > 0)
+})
+
+test('the command line works with --root and prints usage on a bad call', () => {
+  const root = tree(BASE)
+  const out = execFileSync('node', [SCRIPT, 'find', 'createStore', '--root', root], { encoding: 'utf8' })
+  assert.match(out, /store\.ts:2/)
+  const bad = run(['frob'])
+  assert.equal(bad.code, 2)
+  assert.match(bad.output, /usage:/)
+})
