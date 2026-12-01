@@ -38,7 +38,7 @@ Not in this change: a tool that writes code (#1015), code in the state (#1013), 
 
 ## Impact
 
-- `agent`: new `src/check/`, two tools, new run-time dependencies `typescript`, `@types/react`, `@types/react-dom`, and `@thrashplay/wishem-renderer-react`. An install of the workbench gets about 26 MB more (Apache-2.0 and MIT). The archive file gets no third-party code.
+- `agent`: new `src/check/`, two tools, new run-time dependencies `typescript` and `@thrashplay/wishem-renderer-react`. `workbench-archive` adds `@types/react` and `@types/react-dom` to the archive. An install of the workbench gets about 26 MB more (Apache-2.0 and MIT). The archive file gets no third-party code.
 - `scripts` and `renderer-react`: each exports a function that gives the types of one sidecar in memory.
 - `workbench-app`: `scripts/start.ts`. `workbench-archive`: tests.
 - `.repo-kit.yml` and `turbo.json`: an entry for `agent`.

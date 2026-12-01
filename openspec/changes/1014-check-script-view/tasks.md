@@ -104,11 +104,11 @@ Interfaces: consumes `createCodeChecker` and the tools; produces the guide and t
 
 Read: design.md D10, "The test guide" (step 11), "Package Impact"; spec `wishem/distribution/workbench-archive`
 
-Files: `workbench-archive`: `src/archive/write-workbench-archive.test.ts`, `tests/project.guide.test.ts`, `README.md`; `.changeset/1014-07-installed-check.md`
+Files: `workbench-archive`: `src/archive/packages.ts`, `src/archive/write-workbench-archive.test.ts`, `tests/project.guide.test.ts`, `README.md`; `.changeset/1014-07-installed-check.md`
 
 Interfaces: consumes `createCodeChecker` of the installed `@thrashplay/wishem-agent`
 
-- [ ] 7.1 Write a failing test of the archive in `write-workbench-archive.test.ts`: `dependencies` gives an exact version of `typescript`, `@types/react`, and `@types/react-dom`; the archive has `process.js` and `worker.js` in `node_modules/@thrashplay/wishem-agent/dist/check/` and no file of the three packages. Show that it fails when one entry is in `devDependencies`.
+- [ ] 7.1 Write a failing test of the archive in `write-workbench-archive.test.ts`: `dependencies` gives an exact version of `typescript`, `@types/react`, and `@types/react-dom`; the archive has `process.js` and `worker.js` in `node_modules/@thrashplay/wishem-agent/dist/check/` and no file of the three packages. Show that it fails when one entry is not in `TYPE_PACKAGES`. A test also shows the error `version-conflict` for a type package with two versions. Then write `TYPE_PACKAGES` (D10).
 - [ ] 7.2 Add a step to `project.guide.test.ts` after `wishem new` (no second install): import the installed `wishem-agent/dist/index.js`, and check a correct and a wrong view and script in the folders of the project, which has no `node_modules`. The checked view imports `react`, and the script imports a helper file. Also check the code of the installed `workbench-app/src/views/AppBar.tsx` with `importRoot`. Close the checker, and verify that its process is gone. Each wait has a limit of at least 3 times its measured time.
 - [ ] 7.3 Measure `du -sh` of an install of `main` and of the branch, and the time of the install in the test. Write them in the report. When the install takes more than a third of `INSTALL_MS`, report it. Verify the licenses in the installed `package.json` files: Apache-2.0 and MIT.
 - [ ] 7.4 Verify that a product build does not change: the list of the files of a build of the sample product on `main` and on the branch is the same, and it holds no `typescript`. Its Node.js minimum stays 24.

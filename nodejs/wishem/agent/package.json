@@ -44,8 +44,6 @@
     "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-renderer-react": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",
-    "@types/react": "^19.2.6",
-    "@types/react-dom": "^19.2.4",
     "typescript": "catalog:",
     "zod": "catalog:"
   },
@@ -57,6 +55,8 @@
     "@twin-digital/tsconfig": "workspace:*",
     "@twin-digital/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "@types/react": "^19.2.6",
+    "@types/react-dom": "^19.2.4",
     "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",

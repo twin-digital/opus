@@ -155,10 +155,13 @@ type Wishem =
   Same<Declared, ViewTools> extends true ? ViewTools
   : Same<Declared, ViewTools<Record<string, never>>> extends true ? Declared
   : Props['wishem']
-export const check: ComponentType<Omit<Props, 'wishem'> & { readonly wishem: Wishem }> = View
+type Adapted =
+  typeof View extends abstract new (props: infer P) => { render(): infer N } ? (props: P) => N : typeof View
+declare const adapted: Adapted
+export const check: ComponentType<Omit<Props, 'wishem'> & { readonly wishem: Wishem }> = adapted
 ```
 
-The plain form `ComponentType<Props>` refuses each view of the sample product, because `ViewTools<Values>` does not go into `ViewTools`. The probe of this form passes them and the guide, and refuses a wrong `Values`.
+The plain form `ComponentType<Props>` refuses each view of the sample product, because `ViewTools<Values>` does not go into `ViewTools`. The probe of this form passes them and the guide, and refuses a wrong `Values`. A class component counts as the function of its props. An optional prop `wishem` is refused, for a class and for a function.
 
 Rules on the type of the default export, with the checker, before the probe. Each one stops the probe:
 
@@ -197,7 +200,7 @@ A `CodeCheckError` becomes an error result with its message. After the check, a 
 
 ### D10. The dependencies
 
-`agent` gets in `dependencies`: `typescript` (`catalog:`, 6.0.3), `@types/react` (`^19.2.6`), `@types/react-dom` (`^19.2.4`), and `@thrashplay/wishem-renderer-react`. The same entries leave its `devDependencies`. `react-dom` is in because the page and the product build give it to a view (`dedupe`).
+`agent` gets in `dependencies`: `typescript` (`catalog:`, 6.0.3) and `@thrashplay/wishem-renderer-react`. These entries leave its `devDependencies`. `@types/react` (`^19.2.6`) and `@types/react-dom` (`^19.2.4`) are in its `devDependencies`, because `pnpm lint:deps` refuses `@types/*` in `dependencies` of a private package. `workbench-archive` holds a constant `TYPE_PACKAGES` in `packages.ts`: the owner `@thrashplay/wishem-agent` and the two names. `resolveDependencies` adds the exact version of each one, as the folder of the owner resolves it, with the same conflict check. `@types/react-dom` is in because the page and the product build give it to a view (`dedupe`).
 
 repo-kit writes `typescript` into the `devDependencies` of each package (feature `typescript`). The entry `'@thrashplay/wishem-agent': rules: typescript: false` of `.repo-kit.yml` stops that, with the reason in a comment. The tsconfig files and the other entries stay as they are.
 
