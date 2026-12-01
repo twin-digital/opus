@@ -1,0 +1,400 @@
+// Usage: node --test read-pack.test.mjs
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import { readPack } from './read-pack.mjs'
+
+const temps = []
+after(() => {
+  for (const dir of temps) rmSync(dir, { recursive: true, force: true })
+})
+
+const DESIGN = `# Design
+
+## Context
+
+Context text.
+
+## Decisions
+
+### D1. First decision
+
+D1 text.
+
+\`\`\`
+## not a heading
+\`\`\`
+
+#### D1 detail
+
+D1 detail text.
+
+### D2. Second decision
+
+D2 text.
+
+## Interfaces
+
+Interfaces text.
+
+### Sub interface
+
+Sub text.
+
+## The test guide
+
+Guide text.
+
+## Internal interfaces of \`host\`
+
+Not in design.
+`
+
+const SPEC = `## ADDED Requirements
+
+### Requirement: The alpha rule
+
+The system SHALL alpha.
+
+#### Scenario: Alpha one
+
+- **WHEN** a
+- **THEN** b
+
+### Requirement: The beta rule
+
+The system SHALL beta.
+
+#### Scenario: Beta one
+
+- **WHEN** c
+
+## MODIFIED Requirements
+
+### Requirement: The gamma rule
+
+The system SHALL gamma.
+`
+
+const MAIN_SPEC = `## Requirements
+
+### Requirement: Main only rule
+
+Main text.
+
+### Requirement: The alpha rule
+
+OLD alpha text.
+`
+
+const tasks = (readLines) => `# Tasks
+
+Rules.
+
+## Task 1: First
+
+Read: ${readLines[0]}
+
+Files: a.
+
+- [ ] 1.1 Do.
+
+## Task 2a: Second
+
+Read: ${readLines[1] ?? 'design.md D2'}
+
+- [ ] 2.1 Do.
+
+## Task 3: No read line
+
+- [ ] 3.1 Do.
+
+## Internal interfaces of \`host\`
+
+Tasks-file section.
+
+## Workflow follow-up
+
+End.
+`
+
+const git = (repo, ...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' })
+
+const makeRepo = ({ readLines = ['design.md D1'], files = {} } = {}) => {
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'read-pack-test-')))
+  temps.push(repo)
+  git(repo, 'init', '-q', '-b', 'main')
+  git(repo, 'config', 'user.email', 't@example.com')
+  git(repo, 'config', 'user.name', 't')
+  git(repo, 'config', 'commit.gpgsign', 'false')
+  const base = {
+    'base.txt': 'base\n',
+    'openspec/specs/wishem/a/alpha/spec.md': MAIN_SPEC,
+    'openspec/specs/wishem/a/main-only/spec.md': MAIN_SPEC,
+  }
+  const change = {
+    'openspec/changes/7-demo/proposal.md': '# Proposal\n\nWhy.\n',
+    'openspec/changes/7-demo/design.md': DESIGN,
+    'openspec/changes/7-demo/tasks.md': tasks(readLines),
+    'openspec/changes/7-demo/specs/wishem/a/alpha/spec.md': SPEC,
+    ...files,
+  }
+  const put = (set) => {
+    for (const [name, text] of Object.entries(set)) {
+      mkdirSync(join(repo, name, '..'), { recursive: true })
+      writeFileSync(join(repo, name), text)
+    }
+  }
+  put(base)
+  git(repo, 'add', '-A')
+  git(repo, 'commit', '-q', '-m', 'base')
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+  put(change)
+  git(repo, 'add', '-A')
+  git(repo, 'commit', '-q', '-m', 'change')
+  return repo
+}
+const run = (repo, argv) => readPack(argv, { cwd: repo })
+
+test('prints the task section, with line numbers, to the next section', () => {
+  const repo = makeRepo()
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /==> openspec\/changes\/7-demo\/tasks\.md:5-11 \(Task 1\) <==/)
+  assert.match(output, /## Task 1: First/)
+  assert.match(output, /Files: a\./)
+  assert.doesNotMatch(output, /Task 2a/)
+})
+test('a task name with a letter works', () => {
+  const repo = makeRepo()
+  const { output } = run(repo, ['7-demo', '--task', '2a'])
+  assert.match(output, /## Task 2a: Second/)
+})
+test('a missing task is NOT FOUND, exit 1, and the diff stat still prints', () => {
+  const repo = makeRepo()
+  const { output, code } = run(repo, ['7-demo', '--task', '9'])
+  assert.equal(code, 1)
+  assert.match(output, /^NOT FOUND: task 9 in openspec\/changes\/7-demo\/tasks\.md$/m)
+  assert.match(output, /diff stat/)
+})
+test('a task with no Read line prints a note and exit 0', () => {
+  const repo = makeRepo()
+  const { output, code } = run(repo, ['7-demo', '--task', '3'])
+  assert.equal(code, 0)
+  assert.match(output, /^NOTE: Task 3 has no Read: line$/m)
+})
+test('prints a D section with its sub sections, and ignores a heading in a code fence', () => {
+  const repo = makeRepo({ readLines: ['design.md D1'] })
+  const { output } = run(repo, ['7-demo', '--task', '1'])
+  assert.match(output, /### D1\. First decision/)
+  assert.match(output, /## not a heading/)
+  assert.match(output, /D1 detail text\./)
+  assert.doesNotMatch(output, /D2 text/)
+})
+test('prints a quoted section with its sub sections', () => {
+  const repo = makeRepo({ readLines: ['design.md "Interfaces" (`x`: y), D2'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /Interfaces text\./)
+  assert.match(output, /Sub text\./)
+  assert.match(output, /D2 text\./)
+  assert.doesNotMatch(output, /Guide text/)
+})
+test('a name inside a parenthesis does not become a section of its own', () => {
+  const repo = makeRepo({ readLines: ['design.md D1 ("Not there" and "Context")'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.doesNotMatch(output, /Context text/)
+})
+test('the words test guide name the section The test guide', () => {
+  const repo = makeRepo({ readLines: ['design.md D1; test guide steps 5 to 8 (with 5a)'] })
+  const { output } = run(repo, ['7-demo', '--task', '1'])
+  assert.match(output, /Guide text\./)
+})
+test('a design section that does not exist is NOT FOUND and the rest prints', () => {
+  const repo = makeRepo({ readLines: ['design.md D1, D9, "Nothing here", D2'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 1)
+  assert.match(output, /^NOT FOUND: design\.md D9$/m)
+  assert.match(output, /^NOT FOUND: design\.md "Nothing here"$/m)
+  assert.match(output, /D1 text/)
+  assert.match(output, /D2 text/)
+})
+test('names of this file print sections of tasks.md', () => {
+  const repo = makeRepo({ readLines: ['design.md D1; "Internal interfaces of `host`" of this file'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /Tasks-file section\./)
+  assert.doesNotMatch(output, /Not in design/)
+})
+test('a requirement name prints the requirement with its scenarios, from the delta spec first', () => {
+  const repo = makeRepo({ readLines: ['spec `wishem/a/alpha` "The alpha rule"'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /The system SHALL alpha\./)
+  assert.match(output, /Scenario: Alpha one/)
+  assert.doesNotMatch(output, /OLD alpha/)
+  assert.doesNotMatch(output, /beta/)
+})
+test('a requirement that only the main spec has is read from openspec/specs/', () => {
+  const repo = makeRepo({ readLines: ['spec `wishem/a/alpha` "Main only rule"'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /openspec\/specs\/wishem\/a\/alpha\/spec\.md/)
+  assert.match(output, /Main text\./)
+})
+test('a capability with no delta is read from openspec/specs/ (all)', () => {
+  const repo = makeRepo({ readLines: ['spec `wishem/a/main-only` (all)'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /Main text\./)
+  assert.match(output, /OLD alpha text\./)
+})
+test('a capability with a delta and no names prints the delta', () => {
+  const repo = makeRepo({ readLines: ['specs `wishem/a/alpha` (all of the delta)'] })
+  const { output } = run(repo, ['7-demo', '--task', '1'])
+  assert.match(output, /The system SHALL beta\./)
+  assert.match(output, /The system SHALL gamma\./)
+  assert.doesNotMatch(output, /OLD alpha/)
+})
+test('quoted names after a capability, in a list, and in a parenthesis all select requirements', () => {
+  const repo = makeRepo({
+    readLines: [
+      'spec `wishem/a/alpha` "The alpha rule", "The gamma rule"; spec `wishem/a/alpha` (scenarios "Beta one")',
+    ],
+  })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /SHALL alpha/)
+  assert.match(output, /SHALL gamma/)
+  assert.match(output, /SHALL beta/)
+})
+test('a name that is a scenario prints its requirement', () => {
+  const repo = makeRepo({ readLines: ['spec `wishem/a/alpha` (scenario "Beta one")'] })
+  const { output } = run(repo, ['7-demo', '--task', '1'])
+  assert.match(output, /### Requirement: The beta rule/)
+  assert.doesNotMatch(output, /SHALL alpha/)
+})
+test('a requirement or capability that does not exist is NOT FOUND, exit 1, and the rest prints', () => {
+  const repo = makeRepo({
+    readLines: ['spec `wishem/a/alpha` "No such rule", "The beta rule"; spec `wishem/zz/none` (all); design.md D2'],
+  })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 1)
+  assert.match(output, /^NOT FOUND: spec wishem\/a\/alpha "No such rule"$/m)
+  assert.match(output, /^NOT FOUND: spec wishem\/zz\/none$/m)
+  assert.match(output, /SHALL beta/)
+  assert.match(output, /D2 text/)
+})
+test('a piece that the parser cannot place is NOT FOUND', () => {
+  const repo = makeRepo({ readLines: ['design.md D1; something odd here'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 1)
+  assert.match(output, /^NOT FOUND: .*something odd here/m)
+})
+test('design-record.md is listed as not read, not dropped', () => {
+  const repo = makeRepo({ readLines: ['design.md D1; design-record.md "Bugs" only for a question'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /^SKIPPED: design-record\.md /m)
+})
+test('prints the diff stat against the merge base', () => {
+  const repo = makeRepo()
+  const { output } = run(repo, ['7-demo', '--task', '1'])
+  assert.match(output, /diff stat against/)
+  assert.match(output, /openspec\/changes\/7-demo\/design\.md/)
+  assert.doesNotMatch(output, /base\.txt/)
+})
+test('--base selects the base ref', () => {
+  const repo = makeRepo()
+  git(repo, 'branch', 'other', 'HEAD')
+  const { output } = run(repo, ['7-demo', '--task', '1', '--base', 'other'])
+  assert.doesNotMatch(output, /openspec\/changes\/7-demo\/design\.md\s+\|/)
+  assert.match(output, /0 files changed|no changes/)
+})
+test('an unknown base ref is NOT FOUND with exit 1', () => {
+  const repo = makeRepo()
+  const { output, code } = run(repo, ['7-demo', '--task', '1', '--base', 'no-such-ref'])
+  assert.equal(code, 1)
+  assert.match(output, /^NOT FOUND: base ref no-such-ref$/m)
+  assert.match(output, /SHALL|D1 text/)
+})
+test('without --task prints the proposal, the headings with line numbers, the requirement names, and the diff stat', () => {
+  const repo = makeRepo()
+  const { output, code } = run(repo, ['7-demo'])
+  assert.equal(code, 0)
+  assert.match(output, /# Proposal/)
+  assert.match(output, /design\.md headings/)
+  assert.match(output, /^ *3  ## Context$/m)
+  assert.match(output, /^ *9  ### D1\. First decision$/m)
+  assert.doesNotMatch(output, /not a heading$/m)
+  assert.match(output, /tasks\.md headings/)
+  assert.match(output, /Task 2a: Second/)
+  assert.match(output, /wishem\/a\/alpha: The alpha rule; The beta rule; The gamma rule/)
+  assert.match(output, /diff stat/)
+  assert.doesNotMatch(output, /D1 text/)
+})
+test('a change in the archive is found by its name', () => {
+  const repo = makeRepo()
+  git(repo, 'mv', 'openspec/changes/7-demo', 'openspec/changes/2026-01-02-7-demo-archived')
+  mkdirSync(join(repo, 'openspec/changes/archive'), { recursive: true })
+  git(repo, 'mv', 'openspec/changes/2026-01-02-7-demo-archived', 'openspec/changes/archive/2026-01-02-7-demo')
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /openspec\/changes\/archive\/2026-01-02-7-demo\/tasks\.md/)
+  const full = run(repo, ['2026-01-02-7-demo', '--task', '1'])
+  assert.equal(full.code, 0)
+})
+test('a change that does not exist is NOT FOUND with exit 1', () => {
+  const repo = makeRepo()
+  const { output, code } = run(repo, ['99-nope'])
+  assert.equal(code, 1)
+  assert.match(output, /^NOT FOUND: change 99-nope/m)
+})
+test('a change in the archive does not hide a change of the same name outside it', () => {
+  const repo = makeRepo()
+  mkdirSync(join(repo, 'openspec/changes/archive/2026-01-02-7-demo'), { recursive: true })
+  writeFileSync(join(repo, 'openspec/changes/archive/2026-01-02-7-demo/tasks.md'), '# Tasks\n\n## Task 1: OLD\n')
+  const { output } = run(repo, ['7-demo', '--task', '1'])
+  assert.doesNotMatch(output, /OLD/)
+})
+test('an output over 40 KB is cut at a whole line, listed, and exits 3', () => {
+  const big = `${Array.from({ length: 800 }, (_, i) => `filler line number ${i} ${'w'.repeat(60)}`).join('\n')}\n`
+  const repo = makeRepo({
+    readLines: ['design.md D1, "Big", D2'],
+    files: { 'openspec/changes/7-demo/design.md': `${DESIGN}\n## Big\n\n${big}\n## After\n\nAfter text.\n` },
+  })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 3)
+  assert.ok(Buffer.byteLength(output) <= 40 * 1024)
+  assert.match(output, /^CUT: .*design\.md:\d+-\d+ \(Big\) after line \d+; continue from line \d+$/m)
+  assert.match(output, /^NOT PRINTED: .*\(D2\)/m)
+})
+test('NOT FOUND with a cut exits 1', () => {
+  const big = `${Array.from({ length: 800 }, (_, i) => `filler line number ${i} ${'w'.repeat(60)}`).join('\n')}\n`
+  const repo = makeRepo({
+    readLines: ['design.md "Big", D9'],
+    files: { 'openspec/changes/7-demo/design.md': `${DESIGN}\n## Big\n\n${big}` },
+  })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 1)
+  assert.match(output, /^CUT: /m)
+  assert.match(output, /^NOT FOUND: design\.md D9$/m)
+})
+test('a bad argument prints the usage and exits 2', () => {
+  const repo = makeRepo()
+  for (const argv of [[], ['7-demo', '--task'], ['7-demo', '--wrong'], ['7-demo', 'extra']]) {
+    const { output, code } = run(repo, argv)
+    assert.equal(code, 2, argv.join(' '))
+    assert.match(output, /^usage: /)
+  }
+})
+test('the command line works', () => {
+  const repo = makeRepo()
+  const script = new URL('./read-pack.mjs', import.meta.url).pathname
+  const out = execFileSync('node', [script, '7-demo', '--task', '1'], { cwd: repo, encoding: 'utf8' })
+  assert.match(out, /## Task 1: First/)
+})
