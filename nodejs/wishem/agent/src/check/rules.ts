@@ -1,0 +1,241 @@
+import { posix } from 'node:path'
+import ts from 'typescript'
+import { PERMITTED_PACKAGES } from './host.js'
+import type { CodeKind, CodeProblem } from './problems.js'
+import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
+
+export interface RulesInput {
+  kind: CodeKind
+  name: string
+  /** The path of the checked code below the root. */
+  fileName: string
+  text: string
+  /** The answer for a path below the root. */
+  lookup: (path: string) => Answer
+  /** For example `Color.script.json`. */
+  sidecarFile: string
+  /** The component type of the checked sidecar. No value: the sidecar gives none. */
+  componentType?: string
+  others: readonly { name: string; componentType: string }[]
+}
+
+export interface RulesResult {
+  problems: CodeProblem[]
+  /** The spans of the statements whose resolution diagnostics the check drops. */
+  dropped: { start: number; end: number }[]
+}
+
+interface Site {
+  specifier: string
+  literal: ts.Node
+  statement: ts.Node
+  /** False for a type-only form, which Node.js strips. */
+  isValue: boolean
+  hasJsonAttribute: boolean
+}
+
+const TYPE_PACKAGES = ['@thrashplay/wishem-scripts', '@thrashplay/wishem-renderer-react']
+
+const hasJsonType = (attributes: ts.ImportAttributes | undefined): boolean =>
+  attributes?.elements.some(
+    (element) =>
+      (ts.isIdentifier(element.name) ? element.name.text
+      : ts.isStringLiteral(element.name) ? element.name.text
+      : '') === 'type' &&
+      ts.isStringLiteral(element.value) &&
+      element.value.text === 'json',
+  ) ?? false
+
+const dynamicJson = (call: ts.CallExpression): boolean => {
+  const options = call.arguments[1]
+  if (!options || !ts.isObjectLiteralExpression(options)) {
+    return false
+  }
+  return options.properties.some((property) => {
+    if (!ts.isPropertyAssignment(property) || !ts.isObjectLiteralExpression(property.initializer)) {
+      return false
+    }
+    const key = ts.isIdentifier(property.name) || ts.isStringLiteral(property.name) ? property.name.text : ''
+    if (key !== 'with' && key !== 'assert') {
+      return false
+    }
+    return property.initializer.properties.some(
+      (inner) =>
+        ts.isPropertyAssignment(inner) &&
+        (ts.isIdentifier(inner.name) || ts.isStringLiteral(inner.name)) &&
+        inner.name.text === 'type' &&
+        ts.isStringLiteral(inner.initializer) &&
+        inner.initializer.text === 'json',
+    )
+  })
+}
+
+/** Each import, export from, require, dynamic import, and import type of the file. */
+const sitesOf = (file: ts.SourceFile): Site[] => {
+  const sites: Site[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      sites.push({
+        specifier: node.moduleSpecifier.text,
+        literal: node.moduleSpecifier,
+        statement: node,
+        isValue: node.importClause?.isTypeOnly !== true,
+        hasJsonAttribute: hasJsonType(node.attributes),
+      })
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      sites.push({
+        specifier: node.moduleSpecifier.text,
+        literal: node.moduleSpecifier,
+        statement: node,
+        isValue: !node.isTypeOnly,
+        hasJsonAttribute: hasJsonType(node.attributes),
+      })
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference) &&
+      ts.isStringLiteral(node.moduleReference.expression)
+    ) {
+      sites.push({
+        specifier: node.moduleReference.expression.text,
+        literal: node.moduleReference.expression,
+        statement: node,
+        isValue: !node.isTypeOnly,
+        hasJsonAttribute: false,
+      })
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments[0] &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      sites.push({
+        specifier: node.arguments[0].text,
+        literal: node.arguments[0],
+        statement: node,
+        isValue: true,
+        hasJsonAttribute: dynamicJson(node),
+      })
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteral(node.argument.literal)
+    ) {
+      sites.push({
+        specifier: node.argument.literal.text,
+        literal: node.argument.literal,
+        statement: node,
+        isValue: false,
+        hasJsonAttribute: false,
+      })
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return sites
+}
+
+const relativeSpecifier = (from: string, path: string): string => {
+  const relative = posix.relative(posix.dirname(from), path)
+  return relative.startsWith('.') ? relative : `./${relative}`
+}
+
+/** The rules of D6 for the checked code. Each problem has a position and no TypeScript code. */
+export const checkRules = (input: RulesInput): RulesResult => {
+  const { kind, fileName, text, lookup, sidecarFile, componentType, others } = input
+  const file = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext, false)
+  const at = (position: number, message: string): CodeProblem => {
+    const { line, character } = file.getLineAndCharacterOfPosition(position)
+    return { file: fileName, message, line: line + 1, column: character + 1 }
+  }
+  const permitted = PERMITTED_PACKAGES[kind]
+  const dropped: { start: number; end: number }[] = []
+
+  const packageProblems: CodeProblem[] = []
+  const valueProblems: CodeProblem[] = []
+  const outProblems: CodeProblem[] = []
+  const loadProblems: CodeProblem[] = []
+  const directiveProblems: CodeProblem[] = []
+
+  const allowed =
+    kind === 'script' ?
+      'A script imports only files of its folder and types of @thrashplay/wishem-scripts.'
+    : 'A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.'
+
+  for (const site of sitesOf(file)) {
+    const { specifier } = site
+    const position = site.literal.getStart(file)
+    const drop = () => dropped.push({ start: site.statement.getStart(file), end: site.statement.getEnd() })
+    if (isAbsoluteSpecifier(specifier)) {
+      outProblems.push(at(position, `The file "${specifier}" is out of the folder.`))
+      drop()
+    } else if (isRelativeSpecifier(specifier)) {
+      const result = resolveRelative(specifier, fileName, kind, lookup)
+      if (result.kind === 'outside') {
+        outProblems.push(at(position, `The file "${specifier}" is out of the folder.`))
+        drop()
+      } else if (kind === 'script' && site.isValue && result.kind === 'found') {
+        const message = loadMessage(specifier, fileName, result.path, lookup, site.hasJsonAttribute)
+        if (message !== undefined) {
+          loadProblems.push(at(position, message))
+        }
+      }
+    } else if (!permitted.includes(specifier)) {
+      packageProblems.push(at(position, `The module "${specifier}" cannot be imported. ${allowed}`))
+      drop()
+    } else if (site.isValue && TYPE_PACKAGES.includes(specifier)) {
+      valueProblems.push(at(position, `Import only types of "${specifier}": use import type.`))
+    }
+  }
+
+  for (const directive of [...file.referencedFiles, ...file.typeReferenceDirectives, ...file.libReferenceDirectives]) {
+    directiveProblems.push(at(directive.pos, 'A reference directive is not permitted.'))
+  }
+  if (file.checkJsDirective?.enabled === false) {
+    directiveProblems.push(at(file.checkJsDirective.pos, '@ts-nocheck is not permitted.'))
+  }
+
+  const sameType: CodeProblem[] = []
+  if (componentType !== undefined && kind === 'script') {
+    for (const other of others.filter((candidate) => candidate.componentType === componentType)) {
+      const names = [`${input.name}.script.json`, `${other.name}.script.json`]
+      const [first, second] = names.sort()
+      sameType.push({
+        file: sidecarFile,
+        message: `${first} and ${second} have the same component type ${componentType}`,
+      })
+    }
+  }
+
+  return {
+    problems: [
+      ...packageProblems,
+      ...valueProblems,
+      ...outProblems,
+      ...loadProblems,
+      ...directiveProblems,
+      ...sameType,
+    ],
+    dropped,
+  }
+}
+
+/** The text of the load for a value import of a file of the folder. No value: Node.js loads the path. */
+const loadMessage = (
+  specifier: string,
+  from: string,
+  resolved: string,
+  lookup: (path: string) => Answer,
+  hasJsonAttribute: boolean,
+): string | undefined => {
+  const named = posix.normalize(posix.join(posix.dirname(from), specifier))
+  const namedAnswer = lookup(named)
+  const target = typeof namedAnswer === 'string' && named !== resolved ? named : resolved
+  const shown = named === target ? specifier : relativeSpecifier(from, target)
+  if (target.endsWith('.json')) {
+    return hasJsonAttribute ? undefined : `Node.js loads "${shown}" only with { type: 'json' }.`
+  }
+  if (target.endsWith('.tsx') || target.endsWith('.jsx')) {
+    return `Node.js does not load "${shown}".`
+  }
+  return named === target ? undefined : `Node.js does not load "${specifier}". Use the path "${shown}".`
+}
