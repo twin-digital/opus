@@ -106,8 +106,7 @@ export const generate = (fileName, text) => {
     return narrowing(condition).some((part) => {
       const names = new Set(refsIn(part))
       const later = (node) =>
-        node.end > part.end &&
-        ((isRef(node) && start(node) >= part.end && names.has(node.text)) || ts.forEachChild(node, later) === true)
+        (isRef(node) && start(node) >= part.end && names.has(node.text)) || ts.forEachChild(node, later) === true
       return later(scope)
     })
   }
@@ -138,7 +137,6 @@ export const generate = (fileName, text) => {
       ts.isExportDeclaration(node) ||
       ts.isImportEqualsDeclaration(node) ||
       ts.isInterfaceDeclaration(node) ||
-      ts.isHeritageClause(node) ||
       node.modifiers?.some((modifier) => modifier.kind === K.DeclareKeyword) === true
     )
       return
@@ -253,7 +251,7 @@ export const mutationsOf = (rel, text, { max = DEFAULT_MAX, kinds = KINDS } = {}
     if (seen.has(program)) continue
     seen.add(program)
     const { entry, line, whole, offset, wholeAfter } = entryOf(rel, text, candidate)
-    const hash = sha1(`${rel}\0${candidate.kind}\0${whole}\0${offset}\0${candidate.replacement}`).slice(0, 8)
+    const hash = sha1(`${rel}\0${whole}\0${offset}\0${candidate.replacement}`).slice(0, 8)
     records.push({
       ...candidate,
       entry,
@@ -296,13 +294,8 @@ const statOrNull = (path, stat = fs.lstatSync) => {
 const writeSafely = (path, data) => {
   fs.mkdirSync(dirname(path), { recursive: true })
   const temporary = `${path}.${process.pid}.tmp`
-  try {
-    fs.writeFileSync(temporary, data, { flag: 'wx' })
-    fs.renameSync(temporary, path)
-  } catch (error) {
-    if (statOrNull(temporary) !== null) fs.unlinkSync(temporary)
-    throw error
-  }
+  fs.writeFileSync(temporary, data, { flag: 'wx' })
+  fs.renameSync(temporary, path)
 }
 
 const parse = (argv) => {

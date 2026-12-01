@@ -169,6 +169,7 @@ test('--max takes the kinds in turns, and checks its value', (t) => {
   ).join('')
   const { dir, list, out } = listOf(t, text, ['--kind', 'guard', '--kind', 'negate', '--max', '4'])
   assert.deepEqual(list.map(kindOf).sort(), ['guard', 'guard', 'negate', 'negate'])
+  assert.deepEqual(listOf(t, text, ['--max', '2']).list.map(kindOf).sort(), ['guard', 'negate'])
   const all = mutate(dir, [
     'pkg/a.ts',
     '--kind',
@@ -218,6 +219,16 @@ test('the script lists a TSX file', (t) => {
   assert.ok(['compare', 'negate'].every((kind) => list.some((e) => kindOf(e) === kind)))
 })
 
+test('the script lists a JSX file', (t) => {
+  const { list } = listOf(
+    t,
+    "export const C = ({ n }) => <i>{n > 1 ? 'a' : 'b'}</i>\n",
+    ['--kind', 'compare'],
+    'pkg/c.jsx',
+  )
+  assert.equal(list.length, 1)
+})
+
 test('the script refuses a source file with a syntax error', (t) => {
   const dir = makeRepo(t, { 'pkg/bad.ts': 'export const = (\n' })
   const r = mutate(dir, ['pkg/bad.ts'])
@@ -265,16 +276,19 @@ test('the script does not list a condition that narrows a type that the code use
   )
 })
 
-const USED_SOURCE = `export const u = (a?: string, b?: string | null, c?: number, o?: { kind: string }, r?: { ok: boolean }, d?: string, e?: string, f?: string, m?: Record<string, string>, k?: string): number => {
+const USED_SOURCE = `export const u = (a?: string, b?: string | null, c?: number, o?: { kind: string }, r?: { ok: boolean }, d?: string, e?: string, f?: string, m?: Record<string, string>, k?: string, g?: string): number => {
   if (a === undefined) return 0
   if (b === null) return 0
   if (c === void 0) return 0
+  if (null !== b) return 0
+  if ('a' === o?.kind) return 0
   if (o?.kind === 'a') return 0
   if (r?.ok) return 0
   if (!d) return 0
   if (e && f) return 0
   if (m?.[k ?? ''] === 'x') return 0
-  return (a + b + c + o + r + d + e + f + m + k).length
+  if ((g)) return 0
+  return (a + b + c + o + r + d + e + f + m + k + g).length
 }
 `
 
@@ -311,6 +325,7 @@ export const p3 = (a?: string, d?: string, e?: string): number => {
   return 2
 }
 export const p4 = (a?: string): number => {
+  if (count(a) > 1) return 0
   if (a) return 0
   return 3
 }
@@ -320,7 +335,7 @@ test('the script lists a condition when the code does not use the narrowed name 
   const { list } = listOf(t, FREE_SOURCE, ['--kind', 'guard'])
   assert.deepEqual(
     list.map(lineOf).sort((a, b) => a - b),
-    [2, 6, 7, 8, 12, 13, 17],
+    [2, 6, 7, 8, 12, 13, 17, 18],
   )
 })
 
@@ -329,19 +344,21 @@ test('the script does not list mutations in a log call, a type, an import, or a 
 export { thing } from 'EACCES'
 import fs = require('ENOENT')
 interface I { 1: string }
+type T = 5 | true
 declare const D = 3
 class A extends mixin(5) {}
 console.log(a > 1)
 logger.warn(a > 1 ? 1 : 2)
 this.log.warn(a > 2)
 log(a > 3)
+Logger.error(a > 4)
 console.error(7)
 export const keep = (a: number) => a > 6
 export const math = Math.log(8)
 export const f = (a: number) => a > 1 ? 2 : 3
 `
   const { list } = listOf(t, text)
-  assert.deepEqual([...new Set(list.map(lineOf))], [12, 13, 14])
+  assert.deepEqual([...new Set(list.map(lineOf))], [14, 15, 16])
 })
 
 test('a call to a log is not removed as a call', (t) => {
@@ -362,6 +379,7 @@ test('the script refuses bad calls and an existing list', (t) => {
     'pkg/Level.cs': 'x',
     'pkg/style.css': 'x',
     'pkg/folder.ts/inner.txt': 'x',
+    '.superpowers/x.ts': 'x',
   })
   const outside = makeRepo(t, { 'b.ts': SOURCE })
   symlinkSync(join(outside, 'b.ts'), join(dir, 'pkg/link.ts'))
@@ -382,7 +400,7 @@ test('the script refuses bad calls and an existing list', (t) => {
   refused('pkg/node_modules/m/index.ts', /not in a source folder/)
   refused('pkg/dist/a.js', /not in a source folder/)
   refused('pkg/folder.ts', /not a file/)
-  refused('.superpowers/x.ts', /does not exist|not in a source folder/)
+  refused('.superpowers/x.ts', /not in a source folder/)
   assert.match(mutate(dir, ['pkg/src/a.ts', '--out', 'pkg/out.json']).out, /pkg\/out\.json is outside \.superpowers/)
   assert.match(mutate(dir, ['pkg/src/a.ts', '--out', '.superpowers/../x.json']).out, /x\.json is outside \.superpowers/)
   assert.equal(mutate(dir, []).status, 2)
@@ -448,6 +466,8 @@ test('the script refuses each file name of the runner', (t) => {
     assert.equal(r.status, 2, name)
     assert.match(r.out, /file of the runner/, name)
   }
+  assert.match(mutate(dir, ['pkg/src/a.ts', '--out', '.superpowers']).out, /outside \.superpowers/)
+  assert.equal(existsSync(join(dir, '.superpowers')), false)
   assert.equal(mutate(dir, ['pkg/src/a.ts', '--out', '.superpowers/break-test/other.json']).status, 0)
   assert.equal(mutate(dir, ['pkg/src/a.ts', '--out', '.superpowers/state.json']).status, 0)
 })
