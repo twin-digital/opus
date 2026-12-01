@@ -31,25 +31,25 @@ gh project item-list 6 --owner twin-digital --limit 200 --format json \
 `check-change.mjs` runs the checks of a change in parts and writes a receipt. Run it from the root of the worktree, with no pipe.
 
 ```bash
-node nodejs/wishem/docs/flow-scripts/check-change.mjs run [--base <ref>] [--node26] [--repeat <n>] [--ui] [--packages a,b] [--test-groups <n>] [--max-minutes <n>]
-node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>] [--need build,typecheck,lint,test,node26,ui,repeat:<n>]
+node nodejs/wishem/docs/flow-scripts/check-change.mjs run [--base <ref>] [--repeat <n>] [--ui] [--packages a,b] [--test-groups <n>] [--max-minutes <n>]
+node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>] [--need build,typecheck,lint,test,ui,repeat:<n>]
 ```
 
 - **Packages.** `run` takes the changed files against the merge base with `origin/main`. `--base` sets another ref. It must be a commit that is an ancestor of `origin/main`. A changed file maps to the needed packages as follows.
-  - A file of a package: that package and the packages that depend on it, from the `package.json` files of the workspace.
+  - A file of a package: that package and the packages that depend on it, from the `package.json` files of the workspace. A moved file counts for its old path and its new path.
   - A file of a package that the change deletes: the packages that depended on it at the merge base.
   - A file in `.changeset/`: no check.
-  - A file that a test of a package reads: that package and its dependents. The table `READERS` in the script lists these files (for example `nodejs/wishem/docs/architecture/**` for `@thrashplay/wishem-docs-check`).
+  - A file that a test of a package reads: that package and its dependents. The table `READERS` in the script lists these files (for example `nodejs/wishem/docs/architecture/**` for `@thrashplay/wishem-docs-check`). A file that a package owns can also be in the table. Then the readers are needed in addition to the owner. A test of the script searches the tests of `nodejs/wishem/` for reads that leave their package and fails for a read that is neither a dependency nor in the table.
   - Other documentation (`nodejs/wishem/docs/**`, `openspec/**`, `docs/**`, `*.md`) that no test reads: no check.
   - A file in `nodejs/wishem/docs/flow-scripts/`: one part that runs `node --test` on each `*.test.mjs` of that folder.
   - Each other file that no package owns (lock file, `turbo.json`, `pnpm-workspace.yaml`, `.github/**`, `.prettierrc`, other `tooling` files): all packages.
 
   `run` prints one line `CHECK scope: <reasons>` for each file that no package owns. When nothing needs a check, `run` prints `CHECK not needed: <reason>` and exits with code 0. `--packages` sets the exact list instead. An empty value of `--packages` or `--need` is a usage error.
 
-- **Parts.** Each part is one command through `heavy.mjs`. `build`, `typecheck`, and `lint` each run as one group for all needed packages (`turbo run build --filter a --filter b`). When a group prints `CUT`, `run` splits it in two halves and runs each half. The receipt names the packages of each group. `test` is one part for each package on the default Node.js. `--node26` adds `test` on Node.js 26. `--repeat <n>` adds `n` more runs of `test`. `--ui` adds `test:ui` for a package that has the script. The build group also builds `@twin-digital/vitest-config`, because the test parts need it.
-- **No cache for tests.** The parts `test`, `node26`, `repeat`, and `ui` use `turbo --only --cache=local:,remote:`. This option neither reads nor writes the turbo cache, so a replay never replaces a test run. The groups of `build`, `typecheck`, and `lint` may replay. The receipt holds `cached: {hit, total}` from the turbo summary for each part.
-- **Node.js version.** The default `test` part must run on the Node.js major of `engines` (or `.nvmrc`) in the root `package.json`. A part with another major has the result `wrongnode`. Start `run` with Node.js of that major in `PATH`.
-- **Count of tests.** The receipt holds the number of tests that ran for each `test` part. A `test` part with 0 tests has the result `zero` and fails, when git tracks a test file in the package. When git tracks no test file, the part has the result `notests` and does not block.
+- **Parts.** Each part is one command through `heavy.mjs`. `build`, `typecheck`, and `lint` each run as one group for all needed packages (`turbo run build --filter a --filter b`). When a group prints `CUT`, `run` splits it in two halves and runs each half. When a group fails, `run` reads the turbo `ERROR` lines. The packages of these lines have the result `failed`. The other packages of the group have the result `not known` (not failed, not passed). A resume runs the `not known` packages again in their own group. The receipt names the packages of each group. `test` is one part for each package on the default Node.js. `--repeat <n>` adds `n` more runs of `test`. `--ui` adds `test:ui` for a package that has the script. The build group also builds `@twin-digital/vitest-config`, because the test parts need it.
+- **No cache for tests.** The parts `test`, `repeat`, and `ui` use `turbo --only --cache=local:,remote:`. This option neither reads nor writes the turbo cache, so a replay never replaces a test run. The groups of `build`, `typecheck`, and `lint` may replay. The receipt holds `cached: {hit, total}` from the turbo summary for each part.
+- **Node.js version.** Each part must run on the Node.js major of `engines` (or `.nvmrc`) in the root `package.json`. Before the first part, `run` compares the Node.js of `PATH` with that major. On a mismatch, `run` prints one line with the required major, the found version, and the prefix `PATH=<folder>:$PATH` (when a matching Node.js is under `~/.nvm/versions/node/`), and exits with code 2. No part runs. Each part records its Node.js version.
+- **Count of tests.** The receipt holds the number of tests that passed or failed for each `test` part. Skipped and todo tests are not in the count. The count comes from the vitest line `Tests ...` or from the `pass` and `fail` lines of `node --test`. A `test` part with 0 counted tests has the result `zero` and fails, when git tracks a test file in the package. The failure line names the number of skipped and todo tests. When git tracks no test file, the part has the result `notests` and does not block.
 - **No scripts.** A changed package with none of the scripts `build`, `typecheck`, `lint`, and `test` is recorded as `no scripts`. It does not block.
 - **Slots.** Exit code 75 of `heavy.mjs` (no slot) is tried again, at most 40 times. Exit code 124 is a failed part with the word `CUT`. The limits of `heavy.mjs` do not change.
 - **A test that is too long.** When a `test` part prints `CUT`, run the same command again with `--test-groups <n>`. The script sorts the test files of the package and sends each file to one of `n` groups. Each group is one part (`test:g1of3`) that passes its files to vitest after `--`. Use a higher `n` until no group is cut. The command list is different, so the new run has its own receipt.
@@ -69,7 +69,7 @@ node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit
   - With HEAD, the worktree is clean now.
   - Each part passed, and was clean before and after.
   - Each needed part exists for each needed package, with the expected command.
-  - The default `test` parts ran on the Node.js major of the repo. The Node.js 26 parts ran on Node.js 26.
+  - Each part ran on the Node.js major of the repo, also `build`, `typecheck`, `lint`, and the flow script tests.
   - A split `test` has each group and covers each test file that exists now.
   - Each log exists with the recorded hash.
   - A missing, malformed, or older-format receipt is not valid.

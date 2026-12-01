@@ -1,7 +1,7 @@
-// Usage: node check-change.mjs run [--base <ref>] [--node26] [--repeat <n>] [--ui] [--packages a,b]
+// Usage: node check-change.mjs run [--base <ref>] [--repeat <n>] [--ui] [--packages a,b]
 //          [--test-groups <n>] [--max-minutes <n>]
 //        node check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>]
-//          [--need build,typecheck,lint,test,node26,ui,repeat:<n>]
+//          [--need build,typecheck,lint,test,ui,repeat:<n>]
 // `run` checks the changed packages and their dependents, each through heavy.mjs.
 // Build, type check, and lint run as one group for all packages. Each test runs for one package.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
@@ -23,13 +23,13 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { failureLines } from './failure-lines.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
 const HEAVY = join(dirname(fileURLToPath(import.meta.url)), 'heavy.mjs')
-const NODE26_BIN = process.env.WISHEM_NODE26_BIN ?? '/home/sean/.nvm/versions/node/v26.13.1/bin'
 const FORMAT = 2
 const MAX_TRIES = 40
 const PART_BUDGET_MS = 140_000
@@ -41,7 +41,6 @@ const SCRIPT_OF = {
   typecheck: 'typecheck',
   lint: 'lint',
   test: 'test',
-  node26: 'test',
   repeat: 'test',
   ui: 'test:ui',
 }
@@ -54,11 +53,14 @@ const NO_CACHE = ['--only', '--cache=local:,remote:']
 const LTS_MAJOR = { iron: 20, jod: 22, krypton: 24, lithium: 26 }
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage'])
 // Files that a test of another package reads. The packages run their tests when the file changes.
-const READERS = [
+export const READERS = [
   [/^nodejs\/wishem\/docs\/architecture\//, ['@thrashplay/wishem-docs-check']],
   [/^nodejs\/wishem\/docs\/designer-guide\.md$/, ['@thrashplay/wishem']],
   [/^nodejs\/wishem\/workbench-app\/src\/styles\/tokens\.css$/, ['@thrashplay/wishem-docs-check']],
   [/^nodejs\/wishem\/[^/]+\/package\.json$/, ['@thrashplay/wishem-docs-check']],
+  [/^nodejs\/wishem\/agent\/guide\/renderers\.md$/, ['@thrashplay/wishem-renderer-pixi']],
+  [/^nodejs\/wishem\/sample-product\/(model|scripts|views)\//, ['@thrashplay/wishem-agent']],
+  [/^nodejs\/wishem\/workbench-app\/src\/views\//, ['@thrashplay/wishem-agent']],
 ]
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
@@ -69,7 +71,7 @@ const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 const safe = (text) => text.replaceAll(/[^\w.@-]/g, '_')
 const lines = (text) => text.split('\n').filter((line) => line !== '')
 const major = (text) => Number(/^v?(\d+)/.exec(String(text))?.[1])
-const isTestKind = (kind) => kind === 'test' || kind === 'node26' || kind === 'repeat'
+const isTestKind = (kind) => kind === 'test' || kind === 'repeat'
 const covers = (part, name) => part.package === name || (part.packages?.includes(name) ?? false)
 const SCRIPT_KINDS = ['build', 'typecheck', 'lint', 'test']
 
@@ -263,7 +265,6 @@ const planParts = (root, packages, names, options) => {
     }
     if ('test' in pkg.scripts) {
       add('test')
-      if (options.node26) add('node26')
       for (let index = 1; index <= options.repeat; index += 1) add('repeat', index)
     }
     if (options.ui && 'test:ui' in pkg.scripts) add('ui')
@@ -376,7 +377,8 @@ const needFor = (io, packages, options, commit) => {
   if (given !== undefined) return { names: listOf(given), reasons: [], explicit: true }
   const base = options.values['--base'] ?? 'origin/main'
   const mergeBase = gitText(io, ['merge-base', commit, base])
-  const diff = mergeBase === undefined ? undefined : gitText(io, ['diff', '--name-only', mergeBase, commit])
+  const diff =
+    mergeBase === undefined ? undefined : gitText(io, ['diff', '--name-only', '--no-renames', mergeBase, commit])
   if (diff === undefined) return undefined
   const found = classify(io, packages, lines(diff), mergeBase)
   const empty = found.names.length === 0 && found.scripts === undefined
@@ -427,27 +429,34 @@ const readLog = (path) => {
   }
 }
 
-const TAGS = { cut: 'CUT', noslot: 'NO SLOT', dirty: 'DIRTY', zero: '0 TESTS', wrongnode: 'WRONG NODE' }
+const TAGS = { cut: 'CUT', noslot: 'NO SLOT', dirty: 'DIRTY', wrongnode: 'WRONG NODE' }
+const tagOf = (part) =>
+  part.result === 'zero' ?
+    `0 TESTS RAN, ${part.skipped ?? 0} skipped or todo`
+  : (TAGS[part.result] ?? `exit ${part.exit}`)
 
 const report = (io, state) => {
   const { parts, pending, receipt, stopped, names, noScripts } = state
-  const failed = parts.filter((part) => !isPassed(part))
+  const unknown = parts.filter((part) => part.result === 'unknown')
+  const failed = parts.filter((part) => !isPassed(part) && part.result !== 'unknown')
   const total = parts.length + pending.length
   const head =
     stopped ? `CHECK STOPPED: ${pending.length} parts remain. Run the same command again to resume.`
-    : failed.length > 0 ? `CHECK FAILED: ${failed.length} of ${total} parts failed`
+    : failed.length > 0 ?
+      `CHECK FAILED: ${failed.length} of ${total} parts failed${unknown.length > 0 ? `, ${unknown.length} not known` : ''}`
     : `CHECK passed: ${total} parts`
   const packageLines = names.map((name) => {
     if (noScripts.includes(name)) return { name, ok: true, text: `${name}: no scripts` }
     const done = parts.filter((part) => covers(part, name))
     const later = pending.filter((part) => covers(part, name)).length
     const bad = done.filter((part) => !isPassed(part))
-    const tags = bad.map((part) => `${part.id} (${TAGS[part.result] ?? `exit ${part.exit}`})`)
+    const tags = bad.filter((part) => part.result !== 'unknown').map((part) => `${part.id} (${tagOf(part)})`)
+    const unclear = bad.filter((part) => part.result === 'unknown').map((part) => part.id)
     const text = `${name}: ${done.length - bad.length}/${done.length + later} parts passed`
     return {
       name,
       ok: bad.length === 0 && later === 0,
-      text: `${text}${later > 0 ? `, ${later} not run` : ''}${tags.length > 0 ? `; FAILED ${tags.join(', ')}` : ''}`,
+      text: `${text}${later > 0 ? `, ${later} not run` : ''}${tags.length > 0 ? `; FAILED ${tags.join(', ')}` : ''}${unclear.length > 0 ? `; NOT KNOWN ${unclear.join(', ')}` : ''}`,
     }
   })
   const okLines = packageLines.filter((entry) => entry.ok)
@@ -483,6 +492,16 @@ const requiredMajor = (root) => {
   } catch {
     return undefined
   }
+}
+
+/** Returns one line when the Node of PATH is not the required major, or undefined. */
+const nodeProblem = (io, needed) => {
+  const found = io.nodeVersion()
+  if (needed === undefined || major(found) === needed) return undefined
+  const folder = io.nodeFolder(needed)
+  const fix =
+    folder ? `Start the command with PATH=${folder}:$PATH` : `No Node ${needed} is under ~/.nvm/versions/node/`
+  return `required Node ${needed}, found ${found === '' ? 'none' : found}. ${fix}`
 }
 
 const prune = (io, key) => {
@@ -540,13 +559,14 @@ const run = (options, io) => {
   if (Number.isNaN(groups) || Number.isNaN(repeat) || Number.isNaN(maxMinutes))
     return fail(io, 'a number option is not valid (--max-minutes is at least 3)', 2)
   const plan = planParts(io.root, packages, names, {
-    node26: options.flags.has('--node26'),
     repeat,
     ui: options.flags.has('--ui'),
     groups,
     scripts: found.scripts,
   })
   if (!isClean(io)) return fail(io, 'the worktree is not clean. Commit the changes first.', 2)
+  const wrong = nodeProblem(io, requiredMajor(io.root))
+  if (wrong !== undefined) return fail(io, wrong, 2)
   if (found.reasons.length > 0) io.out(scopeLine(found))
   const key = `${commit.slice(0, 8)}-${commandHash(plan)}`
   mkdirSync(io.receiptsDir, { recursive: true })
@@ -560,8 +580,8 @@ const run = (options, io) => {
   }
 }
 
-/** Returns the queue of the plan, with the groups that a resume already covers cut down. */
-const queueOf = (plan, parts) =>
+/** Returns the queue of the plan. A resume cuts the passed packages out of a group and runs the failed ones alone. */
+const queueOf = (plan, parts, earlier) =>
   plan.flatMap((item) => {
     if (!item.packages) return [item]
     const done = new Set(
@@ -570,17 +590,49 @@ const queueOf = (plan, parts) =>
         .flatMap((part) => part.packages),
     )
     const rest = item.packages.filter((name) => !done.has(name))
-    if (rest.length === item.packages.length) return [item]
-    return rest.length > 0 ? [groupPart(item.kind, rest, false)] : []
+    const failed = new Set(
+      earlier
+        .filter((part) => part.kind === item.kind && part.result === 'failed')
+        .flatMap((part) => part.packages ?? []),
+    )
+    const lists = [rest.filter((name) => !failed.has(name)), rest.filter((name) => failed.has(name))]
+    const queued = lists.filter((list) => list.length > 0)
+    if (queued.length === 1 && queued[0].length === item.packages.length) return [item]
+    return queued.map((list) => groupPart(item.kind, list, false))
   })
 
+const plain = (raw) => raw.replaceAll(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '')
+
+/** Counts the tests that passed or failed, and the tests that did not run, from vitest or `node --test`. */
 const summarize = (raw) => {
-  const output = raw.replaceAll(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '')
-  const totals = [...output.matchAll(/\bTests\s+(?:\d+ \w+ \| )*\d+ \w+ \((\d+)\)/g)].map((found) => Number(found[1]))
-  const node = [...output.matchAll(/^(?:# |ℹ )tests (\d+)/gm)].map((found) => Number(found[1]))
-  const sum = (totals.length > 0 ? totals : node).reduce((total, value) => total + value, 0)
+  const output = plain(raw)
+  const total = (counts, word) => counts.reduce((sum, item) => sum + (item[word] ?? 0), 0)
+  const vitest = [...output.matchAll(/\bTests\s+((?:\d+ \w+ \| )*\d+ \w+) \(\d+\)/g)].map(([, list]) =>
+    Object.fromEntries([...list.matchAll(/(\d+) (\w+)/g)].map(([, amount, word]) => [word, Number(amount)])),
+  )
+  const node = Object.fromEntries(
+    ['pass', 'fail', 'skipped', 'todo'].map((word) => [
+      word,
+      [...output.matchAll(new RegExp(`^(?:# |ℹ )${word} (\\d+)`, 'gm'))].reduce(
+        (sum, found) => sum + Number(found[1]),
+        0,
+      ),
+    ]),
+  )
+  const counts =
+    vitest.length > 0 ? vitest : [{ passed: node.pass, failed: node.fail, skipped: node.skipped, todo: node.todo }]
   const cached = /Cached:\s+(\d+) cached, (\d+) total/.exec(output)
-  return { tests: sum, cached: cached ? { hit: Number(cached[1]), total: Number(cached[2]) } : null }
+  return {
+    tests: total(counts, 'passed') + total(counts, 'failed'),
+    skipped: total(counts, 'skipped') + total(counts, 'todo'),
+    cached: cached ? { hit: Number(cached[1]), total: Number(cached[2]) } : null,
+  }
+}
+
+/** Returns the packages of the names that have a turbo ERROR line. */
+const erroredPackages = (raw, names) => {
+  const named = new Set([...plain(raw).matchAll(/^(\S+)#[^\s:]+:\s+ERROR\s/gm)].map((found) => found[1]))
+  return names.filter((name) => named.has(name))
 }
 
 const runParts = ({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes }) => {
@@ -596,7 +648,7 @@ const runParts = ({ io, options, plan, found, packages, commit, tree, key, path,
       : item.package === part.package && item.id === part.id,
     )
   const parts = kept.filter((part) => isPassed(part) && part.worktree === io.root && fits(part))
-  const queue = queueOf(plan, parts).filter(
+  const queue = queueOf(plan, parts, kept).filter(
     (item) => item.packages || !parts.some((part) => part.package === item.package && part.id === item.id),
   )
   const noScripts = names.filter((name) => !SCRIPT_KINDS.some((script) => script in packages.get(name).scripts))
@@ -639,7 +691,7 @@ const runParts = ({ io, options, plan, found, packages, commit, tree, key, path,
     let tries = 0
     for (; tries < MAX_TRIES; tries += 1) {
       if (tries > 0 && io.now() - started + PART_BUDGET_MS > maxMinutes * 60_000) break
-      result = io.exec({ command: item.command, node26: item.kind === 'node26', root: io.root })
+      result = io.exec({ command: item.command, root: io.root })
       if (result.status !== 75) break
     }
     if (result === undefined || (result.status === 75 && tries < MAX_TRIES)) {
@@ -661,12 +713,11 @@ const runParts = ({ io, options, plan, found, packages, commit, tree, key, path,
       logDir,
       `${safe(item.package === GROUP ? `${item.kind}-${item.packages.length}` : item.package)}__${safe(item.id)}.log`,
     )
-    const wrongNode =
-      (item.kind === 'test' || item.kind === 'repeat') && needed !== undefined && major(result.node) !== needed
+    const badNode = needed !== undefined && major(result.node) !== needed
     const output =
-      wrongNode ? `${result.output}\nFAIL Node ${result.node}, the repo needs Node ${needed}\n` : result.output
+      badNode ? `${result.output}\nFAIL Node ${result.node}, the repo needs Node ${needed}\n` : result.output
     writeFileSync(logPath, output)
-    const { tests, cached } = summarize(result.output)
+    const { tests, skipped, cached } = summarize(result.output)
     const counted = isTestKind(item.kind) || item.kind === 'scripts'
     let outcome =
       result.status === 75 ? 'noslot'
@@ -674,30 +725,46 @@ const runParts = ({ io, options, plan, found, packages, commit, tree, key, path,
       : result.status !== 0 ? 'failed'
       : cleanAfter ? 'passed'
       : 'dirty'
-    if (outcome === 'passed' && wrongNode) outcome = 'wrongnode'
+    if (outcome === 'passed' && badNode) outcome = 'wrongnode'
     if (outcome === 'passed' && counted && tests === 0)
       outcome = item.kind === 'scripts' || hasTrackedTests(io, packages.get(item.package).dir) ? 'zero' : 'notests'
-    parts.push({
-      package: item.package,
-      ...(item.packages ? { packages: item.packages } : {}),
-      id: item.id,
-      kind: item.kind,
-      ...(item.repeat ? { repeat: item.repeat } : {}),
-      ...(item.group ? { group: item.group, files: item.files } : {}),
-      command: item.command,
-      worktree: io.root,
-      node: result.node,
-      exit: result.status,
-      start: new Date(begin).toISOString(),
-      durationMs: io.now() - begin,
-      ...(counted ? { tests } : {}),
-      cached,
-      log: logPath,
-      logSha256: sha256(output),
-      cleanBefore: true,
-      cleanAfter,
-      result: outcome,
-    })
+    const named = outcome === 'failed' && item.packages ? erroredPackages(result.output, item.packages) : []
+    const split =
+      named.length > 0 && named.length < item.packages.length ?
+        [
+          [groupPart(item.kind, named, false), 'failed'],
+          [
+            groupPart(
+              item.kind,
+              item.packages.filter((name) => !named.includes(name)),
+              false,
+            ),
+            'unknown',
+          ],
+        ]
+      : [[item, outcome]]
+    for (const [source, verdict] of split)
+      parts.push({
+        package: source.package,
+        ...(source.packages ? { packages: source.packages } : {}),
+        id: source.id,
+        kind: source.kind,
+        ...(source.repeat ? { repeat: source.repeat } : {}),
+        ...(source.group ? { group: source.group, files: source.files } : {}),
+        command: source.command,
+        worktree: io.root,
+        node: result.node,
+        exit: result.status,
+        start: new Date(begin).toISOString(),
+        durationMs: io.now() - begin,
+        ...(counted ? { tests, skipped } : {}),
+        cached,
+        log: logPath,
+        logSha256: sha256(output),
+        cleanBefore: true,
+        cleanAfter,
+        result: verdict,
+      })
     queue.shift()
     save()
     if (!cleanAfter) return finish(2)
@@ -762,6 +829,8 @@ const verifyReasons = (io, options) => {
     if (own === undefined) reasons.push('part of the flow script tests is missing or not passed')
     else if (own.command.join(' ') !== expected)
       reasons.push('command of the flow script tests differs from the files now')
+    else if (needed !== undefined && major(own.node) !== needed)
+      reasons.push(`flow script tests ran on Node ${own.node}, the repo needs Node ${needed}`)
   }
   for (const name of found.names) {
     const pkg = packages.get(name)
@@ -818,9 +887,7 @@ const checkKind = (io, pkg, item, matching, needed) => {
   }
   if (used === undefined) return `part ${item.label} missing or not passed`
   for (const part of used) {
-    if (item.kind === 'node26' && major(part.node) !== 26)
-      return `part ${item.label} ran on Node ${part.node}, not Node 26`
-    if ((item.kind === 'test' || item.kind === 'repeat') && needed !== undefined && major(part.node) !== needed)
+    if (needed !== undefined && major(part.node) !== needed)
       return `part ${item.label} ran on Node ${part.node}, the repo needs Node ${needed}`
     const base = part.command.includes('--') ? part.command.slice(0, part.command.indexOf('--')) : part.command
     const expected = commandFor(item.kind, GROUPED.includes(item.kind) ? (part.packages ?? [pkg.name]) : pkg.name)
@@ -879,14 +946,25 @@ const realGit = (root) => (args) => {
   return { status: result.status ?? 1, stdout: result.stdout ?? '' }
 }
 
-const realExec = ({ command, node26, root }) => {
-  const env = { ...process.env }
-  if (node26) env.PATH = `${NODE26_BIN}:${env.PATH}`
-  const node = (spawnSync('node', ['--version'], { env, encoding: 'utf8' }).stdout ?? '').trim()
-  if (node26 && !node.startsWith('v26.')) return { status: 1, output: `FAIL node 26 not found (got ${node})`, node }
+const nodeVersion = () => (spawnSync('node', ['--version'], { encoding: 'utf8' }).stdout ?? '').trim()
+
+/** Returns the `bin` folder of the newest Node of the major under `~/.nvm/versions/node/`, or undefined. */
+const nodeFolder = (wanted) => {
+  const base = join(homedir(), '.nvm', 'versions', 'node')
+  try {
+    const names = readdirSync(base).filter((name) => major(name) === wanted)
+    names.sort((left, right) => left.localeCompare(right, undefined, { numeric: true }))
+    return names.length > 0 ? join(base, names.at(-1), 'bin') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const realExec = ({ command, root }) => {
+  const node = nodeVersion()
   const result = spawnSync(process.execPath, [HEAVY, ...command], {
     cwd: root,
-    env,
+    env: process.env,
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
   })
@@ -910,6 +988,8 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     receiptsDir: process.env.WISHEM_RECEIPTS_DIR ?? join(STATE_DIR, 'receipts'),
     git: realGit(root),
     exec: realExec,
+    nodeVersion,
+    nodeFolder,
     now: () => Date.now(),
     isAlive,
     pid: process.pid,

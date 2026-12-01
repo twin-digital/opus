@@ -11,9 +11,10 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { changedPackages, discoverPackages, main, withDependents } from './check-change.mjs'
+import { spawnSync } from 'node:child_process'
+import { READERS, changedPackages, discoverPackages, main, withDependents } from './check-change.mjs'
 
 const HEAD = 'a'.repeat(40)
 const TREE = 'b'.repeat(40)
@@ -41,6 +42,12 @@ const makeWorld = (options = {}) => {
       { e: { name: '@thrashplay/wishem-docs-check', scripts: { build: 'x', test: 'x' } } }
     : {}),
     ...(options.withNoScripts ? { f: { name: '@t/f', scripts: {} } } : {}),
+    ...(options.withPixi ?
+      {
+        g: { name: '@thrashplay/wishem-agent', scripts: { build: 'x', test: 'x' } },
+        h: { name: '@thrashplay/wishem-renderer-pixi', scripts: { build: 'x', test: 'x' } },
+      }
+    : {}),
   }
   mkdirSync(root, { recursive: true })
   writeFileSync(join(root, 'pnpm-workspace.yaml'), "packages:\n  - nodejs/*/*\n  - 'tools/one'\n")
@@ -48,6 +55,8 @@ const makeWorld = (options = {}) => {
     const place =
       key === 'd' ? 'tools/one'
       : key === 'e' ? 'nodejs/wishem/docs-check'
+      : key === 'g' ? 'nodejs/wishem/agent'
+      : key === 'h' ? 'nodejs/wishem/renderer-pixi'
       : `nodejs/g/${key}`
     mkdirSync(join(root, place, 'src'), { recursive: true })
     writeFileSync(join(root, place, 'package.json'), JSON.stringify(json))
@@ -100,21 +109,27 @@ const makeWorld = (options = {}) => {
       return { status: 0, stdout: walk(args[2]).join('\n') + '\n' }
     }
     if (args[0] === 'merge-base') return { status: 0, stdout: `${'f'.repeat(40)}\n` }
-    if (args[0] === 'diff') return { status: 0, stdout: world.changed.join('\n') + '\n' }
+    if (args[0] === 'diff') {
+      const moved = (world.renames ?? []).map(([from]) => from)
+      return {
+        status: 0,
+        stdout: [...world.changed, ...(args.includes('--no-renames') ? moved : [])].join('\n') + '\n',
+      }
+    }
     if (args[0] === 'status') return { status: 0, stdout: world.status }
     throw new Error(`unexpected git ${key}`)
   }
-  world.exec = ({ command, node26 }) => {
-    world.execCalls.push({ command, node26 })
+  world.exec = ({ command }) => {
+    world.execCalls.push({ command })
     world.now += world.stepMs
     const next = world.script.shift()
-    world.onExec?.(command, node26)
+    world.onExec?.(command)
     const status = typeof next === 'number' ? next : (next?.status ?? 0)
     const output =
       status === 0 ?
-        `Tests  3 passed (3)\nℹ tests 3\nCached:    ${world.hits ?? 0} cached, 2 total\n`
-      : 'FAIL src/x.test.ts > boom\nAssertionError: expected 1 to be 2\n'
-    return { status, output: world.output ?? output, node: node26 ? 'v26.13.1' : world.nodeDefault }
+        `Tests  3 passed (3)\nℹ pass 3\nCached:    ${world.hits ?? 0} cached, 2 total\n`
+      : (next?.output ?? 'FAIL src/x.test.ts > boom\nAssertionError: expected 1 to be 2\n')
+    return { status, output: next?.output ?? world.output ?? output, node: world.nodeDefault }
   }
   world.io = {
     root,
@@ -122,6 +137,8 @@ const makeWorld = (options = {}) => {
     git: world.git,
     exec: (request) => world.exec(request),
     now: () => world.now,
+    nodeVersion: () => world.nodeDefault,
+    nodeFolder: (wanted) => world.nodeFolders?.[wanted],
     isAlive: () => world.alive,
     pid: 4242,
     out: (line) => world.out.push(line),
@@ -438,39 +455,6 @@ test('a resume for another commit starts a new receipt', () => {
   cleanup(world)
 })
 
-test('--node26 adds a test part on Node 26 that verify can require', () => {
-  const world = makeWorld()
-  main(['run', '--packages', '@t/d', '--node26'], world.io)
-  assert.equal(world.execCalls.at(-1).node26, true)
-  assert.equal(world.execCalls.filter((call) => call.node26).length, 1)
-  const { path, json } = lastReceipt(world)
-  assert.equal(json.parts.at(-1).node, 'v26.13.1')
-  assert.equal(verify(world, path, '--packages', '@t/d', '--need', 'build,test,node26').code, 0)
-  cleanup(world)
-})
-
-test('verify fails for a needed Node 26 part that the run did not make', () => {
-  const world = makeWorld()
-  main(['run', '--packages', '@t/d'], world.io)
-  const { path } = lastReceipt(world)
-  const result = verify(world, path, '--packages', '@t/d', '--need', 'node26')
-  assert.equal(result.code, 1)
-  assert.match(result.text, /node26/)
-  cleanup(world)
-})
-
-test('a Node 26 part that ran on another version is not valid', () => {
-  const world = makeWorld()
-  main(['run', '--packages', '@t/d', '--node26'], world.io)
-  const { path, json } = lastReceipt(world)
-  json.parts.at(-1).node = 'v24.16.0'
-  writeFileSync(path, JSON.stringify(json))
-  const result = verify(world, path, '--packages', '@t/d', '--need', 'node26')
-  assert.equal(result.code, 1)
-  assert.match(result.text, /Node/)
-  cleanup(world)
-})
-
 test('--repeat adds repeat parts, and verify counts them', () => {
   const world = makeWorld()
   main(['run', '--packages', '@t/d', '--repeat', '2'], world.io)
@@ -678,6 +662,16 @@ test('a changed flow script runs node --test of the test files of its folder', (
   cleanup(world)
 })
 
+test('verify fails a flow script part that ran on another Node major than the repo', () => {
+  const world = makeWorld({ engines: '24.x', changed: [`${FLOW}/x.mjs`], flowScripts: ['x.mjs', 'x.test.mjs'] })
+  assert.equal(main(['run'], world.io), 0)
+  const { path, json } = lastReceipt(world)
+  json.parts[0].node = 'v22.1.0'
+  writeFileSync(path, JSON.stringify(json))
+  assert.match(verify(world, path).text, /flow script tests ran on Node v22\.1\.0, the repo needs Node 24/)
+  cleanup(world)
+})
+
 test('run and verify give the same needed packages for an unowned file', () => {
   const world = makeWorld({ changed: ['pnpm-lock.yaml'] })
   main(['run', '--packages', '@t/d'], world.io)
@@ -751,14 +745,11 @@ test('an empty list value, a missing value, or a bad --base is a usage error', (
 
 test('test parts run with no cache read or write, and the other parts may replay', () => {
   const world = makeWorld()
-  main(['run', '--packages', '@t/d', '--node26', '--repeat', '1'], world.io)
+  main(['run', '--packages', '@t/d', '--repeat', '1'], world.io)
   const noCache = ['--only', '--cache=local:,remote:']
   const test = ['pnpm', 'exec', 'turbo', 'run', 'test', '--filter', '@t/d', ...noCache]
-  assert.deepEqual(world.execCalls.at(-3).command, test)
   assert.deepEqual(world.execCalls.at(-2).command, test)
-  assert.equal(world.execCalls.at(-2).node26, true)
   assert.deepEqual(world.execCalls.at(-1).command, test)
-  assert.equal(world.execCalls.at(-1).node26, false)
   assert.deepEqual(world.execCalls[0].command, ['pnpm', 'exec', 'turbo', 'run', 'build', '--filter', '@t/d'])
   cleanup(world)
 })
@@ -870,23 +861,49 @@ test('--max-minutes below 3 is a usage error', () => {
   cleanup(world)
 })
 
-test('the default test part needs the Node major of the repo', () => {
+test('run stops with one line and exit 2 when the Node of PATH is not the required major', () => {
   const world = makeWorld({ engines: '26.x' })
-  assert.equal(main(['run', '--packages', '@t/d'], world.io), 1)
-  assert.equal(lastReceipt(world).json.parts.at(-1).result, 'wrongnode')
-  assert.ok(world.out.some((line) => line.includes('WRONG NODE')))
+  assert.equal(main(['run', '--packages', '@t/d'], world.io), 2)
+  assert.equal(world.execCalls.length, 0)
+  assert.equal(world.out.length, 1)
+  assert.match(world.out[0], /required Node 26, found v24\.16\.0/)
+  assert.equal(existsSync(world.receiptsDir), false)
   cleanup(world)
 })
 
-test('verify fails a default test part with another Node major than the repo', () => {
+test('the Node line names the PATH prefix when a matching Node is installed', () => {
+  const folder = '/home/x/.nvm/versions/node/v26.13.1/bin'
+  const world = makeWorld({ engines: '26.x', nodeFolders: { 26: folder } })
+  assert.equal(main(['run', '--packages', '@t/d'], world.io), 2)
+  assert.equal(world.out.length, 1)
+  assert.ok(world.out[0].includes(`PATH=${folder}:$PATH`))
+  cleanup(world)
+})
+
+test('run starts when the Node of PATH is the required major', () => {
   const world = makeWorld({ engines: '24.x' })
   assert.equal(main(['run', '--packages', '@t/d'], world.io), 0)
-  const { path } = lastReceipt(world)
-  assert.equal(verify(world, path, '--packages', '@t/d').code, 0)
-  writeFileSync(join(world.root, 'package.json'), JSON.stringify({ engines: { node: '26.x' } }))
+  assert.ok(lastReceipt(world).json.parts.every((part) => part.node === 'v24.16.0'))
+  cleanup(world)
+})
+
+test('verify fails a build part that ran on another Node major than the repo', () => {
+  const world = makeWorld({ engines: '24.x' })
+  assert.equal(main(['run', '--packages', '@t/d'], world.io), 0)
+  const { path, json } = lastReceipt(world)
+  json.parts.find((part) => part.kind === 'build').node = 'v22.1.0'
+  writeFileSync(path, JSON.stringify(json))
   const result = verify(world, path, '--packages', '@t/d')
   assert.equal(result.code, 1)
-  assert.match(result.text, /Node/)
+  assert.match(result.text, /@t\/d: part build ran on Node v22\.1\.0, the repo needs Node 24/)
+  cleanup(world)
+})
+
+test('the need node26 is not known', () => {
+  const world = makeWorld({ engines: '24.x' })
+  main(['run', '--packages', '@t/d'], world.io)
+  const { path } = lastReceipt(world)
+  assert.match(verify(world, path, '--packages', '@t/d', '--need', 'node26').text, /need node26 is not known/)
   cleanup(world)
 })
 
@@ -975,4 +992,146 @@ test('transitive dependents are found when one pass cannot solve the order', () 
   const link = (name, dependencies) => [name, { name, dependencies }]
   const map = new Map([link('c', ['b']), link('b', ['a']), link('a', []), link('x', [])])
   assert.deepEqual(withDependents(map, ['a']), ['a', 'b', 'c'])
+})
+
+test('a file moved out of a package needs that package and its dependents', () => {
+  const world = makeWorld({
+    changed: ['tools/one/src/x.ts'],
+    renames: [['nodejs/g/a/src/x.ts', 'tools/one/src/x.ts']],
+  })
+  assert.equal(main(['run'], world.io), 0)
+  assert.ok(ran(world).includes(`pnpm exec turbo run build ${FILTER_ALL}`))
+  cleanup(world)
+})
+
+const TESTS = '@t/d:test: \x1b[2m      Tests \x1b[22m '
+const COUNT_SAMPLES = [
+  [
+    'vitest colored, mixed',
+    `${TESTS}\x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m\x1b[2m | \x1b[22m\x1b[1m\x1b[32m1 passed\x1b[39m\x1b[22m\x1b[2m | \x1b[22m\x1b[33m1 skipped\x1b[39m\x1b[2m | \x1b[22m\x1b[90m1 todo\x1b[39m\x1b[90m (4)\x1b[39m\n`,
+    2,
+  ],
+  ['vitest plain, mixed', '      Tests  2 failed | 5 passed | 1 skipped | 1 todo (9)\n', 7],
+  [
+    'vitest colored, all skipped',
+    `${TESTS}\x1b[33m1 skipped\x1b[39m\x1b[2m | \x1b[22m\x1b[90m1 todo\x1b[39m\x1b[90m (2)\x1b[39m\n`,
+    0,
+  ],
+  ['vitest plain, all skipped', '      Tests  3 skipped (3)\n', 0],
+  ['node plain, mixed', 'ℹ tests 4\nℹ suites 0\nℹ pass 1\nℹ fail 1\nℹ cancelled 0\nℹ skipped 1\nℹ todo 1\n', 2],
+  [
+    'node colored, mixed',
+    ['tests 4', 'suites 0', 'pass 1', 'fail 1', 'cancelled 0', 'skipped 1', 'todo 1']
+      .map((text) => `\x1b[34mℹ ${text}\x1b[39m\n`)
+      .join(''),
+    2,
+  ],
+  ['node plain, all skipped', 'ℹ tests 2\nℹ pass 0\nℹ fail 0\nℹ skipped 1\nℹ todo 1\n', 0],
+  ['node tap, passed', '# tests 3\n# pass 3\n# fail 0\n# skipped 0\n', 3],
+]
+
+test('the number of tests counts only tests that passed or failed', () => {
+  for (const [label, output, expected] of COUNT_SAMPLES) {
+    const world = makeWorld({ output })
+    const code = main(['run', '--packages', '@t/d'], world.io)
+    const part = lastReceipt(world).json.parts.at(-1)
+    assert.equal(part.tests, expected, label)
+    assert.equal(part.result, expected === 0 ? 'zero' : 'passed', label)
+    assert.equal(code, expected === 0 ? 1 : 0, label)
+    cleanup(world)
+  }
+})
+
+test('a part with only skipped tests fails with a clear line', () => {
+  const world = makeWorld({ output: '      Tests  3 skipped (3)\n' })
+  assert.equal(main(['run', '--packages', '@t/d'], world.io), 1)
+  assert.ok(world.out.some((line) => /d: .*test \(0 TESTS RAN, 3 skipped or todo\)/.test(line)))
+  cleanup(world)
+})
+
+test('a changed file that a package owns also needs the readers of the table', () => {
+  const world = makeWorld({ withPixi: true, changed: ['nodejs/wishem/agent/guide/renderers.md'] })
+  assert.equal(main(['run'], world.io), 0)
+  assert.ok(
+    ran(world).includes(
+      'pnpm exec turbo run build --filter @thrashplay/wishem-agent --filter @thrashplay/wishem-renderer-pixi',
+    ),
+  )
+  cleanup(world)
+})
+
+test('the owner of a file is the package with the longest folder', () => {
+  const link = (name, dir) => [name, { name, dir, scripts: {}, dependencies: [] }]
+  const map = new Map([link('@t/outer', 'nodejs/g/o'), link('@t/inner', 'nodejs/g/o/inner')])
+  assert.deepEqual(changedPackages(map, ['nodejs/g/o/inner/src/x.ts']), ['@t/inner'])
+  assert.deepEqual(changedPackages(map, ['nodejs/g/o/src/x.ts', 'nodejs/g/o/innerx/y.ts']), ['@t/outer'])
+  assert.deepEqual(changedPackages(map, ['nodejs/g/o2/x.ts', 'nodejs/g/o']), [])
+})
+
+const turboError = (name) =>
+  `${name}#build:  ERROR  command (/x/${name}) /bin/pnpm run build exited (1)\n ERROR  run failed: command  exited (1)\n`
+
+test('a failed group names the packages of the turbo ERROR lines, and a resume runs the others alone', () => {
+  const world = makeWorld()
+  world.script = [{ status: 1, output: turboError('@t/b') }]
+  assert.equal(main(['run'], world.io), 1)
+  const { json } = lastReceipt(world)
+  const builds = json.parts.filter((part) => part.kind === 'build').map((part) => [part.packages, part.result])
+  assert.deepEqual(builds, [
+    [['@t/b'], 'failed'],
+    [['@t/a', '@t/c'], 'unknown'],
+  ])
+  const text = world.out.join('\n')
+  assert.match(text, /^CHECK FAILED: 1 of \d+ parts failed, 1 not known/)
+  assert.match(text, /@t\/b: .*FAILED build:\w+ \(exit 1\)/)
+  assert.match(text, /@t\/a: .*NOT KNOWN/)
+  world.out.length = 0
+  world.execCalls.length = 0
+  assert.equal(main(['run'], world.io), 0)
+  assert.deepEqual(ran(world), [
+    'pnpm exec turbo run build --filter @t/a --filter @t/c',
+    'pnpm exec turbo run build --filter @t/b',
+  ])
+  assert.equal(verify(world, lastReceipt(world).path).code, 0)
+  cleanup(world)
+})
+
+test('a failed group with no matching ERROR line fails for each package of the group', () => {
+  const world = makeWorld()
+  world.script = [1]
+  assert.equal(main(['run'], world.io), 1)
+  const builds = lastReceipt(world).json.parts.filter((part) => part.kind === 'build')
+  assert.deepEqual(
+    builds.map((part) => [part.packages, part.result]),
+    [[['@t/a', '@t/b', '@t/c'], 'failed']],
+  )
+  cleanup(world)
+})
+
+const NOT_READS = []
+
+test('each read of a test or helper across packages is a dependency or in READERS', () => {
+  const repo = join(import.meta.dirname, '../../../..')
+  const packages = discoverPackages(repo)
+  const listed = spawnSync('git', ['ls-files', 'nodejs/wishem'], { cwd: repo, encoding: 'utf8' }).stdout.split('\n')
+  const missing = []
+  for (const file of listed.filter(
+    (name) => /\.[cm]?[jt]sx?$/.test(name) && /\.test\.|\/tests?\/|support/.test(name),
+  )) {
+    const [owner] = changedPackages(packages, [file])
+    const text = readFileSync(join(repo, file), 'utf8')
+    for (const [, literal] of text.matchAll(/['"`]([^'"`\n]+)['"`]/g)) {
+      if (/\.[cm]?[jt]sx?$/.test(literal) || !/^\.\.|^[\w-]+\//.test(literal)) continue
+      const target = join(literal.startsWith('..') ? dirname(file) : 'nodejs/wishem', literal).replace(/\/$/, '')
+      const hit = listed.find((name) => name === target || name.startsWith(`${target}/`))
+      const [to] = hit === undefined ? [] : changedPackages(packages, [hit])
+      if (hit === undefined || to === owner || packages.get(owner).dir.startsWith(`${target}/`)) continue
+      const reads = READERS.some(([pattern, names]) => pattern.test(hit) && names.includes(owner))
+      if (!reads && !(to && withDependents(packages, [to]).includes(owner))) missing.push(`${file} reads ${hit}`)
+    }
+  }
+  assert.deepEqual(
+    missing.filter((line) => !NOT_READS.includes(line)),
+    [],
+  )
 })
