@@ -36,6 +36,10 @@ D1 detail text.
 
 D2 text.
 
+### D10. Tenth decision
+
+D10 text.
+
 ## Interfaces
 
 Interfaces text.
@@ -47,6 +51,10 @@ Sub text.
 ## The test guide
 
 Guide text.
+
+## Limits, risks
+
+Limits text.
 
 ## Internal interfaces of \`host\`
 
@@ -108,6 +116,10 @@ Read: ${readLines[1] ?? 'design.md D2'}
 
 - [ ] 2.1 Do.
 
+## Task 10: Tenth
+
+Read: design.md D2
+
 ## Task 3: No read line
 
 - [ ] 3.1 Do.
@@ -168,6 +180,12 @@ test('prints the task section, with line numbers, to the next section', () => {
   assert.match(output, /Files: a\./)
   assert.doesNotMatch(output, /Task 2a/)
 })
+test('task 1 does not print task 10', () => {
+  const repo = makeRepo()
+  const { output } = run(repo, ['7-demo', '--task', '1'])
+  assert.doesNotMatch(output, /Task 10/)
+  assert.match(run(repo, ['7-demo', '--task', '10']).output, /## Task 10: Tenth/)
+})
 test('a task name with a letter works', () => {
   const repo = makeRepo()
   const { output } = run(repo, ['7-demo', '--task', '2a'])
@@ -193,6 +211,7 @@ test('prints a D section with its sub sections, and ignores a heading in a code 
   assert.match(output, /## not a heading/)
   assert.match(output, /D1 detail text\./)
   assert.doesNotMatch(output, /D2 text/)
+  assert.doesNotMatch(output, /D10 text/)
 })
 test('prints a quoted section with its sub sections', () => {
   const repo = makeRepo({ readLines: ['design.md "Interfaces" (`x`: y), D2'] })
@@ -308,6 +327,17 @@ test('prints the diff stat against the merge base', () => {
   assert.match(output, /openspec\/changes\/7-demo\/design\.md/)
   assert.doesNotMatch(output, /base\.txt/)
 })
+test('the diff stat starts at the merge base, not at the tip of the base', () => {
+  const repo = makeRepo()
+  git(repo, 'switch', '-q', '-c', 'side', 'origin/main')
+  writeFileSync(join(repo, 'later.txt'), 'later\n')
+  git(repo, 'add', '-A')
+  git(repo, 'commit', '-q', '-m', 'later')
+  git(repo, 'switch', '-q', 'main')
+  const { output } = run(repo, ['7-demo', '--task', '1', '--base', 'side'])
+  assert.doesNotMatch(output, /later\.txt/)
+  assert.match(output, /design\.md\s+\|/)
+})
 test('--base selects the base ref', () => {
   const repo = makeRepo()
   git(repo, 'branch', 'other', 'HEAD')
@@ -372,6 +402,7 @@ test('an output over 40 KB is cut at a whole line, listed, and exits 3', () => {
   assert.ok(Buffer.byteLength(output) <= 40 * 1024)
   assert.match(output, /^CUT: .*design\.md:\d+-\d+ \(Big\) after line \d+; continue from line \d+$/m)
   assert.match(output, /^NOT PRINTED: .*\(D2\)/m)
+  assert.match(output, /==> diff stat against .* <==\n.*\|/)
 })
 test('NOT FOUND with a cut exits 1', () => {
   const big = `${Array.from({ length: 800 }, (_, i) => `filler line number ${i} ${'w'.repeat(60)}`).join('\n')}\n`
@@ -397,4 +428,45 @@ test('the command line works', () => {
   const script = new URL('./read-pack.mjs', import.meta.url).pathname
   const out = execFileSync('node', [script, '7-demo', '--task', '1'], { cwd: repo, encoding: 'utf8' })
   assert.match(out, /## Task 1: First/)
+})
+test('commas in a parenthesis or in a quoted name do not split a reference', () => {
+  const repo = makeRepo({ readLines: ['design.md "Interfaces" (a, b; c), "Limits, risks"'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /Interfaces text\./)
+  assert.match(output, /Limits text\./)
+})
+test('a section that the line names twice prints once', () => {
+  const repo = makeRepo({ readLines: ['design.md D2, D2, "Interfaces", "Interfaces"'] })
+  const { output } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(output.split('D2 text.').length, 2)
+  assert.equal(output.split('Interfaces text.').length, 2)
+})
+test('names match without case when no name matches exactly', () => {
+  const repo = makeRepo({ readLines: ['design.md "interfaces"; spec `wishem/a/alpha` "the ALPHA rule"'] })
+  const { output, code } = run(repo, ['7-demo', '--task', '1'])
+  assert.equal(code, 0)
+  assert.match(output, /Interfaces text\./)
+  assert.match(output, /SHALL alpha/)
+})
+test('task 1 is not task 10 when task 10 comes first', () => {
+  const repo = makeRepo({
+    files: { 'openspec/changes/7-demo/tasks.md': '# Tasks\n\n## Task 10: Tenth\n\nTEN\n\n## Task 1: First\n\nONE\n' },
+  })
+  const { output } = run(repo, ['7-demo', '--task', '1'])
+  assert.match(output, /ONE/)
+  assert.doesNotMatch(output, /TEN/)
+})
+test('the newest archive folder of the same change name wins', () => {
+  const repo = makeRepo()
+  for (const [date, text] of [
+    ['2026-01-01', 'OLDER'],
+    ['2026-02-01', 'NEWER'],
+  ]) {
+    mkdirSync(join(repo, `openspec/changes/archive/${date}-8-twice`), { recursive: true })
+    writeFileSync(join(repo, `openspec/changes/archive/${date}-8-twice/tasks.md`), `# Tasks\n\n## Task 1: ${text}\n`)
+  }
+  const { output } = run(repo, ['8-twice', '--task', '1'])
+  assert.match(output, /NEWER/)
+  assert.doesNotMatch(output, /OLDER/)
 })
