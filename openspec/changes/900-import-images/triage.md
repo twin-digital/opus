@@ -13,3 +13,6 @@ T5-M2 | M | no failing run for ProductTool.import tests | fixed | 11 breaks show
 T5-I2 | I | rewind test of ProductTool.import has no failing run | fixed | break of use-part.ts shows the failing run (M12), re-review 0
 T5-M3 | M | header sum of import-files guide below worst case of step 5 | fixed | header now 120 s, limit 150 s
 T5-M4 | M | unit break log lacked lines for M1 to M5, M7 to M10 | fixed | all breaks rerun and logged
+T6-I1 | I | rewind assertions have no failing run | fixed | breaks K1 to K3 shown, one weak assertion dropped, re-review 0
+T6-M1 | M | multi-line // file headers | fixed | headers are multi-line doc comments
+T6-M2 | M | instant toHaveCount(0) on page 2 cannot catch a late line | fixed | check runs after the page 2 asset shows, break shown
