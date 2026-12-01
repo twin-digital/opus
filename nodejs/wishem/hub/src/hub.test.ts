@@ -72,6 +72,21 @@ describe('createHub', () => {
     })
   })
 
+  it('calls the apply of a model subsystem as a method of the subsystem', async () => {
+    class Stepper implements ModelSubsystem<number> {
+      id = 'stepper'
+      inputs = ['stepper/add']
+      initial = 0
+      step = 2
+      apply(part: number) {
+        return part + this.step
+      }
+    }
+    const { hub, keyboard } = running([new Stepper()])
+    await keyboard.submit({ type: 'stepper/add' })
+    expect(hub.read()).toEqual({ stepper: 2 })
+  })
+
   it('accepts correct names', () => {
     const subsystem: ModelSubsystem = { ...time, inputs: ['time/set-running'] }
     expect(() => createHub({ subsystems: [subsystem] })).not.toThrow()
@@ -79,11 +94,15 @@ describe('createHub', () => {
 })
 
 describe('attach', () => {
-  it('gives a port that reads the joined state', () => {
-    const hub = createHub({ subsystems: [store] })
+  it('gives a port that reads the joined state', async () => {
+    const { hub, keyboard } = running()
     const port = hub.attach({ id: 'renderer', kind: 'output' })
+    const before = port.read()
     expect(port.subsystem).toEqual({ id: 'renderer', kind: 'output' })
+    expect(before).toBe(hub.read())
+    await keyboard.submit(setField)
     expect(port.read()).toBe(hub.read())
+    expect(port.read()).not.toBe(before)
   })
 
   it('refuses an ID that an attached subsystem has', () => {
@@ -154,14 +173,14 @@ describe('start and stop', () => {
     hub.start()
     expect(() => {
       hub.start()
-    }).toThrow(Error)
+    }).toThrow('The hub cannot start from the status "running".')
   })
 
   it('throws on a stop of a hub that is not running', () => {
     const hub = createHub({ subsystems: [store] })
     expect(() => {
       hub.stop()
-    }).toThrow(Error)
+    }).toThrow('The hub cannot stop from the status "created".')
   })
 
   it('names the status stopped for a second stop during an event', async () => {
