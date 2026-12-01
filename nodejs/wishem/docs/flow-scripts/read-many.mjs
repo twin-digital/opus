@@ -1,13 +1,10 @@
-// Usage: node read-many.mjs <file>[:<from>-<to>] ...
-// Prints each file range with a header line and line numbers, in one output of at most 40 KB.
-// A cut or unprinted range is listed with the line to continue from (exit 3).
-// A missing file, a bad range, or a refused path gives one line and exit 1 at the end.
-// A path must be inside the repository root or inside /workspace/.agent/wishem/.
+// Usage: node read-many.mjs <file>[:<from>-<to> | :<line> | :<line>@<fromByte>-<toByte>] ...
+// Prints file ranges, at most 40 KB. A relative path starts at the repository root. See docs/flow/scripts.md.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { fit } from './read-limit.mjs'
+import { fit, isError, sliceBytes } from './read-limit.mjs'
 
 const USAGE = 'usage: node read-many.mjs <file>[:<from>-<to>] ...'
 const ALLOWED = ['/workspace/.agent/wishem']
@@ -29,10 +26,15 @@ const repoRoot = (cwd) => {
   }
 }
 
-// Splits `<file>:<from>-<to>`; a name with no range has `from` undefined.
+// Splits `<file>:<from>-<to>`, `<file>:<line>`, and `<file>:<line>@<fromByte>-<toByte>`.
 const parseArg = (arg) => {
-  const match = /^(.*):(\d+)-(\d+)$/.exec(arg)
-  return match ? { name: match[1], from: Number(match[2]), to: Number(match[3]) } : { name: arg }
+  let match = /^(.*):(\d+)@(\d+)-(\d+)$/.exec(arg)
+  if (match)
+    return { name: match[1], from: Number(match[2]), to: Number(match[2]), bytes: [Number(match[3]), Number(match[4])] }
+  match = /^(.*):(\d+)-(\d+)$/.exec(arg)
+  if (match) return { name: match[1], from: Number(match[2]), to: Number(match[3]) }
+  match = /^(.*):(\d+)$/.exec(arg)
+  return match ? { name: match[1], from: Number(match[2]), to: Number(match[2]) } : { name: arg }
 }
 
 /** Returns `{ output, code }`. */
@@ -43,12 +45,12 @@ export const readMany = (argv, { cwd = process.cwd(), allowed = ALLOWED } = {}) 
   const blocks = []
   const notes = []
   for (const arg of argv) {
-    const { name, from, to } = parseArg(arg)
-    if (from !== undefined && (from < 1 || to < from)) {
+    const { name, from, to, bytes } = parseArg(arg)
+    if (from !== undefined && (from < 1 || to < from || (bytes && bytes[1] <= bytes[0]))) {
       notes.push(`BAD RANGE: ${arg}`)
       continue
     }
-    const path = resolve(cwd, name)
+    const path = resolve(root, name)
     const target = real(path)
     if (![root, ...allowedReal].some((parent) => inside(parent, path) && inside(parent, target))) {
       notes.push(`REFUSED: ${name} is outside the repository root`)
@@ -64,25 +66,49 @@ export const readMany = (argv, { cwd = process.cwd(), allowed = ALLOWED } = {}) 
     }
     const lines = readFileSync(path, 'utf8').split('\n')
     if (lines.at(-1) === '') lines.pop()
+    const shown = inside(root, path) ? relative(root, path) : path
+    if (lines.length === 0 && from === undefined) {
+      notes.push(`EMPTY: ${shown}`)
+      continue
+    }
     const start = from ?? 1
     if (start > lines.length) {
       notes.push(`NOT FOUND: ${name}:${start}-${to} is past the end (the file has ${lines.length} lines)`)
       continue
     }
+    if (bytes) {
+      const part = sliceBytes(lines[start - 1], bytes[0], bytes[1])
+      if (part.to <= part.from) {
+        notes.push(`BAD RANGE: ${arg} (no whole character in the range)`)
+        continue
+      }
+      blocks.push({
+        label: `${shown}:${start}@${part.from}-${part.to}`,
+        first: start,
+        lines: [part.text],
+        path: shown,
+        offset: part.from,
+        fullBytes: part.total,
+        rest: () => `${shown}:${start}@${part.from}-${part.to}`,
+      })
+      continue
+    }
     const end = Math.min(to ?? lines.length, lines.length)
     const clamped = to !== undefined && to > lines.length
-    const shown = isAbsolute(name) && inside(root, path) ? relative(root, path) : name
     blocks.push({
       label: `${shown}:${start}-${end}${clamped ? ` (the file has ${lines.length} lines)` : ''}`,
       first: start,
       lines: lines.slice(start - 1, end),
+      path: shown,
+      from: start,
+      to: end,
     })
   }
-  const { text, truncated } = fit(blocks, notes)
+  const { text, truncated, overflow } = fit(blocks, notes)
   return {
     output: text,
     code:
-      notes.length > 0 ? 1
+      notes.some(isError) || overflow ? 1
       : truncated ? 3
       : 0,
   }

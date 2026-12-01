@@ -198,10 +198,10 @@ test('a missing task is NOT FOUND, exit 1, and the diff stat still prints', () =
   assert.match(output, /^NOT FOUND: task 9 in openspec\/changes\/7-demo\/tasks\.md$/m)
   assert.match(output, /diff stat/)
 })
-test('a task with no Read line prints a note and exit 0', () => {
+test('a task with no Read line prints a note and exits 1', () => {
   const repo = makeRepo()
   const { output, code } = run(repo, ['7-demo', '--task', '3'])
-  assert.equal(code, 0)
+  assert.equal(code, 1)
   assert.match(output, /^NOTE: Task 3 has no Read: line$/m)
 })
 test('prints a D section with its sub sections, and ignores a heading in a code fence', () => {
@@ -391,18 +391,26 @@ test('a change in the archive does not hide a change of the same name outside it
   const { output } = run(repo, ['7-demo', '--task', '1'])
   assert.doesNotMatch(output, /OLD/)
 })
-test('an output over 40 KB is cut at a whole line, listed, and exits 3', () => {
+test('an output over 40 KB is cut at a whole line, listed with arguments, and exits 3; later parts that fit print', () => {
   const big = `${Array.from({ length: 800 }, (_, i) => `filler line number ${i} ${'w'.repeat(60)}`).join('\n')}\n`
   const repo = makeRepo({
-    readLines: ['design.md D1, "Big", D2'],
-    files: { 'openspec/changes/7-demo/design.md': `${DESIGN}\n## Big\n\n${big}\n## After\n\nAfter text.\n` },
+    readLines: ['design.md D1, "Big", "Big2", D2'],
+    files: {
+      'openspec/changes/7-demo/design.md': `${DESIGN}\n## Big\n\n${big}\n## Big2\n\n${big}\n## After\n\nAfter text.\n`,
+    },
   })
   const { output, code } = run(repo, ['7-demo', '--task', '1'])
   assert.equal(code, 3)
   assert.ok(Buffer.byteLength(output) <= 40 * 1024)
-  assert.match(output, /^CUT: .*design\.md:\d+-\d+ \(Big\) after line \d+; continue from line \d+$/m)
-  assert.match(output, /^NOT PRINTED: .*\(D2\)/m)
+  const cut =
+    /^CUT: (openspec\/changes\/7-demo\/design\.md):\d+-\d+ \(Big\) after line (\d+); rest: \1:(\d+)-\d+$/m.exec(output)
+  assert.ok(cut)
+  assert.equal(Number(cut[3]), Number(cut[2]) + 1)
+  assert.match(output, /^NOT PRINTED: .*\(Big2\); read: openspec\/changes\/7-demo\/design\.md:\d+-\d+$/m)
+  assert.match(output, /^READ THE REST: node \S*read-many\.mjs \S+ \S+$/m)
+  assert.match(output, /D2 text\./)
   assert.match(output, /==> diff stat against .* <==\n.*\|/)
+  assert.match(output.trimEnd().split('\n').at(-1), /changed/)
 })
 test('NOT FOUND with a cut exits 1', () => {
   const big = `${Array.from({ length: 800 }, (_, i) => `filler line number ${i} ${'w'.repeat(60)}`).join('\n')}\n`
@@ -469,4 +477,178 @@ test('the newest archive folder of the same change name wins', () => {
   const { output } = run(repo, ['8-twice', '--task', '1'])
   assert.match(output, /NEWER/)
   assert.doesNotMatch(output, /OLDER/)
+})
+
+const withDesign = (design, readLines) =>
+  makeRepo({ readLines: [readLines], files: { 'openspec/changes/7-demo/design.md': design } })
+const task1 = (repo) => run(repo, ['7-demo', '--task', '1'])
+const withTasks = (task) =>
+  makeRepo({
+    files: {
+      'openspec/changes/7-demo/tasks.md': `# Tasks\n\n## Task 1: First\n\n${task}\n\n## Task 2: Next\n\nNEXT\n`,
+    },
+  })
+
+test('the continuation lines of a Read line are part of it, up to a blank line, a list item, or a heading', () => {
+  const repo = withTasks('Read: design.md D1,\n  D2, "Interfaces"\n- [ ] 1.1 D10\n\nD10 again')
+  const { output } = task1(repo)
+  assert.match(output, /D1 text/)
+  assert.match(output, /D2 text/)
+  assert.match(output, /Interfaces text/)
+  assert.doesNotMatch(output, /D10 text/)
+})
+test('each Read line of a task is read, with a bold, list, or lowercase form', () => {
+  const repo = withTasks('**Read:** design.md D1\n\n- Read: design.md D2\n\nread: design.md "Interfaces"')
+  const { output, code } = task1(repo)
+  assert.equal(code, 0)
+  assert.match(output, /D1 text/)
+  assert.match(output, /D2 text/)
+  assert.match(output, /Interfaces text/)
+})
+test('an empty Read line is a note and exits 1', () => {
+  const { output, code } = task1(withTasks('Read:\n\ntext'))
+  assert.equal(code, 1)
+  assert.match(output, /^NOTE: Task 1 has an empty Read: line$/m)
+})
+const FENCED = (open, body, close) =>
+  `# Design\n\n## Real\n\n${open}\n${body}\n${close}\n\nReal tail.\n\n## After\n\nAfter text.\n`
+test('a ~~~ fence hides a heading and a ``` line inside it does not close it', () => {
+  const repo = withDesign(FENCED('~~~', '```\n## fake one\n```\n## fake two', '~~~'), 'design.md "Real"')
+  const { output } = task1(repo)
+  assert.match(output, /## fake two/)
+  assert.match(output, /Real tail\./)
+  assert.doesNotMatch(output, /After text/)
+})
+test('a fence closes only with the same character, at least the same length, and no info text', () => {
+  const repo = withDesign(FENCED('````', '```\n## fake one\n````js\n## fake two\n~~~~', '````'), 'design.md "Real"')
+  const { output } = task1(repo)
+  assert.match(output, /## fake two/)
+  assert.match(output, /Real tail\./)
+  assert.doesNotMatch(output, /After text/)
+})
+test('a heading inside an HTML comment is no heading', () => {
+  const repo = withDesign(
+    '# Design\n\n## Real\n\n<!--\n## hidden\n-->\n\nTail.\n\n## After\n\nAfter text.\n',
+    'design.md "Real"',
+  )
+  const { output } = task1(repo)
+  assert.match(output, /## hidden/)
+  assert.match(output, /Tail\./)
+  assert.doesNotMatch(output, /After text/)
+})
+test('the diff stat is last, has at most 60 file lines and the summary, and stays when the output is cut', () => {
+  const files = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`many/f${i}.txt`, `${i}\n`]))
+  const repo = makeRepo({ files })
+  const { output } = task1(repo)
+  const stat = output.slice(output.indexOf('==> diff stat'))
+  const lines = stat.trimEnd().split('\n').slice(1)
+  assert.ok(lines.length <= 63, String(lines.length))
+  assert.match(stat, /\.\.\. and \d+ more files/)
+  assert.match(lines.at(-1), /files? changed/)
+  const big = `${Array.from({ length: 900 }, (_, i) => `row ${i} ${'w'.repeat(70)}`).join('\n')}\n`
+  const cut = makeRepo({
+    readLines: ['design.md "Big"'],
+    files: { ...files, 'openspec/changes/7-demo/design.md': `${DESIGN}\n## Big\n\n${big}` },
+  })
+  const result = task1(cut)
+  assert.equal(result.code, 3)
+  assert.match(result.output.trimEnd().split('\n').at(-1), /files? changed/)
+  assert.ok(Buffer.byteLength(result.output) <= 40 * 1024)
+})
+test('overlapping and equal ranges of one file print once and name all labels', () => {
+  const repo = makeRepo({ readLines: ['design.md "Decisions", D1, D2, "Decisions"'] })
+  const { output } = task1(repo)
+  assert.equal(output.split('D1 text.').length, 2)
+  assert.equal(output.split('D2 text.').length, 2)
+  assert.match(output, /design\.md:\d+-\d+ \(Decisions; D1; D2\)/)
+})
+test('a section that overlaps the task section merges with it', () => {
+  const repo = makeRepo({ readLines: ['"Task 1: First" of this file'] })
+  const { output } = task1(repo)
+  assert.equal(output.split('Files: a.').length, 2)
+  assert.match(output, /tasks\.md:\d+-\d+ \(Task 1; Task 1: First\)/)
+})
+test('spec from "Name" prints from that requirement to the end of the spec', () => {
+  const { output, code } = task1(makeRepo({ readLines: ['spec `wishem/a/alpha` (from "The beta rule")'] }))
+  assert.equal(code, 0)
+  assert.match(output, /SHALL beta/)
+  assert.match(output, /SHALL gamma/)
+  assert.doesNotMatch(output, /SHALL alpha/)
+})
+test('spec first <number> requirements and the last requirement print exactly these', () => {
+  const first = task1(makeRepo({ readLines: ['spec `wishem/a/alpha` (the first two requirements)'] }))
+  assert.match(first.output, /SHALL alpha/)
+  assert.match(first.output, /SHALL beta/)
+  assert.doesNotMatch(first.output, /SHALL gamma/)
+  const one = task1(makeRepo({ readLines: ['spec `wishem/a/alpha` (the first 1 requirement)'] }))
+  assert.doesNotMatch(one.output, /SHALL beta/)
+  const last = task1(makeRepo({ readLines: ['spec `wishem/a/alpha` (the last requirement)'] }))
+  assert.match(last.output, /SHALL gamma/)
+  assert.doesNotMatch(last.output, /SHALL beta/)
+  const many = task1(makeRepo({ readLines: ['spec `wishem/a/alpha` (the first ten requirements)'] }))
+  assert.equal(many.code, 1)
+  assert.match(many.output, /^NOT FOUND: spec wishem\/a\/alpha has 3 requirements, not 10$/m)
+})
+test('an unknown qualifier prints the whole section or spec and a WHOLE line', () => {
+  const spec = task1(makeRepo({ readLines: ['spec `wishem/a/alpha` (the odd ones)'] }))
+  assert.equal(spec.code, 0)
+  assert.match(spec.output, /SHALL alpha/)
+  assert.match(spec.output, /SHALL gamma/)
+  assert.match(spec.output, /^WHOLE: spec wishem\/a\/alpha \(the qualifier "the odd ones" is not applied\)$/m)
+  const design = task1(makeRepo({ readLines: ['design.md "Interfaces" (the first table), D2 (probes)'] }))
+  assert.match(design.output, /Sub text\./)
+  assert.match(design.output, /^WHOLE: design\.md "Interfaces" \(the qualifier "the first table" is not applied\)$/m)
+  assert.match(design.output, /^WHOLE: design\.md D2 \(the qualifier "probes" is not applied\)$/m)
+  const guide = task1(makeRepo({ readLines: ['design.md test guide steps 5 to 8 (with 5a)'] }))
+  assert.match(
+    guide.output,
+    /^WHOLE: design\.md "The test guide" \(the qualifier "steps 5 to 8; with 5a" is not applied\)$/m,
+  )
+})
+test('a known qualifier (all) prints no WHOLE line', () => {
+  const { output } = task1(makeRepo({ readLines: ['design.md "The test guide" (all), D2'] }))
+  assert.doesNotMatch(output, /^WHOLE:/m)
+})
+test('an exact name wins over a name that differs in case', () => {
+  const repo = withDesign('# Design\n\n## Alpha\n\nUPPER\n\n## alpha\n\nlower\n', 'design.md "alpha"')
+  const { output } = task1(repo)
+  assert.match(output, /lower/)
+  assert.doesNotMatch(output, /UPPER/)
+})
+test('the words test guide match in any case', () => {
+  const { output } = task1(makeRepo({ readLines: ['design.md Test Guide steps 1 to 2'] }))
+  assert.match(output, /Guide text\./)
+})
+test('the name archive is no change, even with an archive folder', () => {
+  const repo = makeRepo()
+  mkdirSync(join(repo, 'openspec/changes/archive/2026-01-01-1-x'), { recursive: true })
+  writeFileSync(join(repo, 'openspec/changes/archive/2026-01-01-1-x/tasks.md'), '# T\n')
+  const { output, code } = run(repo, ['archive'])
+  assert.equal(code, 1)
+  assert.match(output, /^NOT FOUND: change archive/m)
+})
+test('a section ends at a heading of its own depth or a smaller one, and keeps deeper headings', () => {
+  const { output } = task1(makeRepo({ readLines: ['design.md D10, "Decisions"'] }))
+  assert.match(output, /D1 detail text\./)
+  const d10 = task1(makeRepo({ readLines: ['design.md D10'] })).output
+  assert.match(d10, /D10 text/)
+  assert.doesNotMatch(d10, /Interfaces text/)
+})
+test('a spec name with no capability before it is NOT FOUND, and the rest prints', () => {
+  const { output, code } = task1(makeRepo({ readLines: ['design.md D1; spec "The alpha rule"'] }))
+  assert.equal(code, 1)
+  assert.match(output, /^NOT FOUND: the Read: line has a part that the script cannot place: /m)
+  assert.match(output, /D1 text/)
+})
+test('an exact requirement name of the main spec wins over a name of the delta that differs in case', () => {
+  const repo = makeRepo({
+    readLines: ['spec `wishem/a/alpha` "The alpha rule"'],
+    files: {
+      'openspec/changes/7-demo/specs/wishem/a/alpha/spec.md':
+        '## ADDED Requirements\n\n### Requirement: THE ALPHA RULE\n\nDELTA loose.\n',
+    },
+  })
+  const { output } = task1(repo)
+  assert.match(output, /OLD alpha text\./)
+  assert.doesNotMatch(output, /DELTA loose/)
 })

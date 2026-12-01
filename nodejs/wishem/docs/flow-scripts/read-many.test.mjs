@@ -123,19 +123,72 @@ test('a file inside the repository by an absolute path is read', () => {
   assert.equal(code, 0)
   assert.match(output, /1  A/)
 })
-test('the total is at most 40 KB: cut at a whole line, listed, exit 3', () => {
+test('the total is at most 40 KB: cut at a whole line, the rest by argument, exit 3', () => {
   const line = 'x'.repeat(99)
   const text = `${Array.from({ length: 500 }, () => line).join('\n')}\n`
-  const repo = makeRepo({ 'big.txt': text, 'next.txt': 'N\n', 'last.txt': 'L\n' })
+  const repo = makeRepo({ 'big.txt': text, 'next.txt': text, 'last.txt': 'L\n' })
   const { output, code } = run(repo, ['big.txt', 'next.txt', 'last.txt'])
   assert.equal(code, 3)
   assert.ok(bytes(output) <= 40 * 1024, String(bytes(output)))
   const shown = output.split('\n').filter((l) => /^ *\d+  x{99}$/.test(l)).length
   assert.ok(shown > 250 && shown < 500)
-  assert.match(output, new RegExp(`^CUT: big\\.txt:1-500 after line ${shown}; continue from line ${shown + 1}$`, 'm'))
-  assert.match(output, /^NOT PRINTED: next\.txt:1-1; continue from line 1$/m)
-  assert.match(output, /^NOT PRINTED: last\.txt:1-1; continue from line 1$/m)
-  assert.doesNotMatch(output, /1  N/)
+  assert.match(output, new RegExp(`^CUT: big\\.txt:1-500 after line \\d+; rest: big\\.txt:\\d+-500$`, 'm'))
+  assert.match(output, /^NOT PRINTED: next\.txt:1-500; read: next\.txt:1-500$/m)
+  assert.match(output, /^READ THE REST: node \S*read-many\.mjs big\.txt:\d+-500 next\.txt:1-500$/m)
+  assert.match(output, /1  L$/m)
+})
+test('the total counts bytes, not characters', () => {
+  const text = `${Array.from({ length: 500 }, () => '€'.repeat(60)).join('\n')}\n`
+  const repo = makeRepo({ 'wide.txt': text })
+  const { output, code } = run(repo, ['wide.txt'])
+  assert.equal(code, 3)
+  assert.ok(bytes(output) <= 40 * 1024, String(bytes(output)))
+})
+test('a line over the limit prints cut, and the byte argument reads the rest', () => {
+  const long = 'é'.repeat(12_000)
+  const repo = makeRepo({ 'long.txt': `first\n${long}\nlast\n` })
+  const cut = run(repo, ['long.txt'])
+  const marker = /\[bytes 0-(\d+) of 24000; rest: long\.txt:2@(\d+)-(\d+)\]/.exec(cut.output)
+  assert.ok(marker)
+  assert.match(cut.output, /3  last$/m)
+  const rest = run(repo, [`long.txt:2@${marker[2]}-${marker[3]}`])
+  assert.equal(rest.code, 0)
+  assert.match(rest.output, new RegExp(`^==> long\\.txt:2@${marker[2]}-${marker[3]} <==$`, 'm'))
+  const inside = run(repo, ['long.txt:2@1-2'])
+  assert.match(inside.output, /^==> long\.txt:2@0-2 <==\n2  é$/m)
+  const euro = makeRepo({ 'e.txt': '€€\n' })
+  const bad = run(euro, ['e.txt:1@1-2'])
+  assert.equal(bad.code, 1)
+  assert.match(bad.output, /^BAD RANGE: /m)
+})
+test('the byte ranges of a line print every character once', () => {
+  const long = 'aé€'.repeat(5000)
+  const repo = makeRepo({ 'long.txt': `${long}\n` })
+  let from = 0
+  let text = ''
+  for (let guard = 0; from < Buffer.byteLength(long) && guard < 20; guard += 1) {
+    const { output } = run(repo, [`long.txt:1@${from}-${from + 7000}`])
+    const [, header, body] = /^==> (.*) <==\n1  (.*)$/s.exec(output)
+    const [, start, end] = /@(\d+)-(\d+)$/.exec(header)
+    assert.equal(Number(start) <= from, true)
+    text += body
+    from = Number(end)
+  }
+  assert.equal(text, long)
+})
+test('an empty file prints EMPTY with exit 0, and a line argument is that one line', () => {
+  const repo = makeRepo({ 'empty.txt': '', 'a.txt': 'A\nB\nC\n' })
+  const empty = run(repo, ['empty.txt'])
+  assert.equal(empty.code, 0)
+  assert.match(empty.output, /^EMPTY: empty\.txt$/m)
+  const line = run(repo, ['a.txt:2'])
+  assert.equal(line.output, '==> a.txt:2-2 <==\n2  B')
+})
+test('a relative path starts at the repository root and the label is repository-relative', () => {
+  const repo = makeRepo({ 'd/a.txt': 'A\n' })
+  const { output, code } = run(join(repo, 'd'), ['d/a.txt'])
+  assert.equal(code, 0)
+  assert.match(output, /^==> d\/a\.txt:1-1 <==$/m)
 })
 test('a cut prints no part of a line', () => {
   const text = `${Array.from({ length: 2000 }, (_, i) => `row${i + 1} ${'y'.repeat(37 + (i % 7))}`).join('\n')}\n`
