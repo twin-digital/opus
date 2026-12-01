@@ -207,6 +207,7 @@ describe('a record that does not apply stops the replay', () => {
     const error = thrown(() => replayed(record))
     expect(error).toBeInstanceOf(ReplayError)
     expect((error as ReplayError).seq).toBe(1)
+    expect((error as ReplayError).message).toBe('The input 1 of the record does not apply: Rejected: unknown-type.')
   })
 
   it('throws a ReplayError for a rewind that the hub rejects', () => {
@@ -240,20 +241,30 @@ describe('a record that does not apply stops the replay', () => {
   })
 
   it.each([
-    ['a null input', null],
-    ['a source that is not a string', { seq: 1, source: 7, type: 'counter/add', payload: null }],
-    ['a source that is not an ID', { seq: 1, source: 'Not An ID', type: 'counter/add', payload: null }],
-    ['a type that is not a string', { seq: 1, source: 'keyboard', type: 7, payload: null }],
-    ['a type that is not an input type', { seq: 1, source: 'keyboard', type: 'nothing', payload: null }],
-    ['a number that is not an integer', { seq: 1.5, source: 'keyboard', type: 'counter/add', payload: null }],
-    ['a number that is a string', { seq: '1', source: 'keyboard', type: 'counter/add', payload: null }],
-  ])('throws a HubConfigurationError for %s in the record', (_name, input) => {
+    ['a null input', null, 'is not an object'],
+    ['a number as input', 7, 'is not an object'],
+    ['a source that is not a string', { seq: 1, source: 7, type: 'counter/add', payload: null }, 'source'],
+    ['a source that is not an ID', { seq: 1, source: 'Not An ID', type: 'counter/add', payload: null }, 'source'],
+    ['a type that is not a string', { seq: 1, source: 'keyboard', type: 7, payload: null }, 'type'],
+    ['a type that is not an input type', { seq: 1, source: 'keyboard', type: 'nothing', payload: null }, 'type'],
+    [
+      'a number that is not an integer',
+      { seq: 1.5, source: 'keyboard', type: 'counter/add', payload: null },
+      'sequence number',
+    ],
+    [
+      'a number that is a string',
+      { seq: '1', source: 'keyboard', type: 'counter/add', payload: null },
+      'sequence number',
+    ],
+  ])('throws a HubConfigurationError for %s in the record', (_name, input, part) => {
     const state = { counter: { count: 0 }, label: { text: 'none' }, other: { n: 0 } }
     const record = { start: { seq: 0, state }, inputs: [input] } as unknown as HubRecord
     const error = thrown(() => replayed(record))
     expect(error).toBeInstanceOf(HubConfigurationError)
     expect(error).not.toBeInstanceOf(ReplayError)
     expect((error as Error).message).toContain('position 0')
+    expect((error as Error).message).toContain(part)
   })
 
   it('throws a HubConfigurationError for a list of inputs that is not an array', () => {

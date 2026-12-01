@@ -125,7 +125,7 @@ const manualChannel = () => {
   let deliver: (text: string) => void = () => undefined
   let closeListener: () => void = () => undefined
   const sent: string[] = []
-  const state = { failSend: false, closes: 0 }
+  const state = { failSend: false, failClose: false, closes: 0 }
   const channel: Channel = {
     send: (text) => {
       if (state.failSend) {
@@ -141,6 +141,9 @@ const manualChannel = () => {
     },
     close: () => {
       state.closes++
+      if (state.failClose) {
+        throw new Error('The channel is closed.')
+      }
     },
   }
   return {
@@ -183,6 +186,36 @@ describe('the start of a link', () => {
     link.deliver({ t: 'refused', reason: 'id-in-use', message: 'No.' })
     await expect(opening).rejects.toBeInstanceOf(LinkRefusedError)
     expect(link.state.closes).toBe(1)
+  })
+
+  it.each([
+    ['a refusal', { t: 'refused', reason: 'id-in-use', message: 'No.' }],
+    ['a message that is not welcome', { t: 'event', event: 'started' }],
+    ['a welcome of a different protocol version', { ...welcomeMessage, protocol: 2 }],
+  ])('closes the channel one time for %s, also when more messages come', async (_name, message) => {
+    const link = manualChannel()
+    const opening = openLink(link.channel, [page])
+    link.deliver(message)
+    await opening.catch(() => undefined)
+    link.deliver(message)
+    expect(link.state.closes).toBe(1)
+  })
+
+  it('does not close the channel for a message after the channel closes before welcome', async () => {
+    const link = manualChannel()
+    const opening = openLink(link.channel, [page])
+    link.close()
+    await opening.catch(() => undefined)
+    link.deliver({ t: 'event', event: 'started' })
+    expect(link.state.closes).toBe(0)
+  })
+
+  it('rejects with the refusal when the channel throws on close', async () => {
+    const link = manualChannel()
+    link.state.failClose = true
+    const opening = openLink(link.channel, [page])
+    link.deliver({ t: 'refused', reason: 'id-in-use', message: 'No.' })
+    await expect(opening).rejects.toBeInstanceOf(LinkRefusedError)
   })
 
   it('gives a frozen copy of the welcome state and a frozen list of ports', async () => {
@@ -618,6 +651,14 @@ describe('a remote port sends inputs', () => {
     expect((failure as Error).message).toBe('plain text')
   })
 
+  it('rejects with the Error that a payload throws', async () => {
+    const { link } = await connectRaw()
+    const failure = await link.ports['page-controls']
+      .submit({ type: 'a/b', payload: { n: 1n } })
+      .catch((e: unknown) => e)
+    expect(failure).toBeInstanceOf(TypeError)
+  })
+
   it('ends the link and rejects the request when the channel send throws', async () => {
     const manual = manualChannel()
     const opening = openLink(manual.channel, [page, controls])
@@ -651,6 +692,28 @@ describe('the end of a link', () => {
     expect(await caught).toBeInstanceOf(LinkClosedError)
     expect(link.ports.page.read().time).toEqual({ ticks: 1 })
     expect(counts.clientClose).toBe(1)
+  })
+
+  it('ends on link.close and resolves closed when the channel throws on close', async () => {
+    const manual = manualChannel()
+    const opening = openLink(manual.channel, [page, controls])
+    manual.deliver(welcomeMessage)
+    const link = await opening
+    manual.state.failClose = true
+    expect(() => {
+      link.close()
+    }).not.toThrow()
+    await link.closed
+    expect(manual.state.closes).toBe(1)
+  })
+
+  it('names the errors and gives the default message', () => {
+    const refused = new LinkRefusedError('id-in-use', 'No.', [1])
+    expect(refused.name).toBe('LinkRefusedError')
+    expect([refused.reason, refused.message, refused.supported]).toEqual(['id-in-use', 'No.', [1]])
+    const closed = new LinkClosedError()
+    expect(closed.name).toBe('LinkClosedError')
+    expect(closed.message).toBe('The link is closed.')
   })
 
   it('ends the link and rejects the waiting request for a result with a result and an error', async () => {
