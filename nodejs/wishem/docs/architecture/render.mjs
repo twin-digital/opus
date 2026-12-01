@@ -1334,7 +1334,7 @@ const containers = {
     designerArrow(12, 'quiet', cWorkbenchScripts, cWorkbenchScripts.y + 40, 'Edits files [text editor]', 625),
 
     // The workbench process
-    stacked('quiet', cPage, cProcess, 100, 'Gets page code,\nbytes, sends\nfiles [HTTP]'),
+    stacked('quiet', cPage, cProcess, 100, 'Gets page code\nand bytes,\nsends imported\nfiles [HTTP]'),
     stacked('flow', cPage, cProcess, 265, 'Connects to the hub\nand to each product\nconstruct [WebSocket]'),
     stacked(
       'flow',

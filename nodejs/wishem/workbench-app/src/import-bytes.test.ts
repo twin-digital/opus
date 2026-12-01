@@ -1,7 +1,8 @@
 // @vitest-environment node
 // Tests the import route with a real `http` server on port 0 and a `put` that records its calls.
-// Limits: each `fetch` has 3 s. The file runs in less than 10 s.
-import { afterEach, describe, expect, it } from 'vitest'
+// Limits: each `fetch` has 3 s, and the longest test sends 7 of them (21 s). The test timeout is 30 s and the hook
+// timeout is 5 s. The file runs in less than 10 s.
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { importPlugin } from '../scripts/import-bytes.js'
 import {
   importHeaders,
@@ -11,6 +12,8 @@ import {
   type ImportServer,
   type ImportServerOptions,
 } from './test/import-http.js'
+
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 5000 })
 
 const PNG = pngHeader(2, 2)
 
@@ -285,7 +288,6 @@ describe('the import route: a failure of put', () => {
     expect(server?.logs).toEqual(['wishem: error: the import failed (disk full /secret/path)'])
     fail = false
     expect((await post()).status).toBe(200)
-    await new Promise((resolve) => setImmediate(resolve))
     expect(server?.unhandled).toEqual([])
   })
 })

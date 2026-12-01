@@ -1,10 +1,13 @@
 // @vitest-environment node
 // Tests the limits of the import route with limits of the test and `http.request`. A body or a `put` is held at a
-// promise of the test. Each wait has 5 s. The file runs in less than 10 s.
+// promise of the test. Each wait has 5 s, and the longest test has 6 waits (30 s). The test timeout is 40 s (the sum,
+// and 10 s for the start and the actions), and the hook timeout is 5 s. The file runs in less than 10 s.
 import { request, type IncomingHttpHeaders } from 'node:http'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PutBytesResult } from '@thrashplay/wishem-host-nodejs'
 import { IMPORT_ORIGIN, IMPORT_WAIT_MS, pngHeader, startImportServer, type ImportServer } from './test/import-http.js'
+
+vi.setConfig({ testTimeout: 40_000, hookTimeout: 5000 })
 
 const PNG = pngHeader(2, 2)
 const OK: PutBytesResult = { ok: true, hash: 'sha256-test', entry: { mediaType: 'image/png', size: PNG.length } }
@@ -88,13 +91,17 @@ const whole = (headers: Record<string, string | number> = {}) => {
   return sent
 }
 
-/** A `put` that waits for `release`. `until(n)` resolves when `put` has n calls. */
+/** A `put` that waits for `release`. `until(n)` resolves when `put` has n calls, `ended` when a call returns. */
 const heldPut = () => {
   let release: () => void = () => undefined
   const gate = new Promise<void>((resolve) => {
     release = resolve
   })
   let calls = 0
+  let ends: () => void = () => undefined
+  const ended = new Promise<void>((resolve) => {
+    ends = resolve
+  })
   const waiting: { count: number; resolve: () => void }[] = []
   return {
     put: async (): Promise<PutBytesResult> => {
@@ -105,11 +112,13 @@ const heldPut = () => {
           item.resolve()
         })
       await gate
+      ends()
       return OK
     },
     release: () => {
       release()
     },
+    ended: () => within(ended, 'put ends'),
     until: (n: number) =>
       within(
         new Promise<void>((resolve) => {
@@ -229,7 +238,7 @@ describe('the import route: a client that goes away', () => {
     // The slot stays until `put` ends.
     expect((await within(whole().done, 'while put is held')).status).toBe(429)
     held.release()
-    await new Promise((resolve) => setImmediate(resolve))
+    await held.ended()
     expect((await within(whole().done, 'the next import')).status).toBe(200)
     expect(server.puts).toHaveLength(2)
     expect(server.unhandled).toEqual([])
