@@ -3,7 +3,7 @@
 // clean tree, changeset, merge of origin/main, spec checks, archive, Prettier, spec validation,
 // render check, commit, finish-check, check-change, push through ship.mjs.
 // Records each done step with the head in .superpowers/finish-<change>.json. A second call continues
-// at the first step that is not done. A new commit makes the steps invalid, and they run again.
+// after the last step with the current head. A new commit changes the head, so each step runs again.
 // Exit codes: 0 done, 1 a step failed, 2 usage or refusal, 3 merge conflict or open merge,
 // 4 spec comparison needed (--specs-checked continues), 5 no changeset, 6 unexpected dirty files,
 // 7 check-change not finished (run again), 75 no free heavy slot (run again), 124 heavy timeout.
@@ -11,7 +11,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const TAIL_LINES = 5
@@ -41,13 +41,36 @@ class Stop extends Error {
   }
 }
 
+const MAX_LINE = 300
 const lines = (text) => text.split('\n').filter((line) => line !== '')
+const names = (text) => text.split('\0').filter((name) => name !== '')
+const fit = (text) =>
+  text
+    .split('\n')
+    .map((line) => (line.length > MAX_LINE ? `${line.slice(0, MAX_LINE - 3)}...` : line))
+    .join('\n')
+
+// Items of a `validate --json` output, or undefined. Reads stdout when it exists.
+const parseValidate = (result) => {
+  const text = result.stdout ?? result.out
+  try {
+    const items = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).items
+    return Array.isArray(items) ? items : undefined
+  } catch {
+    return undefined
+  }
+}
 const tail = (text, count = TAIL_LINES) => lines(text).slice(-count)
 
-const defaultTools = (root) => {
+/** Returns the tools of the steps. The optional `exec` replaces `spawnSync`. */
+export const defaultTools = (root, exec = spawnSync) => {
   const spawn = (command, args, cwd = root) => {
-    const result = spawnSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
-    return { status: result.status ?? 1, out: `${result.stdout ?? ''}${result.stderr ?? ''}` }
+    const result = exec(command, args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+    return {
+      status: result.status ?? 1,
+      out: `${result.stdout ?? ''}${result.stderr ?? ''}`,
+      stdout: result.stdout ?? '',
+    }
   }
   const heavy = (args, cwd) => spawn(process.execPath, [HEAVY, ...args], cwd)
   const prettierArgs = ['pnpm', 'exec', 'prettier', '--write', '--ignore-unknown']
@@ -56,16 +79,14 @@ const defaultTools = (root) => {
     prettier: (files) => {
       let last = { status: 0, out: '' }
       for (let at = 0; at < files.length && last.status === 0; at += 200) {
-        last = heavy([...prettierArgs, ...files.slice(at, at + 200)])
+        last = heavy([...prettierArgs, '--', ...files.slice(at, at + 200)])
       }
       return last
     },
     validate: (cwd, id) =>
       heavy(
         [
-          'pnpm',
-          'exec',
-          'openspec',
+          join(root, 'node_modules', '.bin', 'openspec'),
           'validate',
           ...(id === undefined ? ['--specs'] : [id, '--type', 'spec']),
           '--strict',
@@ -89,7 +110,7 @@ const parseArgs = (argv) => {
     else if (arg.startsWith('--')) return { error: `unknown flag ${arg}` }
     else positional.push(arg)
   }
-  if (positional.length !== 1 || !/^[\w.-]+$/.test(positional[0])) return { error: USAGE }
+  if (positional.length !== 1 || !/^\w[\w.-]*$/.test(positional[0])) return { error: USAGE }
   return { change: positional[0], specsChecked: flags.has('--specs-checked'), noPush: flags.has('--no-push') }
 }
 
@@ -132,6 +153,11 @@ const walkSpecs = (folder) => {
 
 /** Returns `{ output, code }`. The overrides replace the root and the tools. */
 export const finishChange = (argv, overrides = {}) => {
+  const result = runFinish(argv, overrides)
+  return { ...result, output: fit(result.output) }
+}
+
+const runFinish = (argv, overrides) => {
   const parsed = parseArgs(argv)
   if (parsed.error) return { output: `finish-change: ${parsed.error}`, code: 2 }
   const { change, specsChecked, noPush } = parsed
@@ -145,7 +171,21 @@ export const finishChange = (argv, overrides = {}) => {
   }
   const head = () => git('rev-parse', 'HEAD').out
   const stateFile = join(root, '.superpowers', `finish-${change}.json`)
-  const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : {}
+  const readState = () => {
+    if (!existsSync(stateFile)) return {}
+    try {
+      const parsed = JSON.parse(readFileSync(stateFile, 'utf8'))
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed
+    } catch {
+      // The line below names the file.
+    }
+    return undefined
+  }
+  const state = readState()
+  if (state === undefined) {
+    const file = `.superpowers/finish-${change}.json`
+    return { output: `finish-change: ${file} is not valid JSON; delete the file and run again`, code: 2 }
+  }
   state.steps ??= {}
   const save = () => {
     mkdirSync(join(root, '.superpowers'), { recursive: true })
@@ -167,22 +207,29 @@ export const finishChange = (argv, overrides = {}) => {
 
   const changeDir = join(root, 'openspec', 'changes', change)
   const archiveDir = join(root, 'openspec', 'changes', 'archive')
-  const archived = () =>
-    existsSync(archiveDir) && readdirSync(archiveDir).some((name) => name.replace(/^\d{4}-\d{2}-\d{2}-/, '') === change)
+  const archivedDir = () => {
+    if (!existsSync(archiveDir)) return undefined
+    const found = readdirSync(archiveDir).filter((name) => name.replace(/^\d{4}-\d{2}-\d{2}-/, '') === change)
+    return found.length === 0 ? undefined : join(archiveDir, found.toSorted().at(-1))
+  }
+  const archived = () => archivedDir() !== undefined
 
   const branchFiles = () =>
-    lines(git('diff', '--name-only', '--diff-filter=d', 'origin/main...HEAD').out).filter((file) =>
+    names(git('diff', '-z', '--name-only', '--diff-filter=d', 'origin/main...HEAD').out).filter((file) =>
       existsSync(join(root, file)),
     )
-  const dirtyPaths = () =>
-    lines(git('status', '--porcelain', '-uall').out).map((line) =>
-      line
-        .slice(3)
-        .replace(/^.* -> /, '')
-        .replaceAll('"', ''),
-    )
+  // Entries of `status -z` are `XY path`; a rename or copy adds the old path as the next entry.
+  const dirtyPaths = () => {
+    const entries = names(git('status', '--porcelain', '-z', '-uall').out)
+    const paths = []
+    for (let at = 0; at < entries.length; at += 1) {
+      paths.push(entries[at].slice(3))
+      if (/[RC]/.test(entries[at].slice(0, 2))) at += 1
+    }
+    return paths
+  }
   const changedSpecIds = () => {
-    const files = new Set([...lines(git('diff', '--name-only', 'origin/main...HEAD').out), ...dirtyPaths()])
+    const files = new Set([...names(git('diff', '-z', '--name-only', 'origin/main...HEAD').out), ...dirtyPaths()])
     return [...files]
       .map((file) => /^openspec\/specs\/(.+)\/spec\.md$/.exec(file)?.[1])
       .filter((id) => id !== undefined && existsSync(join(root, 'openspec', 'specs', id, 'spec.md')))
@@ -200,8 +247,8 @@ export const finishChange = (argv, overrides = {}) => {
       return 'ok'
     },
     changeset: () => {
-      const added = lines(
-        git('diff', '--name-only', '--diff-filter=A', 'origin/main...HEAD', '--', '.changeset').out,
+      const added = names(
+        git('diff', '-z', '--name-only', '--diff-filter=A', 'origin/main...HEAD', '--', '.changeset').out,
       ).filter((file) => file.endsWith('.md') && !file.endsWith('README.md'))
       if (added.length === 0) {
         throw new Stop(5, ['the branch adds no changeset; write one in .changeset/, commit it, then run again'])
@@ -211,19 +258,14 @@ export const finishChange = (argv, overrides = {}) => {
     merge: () => {
       const fetched = git('fetch', 'origin', 'main')
       if (fetched.status !== 0) throw new Stop(1, ['fetch failed', ...tail(fetched.err)])
-      const mainSha = git('rev-parse', 'origin/main').out
       if (state.base === undefined) {
-        const base = git('merge-base', 'HEAD', 'origin/main').out
-        state.base = base === mainSha ? null : base
+        const base = git('merge-base', 'HEAD', 'origin/main')
+        state.base = base.status === 0 ? base.out : null
         save()
       }
       const merged = git('merge', '--no-edit', 'origin/main')
       if (merged.status !== 0) {
-        if (
-          existsSync(join(root, '.git', 'MERGE_HEAD')) ||
-          git('rev-parse', '-q', '--verify', 'MERGE_HEAD').status === 0
-        )
-          throw conflict()
+        if (mergeOpen()) throw conflict()
         throw new Stop(1, ['merge failed', ...tail(`${merged.out}\n${merged.err}`)])
       }
       return /Already up to date/.test(merged.out) ? 'ok, up to date' : 'ok, merged'
@@ -235,36 +277,47 @@ export const finishChange = (argv, overrides = {}) => {
         state.specsChecked = mainSha
         save()
       }
+      const checkedAt = state.specsChecked
       const found = []
+      // Items that name a requirement that main changed after the commit of main that the agent compared.
+      const again = []
       for (const id of walkSpecs(join(changeDir, 'specs'))) {
         const delta = parseDelta(readFileSync(join(changeDir, 'specs', id, 'spec.md'), 'utf8'))
         const mainPath = `openspec/specs/${id}/spec.md`
         const atMain = git('show', `origin/main:${mainPath}`)
         const mainBlocks = atMain.status === 0 ? requirementBlocks(atMain.out) : new Map()
-        // Requirements that main changed after the branch point.
-        const base = state.base ?? baseFromDelta(id)
+        const sinceCheck =
+          checkedAt === undefined || checkedAt === mainSha || atMain.status !== 0 ?
+            new Set()
+          : changedSince(checkedAt, mainPath, mainBlocks)
+        const add = (name, text) => {
+          found.push(text)
+          if (sinceCheck.has(name)) again.push(text)
+        }
+        const base = oldestBase(id)
         if (base !== undefined && atMain.status === 0) {
-          const atBase = git('show', `${base}:${mainPath}`)
-          const baseBlocks = atBase.status === 0 ? requirementBlocks(atBase.out) : new Map()
-          const changed = new Set(
-            [...new Set([...baseBlocks.keys(), ...mainBlocks.keys()])].filter(
-              (name) => baseBlocks.get(name) !== mainBlocks.get(name),
-            ),
-          )
+          const changed = changedSince(base, mainPath, mainBlocks)
           for (const name of deltaNames(delta))
-            if (changed.has(name)) found.push(`main changed after the branch point: ${id}: ${name}`)
+            if (changed.has(name)) add(name, `main changed after the branch point: ${id}: ${name}`)
         }
         for (const [name, block] of delta.modified) {
           const mainBlock = mainBlocks.get(name)
           if (mainBlock === undefined) continue
           const kept = new Set(scenarioNames(block))
           for (const scenario of scenarioNames(mainBlock)) {
-            if (!kept.has(scenario)) found.push(`MODIFIED lacks a scenario of main: ${id}: ${name}: ${scenario}`)
+            if (!kept.has(scenario)) add(name, `MODIFIED lacks a scenario of main: ${id}: ${name}: ${scenario}`)
           }
         }
       }
       if (found.length === 0) return 'ok, no overlap'
-      if (state.specsChecked === mainSha) return `ok, ${found.length} item(s) checked by the agent`
+      if (checkedAt !== undefined) {
+        if (again.length === 0) return `ok, ${found.length} item(s) checked by the agent`
+        throw new Stop(4, [
+          `${again.length} spec item(s) changed on main after your check. The archive replaces the whole requirement of main.`,
+          ...again.slice(0, 15),
+          'Compare them with main. Fix the delta, commit, and run again; or run again with --specs-checked.',
+        ])
+      }
       throw new Stop(4, [
         `${found.length} spec item(s) need a decision. The archive replaces the whole requirement of main.`,
         ...found.slice(0, 15),
@@ -272,18 +325,19 @@ export const finishChange = (argv, overrides = {}) => {
       ])
     },
     archive: () => {
-      if (!existsSync(changeDir)) {
-        if (archived()) return 'ok, already archived'
-        throw new Stop(2, [`change ${change} is not open and not archived`])
-      }
-      const deltas = walkSpecs(join(changeDir, 'specs')).map((id) => ({
+      const open = existsSync(changeDir)
+      const source = open ? changeDir : archivedDir()
+      if (source === undefined) throw new Stop(2, [`change ${change} is not open and not archived`])
+      const deltas = walkSpecs(join(source, 'specs')).map((id) => ({
         id,
-        delta: parseDelta(readFileSync(join(changeDir, 'specs', id, 'spec.md'), 'utf8')),
+        delta: parseDelta(readFileSync(join(source, 'specs', id, 'spec.md'), 'utf8')),
       }))
-      const result = call('archive', () => tools.archive(change))
-      if (result.status !== 0) throw failed('archive', result)
-      if (existsSync(changeDir) || !archived())
-        throw new Stop(1, ['archive failed: the change is still open or has no archive folder'])
+      if (open) {
+        const result = call('archive', () => tools.archive(change))
+        if (result.status !== 0) throw failed('archive', result)
+        if (existsSync(changeDir) || !archived())
+          throw new Stop(1, ['archive failed: the change is still open or has no archive folder'])
+      }
       for (const { id, delta } of deltas) {
         const path = join(root, 'openspec', 'specs', id, 'spec.md')
         const text = existsSync(path) ? readFileSync(path, 'utf8') : ''
@@ -299,7 +353,7 @@ export const finishChange = (argv, overrides = {}) => {
             throw new Stop(1, [`archive failed: removed requirement "${name}" is still in the main spec ${id}`])
         }
       }
-      return 'ok'
+      return open ? 'ok' : 'ok, already archived'
     },
     prettier: () => {
       const files = [...new Set([...branchFiles(), ...dirtyPaths().filter((file) => existsSync(join(root, file)))])]
@@ -312,12 +366,8 @@ export const finishChange = (argv, overrides = {}) => {
       const ids = changedSpecIds()
       if (ids.length === 0) return 'ok, no changed spec'
       const result = call('validate', () => tools.validate(root))
-      let items
-      try {
-        items = JSON.parse(result.out.slice(result.out.indexOf('{'))).items
-      } catch {
-        throw failed('validate', result)
-      }
+      const items = parseValidate(result)
+      if (items === undefined) throw failed('validate', result)
       const key = (entry) => `${entry.level}|${entry.message}`
       const fresh = []
       for (const item of items.filter((entry) => ids.includes(entry.id) && entry.issues.length > 0)) {
@@ -384,30 +434,57 @@ export const finishChange = (argv, overrides = {}) => {
 
   const commitMessage = `chore(openspec): archive ${change} and sync its specs`
   const conflict = () => {
-    const files = lines(git('diff', '--name-only', '--diff-filter=U').out)
+    const files = names(git('diff', '-z', '--name-only', '--diff-filter=U').out)
     return new Stop(3, [
       `merge of origin/main is open with ${files.length} conflicting file(s); git merge --abort restores the branch`,
       ...files.slice(0, 15),
       'Resolve each file, git add it, git commit --no-verify, then run again.',
     ])
   }
+  const mergeOpen = () => {
+    const path = git('rev-parse', '--git-path', 'MERGE_HEAD')
+    return path.status === 0 && existsSync(resolve(root, path.out))
+  }
   const baseFromDelta = (id) => {
     const file = `openspec/changes/${change}/specs/${id}/spec.md`
     const first = lines(git('log', '--diff-filter=A', '--reverse', '--format=%H', '--', file).out)[0]
     return first === undefined ? undefined : `${first}^`
   }
+  // The older of the base of the first call and the parent of the commit that added the delta.
+  const oldestBase = (id) => {
+    const fromDelta = baseFromDelta(id)
+    if (fromDelta === undefined || !state.base) return fromDelta ?? state.base ?? undefined
+    const older = git('merge-base', fromDelta, state.base)
+    return older.status === 0 && older.out !== '' ? older.out : fromDelta
+  }
+  // Names of the requirements of a spec that differ between a commit and the blocks of main.
+  const changedSince = (ref, mainPath, mainBlocks) => {
+    const atRef = git('show', `${ref}:${mainPath}`)
+    const refBlocks = atRef.status === 0 ? requirementBlocks(atRef.out) : new Map()
+    return new Set(
+      [...new Set([...refBlocks.keys(), ...mainBlocks.keys()])].filter(
+        (name) => refBlocks.get(name) !== mainBlocks.get(name),
+      ),
+    )
+  }
   const mainIssuesOf = (id) => {
+    const shown = git('show', `origin/main:openspec/specs/${id}/spec.md`)
+    if (shown.status !== 0) return new Set()
     const temp = mkdtempSync(join(tmpdir(), 'finish-change-main-'))
     try {
-      const shown = git('show', `origin/main:openspec/specs/${id}/spec.md`)
-      if (shown.status !== 0) return new Set()
       mkdirSync(join(temp, 'openspec', 'specs', id), { recursive: true })
       writeFileSync(join(temp, 'openspec', 'specs', id, 'spec.md'), `${shown.out}\n`)
-      const result = tools.validate(temp, id)
-      const item = JSON.parse(result.out.slice(result.out.indexOf('{'))).items.find((entry) => entry.id === id)
-      return new Set((item?.issues ?? []).map((entry) => `${entry.level}|${entry.message}`))
-    } catch {
-      return new Set()
+      const result = call('validateMain', () => tools.validate(temp, id))
+      const items = parseValidate(result)
+      if (items === undefined) {
+        throw new Stop(1, [
+          `validate of main failed for ${id} (exit ${result.status}), log finish-${change}-validateMain.log`,
+          ...tail(result.out),
+        ])
+      }
+      const item = items.find((entry) => entry.id === id)
+      if (item === undefined) throw new Stop(1, [`validate of main has no result for ${id}`])
+      return new Set(item.issues.map((entry) => `${entry.level}|${entry.message}`))
     } finally {
       rmSync(temp, { recursive: true, force: true })
     }
@@ -423,7 +500,7 @@ export const finishChange = (argv, overrides = {}) => {
     return { output: `finish-change: no change ${change}`, code: 2 }
   if (!existsSync(changeDir) && !archived()) return { output: `finish-change: no change ${change}`, code: 2 }
 
-  if (existsSync(join(root, '.git', 'MERGE_HEAD'))) {
+  if (mergeOpen()) {
     const stop = conflict()
     return { output: stop.lines.join('\n'), code: stop.code }
   }

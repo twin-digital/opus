@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
-import { finishChange } from './finish-change.mjs'
+import { defaultTools, finishChange } from './finish-change.mjs'
 
 const temps = []
 after(() => {
@@ -84,7 +84,7 @@ const SPEC = 'openspec/specs/p/a/c/spec.md'
 const DELTA_FILE = `openspec/changes/${CHANGE}/specs/p/a/c/spec.md`
 
 // A bare origin, a clone `work` on the branch `feat` with one change, and a clone `other` to move main.
-const makeWorld = ({ changeset = true } = {}) => {
+const makeWorld = ({ changeset = true, deltaLate = false } = {}) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'finish-change-test-')))
   temps.push(base)
   const origin = join(base, 'origin.git')
@@ -101,7 +101,7 @@ const makeWorld = ({ changeset = true } = {}) => {
   git(work, 'push', '-q', 'origin', 'main')
   git(work, 'switch', '-q', '-c', 'feat')
   put(work, `openspec/changes/${CHANGE}/proposal.md`, '# p')
-  put(work, DELTA_FILE, DELTA)
+  if (!deltaLate) put(work, DELTA_FILE, DELTA)
   put(work, 'src.txt', 'src')
   if (changeset) put(work, '.changeset/7-x.md', '---\n---\n\nText.\n')
   git(work, 'add', '.')
@@ -379,6 +379,16 @@ test('an issue in a spec that the branch does not change does not stop', () => {
   assert.equal(result.code, 0, result.output)
 })
 
+test('an issue in a spec that the branch changes in a commit stops with exit code 1', () => {
+  const world = makeWorld()
+  put(world.work, 'openspec/specs/p/z/other/spec.md', MAIN_SPEC)
+  git(world.work, 'add', '.')
+  git(world.work, 'commit', '-q', '-m', 'other spec')
+  const result = run(world, [CHANGE], { validate: () => validation('p/z/other', [issue('elsewhere')]) })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /elsewhere/)
+})
+
 test('a failed render check stops with exit code 1', () => {
   const world = makeWorld()
   const result = run(world, [CHANGE], { render: () => ({ status: 1, out: 'stale svg' }) })
@@ -517,5 +527,288 @@ test('an archived change on a rerun does not archive again', () => {
   git(world.work, 'add', 'extra.txt')
   git(world.work, 'commit', '-q', '-m', 'extra')
   assert.equal(run(world).code, 0)
+  assert.equal(count(world, 'archive'), 1)
+})
+
+const R1_BY_MAIN = MAIN_SPEC.replace('Text one.', 'Text one, by main.')
+const mergeMain = (world) => {
+  git(world.work, 'fetch', '-q', 'origin', 'main')
+  git(world.work, 'merge', '-q', '--no-edit', 'origin/main')
+}
+const stateOf = (world) => join(world.work, '.superpowers', `finish-${CHANGE}.json`)
+
+test('a change of main that the agent merged earlier stops with exit code 4 after a second move of main', () => {
+  const world = makeWorld()
+  moveMain(world, SPEC, R1_BY_MAIN)
+  mergeMain(world)
+  moveMain(world, 'other.txt', 'o')
+  const result = run(world)
+  assert.equal(result.code, 4)
+  assert.match(result.output, /R1/)
+  assert.equal(count(world, 'archive'), 0)
+})
+
+test('a REMOVED or RENAMED requirement that main changed after the branch point stops with exit code 4', () => {
+  const sections = [
+    '## REMOVED Requirements\n\n### Requirement: R2\n**Reason**: gone\n',
+    '## RENAMED Requirements\n\n- FROM: `### Requirement: R2`\n- TO: `### Requirement: R2b`\n',
+  ]
+  for (const section of sections) {
+    const world = makeWorld()
+    put(world.work, DELTA_FILE, section)
+    git(world.work, 'commit', '-q', '-a', '-m', 'delta')
+    moveMain(world, SPEC, MAIN_SPEC.replace('Text two.', 'Text two, by main.'))
+    const result = run(world)
+    assert.equal(result.code, 4, section)
+    assert.match(result.output, /R2/)
+    assert.equal(count(world, 'archive'), 0)
+  }
+})
+
+test('a change of main that the agent merged earlier stops with exit code 4 when main moved no more', () => {
+  const world = makeWorld()
+  moveMain(world, SPEC, R1_BY_MAIN)
+  mergeMain(world)
+  assert.equal(run(world).code, 4)
+})
+
+test('a delta written after the merge of the change of main is not stale', () => {
+  const world = makeWorld({ deltaLate: true })
+  moveMain(world, SPEC, R1_BY_MAIN)
+  mergeMain(world)
+  put(world.work, DELTA_FILE, DELTA)
+  git(world.work, 'add', '.')
+  git(world.work, 'commit', '-q', '-m', 'delta')
+  moveMain(world, 'other.txt', 'o')
+  const result = run(world)
+  assert.equal(result.code, 0, result.output)
+})
+
+const failArchive = { archive: () => ({ status: 1, out: 'archive broke' }) }
+const commitFix = (world) => {
+  put(world.work, 'fix.txt', 'f')
+  git(world.work, 'add', 'fix.txt')
+  git(world.work, 'commit', '-q', '-m', 'fix')
+}
+
+test('--specs-checked stays valid when main moves later in a requirement that the delta does not name', () => {
+  const world = makeWorld()
+  moveMain(world, SPEC, R1_BY_MAIN)
+  assert.equal(run(world, [CHANGE, '--specs-checked'], failArchive).code, 1)
+  commitFix(world)
+  moveMain(world, SPEC, R1_BY_MAIN.replace('Text two.', 'Text two, by main.'))
+  const result = run(world)
+  assert.equal(result.code, 0, result.output)
+})
+
+test('--specs-checked is not valid when main changed a named requirement after the check', () => {
+  const world = makeWorld()
+  moveMain(world, SPEC, R1_BY_MAIN)
+  assert.equal(run(world, [CHANGE, '--specs-checked'], failArchive).code, 1)
+  commitFix(world)
+  moveMain(world, SPEC, MAIN_SPEC.replace('Text one.', 'Text one, by main again.'))
+  const result = run(world)
+  assert.equal(result.code, 4)
+  assert.match(result.output, /R1/)
+  assert.equal(JSON.parse(readFileSync(stateOf(world), 'utf8')).specsChecked.length, 40)
+})
+
+test('the validate of main runs with the binary of the repository in the temporary folder', () => {
+  const calls = []
+  const exec = (command, args, options) => {
+    calls.push({ args, cwd: options.cwd })
+    return { status: 0, stdout: 'S', stderr: 'E' }
+  }
+  const tools = defaultTools('/repo', exec)
+  const result = tools.validate('/tmp/x', 'p/a')
+  assert.equal(calls[0].cwd, '/tmp/x')
+  assert.equal(calls[0].args.includes('pnpm'), false)
+  assert.deepEqual(calls[0].args.slice(-7), [
+    '/repo/node_modules/.bin/openspec',
+    'validate',
+    'p/a',
+    '--type',
+    'spec',
+    '--strict',
+    '--json',
+  ])
+  assert.deepEqual([result.stdout, result.out], ['S', 'SE'])
+})
+
+test('Prettier runs in chunks of 200 files with -- before the files', () => {
+  const calls = []
+  const tools = defaultTools('/repo', (command, args) => (calls.push(args), { status: 0, stdout: '', stderr: '' }))
+  tools.prettier(Array.from({ length: 450 }, (_, i) => (i === 0 ? '-dash.md' : `f${i}.md`)))
+  assert.deepEqual(
+    calls.map((args) => args.length - args.indexOf('--') - 1),
+    [200, 200, 50],
+  )
+  assert.equal(calls[0][calls[0].indexOf('--') + 1], '-dash.md')
+})
+
+const mainValidate = (world, onMain) => (root) =>
+  root === world.work ? validation('p/a/c', [issue('old problem')]) : onMain
+test('a failed validate of main stops with its own line and is not read as no issues', () => {
+  const world = makeWorld()
+  const result = run(world, [CHANGE], { validate: mainValidate(world, { status: 1, out: 'boom of openspec' }) })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /validate of main/)
+  assert.match(result.output, /boom of openspec/)
+  assert.doesNotMatch(result.output, /new issue/)
+  assert.equal(count(world, 'render'), 0)
+})
+
+test('a validate of main with no item for the spec stops with exit code 1', () => {
+  for (const out of ['{"items":[]}', '{"items":"x"}']) {
+    const world = makeWorld()
+    const result = run(world, [CHANGE], { validate: mainValidate(world, { status: 0, out }) })
+    assert.equal(result.code, 1, out)
+    assert.match(result.output, /validate of main/)
+  }
+})
+
+test('a busy heavy slot or a timeout in the validate of main passes through', () => {
+  const world = makeWorld()
+  assert.equal(run(world, [CHANGE], { validate: mainValidate(world, { status: 75, out: '' }) }).code, 75)
+  assert.equal(run(world, [CHANGE], { validate: mainValidate(world, { status: 124, out: '' }) }).code, 124)
+})
+
+test('the validate output is read from stdout, also with other text around it', () => {
+  const world = makeWorld()
+  const json = validation('p/a/c', [issue('new problem')]).out
+  const noisy = (at, out, stdout) => ({
+    validate: (root) => (root === at.work ? { status: 1, out, stdout } : validation('p/a/c', [])),
+  })
+  for (const [out, stdout] of [
+    [`${json}\nWARN engine {wanted: 26}`, json],
+    [`note\n${json}`, `pnpm note\n${json}\ntrailer`],
+  ]) {
+    const fresh = makeWorld()
+    const result = run(fresh, [CHANGE], noisy(fresh, out, stdout))
+    assert.equal(result.code, 1)
+    assert.match(result.output, /validate: 1 new issue/)
+  }
+  assert.match(
+    run(world, [CHANGE], { validate: () => ({ status: 1, out: 'garbage', stdout: 'garbage' }) }).output,
+    /validate failed/,
+  )
+})
+
+test('a state file that is not valid JSON stops with one line and no stack', () => {
+  const world = makeWorld()
+  put(world.work, `.superpowers/finish-${CHANGE}.json`, '{"steps": {"clean": "abc')
+  const result = run(world)
+  assert.equal(result.code, 2)
+  assert.equal(result.output.split('\n').length, 1)
+  assert.match(result.output, /not valid JSON/)
+  assert.match(result.output, /delete/)
+  assert.deepEqual(world.calls, [])
+  put(world.work, `.superpowers/finish-${CHANGE}.json`, '[]')
+  assert.equal(run(world).code, 2)
+})
+
+test('each output line has at most 300 characters', () => {
+  const world = makeWorld()
+  const result = run(world, [CHANGE], { checkChange: () => ({ status: 1, out: `a\n${'x'.repeat(5000)}` }) })
+  assert.equal(result.code, 1)
+  assert.ok(Math.max(...result.output.split('\n').map((line) => line.length)) <= 300)
+  assert.ok(run(world, [CHANGE, `--${'y'.repeat(2000)}`]).output.length <= 300)
+})
+
+test('names with non-ASCII characters, spaces, or a leading dash reach Prettier and the dirty list', () => {
+  const world = makeWorld()
+  for (const name of ['café.md', 'a b.md', '-dash.md']) put(world.work, name, 'x')
+  git(world.work, 'add', '--', '.')
+  git(world.work, 'commit', '-q', '-m', 'names')
+  put(world.work, 'ü stray.txt', 'x')
+  const dirty = run(world)
+  assert.equal(dirty.code, 6)
+  assert.match(dirty.output, /ü stray\.txt/)
+  rmSync(join(world.work, 'ü stray.txt'))
+  assert.equal(run(world).code, 0)
+  const files = world.calls.find((call) => call[0] === 'prettier')[1]
+  for (const name of ['café.md', 'a b.md', '-dash.md']) assert.ok(files.includes(name), name)
+})
+
+test('Prettier gets only files that exist after the archive, with the new path of a rename', () => {
+  const world = makeWorld()
+  const archiveAndStage = (change) => {
+    fakeArchive(world)(change)
+    git(world.work, 'add', '-A')
+    return ok
+  }
+  const result = run(world, [CHANGE], { archive: archiveAndStage })
+  assert.equal(result.code, 0, result.output)
+  const files = world.calls.find((call) => call[0] === 'prettier')[1]
+  assert.deepEqual(
+    files.filter((file) => !existsSync(join(world.work, file))),
+    [],
+  )
+  assert.ok(files.includes('openspec/changes/archive/2026-12-01-7-x/proposal.md'))
+})
+
+test('a changeset with a non-ASCII name counts', () => {
+  const world = makeWorld({ changeset: false })
+  put(world.work, '.changeset/ü-x.md', '---\n---\n\nText.\n')
+  git(world.work, 'add', '.')
+  git(world.work, 'commit', '-q', '-m', 'changeset')
+  assert.equal(run(world).code, 0)
+})
+
+test('a branch with only a README in .changeset has no changeset', () => {
+  const world = makeWorld({ changeset: false })
+  put(world.work, '.changeset/sub/README.md', 'readme')
+  git(world.work, 'add', '.')
+  git(world.work, 'commit', '-q', '-m', 'readme')
+  assert.equal(run(world).code, 5)
+})
+
+test('the push step does nothing when the branch has no commit to push', () => {
+  const world = makeWorld()
+  git(world.work, 'push', '-q', '-u', 'origin', 'feat')
+  assert.equal(run(world, [CHANGE], { ship: () => ({ status: 1, out: 'no network' }) }).code, 1)
+  git(world.work, 'push', '-q', 'origin', 'feat')
+  const result = run(world)
+  assert.equal(result.code, 0, result.output)
+  assert.match(result.output, /nothing to push/)
+  assert.equal(count(world, 'ship'), 1)
+})
+
+test('a name that is `.`, `..`, has a slash, or starts with a dash is refused with the usage line', () => {
+  const world = makeWorld()
+  for (const name of ['.', '..', 'a/b', '../x', '-x', '.hidden']) {
+    const result = run(world, [name])
+    assert.equal(result.code, 2, name)
+    assert.match(result.output, /^finish-change: usage/, name)
+  }
+  assert.deepEqual(world.calls, [])
+})
+
+test('an open merge in a linked worktree stops with exit code 3 before any step', () => {
+  const world = makeWorld()
+  moveMain(world, 'src.txt', 'main version')
+  const linked = join(world.base, 'linked')
+  git(world.work, 'worktree', 'add', '-q', '-b', 'feat2', linked, 'feat')
+  git(linked, 'fetch', '-q', 'origin', 'main')
+  assert.throws(() => git(linked, 'merge', '--no-edit', 'origin/main'))
+  const result = finishChange([CHANGE], { root: linked, tools: makeTools(world) })
+  assert.equal(result.code, 3)
+  assert.match(result.output, /git merge --abort/)
+  assert.deepEqual(world.calls, [])
+})
+
+test('a rerun after a kill between the archive and the save checks the result of the archive', () => {
+  const world = makeWorld()
+  const killed = {
+    archive: (change) => {
+      fakeArchive(world)(change)
+      throw new Error('killed')
+    },
+  }
+  assert.throws(() => run(world, [CHANGE], killed), /killed/)
+  put(world.work, SPEC, MAIN_SPEC)
+  const result = run(world)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /R3/)
   assert.equal(count(world, 'archive'), 1)
 })
