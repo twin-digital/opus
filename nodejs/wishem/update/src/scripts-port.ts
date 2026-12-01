@@ -86,12 +86,12 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     port.submit({ type: UPDATE_START }).then(
       (result) => {
         if (!result.ok) {
-          pendingStarts--
+          pendingStarts = Math.max(0, pendingStarts - 1)
           notify(refused(result))
         }
       },
       () => {
-        pendingStarts--
+        pendingStarts = Math.max(0, pendingStarts - 1)
       },
     )
   }
