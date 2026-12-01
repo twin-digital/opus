@@ -2,6 +2,7 @@
 // Run after `merge-when-green.mjs`. Confirms the merge (REST API), sets the board item of each issue to done,
 // prints the run id of `main` for the merge commit, and drops the sheet row with --row.
 // With --worktree it removes the worktree and its branch only when nothing is lost. It closes no issue.
+// The head of the worktree is the head of the pull request or an ancestor of it.
 // `git worktree remove` deletes ignored files: a file in .superpowers/ blocks the removal until --reports-copied.
 // A rerun is safe: a dropped row and a removed worktree are reported and skipped.
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -103,8 +104,17 @@ const defaultBranch = (repoRoot) => {
 
 const worktreesFolder = (repoRoot) => join(realpathSync(repoRoot), '.claude', 'worktrees')
 
+/** Returns true when the head is an ancestor of the head of the pull request (compare API, `behind_by` 0). */
+const isBehind = (head, pull, gh) => {
+  try {
+    return JSON.parse(gh(['api', `repos/${REPO}/compare/${head}...${pull.head.sha}`])).behind_by === 0
+  } catch {
+    return false
+  }
+}
+
 /** Returns the reason to keep the worktree, or undefined when it can go. */
-const keepReason = (path, pull, repoRoot, cwd, reportsCopied) => {
+const keepReason = (path, pull, repoRoot, cwd, reportsCopied, gh) => {
   let real
   try {
     real = realpathSync(path)
@@ -122,7 +132,9 @@ const keepReason = (path, pull, repoRoot, cwd, reportsCopied) => {
     if (own?.locked) return 'it is locked'
     if (git(real, 'status', '--porcelain') !== '') return 'it has uncommitted or untracked files'
     const head = git(real, 'rev-parse', 'HEAD')
-    if (head !== pull.head.sha) return `the branch head ${head.slice(0, 8)} differs from the head of the pull request`
+    if (head !== pull.head.sha && !isBehind(head, pull, gh)) {
+      return `the branch head ${head.slice(0, 8)} differs from the head of the pull request and is not an ancestor of it`
+    }
     const branch = git(real, 'rev-parse', '--abbrev-ref', 'HEAD')
     if (branch === 'HEAD') return 'its HEAD is detached'
     if (branch === 'main' || branch === defaultBranch(repoRoot)) return `branch ${branch} is the default branch`
@@ -236,7 +248,7 @@ export const afterMerge = async (argv, overrides = {}) => {
     if (missing && resolve(options.worktree).startsWith(`${worktreesFolder(deps.repoRoot)}${sep}`)) {
       out.push('worktree already removed')
     } else {
-      const reason = keepReason(options.worktree, pull, deps.repoRoot, deps.cwd(), options.reportsCopied)
+      const reason = keepReason(options.worktree, pull, deps.repoRoot, deps.cwd(), options.reportsCopied, deps.gh)
       if (reason) {
         out.push(`worktree kept: ${reason}`)
         code = 1

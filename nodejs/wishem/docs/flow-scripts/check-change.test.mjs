@@ -1135,3 +1135,15 @@ test('each read of a test or helper across packages is a dependency or in READER
     [],
   )
 })
+
+test('an unknown flag is a usage error with exit code 2 for run and verify', () => {
+  const world = makeWorld()
+  assert.equal(main(['run', '--node26'], world.io), 2)
+  assert.match(world.out.join('\n'), /--node26/)
+  assert.equal(world.execCalls.length, 0)
+  main(['run'], world.io)
+  const { path } = lastReceipt(world)
+  assert.equal(verify(world, path, '--bogus').code, 2)
+  assert.equal(main(['run', '--ui'], world.io) === 2, false)
+  cleanup(world)
+})

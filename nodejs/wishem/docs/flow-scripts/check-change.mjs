@@ -297,7 +297,8 @@ const parseOptions = (args) => {
       const value = args[(at += 1)]
       if (value === undefined || value === '') options.errors.push(`${arg} needs a value`)
       else options.values[arg] = value
-    } else if (arg.startsWith('--')) options.flags.add(arg)
+    } else if (arg === '--ui') options.flags.add(arg)
+    else if (arg.startsWith('--')) options.errors.push(`unknown flag ${arg}`)
     else options.positional.push(arg)
   }
   return options

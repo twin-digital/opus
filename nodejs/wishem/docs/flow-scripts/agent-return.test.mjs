@@ -38,12 +38,12 @@ const makeTree = (files) => {
   return tree
 }
 
-test('copies the txt and mjs files and no other file', () => {
-  const tree = makeTree({ 'a.txt': 'A', 'b.mjs': 'B', 'c.json': 'C', 'd.txt.bak': 'D' })
+test('copies the files of the top folder and not the folder ci', () => {
+  const tree = makeTree({ 'a.txt': 'A', 'b.mjs': 'B', 'c.json': 'C', 'd.txt.bak': 'D', 'ci/e.txt': 'E' })
   const dest = temp()
   const result = agentReturn([tree, dest])
   assert.equal(result.code, 0)
-  assert.deepEqual(readdirSync(dest).sort(), ['a.txt', 'b.mjs'])
+  assert.deepEqual(readdirSync(dest).sort(), ['a.txt', 'b.mjs', 'c.json', 'd.txt.bak'])
   assert.match(result.output, new RegExp(join(dest, 'a.txt')))
 })
 test('creates the destination folder', () => {
@@ -116,14 +116,20 @@ test('needs two arguments', () => {
 })
 
 test('copies the files of subfolders and keeps the relative path', () => {
-  const tree = makeTree({ 'top.txt': 'T', 'sub/a.txt': 'A', 'sub/deep/b.mjs': 'B', 'sub/c.json': 'C' })
+  const tree = makeTree({
+    'top.txt': 'T',
+    'sub/a.txt': 'A',
+    'sub/deep/b.mjs': 'B',
+    'sub/c.json': 'C',
+    'sub/ci/skip.txt': 'S',
+  })
   const dest = temp()
   const result = agentReturn([tree, dest])
   assert.equal(result.code, 0)
   assert.equal(readFileSync(join(dest, 'top.txt'), 'utf8'), 'T')
   assert.equal(readFileSync(join(dest, 'sub', 'a.txt'), 'utf8'), 'A')
   assert.equal(readFileSync(join(dest, 'sub', 'deep', 'b.mjs'), 'utf8'), 'B')
-  assert.deepEqual(readdirSync(join(dest, 'sub')).sort(), ['a.txt', 'deep'])
+  assert.deepEqual(readdirSync(join(dest, 'sub')).sort(), ['a.txt', 'c.json', 'deep'])
 })
 test('files of the same name in different subfolders do not collide', () => {
   const tree = makeTree({ 'x/a.txt': 'X', 'y/a.txt': 'Y' })
@@ -159,4 +165,50 @@ test('caps the copied lines at 5 and the output at 10 lines', () => {
   assert.equal(lines.length, 10)
   assert.equal(lines.filter((line) => line.startsWith('copied ')).length, 4)
   assert.equal(lines.filter((line) => /^\.\.\. \d+ more$/.test(line)).length, 2)
+})
+
+test('copies each kind of file of at most 1 MB', () => {
+  const tree = makeTree({ 'a.ts': 'A', 'b.json': 'B', 'sub/c.sql': 'C' })
+  const dest = temp()
+  agentReturn([tree, dest])
+  assert.deepEqual(readdirSync(dest).sort(), ['a.ts', 'b.json', 'sub'])
+})
+test('leaves out a file of more than 1 MB and prints the number', () => {
+  const tree = makeTree({ 'small.txt': 'S' })
+  writeFileSync(join(tree, '.superpowers', 'big.bin'), Buffer.alloc(1024 * 1024 + 1))
+  writeFileSync(join(tree, '.superpowers', 'edge.bin'), Buffer.alloc(1024 * 1024))
+  const dest = temp()
+  const result = agentReturn([tree, dest])
+  assert.deepEqual(readdirSync(dest).sort(), ['edge.bin', 'small.txt'])
+  assert.match(result.output, /left out 1 file/)
+})
+test('leaves out triage-test-*, ci, quiet, and node_modules folders', () => {
+  const tree = makeTree({
+    'keep.txt': 'K',
+    'triage-test-1/a.txt': 'A',
+    'ci/b.txt': 'B',
+    'quiet/c.txt': 'C',
+    'node_modules/d.txt': 'D',
+    'sub/ci/e.txt': 'E',
+    'cite.txt': 'F',
+  })
+  const dest = temp()
+  const result = agentReturn([tree, dest])
+  assert.deepEqual(readdirSync(dest).sort(), ['cite.txt', 'keep.txt'])
+  assert.match(result.output, /left out 5 file/)
+})
+test('follows no symbolic link and counts it as left out', () => {
+  const tree = makeTree({ 'real.txt': 'R' })
+  const outside = temp()
+  writeFileSync(join(outside, 'secret.txt'), 'S')
+  symlinkSync(join(outside, 'secret.txt'), join(tree, '.superpowers', 'link.txt'))
+  symlinkSync(outside, join(tree, '.superpowers', 'linkdir'))
+  const dest = temp()
+  const result = agentReturn([tree, dest])
+  assert.deepEqual(readdirSync(dest).sort(), ['real.txt'])
+  assert.match(result.output, /left out 2 file/)
+})
+test('prints left out 0 when nothing is left out', () => {
+  const tree = makeTree({ 'a.txt': 'A' })
+  assert.match(agentReturn([tree, temp()]).output, /left out 0 file/)
 })
