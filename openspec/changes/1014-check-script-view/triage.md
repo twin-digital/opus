@@ -20,3 +20,8 @@ T5-I1 | I | README says a reaper kills the code check process | fixed | row rewr
 T5-M1 | M | test of --views of another folder cannot tell root from no root | deferred | follow-up: other tests prove importRoot
 T5-M2 | M | check-code.ts SIDECAR_LIMIT duplicates MAX_SIDECAR_BYTES | deferred | follow-up: equal values
 T5-M3 | M | default checker of toolContext is never closed | deferred | follow-up: no process starts before the first check
+T6-I1 | I | guide teaches .gen.ts as import path of generated types | fixed | guide says .gen.js like the product, text only, 777436a6
+T6-M1 | M | missing comma in the agent entry of CLAUDE.md | fixed | comma added, 777436a6
+T6-M2 | M | plan names CLAUDE.md of agent, file does not exist | deferred | follow-up: plan text fix, the entry in nodejs/wishem/CLAUDE.md changed
+T6-M3 | M | no guide example imports a generated file | deferred | follow-up: statement not proven by a test
+T6-M4 | M | scripts folder wording differs between two guide files | fixed | both say can have, 777436a6

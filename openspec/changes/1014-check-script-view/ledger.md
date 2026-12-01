@@ -28,3 +28,5 @@ Sublead 4 started 2026-12-01. Merged origin/main c3b68d0d (core tests only; core
 
 - Task 4 re-review of c7c19b6b: 0 C / 0 I / 1 M (T4-M4 deferred). T4-I1 and T4-I2 fixed. Task 4 complete. Report: .superpowers/t4-rereview.txt.
 - Task 5: implementers 798b8025 (stopped at 150k in 5.4) then 3b736a44. Agent 455 tests Node 26, workbench-app 425, guide tests Node 24 and 26, docs-check 40, lint:deps ok. Review (sonnet) 0 C / 1 I / 3 M. T5-I1 fixed 5d33c4a7 (text only, no re-review; for the lead to read). Minors deferred. Layout of the component diagram chosen by the implementer (code check process under the group). Changeset 1014-05 names workbench-app only. Task 5 complete.
+
+- Task 6: implementer e88ec0de (guide-check 10 tests, agent tests pass Node 26, guide-check Node 24, docs-check 40). Review (sonnet) 0 C / 1 I / 4 M. T6-I1 and M1, M4 fixed 777436a6 (text only, no re-review; for the lead to read). M2, M3 deferred. Task 6 complete.
