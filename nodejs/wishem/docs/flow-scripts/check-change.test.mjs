@@ -1135,3 +1135,46 @@ test('each read of a test or helper across packages is a dependency or in READER
     [],
   )
 })
+
+test('an unknown flag is a usage error with exit code 2 for run and verify', () => {
+  const world = makeWorld()
+  assert.equal(main(['run', '--node26'], world.io), 2)
+  assert.match(world.out.join('\n'), /--node26/)
+  assert.equal(world.execCalls.length, 0)
+  main(['run'], world.io)
+  const { path } = lastReceipt(world)
+  assert.equal(verify(world, path, '--bogus').code, 2)
+  assert.equal(main(['run', '--ui'], world.io) === 2, false)
+  cleanup(world)
+})
+
+test('a flag with =value works as the flag with a separate value', () => {
+  const world = makeWorld()
+  world.ancestor = false
+  assert.equal(main(['run', '--base=abc'], world.io), 2)
+  assert.match(world.out.join('\n'), /ancestor of origin\/main/)
+  world.out.length = 0
+  assert.equal(main(['run', '--packages='], world.io), 2)
+  assert.match(world.out.join('\n'), /needs a value/)
+  world.ancestor = true
+  assert.notEqual(main(['run', '--packages=@t/d'], world.io), 2)
+  assert.ok(world.execCalls.length > 0)
+  assert.equal(main(['run', '--ui=1'], world.io), 2)
+  cleanup(world)
+})
+
+test('a single-dash argument and a stray positional are usage errors with exit code 2', () => {
+  const world = makeWorld()
+  assert.equal(main(['run', '-x'], world.io), 2)
+  assert.match(world.out.join('\n'), /-x/)
+  assert.equal(main(['run', 'stray'], world.io), 2)
+  assert.match(world.out.join('\n'), /stray/)
+  assert.equal(world.execCalls.length, 0)
+  main(['run'], world.io)
+  const { path } = lastReceipt(world)
+  assert.equal(verify(world, path, '-x').code, 2)
+  assert.equal(verify(world, '-x').code, 2)
+  assert.equal(verify(world, path, 'extra').code, 2)
+  assert.equal(verify(world, path).code === 2, false)
+  cleanup(world)
+})

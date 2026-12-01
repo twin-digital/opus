@@ -48,6 +48,7 @@ const make = ({
   pull = PR(),
   runs = [[{ databaseId: 777, createdAt: 'x' }]],
   repoRoot = '/nowhere',
+  compare,
   ...extra
 } = {}) => {
   const calls = []
@@ -61,6 +62,10 @@ const make = ({
     },
     gh: (args) => {
       calls.push(['gh', args.join(' ')])
+      if (args[0] === 'api' && args[1].includes('/compare/')) {
+        if (compare instanceof Error) throw compare
+        return JSON.stringify(compare ?? {})
+      }
       if (args[0] === 'api') return JSON.stringify(pull)
       if (args[0] === 'project') return JSON.stringify(ITEMS)
       if (args[0] === 'run') return JSON.stringify(runs[Math.min(polls++, runs.length - 1)])
@@ -394,4 +399,56 @@ test('takes the newest run by createdAt, in any order of the list', async () => 
   const newer = { databaseId: 2, createdAt: '2026-12-01T11:00:00Z' }
   assert.match((await run(['5', '--issue', '11'], { runs: [[older, newer]] })).output, /run 2/)
   assert.match((await run(['5', '--issue', '11'], { runs: [[newer, older]] })).output, /run 2/)
+})
+
+const AHEAD = 'a'.repeat(40)
+const ancestor = (repo, behindBy, extra = {}) =>
+  remove(repo, [], { pull: PR({ head: { sha: AHEAD } }), compare: { behind_by: behindBy, ahead_by: 3 }, ...extra })
+
+test('removes a worktree whose head is an ancestor of the head of the pull request', async () => {
+  const repo = makeRepo()
+  const result = await ancestor(repo, 0)
+  assert.equal(result.code, 0, result.output)
+  assert.equal(existsSync(repo.tree), false)
+  assert.ok(result.calls.some((call) => call[1] === `api repos/twin-digital/opus/compare/${repo.head}...${AHEAD}`))
+})
+test('keeps a worktree with a commit that the pull request lacks', async () => {
+  const repo = makeRepo()
+  const result = await ancestor(repo, 2)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /differs from the head of the pull request/)
+  assert.ok(existsSync(repo.tree))
+})
+test('keeps a worktree when the compare call fails', async () => {
+  const repo = makeRepo()
+  const result = await ancestor(repo, 0, { compare: new Error('404') })
+  assert.equal(result.code, 1)
+  assert.ok(existsSync(repo.tree))
+})
+test('an equal head needs no compare call', async () => {
+  const repo = makeRepo()
+  const result = await remove(repo)
+  assert.equal(result.code, 0, result.output)
+  assert.equal(result.calls.filter((call) => call[1]?.includes('/compare/')).length, 0)
+})
+test('an ancestor head keeps each other refusal', async () => {
+  const repo = makeRepo()
+  writeFileSync(join(repo.tree, 'new.txt'), 'x')
+  const dirty = await ancestor(repo, 0)
+  assert.match(dirty.output, /uncommitted/)
+  assert.ok(existsSync(repo.tree))
+  rmSync(join(repo.tree, 'new.txt'))
+  addReports(repo, 'r.txt')
+  const reports = await ancestor(repo, 0)
+  assert.match(reports.output, /\.superpowers\/ holds/)
+  assert.ok(existsSync(repo.tree))
+})
+test('an ancestor head keeps the old-value check of the branch delete', async () => {
+  const repo = makeRepo()
+  const result = await ancestor(repo, 0, {
+    beforeBranchDelete: () => git(repo.root, 'update-ref', 'refs/heads/feat', git(repo.root, 'rev-parse', 'main')),
+  })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /branch feat kept/)
+  assert.notEqual(git(repo.root, 'branch', '--list', 'feat'), '')
 })
