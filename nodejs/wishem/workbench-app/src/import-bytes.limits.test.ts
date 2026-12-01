@@ -1,7 +1,9 @@
 // @vitest-environment node
-// Tests the limits of the import route with limits of the test and `http.request`. A body or a `put` is held at a
-// promise of the test. Each wait has 5 s, and the longest test has 6 waits (30 s). The test timeout is 40 s (the sum,
-// and 10 s for the start and the actions), and the hook timeout is 5 s. The file runs in less than 10 s.
+/**
+ * Tests the limits of the import route with limits of the test and `http.request`. A body or a `put` is held at a
+ * promise of the test. Each wait has 5 s, and the longest test has 6 waits (30 s). The test timeout is 40 s (the sum,
+ * and 10 s for the start and the actions), and the hook timeout is 5 s. The file runs in less than 10 s.
+ */
 import { request, type IncomingHttpHeaders } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PutBytesResult } from '@thrashplay/wishem-host-nodejs'
@@ -35,13 +37,19 @@ const within = <T>(promise: Promise<T>, what: string) =>
 
 interface Sent {
   req: ReturnType<typeof request>
-  /** The status, the headers, and the body of the answer. Resolves with status 0 when there is no answer. */
+  /**
+   * The status, the headers, and the body of the answer. Resolves with status 0 when there is no answer.
+   */
   done: Promise<{ status: number; headers: IncomingHttpHeaders; body: string }>
-  /** Resolves when the connection closes. */
+  /**
+   * Resolves when the connection closes.
+   */
   closed: Promise<void>
 }
 
-/** Opens a request to the route. The caller writes the body and ends it. */
+/**
+ * Opens a request to the route. The caller writes the body and ends it.
+ */
 const open = (headers: Record<string, string | number> = {}): Sent => {
   const req = request(`${server?.url ?? ''}/import?name=ring.png`, {
     method: 'POST',
@@ -91,7 +99,9 @@ const whole = (headers: Record<string, string | number> = {}) => {
   return sent
 }
 
-/** A `put` that waits for `release`. `until(n)` resolves when `put` has n calls, `ended` when a call returns. */
+/**
+ * A `put` that waits for `release`. `until(n)` resolves when `put` has n calls, `ended` when a call returns.
+ */
 const heldPut = () => {
   let release: () => void = () => undefined
   const gate = new Promise<void>((resolve) => {

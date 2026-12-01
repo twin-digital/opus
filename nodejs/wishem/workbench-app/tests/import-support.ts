@@ -7,7 +7,9 @@ import { RING2, within } from './bytes-support.js'
 
 export { H1, H2, RING, RING2, WAIT_MS, until, within } from './bytes-support.js'
 
-/** A stamp of the run, for names and bytes that no earlier run uses. */
+/**
+ * A stamp of the run, for names and bytes that no earlier run uses.
+ */
 export const STAMP = String(Date.now())
 
 /**

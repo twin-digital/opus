@@ -49,7 +49,9 @@ test.afterAll(async () => {
   await endState()
 })
 
-/** An image of the assets section. A locator starts at `[data-assets]`, because the stage can draw the same image. */
+/**
+ * An image of the assets section. A locator starts at `[data-assets]`, because the stage can draw the same image.
+ */
 const thumbnail = (page: Page, hash: string) => page.locator(`[data-assets] img[src$="/bytes/${hash}"]`)
 
 const open = async (page: Page) => {

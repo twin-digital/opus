@@ -6,11 +6,17 @@ import { isAllowedOrigin } from '@thrashplay/wishem-host-nodejs/link-server'
 import type { Plugin } from 'vite'
 
 export interface ImportLimits {
-  /** The most bytes of a body. */
+  /**
+   * The most bytes of a body.
+   */
   maxBytes: number
-  /** The time in which a body must be complete, in milliseconds. */
+  /**
+   * The time in which a body must be complete, in milliseconds.
+   */
   bodyMs: number
-  /** The most imports that run at the same time. */
+  /**
+   * The most imports that run at the same time.
+   */
   maxActive: number
 }
 
@@ -29,7 +35,9 @@ type Body = { kind: 'done'; data: Buffer } | { kind: 'large' } | { kind: 'late' 
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
-/** The part of a file name that `put` gets: no folder, no last `.png`. `undefined` when it is empty. */
+/**
+ * The part of a file name that `put` gets: no folder, no last `.png`. `undefined` when it is empty.
+ */
 const stemOf = (name: string): string | undefined => {
   const stem = name.slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).replace(/\.png$/i, '')
   return stem === '' ? undefined : stem
@@ -46,7 +54,9 @@ const answer = (response: ServerResponse, status: number, body: unknown, headers
   response.end(JSON.stringify(body))
 }
 
-/** Reads the body with the limit of its size and of its time. Releases the chunks of a body that stops. */
+/**
+ * Reads the body with the limit of its size and of its time. Releases the chunks of a body that stops.
+ */
 const readBody = (request: IncomingMessage, limits: ImportLimits): Promise<Body> =>
   new Promise((resolve) => {
     let chunks: Buffer[] = []
@@ -206,7 +216,9 @@ export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | und
   }
 }
 
-/** A Vite plugin that answers `POST /import` in the page server. */
+/**
+ * A Vite plugin that answers `POST /import` in the page server.
+ */
 export const importPlugin = (source: () => Pick<StoredBytes, 'put'> | undefined, options: ImportOptions): Plugin => {
   const handle = createImportHandler(source, options)
   return {

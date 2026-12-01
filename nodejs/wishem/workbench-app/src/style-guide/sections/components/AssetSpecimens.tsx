@@ -12,7 +12,9 @@ const RING_PNG =
 const WIDE_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGP4tNL6v6zfjf9ii73+AwAu1gcapbvY2AAAAABJRU5ErkJggg=='
 
-/** The addresses of the specimens are `data:` URLs, so the style guide requests nothing from a different host. */
+/**
+ * The addresses of the specimens are `data:` URLs, so the style guide requests nothing from a different host.
+ */
 export const specimenBytesUrl = (hash: string): string => {
   const data = hash === WIDE_HASH ? WIDE_PNG : RING_PNG
   return `data:image/png;base64,${data}`
@@ -55,13 +57,15 @@ export const longItems: AssetItem[] = [
 
 /**
  * The thumbnail in each state, the asset list with assets and with none, and the import controls. The images are `data:` URLs.
- * The loading state is the empty square that the thumbnail draws until its image loads.
+ * The loading state is the thumbnail that holds its first state (`held`): an empty square with an image that is not visible.
  */
 export const AssetSpecimens = () => (
   <>
     <Specimen label='Thumbnail'>
       <div className='flex flex-wrap items-start gap-4 p-4' data-testid='thumbnails'>
-        <div data-testid='thumbnail-loading' className='size-12 border border-line bg-ground' />
+        <div data-testid='thumbnail-loading'>
+          <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} initial='held' />
+        </div>
         <div data-testid='thumbnail-square'>
           <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} />
         </div>

@@ -42,9 +42,13 @@ export interface FieldRowProps {
   value: FieldValue | undefined
   /** The options of a `reference` field, and the entities that a `reference-list` field can name. */
   options?: readonly ReferenceOption[]
-  /** The options of a `component` field and of an `asset` field. */
+  /**
+   * The options of a `component` field and of an `asset` field.
+   */
   groups?: readonly ComponentOptionGroup[]
-  /** The state of the value of a `component` field and of an `asset` field. */
+  /**
+   * The state of the value of a `component` field and of an `asset` field.
+   */
   reference?: ReferenceState
   /** With no value, the control is disabled. */
   onChange?: (value: FieldValue) => Promise<ChangeOutcome>

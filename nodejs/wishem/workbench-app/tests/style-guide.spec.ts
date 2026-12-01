@@ -48,7 +48,9 @@ const fitViewport = async (page: Page, testId: string) => {
   )
 }
 
-/** Scrolls each image of the element into view, and waits for its `load`. */
+/**
+ * Scrolls each image of the element into view, and waits for its `load`.
+ */
 const imagesLoaded = async (page: Page, testId: string) => {
   const images = page.getByTestId(testId).locator('img')
   for (const image of await images.all()) {
@@ -555,6 +557,7 @@ test.describe('components section', () => {
       await expect(thumbnails.getByTestId('thumbnail-not-shown')).toHaveText('not shown')
       await expect(thumbnails.getByTestId('thumbnail-not-shown').locator('img')).toHaveCount(0)
       await expect(thumbnails.getByTestId('thumbnail-loading')).toHaveText('')
+      await expect(thumbnails.getByTestId('thumbnail-loading').locator('img')).toBeHidden()
       const wide = thumbnails.getByTestId('thumbnail-wide').locator('img')
       const look = await wide.evaluate((e: HTMLImageElement) => ({
         width: e.getBoundingClientRect().width,

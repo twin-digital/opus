@@ -7,11 +7,15 @@ export interface AssetItem {
   shortId: string
   enabled: boolean
   uses: number
-  /** The hash of the first image of the asset. */
+  /**
+   * The hash of the first image of the asset.
+   */
   hash?: string
 }
 
-/** The labels of the components of the asset in their order, or `Asset`. */
+/**
+ * The labels of the components of the asset in their order, or `Asset`.
+ */
 export const assetLabel = (asset: Asset, definitions: readonly ComponentTypeDefinition[]): string => {
   const labels = asset.components.flatMap((component) => {
     const definition = definitions.find(({ id }) => id === component.type)
@@ -43,7 +47,9 @@ export const assetUses = (model: Model): Map<Id, number> => {
 
 const acceptsImage = (item: string): boolean => item === '*/*' || item.startsWith('image/')
 
-/** The first hash, in the order of the components and of their fields, of a `bytes` field that accepts an image. */
+/**
+ * The first hash, in the order of the components and of their fields, of a `bytes` field that accepts an image.
+ */
 export const assetImageHash = (asset: Asset, definitions: readonly ComponentTypeDefinition[]): string | undefined => {
   for (const component of asset.components) {
     const definition = definitions.find(({ id }) => id === component.type)
@@ -57,7 +63,9 @@ export const assetImageHash = (asset: Asset, definitions: readonly ComponentType
   return undefined
 }
 
-/** One item for each asset of the model, in the order of the model. */
+/**
+ * One item for each asset of the model, in the order of the model.
+ */
 export const assetItems = (model: Model): AssetItem[] => {
   const uses = assetUses(model)
   return model.assets.map((asset) => {

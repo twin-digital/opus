@@ -1,7 +1,9 @@
 // @vitest-environment node
-// Tests the import route with a real `http` server on port 0 and a `put` that records its calls.
-// Limits: each `fetch` has 3 s, and the longest test sends 7 of them (21 s). The test timeout is 30 s and the hook
-// timeout is 5 s. The file runs in less than 10 s.
+/**
+ * Tests the import route with a real `http` server on port 0 and a `put` that records its calls.
+ * Limits: each `fetch` has 3 s, and the longest test sends 7 of them (21 s). The test timeout is 30 s and the hook
+ * timeout is 5 s. The file runs in less than 10 s.
+ */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { importPlugin } from '../scripts/import-bytes.js'
 import {

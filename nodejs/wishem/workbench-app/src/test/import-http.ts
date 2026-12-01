@@ -6,7 +6,9 @@ import type { PutBytesOptions, PutBytesResult, StoredBytes } from '@thrashplay/w
 import type { ImportLimits } from '../../scripts/import-bytes.js'
 import { importPlugin } from '../../scripts/import-bytes.js'
 
-/** The limit of each wait of a test: the expected time is less than 1 second. */
+/**
+ * The limit of each wait of a test: the expected time is less than 1 second.
+ */
 export const IMPORT_WAIT_MS = 5000
 export const IMPORT_ORIGIN = 'http://127.0.0.1:5173'
 
@@ -19,7 +21,9 @@ const chunk = (type: string, body: Buffer) => {
   return Buffer.concat([head, body, crc])
 }
 
-/** The bytes of a PNG that has only the header (`IHDR`) of the given size. */
+/**
+ * The bytes of a PNG that has only the header (`IHDR`) of the given size.
+ */
 export const pngHeader = (width: number, height: number): Uint8Array<ArrayBuffer> => {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width, 0)
@@ -37,33 +41,53 @@ export interface PutCall {
 }
 
 export interface ImportServer {
-  /** The base URL, `http://127.0.0.1:<port>`. */
+  /**
+   * The base URL, `http://127.0.0.1:<port>`.
+   */
   url: string
-  /** Each call of `put`. */
+  /**
+   * Each call of `put`.
+   */
   puts: PutCall[]
-  /** The paths that the plugin passed to `next`. */
+  /**
+   * The paths that the plugin passed to `next`.
+   */
   nexts: string[]
-  /** The lines of the log of the plugin. */
+  /**
+   * The lines of the log of the plugin.
+   */
   logs: string[]
-  /** The values of each `unhandledRejection` of the process. */
+  /**
+   * The values of each `unhandledRejection` of the process.
+   */
   unhandled: unknown[]
-  /** Resolves when n requests have had a first byte of the body at the server. */
+  /**
+   * Resolves when n requests have had a first byte of the body at the server.
+   */
   received: (n: number) => Promise<void>
-  /** Resolves when n requests have closed at the server. */
+  /**
+   * Resolves when n requests have closed at the server.
+   */
   closed: (n: number) => Promise<void>
-  /** Resolves when the handler of the plugin has ended for n requests. */
+  /**
+   * Resolves when the handler of the plugin has ended for n requests.
+   */
   ended: (n: number) => Promise<void>
   close: () => Promise<void>
 }
 
 export interface ImportServerOptions {
   put?: StoredBytes['put']
-  /** No product: the source gives `undefined`. */
+  /**
+   * No product: the source gives `undefined`.
+   */
   noProduct?: boolean
   limits?: Partial<ImportLimits>
 }
 
-/** A count that gives a promise for each wanted value. */
+/**
+ * A count that gives a promise for each wanted value.
+ */
 const counter = () => {
   let count = 0
   const waiting: { count: number; resolve: () => void }[] = []
@@ -90,7 +114,9 @@ const counter = () => {
 const okPut = (data: Uint8Array): Promise<PutBytesResult> =>
   Promise.resolve({ ok: true, hash: 'sha256-test', entry: { mediaType: 'image/png', size: data.length } })
 
-/** Starts a server on port 0 that gives each request to the middleware of the plugin. */
+/**
+ * Starts a server on port 0 that gives each request to the middleware of the plugin.
+ */
 export const startImportServer = async (options: ImportServerOptions = {}): Promise<ImportServer> => {
   const puts: PutCall[] = []
   const nexts: string[] = []
@@ -165,12 +191,16 @@ export const startImportServer = async (options: ImportServerOptions = {}): Prom
   }
 }
 
-/** The headers of a correct import request. */
+/**
+ * The headers of a correct import request.
+ */
 export const importHeaders = (extra: Record<string, string> = {}): Record<string, string> => ({
   Origin: IMPORT_ORIGIN,
   'Content-Type': 'image/png',
   ...extra,
 })
 
-/** A `fetch` with a time limit. */
+/**
+ * A `fetch` with a time limit.
+ */
 export const send = (url: string, init: RequestInit = {}) => fetch(url, { ...init, signal: AbortSignal.timeout(3000) })

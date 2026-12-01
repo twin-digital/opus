@@ -97,8 +97,18 @@ describe('useFileDrop', () => {
   })
 
   it.each([
-    ['preventDefault', (event: Event) => event.preventDefault()],
-    ['stopPropagation', (event: Event) => event.stopPropagation()],
+    [
+      'preventDefault',
+      (event: Event) => {
+        event.preventDefault()
+      },
+    ],
+    [
+      'stopPropagation',
+      (event: Event) => {
+        event.stopPropagation()
+      },
+    ],
   ])('hides the overlay at a drop that a view handles with %s, and gives no files', (_name, handle) => {
     const onFiles = vi.fn()
     view.draw(<Harness onFiles={onFiles} />)

@@ -40,7 +40,9 @@ export interface ProductPanelProps {
   model: Model
   /** The models that the `component` fields of `model` can name, `model` first. */
   scope: ReferenceScope
-  /** The address of the bytes of a hash, for the thumbnails. */
+  /**
+   * The address of the bytes of a hash, for the thumbnails.
+   */
   bytesUrl: (hash: string) => string
   /**
    * The import controls of the assets section.
@@ -57,7 +59,9 @@ export interface ProductPanelProps {
   fault?: { entity: Id; component: Id; text: string }
 }
 
-/** The entity list, the assets section, and the inspector of a model: two columns from 768 pixels, one column below. */
+/**
+ * The entity list, the assets section, and the inspector of a model: two columns from 768 pixels, one column below.
+ */
 export const ProductPanel = ({
   model,
   scope,

@@ -2,7 +2,9 @@ import type { Asset, FieldDefinition, FieldValue, Model } from '@thrashplay/wish
 import { shortId } from './entity-name.js'
 import type { ComponentOptionGroup, ReferenceState } from './FieldRow.js'
 
-/** For example `Image, Sound · a_5f0e1d2c`. */
+/**
+ * For example `Image, Sound · a_5f0e1d2c`.
+ */
 const optionText = (model: Model, asset: Asset): string => {
   const labels = asset.components.flatMap((component) => {
     const definition = model.definitions.find(({ id }) => id === component.type)

@@ -1,17 +1,23 @@
 import { useMemo, useState } from 'react'
 
 export interface ThumbnailProps {
-  /** The hash of the image. With no hash, the thumbnail shows `no image`. */
+  /**
+   * The hash of the image. With no hash, the thumbnail shows `no image`.
+   */
   hash?: string
   bytesUrl: (hash: string) => string
-  /** The first state. `not-shown` is for a specimen. Default: `loading`. */
-  initial?: 'loading' | 'not-shown'
+  /**
+   * The first state. `not-shown` and `held` are for a specimen: `held` ignores the events of the image. Default: `loading`.
+   */
+  initial?: 'loading' | 'not-shown' | 'held'
 }
 
 interface State {
   hash: string | undefined
   bytesUrl: ThumbnailProps['bytesUrl']
-  /** Counts the pairs, so that each pair has its own `img`. */
+  /**
+   * Counts the pairs, so that each pair has its own `img`.
+   */
   generation: number
   status: 'loading' | 'shown' | 'failed'
 }
@@ -60,11 +66,17 @@ export const Thumbnail = ({ hash, bytesUrl, initial = 'loading' }: ThumbnailProp
           loading='lazy'
           draggable={false}
           onLoad={() => {
+            if (initial === 'held') {
+              return
+            }
             setState((previous) =>
               previous.generation === current.generation ? { ...previous, status: 'shown' } : previous,
             )
           }}
           onError={() => {
+            if (initial === 'held') {
+              return
+            }
             setState((previous) =>
               previous.generation === current.generation ? { ...previous, status: 'failed' } : previous,
             )

@@ -86,7 +86,9 @@ export const constructsOf = (page: Page) =>
 export const hasEntry = (part: string, hash: string) => (state: Record<string, unknown>) =>
   Object.hasOwn(state[part] as object, hash)
 
-/** Posts the bytes to `POST /import` with the origin of the page. */
+/**
+ * Posts the bytes to `POST /import` with the origin of the page.
+ */
 export const postImport = (
   base: string,
   name: string,
@@ -99,7 +101,9 @@ export const postImport = (
     body: bytes,
   })
 
-/** Sends `product/add-asset` with an `Image` component that has the hash. Gives the outcome of the submit. */
+/**
+ * Sends `product/add-asset` with an `Image` component that has the hash. Gives the outcome of the submit.
+ */
 export const addImageAsset = (page: Page, hash: string, assetId = `a_${randomUUID()}`) =>
   within(
     page.port.submit(
@@ -190,7 +194,10 @@ export const setupBytesGuide = () => {
       `link ${path}`,
     )
 
-  const start = (ports?: { page: number; hub: number }, startOptions: { noProduct?: boolean; log?: (line: string) => void } = {}) => {
+  const start = (
+    ports?: { page: number; hub: number },
+    startOptions: { noProduct?: boolean; log?: (line: string) => void } = {},
+  ) => {
     starting = startWorkbench({
       model,
       ...(startOptions.noProduct === true ? {} : { product }),
@@ -212,11 +219,15 @@ export const setupBytesGuide = () => {
     return within(starting, 'the start of the workbench', START_MS)
   }
 
-  /** Resolves at the next write of an asset file of the product (default `assets/ring.png`). Call it before the action. */
+  /**
+   * Resolves at the next write of an asset file of the product (default `assets/ring.png`). Call it before the action.
+   */
   const nextWrite = (file = 'assets/ring.png') =>
     within(new Promise<void>((resolve) => writes.push({ file, resolve })), `a write of ${file}`)
 
-  /** The names in `assets/` of the product, sorted. */
+  /**
+   * The names in `assets/` of the product, sorted.
+   */
   const assetFiles = () => readdirSync(join(product, 'assets')).sort()
 
   const startPlay = async (page: Page) => {

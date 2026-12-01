@@ -44,6 +44,15 @@ describe('Thumbnail', () => {
     expect(img()?.classList.contains('invisible')).toBe(true)
   })
 
+  it('keeps the loading state after load and error when it is held', () => {
+    draw({ initial: 'held' })
+    fire('load')
+    expect(img()?.classList.contains('invisible')).toBe(true)
+    fire('error')
+    expect(img()?.classList.contains('invisible')).toBe(true)
+    expect(container.textContent).toBe('')
+  })
+
   it('shows the image after load', () => {
     draw()
     fire('load')

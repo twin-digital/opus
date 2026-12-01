@@ -55,7 +55,9 @@ const EMPTY: Model = { definitions: [], entities: [], assets: [] }
 const urlOf = (hash: string) => `/bytes-of-test-1/${hash}`
 const otherUrlOf = (hash: string) => `/bytes-of-test-2/${hash}`
 
-/** A port that throws when the page reads a byte index. */
+/**
+ * A port that throws when the page reads a byte index.
+ */
 const portOf = (output: Port, bytesUrl: (hash: string) => string): PagePort => ({
   read: () =>
     new Proxy(output.read(), {

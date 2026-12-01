@@ -19,7 +19,9 @@ export interface InspectedComponent {
   definition: ComponentTypeDefinition
   enabled: boolean
   values: Readonly<Record<Id, FieldValue>>
-  /** The options and the state of each `component` field and `asset` field, by field ID. */
+  /**
+   * The options and the state of each `component` field and `asset` field, by field ID.
+   */
   targetFields?: Readonly<Record<Id, { groups: readonly ComponentOptionGroup[]; reference?: ReferenceState }>>
 }
 

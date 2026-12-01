@@ -549,7 +549,9 @@ describe('ProductTool', () => {
     })
 
     describe('a stored value that no option has', () => {
-      /** A port whose part holds a value that the store refuses. */
+      /**
+       * A port whose part holds a value that the store refuses.
+       */
       const fakePort = (model: Model): Pick<Port, 'read' | 'subscribe'> => {
         const parts = { product: model, store: { assets: [], definitions: [], entities: [] } }
         return { read: () => parts, subscribe: () => () => undefined }

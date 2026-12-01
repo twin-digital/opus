@@ -1,7 +1,9 @@
 // @vitest-environment node
-// Tests the default limits of the import route: 32 MiB, 30 s, and two imports. The server gets no `limits`.
-// Each wait has 5 s, and the longest test has 3 waits (15 s). The test timeout is 30 s, and the hook timeout is 5 s.
-// The file runs in less than 2 s. The test of the 30 s reads the constant and does not wait for it.
+/**
+ * Tests the default limits of the import route: 32 MiB, 30 s, and two imports. The server gets no `limits`.
+ * Each wait has 5 s, and the longest test has 3 waits (15 s). The test timeout is 30 s, and the hook timeout is 5 s.
+ * The file runs in less than 2 s. The test of the 30 s reads the constant and does not wait for it.
+ */
 import { request } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_IMPORT_LIMITS } from '../scripts/import-bytes.js'
@@ -33,7 +35,9 @@ const within = <T>(promise: Promise<T>, what: string) =>
     })
   })
 
-/** Opens a request to the route and gives the request and the promise of the status (0 for no answer). */
+/**
+ * Opens a request to the route and gives the request and the promise of the status (0 for no answer).
+ */
 const open = (contentLength: number) => {
   const req = request(`${server?.url ?? ''}/import?name=ring.png`, {
     method: 'POST',
