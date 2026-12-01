@@ -4,7 +4,7 @@ import type { CodeProblem } from './problems.js'
 /**
  * The text of the probe of a view: it checks the default export as a React component of the generated props.
  * A view declares its prop `wishem` as `ViewTools`, `ViewTools<Record<string, never>>`, or `ViewTools<Values>`, or not at
- * all.
+ * all. A class component counts as the function of its props, so a class and a function follow the same rules.
  */
 export const viewProbe = (name: string): string =>
   [
@@ -23,7 +23,11 @@ export const viewProbe = (name: string): string =>
     '  Same<Declared, ViewTools> extends true ? ViewTools',
     '  : Same<Declared, ViewTools<Record<string, never>>> extends true ? Declared',
     "  : Props['wishem']",
-    "export const check: ComponentType<Omit<Props, 'wishem'> & { readonly wishem: Wishem }> = View",
+    'type Adapted =',
+    '  typeof View extends abstract new (props: infer P) => { render(): infer N } ? (props: P) => N',
+    '  : typeof View',
+    'declare const adapted: Adapted',
+    "export const check: ComponentType<Omit<Props, 'wishem'> & { readonly wishem: Wishem }> = adapted",
     '',
   ].join('\n')
 

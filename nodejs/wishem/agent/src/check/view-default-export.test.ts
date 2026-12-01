@@ -55,6 +55,39 @@ describe('the default export of a view', () => {
   )
 
   it(
+    'treats a class component like a function for the prop wishem',
+    () => {
+      const cls = (props: string) =>
+        `import { Component } from 'react'\n${TOOLS}` +
+        `export default class V extends Component<${props}> {\n  render() {\n    return <p>a</p>\n  }\n}\n`
+      const accepted = [
+        '{ count: number | undefined }',
+        '{ count: number | undefined; wishem: ViewTools }',
+        '{ count: number | undefined; wishem: ViewTools<Record<string, never>> }',
+        '{}',
+      ]
+      for (const props of accepted) {
+        expect({ props, problems: checkView(cls(props)).problems }).toEqual({ props, problems: [] })
+      }
+      const refused = checkView(cls('{ count: string | undefined }')).problems
+      expect(refused[0]).toMatchObject({ code: 'TS2322' })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses a class component with a wrong Values in wishem',
+    () => {
+      const code =
+        "import { Component } from 'react'\n" +
+        TOOLS +
+        'export default class V extends Component<{ count: number | undefined; wishem: ViewTools<{ count: string }> }> {\n  render() {\n    return <p>a</p>\n  }\n}\n'
+      expect(checkView(code).problems[0]).toMatchObject({ code: 'TS2322' })
+    },
+    TIMEOUT,
+  )
+
+  it(
     'refuses a prop with no undefined at the default export',
     () => {
       const code = `${TOOLS}const V = ({ count }: { count: number; wishem: ViewTools }) => <p>{count}</p>\nexport default V\n`
