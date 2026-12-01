@@ -25,5 +25,6 @@ Sublead 3 started 2026-12-01. origin/main had no new commit.
 Ruling: (lead, 2026-12-01) T4-I1, second. The case after the fork has three redundant guards (the listener, `process.connected`, and the uncaught error of the send of `need`), so it stays as a test of the outcome. The run of c7c19b6b that fails with the three guards removed is its failing run. The two tests with no break proof (`closes with no process`, the `files.texts` tests with the process) stay. The re-review of c7c19b6b is the next step, then Tasks 5 to 7.
 
 Sublead 4 started 2026-12-01. Merged origin/main c3b68d0d (core tests only; core test pass Node 26).
+
 - Task 4 re-review of c7c19b6b: 0 C / 0 I / 1 M (T4-M4 deferred). T4-I1 and T4-I2 fixed. Task 4 complete. Report: .superpowers/t4-rereview.txt.
 - Task 5: implementers 798b8025 (stopped at 150k in 5.4) then 3b736a44. Agent 455 tests Node 26, workbench-app 425, guide tests Node 24 and 26, docs-check 40, lint:deps ok. Review (sonnet) 0 C / 1 I / 3 M. T5-I1 fixed 5d33c4a7 (text only, no re-review; for the lead to read). Minors deferred. Layout of the component diagram chosen by the implementer (code check process under the group). Changeset 1014-05 names workbench-app only. Task 5 complete.
