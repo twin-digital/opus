@@ -20,21 +20,22 @@ T7-M1 | M | glossary entry Assets section out of alphabetical order | fixed | en
 F-I1 | I | guide step 8 says no reload | fixed | design.md says the page reloads by itself; no spec requirement says no reload for step 8
 F-I2 | I | no test fails when a default limit changes | fixed | import-bytes.defaults.test.ts and the 60 s test in upload.test.ts fail under the four breaks
 F-M1 | M | overlay stays after a handled drop | fixed | capture listener of drop hides the overlay, tests for preventDefault and stopPropagation
-F-M2 | M | three behaviors with no failing test | fixed | tests for no product, skipped +=, and the log line of start.ts; chunks and pause not tested (hard)
+F-M2 | M | three behaviors with no failing test | fixed | tests for no product, skipped +=, and the log line of start.ts
+F-M2b | M | release of the body (`chunks = []`, `request.pause()`) has no test | accepted survivor | the result is the same, only the memory differs
 F-M3 | M | README incomplete | fixed | project import, four components, ProductPanel props
 F-M4 | M | one-file check of step 5 reads at once | fixed | own bytes, expect.poll after each round
 F-M5 | M | image-size accepts a wrong first byte | deferred | follow-up issue #1062
 F-M6 | M | cut of test:ui leaves e2e-server | deferred | follow-up issue #1063
 A-I1 | I | T3-M1 deferred against the rule | fixed | see T3-M1
-A-I2 | I | test limits below sums of waits | fixed | per-test limits in import-files, assets, bytes.guide; import.guide test 1 (450 s) is not split
+A-I2 | I | test limits below sums of waits | fixed | per-test limits in import-files, assets, bytes.guide; import.guide test 1 is split at the rewind (steps 3 to 3d, steps 4 and 4a), and one deadline bounds each group of waits that follow one event; no test limit passes 300 s
 A-I3 | I | design.md step 8 text is false | fixed | see F-I1
 A-I4 | I | asset list tests have no failing run | fixed | breaks of uses text, header count, and wrap each fail
 A-I5 | I | two limits tests have no failing run | fixed | breaks of the Content-Length check and of the chunk check each fail
-A-I6 | I | changed components images not looked at | not done | style-guide screenshot run not finished
+A-I6 | I | changed components images not looked at | fixed | style-guide project passes (178 tests); each changed image was looked at, in light and in dark
 A-M1 | M | setImmediate in import-http.ts | fixed | the close wait uses the close event and microtasks; no break shows a failure (race)
 A-M2 | M | follow-up issues have no number | fixed | #1062, #1063, #1064 in this file
 A-M3 | M | single-line doc comments and // headers | fixed | comments that this change added are multi-line
 A-M4 | M | no re-review of ee98ef02 | no code | the scoped re-review reads it
 A-M5 | M | three document statements | fixed | glossary, concepts, designer-guide corrected
 A-M6 | M | loading specimen is a div | fixed | real Thumbnail with initial held; break of the loading class fails the style-guide test
-A-M7 | M | older start tests not run on Node.js 26 | not done | report only, not run
+A-M7 | M | older start tests not run on Node.js 26 | fixed | the older start tests (132), the import tests (52), and the browser projects product, run, import, and bytes (58) pass on Node.js 26
