@@ -96,6 +96,20 @@ describe('useFileDrop', () => {
     expect(onFiles).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['preventDefault', (event: Event) => event.preventDefault()],
+    ['stopPropagation', (event: Event) => event.stopPropagation()],
+  ])('hides the overlay at a drop that a view handles with %s, and gives no files', (_name, handle) => {
+    const onFiles = vi.fn()
+    view.draw(<Harness onFiles={onFiles} />)
+    fire(child(), dragEvent('dragenter', { files: [file('a.png')] }).event)
+    expect(state()).toBe('over')
+    child().addEventListener('drop', handle)
+    fire(child(), dragEvent('drop', { files: [file('a.png')] }).event)
+    expect(state()).toBe('idle')
+    expect(onFiles).not.toHaveBeenCalled()
+  })
+
   it('prevents the default of each event with no input port, and shows the overlay', () => {
     view.draw(<Harness />)
     const events = ['dragenter', 'dragover', 'drop'].map((type) => {

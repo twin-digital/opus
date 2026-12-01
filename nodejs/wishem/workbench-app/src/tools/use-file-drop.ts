@@ -10,7 +10,7 @@ const hasFiles = (event: Event): event is DragEvent & { dataTransfer: DataTransf
  *
  * It acts only for a drag that carries `Files`, that no other listener prevented, and that no `dragstart` of the page
  * began. It prevents the default of `dragenter`, `dragover`, and `drop`, also with no `onFiles`, so that the browser
- * does not open the file. The `pointermove` ends the flag of a drag whose source the page removed.
+ * does not open the file. Each `drop` ends the flag, also when a view handles it. The `pointermove` ends the flag of a drag whose source the page removed.
  */
 export const useFileDrop = (onFiles: ((files: File[]) => void) | undefined, enabled = true): boolean => {
   const [dragging, setDragging] = useState(false)
@@ -55,9 +55,12 @@ export const useFileDrop = (onFiles: ((files: File[]) => void) | undefined, enab
         return
       }
       event.preventDefault()
-      setDragging(false)
       // The list of the event is live: the copy goes to the handler.
       handler.current?.(Array.from(event.dataTransfer?.files ?? []))
+    }
+    // A capture listener hides the overlay also when a view stops the event.
+    const hide = () => {
+      setDragging(false)
     }
     const begin = () => {
       internal = true
@@ -85,7 +88,9 @@ export const useFileDrop = (onFiles: ((files: File[]) => void) | undefined, enab
     for (const [type, listener] of listeners) {
       window.addEventListener(type, listener as EventListener)
     }
+    window.addEventListener('drop', hide, true)
     return () => {
+      window.removeEventListener('drop', hide, true)
       for (const [type, listener] of listeners) {
         window.removeEventListener(type, listener as EventListener)
       }

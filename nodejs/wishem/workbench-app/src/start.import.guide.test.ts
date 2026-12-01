@@ -3,7 +3,7 @@
  * Runs the import guide steps 3 (the route and its asset file) and 9 with a real `startWorkbench` on port 0.
  * Limits: the waits of the support (5 s, fetch 3 s, start 6 s). The timeout of each test exceeds the sum of its waits.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { hubInputs } from '@thrashplay/wishem-hub'
@@ -96,6 +96,22 @@ describe('the test guide: the import route of the workbench', () => {
     const response = await postImport(workbench.pageUrl, 'Gold Ring.png', bytesOf(RING2))
     expect(response.status).toBe(503)
     expect(await response.json()).toEqual({ error: 'The workbench has no product' })
+  })
+
+  // Sum: start 6, 2 fetches 6.
+  it('writes the line of the process when put fails, and answers 500', { timeout: 30000 }, async () => {
+    const lines: string[] = []
+    const workbench = await guide.start(undefined, {
+      log: (line) => {
+        lines.push(line)
+      },
+    })
+    // A file in the place of `.wishem` makes the write of the blob fail.
+    rmSync(join(guide.paths().product, '.wishem'), { recursive: true, force: true })
+    writeFileSync(join(guide.paths().product, '.wishem'), '')
+    const response = await postImport(workbench.pageUrl, 'Gold Ring.png', bytesOf(RING2))
+    expect(response.status).toBe(500)
+    expect(lines.filter((line) => line.startsWith('wishem: error: the import failed ('))).toHaveLength(1)
   })
 
   // Sum: start 6, 5 fetches 15.

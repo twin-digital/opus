@@ -190,14 +190,14 @@ export const setupBytesGuide = () => {
       `link ${path}`,
     )
 
-  const start = (ports?: { page: number; hub: number }, startOptions: { noProduct?: boolean } = {}) => {
+  const start = (ports?: { page: number; hub: number }, startOptions: { noProduct?: boolean; log?: (line: string) => void } = {}) => {
     starting = startWorkbench({
       model,
       ...(startOptions.noProduct === true ? {} : { product }),
       viewTypes: false,
       port: ports?.page ?? 0,
       hubPort: ports?.hub ?? 0,
-      log: () => undefined,
+      log: startOptions.log ?? (() => undefined),
       onAssetWrite: (store, write) => {
         if (store === 'product') {
           writes

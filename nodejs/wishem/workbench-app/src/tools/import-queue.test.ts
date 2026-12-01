@@ -88,6 +88,14 @@ describe('createImportQueue', () => {
     expect(t.last().skipped).toBe(1)
   })
 
+  it('adds the skipped files of two overflows in one import', () => {
+    const t = setup()
+    t.queue.add(Array.from({ length: 21 }, (_v, i) => png(`${String(i)}.png`)))
+    t.queue.add([png('x.png'), png('y.png')])
+    expect(t.last().results).toHaveLength(20)
+    expect(t.last().skipped).toBe(3)
+  })
+
   it('adds files while a run goes: they wait and count in the 20', async () => {
     const t = setup()
     t.queue.add([png('a.png')])

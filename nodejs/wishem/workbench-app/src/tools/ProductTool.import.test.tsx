@@ -220,6 +220,19 @@ describe('ProductTool, the import', () => {
     expect(lines()).toEqual([`ring.png${NOT_RUNNING}`])
   })
 
+  it('does not take a drop while the port reads no product', () => {
+    const hub: Hub = createHub({
+      subsystems: [createStore({ model: { definitions: [], entities: [], assets: [] } })],
+    })
+    hub.start()
+    const output: Port = hub.attach({ id: 'screen', kind: 'output' })
+    const input: Port = hub.attach({ id: 'screen-input', kind: 'input' })
+    draw(output, input)
+    const events = drop([png()])
+    expect(events.map((e) => e.defaultPrevented)).toEqual([false, false, false])
+    expect(fetches).toHaveLength(0)
+  })
+
   it('uses the input port that exists after the upload', async () => {
     const { hub, output } = setup()
     const first = hub.attach({ id: 'first-input', kind: 'input' })
