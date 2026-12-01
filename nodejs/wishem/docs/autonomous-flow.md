@@ -145,6 +145,7 @@ Each feature has an OpenSpec change and a specification. The `CLAUDE.md` of the 
 - The rules for the count of reviews and for what a reviewer checks are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md#reviews).
 - Run lint, the type check, and the tests only for the packages that the change touches. Example: `pnpm exec turbo run lint typecheck test --filter @thrashplay/wishem-core`.
 - Run Prettier on the files that the change touches.
+- **Receipt of the checks.** `check-change.mjs run` runs the checks of a change and writes a receipt (see [`flow/scripts.md`](flow/scripts.md#check-changemjs)). A reviewer may use a valid receipt in place of its own run of the same checks. The reviewer runs `check-change.mjs verify <receipt>` itself, in its own worktree, and uses the receipt only when the output is `RECEIPT valid`. The reviewer still does the test guide, its own probes, its break checks, and each check that the receipt does not hold. A receipt for another commit does not count. The owner permitted this on 2026-12-01 (#1073).
 - Do not run the pre-commit hook or the pre-push hook. Commit and push with `--no-verify`. The hooks check each package of the repository.
 - Open one pull request for each change. The checks of the pull request are the check of the other packages.
 - The rules of `main` require that the branch is up to date. When `main` has a new commit, run `gh pr update-branch <number>` and wait for the checks again.
