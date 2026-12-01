@@ -38,6 +38,7 @@ const code = 'ENOENT'
 // SPAWN makes a child of the mutated run: orphan, inherit (holds the output), reaper (a child and its reaper), abort.
 const FAKE_TEST = `import { spawn } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 const text = readFileSync('src/a.ts', 'utf8')
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const env = process.env
@@ -69,22 +70,32 @@ if (mutated && env.SPAWN) {
   await wait(Number(env.SLEEP_MS ?? 60000))
 }
 if (mutated) await wait(Number(env.SLEEP_MS ?? 5000))
-if (env.FAIL_ALL) {
-  console.log('FAIL src/a.test.ts > suite > always fails')
-  process.exit(1)
+// Writes a vitest JSON report and ends. KIND: assertion (default), timeout, hook, unhandled, none, zero.
+const finish = (name, kind = env.KIND ?? 'assertion') => {
+  const file = join(process.cwd(), 'src/a.test.ts')
+  const test = { fullName: name, status: 'failed', failureMessages: [kind === 'timeout' ? 'Error: STACK_TRACE_ERROR' : 'AssertionError'] }
+  const body = {
+    zero: { ran: 0, failed: 0, files: [{ name: file, status: 'passed', assertionResults: [] }] },
+    hook: { ran: 0, failed: 0, files: [{ name: file, status: 'failed', assertionResults: [{ fullName: name, status: 'skipped' }] }] },
+    unhandled: { ran: 1, failed: 0, files: [{ name: file, status: 'passed', assertionResults: [{ fullName: name, status: 'passed' }] }] },
+  }[kind] ?? { ran: 1, failed: 1, files: [{ name: file, status: 'failed', assertionResults: [test] }] }
+  if (kind !== 'none')
+    writeFileSync(env.MUTATE_REPORT, JSON.stringify({ numPassedTests: body.ran - body.failed, numFailedTests: body.failed, testResults: body.files }))
+  process.exit(kind === 'zero' ? 0 : Number(env.EXIT ?? 1))
 }
+if (env.KIND && (!env.KIND_ON || text.includes(env.KIND_ON))) finish('suite always fails')
+if (env.FAIL_ALL) finish('suite always fails')
 if (env.FLAKE_FILE) {
   const count = existsSync(env.FLAKE_FILE) ? Number(readFileSync(env.FLAKE_FILE, 'utf8')) : 0
   writeFileSync(env.FLAKE_FILE, String(count + 1))
-  if (count % 2 === 0) {
-    console.log('FAIL src/a.test.ts > suite > flaky')
-    process.exit(1)
+  if (count >= 1) {
+    finish('suite flaky')
   }
 }
 if (env.MUTANT_FAIL && text.includes(env.MUTANT_FAIL)) {
-  console.log('FAIL src/a.test.ts > suite > checks the value')
-  process.exit(1)
+  finish('suite checks the value')
 }
+writeFileSync(env.MUTATE_REPORT, JSON.stringify({ numPassedTests: 1, numFailedTests: 0, testResults: [{ name: join(process.cwd(), 'src/a.test.ts'), status: 'passed', assertionResults: [{ fullName: 'ok', status: 'passed' }] }] }))
 console.log('ok')
 `
 
@@ -97,6 +108,7 @@ if (busy) {
   const left = Number(readFileSync(busy, 'utf8'))
   if (left > 0) {
     writeFileSync(busy, String(left - 1))
+    console.error('heavy: each slot is busy. Run the same command again.')
     process.exit(75)
   }
 }
@@ -154,6 +166,7 @@ export const envOf = (repo, extra = {}) => ({
   ...process.env,
   MUTATE_HEAVY: join(repo.tools, 'fake-heavy.mjs'),
   MUTATE_SLOT_WAIT_MS: '0',
+  MUTATE_COMMAND: fakeCommand(repo),
   MUTATE_INSTALL: 'true',
   MUTATE_BUILD: 'true',
   WISHEM_STATE_DIR: repo.stateDir,
@@ -213,7 +226,7 @@ export const idOf = (repo, kind, text) => {
   return found.id
 }
 
-export const runArgs = (repo, args) => ['run', 'pkg', 'src/a.ts', '--command', fakeCommand(repo), ...args]
+export const runArgs = (_repo, args) => ['run', 'pkg', 'src/a.ts', ...args]
 
 export const run = (repo, args, options) => {
   prepare(repo)

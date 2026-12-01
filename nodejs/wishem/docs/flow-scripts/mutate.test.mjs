@@ -142,7 +142,7 @@ test('run reports a timeout apart from a kill and runs it again with a longer li
   assert.equal(resultsOf(repo)[id].state, 'survived')
 })
 
-test('run records a mutation that does not parse as not run', (t) => {
+test('run records a mutation that does not parse as invalid', (t) => {
   const repo = makeRepo(t)
   const id = idOf(repo, 'boolean', 'const flag = false')
   const state = readState(repo)
@@ -150,7 +150,7 @@ test('run records a mutation that does not parse as not run', (t) => {
   writeFileSync(join(repo.wt, '.superpowers/mutate/@t_pkg/state.json'), JSON.stringify(state))
   const result = run(repo, ['--only', id])
   assert.equal(result.status, 0, result.out)
-  assert.equal(resultsOf(repo)[id].state, 'notrun')
+  assert.equal(resultsOf(repo)[id].state, 'invalid')
   assert.match(resultsOf(repo)[id].reason, /does not compile/)
 })
 
@@ -166,13 +166,14 @@ test('run stops with exit 4 when the baseline fails and marks the mutations not 
   assert.equal(resultsOf(repo)[id].state, 'survived')
 })
 
-test('run stops with exit 4 and a clear line when the baseline is flaky', (t) => {
+test('a kill whose test fails with no mutation is unclear (flaky), outside the score', (t) => {
   const repo = makeRepo(t)
   const id = idOf(repo, 'boolean', 'const flag = false')
   const result = run(repo, ['--only', id], { env: { FLAKE_FILE: join(repo.base, 'flake') } })
-  assert.equal(result.status, 4)
-  assert.match(result.out, /baseline flaky: passed 1 of 3 runs/)
-  assert.equal(resultsOf(repo)[id], undefined)
+  assert.equal(result.status, 0, result.out)
+  assert.equal(resultsOf(repo)[id].state, 'unclear')
+  assert.match(resultsOf(repo)[id].reason, /^flaky/)
+  assert.match(mutate(repo, ['report', 'pkg']).out, /TOTAL: \d+ mutations = killed 0, survived 0 \(equivalent 0\), timeout 0, invalid \d+, unclear 1/)
 })
 
 test('run stops with exit 5 when the resource log shows memory or throttling above the limit', (t) => {
@@ -230,11 +231,11 @@ test('run starts each test through heavy with the limits of the rules', (t) => {
   const id = idOf(repo, 'boolean', 'const flag = false')
   const log = join(repo.base, 'heavy.log')
   prepare(repo)
-  mutate(repo, ['run', 'pkg', 'src/a.ts', '--only', id], { env: { HEAVY_LOG: log, FAKE_HEAVY_DRY: '1' } })
+  mutate(repo, ['run', 'pkg', 'src/a.ts', '--only', id], { env: { HEAVY_LOG: log, FAKE_HEAVY_DRY: '1', MUTATE_COMMAND: '' } })
   const line = readFileSync(log, 'utf8').trim().split('\n').at(-1)
   assert.match(
     line,
-    /^env NODE_OPTIONS=--max-old-space-size=1024 NO_COLOR=1 timeout -k 5 \d+ pnpm exec vitest run --maxWorkers=2 --bail=1$/,
+    /^env NODE_OPTIONS=--max-old-space-size=1024 NO_COLOR=1 MUTATE_REPORT=\S+ timeout -k 5 \d+ pnpm exec vitest run --maxWorkers=2 --bail=1 --reporter=json --outputFile=\S+$/,
   )
 })
 
@@ -252,7 +253,7 @@ test('report prints the score and each survivor with the line before and after',
   const { first, second } = runThree(repo)
   const result = mutate(repo, ['report', 'pkg'])
   assert.equal(result.status, 1)
-  assert.match(result.out, /score 33\.3 % \(killed 1 \/ killed \+ survived 3\)/)
+  assert.match(result.out, /TOTAL: \d+ mutations = killed 1, survived 2 \(equivalent 0\).*score 33\.3 %/)
   assert.match(result.out, new RegExp(`SURVIVED ${first} pkg/src/a\\.ts:\\d+ boolean`))
   assert.match(result.out, /- const flag = true\n\s*\+ const flag = false/)
   assert.ok(result.out.includes(second))
@@ -305,13 +306,13 @@ test('report lists timeouts and not run mutations apart from the survivors', (t)
   run(repo, ['--only', slow, '--timeout', '3'], { env: { SLEEP_ON: 'const flag = false', SLEEP_MS: '8000' } })
   const state = readState(repo)
   const other = state.mutations.find((m) => m.id !== slow)
-  state.results[other.id] = { state: 'notrun', reason: 'does not compile (syntax)', limit: 1 }
+  state.results[other.id] = { state: 'invalid', reason: 'does not compile: TS1005', limit: 1 }
   writeFileSync(join(repo.wt, '.superpowers/mutate/@t_pkg/state.json'), JSON.stringify(state))
   const result = mutate(repo, ['report'])
   assert.equal(result.status, 1)
   assert.match(result.out, new RegExp(`TIMEOUT ${slow} .*limit 3 s`))
-  assert.match(result.out, /NOT RUN .*does not compile \(syntax\)/)
-  assert.match(result.out, /timeout 1, not run 1/)
+  assert.match(result.out, /INVALID .*does not compile/)
+  assert.match(result.out, /timeout 1, invalid 1,/)
   assert.doesNotMatch(result.out, /SURVIVED/)
 })
 

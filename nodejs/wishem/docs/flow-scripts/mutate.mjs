@@ -1,13 +1,15 @@
 // Usage: node mutate.mjs setup <package folder>
 //        node mutate.mjs list <package folder> <file>... [--max-per-file <n>]
 //        node mutate.mjs run <package folder> <file>... [--tests <file or pattern>]... [--max-minutes <n>]
-//          [--only <id>...] [--timeout <s>] [--max-per-file <n>] [--command "<test command>"]
+//          [--only <id>...] [--timeout <s>] [--max-per-file <n>]
 //        node mutate.mjs report [<package folder>]
 //        node mutate.mjs judge <id> equivalent "<reason>"
 //        node mutate.mjs clean <package folder>
 // The package folder is relative to the current folder. Each file is relative to the package folder.
 // The script never writes to the worktree of the caller, except `.superpowers/mutate/`.
 // It mutates a sandbox: a detached git worktree of HEAD in `.superpowers/mutate/<package>/tree`.
+// The tests run through vitest (JSON report) or `node --test` (TAP report). MUTATE_COMMAND replaces the command; it
+// must write a vitest JSON report to $MUTATE_REPORT. A kill needs a failed test that the report names.
 // Exit codes: 0 done, 1 error, 2 usage error or refusal, 3 stopped by time (run again), 4 baseline fails or is flaky,
 // 5 stopped by resources (run later), 75 no free slot (run again). `report`: 0 nothing open, 1 open items, 2 no state.
 import { spawn, spawnSync } from 'node:child_process'
@@ -28,16 +30,16 @@ import { basename, dirname, isAbsolute, join, normalize, relative, resolve } fro
 import ts from 'typescript'
 import { STATE_DIR } from './state-dir.mjs'
 
+const SELF = import.meta.filename
 const HEAVY = process.env.MUTATE_HEAVY ?? join(import.meta.dirname, 'heavy.mjs')
-const FORMAT = 2
+const FORMAT = 3
 const DEFAULT_MAX_PER_FILE = 90
 const CALL_MAX_MS = 140_000
 const SLOT_WAIT_MS = 15_000
-const WALL_EXTRA_MS = 10_000
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage'])
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
-const LOG_CALL = /^(console|(\w+\.)*(logger|log))(\.\w+)?$/i
+const LOG_CALL = /^(?!Math\.)(console|(\w+\.)*(logger|log))(\.\w+)?$/i
 const ERROR_CODE = /^(E[A-Z0-9]{2,}|ERR_[A-Z0-9_]+)$/
 const K = ts.SyntaxKind
 const COMPARE = {
@@ -195,14 +197,18 @@ const lineOf = (text, position) => text.slice(0, position).split('\n').length
 
 /** Makes the mutation records of one file, at most `max` of them, in the order of the file. */
 const mutationsOf = (rel, text, max) => {
-  const records = generate(rel, text).map((candidate) => {
+  const programs = new Set()
+  const records = []
+  for (const candidate of generate(rel, text)) {
     const line = lineOf(text, candidate.start)
     const mutated = text.slice(0, candidate.start) + candidate.replacement + text.slice(candidate.end)
+    if (programs.has(sha1(mutated))) continue
+    programs.add(sha1(mutated))
     const hash = sha1(
       `${rel}\0${candidate.start}\0${candidate.kind}\0${text.slice(candidate.start, candidate.end)}\0${candidate.replacement}`,
     )
     const shorten = (value) => value.trim().slice(0, 160)
-    return {
+    records.push({
       id: `${basename(rel).replace(/\.[^.]+$/, '')}:${line}:${candidate.kind}:${hash.slice(0, 6)}`,
       hash,
       file: rel,
@@ -213,15 +219,16 @@ const mutationsOf = (rel, text, max) => {
       replacement: candidate.replacement,
       before: shorten(text.split('\n')[line - 1]),
       after: shorten(mutated.split('\n')[line - 1]),
-    }
-  })
+    })
+  }
+
   const kept = records.length > max ? [...records].sort((a, b) => a.hash.localeCompare(b.hash)).slice(0, max) : records
-  return kept.sort((a, b) => a.start - b.start || a.kind.localeCompare(b.kind))
+  return { total: records.length, kept: kept.sort((a, b) => a.start - b.start || a.kind.localeCompare(b.kind)) }
 }
 
 // ------------------------------------------------------------------ options
 
-const VALUE_OPTIONS = new Set(['--tests', '--max-minutes', '--timeout', '--max-per-file', '--command'])
+const VALUE_OPTIONS = new Set(['--tests', '--max-minutes', '--timeout', '--max-per-file'])
 
 const parseArgs = (argv) => {
   const options = { positional: [], tests: [], only: [], errors: [] }
@@ -265,7 +272,7 @@ const mutateDir = (root) => join(root, '.superpowers', 'mutate')
 
 /** Reads one tracked file of HEAD: {mode, blob, bytes}, or undefined when HEAD has no such file. */
 const headFile = (root, path) => {
-  const row = git(root, ['ls-tree', 'HEAD', '--', path]).stdout.trim().split('\t')
+  const row = git(root, ['ls-tree', '-z', 'HEAD', '--', path]).stdout.replace(/\0$/, '').split('\t')
   if (row.length !== 2 || row[1] !== path) return undefined
   const [mode, type, blob] = row[0].split(' ')
   if (type !== 'blob') return undefined
@@ -307,15 +314,7 @@ const locate = (root, cwd, options, needFiles) => {
   const name = safe(String(packageName))
   const dir = join(mutateDir(root), name)
   const commit = git(root, ['rev-parse', 'HEAD']).stdout.trim()
-  const tree = git(root, ['ls-tree', '-r', 'HEAD', '--', folderRel === '' ? '.' : folderRel]).stdout
-  const stamp = {
-    tests: sha1(
-      lines(tree)
-        .filter((line) => TEST_FILE.test(line))
-        .join('\n'),
-    ),
-    lock: git(root, ['rev-parse', '--verify', '-q', 'HEAD:pnpm-lock.yaml']).stdout.trim(),
-  }
+  const stamp = stampOf(root, folderRel)
   return {
     root,
     cwd,
@@ -330,12 +329,28 @@ const locate = (root, cwd, options, needFiles) => {
   }
 }
 
+/** Hashes the test files and the lockfile of a package at HEAD. */
+const stampOf = (root, folderRel) => {
+  const tree = git(root, ['ls-tree', '-r', '-z', 'HEAD', '--', folderRel === '' ? '.' : folderRel]).stdout
+  return {
+    tests: sha1(
+      tree
+        .split('\0')
+        .filter((row) => TEST_FILE.test(row))
+        .join('\n'),
+    ),
+    lock: git(root, ['rev-parse', '--verify', '-q', 'HEAD:pnpm-lock.yaml']).stdout.trim(),
+  }
+}
+
 /** Refuses a call when a named file or a test file of the package differs from HEAD in the worktree of the caller. */
 const requireCommitted = (pkg, withTests) => {
-  const status = git(pkg.root, ['status', '--porcelain', '--untracked-files=all']).stdout
+  const status = git(pkg.root, ['status', '--porcelain', '-z', '--untracked-files=all']).stdout
   const prefix = pkg.folderRel === '' ? '' : `${pkg.folderRel}/`
-  const differ = lines(status)
-    .map((line) => line.slice(3).split(' -> ').at(-1))
+  const differ = status
+    .split('\0')
+    .filter((entry) => entry !== '')
+    .map((entry) => entry.slice(3))
     .filter(
       (path) =>
         pkg.files.some((file) => file.rel === path) ||
@@ -357,7 +372,7 @@ const loadState = (file) => {
       throw usage(`${file} is not valid JSON: delete it and run again`)
     }
   }
-  return { format: FORMAT, files: {}, mutations: [], results: {}, baselines: {}, setup: {} }
+  return { format: FORMAT, files: {}, mutations: [], results: {}, setup: {} }
 }
 
 /**
@@ -373,20 +388,20 @@ const refresh = (pkg, state, max, out) => {
   if (state.stamp !== undefined && (state.stamp.tests !== pkg.stamp.tests || state.stamp.lock !== pkg.stamp.lock)) {
     dropped += Object.keys(state.results).length
     state.results = {}
-    state.baselines = {}
   }
   for (const file of pkg.files) {
     const known = state.files[file.rel]
     if (known?.blob === file.blob && known.max === max) continue
     if (known !== undefined && known.blob !== file.blob) dropFile(file.rel)
     const fresh = mutationsOf(file.rel, file.text, max)
-    const ids = new Set(fresh.map((m) => m.id))
+    const ids = new Set(fresh.kept.map((m) => m.id))
     for (const record of state.mutations.filter((m) => m.file === file.rel && !ids.has(m.id)))
       if (state.results[record.id] !== undefined) (dropped++, delete state.results[record.id])
-    state.mutations = [...state.mutations.filter((m) => m.file !== file.rel), ...fresh]
-    state.files[file.rel] = { blob: file.blob, max }
+    state.mutations = [...state.mutations.filter((m) => m.file !== file.rel), ...fresh.kept]
+    state.files[file.rel] = { blob: file.blob, max, total: fresh.total, kept: fresh.kept.length }
   }
   state.stamp = pkg.stamp
+  state.folder = pkg.folderRel
   state.commit = pkg.commit
   if (dropped > 0) out(`MUTATE dropped ${dropped} results: a source, a test file, or the lockfile changed`)
 }
@@ -415,12 +430,18 @@ const commandList = (pkg, options, out) => {
 
 const active = { holder: undefined, tree: undefined, child: undefined, seen: undefined, stopping: false }
 
-/** Takes the lock of a package. The `flock` process holds it until this process ends, also by SIGKILL. */
+/**
+ * Takes the lock of a package. The `flock` process holds it until this process ends, also by SIGKILL. It then ends
+ * each process of the sandbox (`sweep`) and releases the lock.
+ */
 const takeLock = async (dir) => {
   mkdirSync(dir, { recursive: true })
-  const holder = spawn('flock', ['-n', '-E', '201', join(dir, 'lock'), 'sh', '-c', 'echo held; cat >/dev/null'], {
-    stdio: ['pipe', 'pipe', 'ignore'],
-  })
+  const sweep = 'echo held; cat >/dev/null; exec "$0" "$1" sweep "$2"'
+  const holder = spawn(
+    'flock',
+    ['-w', '1', '-E', '201', join(dir, 'lock'), 'sh', '-c', sweep, process.execPath, SELF, join(dir, 'tree')],
+    { stdio: ['pipe', 'pipe', 'ignore'] },
+  )
   const got = await new Promise((done) => {
     holder.stdout.once('data', () => done(true))
     holder.once('exit', () => done(false))
@@ -603,27 +624,113 @@ const isVitest = (folder) => {
 
 const words = (text) => text.split(/\s+/).filter((word) => word !== '')
 
-const testArgv = (options, folder, selection) => {
-  if (options.command !== undefined) return [...words(options.command), ...selection.files]
-  if (isVitest(folder))
-    return ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers=2', '--bail=1', ...(selection.all ? [] : selection.files)]
-  if (selection.files.length === 0) throw usage('the package has no test files')
-  return ['node', '--test', ...selection.files]
-}
-
 const strip = (text) => text.replaceAll(/\u001B\[[0-9;]*m/g, '')
 
-const firstFailure = (output) => {
-  const text = strip(output)
-  for (const pattern of [
-    /^\s*FAIL\s+(.+?)\s*$/m,
-    /^\s*not ok \d+ - (.+?)\s*$/m,
-    /^\s*✖ (.+?)(?: \([\d.]+m?s\))?\s*$/m,
-  ]) {
-    const found = pattern.exec(text)
-    if (found) return found[1].slice(0, 120)
+const testArgv = (folder, selection, report) => {
+  const command = process.env.MUTATE_COMMAND
+  if (command) return [...words(command), ...selection.files]
+  if (isVitest(folder))
+    return [
+      ...['pnpm', 'exec', 'vitest', 'run', '--maxWorkers=2', '--bail=1', '--reporter=json', `--outputFile=${report}`],
+      ...(selection.all ? [] : selection.files),
+    ]
+  if (selection.files.length === 0) throw usage('the package has no test files')
+  return ['node', '--test', '--test-reporter=tap', `--test-reporter-destination=${report}`, ...selection.files]
+}
+
+const TAP_KINDS = { testCodeFailure: 'assertion', testTimeoutFailure: 'timeout' }
+
+/**
+ * Reads a test report (vitest JSON or node TAP) into {ran, failed: [{name, kind}], broken}. A failed test has the kind
+ * `assertion` (assertion or thrown error in the test), `timeout` (the limit of the test), or `other`. `broken` is true
+ * when a file or a hook fails with no failed test. Returns undefined when the file is missing or not valid.
+ */
+const readReport = (file, format, tree) => {
+  try {
+    const text = readFileSync(file, 'utf8')
+    if (format === 'tap') {
+      const failed = []
+      let ran = 0
+      let last
+      for (const line of text.split('\n')) {
+        const row = /^\s*(ok|not ok) \d+ - (.+?)(?: # (?:SKIP|TODO).*)?$/.exec(line)
+        if (row) {
+          if (!/# (SKIP|TODO)/.test(line)) ran++
+          last = row[1] === 'ok' ? undefined : { name: row[2], kind: 'other' }
+          if (last) failed.push(last)
+        }
+        const type = /^\s*failureType: '(\w+)'/.exec(line)
+        if (type && last) last.kind = TAP_KINDS[type[1]] ?? 'other'
+      }
+      return { ran, failed, broken: failed.length > 0 && failed.every((test) => test.kind === 'other') }
+    }
+    const json = JSON.parse(text)
+    const failed = []
+    let broken = false
+    for (const file of json.testResults) {
+      const bad = file.assertionResults.filter((test) => test.status === 'failed')
+      broken ||= file.status === 'failed' && bad.length === 0
+      for (const test of bad) {
+        const timeout = /STACK_TRACE_ERROR|timed out/i.test(test.failureMessages.join('\n'))
+        failed.push({
+          name: `${relative(tree, file.name)} > ${test.fullName}`,
+          kind: timeout ? 'timeout' : 'assertion',
+        })
+      }
+    }
+    return { ran: json.numPassedTests + json.numFailedTests, failed, broken }
+  } catch {
+    return undefined
   }
-  return undefined
+}
+
+/**
+ * Type checks mutated texts of the sandbox with the TypeScript language service. Returns a function that gives the
+ * first message of a mutation that the original text lacks, or undefined when the mutation compiles.
+ */
+const makeChecker = (folder) => {
+  const configPath = ts.findConfigFile(folder, ts.sys.fileExists)
+  const config = configPath === undefined ? { config: {} } : ts.readConfigFile(configPath, ts.sys.readFile)
+  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, configPath ? dirname(configPath) : folder)
+  const options = { ...parsed.options, allowJs: true, noEmit: true }
+  const texts = new Map()
+  const versions = new Map()
+  const names = new Set(parsed.fileNames)
+  const service = ts.createLanguageService({
+    getScriptFileNames: () => [...names],
+    getScriptVersion: (name) => String(versions.get(name) ?? 0),
+    getScriptSnapshot: (name) => {
+      const text = texts.get(name) ?? ts.sys.readFile(name)
+      return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text)
+    },
+    getCurrentDirectory: () => folder,
+    getCompilationSettings: () => options,
+    getDefaultLibFileName: ts.getDefaultLibFilePath,
+    fileExists: ts.sys.fileExists,
+    readFile: ts.sys.readFile,
+    readDirectory: ts.sys.readDirectory,
+    directoryExists: ts.sys.directoryExists,
+    getDirectories: ts.sys.getDirectories,
+    realpath: ts.sys.realpath,
+  })
+  const counts = (name, text) => {
+    names.add(name)
+    texts.set(name, text)
+    versions.set(name, (versions.get(name) ?? 0) + 1)
+    const found = new Map()
+    for (const item of [...service.getSyntacticDiagnostics(name), ...service.getSemanticDiagnostics(name)]) {
+      const message = `TS${item.code} ${ts.flattenDiagnosticMessageText(item.messageText, ' ')}`
+      found.set(message, (found.get(message) ?? 0) + 1)
+    }
+    return found
+  }
+  const originals = new Map()
+  return (name, original, mutated) => {
+    if (!originals.has(name)) originals.set(name, counts(name, original))
+    const before = originals.get(name)
+    for (const [message, count] of counts(name, mutated)) if (count > (before.get(message) ?? 0)) return message
+    return undefined
+  }
 }
 
 const slotWaitMs = () => Number(process.env.MUTATE_SLOT_WAIT_MS ?? SLOT_WAIT_MS)
@@ -633,7 +740,7 @@ const reserveMs = (limitSeconds) => limitSeconds * 1000 + slotWaitMs() + 10_000
 
 /**
  * Runs a command through heavy in its own process group and ends each process of the run afterwards.
- * Resolves with {status, signal, output, walled, report}. `report` is the place for a machine report.
+ * Resolves with {status, signal, output, walled}.
  */
 const execHeavy = (heavyArgs, cwd, wallMs, tree) =>
   new Promise((done) => {
@@ -663,7 +770,7 @@ const execHeavy = (heavyArgs, cwd, wallMs, tree) =>
       clearInterval(watch)
       await stopAll(tree, child.pid, seen)
       active.child = undefined
-      done({ status, signal, output, walled, report: undefined })
+      done({ status, signal, output, walled })
     }
     const wall = setTimeout(() => void finish(null, null, true), wallMs)
     child.on('error', (error) => {
@@ -673,44 +780,55 @@ const execHeavy = (heavyArgs, cwd, wallMs, tree) =>
     child.on('exit', (status, signal) => setTimeout(() => void finish(status, signal, false), 150))
   })
 
-/** Turns the result of one test run into a state of a mutation. Each run that is no kill needs a state of its own. */
-export const classify = (result) => {
-  if (result.walled || result.status === 124 || result.status === 137) return { state: 'timeout' }
-  if (result.status === 0) return { state: 'survived' }
-  if (result.status === null) return { state: 'notrun', reason: `ended by signal ${result.signal}` }
-  return { state: 'killed', test: firstFailure(result.output) ?? '(no test name in the output)' }
+/**
+ * Turns the result of one test run into the state of a mutation. Only a failed test that the report names is a kill.
+ * Each other run that fails has a state of its own, outside the score.
+ */
+export const classify = ({ status, signal, walled, report }) => {
+  if (walled || status === 124 || status === 137) return { state: 'timeout' }
+  if (report === undefined)
+    return { state: 'unclear', reason: `no test report (${status === null ? `signal ${signal}` : `exit ${status}`})` }
+  const assertion = report.failed.find((test) => test.kind === 'assertion')
+  if (assertion) return { state: 'killed', test: assertion.name }
+  const slow = report.failed.find((test) => test.kind === 'timeout')
+  if (slow) return { state: 'timeout', reason: 'test timeout', test: slow.name }
+  if (report.ran === 0)
+    return { state: 'unclear', reason: report.broken ? 'no test ran: a file or a hook fails' : 'no test ran' }
+  if (status === 0) return { state: 'survived' }
+  return { state: 'unclear', reason: report.broken ? 'a file or a hook fails' : `exit ${status} and no test fails` }
 }
 
-const syntaxErrors = (rel, text) =>
-  ts.transpileModule(text, {
-    fileName: rel,
-    reportDiagnostics: true,
-    compilerOptions: { target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.Preserve },
-  }).diagnostics?.length ?? 0
-
-/** Starts a call: the deadline of the call, the guard for the resources and the time. */
+/** Starts a call: the deadline of the call, and the guard for the resources and the time. `hold` is time kept back. */
 const makeClock = (maxMinutes) => {
   const budgetMs = Math.min(maxMinutes * 60_000, CALL_MAX_MS)
   const deadline = Date.now() + budgetMs
-  const guard = (limit, retry = false) => {
+  const clock = { budgetMs, deadline, hold: 0 }
+  clock.guard = (limit, retry = false) => {
     const reason = resourceReason()
     if (reason !== undefined) throw new Stop(5, `MUTATE stopped: ${reason}. Run the same command later.`)
-    if (Date.now() + reserveMs(limit) > deadline)
+    if (Date.now() + reserveMs(limit) + clock.hold > deadline)
       throw retry ?
           new Stop(75, 'MUTATE no free slot: run the same command again.')
         : new Stop(3, 'MUTATE stopped by --max-minutes: run the same command again.')
   }
-  return { budgetMs, deadline, guard }
+  return clock
 }
 
-/** Runs one command in the sandbox through heavy. Retries while heavy has no free slot, inside the deadline. */
+const SLOT_BUSY = /heavy: each slot is busy/
+
+/**
+ * Runs one command in the sandbox through heavy. Retries while heavy has no free slot, inside the deadline. A test
+ * command that exits 75 by itself is run twice and then returned.
+ */
 const startRun = async (clock, heavyArgs, cwd, limit, tree) => {
+  let own = 0
   for (let tries = 0; ; tries++) {
     clock.guard(limit, tries > 0)
     const began = Date.now()
     const result = await execHeavy(heavyArgs, cwd, reserveMs(limit), tree)
     if (active.stopping) await new Promise(() => {})
-    if (result.status !== 75) return { ...result, ms: Date.now() - began, waited: tries > 0 }
+    if (result.status !== 75 || (!SLOT_BUSY.test(result.output) && ++own === 2))
+      return { ...result, ms: Date.now() - began, waited: tries > 0 }
     await sleep(1000)
   }
 }
@@ -801,11 +919,15 @@ const commandClean = async (pkg, out) => {
 
 // ---------------------------------------------------------------------- run
 
-const pending = (record, result, options) => {
-  if (options.only.includes(record.id) || result === undefined) return true
-  if (result.state === 'notrun' && result.reason === 'baseline fails') return true
-  return result.state === 'timeout' && options.timeout !== undefined && Number(options.timeout) > result.limit
-}
+const pending = (record, result, options, tests) =>
+  options.only.includes(record.id) ||
+  result === undefined ||
+  result.tests !== tests ||
+  result.state === 'notrun' ||
+  (result.state === 'killed' && !result.confirmed) ||
+  (result.state === 'timeout' && options.timeout !== undefined && Number(options.timeout) > result.limit)
+
+const labelOf = (selection) => (selection.all ? 'all' : selection.files.join(' '))
 
 const commandRun = async (pkg, options, out) => {
   const errors = []
@@ -814,12 +936,13 @@ const commandRun = async (pkg, options, out) => {
   positive(options.maxPerFile, '--max-per-file', undefined, errors)
   if (errors.length > 0) throw usage(errors[0])
   const clock = makeClock(maxMinutes)
-  const fits = Math.floor((clock.budgetMs - slotWaitMs()) / 1000) - 10
+  // One mutation run and one run with no mutation must fit in the call.
+  const fits = Math.floor((clock.budgetMs / 2 - slotWaitMs() - 10_000) / 1000)
+  if (fits < 1) throw usage('--max-minutes is too small for one test run')
   if (timeoutOption !== undefined && timeoutOption > Math.min(120, fits))
     throw usage(
       `--timeout ${timeoutOption} does not fit --max-minutes ${maxMinutes}: use at most ${Math.min(120, fits)}`,
     )
-  if (fits < 1) throw usage('--max-minutes is too small for one test run')
   requireCommitted(pkg, true)
   const state = loadState(stateFile(pkg))
   if (!state.setup.build || !existsSync(join(pkg.tree, '.git'))) throw new Stop(2, 'MUTATE refused: run setup first')
@@ -828,102 +951,101 @@ const commandRun = async (pkg, options, out) => {
   const folder = join(pkg.tree, pkg.folderRel)
   refresh(pkg, state, Number(options.maxPerFile ?? DEFAULT_MAX_PER_FILE), out)
   saveState(pkg, state)
-  const names = new Set(pkg.files.map((file) => file.rel))
-  const queue = state.mutations
-    .filter((m) => names.has(m.file) && (options.only.length === 0 || options.only.includes(m.id)))
-    .filter((m) => pending(m, state.results[m.id], options))
   const unknown = options.only.filter((id) => !state.mutations.some((m) => m.id === id))
   if (unknown.length > 0) throw usage(`no mutation ${unknown[0]}`)
-  const counts = {}
-  let printed = 0
-  const note = (line) => {
-    if (printed++ < 30) out(line)
-  }
   const selections = new Map()
   const selectionOf = (file) => {
     if (!selections.has(file)) selections.set(file, selectTests(folder, join(pkg.tree, file), options.tests))
     return selections.get(file)
   }
-  const signature = (selection) => sha1(JSON.stringify([selection, options.command ?? '']))
-  const limitFor = (sig) => {
-    const base = state.baselines[sig]?.ms
-    const configured = timeoutOption ?? Math.min(100, Math.max(20, Math.ceil((3 * (base ?? 0)) / 1000)))
+  const names = new Set(pkg.files.map((file) => file.rel))
+  const queue = state.mutations
+    .filter((m) => names.has(m.file) && (options.only.length === 0 || options.only.includes(m.id)))
+    .filter((m) => pending(m, state.results[m.id], options, labelOf(selectionOf(m.file))))
+  const reportFile = join(pkg.tree, '.mutate-report.json')
+  const format = !process.env.MUTATE_COMMAND && !isVitest(folder) ? 'tap' : 'vitest'
+  const heavyArgs = (selection, limit) => [
+    ...['env', 'NODE_OPTIONS=--max-old-space-size=1024', 'NO_COLOR=1', `MUTATE_REPORT=${reportFile}`],
+    ...['timeout', '-k', '5', String(limit), ...testArgv(folder, selection, reportFile)],
+  ]
+  const runTests = async (selection, limit) => {
+    rmSync(reportFile, { force: true })
+    const result = await startRun(clock, heavyArgs(selection, limit), folder, limit, pkg.tree)
+    return { ...result, report: readReport(reportFile, format, pkg.tree) }
+  }
+  const resetFiles = () => {
+    for (const file of pkg.files) writeFileSync(join(pkg.tree, file.rel), file.bytes)
+  }
+  const baselines = new Map()
+  const limitFor = (label) => {
+    const configured = timeoutOption ?? Math.min(100, Math.max(20, Math.ceil((3 * baselines.get(label)) / 1000)))
     return Math.max(1, Math.min(configured, 120, fits))
   }
-  const reset = (file) => writeFileSync(join(pkg.tree, file.rel), file.bytes)
-  const heavyArgs = (argv, limit) => [
-    'env',
-    'NODE_OPTIONS=--max-old-space-size=1024',
-    'NO_COLOR=1',
-    'timeout',
-    '-k',
-    '5',
-    String(limit),
-    ...argv,
-  ]
-  const ensureBaseline = async (file, selection) => {
-    const sig = signature(selection)
-    if (state.baselines[sig]?.ok) return
-    const argv = testArgv(options, folder, selection)
-    const limit = limitFor(sig)
-    reset(file)
-    const outcomes = []
-    let first
-    let ms = 0
-    for (let index = 0; index < 3; index++) {
-      const result = await startRun(clock, heavyArgs(argv, limit), folder, limit, pkg.tree)
-      const outcome = classify(result)
-      outcomes.push(outcome.state === 'survived')
-      first ??= outcome
-      if (outcome.state === 'survived' && !result.waited) ms = result.ms
-      if (index === 0 && outcome.state === 'survived') break
-    }
-    const passed = outcomes.filter(Boolean).length
-    if (passed === 1 && outcomes.length === 1) {
-      state.baselines[sig] = { ok: true, ms }
+  const ensureBaseline = async (selection) => {
+    const label = labelOf(selection)
+    if (baselines.has(label)) return
+    const limit = Math.min(100, Math.floor((clock.budgetMs - slotWaitMs() - 15_000) / 1000))
+    clock.guard(limit)
+    resetFiles()
+    const result = await runTests(selection, limit)
+    const outcome = classify(result)
+    if (outcome.state !== 'survived') {
+      for (const other of queue.filter((m) => labelOf(selectionOf(m.file)) === label))
+        state.results[other.id] = { state: 'notrun', reason: 'baseline fails', at: new Date().toISOString() }
       saveState(pkg, state)
-      return
+      const tail = outcome.test ?? outcome.reason ?? lines(strip(result.output)).slice(-3).join(' | ')
+      throw new Stop(4, `MUTATE baseline fails (${outcome.state}): ${tail}`)
     }
-    if (passed > 0)
-      throw new Stop(
-        4,
-        `MUTATE baseline flaky: passed ${passed} of 3 runs (${selection.all ? 'all tests' : selection.files.join(' ')})`,
-      )
-    for (const other of queue.filter((m) => signature(selectionOf(m.file)) === sig))
-      state.results[other.id] = { state: 'notrun', reason: 'baseline fails', at: new Date().toISOString() }
-    saveState(pkg, state)
-    throw new Stop(4, `MUTATE baseline fails: ${first.test ?? first.reason ?? first.state}`)
+    baselines.set(label, result.waited ? 5000 : result.ms)
   }
-  const mutateOnce = async (record, file, selection) => {
-    const limit = limitFor(signature(selection))
+  const checker = makeChecker(folder)
+  const counts = {}
+  let printed = 0
+  const note = (line) => {
+    if (printed++ < 30) out(line)
+  }
+  const mutateOnce = async (record, file, selection, limit) => {
     const mutated = file.text.slice(0, record.start) + record.replacement + file.text.slice(record.end)
-    const base = { at: new Date().toISOString(), limit, tests: selection.all ? 'all' : selection.files.join(' ') }
-    if (mutated === file.text) return { ...base, state: 'notrun', reason: 'no change' }
-    if (syntaxErrors(record.file, mutated) > 0) return { ...base, state: 'notrun', reason: 'does not compile (syntax)' }
+    const base = { at: new Date().toISOString(), limit, tests: labelOf(selection) }
+    const problem = checker(join(pkg.tree, record.file), file.text, mutated)
+    if (problem !== undefined)
+      return { ...base, state: 'invalid', reason: `does not compile: ${problem.slice(0, 100)}` }
     writeFileSync(join(pkg.tree, record.file), mutated)
-    const result = await startRun(
-      clock,
-      heavyArgs(testArgv(options, folder, selection), limit),
-      folder,
-      limit,
-      pkg.tree,
-    )
+    const result = await runTests(selection, limit)
     return { ...base, ...classify(result), ms: result.ms }
   }
-  for (const record of queue) {
-    const file = pkg.files.find((entry) => entry.rel === record.file)
-    const selection = selectionOf(record.file)
-    clock.guard(limitFor(signature(selection)))
-    await ensureBaseline(file, selection)
-    const result = await mutateOnce(record, file, selection)
-    state.results[record.id] = result
-    saveState(pkg, state)
-    counts[result.state] = (counts[result.state] ?? 0) + 1
-    note(
-      `MUTATE ${result.state} ${record.id}${result.test ? ` (${result.test})` : ''}${result.reason ? ` (${result.reason})` : ''}`,
-    )
+  let stop
+  try {
+    for (const record of queue) {
+      const file = pkg.files.find((entry) => entry.rel === record.file)
+      const selection = selectionOf(record.file)
+      await ensureBaseline(selection)
+      const base = baselines.get(labelOf(selection))
+      const left = Math.floor(((clock.deadline - Date.now()) / 2 - slotWaitMs() - 10_000) / 1000)
+      const limit = Math.min(limitFor(labelOf(selection)), left)
+      if (limit < Math.max(1, 2 * Math.ceil(base / 1000))) {
+        if (Object.keys(counts).length === 0)
+          throw usage(
+            `the tests take ${Math.ceil(base / 1000)} s: one call cannot run them twice and a mutation; use fewer --tests`,
+          )
+        throw new Stop(3, 'MUTATE stopped by --max-minutes: run the same command again.')
+      }
+      clock.hold = reserveMs(limit)
+      clock.guard(limit)
+      const result = await mutateOnce(record, file, selection, limit)
+      state.results[record.id] = result
+      saveState(pkg, state)
+      counts[result.state] = (counts[result.state] ?? 0) + 1
+      note(
+        `MUTATE ${result.state} ${record.id}${result.test ? ` (${result.test})` : ''}${result.reason ? ` (${result.reason})` : ''}`,
+      )
+    }
+  } catch (error) {
+    if (!(error instanceof Stop) || error.code === 2 || error.code === 4) throw error
+    stop = error
   }
-  reset(pkg.files[0])
+  clock.hold = 0
+  await confirmKills(queue, state, resetFiles, selectionOf, limitFor, runTests, clock, pkg, counts)
   out(
     `MUTATE run done: ${
       Object.entries(counts)
@@ -931,7 +1053,47 @@ const commandRun = async (pkg, options, out) => {
         .join(', ') || 'none'
     }. Next: node mutate.mjs report`,
   )
+  if (stop !== undefined) throw stop
   return 0
+}
+
+/**
+ * Runs the tests of each selection once with no mutation. A kill stays only when its test passes there. A test
+ * that fails there makes the kill `unclear`. A kill that this call cannot check stays open and runs again.
+ */
+const confirmKills = async (queue, state, resetFiles, selectionOf, limitFor, runTests, clock, pkg, counts) => {
+  const groups = new Map()
+  for (const record of queue) {
+    const result = state.results[record.id]
+    if (result?.state === 'killed' && !result.confirmed)
+      groups.set(result.tests, [...(groups.get(result.tests) ?? []), record])
+  }
+  for (const records of groups.values()) {
+    const selection = selectionOf(records[0].file)
+    const limit = limitFor(labelOf(selection))
+    try {
+      clock.guard(limit)
+    } catch {
+      return
+    }
+    resetFiles()
+    const run = await runTests(selection, limit)
+    const failing = new Set(run.report?.failed.map((test) => test.name))
+    for (const record of records) {
+      const result = state.results[record.id]
+      const reason =
+        run.report === undefined || run.walled ? 'the run with no mutation has no report'
+        : failing.has(result.test) ? 'flaky: the killer test fails with no mutation'
+        : undefined
+      state.results[record.id] =
+        reason === undefined ? { ...result, confirmed: true } : { ...result, state: 'unclear', reason }
+      if (reason !== undefined) {
+        counts.killed--
+        counts.unclear = (counts.unclear ?? 0) + 1
+      }
+    }
+    saveState(pkg, state)
+  }
 }
 
 // ------------------------------------------------------------------- report
@@ -942,46 +1104,84 @@ const percent = (part, whole) => (whole === 0 ? 'n/a' : `${((100 * part) / whole
 
 const placeOf = (record) => `${record.file}:${record.line} ${record.kind}`
 
-const reportOf = (name, state, fullFile) => {
+/** The state of a mutation in the report. A kill that no run with no mutation has confirmed is pending. */
+const stateOf = (result) =>
+  result === undefined || (result.state === 'killed' && !result.confirmed) ? 'pending' : result.state
+
+/** One line of totals. The counts of the states add up to the number of mutations. */
+const totalsLine = (label, rows, leftOut = 0) => {
+  const count = (name) => rows.filter(({ result }) => stateOf(result) === name).length
+  const [killed, survived] = [count('killed'), count('survived')]
+  const equivalent = rows.filter(({ result }) => stateOf(result) === 'survived' && result.judged !== undefined).length
+  const parts = [
+    `killed ${killed}`,
+    `survived ${survived} (equivalent ${equivalent})`,
+    ...['timeout', 'invalid', 'unclear', 'notrun', 'pending'].map(
+      (name) => `${name === 'notrun' ? 'not run' : name} ${count(name)}`,
+    ),
+  ]
+  const left = leftOut > 0 ? `; left out by --max-per-file ${leftOut}` : ''
+  const score = `score ${percent(killed, killed + survived)}, adjusted ${percent(killed, killed + survived - equivalent)}`
+  return `${label}: ${rows.length} mutations = ${parts.join(', ')}; ${score}${left}`
+}
+
+const reportOf = (name, state, fullFile, stale) => {
   const rows = state.mutations.map((record) => ({ record, result: state.results[record.id] }))
-  const pick = (test) => rows.filter(({ result }) => result !== undefined && test(result))
-  const killed = pick((result) => result.state === 'killed')
-  const survived = pick((result) => result.state === 'survived')
-  const equivalent = survived.filter(({ result }) => result.judged !== undefined)
-  const open = survived.filter(({ result }) => result.judged === undefined)
-  const timeouts = pick((result) => result.state === 'timeout')
-  const notRun = pick((result) => result.state === 'notrun')
-  const waiting = rows.filter(({ result }) => result === undefined)
+  const pick = (name) => rows.filter(({ result }) => stateOf(result) === name)
+  const open = pick('survived').filter(({ result }) => result.judged === undefined)
   const head = [
-    `MUTATE report ${name}: ${rows.length} mutations, ${rows.length - waiting.length} with a result, pending ${waiting.length}`,
-    `MUTATE score ${percent(killed.length, killed.length + survived.length)} (killed ${killed.length} / killed + survived ${killed.length + survived.length}); equivalent ${equivalent.length}; adjusted ${percent(killed.length, killed.length + open.length)}`,
-    `MUTATE other: timeout ${timeouts.length}, not run ${notRun.length}`,
+    `MUTATE report ${name}: commit ${String(state.commit).slice(0, 8)}`,
+    ...(stale.length > 0 ? [`MUTATE STALE: ${stale.join(', ')}. Run list or run again.`] : []),
+    `MUTATE ${totalsLine('TOTAL', rows)}`,
+    ...Object.entries(state.files).map(
+      ([rel, info]) =>
+        `MUTATE ${totalsLine(
+          `FILE ${rel}`,
+          rows.filter(({ record }) => record.file === rel),
+          info.total - info.kept,
+        )}`,
+    ),
   ]
   const survivors = open.map(({ record }) => [
     `SURVIVED ${record.id} ${placeOf(record)}`,
     `  - ${record.before}`,
     `  + ${record.after}`,
   ])
-  const timeoutLines = timeouts.map(
-    ({ record, result }) =>
-      `TIMEOUT ${record.id} ${placeOf(record)} limit ${result.limit} s: run again with a longer --timeout`,
-  )
-  const notRunLines = notRun.map(({ record, result }) => `NOT RUN ${record.id} ${placeOf(record)}: ${result.reason}`)
-  const others = [...timeoutLines.slice(0, 6), ...notRunLines.slice(0, 6)]
-  const room = Math.floor((MAX_LINES - head.length - others.length - 2) / 3)
+  const lineOfRow = (word, { record, result }) =>
+    `${word} ${record.id} ${placeOf(record)}${result?.reason ? `: ${result.reason}` : ''}${result?.state === 'timeout' ? ` (limit ${result.limit} s; run again with a longer --timeout)` : ''}`
+  const other = (kind, word) => pick(kind).map((row) => lineOfRow(word, row))
+  const timeoutLines = other('timeout', 'TIMEOUT')
+  const flagged = [...other('invalid', 'INVALID'), ...other('unclear', 'UNCLEAR'), ...other('notrun', 'NOT RUN')]
+  const others = [...timeoutLines.slice(0, 6), ...flagged.slice(0, 6)]
+  const room = Math.max(1, Math.floor((MAX_LINES - head.length - others.length - 2) / 3))
   const shown = survivors.slice(0, survivors.length > room ? room - 1 : room).flat()
   const more = survivors.length > room ? [`and ${survivors.length - room + 1} more: see the full report`] : []
   const screen = [...head, ...shown, ...more, ...others, `MUTATE full report: ${fullFile}`]
   const full = [
     ...head,
     ...survivors.flat(),
-    ...equivalent.map(({ record, result }) => `EQUIVALENT ${record.id} ${placeOf(record)}: ${result.judged.reason}`),
+    ...pick('survived')
+      .filter(({ result }) => result.judged !== undefined)
+      .map(({ record, result }) => `EQUIVALENT ${record.id} ${placeOf(record)}: ${result.judged.reason}`),
     ...timeoutLines,
-    ...notRunLines,
-    ...waiting.map(({ record }) => `PENDING ${record.id} ${placeOf(record)}`),
-    ...killed.map(({ record, result }) => `KILLED ${record.id} ${placeOf(record)}: ${result.test}`),
+    ...flagged,
+    ...pick('pending').map(({ record }) => `PENDING ${record.id} ${placeOf(record)}`),
+    ...pick('killed').map(({ record, result }) => `KILLED ${record.id} ${placeOf(record)}: ${result.test}`),
   ]
-  return { screen, full, isOpen: open.length + timeouts.length + notRun.length + waiting.length > 0 }
+  const isOpen = stale.length > 0 || open.length + timeoutLines.length + flagged.length + pick('pending').length > 0
+  return { screen, full, isOpen }
+}
+
+/** Names what changed at HEAD since the commit of the state. */
+const staleOf = (root, state) => {
+  if (state.stamp === undefined) return []
+  const stale = Object.entries(state.files)
+    .filter(([rel, info]) => git(root, ['rev-parse', '-q', '--verify', `HEAD:${rel}`]).stdout.trim() !== info.blob)
+    .map(([rel]) => `${rel} changed`)
+  const stamp = stampOf(root, state.folder)
+  if (stamp.tests !== state.stamp.tests) stale.push('the test files changed')
+  if (stamp.lock !== state.stamp.lock) stale.push('the lockfile changed')
+  return stale
 }
 
 /** Returns the folders of the packages that have a state, or the one folder that a call names. */
@@ -1002,7 +1202,8 @@ const commandReport = async (root, cwd, options, out) => {
     await takeLock(dir)
     try {
       const fullFile = join(dir, 'report.txt')
-      const report = reportOf(basename(dir), loadState(join(dir, 'state.json')), fullFile)
+      const state = loadState(join(dir, 'state.json'))
+      const report = reportOf(basename(dir), state, fullFile, staleOf(root, state))
       writeAtomic(fullFile, `${report.full.join('\n')}\n`)
       for (const line of report.screen) out(line)
       isOpen ||= report.isOpen
@@ -1070,7 +1271,10 @@ export const main = async (argv, cwd, out) => {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === new URL(`file://${resolve(process.argv[1])}`).href) {
+if (process.argv[2] === 'sweep') {
+  await stopAll(process.argv[3], undefined)
+  process.exit(0)
+} else if (process.argv[1] !== undefined && import.meta.url === new URL(`file://${resolve(process.argv[1])}`).href) {
   const output = []
   const out = (line) => output.push(line)
   const finish = (code) => {

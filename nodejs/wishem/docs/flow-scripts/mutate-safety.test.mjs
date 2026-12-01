@@ -186,7 +186,7 @@ test('two packages of one worktree have two sandboxes and share no file', async 
     mutate(repo, ['list', name, 'src/a.ts'])
     ids[name] = listLines(repo, `@t_${name}`).find((l) => l.change.includes('const flag = false')).id
   }
-  const command = ['--command', `${process.execPath} ${join(repo.tools, 'fake-test.mjs')}`]
+  const command = []
   const calls = ['pkg', 'pk2'].map((name) =>
     startMutate(repo, ['run', name, 'src/a.ts', ...command, '--only', ids[name]], { SLEEP_ALL: '1000' }),
   )
@@ -235,14 +235,14 @@ test('clean removes the sandbox, can run again, and run then asks for setup', (t
 test('a run is cut by --max-minutes within the time of the call, and a next call goes on', (t) => {
   const repo = makeRepo(t)
   const total = (mutate(repo, ['list', 'pkg', 'src/a.ts']), listLines(repo).length)
-  const options = ['--max-minutes', '0.4', '--timeout', '5']
+  const options = ['--max-minutes', '0.7', '--timeout', '5']
   const began = Date.now()
-  const first = run(repo, options, { env: { SLEEP_ALL: '800' } })
+  const first = run(repo, options, { env: { SLEEP_ALL: '1500' } })
   assert.equal(first.status, 3, first.out)
-  assert.ok(Date.now() - began <= 24_000, `${Date.now() - began} ms`)
+  assert.ok(Date.now() - began <= 42_000, `${Date.now() - began} ms`)
   const done = Object.keys(resultsOf(repo)).length
   assert.ok(done > 0 && done < total, `${done} of ${total}`)
-  run(repo, options, { env: { SLEEP_ALL: '800' } })
+  run(repo, options, { env: { SLEEP_ALL: '1500' } })
   assert.ok(Object.keys(resultsOf(repo)).length > done)
 })
 
@@ -255,12 +255,12 @@ test('a busy slot ends the call with exit 75 inside the time, and the limits mus
   assert.equal(waited.status, 0, waited.out)
   writeFileSync(busy, '999')
   const began = Date.now()
-  const stuck = run(repo, ['--only', id, '--max-minutes', '0.4', '--timeout', '3'], { env: { FAKE_BUSY_FILE: busy } })
+  const stuck = run(repo, ['--only', id, '--max-minutes', '0.6', '--timeout', '3'], { env: { FAKE_BUSY_FILE: busy } })
   assert.equal(stuck.status, 75)
-  assert.ok(Date.now() - began <= 24_000)
+  assert.ok(Date.now() - began <= 36_000)
   const toolong = run(repo, ['--only', id, '--timeout', '130', '--max-minutes', '10'])
   assert.equal(toolong.status, 2)
-  assert.match(toolong.out, /use at most 120/)
+  assert.match(toolong.out, /use at most 60/)
   const slot = run(repo, ['--only', id, '--timeout', '120', '--max-minutes', '10'], {
     env: { MUTATE_SLOT_WAIT_MS: '15000' },
   })
@@ -328,5 +328,5 @@ test('a test that aborts Node leaves no core file, and the next call is not refu
     [],
   )
   assert.equal(run(repo, ['--only', id]).status, 0)
-  assert.equal(readState(repo).format, 2)
+  assert.equal(readState(repo).format, 3)
 })
