@@ -40,7 +40,13 @@
     "deploy:cdk": {
       "cache": false,
       "dependsOn": ["build", "^deploy:cdk"],
-      "passThroughEnv": ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
+      "passThroughEnv": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_DEFAULT_REGION",
+        "AWS_REGION",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
     },
     "destroy:serverless": {
       "cache": false,
@@ -48,7 +54,13 @@
     },
     "destroy:cdk": {
       "cache": false,
-      "passThroughEnv": ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
+      "passThroughEnv": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_DEFAULT_REGION",
+        "AWS_REGION",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
     },
     "dev": {
       "cache": false,
