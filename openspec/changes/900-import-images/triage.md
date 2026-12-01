@@ -7,3 +7,9 @@ T4-I1 | I | container label differs from the spec scenarios | fixed | render.mjs
 T4-I2 | I | route tests set no test timeout above the sum of waits | fixed | vi.setConfig with timeouts and header sums
 T4-M1 | M | setImmediate delay used as a wait | fixed | replaced by a promise event, break run shown
 T4-M2 | M | Vite card lacks the bytes paths, arrow crosses 3 lanes | deferred | follow-up: the lead files the issue, layout has no room, table row names the paths
+T5-I1 | I | browser tests written after code, no break-on-purpose run | fixed | fixer broke the code 10 times, every browser test fails under a break
+T5-M1 | M | single-line doc comments | fixed | 33 comments made multi-line
+T5-M2 | M | no failing run for ProductTool.import tests | fixed | 11 breaks shown, two weak tests strengthened
+T5-I2 | I | rewind test of ProductTool.import has no failing run | fixed | break of use-part.ts shows the failing run (M12), re-review 0
+T5-M3 | M | header sum of import-files guide below worst case of step 5 | fixed | header now 120 s, limit 150 s
+T5-M4 | M | unit break log lacked lines for M1 to M5, M7 to M10 | fixed | all breaks rerun and logged

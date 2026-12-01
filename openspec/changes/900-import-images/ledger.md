@@ -9,3 +9,5 @@ Task 2: complete (8a2c6522..f7129b45), review 0 findings. Merged origin/main 26b
 Task 3: complete (1a7f583c..adfc46bd), review 1 Minor (deferred). Resource log showed throttling 20.2 once; I started the reviewer after a clear line. bytes.guide.spec.ts test limit 100->130 s (header sum 85->105 s) per 3.3. Node 26 is not in the container.
 
 Task 4: complete (2840cc77..682a41cb), review 4 findings (2 Important fixed, M1 fixed, M2 deferred), re-review 0. Node 26 not in the container.
+
+Sublead 2. Task 5: complete (3613008e..717559f4), review 3 findings (M1, M2, I1), fix round 1, re-review 3 new findings (I2, M3, M4), fix round 2, re-review 0. Node 26 ran the unit tests and the Playwright import tests.
