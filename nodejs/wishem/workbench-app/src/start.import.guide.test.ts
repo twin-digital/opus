@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { hubInputs } from '@thrashplay/wishem-hub'
 import {
   CACHE,
   H1,
@@ -18,6 +19,7 @@ import {
   postImport,
   setupBytesGuide,
   welcomeSeq,
+  within,
 } from './test/start-bytes-guide.js'
 
 describe('the test guide: the import route of the workbench', () => {
@@ -142,4 +144,37 @@ describe('the test guide: the import route of the workbench', () => {
     await wrote
     expect(guide.assetFiles()).toEqual([...before, 'gold-ring.png'].sort())
   })
+
+  // Sum: start 6, link 5, welcome 5, post 3, wait 5, rewind 5, fetch 3, add 5, post 3, wait 5, add 5, write 5, fetch 3.
+  it(
+    '7: a rewind to before product-bytes/add refuses add-asset, and a new post and add-asset import',
+    {
+      timeout: 70000,
+    },
+    async () => {
+      const workbench = await guide.start()
+      const base = workbench.pageUrl
+      const hub = await guide.open(portOf(base), '/link')
+      const before = guide.assetFiles()
+      const seq = await welcomeSeq(workbench.linkUrl)
+      expect((await postImport(base, 'Gold Ring.png', bytesOf(RING2))).status).toBe(200)
+      await partWhen(hub, hasEntry('product-bytes', H2), 'H2 in product-bytes')
+      const rewound = await within(hub.port.submit(hubInputs.rewind(seq)), 'the rewind')
+      expect(rewound).toMatchObject({ ok: true })
+      expect(hasEntry('product-bytes', H2)(hub.port.read())).toBe(false)
+      expect((await get(`${base}bytes/${H2}`)).status).toBe(404)
+      const productBefore = JSON.stringify(hub.port.read().product)
+      expect(await addImageAsset(hub, H2)).toMatchObject({ ok: false })
+      expect(JSON.stringify(hub.port.read().product)).toBe(productBefore)
+      expect(guide.assetFiles()).toEqual(before)
+
+      expect((await postImport(base, 'Gold Ring.png', bytesOf(RING2))).status).toBe(200)
+      await partWhen(hub, hasEntry('product-bytes', H2), 'H2 in product-bytes')
+      const wrote = guide.nextWrite('assets/gold-ring.png')
+      expect(await addImageAsset(hub, H2)).toMatchObject({ ok: true })
+      await wrote
+      expect(guide.assetFiles()).toEqual([...before, 'gold-ring.png'].sort())
+      expect((await get(`${base}bytes/${H2}`)).status).toBe(200)
+    },
+  )
 })

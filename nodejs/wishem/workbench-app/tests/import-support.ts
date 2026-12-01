@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
@@ -104,3 +104,46 @@ export const dragEventOf = (
     },
     { type, kind, leave: relatedTargetIsNull },
   )
+
+/**
+ * The sequence number of the `welcome` message of a new link to the workbench.
+ */
+export const importSeq = async (): Promise<number> => {
+  const socket = new WebSocket(IMPORT_LINK)
+  const welcome = new Promise<number>((resolvePromise, reject) => {
+    socket.addEventListener('open', () => {
+      socket.send(
+        JSON.stringify({ t: 'hello', protocol: 1, subsystems: [{ id: `seq-${String(Date.now())}`, kind: 'input' }] }),
+      )
+    })
+    socket.addEventListener('message', ({ data }) => {
+      const message = JSON.parse(String(data)) as { t: string; seq?: number }
+      if (message.t === 'welcome') {
+        resolvePromise(message.seq ?? NaN)
+      }
+    })
+    socket.addEventListener('error', () => {
+      reject(new Error('the link failed'))
+    })
+  })
+  try {
+    return await within('the welcome of the workbench', welcome)
+  } finally {
+    socket.close()
+  }
+}
+
+/**
+ * Writes an asset file in one step: a temporary file with a name that starts with `.`, and a rename.
+ */
+export const saveAssetFile = (file: string, bytes: Buffer) => {
+  const partial = resolve(IMPORT_ASSETS, `.save-${file}`)
+  writeFileSync(partial, bytes)
+  renameSync(partial, resolve(IMPORT_ASSETS, file))
+}
+
+/**
+ * The IDs of the assets in the part `product`.
+ */
+export const assetIds = (port: { read: () => Record<string, unknown> }) =>
+  ((port.read().product as Model | undefined)?.assets ?? []).map((asset) => asset.id)

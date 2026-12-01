@@ -179,7 +179,7 @@ export default defineConfig({
     },
     {
       name: 'import',
-      testMatch: ['import-files.guide.spec.ts'],
+      testMatch: ['import-files.guide.spec.ts', 'import.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: IMPORT_URL,
