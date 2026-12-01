@@ -25,3 +25,5 @@ T6-M1 | M | missing comma in the agent entry of CLAUDE.md | fixed | comma added,
 T6-M2 | M | plan names CLAUDE.md of agent, file does not exist | deferred | follow-up: plan text fix, the entry in nodejs/wishem/CLAUDE.md changed
 T6-M3 | M | no guide example imports a generated file | deferred | follow-up: statement not proven by a test
 T6-M4 | M | scripts folder wording differs between two guide files | fixed | both say can have, 777436a6
+T7-I1 | I | docs-check test changed with no changeset and no Package Impact row | fixed | changeset 1014-08 (patch docs-check) and design row, by the sublead
+T7-M1 | M | main install figures use the branch archive with the type packages removed | deferred | follow-up: the method is stated in the report

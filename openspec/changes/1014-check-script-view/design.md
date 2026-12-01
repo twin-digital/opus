@@ -594,6 +594,7 @@ All packages are private. No published package changes.
 | `@thrashplay/wishem-renderer-react` | minor | `viewSidecarTypes`                                                                       |
 | `@thrashplay/wishem-workbench-app`  | minor | The tool server gets the scripts folder of the workbench and the import root             |
 | `@thrashplay/wishem`                | minor | The installed workbench can check code                                                   |
+| `@thrashplay/wishem-docs-check`     | patch | The architecture test lists the code check process                                       |
 
 ## Issues of the same files
 
