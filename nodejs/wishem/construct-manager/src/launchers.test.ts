@@ -337,8 +337,8 @@ describe('childProcessLauncher on the ping', () => {
 
   it('sends a ping after each pong, with the time of the option between them', async () => {
     const { child, sent } = makeLiveChild({ answerPing: true })
-    const launched = await childProcessLauncher({ pingMs: 20, answerMs: 1000 })(start)
-    await pause(150)
+    const launched = await childProcessLauncher({ pingMs: 20, answerMs: 150 })(start)
+    await pause(450)
     expect(countOf(sent, 'ping')).toBeGreaterThanOrEqual(3)
     expect(child.kill).not.toHaveBeenCalled()
     await launched.close()
@@ -447,10 +447,15 @@ describe('childProcessLauncher on close', () => {
   })
 
   it('kills a child that ignores stop with SIGKILL after stopMs', async () => {
+    vi.useFakeTimers()
     const { child } = makeLiveChild({ answerStop: false })
     const launched = await childProcessLauncher({ stopMs: 40 })(start)
-    await launched.close()
+    const closing = launched.close()
+    await vi.advanceTimersByTimeAsync(39)
+    expect(child.kill).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
     expect(child.kill).toHaveBeenCalledWith('SIGKILL')
+    await closing
     expect(child.kill).toHaveBeenCalledTimes(1)
   })
 
