@@ -18,12 +18,12 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 
 ## The script `mutate.mjs`
 
-[`mutate.mjs`](flow/scripts.md#mutatemjs) makes the mutations of the kinds that it lists, runs the tests that cover each one through `heavy.mjs`, and restores the file. Use it for the first pass of each source file of the scope. Run it in the foreground in parts: run the same command again after exit code 3, 5, or 75.
+[`mutate.mjs`](flow/scripts.md#mutatemjs) makes the mutations of the kinds that it lists, runs the tests that cover each one through `heavy.mjs`, in a sandbox of its own. Use it for the first pass of each source file of the scope. Run it in the foreground in parts: run the same command again after exit code 3, 5, or 75.
 
 It replaces these steps of the skill:
 
-- Step 3 (run each mutation) for the mutations that it makes: apply, check, run the tests, restore, and the record of the first failing test. It checks only the syntax unless you give `--types`. It restores from a journal and not from `init` of the runner, and it needs no `--lock-file`.
-- Step 4 (first-pass totals): `report` gives tried, killed, survived, timeouts, and not run for each file. Record the score before you change a test.
+- Step 3 (run each mutation) for the mutations that it makes: apply in a sandbox, type check, run the tests that import the file, and record the first failed test of a machine report. A kill needs a failed test; `invalid`, `unclear`, and `timeout` results are outside the score and stay open for you to judge. It never writes to the worktree of the agent. It runs the tests with no mutation at the start and at the end of each call. It replaces neither the full suite of step 3 nor `init` and `verify`: run those yourself. Commit the source and test files before each call.
+- Step 4 (first-pass totals): `report` gives the totals for each file and for all files. Record the score before you change a test or run `--only`.
 - In step 2, the list of the mutations of its kinds. The limit of 90 mutations for one source file stays (`--max-per-file`).
 
 It does not replace these steps:
