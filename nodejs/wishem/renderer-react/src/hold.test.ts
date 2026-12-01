@@ -111,6 +111,11 @@ describe('findHolds', () => {
     expect([...findHolds(withView, plain).held]).toEqual([])
   })
 
+  it('holds no entity for a reference in a component type that has a view and no definition', () => {
+    const noDefinition: Model = { ...model({ [A]: B, [B]: undefined }), definitions: [] }
+    expect([...findHolds(withView, noDefinition).held]).toEqual([])
+  })
+
   it('holds no entity for a model with no references', () => {
     expect([...findHolds(withView, model({ [A]: undefined, [B]: undefined })).held]).toEqual([])
   })
