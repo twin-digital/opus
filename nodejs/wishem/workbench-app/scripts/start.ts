@@ -7,7 +7,7 @@ import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { startToolServer, type ToolServer } from '@thrashplay/wishem-agent'
+import { startToolServer, type CodeCheckerOptions, type ToolServer } from '@thrashplay/wishem-agent'
 import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
@@ -82,6 +82,8 @@ export interface WorkbenchOptions {
   onAssetScan?: (store: string, scan: AssetScan) => void
   /** For tests: called after each write of the asset files. `store` is `store` or `product`. */
   onAssetWrite?: (store: string, write: AssetWrite) => void
+  /** For tests: the options of the code checker of the tool server. */
+  checker?: CodeCheckerOptions
   /** Default: write to the terminal. */
   log?: (line: string) => void
 }
@@ -563,8 +565,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     tools = await startToolServer({
       hub: construct.hub,
       port: toolPort,
+      ...(options.checker === undefined ? {} : { checker: options.checker }),
       folders: {
-        workbench: { views },
+        workbench: {
+          views,
+          ...(scripts === undefined ? {} : { scripts: resolve(scripts) }),
+          ...(options.views === undefined ? { viewsImportRoot: resolve(packageRoot, 'src') } : {}),
+        },
         ...(product === undefined ?
           {}
         : {
