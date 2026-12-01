@@ -111,6 +111,19 @@ describe('the workbench script process with the product', () => {
   )
 
   it(
+    'clears the image of the target when the prompt is cleared',
+    async () => {
+      const { hub, client } = await open(workbenchModel())
+      await client.submit(setPrompt('a'))
+      expect(imageOf(product(hub))).toBe(H1)
+      const cleared = await client.submit(storeInputs().clearField({ component: C_GENERATOR, field: PROMPT }))
+      expect(cleared.ok).toBe(true)
+      expect(imageOf(product(hub))).toBeUndefined()
+    },
+    TEST_LIMIT_MS,
+  )
+
+  it(
     'refuses an input whose write has a target that is gone',
     async () => {
       const { hub, client, lines, refused } = await open(workbenchModel(C_GONE))

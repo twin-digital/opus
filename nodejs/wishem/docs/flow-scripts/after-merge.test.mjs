@@ -5,7 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { afterMerge } from './after-merge.mjs'
+import * as afterMergeModule from './after-merge.mjs'
+
+const { afterMerge } = afterMergeModule
 
 const temps = []
 after(() => {
@@ -49,6 +51,7 @@ const make = ({
   runs = [[{ databaseId: 777, createdAt: 'x' }]],
   repoRoot = '/nowhere',
   compare,
+  breakTest = { output: 'core: created #50', code: 0 },
   ...extra
 } = {}) => {
   const calls = []
@@ -73,6 +76,11 @@ const make = ({
     },
     setBoard: (id, status) => calls.push(['board', id, status]),
     dropRow: (match) => calls.push(['drop', match]),
+    breakTest: (pr) => {
+      calls.push(['breakTest', pr])
+      if (breakTest instanceof Error) throw breakTest
+      return breakTest
+    },
     ...extra,
   }
   return { deps, calls, clock: () => clock }
@@ -451,4 +459,105 @@ test('an ancestor head keeps the old-value check of the branch delete', async ()
   assert.equal(result.code, 1)
   assert.match(result.output, /branch feat kept/)
   assert.notEqual(git(repo.root, 'branch', '--list', 'feat'), '')
+})
+
+test('runs the break-test step for the pull request after the other steps', async () => {
+  const result = await run(['5', '--issue', '11', '--row', 'a1'])
+  assert.deepEqual(
+    result.calls.filter((call) => call[0] === 'breakTest'),
+    [['breakTest', '5']],
+  )
+  assert.equal(result.calls.at(-1)[0], 'breakTest')
+  assert.equal(result.code, 0)
+  assert.match(result.output, /break-test: core: created #50/)
+})
+test('does not run the break-test step for a pull request that is not merged', async () => {
+  const result = await run(['5', '--issue', '11'], { pull: PR({ merged: false }) })
+  assert.equal(result.calls.filter((call) => call[0] === 'breakTest').length, 0)
+})
+test('a break-test step that throws gives exit code 1 and keeps the other steps', async () => {
+  const { root, tree, head } = makeRepo()
+  const result = await run(['5', '--issue', '11', '--worktree', tree], {
+    repoRoot: root,
+    pull: PR({ head: { sha: head } }),
+    breakTest: new Error('gh failed'),
+  })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /break-test step failed: gh failed/)
+  assert.match(result.output, /#11 done/)
+  assert.match(result.output, /worktree removed with branch feat/)
+  assert.equal(existsSync(tree), false)
+})
+test('a break-test step with exit code 1 gives exit code 1 and shows its output', async () => {
+  const result = await run(['5', '--issue', '11'], { breakTest: { output: 'core: error: status', code: 1 } })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /break-test step failed/)
+  assert.match(result.output, /core: error: status/)
+})
+test('an earlier failure keeps its exit code when the break-test step passes', async () => {
+  const result = await run(['5', '--issue', '99'])
+  assert.equal(result.code, 1)
+})
+
+test('the break-test step runs and reports when an earlier step throws', async () => {
+  const result = await run(['5', '--issue', '11'], {
+    setBoard: () => {
+      throw new Error('board failed')
+    },
+  })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /board failed/)
+  assert.equal(result.calls.filter((call) => call[0] === 'breakTest').length, 1)
+  assert.match(result.output, /break-test: core: created #50/)
+})
+
+test('the default break-test step runs the script with --change and the pull request', () => {
+  const seen = []
+  const spawn = (command, args, options) => {
+    seen.push({ command, args, options })
+    return { status: 0, stdout: 'ok\n', stderr: '' }
+  }
+  assert.deepEqual(afterMergeModule.runBreakTest('5', spawn), { output: 'ok', code: 0 })
+  assert.match(seen[0].args[0], /break-test-issue\.mjs$/)
+  assert.deepEqual(seen[0].args.slice(1), ['--change', '--pr', '5'])
+})
+test('a break-test child that a signal killed is a failure', () => {
+  const spawn = () => ({ status: null, signal: 'SIGKILL', stdout: '', stderr: '' })
+  const result = afterMergeModule.runBreakTest('5', spawn)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /SIGKILL/)
+})
+test('a break-test child that cannot start throws', () => {
+  const spawn = () => ({ error: new Error('spawn failed'), status: null, stdout: '', stderr: '' })
+  assert.throws(() => afterMergeModule.runBreakTest('5', spawn), /spawn failed/)
+})
+test('the exit code of a failed break-test child is kept', () => {
+  const spawn = () => ({ status: 3, stdout: 'out', stderr: 'err' })
+  const result = afterMergeModule.runBreakTest('5', spawn)
+  assert.equal(result.code, 3)
+  assert.match(result.output, /out/)
+  assert.match(result.output, /err/)
+})
+test('the default break-test step runs the real script', () => {
+  const result = afterMergeModule.defaults().breakTest('x')
+  assert.equal(result.code, 2)
+  assert.match(result.output, /usage: node break-test-issue\.mjs/)
+})
+test('the break-test child has a timeout of 90 seconds, and a timeout is reported', async () => {
+  const seen = []
+  const spawn = (_command, _args, options) => {
+    seen.push(options)
+    const error = Object.assign(new Error('spawnSync node ETIMEDOUT'), { code: 'ETIMEDOUT' })
+    return { error, status: null, stdout: '', stderr: '' }
+  }
+  let error
+  try {
+    afterMergeModule.runBreakTest('5', spawn)
+  } catch (thrown) {
+    error = thrown
+  }
+  const result = await run(['5', '--issue', '11'], { breakTest: error })
+  assert.equal(seen[0].timeout, 90_000)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /break-test step failed: spawnSync node ETIMEDOUT/)
 })

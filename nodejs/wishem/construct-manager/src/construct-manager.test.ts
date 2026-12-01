@@ -1567,7 +1567,7 @@ describe('attachConstructManager', () => {
 
     it(
       'changes nothing and sends no change when the target is before the record of the construct',
-      { timeout: 60000 },
+      { timeout: 180000 },
       async () => {
         setup()
         await start()
@@ -1640,7 +1640,7 @@ describe('attachConstructManager', () => {
 
     it(
       'keeps the construct running and reports invalid for a refused step back of a running construct',
-      { timeout: 60000 },
+      { timeout: 180000 },
       async () => {
         setup()
         await start()

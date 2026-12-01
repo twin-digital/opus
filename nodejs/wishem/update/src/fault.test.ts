@@ -254,6 +254,25 @@ describe('a held fault', () => {
     return { ...harness, repair: () => (broken = false) }
   }
 
+  it('drops a removed started component that is not in missed.live', async () => {
+    let broken = false
+    const { input, tick, update } = await begin({
+      'time/advance': (_props, { self }) => {
+        if (broken && self.component === C1) {
+          throw new Error('boom')
+        }
+        return undefined
+      },
+    })
+    await input.submit(storeInputs().setComponentEnabled({ component: C2, enabled: false }))
+    broken = true
+    await tick()
+    expect(update().started).toContain(C2)
+    expect(update().missed?.live).not.toContain(C2)
+    await input.submit(storeInputs().removeComponent({ component: C2 }))
+    expect(update().started).not.toContain(C2)
+  })
+
   it('refuses a tick, and the time does not change', async () => {
     const { tick, time, update } = await held()
     const result = await tick()
