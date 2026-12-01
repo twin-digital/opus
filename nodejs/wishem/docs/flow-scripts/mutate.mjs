@@ -15,6 +15,7 @@ const DEFAULT_OUT = '.superpowers/break-test/mutations.json'
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
 const LOG_CALL = /^(?!Math\.)(console|(\w+\.)*(logger|log))(\.\w+)?$/i
+const NARROWING_CALL = /^(\w+\.)*(is|has)[A-Z]\w*$/
 const ERROR_CODE = /^(E[A-Z0-9]{2,}|ERR_[A-Z0-9_]+)$/
 const K = ts.SyntaxKind
 const COMPARE = {
@@ -46,7 +47,6 @@ const KINDS = [
   'finally',
   'await',
   'error-code',
-  'optional-arg',
 ]
 
 class Stop extends Error {}
@@ -73,6 +73,13 @@ export const generate = (fileName, text) => {
     ts.isContinueStatement(node) ||
     ts.isBreakStatement(node) ||
     (ts.isBlock(node) && node.statements.length > 0 && abrupt(node.statements.at(-1)))
+  // A condition that narrows a type: a changed condition does not compile.
+  const narrows = (node) => {
+    const op = ts.isBinaryExpression(node) ? node.operatorToken.kind : undefined
+    if (ts.isTypeOfExpression(node) || op === K.InstanceOfKeyword || op === K.InKeyword) return true
+    if (ts.isCallExpression(node) && NARROWING_CALL.test(textOf(node.expression))) return true
+    return ts.forEachChild(node, narrows) === true
+  }
   const negate = (condition) => {
     const op = ts.isBinaryExpression(condition) ? condition.operatorToken : undefined
     const flipped = op === undefined ? undefined : EQUALITY[op.kind]
@@ -93,13 +100,6 @@ export const generate = (fileName, text) => {
     }
     return false
   }
-  const optionalArgument = (node) => {
-    const args = node.arguments ?? []
-    const last = args.at(-1)
-    if (last === undefined || ts.isSpreadElement(last) || node.expression.kind === K.SuperKeyword) return
-    if (args.length >= 2) add('optional-arg', args.at(-2).end, last.end, '')
-    else if (ts.isObjectLiteralExpression(last)) add('optional-arg', start(last), last.end, '')
-  }
   const visit = (node) => {
     if (
       ts.isTypeNode(node) ||
@@ -117,20 +117,25 @@ export const generate = (fileName, text) => {
     if (ts.isBinaryExpression(node)) {
       const op = node.operatorToken
       const kind = op.kind
+      let top = node
+      while (ts.isBinaryExpression(top.parent) || ts.isParenthesizedExpression(top.parent)) top = top.parent
       if (COMPARE[kind] !== undefined) add('compare', start(op), op.end, COMPARE[kind])
+      else if (narrows(top)) return ts.forEachChild(node, visit)
       else if (EQUALITY[kind] !== undefined) add('equality', start(op), op.end, EQUALITY[kind])
       else if (LOGICAL[kind] !== undefined) add('logical', start(op), op.end, LOGICAL[kind])
-      else if (kind === K.QuestionQuestionToken) add('nullish', start(node), node.end, textOf(node.left))
+      else if (kind === K.QuestionQuestionToken) add('nullish', start(node), node.end, textOf(node.right))
     } else if (ts.isIfStatement(node)) {
-      negate(node.expression)
-      if (abrupt(node.thenStatement)) add('guard', start(node.expression), node.expression.end, 'false')
+      if (!narrows(node.expression)) {
+        negate(node.expression)
+        if (abrupt(node.thenStatement)) add('guard', start(node.expression), node.expression.end, 'false')
+      }
     } else if (ts.isConditionalExpression(node)) {
-      negate(node.condition)
+      if (!narrows(node.condition)) negate(node.condition)
     } else if (ts.isReturnStatement(node)) {
       const parent = node.parent
-      if (ts.isIfStatement(parent)) add('early-return', start(node), node.end, '{}')
-      else if (ts.isBlock(parent) && ts.isIfStatement(parent.parent) && parent.statements.at(-1) === node)
-        add('early-return', start(node), node.end, ';')
+      const owner = ts.isBlock(parent) && parent.statements.at(-1) === node ? parent.parent : parent
+      if (ts.isIfStatement(owner) && !narrows(owner.expression))
+        add('early-return', start(node), node.end, owner === parent ? '{}' : ';')
     } else if (ts.isExpressionStatement(node)) {
       let expression = node.expression
       while (ts.isAwaitExpression(expression) || ts.isParenthesizedExpression(expression))
@@ -141,11 +146,13 @@ export const generate = (fileName, text) => {
       if (node.finallyBlock && node.finallyBlock.statements.length > 0)
         add('finally', start(node.finallyBlock), node.finallyBlock.end, '{}')
       const block = node.catchClause?.block
-      if (block && block.statements.length > 0) add('catch', start(block), block.end, '{}')
+      if (block && block.statements.length > 0 && !abrupt(block)) add('catch', start(block), block.end, '{}')
     } else if (ts.isAwaitExpression(node)) {
       add('await', start(node), node.end, textOf(node.expression))
     } else if (node.kind === K.TrueKeyword || node.kind === K.FalseKeyword) {
-      add('boolean', start(node), node.end, node.kind === K.TrueKeyword ? 'false' : 'true')
+      // The flag `ok` is the tag of a result type: a changed value does not compile.
+      if (!(ts.isPropertyAssignment(node.parent) && node.parent.name.getText(sf) === 'ok'))
+        add('boolean', start(node), node.end, node.kind === K.TrueKeyword ? 'false' : 'true')
     } else if (ts.isNumericLiteral(node)) {
       const parent = node.parent
       const isName = (ts.isPropertyAssignment(parent) || ts.isEnumMember(parent)) && parent.name === node
@@ -157,7 +164,6 @@ export const generate = (fileName, text) => {
         add('error-code', start(node), node.end, `${quote}${node.text}_${quote}`)
       }
     }
-    if (ts.isCallExpression(node) || ts.isNewExpression(node)) optionalArgument(node)
     ts.forEachChild(node, visit)
   }
   visit(sf)
@@ -204,7 +210,12 @@ export const mutationsOf = (rel, text, { max = DEFAULT_MAX, kinds = KINDS } = {}
     seen.add(program)
     const { entry, line, whole, offset, wholeAfter } = entryOf(rel, text, candidate)
     const hash = sha1(`${rel}\0${candidate.kind}\0${whole}\0${offset}\0${candidate.replacement}`).slice(0, 8)
-    records.push({ ...candidate, entry, hash, note: `line ${line}: ${whole.slice(0, 80)} => ${wholeAfter.slice(0, 80)}` })
+    records.push({
+      ...candidate,
+      entry,
+      hash,
+      note: `line ${line}: ${whole.slice(0, 80)} => ${wholeAfter.slice(0, 80)}`,
+    })
   }
   const kept = [...records]
     .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.hash.localeCompare(b.hash))
@@ -276,7 +287,8 @@ export const main = (argv, cwd, out) => {
   const outPath = realish(resolve(cwd, values.out ?? join(root, DEFAULT_OUT)))
   if (!inside(join(root, '.superpowers'), outPath) || outPath === join(root, '.superpowers'))
     fail(`${values.out} is outside .superpowers/ of the working tree.`)
-  if (existsSync(outPath) && values.force !== true) fail(`${relative(root, outPath)} exists. Use --force to replace it.`)
+  if (existsSync(outPath) && values.force !== true)
+    fail(`${relative(root, outPath)} exists. Use --force to replace it.`)
   const all = []
   for (const name of files) {
     const abs = resolve(cwd, name)

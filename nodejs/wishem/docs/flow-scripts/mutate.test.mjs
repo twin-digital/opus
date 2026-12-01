@@ -89,13 +89,13 @@ test('lists each kind, and each mutation is a valid program', (t) => {
   has('call', '    ;\n    return 2')
   has('call', '  ;\n  try')
   has('boolean', 'const flag = false')
-  has('nullish', 'const n = o?.x\n')
+  has('nullish', 'const n = 7\n')
   has('await', '  g(a, b)\n')
   has('finally', 'finally {}')
   has('catch', 'catch {}')
   has('number', 'a > 4')
   has('error-code', "'ENOENT_'")
-  has('optional-arg', 'g(1)')
+  assert.ok(!list.some((e) => kindOf(e) === 'optional-arg'))
   for (const e of list) assert.equal(syntaxErrors(applyEntry(SOURCE, e)), 0, e.id)
   assert.match(r.out, /pkg\/src\/a\.ts: \d+ listed .*compare \d+/)
 })
@@ -165,4 +165,26 @@ test('the script changes no source file', (t) => {
   mutate(dir, ['pkg/src/a.ts'])
   mutate(dir, ['pkg/src/a.ts', '--out', 'pkg/x.json'])
   assert.equal(treeHash(dir), before)
+})
+
+test('the script does not list mutations that break a type guard, an ok flag, or a catch that ends abruptly', (t) => {
+  const text = `export const g = (x: unknown): number => {
+  if (typeof x !== 'string') return 0
+  try {
+    run()
+  } catch (e) {
+    throw e
+  }
+  const result = { ok: true, n: 1 }
+  return x.length
+}
+`
+  const dir = makeRepo(t, { 'pkg/g.ts': text })
+  mutate(dir, ['pkg/g.ts'])
+  const lines = readList(dir).map((e) => `${kindOf(e)} ${e.note}`)
+  assert.deepEqual(
+    lines.filter((l) => /^(guard|negate|equality|early-return|catch|boolean) /.test(l)),
+    [],
+  )
+  assert.ok(lines.some((l) => l.startsWith('call ')))
 })
