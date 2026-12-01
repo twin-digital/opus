@@ -173,7 +173,10 @@ test('a kill whose test fails with no mutation is unclear (flaky), outside the s
   assert.equal(result.status, 0, result.out)
   assert.equal(resultsOf(repo)[id].state, 'unclear')
   assert.match(resultsOf(repo)[id].reason, /^flaky/)
-  assert.match(mutate(repo, ['report', 'pkg']).out, /TOTAL: \d+ mutations = killed 0, survived 0 \(equivalent 0\), timeout 0, invalid \d+, unclear 1/)
+  assert.match(
+    mutate(repo, ['report', 'pkg']).out,
+    /TOTAL: \d+ mutations = killed 0, survived 0 \(equivalent 0\), timeout 0, invalid \d+, unclear 1/,
+  )
 })
 
 test('run stops with exit 5 when the resource log shows memory or throttling above the limit', (t) => {
@@ -231,7 +234,9 @@ test('run starts each test through heavy with the limits of the rules', (t) => {
   const id = idOf(repo, 'boolean', 'const flag = false')
   const log = join(repo.base, 'heavy.log')
   prepare(repo)
-  mutate(repo, ['run', 'pkg', 'src/a.ts', '--only', id], { env: { HEAVY_LOG: log, FAKE_HEAVY_DRY: '1', MUTATE_COMMAND: '' } })
+  mutate(repo, ['run', 'pkg', 'src/a.ts', '--only', id], {
+    env: { HEAVY_LOG: log, FAKE_HEAVY_DRY: '1', MUTATE_COMMAND: '' },
+  })
   const line = readFileSync(log, 'utf8').trim().split('\n').at(-1)
   assert.match(
     line,

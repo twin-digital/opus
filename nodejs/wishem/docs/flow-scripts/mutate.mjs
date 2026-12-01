@@ -110,7 +110,16 @@ export const generate = (fileName, text) => {
     ts.isContinueStatement(node) ||
     ts.isBreakStatement(node) ||
     (ts.isBlock(node) && node.statements.length > 0 && abrupt(node.statements.at(-1)))
-  const negate = (condition) => add('negate', start(condition), condition.end, `!(${textOf(condition)})`)
+  const negate = (condition) => {
+    const op = ts.isBinaryExpression(condition) ? condition.operatorToken : undefined
+    const flipped = op === undefined ? undefined : EQUALITY[op.kind]
+    // The negation of an equality is the same program as the equality mutation.
+    const replacement =
+      flipped === undefined ?
+        `!(${textOf(condition)})`
+      : text.slice(start(condition), start(op)) + flipped + text.slice(op.end, condition.end)
+    add('negate', start(condition), condition.end, replacement)
+  }
   const isCodeString = (node) => {
     if (ERROR_CODE.test(node.text)) return true
     const parent = node.parent

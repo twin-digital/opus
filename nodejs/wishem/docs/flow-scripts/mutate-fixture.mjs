@@ -1,8 +1,9 @@
 // Helpers of mutate.test.mjs and mutate-safety.test.mjs. Each repository is a temporary git repository with a
 // linked worktree, a fake test command, and a fake heavy. A test removes its folder and its processes at the end.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
 export const script = join(import.meta.dirname, 'mutate.mjs')
@@ -128,12 +129,12 @@ export const isAlive = (pid) => {
 }
 
 /** Makes a repository with a package, a linked worktree, and the fake commands. Removes all of it after the test. */
-export const makeRepo = (t, sources = { 'pkg/src/a.ts': SOURCE }) => {
+export const makeRepo = (t, sources = { 'pkg/src/a.ts': SOURCE }, extraEnv = {}) => {
   const base = mkdtempSync(join(tmpdir(), 'mutate-test-'))
   const main = join(base, 'main')
   mkdirSync(main)
   git(main, 'init', '-q', '-b', 'main')
-  writeFileSync(join(main, '.gitignore'), '.superpowers/\n')
+  writeFileSync(join(main, '.gitignore'), '.superpowers/\nnode_modules/\n')
   for (const pkg of new Set(Object.keys(sources).map((name) => name.split('/')[0]))) {
     mkdirSync(join(main, pkg), { recursive: true })
     writeFileSync(join(main, pkg, 'package.json'), `{"name":"@t/${pkg}"}\n`)
@@ -151,7 +152,7 @@ export const makeRepo = (t, sources = { 'pkg/src/a.ts': SOURCE }) => {
   writeFileSync(join(tools, 'fake-test.mjs'), FAKE_TEST)
   writeFileSync(join(tools, 'fake-heavy.mjs'), FAKE_HEAVY)
   for (const name of ['state', 'locks']) mkdirSync(join(base, name))
-  const repo = { base, main, wt, tools, stateDir: join(base, 'state'), ready: false }
+  const repo = { base, main, wt, tools, stateDir: join(base, 'state'), ready: false, extraEnv }
   t.after(() => {
     const file = join(base, 'children')
     if (existsSync(file))
@@ -172,11 +173,17 @@ export const envOf = (repo, extra = {}) => ({
   WISHEM_STATE_DIR: repo.stateDir,
   WISHEM_LOCK_DIR: join(repo.base, 'locks'),
   CHILD_FILE: join(repo.base, 'children'),
+  ...repo.extraEnv,
   ...extra,
 })
 
-export const mutate = (repo, args, { cwd = repo.wt, env = {} } = {}) => {
-  const result = spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', env: envOf(repo, env) })
+export const mutate = (repo, args, { cwd = repo.wt, env = {}, timeout } = {}) => {
+  const result = spawnSync(process.execPath, [script, ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: envOf(repo, env),
+    timeout,
+  })
   return { status: result.status, out: `${result.stdout}${result.stderr}` }
 }
 
@@ -254,4 +261,29 @@ export const startHanging = async (repo, env = {}) => {
   })
   await waitFor(() => existsSync(pidFile), 'test process')
   return { ...call, pid: () => Number(readFileSync(pidFile, 'utf8')), id }
+}
+
+// ------------------------------------------------------------ a package with the real vitest
+
+const modules = fileURLToPath(import.meta.resolve('typescript')).split('/node_modules/')[0]
+const store = join(modules, 'node_modules/.pnpm')
+const vitestName = existsSync(store) ? readdirSync(store).find((name) => name.startsWith('vitest@')) : undefined
+export const VITEST_HOME = vitestName && join(store, vitestName, 'node_modules/vitest')
+
+const LINK = `import { mkdirSync, symlinkSync } from 'node:fs'
+mkdirSync('pkg/node_modules/.bin', { recursive: true })
+symlinkSync(process.argv[2], 'pkg/node_modules/vitest')
+symlinkSync(process.argv[2] + '/vitest.mjs', 'pkg/node_modules/.bin/vitest')
+`
+
+/** Makes a repository whose package runs the real vitest. `sources` maps a file of pkg/ to its text. */
+export const makeVitestRepo = (t, sources) => {
+  const files = Object.fromEntries(Object.entries(sources).map(([name, text]) => [`pkg/${name}`, text]))
+  files['pkg/package.json'] = '{"name":"@t/pkg","type":"module","devDependencies":{"vitest":"1"}}\n'
+  files['pkg/tsconfig.json'] =
+    '{"compilerOptions":{"strict":true,"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","skipLibCheck":true,"types":[]},"include":["src"]}\n'
+  const repo = makeRepo(t, files, { MUTATE_COMMAND: '', pnpm_config_verify_deps_before_run: 'false' })
+  writeFileSync(join(repo.tools, 'link.mjs'), LINK)
+  repo.extraEnv.MUTATE_INSTALL = `${process.execPath} ${join(repo.tools, 'link.mjs')} ${VITEST_HOME}`
+  return repo
 }
