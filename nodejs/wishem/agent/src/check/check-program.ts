@@ -1,4 +1,5 @@
 import { posix, relative, join, sep } from 'node:path'
+import { viewSidecarTypes } from '@thrashplay/wishem-renderer-react/view-types'
 import { scriptSidecarTypes } from '@thrashplay/wishem-scripts/script-types'
 import ts from 'typescript'
 import { checkScriptDefaultExport, scriptProbe } from './default-export.js'
@@ -18,6 +19,7 @@ import {
   type CodeProblem,
   type CodeRequest,
 } from './problems.js'
+import { checkViewDefaultExport, viewProbe } from './view-default-export.js'
 import { findNeeds, type Answer } from './resolve.js'
 import { checkRules } from './rules.js'
 
@@ -47,17 +49,19 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
 
   const startCheck = (request: CodeRequest): RunningCheck => {
     const { kind, name, code, sidecar, definitions, folder, root, others } = request
-    if (kind !== 'script') {
-      throw new Error('The check of a view is not available.')
-    }
+    const isView = kind === 'view'
+    const extension = isView ? 'tsx' : 'ts'
     const folderRel = relative(root, folder).split(sep).join('/')
     const rel = (file: string) => posix.join(folderRel, file)
-    const codeRel = rel(`${name}.ts`)
-    const sidecarFile = `${name}.script.json`
-    const types = scriptSidecarTypes(sidecarFile, sidecar, definitions, 'checkScript')
+    const codeRel = rel(`${name}.${extension}`)
+    const sidecarFile = isView ? `${name}.view.json` : `${name}.script.json`
+    const viewTypes = isView ? viewSidecarTypes(sidecarFile, sidecar, definitions, 'checkView') : undefined
+    const types = viewTypes ?? scriptSidecarTypes(sidecarFile, sidecar, definitions, 'checkScript')
+    const isReact = !isView || viewTypes?.kind === 'react'
+    const text = types.hasDefinition ? types.text : undefined
 
-    const codePath = join(folder, `${name}.ts`)
-    const genPath = join(folder, `${name}.script.gen.ts`)
+    const codePath = join(folder, `${name}.${extension}`)
+    const genPath = join(folder, isView ? `${name}.view.gen.ts` : `${name}.script.gen.ts`)
     const probePath = join(folder, '__wishem_probe__.ts')
     const ambientPath = join(folder, '__wishem_ambient__.d.ts')
     const memory = new Map<string, string>([
@@ -65,8 +69,8 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
       [join(folder, sidecarFile), sidecar],
       [ambientPath, AMBIENT_SCRIPT],
     ])
-    if (types.text !== undefined) {
-      memory.set(genPath, types.text)
+    if (text !== undefined) {
+      memory.set(genPath, text)
     }
     const answers = new Map<string, string | true | null>()
 
@@ -76,7 +80,12 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
     }
 
     const sidecarProblems: CodeProblem[] = types.errors.map((message) => ({ file: sidecarFile, message }))
-    if (sidecarProblems.length === 0 && !types.hasDefinition) {
+    if (isView && !isReact && sidecarProblems.length === 0) {
+      sidecarProblems.push({
+        file: sidecarFile,
+        message: `${sidecarFile}: the kind "${String(viewTypes?.kind)}" is not "react". The check takes React views only.`,
+      })
+    } else if (sidecarProblems.length === 0 && !types.hasDefinition) {
       sidecarProblems.push({
         file: sidecarFile,
         message: `${sidecarFile}: the component type ${String(types.componentType)} has no definition`,
@@ -98,12 +107,12 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           text: code,
           lookup,
           sidecarFile,
-          componentType: types.componentType,
+          componentType: isReact ? types.componentType : undefined,
           others,
         })
         const hasTypes = sidecarProblems.length === 0
         if (hasTypes) {
-          memory.set(probePath, scriptProbe(name))
+          memory.set(probePath, isView ? viewProbe(name) : scriptProbe(name))
         }
         const host = createCheckHost({ kind, root, folder, memory, answers, session: hostSession })
         host.hasInvalidatedResolutions = () => true
@@ -164,13 +173,15 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           problems.push(...semantic)
           if (!problems.some((problem) => problem.file === codeRel)) {
             problems.push(
-              ...checkScriptDefaultExport({
-                program,
-                name,
-                codePath,
-                probePath,
-                propNames: new Set(Object.keys(types.props ?? {})),
-              }),
+              ...(isView ?
+                checkViewDefaultExport({ program, name, codePath, probePath })
+              : checkScriptDefaultExport({
+                  program,
+                  name,
+                  codePath,
+                  probePath,
+                  propNames: new Set(Object.keys(types.props ?? {})),
+                })),
             )
           }
         }
@@ -180,7 +191,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           more: finished.more,
           warnings: types.warnings,
           ...(types.props ? { props: types.props } : {}),
-          ...(types.text !== undefined ? { types: types.text } : {}),
+          ...(text !== undefined ? { types: text } : {}),
         }
       },
     }
