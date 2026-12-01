@@ -2,10 +2,10 @@
 
 Read this file after the last change of a milestone is merged, and before you write the test guide of a milestone.
 
-1. After the last change of the milestone is merged, create one break-test issue for each library package whose source the changes of the milestone changed. Use `break-test-issue.mjs --milestone <number> --package <name> --pr <n> [--pr <n> ...] <file>...` with the merged pull requests of the milestone that changed the package. See [Break-tests](break-tests.md#break-tests) for the scope.
-2. Start the break-tests. Break-tests of different packages can run at the same time. Do one break-test of a package at a time. The milestone is not complete until each break-test is done and each issue of the type `Bug` of the milestone is fixed. A fix of a `Bug` in a library package is in the scope of the break-test of that package when that break-test is still open. When it is closed, the fix gets no new break-test.
-3. If the milestone has more than three changes, review the full result of the milestone with a subagent that did not write it. Correct each fault that the review finds.
-4. Run a full type check of all Wishem packages, after a build. Run each command from the root of the worktree. Split a command into parts when it takes more than 140 seconds:
+The milestone is not complete until each issue of the type `Bug` of the milestone is fixed.
+
+1. If the milestone has more than three changes, review the full result of the milestone with a subagent that did not write it. Correct each fault that the review finds.
+2. Run a full type check of all Wishem packages, after a build. Run each command from the root of the worktree. Split a command into parts when it takes more than 140 seconds:
 
    ```bash
    node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build --filter './nodejs/wishem/*'
@@ -14,17 +14,18 @@ Read this file after the last change of a milestone is merged, and before you wr
 
    A failure is an issue of the type `Bug` in the milestone R1 Tech Debt. Reason: the owner decided on 2026-11-28 to check each package once at each milestone completion. `main` had a type error in `renderer-pixi` from #535 that no check of a pull request found (fixed by #663).
 
-5. Write the test guide of the milestone. See "The test guide of a milestone".
-6. Create one issue with the type `Review` in the milestone `[WSH] Review`, add it to the project, and assign it to the owner. The issue has these parts:
+3. Write the test guide of the milestone. See "The test guide of a milestone".
+4. Create one issue with the type `Review` in the milestone `[WSH] Review`, add it to the project, and assign it to the owner. The issue has these parts:
    - A link to the test guide of the milestone.
    - A link to each specification of the milestone.
    - What was built, how it was built, and the reason.
    - Each important decision that the lead agent made alone.
    - Each change to blueprint text that had the label **Agreed**.
    - The result of the retrospective. Do the retrospective before you create this issue. See [Retrospective](retrospective.md#retrospective).
+   - Each library package that the milestone changed and that has an open break-test issue (see [Break-tests](break-tests.md#the-issues)).
    - If the milestone published a build that a person can install, and where it is.
-7. Merge the Version Packages pull request with `merge-when-green.mjs`, and check the release `@thrashplay/wishem@<version>` and its files (see [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted)). Put the link of the release in the review issue.
-8. Continue with the next released milestone (see [When a milestone is ready](../autonomous-flow.md#when-a-milestone-is-ready)). Do not wait for the review.
+5. Merge the Version Packages pull request with `merge-when-green.mjs`, and check the release `@thrashplay/wishem@<version>` and its files (see [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted)). Put the link of the release in the review issue.
+6. Continue with the next released milestone (see [When a milestone is ready](../autonomous-flow.md#when-a-milestone-is-ready)). Do not wait for the review.
 
 ## The test guide of a milestone
 

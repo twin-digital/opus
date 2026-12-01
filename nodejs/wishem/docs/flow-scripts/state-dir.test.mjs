@@ -1,7 +1,7 @@
 // Usage: node --test state-dir.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
@@ -37,6 +37,9 @@ test('sheet.mjs reads lead.md of WISHEM_STATE_DIR', () => {
 })
 
 test('heavy.mjs runs a command when the state folder is missing', () => {
-  const result = run('heavy.mjs', ['true'], { WISHEM_STATE_DIR: missing })
+  const locks = join(base, 'locks')
+  mkdirSync(locks)
+  const result = run('heavy.mjs', ['true'], { WISHEM_STATE_DIR: missing, WISHEM_LOCK_DIR: locks })
   assert.equal(result.status, 0)
+  assert.deepEqual(readdirSync(locks), ['wishem-heavy.lock'])
 })

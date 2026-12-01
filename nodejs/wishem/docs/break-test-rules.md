@@ -49,3 +49,13 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 - Read the list of steps that the agent did not do. A break-test with a step that is not done is not complete. Send the agent back, or tell the owner.
 - Push a break-test branch only when its report shows that the final check passed.
 - Put the totals of the two passes in the description of the pull request.
+
+### The dispatch and the token limits
+
+The owner decided on 2026-12-01 that excess tokens stop new break-tests. The lead agent chose these limits. The start, the order, the cap, and the pace limit are in [Break-tests](flow/break-tests.md#the-order-and-the-start).
+
+- Before each dispatch, run `node /workspace/.agent/wishem/bt-guard.mjs` from a worktree. The script prints GO or HALT. These limits give HALT:
+  - 75 weighted units in 24 hours (about 50 is expected for one agent all day).
+  - 4 units for each agent hour over the last three break-test agents (about 2 is expected).
+  - 10 units for one agent.
+- At a HALT, the lead agent starts no break-test, tells the owner, and adds a note to **Process notes**. A HALT stops new break-tests only.
