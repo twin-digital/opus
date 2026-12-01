@@ -110,6 +110,7 @@ const swapPorts = async (handlers: LoadedScript['handlers'], rejectAfterStart = 
   const faults: ScriptFault[] = []
   let first: ReturnType<typeof attachScripts> | undefined
   let step = 0
+  let startAppliedBeforeAttach = true
   const stop = controls.subscribe((event) => {
     if (event.type === 'applied' && event.input.type === UPDATE_START && rejectAfterStart) {
       gate.rejecting = true
@@ -122,6 +123,7 @@ const swapPorts = async (handlers: LoadedScript['handlers'], rejectAfterStart = 
       void controls.submit(timeInputs.setRunning(false))
       first = attachScripts(hub)
     } else if (step === 2) {
+      startAppliedBeforeAttach = types(hub).includes(`scripts:${UPDATE_START}`)
       first?.close()
       attachScripts(hub, { onFault: (fault) => faults.push(fault) })
     }
@@ -130,6 +132,8 @@ const swapPorts = async (handlers: LoadedScript['handlers'], rejectAfterStart = 
   await flush()
   stop()
   gate.rejecting = false
+  expect(first).toBeDefined()
+  expect(startAppliedBeforeAttach).toBe(false)
   return { hub, controls, faults }
 }
 
@@ -218,5 +222,16 @@ describe('the starts in flight that the hub rejects', () => {
     await flush()
     port.close()
     expect(update(hub)).toMatchObject({ begun: true })
+  })
+
+  it('sends update/start after a rewind to 0 in the turn of the rejected first start', async () => {
+    const { hub, controls, gate } = build()
+    gate.rejecting = true
+    const port = attachScripts(hub)
+    gate.rejecting = false
+    await controls.submit(hubInputs.rewind(0))
+    await flush()
+    port.close()
+    expect(update(hub)).toMatchObject({ begun: true, fault: null })
   })
 })

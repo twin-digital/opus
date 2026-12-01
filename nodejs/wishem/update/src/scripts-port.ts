@@ -36,10 +36,24 @@ export interface AttachScriptsOptions {
 
 const ignore = (): void => undefined
 
+/** The code that the part `update` shows: its version, and the message of its `reloadError`. */
+interface Shown {
+  readonly version: number
+  readonly error: string | null
+}
+
+/** A load of the port: its version and digest, and the message when the load failed. */
+interface Code {
+  readonly load: { readonly version: number; readonly digest: string } | undefined
+  readonly failure: string | null
+}
+
 /**
  * Attaches the input subsystem `scripts` to a running hub and sends `update/start`.
  * While the part `update` holds a fault, it pauses a running part `time`. After a rewind or a resume that leaves
- * `begun` `false` and no fault, it sends `update/start` again. Throws when the hub is not running or has no update subsystem.
+ * `begun` `false` and no fault, it sends `update/start` again. When the hub refuses or rejects `update/start`, and a
+ * rewind or a resume applied before the port saw that result, it sends `update/start` again after that result.
+ * Throws when the hub is not running or has no update subsystem.
  * The option `onFault` is a listener that exists before `update/start`.
  */
 export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): ScriptsPort => {
@@ -55,14 +69,13 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     listeners.add(options.onFault)
   }
   const seen = new Set<number>()
+  let closed = false
   /** True from the submit of a pause until the hub applies or refuses it. */
   let pausing = false
-  /** True from the submit of `update/start` until the hub applies or refuses it. */
+  /** True from the submit of `update/start` until the hub applies, refuses, or rejects it. */
   let starting = false
   /** True when a rewind or a resume needed `update/start` while `starting` was true. */
   let restart = false
-  /** The count of the rewinds that the hub applied. */
-  let rewinds = 0
   const { library } = options
 
   const notify = (fault: ScriptFault) => {
@@ -86,102 +99,66 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
 
   const current = () => port.read()[UPDATE_ID] as UpdatePart
 
-  /** The hub applies `update/start` or refuses it in the turn of the submit. A refusal settles after that turn. */
+  /** Sends `update/start`. The hub applies, refuses, or rejects it. A refusal or a rejection settles after the turn. */
   const start = () => {
     starting = true
     restart = false
-    port.submit({ type: UPDATE_START }).then(
-      (result) => {
-        if (result.ok) {
-          return
-        }
-        starting = false
-        notify(refused(result))
+    const settle = () => {
+      starting = false
+      if (restart && !closed && hub.status === 'running') {
         const part = current()
-        if (restart && !part.begun && part.fault === null) {
+        if (!part.begun && part.fault === null) {
           start()
         }
-      },
-      () => {
-        starting = false
-      },
-    )
+      }
+    }
+    port.submit({ type: UPDATE_START }).then((result) => {
+      if (result.ok) {
+        return
+      }
+      notify(refused(result))
+      settle()
+    }, settle)
   }
 
-  interface Code {
-    readonly load: { readonly version: number; readonly digest: string } | undefined
-    /** The message of the last load, when it failed. */
-    readonly failure: string | null
-  }
-
-  /** The code of the last load that the hub accepted. */
-  let accepted: Code = { load: undefined, failure: null }
-  /** The code of a load in flight. The port restores it until the hub refuses it. */
-  let attempt: Code | undefined
-  const code = () => attempt ?? accepted
+  const none: Code = { load: undefined, failure: null }
+  /** The last load that the port sent, also when the hub refused or rejected it. */
+  let loaded = none
+  /** The last load that the hub applied. */
+  let accepted = none
 
   const sendReload = (version: number, digest: string) =>
     port.submit({ type: UPDATE_RELOAD, payload: { version, digest } })
 
-  /** The last load of the port, or the last version of the library. */
-  const latestLoad = (): Code['load'] =>
-    code().load ??
+  /** The load of the code, or the last version of the library. */
+  const loadOf = (code: Code): Code['load'] =>
+    code.load ??
     (library === undefined ? undefined : (
       { version: library.latest, digest: (library.get(library.latest) as ScriptSet).digest }
     ))
 
-  /** After a rewind: sends the code of the last load again. */
+  /** Sends the inputs that bring the shown code to the code. Gives the code that the part shows after them. */
+  const bring = (shown: Shown, code: Code): Shown => {
+    const load = loadOf(code)
+    let { version, error } = shown
+    if (load !== undefined && (version !== load.version || (code.failure === null && error !== null))) {
+      void sendReload(load.version, load.digest).then(ignore, ignore)
+      version = load.version
+      error = null
+    }
+    if (code.failure !== null && error !== code.failure) {
+      void port.submit({ type: UPDATE_RELOAD_FAILED, payload: { message: code.failure } }).then(ignore, ignore)
+      error = code.failure
+    }
+    return { version, error }
+  }
+
+  /** After a rewind: sends the accepted code, and then the last loaded code. */
   const restore = (part: UpdatePart) => {
-    const latest = latestLoad()
-    const { failure } = code()
-    if (latest === undefined && failure === null) {
-      return
-    }
-    const differs = latest !== undefined && part.version !== latest.version
-    if (failure === null) {
-      if (latest !== undefined && (differs || part.reloadError !== null)) {
-        void sendReload(latest.version, latest.digest).then(ignore, ignore)
-      }
-      return
-    }
-    if (latest !== undefined && differs) {
-      void sendReload(latest.version, latest.digest).then(ignore, ignore)
-    }
-    if (differs || part.reloadError?.message !== failure) {
-      void port.submit({ type: UPDATE_RELOAD_FAILED, payload: { message: failure } }).then(ignore, ignore)
-    }
+    bring(bring({ version: part.version, error: part.reloadError?.message ?? null }, accepted), loaded)
   }
 
-  /**
-   * Sends a load. The port restores its code until the hub refuses it. After a refusal, the port restores the code
-   * that the hub accepted, and sends it again when a rewind applied meanwhile.
-   */
-  const load = async <T extends SubmitResult>(next: Code, send: () => Promise<T>): Promise<T> => {
-    const mark = rewinds
-    attempt = next
-    const settle = (ok: boolean) => {
-      if (ok) {
-        accepted = next
-      }
-      if (attempt !== next) {
-        return
-      }
-      attempt = undefined
-      if (!ok && rewinds !== mark) {
-        restore(current())
-      }
-    }
-    try {
-      const result = await send()
-      settle(result.ok)
-      return result
-    } catch (error) {
-      settle(false)
-      throw error
-    }
-  }
-
-  /** The hub applies the pause in the turn of the submit. The hub never refuses it while it runs. */
+  /** The hub applies the pause in the turn of the submit, or refuses it. */
   const pause = () => {
     pausing = true
     const release = () => {
@@ -194,21 +171,22 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     }, release)
   }
 
-  const check = (event: HubEvent) => {
+  const check = ({ input }: Extract<HubEvent, { type: 'applied' }>) => {
     const state = port.read()
     const part = state[UPDATE_ID] as UpdatePart | undefined
     if (part === undefined) {
       return
     }
-    if (event.type !== 'applied') {
-      return
-    }
-    const { input } = event
-    const paused = input.type === 'time/set-running' && isRecord(input.payload) && input.payload.running === false
     if (input.source === SCRIPTS_ID && input.type === UPDATE_START) {
       starting = false
-      restart = false
     }
+    if (input.source === SCRIPTS_ID && input.type === UPDATE_RELOAD) {
+      accepted = { load: { version: part.version, digest: part.digest }, failure: null }
+    }
+    if (input.source === SCRIPTS_ID && input.type === UPDATE_RELOAD_FAILED) {
+      accepted = { load: accepted.load, failure: part.reloadError?.message ?? null }
+    }
+    const paused = input.type === 'time/set-running' && isRecord(input.payload) && input.payload.running === false
     if (input.source === SCRIPTS_ID && paused) {
       pausing = false
     }
@@ -226,7 +204,6 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       input.type === UPDATE_RESUME ||
       (input.type === 'time/set-running' && isRecord(input.payload) && input.payload.running === true)
     if (rewound) {
-      rewinds++
       restore(part)
     }
     if ((rewound || resumed) && !part.begun && fault === null) {
@@ -249,7 +226,8 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   })
   start()
   const reloaded = async (version: number, digest: string, changed: readonly string[]): Promise<ReloadResult> => {
-    const result = await load({ load: { version, digest }, failure: null }, () => sendReload(version, digest))
+    loaded = { load: { version, digest }, failure: null }
+    const result = await sendReload(version, digest)
     return result.ok ? { ok: true, version, changed } : result
   }
   return {
@@ -272,11 +250,12 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       return reloaded(version, (library.get(version) as ScriptSet).digest, changed)
     },
     reloaded,
-    reloadFailed: (message) =>
-      load({ load: code().load, failure: message }, () =>
-        port.submit({ type: UPDATE_RELOAD_FAILED, payload: { message } }),
-      ),
+    reloadFailed: (message) => {
+      loaded = { load: loaded.load, failure: message }
+      return port.submit({ type: UPDATE_RELOAD_FAILED, payload: { message } })
+    },
     close: () => {
+      closed = true
       unsubscribe()
       port.close()
     },
