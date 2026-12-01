@@ -5,7 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { afterMerge } from './after-merge.mjs'
+import * as afterMergeModule from './after-merge.mjs'
+
+const { afterMerge } = afterMergeModule
 
 const temps = []
 after(() => {
@@ -495,4 +497,37 @@ test('a break-test step with exit code 1 gives exit code 1 and shows its output'
 test('an earlier failure keeps its exit code when the break-test step passes', async () => {
   const result = await run(['5', '--issue', '99'])
   assert.equal(result.code, 1)
+})
+
+test('the break-test step runs and reports when an earlier step throws', async () => {
+  const result = await run(['5', '--issue', '11'], {
+    setBoard: () => {
+      throw new Error('board failed')
+    },
+  })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /board failed/)
+  assert.equal(result.calls.filter((call) => call[0] === 'breakTest').length, 1)
+  assert.match(result.output, /break-test: core: created #50/)
+})
+
+test('the default break-test step runs the script with --change and the pull request', () => {
+  const seen = []
+  const spawn = (command, args, options) => {
+    seen.push({ command, args, options })
+    return { status: 0, stdout: 'ok\n', stderr: '' }
+  }
+  assert.deepEqual(afterMergeModule.runBreakTest('5', spawn), { output: 'ok', code: 0 })
+  assert.match(seen[0].args[0], /break-test-issue\.mjs$/)
+  assert.deepEqual(seen[0].args.slice(1), ['--change', '--pr', '5'])
+})
+test('a break-test child that a signal killed is a failure', () => {
+  const spawn = () => ({ status: null, signal: 'SIGKILL', stdout: '', stderr: '' })
+  const result = afterMergeModule.runBreakTest('5', spawn)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /SIGKILL/)
+})
+test('a break-test child that cannot start throws', () => {
+  const spawn = () => ({ error: new Error('spawn failed'), status: null, stdout: '', stderr: '' })
+  assert.throws(() => afterMergeModule.runBreakTest('5', spawn), /spawn failed/)
 })

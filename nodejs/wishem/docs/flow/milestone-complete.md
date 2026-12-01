@@ -2,6 +2,8 @@
 
 Read this file after the last change of a milestone is merged, and before you write the test guide of a milestone.
 
+The milestone is not complete until each issue of the type `Bug` of the milestone is fixed.
+
 1. If the milestone has more than three changes, review the full result of the milestone with a subagent that did not write it. Correct each fault that the review finds.
 2. Run a full type check of all Wishem packages, after a build. Run each command from the root of the worktree. Split a command into parts when it takes more than 140 seconds:
 

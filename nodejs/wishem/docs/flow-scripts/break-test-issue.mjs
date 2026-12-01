@@ -2,27 +2,27 @@
 // Run it after the merge of a change. It reads the merged pull request and its changed files from GitHub.
 // A library package is a package of nodejs/wishem/ that a different package has in `dependencies` (read from origin/main).
 // For each library package whose source files the pull request changed, it keeps at most one break-test issue that waits
-// (board status Todo): it adds the pull request and the files to that issue, or it creates the issue.
+// (board status Todo): it appends a block for the pull request to that issue, or it creates the issue.
 // An issue that is In Progress, Blocked, or Done does not wait, so the script creates a new one.
-// The issue has the title "Break-test: `<package>`", the type Review, the label `app:wishem`, the milestone 33 (`[WSH] Break-tests`), and both projects.
-// A rerun for the same pull request changes nothing. A status that the script cannot read for an open issue is an error.
+// The issue has the title "Break-test: <package>", the type Review, the label app:wishem, the milestone 33 (`[WSH] Break-tests`), and both projects.
+// A rerun for the same pull request appends nothing. It repairs the type, the projects, and a missing status of an open issue.
 // With --dry, the script prints what it would do and writes nothing. Exit code: 0 done, 1 an error or an unmerged pull request, 2 usage.
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { setStatus } from './board.mjs'
+import { setStatus as setBoardStatus } from './board.mjs'
 
 const REPO = 'twin-digital/opus'
 const MILESTONE = 33
 const WISHEM = 'nodejs/wishem/'
 const USAGE = 'usage: node break-test-issue.mjs --change --pr <pull request number> [--dry]'
 const KNOWN_STATUS = new Set(['Todo', 'In Progress', 'Blocked', 'Done'])
-const SOURCE_FOLDERS = new Set(['src', 'godot'])
-const SOURCE_EXTENSIONS = /\.(?:[cm]?[jt]sx?|gd)$/
-const TEST_FILE = /\.(?:test|spec)\.[^/]+$/
-const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', '__mocks__'])
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|gd|cs)$/
+const SKIPPED_FILE = /\.(?:test|spec|gen|e2e)\.[^/]+$|\.config\.[^/]+$|^test-support|test-support\./
+const SKIPPED_FOLDERS = new Set(['test', 'tests', '__tests__', '__mocks__', 'e2e', 'docs'])
+const SKIPPED_FOLDER = /\.config\.d$|test-support|fixture/
 
-export const titleOf = (pkg) => `Break-test: \`${pkg}\``
+export const titleOf = (pkg) => `Break-test: ${pkg}`
 
 /** Returns the set of package folders that a different package of the list has in `dependencies`. */
 export const libraryPackages = (manifests) => {
@@ -37,15 +37,13 @@ export const libraryPackages = (manifests) => {
   return libraries
 }
 
-/** True for a source file inside a package (the path is relative to the package folder). */
+/** True for a code file of a package that is not a test, a fixture, generated, a document, or tool config (the path is relative to the package folder). */
 export const isSourceFile = (path) => {
-  const parts = path.split('/')
+  const folders = path.split('/').slice(0, -1)
   return (
-    parts.length > 1 &&
-    SOURCE_FOLDERS.has(parts[0]) &&
-    SOURCE_EXTENSIONS.test(path) &&
-    !TEST_FILE.test(path) &&
-    !parts.slice(1, -1).some((part) => TEST_FOLDERS.has(part))
+    CODE_FILE.test(path) &&
+    !SKIPPED_FILE.test(path.split('/').at(-1)) &&
+    !folders.some((folder) => SKIPPED_FOLDERS.has(folder) || SKIPPED_FOLDER.test(folder))
   )
 }
 
@@ -64,69 +62,102 @@ export const sourceFilesByPackage = (files, libraries) => {
 }
 
 const DOCS = 'https://github.com/twin-digital/opus/blob/main/nodejs/wishem/docs'
-const PRS_MARK = '- Pull requests:\n'
-const FILES_MARK = '- Source files:\n'
-const RESULT_MARK = '\n## Result'
 
-/** Returns the body of a break-test issue. */
-export const renderBody = (pkg, prs, files) => {
-  const sortedPrs = [...new Set(prs)].toSorted((a, b) => a - b)
-  const sortedFiles = [...new Set(files)].toSorted()
-  return `A break-test of the library package \`${pkg}\`. The rules are in [\`flow/break-tests.md\`](${DOCS}/flow/break-tests.md) and in [\`break-test-rules.md\`](${DOCS}/break-test-rules.md).
+/** Returns the block for one pull request: the heading, the marker, the range, and the files. */
+export const renderBlock = (pr, range, files) =>
+  [
+    `## Added by #${pr}`,
+    `<!-- break-test-pr:${pr} -->`,
+    `Range: \`${range}\``,
+    `Source files:\n${[...new Set(files)]
+      .toSorted()
+      .map((file) => `- \`${file}\``)
+      .join('\n')}`,
+  ].join('\n\n')
+
+/** Returns the body of a new break-test issue. */
+export const renderBody = (
+  pkg,
+  pr,
+  range,
+  files,
+) => `A break-test of the library package \`${pkg}\`. The rules are in [\`flow/break-tests.md\`](${DOCS}/flow/break-tests.md) and in [\`break-test-rules.md\`](${DOCS}/break-test-rules.md).
+
+## Result
+
+- One pull request that changes tests only, with the totals of the two passes in its description.
+- One issue of the type \`Bug\` for each fault of the source that the break-test finds, in the milestone that the lead agent chooses.
 
 ## Scope
 
-- The current code of the source files below. The pull requests show where to look first. Skip a line that an earlier break-test covered and that did not change.
-${PRS_MARK}${sortedPrs.map((pr) => `  - #${pr}\n`).join('')}${FILES_MARK}${sortedFiles.map((file) => `  - \`${file}\`\n`).join('')}${RESULT_MARK}
+The scope is the current code of the source files in the blocks below. The pull requests show where to look first.
 
-- One pull request that changes tests only, with the totals of the two passes in its description.
-- One issue of the type \`Bug\`, in the milestone \`[WSH] R1 Tech Debt\`, for each fault of the source that the break-test finds.`
+${renderBlock(pr, range, files)}`
+
+/** Returns the body with the block of the pull request at its end. The old text stays as it is. */
+export const appendBlock = (body, pr, range, files) => {
+  const eol = (body ?? '').includes('\r\n') ? '\r\n' : '\n'
+  const block = renderBlock(pr, range, files).replaceAll('\n', eol)
+  const old = (body ?? '').trimEnd()
+  return old === '' ? block : `${old}${eol}${eol}${block}`
 }
 
-/** Returns `{ prs, files }` of the scope of a body, or null when the body has no scope section. */
-export const parseBody = (body) => {
-  const prsAt = body.indexOf(PRS_MARK)
-  const filesAt = body.indexOf(FILES_MARK)
-  const resultAt = body.indexOf(RESULT_MARK)
-  if (prsAt < 0 || filesAt < prsAt || resultAt < filesAt) return null
-  const prs = [...body.slice(prsAt, filesAt).matchAll(/^ {2}- #(\d+)\s*$/gm)].map((match) => Number(match[1]))
-  const files = [...body.slice(filesAt, resultAt).matchAll(/^ {2}- `([^`]+)`\s*$/gm)].map((match) => match[1])
-  return { prs: prs.toSorted((a, b) => a - b), files: files.toSorted() }
-}
-
-/** Returns the body with the pull request and the files added. Throws when the body has no scope section. */
-export const mergeBody = (body, pkg, pr, files) => {
-  const scope = parseBody(body)
-  if (scope === null) throw new Error(`the body has no scope section: ${pkg}`)
-  return renderBody(pkg, [...scope.prs, pr], [...scope.files, ...files])
-}
+/** True when the body lists the pull request: the marker of a block, or a list line `- #<n>:`. */
+export const listsPr = (body, pr) =>
+  (body ?? '').includes(`<!-- break-test-pr:${pr} -->`) || new RegExp(`^[ \\t]*- #${pr}:`, 'm').test(body ?? '')
 
 /**
  * Decides what to do for one package. `issues` hold `number`, `title`, `state`, `status`, and `body`.
- * Returns `{ action: 'create' }`, `{ action: 'add', number, body }`, or `{ action: 'none', number }`.
+ * Returns `{ action: 'create' }`, `{ action: 'add', issue }`, or `{ action: 'none', issue }`.
  */
-export const decide = (pkg, pr, files, issues) => {
+export const decide = (pkg, pr, issues) => {
   const mine = issues.filter((issue) => issue.title === titleOf(pkg))
-  const listing = mine.find((issue) => parseBody(issue.body ?? '')?.prs.includes(pr))
-  if (listing) return { action: 'none', number: listing.number }
+  const listing = mine.find((issue) => listsPr(issue.body, pr))
+  if (listing) return { action: 'none', issue: listing }
   for (const issue of mine) {
-    if (issue.state === 'open' && !KNOWN_STATUS.has(issue.status)) {
-      throw new Error(`#${issue.number} has the board status ${String(issue.status)}: it is not read as Todo`)
+    if (issue.state === 'open' && issue.status !== undefined && !KNOWN_STATUS.has(issue.status)) {
+      throw new Error(`#${issue.number} has the board status ${issue.status}: it is not read as Todo`)
     }
   }
   const waiting = mine
-    .filter((issue) => issue.state === 'open' && issue.status === 'Todo')
+    .filter((issue) => issue.state === 'open' && (issue.status === 'Todo' || issue.status === undefined))
     .toSorted((a, b) => a.number - b.number)[0]
-  if (!waiting) return { action: 'create' }
-  return { action: 'add', number: waiting.number, body: mergeBody(waiting.body ?? '', pkg, pr, files) }
+  return waiting ? { action: 'add', issue: waiting } : { action: 'create' }
 }
+
+/** Sets the type, both projects, and a missing status of an issue. Returns the names of the repairs. */
+const repair = (issue, deps, dry) => {
+  const done = []
+  if (issue.type !== 'Review') {
+    if (!dry) deps.setType(issue.number)
+    done.push('type')
+  }
+  let item = issue.item6
+  if (item === undefined) {
+    if (!dry) item = deps.addItem('6', issue.url)
+    done.push('project 6')
+  }
+  if (issue.status === undefined) {
+    if (!dry) deps.setTodo(item)
+    done.push('status Todo')
+  }
+  if (!issue.in5) {
+    if (!dry) deps.addItem('5', issue.url)
+    done.push('project 5')
+  }
+  return done
+}
+
+const repairNote = (done, dry) =>
+  done.length === 0 ? '' : ` (${dry ? 'would repair' : 'repaired'}: ${done.join(', ')})`
 
 /** Runs the mode `--change`. Returns `{ output, code }`. The deps read and write GitHub. */
 export const changeMode = async ({ pr, dry }, deps) => {
   const pull = deps.readPull(pr)
   if (pull.merged !== true) return { output: `break-test-issue: pull request ${pr} is not merged`, code: 1 }
-  const libraries = libraryPackages(deps.readManifests())
-  const byPackage = sourceFilesByPackage(deps.readFiles(pr), libraries)
+  const manifests = deps.readManifests()
+  if (manifests.length === 0) throw new Error('no package manifest found on origin/main')
+  const byPackage = sourceFilesByPackage(deps.readFiles(pr), libraryPackages(manifests))
   if (byPackage.size === 0) {
     return { output: `pull request ${pr}: no source file of a library package changed`, code: 0 }
   }
@@ -139,20 +170,32 @@ export const changeMode = async ({ pr, dry }, deps) => {
       code: 1,
     }
   }
+  const range = `${pull.merge_commit_sha}^..${pull.merge_commit_sha}`
   const out = []
   let code = 0
   for (const [pkg, files] of byPackage) {
     try {
-      const plan = decide(pkg, pr, files, issues)
+      const plan = decide(pkg, pr, issues)
       if (plan.action === 'none') {
-        out.push(`${pkg}: #${plan.number} already lists #${pr}`)
+        const done = plan.issue.state === 'open' ? repair(plan.issue, deps, dry) : []
+        out.push(`${pkg}: #${plan.issue.number} already lists #${pr}${repairNote(done, dry)}`)
       } else if (plan.action === 'add') {
-        if (!dry) deps.updateBody(plan.number, plan.body)
-        out.push(`${pkg}: #${pr} ${dry ? 'would be added' : 'added'} to #${plan.number}`)
+        const body = appendBlock(plan.issue.body, pr, range, files)
+        const done = repair(plan.issue, deps, dry)
+        if (!dry) deps.updateBody(plan.issue.number, body)
+        out.push(
+          dry ?
+            `${pkg}: would add #${pr} to #${plan.issue.number}${repairNote(done, dry)}\n\n${renderBlock(pr, range, files)}\n`
+          : `${pkg}: #${pr} added to #${plan.issue.number}${repairNote(done, dry)}`,
+        )
       } else {
-        const body = renderBody(pkg, [pr], files)
+        const body = renderBody(pkg, pr, range, files)
         if (dry) out.push(`${pkg}: would create "${titleOf(pkg)}"\n\n${body}\n`)
-        else out.push(`${pkg}: created #${deps.createIssue(titleOf(pkg), body)}`)
+        else {
+          const created = deps.createIssue(titleOf(pkg), body)
+          repair({ ...created, in5: false }, deps, dry)
+          out.push(`${pkg}: created #${created.number}`)
+        }
       }
     } catch (error) {
       out.push(`${pkg}: error: ${String(error.message).replaceAll(/\s+/g, ' ')}`)
@@ -162,19 +205,28 @@ export const changeMode = async ({ pr, dry }, deps) => {
   return { output: out.join('\n'), code }
 }
 
-const defaults = () => {
+/** Returns the deps of `changeMode`. `exec`, `root`, and `setStatus` are replaceable for tests. */
+export const defaults = ({
+  exec = execFileSync,
+  root = exec('git', ['rev-parse', '--show-toplevel'], { cwd: import.meta.dirname, encoding: 'utf8' }).trim(),
+  setStatus = setBoardStatus,
+} = {}) => {
   const env = { ...process.env, GH_ORG: 'twin-digital' }
-  const gh = (args, input) =>
-    execFileSync('gh', args, { env, input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim()
+  const gh = (args, input) => exec('gh', args, { env, input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim()
   const git = (...args) =>
-    execFileSync('git', args, {
+    exec('git', args, {
+      cwd: root,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim()
   const api = (method, path, body) =>
     JSON.parse(gh(['api', '--method', method, `repos/${REPO}/${path}`, '--input', '-'], JSON.stringify(body ?? {})))
-  const lines = (text) => (text === '' ? [] : text.split('\n').map((line) => JSON.parse(line)))
+  const items = (project) =>
+    JSON.parse(gh(['project', 'item-list', project, '--owner', 'twin-digital', '--format', 'json', '--limit', '2000']))
+      .items
+  const itemOf = (list, number) =>
+    list.find((item) => item.content?.number === number && item.content?.repository === REPO)
   return {
     readPull: (pr) => JSON.parse(gh(['api', `repos/${REPO}/pulls/${pr}`])),
     readFiles: (pr) =>
@@ -189,60 +241,55 @@ const defaults = () => {
         .filter((line) => line !== ''),
     readManifests: () => {
       git('fetch', '-q', 'origin', 'main')
-      const dirs = git('ls-tree', '--name-only', 'origin/main', WISHEM).split('\n')
+      const dirs = git('ls-tree', 'origin/main', WISHEM)
+        .split('\n')
+        .filter((line) => /^\d+ tree /.test(line))
+        .map((line) => line.split('\t')[1])
       const manifests = []
-      for (const path of dirs) {
-        try {
-          const json = JSON.parse(git('show', `origin/main:${path}/package.json`))
-          manifests.push({ dir: path.slice(WISHEM.length), json })
-        } catch {
-          // Not a package folder.
-        }
+      for (const dir of dirs) {
+        const file = `${dir}/package.json`
+        if (git('ls-tree', '--name-only', 'origin/main', file) === '') continue
+        manifests.push({ dir: dir.slice(WISHEM.length), json: JSON.parse(git('show', `origin/main:${file}`)) })
       }
+      if (manifests.length === 0) throw new Error('no package manifest found on origin/main')
       return manifests
     },
     readIssues: () => {
-      const issues = lines(
-        gh([
-          'api',
-          '--paginate',
-          `repos/${REPO}/issues?state=all&milestone=${MILESTONE}&per_page=100`,
-          '--jq',
-          '.[] | select(.pull_request == null) | {number, title, body, state} | @json',
-        ]),
-      )
-      const items = JSON.parse(
-        gh(['project', 'item-list', '6', '--owner', 'twin-digital', '--format', 'json', '--limit', '2000']),
-      ).items
-      return issues.map((issue) => ({
-        ...issue,
-        status: items.find((item) => item.content?.number === issue.number && item.content?.repository === REPO)
-          ?.status,
-      }))
+      const lines = gh([
+        'api',
+        '--paginate',
+        `repos/${REPO}/issues?state=all&milestone=${MILESTONE}&per_page=100`,
+        '--jq',
+        '.[] | select(.pull_request == null) | {number, title, body, state, url: .html_url, type: .type.name} | @json',
+      ])
+      const issues = lines === '' ? [] : lines.split('\n').map((line) => JSON.parse(line))
+      const board = items('6')
+      const wishem = items('5')
+      return issues.map((issue) => {
+        const item = itemOf(board, issue.number)
+        return {
+          ...issue,
+          type: issue.type ?? undefined,
+          status: item?.status,
+          item6: item?.id,
+          in5: itemOf(wishem, issue.number) !== undefined,
+        }
+      })
     },
     createIssue: (title, body) => {
       const issue = api('POST', 'issues', { title, labels: ['app:wishem'], milestone: MILESTONE, body })
-      api('PATCH', `issues/${issue.number}`, { type: 'Review' })
-      const add = (project) =>
-        gh([
-          'project',
-          'item-add',
-          project,
-          '--owner',
-          'twin-digital',
-          '--url',
-          issue.html_url,
-          '--format',
-          'json',
-          '--jq',
-          '.id',
-        ])
-      setStatus(add('6'), 'todo')
-      add('5')
-      return issue.number
+      return { number: issue.number, url: issue.html_url }
     },
     updateBody: (number, body) => {
       api('PATCH', `issues/${number}`, { body })
+    },
+    setType: (number) => {
+      api('PATCH', `issues/${number}`, { type: 'Review' })
+    },
+    addItem: (project, url) =>
+      gh(['project', 'item-add', project, '--owner', 'twin-digital', '--url', url, '--format', 'json', '--jq', '.id']),
+    setTodo: (id) => {
+      setStatus(id, 'todo')
     },
   }
 }

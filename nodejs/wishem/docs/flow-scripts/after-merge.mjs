@@ -4,7 +4,7 @@
 // With --worktree it removes the worktree and its branch only when nothing is lost. It closes no issue.
 // The head of the worktree is the head of the pull request or an ancestor of it.
 // `git worktree remove` deletes ignored files: a file in .superpowers/ blocks the removal until --reports-copied.
-// The last step runs `break-test-issue.mjs --change --pr <pr>`. A failure of that step does not stop or undo the other steps. It gives exit code 1.
+// The last step runs `break-test-issue.mjs --change --pr <pr>`. The step runs also when an earlier step fails. A failure of that step does not stop or undo the other steps. It gives exit code 1.
 // A rerun is safe: a dropped row and a removed worktree are reported and skipped.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
@@ -18,6 +18,18 @@ const RUN_POLL_MS = 5_000
 const USAGE =
   'usage: node after-merge.mjs <pr> --issue <number>... [--worktree <path> [--reports-copied]] [--row <match>]'
 const MAX_NAMED = 3
+
+/** Runs `break-test-issue.mjs --change --pr <pr>`. Returns `{ output, code }`. A child that a signal killed gives code 1. */
+export const runBreakTest = (pr, spawn = spawnSync) => {
+  const result = spawn(process.execPath, [join(import.meta.dirname, 'break-test-issue.mjs'), '--change', '--pr', pr], {
+    encoding: 'utf8',
+  })
+  if (result.error) throw result.error
+  const output = `${result.stdout}${result.stderr}`.trim()
+  if (result.status === null)
+    return { output: `${output}\nthe child ended with the signal ${result.signal}`.trim(), code: 1 }
+  return { output, code: result.status }
+}
 
 const defaults = () => ({
   now: () => Date.now(),
@@ -36,20 +48,7 @@ const defaults = () => ({
     })
     if (result.status !== 0) throw new Error(result.stderr.trim())
   },
-  breakTest: (pr) => {
-    const result = spawnSync(
-      process.execPath,
-      [join(import.meta.dirname, 'break-test-issue.mjs'), '--change', '--pr', pr],
-      {
-        cwd: dirname(
-          execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim(),
-        ),
-        encoding: 'utf8',
-      },
-    )
-    if (result.error) throw result.error
-    return { output: `${result.stdout}${result.stderr}`.trim(), code: result.status ?? 1 }
-  },
+  breakTest: (pr) => runBreakTest(pr),
   cwd: () => process.cwd(),
   repoRoot: dirname(
     execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim(),
@@ -200,79 +199,88 @@ export const afterMerge = async (argv, overrides = {}) => {
   if (pull.merged !== true) return { output: `after-merge: pull request ${options.pr} is not merged`, code: 1 }
   out.push(`pull request ${options.pr} merged ${String(pull.merge_commit_sha).slice(0, 8)}`)
 
-  const items = JSON.parse(
-    deps.gh(['project', 'item-list', '6', '--owner', 'twin-digital', '--format', 'json', '--limit', '2000']),
-  ).items
-  for (const issue of options.issues) {
-    const item = items.find((entry) => String(entry.content?.number) === issue && entry.content?.repository === REPO)
-    if (!item) {
-      out.push(`no board item for #${issue}`)
-      code = 1
-      continue
-    }
-    deps.setBoard(item.id, 'done')
-    out.push(`#${issue} done`)
-  }
-
-  const deadline = deps.now() + RUN_WAIT_MS
-  let runId
-  for (;;) {
-    const runs = JSON.parse(
-      deps.gh([
-        'run',
-        'list',
-        '-R',
-        REPO,
-        '--commit',
-        pull.merge_commit_sha,
-        '--branch',
-        'main',
-        '--workflow',
-        'CI/CD',
-        '--json',
-        'databaseId,createdAt',
-        '-L',
-        '5',
-      ]),
-    )
-    if (runs.length > 0) {
-      runId = runs.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0].databaseId
-      break
-    }
-    if (deps.now() >= deadline) break
-    await deps.sleep(RUN_POLL_MS)
-  }
-  out.push(runId === undefined ? 'no run of main within 60 s' : `run ${runId}`)
-
-  if (options.row !== undefined) {
-    try {
-      deps.dropRow(options.row)
-      out.push(`row dropped: ${options.row}`)
-    } catch (error) {
-      const message = String(error.message).replaceAll(/\s+/g, ' ')
-      if (/\b0 rows contain/.test(message)) out.push(`row already dropped: ${options.row}`)
-      else {
-        out.push(`row not dropped: ${message}`)
+  try {
+    const items = JSON.parse(
+      deps.gh(['project', 'item-list', '6', '--owner', 'twin-digital', '--format', 'json', '--limit', '2000']),
+    ).items
+    for (const issue of options.issues) {
+      const item = items.find((entry) => String(entry.content?.number) === issue && entry.content?.repository === REPO)
+      if (!item) {
+        out.push(`no board item for #${issue}`)
         code = 1
+        continue
+      }
+      deps.setBoard(item.id, 'done')
+      out.push(`#${issue} done`)
+    }
+
+    const deadline = deps.now() + RUN_WAIT_MS
+    let runId
+    for (;;) {
+      const runs = JSON.parse(
+        deps.gh([
+          'run',
+          'list',
+          '-R',
+          REPO,
+          '--commit',
+          pull.merge_commit_sha,
+          '--branch',
+          'main',
+          '--workflow',
+          'CI/CD',
+          '--json',
+          'databaseId,createdAt',
+          '-L',
+          '5',
+        ]),
+      )
+      if (runs.length > 0) {
+        runId = runs.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0].databaseId
+        break
+      }
+      if (deps.now() >= deadline) break
+      await deps.sleep(RUN_POLL_MS)
+    }
+    out.push(runId === undefined ? 'no run of main within 60 s' : `run ${runId}`)
+
+    if (options.row !== undefined) {
+      try {
+        deps.dropRow(options.row)
+        out.push(`row dropped: ${options.row}`)
+      } catch (error) {
+        const message = String(error.message).replaceAll(/\s+/g, ' ')
+        if (/\b0 rows contain/.test(message)) out.push(`row already dropped: ${options.row}`)
+        else {
+          out.push(`row not dropped: ${message}`)
+          code = 1
+        }
       }
     }
-  }
 
-  if (options.worktree !== undefined) {
-    const missing = !existsSync(options.worktree)
-    if (missing && resolve(options.worktree).startsWith(`${worktreesFolder(deps.repoRoot)}${sep}`)) {
-      out.push('worktree already removed')
-    } else {
-      const reason = keepReason(options.worktree, pull, deps.repoRoot, deps.cwd(), options.reportsCopied, deps.gh)
-      if (reason) {
-        out.push(`worktree kept: ${reason}`)
-        code = 1
+    if (options.worktree !== undefined) {
+      const missing = !existsSync(options.worktree)
+      if (missing && resolve(options.worktree).startsWith(`${worktreesFolder(deps.repoRoot)}${sep}`)) {
+        out.push('worktree already removed')
       } else {
-        const result = removeWorktree(options.worktree, deps.repoRoot, deps.beforeBranchDelete)
-        out.push(result.line)
-        code = Math.max(code, result.code)
+        const reason = keepReason(options.worktree, pull, deps.repoRoot, deps.cwd(), options.reportsCopied, deps.gh)
+        if (reason) {
+          out.push(`worktree kept: ${reason}`)
+          code = 1
+        } else {
+          const result = removeWorktree(options.worktree, deps.repoRoot, deps.beforeBranchDelete)
+          out.push(result.line)
+          code = Math.max(code, result.code)
+        }
       }
     }
+  } catch (error) {
+    out.push(
+      `after-merge failed: ${String(error.stderr ?? error.message)
+        .replaceAll(/\s+/g, ' ')
+        .trim()}`,
+    )
+    code = 1
   }
 
   try {
