@@ -190,6 +190,25 @@ describe('update/send: a refusal', () => {
     expect(o.hub.record()).toHaveLength(1)
   })
 
+  it('gives the path of the field in each refusal that names a field', async () => {
+    const o = open(reset)
+    await o.ready
+    const problemsOf = async (component: string, name: string) => {
+      const result = await o.send(component, name)
+      return result.ok ? [] : result.problems
+    }
+    expect(await problemsOf(C5, 'reset-title')).toMatchObject([{ path: ['payload', 'component'] }])
+    expect(await problemsOf(C3, 'reset-title')).toMatchObject([{ path: ['payload', 'component'] }])
+    expect(await problemsOf(C1, 'generate')).toMatchObject([{ path: ['payload', 'name'] }])
+    expect(await problemsOf(C1, 'start')).toMatchObject([{ path: ['payload', 'name'] }])
+  })
+
+  it('gives no path when the scripts did not start', async () => {
+    const o = open(reset, model(), false)
+    const result = await o.send(C1, 'reset-title')
+    expect(result.ok ? [] : result.problems).toEqual([{ message: 'The scripts did not start.' }])
+  })
+
   it('refuses a name that is an event', async () => {
     const o = open(reset)
     await o.ready
