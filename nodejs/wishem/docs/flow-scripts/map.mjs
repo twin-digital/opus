@@ -691,7 +691,9 @@ const indexModel = (root, files, stats, options) => {
   const frequency = (list) => {
     const df = new Map()
     for (const e of list) for (const t of new Set(tokens(e.own))) df.set(t, (df.get(t) ?? 0) + 1)
-    return (t) => Math.log(1 + list.length / (df.get(t) ?? 1))
+    const idf = (t) => Math.log(1 + list.length / (df.get(t) ?? 1))
+    idf.rare = (t) => (df.get(t) ?? 0) <= Math.max(1, 0.05 * list.length)
+    return idf
   }
   const testEntries = entries.filter((e) => e.type === 'test')
   const entriesByPath = new Map()
@@ -968,7 +970,7 @@ const historyData = (model, target) => {
 const titleRows = (model, target) => {
   const best = new Map()
   for (const query of [target.name, ...(target.scenarios ?? [])]) {
-    const words = uniqueTokens(query)
+    const words = uniqueTokens(query).filter((t) => model.testIdf.rare(t))
     const total = words.reduce((sum, t) => sum + model.testIdf(t), 0)
     if (total === 0) continue
     for (const e of model.testEntries) {
@@ -976,7 +978,7 @@ const titleRows = (model, target) => {
       const matched = words.reduce((sum, t) => sum + (set.has(t) ? model.testIdf(t) : 0), 0)
       if (matched * 2 < total) continue
       const key = `${e.path}:${e.line}`
-      const score = matched / total
+      const score = matched
       if (!best.has(key) || best.get(key).score < score) best.set(key, { e, score })
     }
   }

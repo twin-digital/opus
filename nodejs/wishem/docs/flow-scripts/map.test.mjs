@@ -439,3 +439,17 @@ test('synonyms keep only pairs of noun phrases and drop a cell with a cut word',
   assert.doesNotMatch(q(root, ['find', 'slot']).output, /synonyms:/)
   assert.match(q(root, ['find', 'kernel']).output, /synonyms: kernel -> .*hub/)
 })
+
+test('title words ignore words that are in more than 5% of the test titles', () => {
+  const titles = Array.from({ length: 40 }, (_, i) => `test('alpha beta gamma delta epsilon zeta item${i}', () => {})`)
+  titles.push("test('the rare thing', () => {})", "test('rare again', () => {})")
+  const root = tree({
+    ...BASE,
+    'nodejs/wishem/hub/src/many.test.ts': `${titles.join('\n')}\n`,
+    'openspec/specs/wishem/hub/words/spec.md':
+      '# Words\n\n### Requirement: Alpha beta gamma delta epsilon zeta rare\n\nProse only.\n',
+  })
+  const part = q(root, ['around', 'Alpha beta gamma delta epsilon zeta rare']).output.split('BY TITLE WORDS')[1]
+  assert.match(part, /test the rare thing/)
+  assert.doesNotMatch(part, /alpha beta gamma delta epsilon zeta item/)
+})
