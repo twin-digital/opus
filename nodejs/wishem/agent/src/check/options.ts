@@ -17,9 +17,7 @@ export const processArguments = (memoryMb: number, timeoutMs: number): string[] 
 export const processForkOptions = (): ForkOptions => ({
   execArgv: ['--permission', '--allow-fs-read=*', '--allow-worker'],
   env:
-    process.platform === 'win32' && process.env.SystemRoot !== undefined ?
-      { SystemRoot: process.env.SystemRoot }
-    : {},
+    process.platform === 'win32' && process.env.SystemRoot !== undefined ? { SystemRoot: process.env.SystemRoot } : {},
   stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   serialization: 'advanced',
   cwd: parse(process.execPath).root,

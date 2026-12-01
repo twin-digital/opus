@@ -293,23 +293,20 @@ describe('the limits of a check', () => {
     expect(probe.started[1]).not.toBe(probe.started[0])
   }
 
-  it(
-    'ends types that do not end at the time limit',
-    async () => {
-      const probe = start({ timeoutMs: 5000 })
-      await expectLimit(probe, UNION, 'time', 'The check did not end in 5 seconds, so it was stopped.')
-    },
-    30_000,
-  )
+  it('ends types that do not end at the time limit', async () => {
+    const probe = start({ timeoutMs: 5000 })
+    await expectLimit(probe, UNION, 'time', 'The check did not end in 5 seconds, so it was stopped.')
+  }, 30_000)
 
-  it(
-    'ends types that need too much memory at the memory limit',
-    async () => {
-      const probe = start({ memoryMb: 128, timeoutMs: 20_000 })
-      await expectLimit(probe, TIME2, 'memory', 'The check needed more than 128 MB of JavaScript heap, so it was stopped.')
-    },
-    60_000,
-  )
+  it('ends types that need too much memory at the memory limit', async () => {
+    const probe = start({ memoryMb: 128, timeoutMs: 20_000 })
+    await expectLimit(
+      probe,
+      TIME2,
+      'memory',
+      'The check needed more than 128 MB of JavaScript heap, so it was stopped.',
+    )
+  }, 60_000)
 
   it(
     'takes a SIGABRT of the process as the memory limit',
@@ -331,59 +328,55 @@ describe('the limits of a check', () => {
     TEST_TIMEOUT,
   )
 
-  it(
-    'ends the check in the process with no timer of the parent, and the process ends at disconnect',
-    async () => {
-      const child = fork(PROCESS_FILE, processArguments(512, 5000), processForkOptions())
-      if (child.pid !== undefined) {
-        pids.add(child.pid)
-      }
-      const exit = new Promise<string | null>((resolve) => {
-        child.on('exit', (_code, signal) => {
-          resolve(signal)
-        })
+  it('ends the check in the process with no timer of the parent, and the process ends at disconnect', async () => {
+    const child = fork(PROCESS_FILE, processArguments(512, 5000), processForkOptions())
+    if (child.pid !== undefined) {
+      pids.add(child.pid)
+    }
+    const exit = new Promise<string | null>((resolve) => {
+      child.on('exit', (_code, signal) => {
+        resolve(signal)
       })
-      const limit = new Promise<FromProcess>((resolve, reject) => {
-        const timer = setTimeout(() => {
-          reject(new Error('The process sent no limit.'))
-        }, 20_000)
-        child.on('message', (message: FromProcess) => {
-          if (message.kind === 'need') {
-            const files = Object.fromEntries(message.paths.map((path) => [path, null]))
-            child.send({ kind: 'files', id: message.id, files })
-          } else if (message.kind === 'limit') {
-            clearTimeout(timer)
-            resolve(message)
-          }
-        })
+    })
+    const limit = new Promise<FromProcess>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error('The process sent no limit.'))
+      }, 20_000)
+      child.on('message', (message: FromProcess) => {
+        if (message.kind === 'need') {
+          const files = Object.fromEntries(message.paths.map((path) => [path, null]))
+          child.send({ kind: 'files', id: message.id, files })
+        } else if (message.kind === 'limit') {
+          clearTimeout(timer)
+          resolve(message)
+        }
       })
-      child.send({
-        kind: 'check',
-        id: 7,
-        request: {
-          kind: 'script',
-          name: 'A',
-          code: UNION,
-          sidecar: SIDECAR,
-          definitions: [definition],
-          folder,
-          root: folder,
-          others: [],
-        },
-      })
-      expect(await limit).toEqual({ kind: 'limit', id: 7, reason: 'time' })
-      expect(child.connected).toBe(true)
-      child.disconnect()
-      const signal = await Promise.race([
-        exit,
-        new Promise<string>((resolve) => {
-          setTimeout(() => {
-            resolve('no exit')
-          }, 6000)
-        }),
-      ])
-      expect(signal).toBe('SIGKILL')
-    },
-    30_000,
-  )
+    })
+    child.send({
+      kind: 'check',
+      id: 7,
+      request: {
+        kind: 'script',
+        name: 'A',
+        code: UNION,
+        sidecar: SIDECAR,
+        definitions: [definition],
+        folder,
+        root: folder,
+        others: [],
+      },
+    })
+    expect(await limit).toEqual({ kind: 'limit', id: 7, reason: 'time' })
+    expect(child.connected).toBe(true)
+    child.disconnect()
+    const signal = await Promise.race([
+      exit,
+      new Promise<string>((resolve) => {
+        setTimeout(() => {
+          resolve('no exit')
+        }, 6000)
+      }),
+    ])
+    expect(signal).toBe('SIGKILL')
+  }, 30_000)
 })

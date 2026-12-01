@@ -20,7 +20,7 @@ export const TIME2 = [
   "type U = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j'",
   'type P<T extends string, S extends string = T> =',
   '  S extends S ?',
-  "    `${S}${Exclude<T, S> extends infer R extends string ?",
+  '    `${S}${Exclude<T, S> extends infer R extends string ?',
   '      [R] extends [never] ?',
   "        ''",
   '      : P<R>',

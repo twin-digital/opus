@@ -288,11 +288,7 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
             self.fail('failed', `The check failed: ${message.message}`, false)
             break
           case 'limit':
-            self.fail(
-              message.reason,
-              message.reason === 'time' ? timeText(timeoutMs) : memoryText(memoryMb),
-              true,
-            )
+            self.fail(message.reason, message.reason === 'time' ? timeText(timeoutMs) : memoryText(memoryMb), true)
             break
         }
       }
