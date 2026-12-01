@@ -1,12 +1,23 @@
 import { expect, test, type Page } from '@playwright/test'
-import { RING, WAIT_MS, assetFiles, dragEventOf, dropFiles } from './import-support.js'
+import { STAMP, WAIT_MS, assetFiles, dragEventOf, dropFiles, ownPng } from './import-support.js'
 
-// Steps 5, 6, 6a, 6b, and 7 of "The test guide", and the drop with a closed link, on the server `--import`.
-// The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
-// The longest test (step 5) has 12 waits of 10 seconds: 120 seconds. The test "21 files" has 7 waits of 10 seconds and one of 30 seconds: 100 seconds.
-// The test limit is 150 seconds.
-test.setTimeout(150_000)
-
+/**
+ * Steps 5, 6, 6a, 6b, and 7 of "The test guide", and the drop with a closed link, on the server `--import`.
+ * The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
+ * Each wait counts: `page.goto`, `page.evaluate`, each action, `expect`, and `expect.poll`. `open` has 3 waits.
+ * The limit of a test is the sum of its waits and 20 seconds.
+ *
+ * | Test                  | Waits | Sum   | Limit |
+ * | --------------------- | ----- | ----- | ----- |
+ * | step 5                | 25    | 250 s | 270 s |
+ * | step 6                | 6     | 60 s  | 80 s  |
+ * | steps 6a and 6b       | 10    | 130 s | 150 s |
+ * | step 7                | 13    | 130 s | 150 s |
+ * | a trusted drop        | 10    | 100 s | 120 s |
+ * | a trusted drop, closed link | 10 | 100 s | 120 s |
+ *
+ * The test of steps 6a and 6b has one wait of 30 seconds.
+ */
 const WAIT = { timeout: WAIT_MS }
 const status = (page: Page) => page.locator('[data-assets] [role="status"]')
 const lines = (page: Page) => status(page).locator('li')
@@ -23,29 +34,30 @@ const open = async (page: Page) => {
 }
 
 test('step 5: the button imports a selected file, and the same file again', async ({ page }) => {
+  test.setTimeout(270_000)
   const before = await open(page)
-  let afterFirst: string[] = []
+  // Bytes and a name of this run: no asset file of an earlier run holds them.
+  const bytes = ownPng('button')
+  const file = `button-${STAMP}.png`
   for (const round of [1, 2]) {
     await importButton(page).focus()
     const chooser = page.waitForEvent('filechooser', WAIT)
     // A round trip to the page makes sure that the browser intercepts the chooser before the key.
     await page.evaluate(() => undefined)
     await page.keyboard.press('Enter')
-    await (await chooser).setFiles({ name: 'Gold Ring.png', mimeType: 'image/png', buffer: RING })
-    await expect(lines(page)).toHaveText(['Gold Ring.pngImported'], WAIT)
+    await (await chooser).setFiles({ name: `Button ${STAMP}.png`, mimeType: 'image/png', buffer: bytes })
+    await expect(lines(page)).toHaveText([`Button ${STAMP}.pngImported`], WAIT)
     await expect(items(page)).toHaveCount(before + round, WAIT)
     await expect(importButton(page)).toBeFocused(WAIT)
     // The input forgets the file, so that a selection of the same file fires a change again.
     await expect(page.locator('input[type="file"]')).toHaveValue('', WAIT)
-    if (round === 1) {
-      afterFirst = assetFiles('gold-ring')
-    }
+    // The same bytes share one asset file, also after the link applied the second import.
+    await expect.poll(() => assetFiles(`button-${STAMP}`), WAIT).toEqual([file])
   }
-  // The same bytes share one asset file.
-  expect(assetFiles('gold-ring')).toEqual(afterFirst)
 })
 
 test('step 6: a drop of notes.txt and Gold Ring.png gives one refusal and one import', async ({ page }) => {
+  test.setTimeout(80_000)
   const before = await open(page)
   const prevented = await dropFiles(page, [
     { name: 'notes.txt', type: 'text/plain', bytes: Buffer.from('text') },
@@ -57,6 +69,7 @@ test('step 6: a drop of notes.txt and Gold Ring.png gives one refusal and one im
 })
 
 test('steps 6a and 6b: 21 files give 20 results, and Clear results moves the focus to Import PNG', async ({ page }) => {
+  test.setTimeout(150_000)
   const before = await open(page)
   const files = Array.from({ length: 21 }, (_v, n) => ({ name: `ring ${String(n + 1)}.png`, type: 'image/png' }))
   await dropFiles(page, files)
@@ -72,6 +85,7 @@ test('steps 6a and 6b: 21 files give 20 results, and Clear results moves the foc
 test('step 7: a drag of text keeps its behavior, and a drag of files shows the overlay and leaves', async ({
   page,
 }) => {
+  test.setTimeout(150_000)
   await open(page)
   const overlay = page.locator('[data-drop-overlay]')
   expect(await dragEventOf(page, 'dragenter', 'text')).toBe(false)
@@ -100,6 +114,7 @@ const trustedDrop = async (page: Page) => {
 }
 
 test('a trusted drop imports the file, and the browser opens no page', async ({ page }) => {
+  test.setTimeout(120_000)
   const before = await open(page)
   const opened: string[] = []
   page.context().on('page', (other) => opened.push(other.url()))
@@ -112,6 +127,7 @@ test('a trusted drop imports the file, and the browser opens no page', async ({ 
 })
 
 test('a trusted drop with a closed link keeps the page and shows a result', async ({ page }) => {
+  test.setTimeout(120_000)
   const sockets: { close: () => void }[] = []
   let blocked = false
   await page.routeWebSocket(/\/link$/, (socket) => {

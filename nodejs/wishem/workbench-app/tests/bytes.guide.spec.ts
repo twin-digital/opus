@@ -20,7 +20,8 @@ import {
 
 // Steps 9 and 9a of "The test guide": the browser draws the bytes of an asset from the address of the page.
 // Waits have their own limit: WAIT_MS (10 seconds), or FETCH_MS (5 seconds) for a request count. `page.goto`, `context.newPage`, and the direct `page.evaluate` calls have no limit of their own.
-// The test "a second page of the context" has the most limits (`startPlay` 30 seconds, 2 stage images, 2 draws, 3 request counts, 2 waits for the thumbnails): 105 seconds. The test limit is 130 seconds.
+// The test "a second page of the context" has the most waits: `startPlay` (30 seconds), 12 waits of 10 seconds (2 `newPage`, 2 `goto`, 2 stage images, 2 thumbnails, 2 draws, 2 `evaluate`), and 3 request counts of 5 seconds: 165 seconds. Its limit is 190 seconds.
+// The limit of each other test is 130 seconds.
 test.setTimeout(130_000)
 
 const fixtureFile = (name: string) =>
@@ -169,6 +170,7 @@ test.describe('the bytes of the workbench page', () => {
   test('a second page of the context reads the bytes from the cache with no request at the server', async ({
     context,
   }) => {
+    test.setTimeout(190_000)
     await withPlay(async () => {
       const first = await context.newPage()
       const start = await requestCount()

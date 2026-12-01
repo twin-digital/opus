@@ -19,12 +19,21 @@ import {
 } from './bytes-support.js'
 import { dragEventOf } from './import-support.js'
 
-// Steps 1 and 3c of "The test guide": the assets section of the page, on the server `--bytes`.
-// The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
-// The longest test ("a save of RING2") has 10 waits (100 seconds) and the hooks `endState` (4 waits, 40 seconds).
-// The test of step 7a has 9 waits (90 seconds) and the hooks (40 seconds).
-// The test limit is 150 seconds.
-test.setTimeout(150_000)
+/**
+ * Steps 1 and 3c of "The test guide": the assets section of the page, on the server `--bytes`.
+ * The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
+ * Each wait counts: `page.goto`, `page.evaluate`, each action, `expect`, and the link. `open` has 2 waits.
+ * The hook `endState` has 4 waits (40 seconds) and runs before each test. `startPlay` has one limit of 30 seconds.
+ * The limit of a test is the sum of its waits and the hook, and 20 seconds.
+ *
+ * | Test             | Waits | Sum   | Limit |
+ * | ---------------- | ----- | ----- | ----- |
+ * | thumbnails       | 6     | 100 s | 120 s |
+ * | a save of RING2  | 11    | 150 s | 170 s |
+ * | a 404            | 6     | 100 s | 120 s |
+ * | step 7a          | 18    | 250 s | 270 s |
+ * | accessibility    | 5     | 90 s  | 110 s |
+ */
 
 const fixtureFile = (name: string) =>
   readFileSync(resolve(import.meta.dirname, 'fixtures', 'bytes', 'product', 'assets', name))
@@ -49,6 +58,7 @@ const open = async (page: Page) => {
 }
 
 test('the thumbnails draw the PNG and the two SVG', async ({ page }) => {
+  test.setTimeout(120_000)
   await open(page)
   await expect(thumbnail(page, H1)).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })
   await expect(thumbnail(page, STYLED)).toHaveJSProperty('naturalWidth', 4, { timeout: WAIT_MS })
@@ -57,6 +67,7 @@ test('the thumbnails draw the PNG and the two SVG', async ({ page }) => {
 })
 
 test('a save of RING2 over the asset file draws 3 by 1 with no reload', async ({ page }) => {
+  test.setTimeout(170_000)
   const { link, port } = await openWorkbench()
   try {
     await open(page)
@@ -81,6 +92,7 @@ test('a save of RING2 over the asset file draws 3 by 1 with no reload', async ({
 })
 
 test('a 404 for the bytes of the page address shows not shown', async ({ page }) => {
+  test.setTimeout(120_000)
   let requests = 0
   await page.route(`${BASE}/bytes/${H1}`, (route) => {
     requests += 1
@@ -97,6 +109,7 @@ test('a 404 for the bytes of the page address shows not shown', async ({ page })
 test('step 7a: a drag of the image of the stage starts no import, and the next drag of files does', async ({
   page,
 }) => {
+  test.setTimeout(270_000)
   const { link } = await startPlay()
   const requests: string[] = []
   const opened: string[] = []
@@ -140,6 +153,7 @@ test('step 7a: a drag of the image of the stage starts no import, and the next d
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the assets section in ${colorScheme} mode: accessibility`, async ({ page }) => {
+    test.setTimeout(110_000)
     await page.emulateMedia({ colorScheme })
     await open(page)
     await expect(thumbnail(page, H1)).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })

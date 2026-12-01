@@ -7,6 +7,15 @@ import { RING2, within } from './bytes-support.js'
 
 export { H1, H2, RING, RING2, WAIT_MS, until, within } from './bytes-support.js'
 
+/** A stamp of the run, for names and bytes that no earlier run uses. */
+export const STAMP = String(Date.now())
+
+/**
+ * A PNG of 3 by 1 pixels with bytes that no other test and no earlier run uses: the file `RING2` and a tail after its
+ * end. The workbench keeps the file name of a hash until the process ends, so a name test needs its own hash.
+ */
+export const ownPng = (tag: string) => Buffer.concat([RING2, Buffer.from(`${tag}-${STAMP}`)])
+
 // The helpers of the specs that share the server `--import`.
 export const IMPORT_BASE = 'http://127.0.0.1:4195'
 export const IMPORT_LINK = 'ws://127.0.0.1:4195/link'

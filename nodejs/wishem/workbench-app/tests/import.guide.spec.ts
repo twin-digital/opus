@@ -7,6 +7,7 @@ import {
   H2,
   RING,
   RING2,
+  STAMP,
   WAIT_MS,
   assetFileOf,
   assetFiles,
@@ -14,6 +15,7 @@ import {
   dropFiles,
   importSeq,
   openImportWorkbench,
+  ownPng,
   saveAssetFile,
   until,
   within,
@@ -27,14 +29,6 @@ import {
  * Test 1 (steps 3 to 4a): 45 waits, 450 seconds. Test 2 (same bytes): 19 waits, 190 seconds.
  * Test 3 (model Workbench): 18 waits, 180 seconds. The test limits are 480, 220, and 220 seconds.
  */
-const STAMP = String(Date.now())
-
-/**
- * A PNG of 3 by 1 pixels with bytes that no other test and no earlier run uses: the file `RING2` and a tail after its
- * end. The workbench keeps the file name of a hash until the process ends, so a name test needs its own hash.
- */
-const ownPng = (tag: string) => Buffer.concat([RING2, Buffer.from(`${tag}-${STAMP}`)])
-
 const WAIT = { timeout: WAIT_MS }
 const items = (page: Page) => page.locator('[data-assets] [data-asset-uses]')
 const itemOf = (page: Page, assetId: string) =>
