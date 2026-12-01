@@ -126,7 +126,7 @@ describe('the retry of a start that the hub refuses or rejects', () => {
     await nextTurn()
     world.gate.rejecting = false
     port.close()
-    expect(faults).toHaveLength(0)
+    expect(faults).toHaveLength(2)
     expect(update(world.hub)).toMatchObject({ begun: false })
   })
 

@@ -101,6 +101,19 @@ describe('a rewind to a held fault of a tick in the turn of the pause', () => {
   })
 })
 
+describe('a fault that the hub holds at the attach', () => {
+  it('gives no call to the listener of the option', async () => {
+    const { hub, controls, broken } = build()
+    broken.start = true
+    attachScripts(hub).close()
+    const calls: string[] = []
+    const port = attachScripts(hub, { onFault: (fault) => calls.push(fault.event) })
+    await controls.submit(timeInputs.setRunning(false))
+    port.close()
+    expect(calls).not.toContain('start')
+  })
+})
+
 describe('a rewind or a resume in the turn of a refused start', () => {
   /** Attaches a port on a held fault of `start`. The hub refuses its start. The refusal settles after this turn. */
   const attachOnHeldFault = () => {

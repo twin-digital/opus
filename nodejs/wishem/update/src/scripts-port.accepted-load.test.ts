@@ -31,7 +31,7 @@ const nextTurn = () =>
  */
 const build = (withLibrary = false) => {
   const log: string[] = []
-  const gate = { rejecting: false }
+  const gate = { rejecting: false, tickFault: false }
   const setOf = (version: number): ScriptSet => {
     const script: LoadedScript = {
       name: 'Thing',
@@ -47,6 +47,9 @@ const build = (withLibrary = false) => {
           return { count: (props.count as number) + 1000 }
         },
         'time/advance': (props) => {
+          if (gate.tickFault) {
+            throw new Error('tick')
+          }
           log.push(`v${version}.tick`)
           return { count: (props.count as number) + version }
         },
@@ -251,6 +254,36 @@ describe('a refused load and a rewind in one turn after an accepted load', () =>
     const record = hub.record().map((input) => `${input.source}:${input.type}`)
     expect(record.at(-1)).toBe('controls:hub/rewind')
     port.close()
+  })
+})
+
+describe('the accepted code after more than one rewind', () => {
+  it('sends the accepted version after each of two rewinds to before it', async () => {
+    const { hub, controls, port } = build()
+    await nextTurn()
+    const before = hub.seq
+    await port.reloaded(2, 'v2', [])
+    await port.reloaded(9, 'v9', [])
+    await controls.submit(hubInputs.rewind(before))
+    await nextTurn()
+    await controls.submit(hubInputs.rewind(before))
+    await nextTurn()
+    port.close()
+    expect(hub.read()[UPDATE_ID]).toMatchObject({ version: 2 })
+  })
+
+  it('sends the accepted version after a rewind to a held fault', async () => {
+    const { hub, controls, gate, port } = build()
+    await nextTurn()
+    gate.tickFault = true
+    await controls.submit(timeInputs.advance(10))
+    const before = hub.seq
+    await port.reloaded(2, 'v2', [])
+    await controls.submit(hubInputs.rewind(before))
+    await nextTurn()
+    port.close()
+    expect(hub.read()[UPDATE_ID]).toMatchObject({ version: 2 })
+    expect((hub.read()[UPDATE_ID] as UpdatePart).fault).not.toBeNull()
   })
 })
 

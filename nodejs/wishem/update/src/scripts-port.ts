@@ -19,7 +19,8 @@ export interface ScriptsPort {
   reloadFailed(message: string): Promise<SubmitResult>
   /**
    * Sends `update/reload` for a version that a host added to its own library. It comes after `update/start` in the record.
-   * The port keeps the version and the digest as the last load. After a rewind, a port with no library uses that load.
+   * The port keeps the version and the digest as the last load. After a rewind, the port sends the accepted load and then
+   * the last load, also for a port with no library.
    */
   reloaded(version: number, digest: string, changed: readonly string[]): Promise<ReloadResult>
   close(): void
@@ -70,7 +71,7 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   }
   const seen = new Set<number>()
   let closed = false
-  /** True from the submit of a pause until the hub applies or refuses it. */
+  /** True from the submit of a pause until the hub applies, refuses, or rejects it. */
   let pausing = false
   /** True from the submit of `update/start` until the hub applies, refuses, or rejects it. */
   let starting = false
@@ -88,18 +89,18 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     }
   }
 
-  const refused = (result: Extract<SubmitResult, { ok: false }>): ScriptFault => ({
+  const refused = (message: string): ScriptFault => ({
     script: UPDATE_ID,
     event: UPDATE_START,
     entity: '',
     component: '',
-    message: result.problems.map((problem) => problem.message).join('; ') || result.reason,
+    message,
     seq: hub.seq,
   })
 
   const current = () => port.read()[UPDATE_ID] as UpdatePart
 
-  /** Sends `update/start`. The hub applies, refuses, or rejects it. A refusal or a rejection settles after the turn. */
+  /** Sends `update/start`. A refusal or a rejection goes to the listeners, and then the start settles. */
   const start = () => {
     starting = true
     restart = false
@@ -112,13 +113,19 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
         }
       }
     }
-    port.submit({ type: UPDATE_START }).then((result) => {
-      if (result.ok) {
-        return
-      }
-      notify(refused(result))
-      settle()
-    }, settle)
+    port.submit({ type: UPDATE_START }).then(
+      (result) => {
+        if (result.ok) {
+          return
+        }
+        notify(refused(result.problems.map((problem) => problem.message).join('; ') || result.reason))
+        settle()
+      },
+      (error: unknown) => {
+        notify(refused(error instanceof Error ? error.message : String(error)))
+        settle()
+      },
+    )
   }
 
   const none: Code = { load: undefined, failure: null }
@@ -158,7 +165,7 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     bring(bring({ version: part.version, error: part.reloadError?.message ?? null }, accepted), loaded)
   }
 
-  /** The hub applies the pause in the turn of the submit, or refuses it. */
+  /** The hub applies the pause in the turn of the submit, or refuses or rejects it. */
   const pause = () => {
     pausing = true
     const release = () => {

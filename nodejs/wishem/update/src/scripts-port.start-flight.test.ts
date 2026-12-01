@@ -154,7 +154,7 @@ describe('the starts in flight when a port replaces another port', () => {
     const { state, handlers } = breaking()
     const { hub, controls, faults } = await swapPorts(handlers, true)
     expect(types(hub).filter((type) => type === `scripts:${UPDATE_START}`)).toHaveLength(1)
-    expect(faults.filter((fault) => fault.event === UPDATE_START)).toHaveLength(0)
+    expect(faults.filter((fault) => fault.event === UPDATE_START)).toHaveLength(1)
     expect(update(hub)).toMatchObject({ begun: false })
     state.broken = false
     await controls.submit(timeInputs.setRunning(true))
