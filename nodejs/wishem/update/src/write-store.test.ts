@@ -1,10 +1,11 @@
 import { createByteIndex, createStore, storeInputs, type ByteEntry, type Model } from '@thrashplay/wishem-core'
 import { createTime, timeInputs } from '@thrashplay/wishem-clock'
-import { createHub, hubInputs, type HubRecord, type ModelSubsystem } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, type HubRecord, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import type { UpdatePart } from './part.js'
 import { UPDATE_ID, createUpdateSubsystem, createWritesStore } from './update.js'
+import { writeInput } from './write-store.js'
 
 const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 const H2 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
@@ -101,6 +102,17 @@ const open = (options: Options = {}) => {
   const part = () => hub.read()[UPDATE_ID] as UpdatePart
   return { hub, input, image, prompt, part, update, productStore }
 }
+
+describe('writeInput', () => {
+  const recorded: RecordedInput = { seq: 7, source: 'controls', type: 'time/advance', payload: { ms: 50 } }
+
+  it('keeps the source and the seq of the input and gives the type of the store input', () => {
+    const store = createStore({ id: 'product', model: product })
+    const payload = { component: C_SPRITE, field: IMAGE, value: H1 }
+    const made = writeInput(store, recorded, { type: 'set-field', payload, script: 'Generator' })
+    expect(made).toEqual({ seq: 7, source: 'controls', ...storeInputs('product').setField(payload) })
+  })
+})
 
 describe('review: an input of the target store that update does not handle', () => {
   it('does not apply the writes of an earlier input again', async () => {
