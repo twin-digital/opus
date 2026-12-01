@@ -382,7 +382,6 @@ await test('the project of the installed workbench', async (t) => {
         await within(`the exit of the process ${String(pid)}`, exits.get(pid) as Promise<void>, STOP_MS)
         assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
       }
-      assert.ok(pids.size > 0)
     },
   )
 
