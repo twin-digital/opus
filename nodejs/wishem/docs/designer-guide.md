@@ -90,6 +90,28 @@ wishem: /home/ana/games is not a Wishem project: workbench/model does not exist.
 
 The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product. A new project has none. The run area has the run controls. The stage shows the views of your product.
 
+## Add images to your product
+
+You add PNG files to your product with an import. Use one of these two ways:
+
+- Drag the files from your file manager and drop them on the page of the workbench.
+- Press `Import PNG` in the assets section and select the files.
+
+The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a component that names the asset in a field of the type `asset`.
+
+Each file gets one result under the section. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
+
+Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.png` in your product model folder. The name comes from the name of the file.
+
+To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new PNG over its file in `assets/`. The thumbnail changes with no reload.
+
+Limits:
+
+- Wishem imports only PNG files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
+- An import of the same file again makes a second asset.
+- You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
+- The import needs the running workbench and a product. With the model `Workbench` selected in the panel, an import adds the asset to your product.
+
 ## Where each part of your product goes
 
 | Part                          | Place                                                                       |

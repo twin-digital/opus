@@ -403,7 +403,7 @@ Start `pnpm --filter @thrashplay/wishem-workbench-app start --model "$G/model" -
    - a. Select `Workbench` in `Model`: `No assets yet.` and `An import adds an asset to the product.` Select `Product`.
    - b. Make the window narrow: the list, the assets, the inspector.
 2. Select the entity with the field of the type `asset`: a select with one option.
-3. `node $RAW --once`: note `seq` of the `welcome` line as `SEQ3`. Drag `Gold Ring.png` over the page: the overlay. Move it out: no overlay. Drop it: `Imported`, a second item with `0 uses`, and `$G/product/assets/gold-ring.png`.
+3. `node $RAW --once` (it connects to the link at `ws://127.0.0.1:4747/link`): note `seq` of the `welcome` line as `SEQ3`. Drag `Gold Ring.png` over the page: the overlay. Move it out: no overlay. Drop it: `Imported`, a second item with `0 uses`, and `$G/product/assets/gold-ring.png`.
    - a. `node $RAW --once`: note `seq` as `SEQ3A`. Drop the same file again: a third item, and no new file in `assets/`.
    - b. Select the second asset in the row of step 2: `1 use` and `0 uses` change.
    - c. Save an image of a different size over `assets/gold-ring.png`: the thumbnail changes with no reload.
@@ -416,7 +416,7 @@ Start `pnpm --filter @thrashplay/wishem-workbench-app start --model "$G/model" -
    - b. Press `Clear results`: the focus is on `Import PNG`.
 7. Drag a selected text to a text field: the text moves, no overlay.
    - a. Press Run. Drag the image of the stage over the page and drop it: no overlay, no result, and the page stays. Press Stop.
-8. Stop the workbench (Ctrl+C) and drop a file: the page stays open, and the result says that the connection ended or that the workbench does not run. Start it again: the assets and their thumbnails are there. Drop the file: `Imported`.
+8. Stop the workbench (Ctrl+C) and drop a file: the page stays open, and the result says `The connection to the workbench ended. Try again.` Start it again: the page connects again with no reload, and the assets and their thumbnails are there. Drop the file: `Imported`.
 9. `curl -i -X POST --data-binary @"$G/Gold Ring.png" -H 'Content-Type: image/png' 'http://127.0.0.1:5173/import?name=x.png'`: 403. With `-H 'Origin: http://127.0.0.1:5173'`: 200 and the hash. With `-H 'Origin: https://example.com'`: 403. With `-H 'Content-Type: text/plain'` and the correct origin: 415. With `--data-binary @"$G/notes.txt"`: 415.
 10. Open the style guide: the specimens of "The style guide shows the asset components" in light and dark mode.
 
