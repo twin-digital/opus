@@ -92,6 +92,8 @@ describe('acceptsMediaType', () => {
   it('accepts no media type with uppercase letters or parameters', () => {
     expect(acceptsMediaType(['image/*'], 'Image/PNG')).toBe(false)
     expect(acceptsMediaType(['image/png'], 'image/png; charset=utf-8')).toBe(false)
+    expect(acceptsMediaType(['*/*'], 'Image/PNG')).toBe(false)
+    expect(acceptsMediaType(['*/*'], 'image/png; charset=utf-8')).toBe(false)
   })
 
   it('does not match a part of a type name', () => {
@@ -102,6 +104,8 @@ describe('acceptsMediaType', () => {
   it('refuses a media type of the wrong form', () => {
     expect(acceptsMediaType(['*/*'], 'image')).toBe(false)
     expect(acceptsMediaType(['*/*'], '')).toBe(false)
+    expect(acceptsMediaType(['*/*'], ' image/png')).toBe(false)
+    expect(acceptsMediaType(['*/*'], 'image/png ')).toBe(false)
   })
 })
 
