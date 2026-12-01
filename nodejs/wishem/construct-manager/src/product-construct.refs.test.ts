@@ -145,7 +145,9 @@ describe('a product script that writes through a reference', () => {
       message: `The reference "target" is not valid: no component has the ID ${C_SPRITE}.`,
     })
     await until(hub, () => !running())
-    expect(lines.some((line) => line.includes('the script Painter failed at the event time/advance'))).toBe(true)
+    expect(lines).toEqual([
+      `the script Painter failed at the event time/advance: The reference "target" is not valid: no component has the ID ${C_SPRITE}.`,
+    ])
 
     expect((await launched.input.submit(hubInputs.rewind(before))).ok).toBe(true)
     expect((hub.read().store as Model).assets).toHaveLength(1)

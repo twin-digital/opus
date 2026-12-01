@@ -53,7 +53,7 @@ describe('the code of the reaper process', () => {
     hoisted.spawn.mockReset()
     hoisted.spawn.mockReturnValue(fakeChild())
     startReaper(200)
-    const code = (hoisted.spawn.mock.calls[0] as [string, string[]])[1][1] as string
+    const code = (hoisted.spawn.mock.calls[0] as [string, string[]])[1][1]
     const signals: Signal[] = []
     let exits = 0
     let callback: () => void = () => undefined

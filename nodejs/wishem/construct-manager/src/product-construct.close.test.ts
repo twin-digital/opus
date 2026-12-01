@@ -2,6 +2,7 @@ import type { ClockTimer } from '@thrashplay/wishem-clock'
 import type { Model } from '@thrashplay/wishem-core'
 import type { ScriptsPort } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Mock } from 'vitest'
 import { startProductConstruct } from './product-construct.js'
 import type { ProductConstruct, ProductConstructOptions } from './product-construct.js'
 
@@ -45,8 +46,8 @@ describe('startProductConstruct start and close', () => {
 
   /** A watch whose port and `close` the test can see. */
   const makeWatch = () => {
-    const state: { port?: ScriptsPort; portClose?: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> } = {
-      close: vi.fn(),
+    const state: { port?: ScriptsPort; portClose?: Mock<() => void>; close: Mock<() => void> } = {
+      close: vi.fn<() => void>(),
     }
     const startWatch = vi.fn((port: ScriptsPort) => {
       state.port = port

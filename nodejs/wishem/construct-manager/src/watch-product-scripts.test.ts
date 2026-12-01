@@ -145,7 +145,7 @@ describe('watchProductScripts', () => {
     const before = scans.length
     hoisted.watches[0]?.options.onChange([])
     await eventually(() => scans.length > before, 'scan')
-    return scans[before] as ScriptsScan
+    return scans[before]
   }
 
   const lineCount = () => lines.length

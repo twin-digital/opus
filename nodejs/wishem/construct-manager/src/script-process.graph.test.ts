@@ -11,7 +11,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return {
     ...actual,
     readFileSync: ((path: string, ...rest: unknown[]) => {
-      hoisted.reads.push(String(path))
+      hoisted.reads.push(path)
       return (actual.readFileSync as (...args: unknown[]) => unknown)(path, ...rest)
     }) as typeof actual.readFileSync,
   }
