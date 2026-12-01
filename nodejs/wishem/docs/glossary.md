@@ -164,6 +164,10 @@ Terms in each group are in alphabetical order.
 
 **Check**: A repeatable test that the agent writes from a behavior prompt or an expectation.
 
+**Check (of code)** (**Proposed**): The result of one run of the code check process for one script or one React view: the problems with file, line, and column, the warnings of the generator, the prop map, and the text of the generated types. The tools `checkScript` and `checkView` give it. A check writes no file. Do not confuse it with **Check**, the test that the agent writes.
+
+**Code check process** (**Proposed**): The child process that the code checker of the package `agent` starts at the first check. It checks the code of a script or of a React view with the TypeScript compiler API in a worker thread. It has no permission to write a file or to start a process, and it runs no code of the designer. It ends at an idle time, at `close()`, and when its parent ends.
+
 ## Constructs and subsystems
 
 **Adapter**: The code that connects a library to a subsystem.
