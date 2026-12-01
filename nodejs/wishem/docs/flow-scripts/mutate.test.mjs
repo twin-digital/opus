@@ -31,6 +31,7 @@ test('list gives a usage error for a bad call', (t) => {
   assert.equal(mutate(repo, ['list']).status, 2)
   assert.equal(mutate(repo, ['list', 'pkg']).status, 2)
   assert.equal(mutate(repo, ['list', 'pkg', 'src/a.ts', '--nope']).status, 2)
+  assert.match(mutate(repo, ['list', 'pkg', 'src/a.ts', '--max-per-file=5']).out, /unknown option --max-per-file=5/)
   assert.match(mutate(repo, ['list', 'pkg', 'src/missing.ts']).out, /does not exist/)
   assert.match(mutate(repo, ['list', 'pkg', 'src/a.test.ts']).out, /test file/)
   assert.match(mutate(repo, ['list', 'pkg', '../other/b.ts']).out, /not in the package/)
@@ -244,7 +245,7 @@ test('run starts each test through heavy with the limits of the rules', (t) => {
   const line = readFileSync(log, 'utf8').trim().split('\n').at(-1)
   assert.match(
     line,
-    /^env NODE_OPTIONS=--max-old-space-size=1024 NO_COLOR=1 MUTATE_REPORT=\S+ timeout -k 5 \d+ pnpm exec vitest run --maxWorkers=2 --bail=1 --reporter=json --outputFile=\S+$/,
+    /^env NODE_OPTIONS=--max-old-space-size=1024 NO_COLOR=1 MUTATE_REPORT=\S+ sh -c date \+%s%3N >\S+; exec "\$@" sh timeout -k 5 \d+ pnpm exec vitest run --maxWorkers=2 --bail=1 --reporter=json --outputFile=\S+$/,
   )
 })
 

@@ -248,20 +248,13 @@ const parseArgs = (argv) => {
       options.positional.push(arg)
       continue
     }
-    const [name, inline] =
-      arg.startsWith('--') && arg.includes('=') ?
-        [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)]
-      : [arg, undefined]
-    if (name === '--only') {
-      if (inline !== undefined) options.only.push(inline)
-      while (inline === undefined && index + 1 < argv.length && !argv[index + 1].startsWith('--'))
-        options.only.push(argv[++index])
-    } else if (VALUE_OPTIONS.has(name)) {
-      const value = inline ?? argv[++index]
-      if (value === undefined || (inline === undefined && value.startsWith('--')))
-        options.errors.push(`${name} needs a value`)
-      else if (name === '--tests') options.tests.push(value)
-      else options[name.slice(2).replaceAll(/-(\w)/g, (_, letter) => letter.toUpperCase())] = value
+    if (arg === '--only') {
+      while (index + 1 < argv.length && !argv[index + 1].startsWith('--')) options.only.push(argv[++index])
+    } else if (VALUE_OPTIONS.has(arg)) {
+      const value = argv[++index]
+      if (value === undefined || value.startsWith('--')) options.errors.push(`${arg} needs a value`)
+      else if (arg === '--tests') options.tests.push(value)
+      else options[arg.slice(2).replaceAll(/-(\w)/g, (_, letter) => letter.toUpperCase())] = value
     } else {
       options.errors.push(`unknown option ${arg}`)
     }
@@ -865,7 +858,7 @@ const startRun = async (clock, heavyArgs, cwd, limit, tree) => {
     const result = await execHeavy(heavyArgs, cwd, reserveMs(limit), tree)
     if (active.stopping) await new Promise(() => {})
     if (result.status !== 75 || (!SLOT_BUSY.test(result.output) && ++own === 2))
-      return { ...result, ms: Date.now() - began, waited: tries > 0 }
+      return { ...result, ms: Date.now() - began }
     await sleep(1000)
   }
 }
@@ -1003,15 +996,21 @@ const commandRun = async (pkg, options, out) => {
     .filter((m) => names.has(m.file) && (options.only.length === 0 || options.only.includes(m.id)))
     .filter((m) => pending(m, state.results[m.id], options, labelOf(selectionOf(m.file))))
   const reportFile = join(pkg.tree, '.mutate-report.json')
+  const startFile = join(pkg.tree, '.mutate-start')
   const format = !process.env.MUTATE_COMMAND && !isVitest(folder) ? 'tap' : 'vitest'
   const heavyArgs = (selection, limit) => [
     ...['env', 'NODE_OPTIONS=--max-old-space-size=1024', 'NO_COLOR=1', `MUTATE_REPORT=${reportFile}`],
+    ...['sh', '-c', `date +%s%3N >${startFile}; exec "$@"`, 'sh'],
     ...['timeout', '-k', '5', String(limit), ...testArgv(folder, selection, reportFile)],
   ]
   const runTests = async (selection, limit) => {
     rmSync(reportFile, { force: true })
+    rmSync(startFile, { force: true })
     const result = await startRun(clock, heavyArgs(selection, limit), folder, limit, pkg.tree)
-    return { ...result, report: readReport(reportFile, format, pkg.tree) }
+    // The time of the tests starts when the command starts, after the wait for a slot.
+    const began = existsSync(startFile) ? Number(readFileSync(startFile, 'utf8')) : Number.NaN
+    const ms = Number.isFinite(began) ? Math.max(0, Date.now() - began) : result.ms
+    return { ...result, ms, report: readReport(reportFile, format, pkg.tree) }
   }
   const resetFiles = () => {
     for (const file of pkg.files) writeFileSync(join(pkg.tree, file.rel), file.bytes)
@@ -1036,7 +1035,7 @@ const commandRun = async (pkg, options, out) => {
       const tail = outcome.test ?? outcome.reason ?? lines(strip(result.output)).slice(-3).join(' | ')
       throw new Stop(4, `MUTATE baseline fails (${outcome.state}): ${tail}`)
     }
-    baselines.set(label, result.waited ? 5000 : result.ms)
+    baselines.set(label, result.ms)
   }
   const checker = makeChecker(folder)
   const counts = {}

@@ -105,6 +105,7 @@ import { spawnSync } from 'node:child_process'
 const busy = process.env.FAKE_BUSY_FILE
 if (process.env.HEAVY_LOG) appendFileSync(process.env.HEAVY_LOG, process.argv.slice(2).join(' ') + '\\n')
 if (process.env.FAKE_HEAVY_DRY) process.exit(0)
+if (process.env.FAKE_HEAVY_WAIT_MS) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.FAKE_HEAVY_WAIT_MS))
 if (busy) {
   const left = Number(readFileSync(busy, 'utf8'))
   if (left > 0) {

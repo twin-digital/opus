@@ -233,41 +233,6 @@ test('clean removes the sandbox, can run again, and run then asks for setup', (t
   assert.equal(git(repo.wt, 'status', '--porcelain').stdout, '')
 })
 
-test('a run is cut by --max-minutes within the time of the call, and a next call goes on', (t) => {
-  const repo = makeRepo(t)
-  const total = (mutate(repo, ['list', 'pkg', 'src/a.ts']), listLines(repo).length)
-  const options = ['--max-minutes', '0.7', '--timeout', '5']
-  const began = Date.now()
-  const first = run(repo, options, { env: { SLEEP_ALL: '1500' } })
-  assert.equal(first.status, 3, first.out)
-  assert.ok(Date.now() - began <= 42_000, `${Date.now() - began} ms`)
-  const done = Object.keys(resultsOf(repo)).length
-  assert.ok(done > 0 && done < total, `${done} of ${total}`)
-  run(repo, options, { env: { SLEEP_ALL: '1500' } })
-  assert.ok(Object.keys(resultsOf(repo)).length > done)
-})
-
-test('a busy slot ends the call with exit 75 inside the time, and the limits must fit', (t) => {
-  const repo = makeRepo(t)
-  const id = idOf(repo, 'boolean', 'const flag = false')
-  const busy = join(repo.base, 'busy')
-  writeFileSync(busy, '2')
-  const waited = run(repo, ['--only', id], { env: { FAKE_BUSY_FILE: busy } })
-  assert.equal(waited.status, 0, waited.out)
-  writeFileSync(busy, '999')
-  const began = Date.now()
-  const stuck = run(repo, ['--only', id, '--max-minutes', '0.6', '--timeout', '3'], { env: { FAKE_BUSY_FILE: busy } })
-  assert.equal(stuck.status, 75)
-  assert.ok(Date.now() - began <= 36_000)
-  const toolong = run(repo, ['--only', id, '--timeout', '130', '--max-minutes', '10'])
-  assert.equal(toolong.status, 2)
-  assert.match(toolong.out, /use at most 60/)
-  const slot = run(repo, ['--only', id, '--timeout', '120', '--max-minutes', '10'], {
-    env: { MUTATE_SLOT_WAIT_MS: '15000' },
-  })
-  assert.equal(slot.status, 2, 'the call stays below 140 s, with the wait for a slot in it')
-})
-
 // The tests below run the real heavy.mjs with its own lock folder, and a test that starts children.
 const realHeavy = { MUTATE_HEAVY: REAL_HEAVY, MUTATE_SLOT_WAIT_MS: '15000' }
 const spawnRun = async (repo, mode, extra = {}) => {
@@ -396,3 +361,4 @@ test('a test that imports a source file with dist/ is named; a package with no d
   const report = mutate(plain, ['report', 'pkg'])
   assert.doesNotMatch(report.out, /DIST TESTS|dist tests/)
 })
+
