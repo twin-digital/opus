@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ScriptError } from './index.js'
-import { loadScripts, loadScriptSet, readScriptSources } from './node.js'
+import { loadScripts, loadScriptSet, readScriptDigests, readScriptSources } from './node.js'
+import { nextLoadToken } from './read-sources.js'
 
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
@@ -163,10 +164,46 @@ describe('the loader of the scripts of a folder', () => {
     expect(url).toMatch(/Count\.ts\?load=4242$/)
   })
 
+  it('imports the files as they are at each call that gives no token', async () => {
+    script('Count', COUNTER, COUNT_FIELD, 'count', 'export default { start: () => ({ n: 1 }) }\n')
+    const start = (source: { code: unknown }) => (source.code as { default: { start: () => unknown } }).default.start()
+    const [first] = await readScriptSources(folder)
+    write('Count.ts', 'export default { start: () => ({ n: 2 }) }\n')
+    const [second] = await readScriptSources(folder)
+    expect(start(first)).toEqual({ n: 1 })
+    expect(start(second)).toEqual({ n: 2 })
+  })
+
+  it('takes a token of the load counter in loadScriptSet also when the load fails', async () => {
+    const before = nextLoadToken()
+    await loadScriptSet(join(folder, 'missing')).catch(() => undefined)
+    expect(nextLoadToken()).toBe(before + 2)
+  })
+
+  it('gives the error text of a folder of the sources that cannot be read', async () => {
+    const missing = join(folder, 'missing')
+    const message = await failure(() => readScriptSources(missing))
+    expect(message.startsWith(`${missing}: the folder of the scripts cannot be read: ENOENT`)).toBe(true)
+  })
+
+  it('gives the error text of a folder of the digests that cannot be read', async () => {
+    const missing = join(folder, 'missing')
+    const message = await failure(() => readScriptDigests(missing))
+    expect(message.startsWith(`${missing}: the folder of the scripts cannot be read: ENOENT`)).toBe(true)
+  })
+
+  it('gives the error text of a sidecar that cannot be read', async () => {
+    mkdirSync(join(folder, 'Count.script.json'))
+    write('Count.ts', 'export default {}\n')
+    expect(await failure(() => readScriptSources(folder))).toMatch(
+      /^Count\.script\.json: the file cannot be read: EISDIR/,
+    )
+  })
+
   it('fails with the name of a folder that does not exist', async () => {
     const missing = join(folder, 'missing')
     const message = await failure(() => loadScripts(missing))
     expect(message).toContain(missing)
-    expect(message).toContain('the folder of the scripts cannot be read')
+    expect(message.startsWith(`${missing}: the folder of the scripts cannot be read: `)).toBe(true)
   })
 })

@@ -35,6 +35,10 @@ describe('checkScripts', () => {
     expect(scripts[1].handlers).toEqual({ 'time/advance': handler })
   })
 
+  it('freezes the handlers of a script', () => {
+    expect(Object.isFrozen(checkScripts([source('Count')])[0].handlers)).toBe(true)
+  })
+
   it('accepts a script with one handler', () => {
     expect(Object.keys(checkScripts([source('Count')])[0].handlers)).toEqual(['time/advance'])
   })

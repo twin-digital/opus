@@ -21,6 +21,10 @@ describe('errorText', () => {
     expect(errorText(Object.assign(new Error('boom'), { code: 42 }))).toBe('boom')
   })
 
+  it('gives the text of a Symbol that is thrown', () => {
+    expect(errorText(Symbol('s'))).toBe('Symbol(s)')
+  })
+
   it('gives the text of a thrown text', () => {
     expect(errorText('oops')).toBe('oops')
   })
