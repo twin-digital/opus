@@ -723,6 +723,9 @@ const diskFree = (path) => {
 }
 
 const checkoutTree = (pkg) => {
+  // A killed git process can leave a lock in the admin folder of the sandbox.
+  const admin = readFileSync(join(pkg.tree, '.git'), 'utf8').replace('gitdir:', '').trim()
+  rmSync(join(admin, 'index.lock'), { force: true })
   const result = git(pkg.tree, ['checkout', '-q', '-f', '--detach', pkg.commit])
   if (result.status !== 0) throw new Stop(2, `MUTATE refused: checkout in the sandbox fails: ${result.stderr.trim()}`)
   git(pkg.tree, ['clean', '-fdq'])
@@ -738,6 +741,7 @@ const commandSetup = async (pkg, options, out) => {
   const state = loadState(stateFile(pkg))
   if (state.setup.lock !== undefined && state.setup.lock !== pkg.stamp.lock) state.setup = {}
   if (existsSync(join(pkg.tree, '.git'))) {
+    await stopAll(pkg.tree, undefined)
     checkoutTree(pkg)
   } else {
     const added = git(pkg.root, ['worktree', 'add', '--detach', pkg.tree, pkg.commit])
