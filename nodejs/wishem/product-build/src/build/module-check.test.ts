@@ -65,6 +65,13 @@ describe('findWorkbenchModule', () => {
     expect(findWorkbenchModule([id])).toBe(id)
   })
 
+  it.each([`${REPO}/construct-manager/src/ids.tsx`, `${REPO}/construct-manager/src/reaper.js.map`])(
+    'finds a module of construct-manager with a name that only starts like an allowed name: %s',
+    (id) => {
+      expect(findWorkbenchModule([id])).toBe(id)
+    },
+  )
+
   it('passes the modules that a product holds, and the helpers of Vite', () => {
     expect(
       findWorkbenchModule([

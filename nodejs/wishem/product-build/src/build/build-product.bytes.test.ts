@@ -138,9 +138,7 @@ describe('buildProduct with bytes', () => {
 
     await run(folder, 'map-warning', (line) => lines.push(line))
 
-    expect(lines.some((line) => line.includes('the map of the asset files is not valid, so it is ignored'))).toBe(
-      true,
-    )
+    expect(lines.some((line) => line.includes('the map of the asset files is not valid, so it is ignored'))).toBe(true)
   })
 
   it('refuses an asset file with bytes that state.json does not name', { timeout: BUILD_MS }, async () => {
