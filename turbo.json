@@ -108,6 +108,25 @@
       ],
       "outputs": ["coverage.json"]
     },
+    "@thrashplay/wishem-agent#test": {
+      "dependsOn": ["upstream-sources", "@twin-digital/vitest-config#build", "^build", "build"],
+      "inputs": [
+        "src/**",
+        "guide/**",
+        "prompt/**",
+        "tests/**",
+        "$TURBO_ROOT$/nodejs/wishem/sample-product/scripts/**",
+        "$TURBO_ROOT$/nodejs/wishem/sample-product/views/**",
+        "$TURBO_ROOT$/nodejs/wishem/workbench/scripts/**",
+        "$TURBO_ROOT$/nodejs/wishem/workbench-app/src/**",
+        "package.json",
+        "vitest.config.ts",
+        "vitest.config.d/**",
+        "tsconfig.json",
+        "tsconfig.*.json"
+      ],
+      "outputs": ["coverage.json"]
+    },
     "@thrashplay/wishem-command#test": {
       "dependsOn": ["upstream-sources", "@twin-digital/vitest-config#build", "^build", "build"],
       "inputs": [
@@ -168,13 +187,16 @@
       "inputs": [
         "src/**",
         "scripts/**",
+        "tests/fixtures/**",
         "index.html",
         "package.json",
         "vite.config.ts",
         "vite.config.d/**",
         "vitest.config.ts",
         "vitest.config.d/**",
+        "$TURBO_ROOT$/nodejs/wishem/sample-product/**",
         "$TURBO_ROOT$/nodejs/wishem/workbench/model/**",
+        "$TURBO_ROOT$/nodejs/wishem/workbench/scripts/**",
         "tsconfig.json",
         "tsconfig.*.json"
       ],

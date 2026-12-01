@@ -2675,7 +2675,8 @@ const checkRoutes = (routes, cards, bands) => {
   })
 }
 
-const covers = (segment, x) => x > segment.min + 0.5 && x < segment.max - 0.5
+/** True when the vertical line at `x` meets the segment, also at its end (a port that nearly equals an end is a meeting). */
+const covers = (segment, x) => x > segment.min - 0.5 && x < segment.max + 0.5
 const crossings = (upper, lower) => Number(covers(lower, upper.down)) + Number(covers(upper, lower.up))
 const clashes = (a, b) => a.min < b.max + ROUTE.trackClear && b.min < a.max + ROUTE.trackClear
 

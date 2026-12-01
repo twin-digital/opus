@@ -3235,9 +3235,21 @@ importers:
       '@thrashplay/wishem-hub':
         specifier: workspace:*
         version: link:../hub
+      '@thrashplay/wishem-renderer-react':
+        specifier: workspace:*
+        version: link:../renderer-react
       '@thrashplay/wishem-scripts':
         specifier: workspace:*
         version: link:../scripts
+      '@types/react':
+        specifier: ^19.2.6
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.5(@types/react@19.2.18)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -3248,9 +3260,6 @@ importers:
       '@modelcontextprotocol/client':
         specifier: 'catalog:'
         version: 2.4.0
-      '@thrashplay/wishem-renderer-react':
-        specifier: workspace:*
-        version: link:../renderer-react
       '@twin-digital/eslint-config':
         specifier: workspace:*
         version: link:../../devtools/eslint-config
@@ -3266,9 +3275,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
-      '@types/react':
-        specifier: ^19.2.6
-        version: 19.2.18
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 4.1.11(supports-color@8.1.1)(vitest@4.1.11)
@@ -3287,9 +3293,6 @@ importers:
       prettier-package-json:
         specifier: 'catalog:'
         version: 2.8.0
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
       typescript-eslint:
         specifier: 'catalog:'
         version: 8.68.0(eslint@10.9.1(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
