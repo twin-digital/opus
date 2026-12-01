@@ -1,0 +1,175 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { COUNT, COUNT_FIELD, checkView, countHead } from './view-test-support.js'
+
+const TIMEOUT = 30_000
+const VIEW = `${countHead('wishem: ViewTools')}const V = ({ count }: P) => <p>{count}</p>\nexport default V\n`
+const pass = (code: string, files: Record<string, string | true | null> = {}) => {
+  const result = checkView(code, files)
+  expect(result.problems).toEqual([])
+}
+
+describe('the JSX and the packages of a view', () => {
+  it(
+    'passes react, react-dom, and the type package',
+    () => {
+      pass(VIEW)
+      pass(
+        "import { useState } from 'react'\nimport { createPortal } from 'react-dom'\n" +
+          'const V = () => { const [n] = useState(1); return createPortal(<p>{n}</p>, document.body) }\nexport default V\n',
+      )
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'finds a hook with a wrong type and an element that does not exist',
+    () => {
+      const hook =
+        "import { useState } from 'react'\nconst V = () => { const [n] = useState<number>('a'); return <p>{n}</p> }\nexport default V\n"
+      expect(checkView(hook).problems[0]).toMatchObject({ file: 'Count.tsx', line: 2, code: 'TS2345' })
+      const tag = 'export default () => <notatag />\n'
+      expect(checkView(tag).problems[0]).toMatchObject({ file: 'Count.tsx', line: 1, code: 'TS2339' })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'finds a wrong value for setField',
+    () => {
+      const code =
+        "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\nimport type { Values } from './Count.view.gen.ts'\n" +
+        "const V = ({ wishem }: { count: number | undefined; wishem: ViewTools<Values> }) => <button onClick={() => void wishem.setField('count', 'ten')} />\nexport default V\n"
+      expect(checkView(code).problems[0]).toMatchObject({ code: 'TS2345', line: 3 })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses pixi.js and each value use of the type package',
+    () => {
+      const message =
+        'The module "pixi.js" cannot be imported. A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.'
+      const pixi = checkView(`import { Sprite } from 'pixi.js'\nexport const s = Sprite\n${VIEW}`)
+      expect(pixi.problems).toEqual([{ file: 'Count.tsx', message, line: 1, column: 24 }])
+      const value = checkView(`import { createViewTools } from '@thrashplay/wishem-renderer-react'\n${VIEW}`)
+      expect(value.problems[0]).toMatchObject({
+        message: 'Import only types of "@thrashplay/wishem-renderer-react": use import type.',
+        line: 1,
+      })
+      const required = checkView("import x = require('@thrashplay/wishem-renderer-react')\n" + VIEW)
+      expect(required.problems[0]?.message).toBe(
+        'Import only types of "@thrashplay/wishem-renderer-react": use import type.',
+      )
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'finds a second React view of one component type and not a PixiJS view',
+    () => {
+      const others = [{ name: 'Count', componentType: COUNT }]
+      const second = checkView(VIEW, {}, { name: 'Other', others })
+      expect(second.problems).toContainEqual({
+        file: 'Other.view.json',
+        message: `the sidecars Count.view.json and Other.view.json name the same component type ${COUNT}. No view is drawn.`,
+      })
+      const pixi = checkView(
+        VIEW,
+        {},
+        {
+          name: 'Other',
+          others,
+          sidecar: JSON.stringify({ kind: 'pixi', componentType: COUNT, props: { count: COUNT_FIELD } }),
+        },
+      )
+      expect(pixi.problems).toEqual([
+        {
+          file: 'Other.view.json',
+          message: 'Other.view.json: the kind "pixi" is not "react". The check takes React views only.',
+        },
+      ])
+      expect(pixi.types).toBeUndefined()
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives a problem for a sidecar with no definition and no text',
+    () => {
+      const result = checkView(VIEW, {}, { definitions: [] })
+      expect(result.problems).toEqual([
+        { file: 'Count.view.json', message: `Count.view.json: the component type ${COUNT} has no definition` },
+      ])
+      expect(result.types).toBeUndefined()
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'resolves an import with no extension and a file of the folder',
+    () => {
+      const code = `import H from './Helper'\nimport { z } from './z.js'\nconst V = () => <H n={z} />\nexport default V\n`
+      pass(code, {
+        'Helper.ts': null,
+        'Helper.tsx': 'export default ({ n }: { n: number }) => <b>{n}</b>',
+        'z.ts': 'export const z = 1',
+      })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'works in a project folder with no node_modules and no package.json',
+    async () => {
+      const base = await mkdtemp(join(tmpdir(), 'wishem-view-'))
+      try {
+        const folder = join(base, 'views')
+        await mkdir(folder)
+        const result = checkView(VIEW, {}, { folder, root: folder })
+        expect(result.problems).toEqual([])
+      } finally {
+        await rm(base, { recursive: true })
+      }
+    },
+    TIMEOUT,
+  )
+})
+
+const ENDINGS = ['css', 'module.css', 'svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'woff', 'woff2']
+
+describe('the assets of a view', () => {
+  it.each(ENDINGS)(
+    'accepts a file that exists with the ending .%s',
+    (ending) => {
+      pass(`import url from './a.${ending}'\nvoid url\n${VIEW}`, { [`a.${ending}`]: true })
+    },
+    TIMEOUT,
+  )
+
+  it.each(ENDINGS)(
+    'refuses a file that does not exist with the ending .%s',
+    (ending) => {
+      const result = checkView(`import './a.${ending}'\n${VIEW}`, { [`a.${ending}`]: null })
+      expect(result.problems).toEqual([
+        { file: 'Count.tsx', message: `The file "./a.${ending}" does not exist.`, line: 1, column: 8, code: 'TS2307' },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'types a plain asset as a string and a module of styles as a record',
+    () => {
+      const files = { 'a.css': true, 'b.module.css': true }
+      pass(`import a from './a.css'\nimport b from './b.module.css'\nexport const s: string = a + b.x\n${VIEW}`, files)
+      const wrong = checkView(`import a from './a.css'\nexport const n: number = a\n${VIEW}`, files)
+      expect(wrong.problems[0]).toMatchObject({ code: 'TS2322', line: 2 })
+      const record = checkView(`import b from './b.module.css'\nexport const n: number = b.x\n${VIEW}`, files)
+      expect(record.problems[0]).toMatchObject({ code: 'TS2322', line: 2 })
+    },
+    TIMEOUT,
+  )
+})

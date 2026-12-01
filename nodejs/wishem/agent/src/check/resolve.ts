@@ -1,5 +1,6 @@
 import { posix } from 'node:path'
 import ts from 'typescript'
+import { ASSET_ENDINGS } from './assets.js'
 import type { CodeKind } from './problems.js'
 
 /** The answer of the parent for a path: a text, `true` (an asset), `null` (no file), or no value (not asked). */
@@ -7,7 +8,6 @@ export type Answer = string | true | null | undefined
 
 export type Resolution = { kind: 'found'; path: string } | { kind: 'outside' } | { kind: 'missing' }
 
-const ASSET_ENDINGS = ['.css', '.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.woff', '.woff2']
 const FILE_ENDINGS = ['.ts', '.tsx', '.mts', '.mjs', '.json']
 
 export const isRelativeSpecifier = (specifier: string): boolean =>

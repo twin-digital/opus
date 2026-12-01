@@ -2,6 +2,7 @@ import { posix, relative, join, sep } from 'node:path'
 import { viewSidecarTypes } from '@thrashplay/wishem-renderer-react/view-types'
 import { scriptSidecarTypes } from '@thrashplay/wishem-scripts/script-types'
 import ts from 'typescript'
+import { AMBIENT_VIEW } from './assets.js'
 import { checkScriptDefaultExport, scriptProbe } from './default-export.js'
 import {
   AMBIENT_SCRIPT,
@@ -67,7 +68,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
     const memory = new Map<string, string>([
       [codePath, code],
       [join(folder, sidecarFile), sidecar],
-      [ambientPath, AMBIENT_SCRIPT],
+      [ambientPath, isView ? AMBIENT_VIEW : AMBIENT_SCRIPT],
     ])
     if (text !== undefined) {
       memory.set(genPath, text)
@@ -93,7 +94,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
     }
 
     return {
-      needs: () => findNeeds(codeRel, 'script', lookup),
+      needs: () => findNeeds(codeRel, kind, lookup),
       give: (files) => {
         for (const [path, answer] of Object.entries(files)) {
           answers.set(normalize(path), answer)

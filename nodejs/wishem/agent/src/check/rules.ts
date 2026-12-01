@@ -1,5 +1,6 @@
 import { posix } from 'node:path'
 import ts from 'typescript'
+import { isAssetPath } from './assets.js'
 import { findNoCheck, PERMITTED_PACKAGES } from './host.js'
 import type { CodeKind, CodeProblem } from './problems.js'
 import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
@@ -157,6 +158,7 @@ export const checkRules = (input: RulesInput): RulesResult => {
   const valueProblems: CodeProblem[] = []
   const outProblems: CodeProblem[] = []
   const loadProblems: CodeProblem[] = []
+  const assetProblems: CodeProblem[] = []
   const directiveProblems: CodeProblem[] = []
 
   const allowed =
@@ -176,6 +178,8 @@ export const checkRules = (input: RulesInput): RulesResult => {
       if (result.kind === 'outside') {
         outProblems.push(at(position, `The file "${specifier}" is out of the folder.`))
         drop()
+      } else if (kind === 'view' && result.kind === 'missing' && isAssetPath(specifier)) {
+        assetProblems.push({ ...at(position, `The file "${specifier}" does not exist.`), code: 'TS2307' })
       } else if (kind === 'script' && site.isValue && result.kind === 'found') {
         const message = loadMessage(specifier, fileName, result.path, lookup, site.hasJsonAttribute)
         if (message !== undefined) {
@@ -199,13 +203,16 @@ export const checkRules = (input: RulesInput): RulesResult => {
   }
 
   const sameType: CodeProblem[] = []
-  if (componentType !== undefined && kind === 'script') {
+  if (componentType !== undefined) {
+    const suffix = kind === 'script' ? '.script.json' : '.view.json'
     for (const other of others.filter((candidate) => candidate.componentType === componentType)) {
-      const names = [`${input.name}.script.json`, `${other.name}.script.json`]
-      const [first, second] = names.sort()
+      const [first, second] = [`${input.name}${suffix}`, `${other.name}${suffix}`].sort()
       sameType.push({
         file: sidecarFile,
-        message: `${first} and ${second} have the same component type ${componentType}`,
+        message:
+          kind === 'script' ?
+            `${first} and ${second} have the same component type ${componentType}`
+          : `the sidecars ${first} and ${second} name the same component type ${componentType}. No view is drawn.`,
       })
     }
   }
@@ -215,6 +222,7 @@ export const checkRules = (input: RulesInput): RulesResult => {
       ...packageProblems,
       ...valueProblems,
       ...outProblems,
+      ...assetProblems,
       ...loadProblems,
       ...directiveProblems,
       ...sameType,
