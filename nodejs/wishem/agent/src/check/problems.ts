@@ -37,3 +37,33 @@ export interface CodeRequest {
   root: string
   others: readonly { name: string; componentType: Id }[]
 }
+
+export const MAX_PROBLEMS = 50
+export const MAX_MESSAGE = 1000
+
+const ABSOLUTE_PATH = /(?<![\w.:/@-])\/(?:[\w@.+~-]+\/)+[\w@.+~-]+/g
+
+/** Removes the root with a separator and cuts each other absolute path to its package part or its base name. */
+export const cleanMessage = (message: string, root: string): string => {
+  const prefix = root.endsWith('/') ? root : `${root}/`
+  return message.replaceAll(prefix, '').replaceAll(ABSOLUTE_PATH, (path) => {
+    const marker = 'node_modules/'
+    const index = path.lastIndexOf(marker)
+    return index >= 0 ? path.slice(index + marker.length) : path.slice(path.lastIndexOf('/') + 1)
+  })
+}
+
+/** Cuts the messages, removes the double problems, and keeps the first 50. */
+export const finishProblems = (problems: readonly CodeProblem[]): { problems: CodeProblem[]; more: number } => {
+  const seen = new Set<string>()
+  const unique: CodeProblem[] = []
+  for (const problem of problems) {
+    const cut = { ...problem, message: problem.message.slice(0, MAX_MESSAGE) }
+    const key = JSON.stringify([cut.file, cut.line, cut.column, cut.message])
+    if (!seen.has(key)) {
+      seen.add(key)
+      unique.push(cut)
+    }
+  }
+  return { problems: unique.slice(0, MAX_PROBLEMS), more: Math.max(0, unique.length - MAX_PROBLEMS) }
+}
