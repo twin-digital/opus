@@ -1,0 +1,351 @@
+import * as fs from 'node:fs'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { ScriptSet } from '@thrashplay/wishem-scripts'
+import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import type { ReloadResult, ScriptsPort } from '@thrashplay/wishem-update'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { watchProductScripts } from './watch-product-scripts.js'
+import type { ScriptsScan } from './watch-product-scripts.js'
+
+interface FakeWatch {
+  options: { quietMs?: number; onChange: (files: readonly string[]) => void; onError: (error: unknown) => void }
+  close: ReturnType<typeof vi.fn>
+}
+
+const hoisted = vi.hoisted(() => ({
+  watches: [] as FakeWatch[],
+  digestCalls: { count: 0 },
+}))
+
+vi.mock('@thrashplay/wishem-scripts/node', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@thrashplay/wishem-scripts/node')>()
+  return {
+    ...actual,
+    readScriptDigests: (folder: string) => {
+      hoisted.digestCalls.count += 1
+      return actual.readScriptDigests(folder)
+    },
+    watchScripts: (_folder: string, options: FakeWatch['options']) => {
+      const close = vi.fn()
+      hoisted.watches.push({ options, close })
+      return { close }
+    },
+  }
+})
+
+const LIMIT = 5000
+const TEST_TIMEOUT = 20000
+
+const code = (step: number) =>
+  `export default { 'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + ${String(step)} } : undefined) }\n`
+
+const SIDECAR = fs.readFileSync(
+  fileURLToPath(new URL('../../sample-product/scripts/Count.script.json', import.meta.url)),
+  'utf8',
+)
+const REFUSED: ReloadResult = { ok: false, reason: 'invalid', problems: [] }
+
+/** Waits until `check` is true. The limit is `LIMIT`. */
+const eventually = async (check: () => boolean, what: string) => {
+  const deadline = Date.now() + LIMIT
+  while (!check()) {
+    if (Date.now() > deadline) {
+      throw new Error(`timeout: ${what}`)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2))
+  }
+}
+
+const deferred = <T>() => {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+describe('watchProductScripts', () => {
+  let folder = ''
+  let current: ScriptSet
+  let scans: ScriptsScan[] = []
+  let lines: string[] = []
+  let reloads: ScriptSet[] = []
+  let failures: string[] = []
+  let version = 1
+  let reload: (set: ScriptSet) => Promise<ReloadResult> = () => Promise.resolve({ ok: true, version, changed: [] })
+  let reloadFailed: (message: string) => Promise<{ ok: true; seq: number }> = () =>
+    Promise.resolve({ ok: true, seq: 1 })
+  const closers: (() => void)[] = []
+
+  const port: ScriptsPort = {
+    onFault: () => () => undefined,
+    reload: (set) => {
+      reloads.push(set)
+      return reload(set)
+    },
+    reloadFailed: (message) => {
+      failures.push(message)
+      return reloadFailed(message)
+    },
+    reloaded: () => Promise.resolve({ ok: true, version, changed: [] }),
+    close: () => undefined,
+  }
+
+  beforeEach(async () => {
+    hoisted.watches.length = 0
+    hoisted.digestCalls.count = 0
+    scans = []
+    lines = []
+    reloads = []
+    failures = []
+    version = 1
+    reload = () => {
+      version += 1
+      return Promise.resolve({ ok: true, version, changed: [] })
+    }
+    reloadFailed = () => Promise.resolve({ ok: true, seq: 1 })
+    folder = await mkdtemp(join(tmpdir(), 'wishem-watch-scripts-'))
+    await writeFile(join(folder, 'Count.ts'), code(1))
+    await writeFile(join(folder, 'Count.script.json'), SIDECAR)
+    current = await loadScriptSet(folder)
+  })
+
+  afterEach(async () => {
+    for (const close of closers.splice(0)) {
+      close()
+    }
+    vi.restoreAllMocks()
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  const start = async (options: { quietMs?: number; warnEvery?: number; lines?: boolean } = {}) => {
+    const watch = await watchProductScripts(folder, port, current, {
+      ...(options.lines === false ? {} : { onLine: (line: string) => lines.push(line) }),
+      onScan: (scan) => scans.push(scan),
+      ...(options.quietMs === undefined ? {} : { quietMs: options.quietMs }),
+      ...(options.warnEvery === undefined ? {} : { warnEvery: options.warnEvery }),
+    })
+    closers.push(() => {
+      watch.close()
+    })
+    await eventually(() => scans.length >= 1, 'first scan')
+    return watch
+  }
+
+  /** Writes the script, reports one burst, and gives the next scan. */
+  const change = async (step: number): Promise<ScriptsScan> => {
+    await writeFile(join(folder, 'Count.ts'), code(step))
+    return burst()
+  }
+
+  const burst = async (): Promise<ScriptsScan> => {
+    const before = scans.length
+    hoisted.watches[0]?.options.onChange([])
+    await eventually(() => scans.length > before, 'scan')
+    return scans[before] as ScriptsScan
+  }
+
+  const lineCount = () => lines.length
+
+  it(
+    'starts the watch with the quiet time of the option, and 50 ms by default',
+    { timeout: TEST_TIMEOUT },
+    async () => {
+      await start({ quietMs: 120 })
+      expect(hoisted.watches[0]?.options.quietMs).toBe(120)
+      await start()
+      expect(hoisted.watches[1]?.options.quietMs).toBe(50)
+    },
+  )
+
+  it('prints no memory line before 500 imports by default', { timeout: TEST_TIMEOUT }, async () => {
+    await start()
+    for (const step of [2, 3, 4, 5]) {
+      const before = lineCount()
+      const scan = await change(step)
+      await scan.submitted
+      await eventually(() => lineCount() > before, 'line')
+    }
+    expect(lines.filter((line) => line.includes('in memory'))).toEqual([])
+  })
+
+  it('prints the number of imports in each memory line', { timeout: TEST_TIMEOUT }, async () => {
+    await start({ warnEvery: 2 })
+    for (const step of [2, 3, 4]) {
+      const before = lineCount()
+      const scan = await change(step)
+      await scan.submitted
+      await eventually(
+        () => lineCount() >= before + 1 && lines.at(-1)?.startsWith('the scripts are loaded again') === true,
+        'line',
+      )
+    }
+    expect(lines.filter((line) => line.includes('in memory'))).toEqual([
+      'the scripts are loaded 2 times; each load stays in memory; press Stop and Run to free it',
+      'the scripts are loaded 4 times; each load stays in memory; press Stop and Run to free it',
+    ])
+  })
+
+  it(
+    'writes the lines to console.log and the faults to console.error when onLine is not set',
+    { timeout: TEST_TIMEOUT },
+    async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      await start({ lines: false })
+      const scan = await change(2)
+      await scan.submitted
+      await eventually(() => log.mock.calls.length > 0, 'log line')
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('the scripts are loaded again (version 2)'))
+      expect(error).not.toHaveBeenCalled()
+      await writeFile(join(folder, 'Count.ts'), 'throw new Error("bad")\nexport default {}\n')
+      await burst()
+      await eventually(() => error.mock.calls.length > 0, 'error line')
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('the scripts cannot be loaded again'))
+      expect(log).toHaveBeenCalledTimes(1)
+      hoisted.watches[0]?.options.onError(new Error('gone'))
+      expect(error).toHaveBeenLastCalledWith(expect.stringContaining('the scripts cannot be watched'))
+      expect(log).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('logs the reason of a refused reload and loads the loaded content again', { timeout: TEST_TIMEOUT }, async () => {
+    reload = () => Promise.resolve(REFUSED)
+    await start()
+    const refused = await change(2)
+    await refused.submitted
+    await eventually(() => lineCount() >= 1, 'refusal line')
+    expect(lines).toEqual(['the scripts cannot be loaded again: invalid'])
+    reload = () => Promise.resolve({ ok: true, version: 1, changed: [] })
+    const again = await change(1)
+    expect(again.submitted).toBeDefined()
+    await eventually(() => lineCount() >= 2, 'line')
+    expect(reloads).toHaveLength(2)
+    expect(lines[1]).toBe('the scripts are loaded again (version 1)')
+    expect(again.changed).toEqual([])
+    expect(again.version).toBe(1)
+  })
+
+  it('logs the text of the error when the reload rejects', { timeout: TEST_TIMEOUT }, async () => {
+    reload = () => Promise.reject(new Error('boom'))
+    await start()
+    const scan = await change(2)
+    await scan.submitted?.catch(() => undefined)
+    await eventually(() => lineCount() >= 1, 'line')
+    expect(lines).toEqual(['the scripts cannot be loaded again: boom'])
+  })
+
+  it('does not load the same content again after a good reload', { timeout: TEST_TIMEOUT }, async () => {
+    await start()
+    const first = await change(2)
+    await first.submitted
+    await eventually(() => lineCount() >= 1, 'line')
+    const same = await change(2)
+    expect(same).toEqual({ changed: [] })
+    expect(reloads).toHaveLength(1)
+  })
+
+  it(
+    'does not load the same content again after a refused reload and a good reload',
+    { timeout: TEST_TIMEOUT },
+    async () => {
+      reload = () => Promise.resolve(REFUSED)
+      await start()
+      await (
+        await change(2)
+      ).submitted
+      reload = () => Promise.resolve({ ok: true, version: 1, changed: [] })
+      await (
+        await change(1)
+      ).submitted
+      await eventually(() => lineCount() >= 2, 'line')
+      const same = await change(1)
+      expect(same).toEqual({ changed: [] })
+      expect(reloads).toHaveLength(2)
+    },
+  )
+
+  it('compares with the last version that changed, after a refused reload', { timeout: TEST_TIMEOUT }, async () => {
+    reload = () => Promise.resolve({ ok: true, version: 2, changed: ['Count'] })
+    await start()
+    await (
+      await change(2)
+    ).submitted
+    await eventually(() => lineCount() >= 1, 'line')
+    reload = () => Promise.resolve(REFUSED)
+    await (
+      await change(3)
+    ).submitted
+    reload = () => Promise.resolve({ ok: true, version: 2, changed: [] })
+    const back = await change(2)
+    await back.submitted
+    expect(back.changed).toEqual([])
+    expect(back.version).toBe(2)
+  })
+
+  it('takes the version of the result, and counts the next version from it', { timeout: TEST_TIMEOUT }, async () => {
+    reload = () => Promise.resolve({ ok: true, version: 5, changed: ['Count'] })
+    await start()
+    const first = await change(2)
+    await first.submitted
+    await eventually(() => lineCount() >= 1, 'line')
+    expect(lines[0]).toBe('the scripts are loaded again (version 5): Count')
+    const second = await change(3)
+    expect(second.version).toBe(6)
+  })
+
+  it('ends the watch and ignores a burst and an error after close()', { timeout: TEST_TIMEOUT }, async () => {
+    const watch = await start()
+    watch.close()
+    expect(hoisted.watches[0]?.close).toHaveBeenCalledTimes(1)
+    const calls = hoisted.digestCalls.count
+    hoisted.watches[0]?.options.onChange([])
+    expect(hoisted.digestCalls.count).toBe(calls)
+    hoisted.watches[0]?.options.onError(new Error('late'))
+    expect(failures).toEqual([])
+    expect(scans).toHaveLength(1)
+  })
+
+  it('makes no more scan after close() when a burst comes during a scan', { timeout: TEST_TIMEOUT }, async () => {
+    const held = deferred<ReloadResult>()
+    reload = () => held.promise
+    const watch = await start()
+    await change(2)
+    await writeFile(join(folder, 'Count.ts'), code(3))
+    hoisted.watches[0]?.options.onChange([])
+    watch.close()
+    const calls = hoisted.digestCalls.count
+    held.resolve({ ok: true, version: 2, changed: ['Count'] })
+    await eventually(() => lineCount() >= 1, 'line')
+    expect(hoisted.digestCalls.count).toBe(calls)
+    expect(reloads).toHaveLength(1)
+  })
+
+  it('reports a failed watch with the message, and logs it', { timeout: TEST_TIMEOUT }, async () => {
+    await start()
+    hoisted.watches[0]?.options.onError(new Error('gone'))
+    const message = `The watch of the folder ${folder} failed: gone`
+    expect(failures).toEqual([message])
+    expect(scans.at(-1)?.error).toBe(message)
+    expect(lines).toEqual([`the scripts cannot be watched: ${message}`])
+  })
+
+  it('waits for the failure message before the next scan starts', { timeout: TEST_TIMEOUT }, async () => {
+    const held = deferred<{ ok: true; seq: number }>()
+    reloadFailed = () => held.promise
+    await start()
+    await writeFile(join(folder, 'Count.ts'), 'throw new Error("bad")\nexport default {}\n')
+    const scan = await burst()
+    expect(scan.error).toContain('bad')
+    expect(lines.at(-1)).toContain('the scripts cannot be loaded again')
+    await writeFile(join(folder, 'Count.ts'), code(2))
+    const calls = hoisted.digestCalls.count
+    hoisted.watches[0]?.options.onChange([])
+    expect(hoisted.digestCalls.count).toBe(calls)
+    held.resolve({ ok: true, seq: 1 })
+    await eventually(() => reloads.length === 1, 'reload after the failure')
+  })
+})
