@@ -140,16 +140,22 @@ const AGENT_ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
 const isUnder = (path: string, folder: string): boolean => path === folder || path.startsWith(folder + sep)
 
-const extensionOf = (path: string): ts.Extension => {
-  if (path.endsWith('.d.ts')) return ts.Extension.Dts
-  if (path.endsWith('.tsx')) return ts.Extension.Tsx
-  if (path.endsWith('.mts')) return ts.Extension.Mts
-  if (path.endsWith('.mjs')) return ts.Extension.Mjs
-  if (path.endsWith('.json')) return ts.Extension.Json
-  if (path.endsWith('.jsx')) return ts.Extension.Jsx
-  if (path.endsWith('.js')) return ts.Extension.Js
-  return ts.Extension.Ts
-}
+const EXTENSIONS: readonly (readonly [string, ts.Extension])[] = [
+  ['.d.ts', ts.Extension.Dts],
+  ['.tsx', ts.Extension.Tsx],
+  ['.mts', ts.Extension.Mts],
+  ['.mjs', ts.Extension.Mjs],
+  ['.json', ts.Extension.Json],
+  ['.jsx', ts.Extension.Jsx],
+  ['.js', ts.Extension.Js],
+]
+
+const extensionOf = (path: string): ts.Extension =>
+  EXTENSIONS.find(([ending]) => path.endsWith(ending))?.[1] ?? ts.Extension.Ts
+
+/** The range of the `@ts-nocheck` comment in the header of a text. */
+export const findNoCheck = (text: string): { pos: number; end: number } | undefined =>
+  (ts.getLeadingCommentRanges(text, 0) ?? []).find((range) => text.slice(range.pos, range.end).includes('@ts-nocheck'))
 
 const blank = (text: string, from: number, to: number): string =>
   text.slice(0, from) + text.slice(from, to).replaceAll(/[^\r\n]/g, ' ') + text.slice(to)
@@ -170,9 +176,9 @@ export const blankDirectives = (fileName: string, text: string): string => {
     const [from, to] = lineOf(directive.pos)
     result = blank(result, from, to)
   }
-  if (file.checkJsDirective?.enabled === false) {
-    const [from, to] = lineOf(file.checkJsDirective.pos)
-    result = blank(result, from, to)
+  const noCheck = findNoCheck(text)
+  if (noCheck) {
+    result = blank(result, noCheck.pos, noCheck.end)
   }
   return result
 }
@@ -268,7 +274,7 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
         }
         const result = resolveRelative(name, from, kind, (path) => {
           const absolute = join(root, path)
-          return memory.has(absolute) ? (memory.get(absolute) as string) : answers.get(path)
+          return memory.get(absolute) ?? answers.get(path)
         })
         if (result.kind !== 'found') {
           return undefined
@@ -326,9 +332,13 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
     useCaseSensitiveFileNames: () => true,
     getNewLine: () => '\n',
     fileExists: (fileName) => {
-      if (memory.has(fileName)) return true
+      if (memory.has(fileName)) {
+        return true
+      }
       const answer = answerOf(fileName)
-      if (answer !== undefined) return typeof answer === 'string'
+      if (answer !== undefined) {
+        return typeof answer === 'string'
+      }
       return !isUnder(fileName, root) && isAllowed(fileName) && real.fileExists(fileName)
     },
     readFile: textOf,
@@ -357,3 +367,13 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
 }
 
 const isCodeLike = (path: string): boolean => /\.(?:ts|tsx|mts|js|mjs|jsx)$/.test(path)
+
+/** The ambient file of a script: `console` and no other global. */
+export const AMBIENT_SCRIPT = `declare const console: {
+  log(...data: unknown[]): void
+  info(...data: unknown[]): void
+  warn(...data: unknown[]): void
+  error(...data: unknown[]): void
+  debug(...data: unknown[]): void
+}
+`

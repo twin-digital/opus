@@ -129,9 +129,10 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
   if (!probe) {
     return []
   }
-  const [first] = program.getSemanticDiagnostics(probe)
-  if (!first) {
+  const diagnostics = program.getSemanticDiagnostics(probe)
+  if (diagnostics.length === 0) {
     return []
   }
+  const first = diagnostics[0]
   return [at(declaration, ts.flattenDiagnosticMessageText(first.messageText, '\n'), `TS${String(first.code)}`)]
 }

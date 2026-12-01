@@ -84,6 +84,16 @@ describe('startCheck', () => {
   )
 
   it(
+    'gives console and no other global of Node.js or the browser',
+    () => {
+      expect(check(`console.log('a')\n${GOOD}`).problems).toEqual([])
+      const unknown = `process.exit(1)\nsetTimeout(() => undefined, 1)\nwindow.alert('a')\n${GOOD}`
+      expect(check(unknown).problems).toHaveLength(3)
+    },
+    TIMEOUT,
+  )
+
+  it(
     'finds syntax that Node.js cannot strip',
     () => {
       const result = check(`${GOOD}enum E { A }\n`)

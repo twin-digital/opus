@@ -1,10 +1,10 @@
 // Loads the scripts of a folder with the loader of Wishem and prints the result as JSON.
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 
-const folder = process.argv[2]
-if (folder === undefined) {
+if (process.argv.length < 3) {
   throw new Error('The argument folder is missing.')
 }
+const folder = process.argv[2]
 
 try {
   const scripts = await loadScripts(folder)

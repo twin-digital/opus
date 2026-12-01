@@ -325,9 +325,9 @@ const FORMS: { title: string; import: string; files: Record<string, string>; fai
 describe.skipIf(major < 26)('the load of Node.js and the rules (Node.js 26)', () => {
   it.each(FORMS)(
     'agrees for $title',
-    async (form) => {
+    async (form: (typeof FORMS)[number]) => {
       const code = `${form.import}\nexport default {}\n`
-      const files = { ...form.files, 'A.ts': code }
+      const files: Record<string, string> = { ...form.files, 'A.ts': code }
       expect(await loads(files)).toBe(!form.fails)
       const { problems } = checkRules({
         kind: 'script',

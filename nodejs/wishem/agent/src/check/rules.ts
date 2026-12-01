@@ -1,6 +1,6 @@
 import { posix } from 'node:path'
 import ts from 'typescript'
-import { PERMITTED_PACKAGES } from './host.js'
+import { findNoCheck, PERMITTED_PACKAGES } from './host.js'
 import type { CodeKind, CodeProblem } from './problems.js'
 import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
 
@@ -47,8 +47,11 @@ const hasJsonType = (attributes: ts.ImportAttributes | undefined): boolean =>
   ) ?? false
 
 const dynamicJson = (call: ts.CallExpression): boolean => {
+  if (call.arguments.length < 2) {
+    return false
+  }
   const options = call.arguments[1]
-  if (!options || !ts.isObjectLiteralExpression(options)) {
+  if (!ts.isObjectLiteralExpression(options)) {
     return false
   }
   return options.properties.some((property) => {
@@ -79,7 +82,7 @@ const sitesOf = (file: ts.SourceFile): Site[] => {
         specifier: node.moduleSpecifier.text,
         literal: node.moduleSpecifier,
         statement: node,
-        isValue: node.importClause?.isTypeOnly !== true,
+        isValue: node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword,
         hasJsonAttribute: hasJsonType(node.attributes),
       })
     } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -105,7 +108,7 @@ const sitesOf = (file: ts.SourceFile): Site[] => {
     } else if (
       ts.isCallExpression(node) &&
       node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      node.arguments[0] &&
+      node.arguments.length > 0 &&
       ts.isStringLiteralLike(node.arguments[0])
     ) {
       sites.push({
@@ -190,8 +193,9 @@ export const checkRules = (input: RulesInput): RulesResult => {
   for (const directive of [...file.referencedFiles, ...file.typeReferenceDirectives, ...file.libReferenceDirectives]) {
     directiveProblems.push(at(directive.pos, 'A reference directive is not permitted.'))
   }
-  if (file.checkJsDirective?.enabled === false) {
-    directiveProblems.push(at(file.checkJsDirective.pos, '@ts-nocheck is not permitted.'))
+  const noCheck = findNoCheck(text)
+  if (noCheck) {
+    directiveProblems.push(at(noCheck.pos, '@ts-nocheck is not permitted.'))
   }
 
   const sameType: CodeProblem[] = []

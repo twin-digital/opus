@@ -116,7 +116,7 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
         { id: `fld_${ID('4')}`, label: 'target', type: 'component', requires: [{ name: 'image', type: 'string' }] },
         { id: `fld_${ID('5')}`, label: 'prompt', type: 'string' },
       ],
-    } as ComponentTypeDefinition,
+    },
   },
 ]
 
