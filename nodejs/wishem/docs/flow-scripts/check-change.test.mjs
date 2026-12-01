@@ -837,6 +837,15 @@ test('the receipt records the number of tests and the worktree', () => {
   cleanup(world)
 })
 
+test('the number of tests is read from colored vitest output of turbo', () => {
+  const esc = String.fromCharCode(27)
+  const output = `@t/d:test: ${esc}[2m      Tests ${esc}[22m ${esc}[1m${esc}[32m7 passed${esc}[39m${esc}[22m${esc}[90m (7)${esc}[39m\n`
+  const world = makeWorld({ output })
+  assert.equal(main(['run', '--packages', '@t/d'], world.io), 0)
+  assert.equal(lastReceipt(world).json.parts.at(-1).tests, 7)
+  cleanup(world)
+})
+
 test('a test part with 0 tests fails when git tracks a test file', () => {
   const world = makeWorld({ output: 'Tests  0 passed (0)\n' })
   assert.equal(main(['run', '--packages', '@t/d'], world.io), 1)

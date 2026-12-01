@@ -574,7 +574,8 @@ const queueOf = (plan, parts) =>
     return rest.length > 0 ? [groupPart(item.kind, rest, false)] : []
   })
 
-const summarize = (output) => {
+const summarize = (raw) => {
+  const output = raw.replaceAll(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '')
   const totals = [...output.matchAll(/\bTests\s+(?:\d+ \w+ \| )*\d+ \w+ \((\d+)\)/g)].map((found) => Number(found[1]))
   const node = [...output.matchAll(/^(?:# |ℹ )tests (\d+)/gm)].map((found) => Number(found[1]))
   const sum = (totals.length > 0 ? totals : node).reduce((total, value) => total + value, 0)
