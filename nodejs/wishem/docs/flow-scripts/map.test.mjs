@@ -41,7 +41,8 @@ const BASE = {
   'nodejs/wishem/hub/package.json': json({ name: '@x/hub', exports: { '.': { source: './src/hub.ts' } } }),
   'nodejs/wishem/hub/src/hub.ts':
     "import { createStore } from '@x/core'\nimport { helper } from '@x/core/util'\nimport { gone } from './missing.js'\n\nexport const startHub = () => createStore() + helper() + gone\n",
-  'nodejs/wishem/hub/src/hub.test.ts': "import { startHub } from './hub.js'\n\ntest('starts a hub', () => startHub())\n",
+  'nodejs/wishem/hub/src/hub.test.ts':
+    "import { startHub } from './hub.js'\n\ntest('starts a hub', () => startHub())\n",
   'nodejs/wishem/hub/node_modules/junk/index.ts': 'export const junk = 1\n',
   'nodejs/wishem/hub/dist/out.ts': 'export const built = 1\n',
   'nodejs/wishem/docs/glossary.md':
@@ -116,7 +117,8 @@ test('around a symbol: definition, importers through names, subpaths, and barrel
 test('around a symbol follows a destructured dynamic import and lists a use of the name with no import', () => {
   const root = tree({
     ...BASE,
-    'nodejs/wishem/hub/src/lazy.ts': "export const load = async () => {\n  const { helper } = await import('@x/core/util')\n  return helper()\n}\n",
+    'nodejs/wishem/hub/src/lazy.ts':
+      "export const load = async () => {\n  const { helper } = await import('@x/core/util')\n  return helper()\n}\n",
     'nodejs/wishem/hub/src/same-name.ts': 'const helper = 1\nexport const other = helper\n',
   })
   const out = q(root, ['around', 'helper']).output
@@ -142,6 +144,17 @@ test('an import of a built file resolves to its source file', () => {
     'nodejs/wishem/docs/demo.mjs': "const { startHub } = await import('../hub/dist/hub.js')\nstartHub()\n",
   })
   assert.match(q(root, ['around', 'startHub']).output, /importer +nodejs\/wishem\/docs\/demo\.mjs:1/)
+})
+
+test('a requirement with no usable identifier lists the files of its spec area', () => {
+  const root = tree({
+    ...BASE,
+    'openspec/specs/wishem/hub/hub/spec.md': '# Hub\n\n### Requirement: A hub starts\n\nThe hub SHALL start.\n',
+  })
+  const out = q(root, ['around', 'A hub starts']).output
+  assert.match(out, /area +nodejs\/wishem\/hub\/src\/hub\.ts:1 +same area: hub\/hub/)
+  assert.match(out, /area +nodejs\/wishem\/hub\/src\/hub\.test\.ts/)
+  assert.doesNotMatch(out, /area +nodejs\/wishem\/core/)
 })
 
 test('a requirement row of a symbol points into its own requirement', () => {

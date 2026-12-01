@@ -12,7 +12,9 @@ import ts from 'typescript'
 const USAGE =
   'usage: node map.mjs find <term>... | around <symbol | requirement title | path#name> [--root <folder>] [--json] [--max <bytes>] [--cap <n>] [--archive] [--no-cache] [--common-limit <n>]'
 // The cache version is the hash of this script, so a change of the parser drops the cache.
-const VERSION = createHash('sha1').update(readFileSync(new URL(import.meta.url))).digest('hex')
+const VERSION = createHash('sha1')
+  .update(readFileSync(new URL(import.meta.url)))
+  .digest('hex')
 const ROOTS = ['nodejs/wishem', 'openspec/specs/wishem', 'openspec/changes']
 const SKIP_DIRS = new Set([
   'node_modules',
@@ -36,7 +38,10 @@ const DEFAULT_COMMON_LIMIT = 25
 const SHARE_KINDS = new Set(['source', 'test', 'doc', 'guide'])
 const EXACT_KINDS = ['source', 'test', 'spec', 'change']
 
-const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+const compare = (a, b) =>
+  a < b ? -1
+  : a > b ? 1
+  : 0
 
 // ---------- terms ----------
 
@@ -70,7 +75,12 @@ const firstCommentLine = (text) => {
     const lines = text
       .slice(range.pos, range.end)
       .split('\n')
-      .map((line) => line.replace(/^\s*(\/\*+|\/\/+|\*+\/?)\s?/, '').replace(/\*\/\s*$/, '').trim())
+      .map((line) =>
+        line
+          .replace(/^\s*(\/\*+|\/\/+|\*+\/?)\s?/, '')
+          .replace(/\*\/\s*$/, '')
+          .trim(),
+      )
       .filter(Boolean)
     if (lines.length > 0 && !/^(eslint|prettier|@ts-|istanbul|c8)/.test(lines[0])) return lines[0]
   }
@@ -154,7 +164,10 @@ const extractCode = (text, ext) => {
           out.reexports.push({
             spec,
             line,
-            names: clause.elements.map((el) => ({ imported: (el.propertyName ?? el.name).text, exported: el.name.text })),
+            names: clause.elements.map((el) => ({
+              imported: (el.propertyName ?? el.name).text,
+              exported: el.name.text,
+            })),
           })
       } else if (clause && ts.isNamedExports(clause)) {
         for (const el of clause.elements)
@@ -225,7 +238,12 @@ const synonymItems = (cell) =>
   cell
     .replace(/,?\s+\bfor\b[^.]*\.?/g, ',')
     .split(',')
-    .map((piece) => piece.trim().replace(/^(or|the)\s+/i, '').replace(/\.$/, ''))
+    .map((piece) =>
+      piece
+        .trim()
+        .replace(/^(or|the)\s+/i, '')
+        .replace(/\.$/, ''),
+    )
     .filter((piece) => piece && !/^no term/i.test(piece) && piece.split(/\s+/).length <= 3)
 
 const extractMd = (text, base) => {
@@ -422,7 +440,9 @@ export const buildMap = (root, options = {}) => {
   for (const file of files) {
     const text = readFileSync(join(root, file.path), 'utf8')
     const key = createHash('sha1')
-      .update(`${file.type}|${extname(file.path)}|${file.type === 'md' || file.type === 'json' ? basename(file.path) : ''}\0${text}`)
+      .update(
+        `${file.type}|${extname(file.path)}|${file.type === 'md' || file.type === 'json' ? basename(file.path) : ''}\0${text}`,
+      )
       .digest('hex')
     if (cache[key]) {
       file.ex = cache[key]
@@ -469,8 +489,12 @@ const indexModel = (root, files, stats, options) => {
     if (!pkg) return undefined
     const sub = `.${spec.slice(pkg.name.length)}`
     const exp = pkg.exports
-    if (exp === undefined) return resolveTarget(pkg.dir, pkg.main ?? 'src/index.ts') ?? resolveFile(`${pkg.dir}/src/index.ts`)
-    const table = typeof exp === 'string' || Array.isArray(exp) || !Object.keys(exp).some((k) => k.startsWith('.')) ? { '.': exp } : exp
+    if (exp === undefined)
+      return resolveTarget(pkg.dir, pkg.main ?? 'src/index.ts') ?? resolveFile(`${pkg.dir}/src/index.ts`)
+    const table =
+      typeof exp === 'string' || Array.isArray(exp) || !Object.keys(exp).some((k) => k.startsWith('.')) ?
+        { '.': exp }
+      : exp
     if (sub in table) {
       const target = pickCondition(table[sub])
       return target ? resolveTarget(pkg.dir, target) : undefined
@@ -482,7 +506,9 @@ const indexModel = (root, files, stats, options) => {
       const tail = key.slice(star + 1)
       if (sub.startsWith(head) && sub.endsWith(tail) && sub.length >= key.length - 1) {
         const target = pickCondition(value)
-        return target ? resolveTarget(pkg.dir, target.replace('*', sub.slice(head.length, sub.length - tail.length))) : undefined
+        return target ?
+            resolveTarget(pkg.dir, target.replace('*', sub.slice(head.length, sub.length - tail.length)))
+          : undefined
       }
     }
     return undefined
@@ -541,9 +567,11 @@ const indexModel = (root, files, stats, options) => {
   }
   for (const f of files) {
     if (f.type !== 'code') continue
-    for (const e of f.ex.exports) if (e.name !== 'default') definitions.push({ name: e.name, path: f.path, line: e.line })
+    for (const e of f.ex.exports)
+      if (e.name !== 'default') definitions.push({ name: e.name, path: f.path, line: e.line })
     for (const e of f.ex.localExports ?? []) {
-      if (e.exported !== 'default' && !importBinding(f, e.local)) definitions.push({ name: e.local, path: f.path, line: e.line })
+      if (e.exported !== 'default' && !importBinding(f, e.local))
+        definitions.push({ name: e.local, path: f.path, line: e.line })
     }
   }
   for (const f of files) {
@@ -607,7 +635,8 @@ const indexModel = (root, files, stats, options) => {
     }
     if (f.kind === 'change') {
       for (const e of f.ex.entries) {
-        if (e.t === 'rename-from') modifiers.push({ title: e.text, path: f.path, line: e.line, kind: 'change', op: 'RENAMED' })
+        if (e.t === 'rename-from')
+          modifiers.push({ title: e.text, path: f.path, line: e.line, kind: 'change', op: 'RENAMED' })
       }
     }
   }
@@ -631,7 +660,8 @@ const indexModel = (root, files, stats, options) => {
   for (const f of files) {
     const label = f.ex.doc ?? ''
     entries.push({ path: f.path, kind: f.kind, line: 1, type: 'file', text: label, own: `${f.path} ${label}` })
-    for (const e of f.ex.exports ?? []) entries.push({ path: f.path, kind: f.kind, line: e.line, type: 'export', text: e.name, own: e.name })
+    for (const e of f.ex.exports ?? [])
+      entries.push({ path: f.path, kind: f.kind, line: e.line, type: 'export', text: e.name, own: e.name })
     for (const e of f.ex.entries ?? []) {
       if (e.t === 'rename-from') continue
       entries.push({ path: f.path, kind: f.kind, line: e.line, type: e.t, text: e.text, own: e.text })
@@ -733,7 +763,7 @@ const wordLine = (model, path, id, from = 1) => {
   }
 }
 
-const sharedRows = (model, ids, skipPath) => {
+const sharedRows = (model, ids, skipPath, prefix) => {
   const kept = []
   const ignored = []
   for (const id of ids) {
@@ -747,7 +777,7 @@ const sharedRows = (model, ids, skipPath) => {
     for (const path of list) {
       if (path === skipPath) continue
       const item = scores.get(path) ?? { score: 0, ids: [] }
-      item.score += 1 / list.length
+      item.score += (prefix && path.startsWith(prefix) ? 3 : 1) / list.length
       item.ids.push(id)
       scores.set(path, item)
     }
@@ -790,16 +820,42 @@ const resolveTarget = (model, name) => {
   }
   let found = unique([...symbols((d) => d.name === wanted), ...reqs((r) => r.title.toLowerCase() === lower)])
   if (found.length === 0)
-    found = unique([...symbols((d) => tokens(d.name).join(' ') === key), ...reqs((r) => tokens(r.title).join(' ') === key)])
+    found = unique([
+      ...symbols((d) => tokens(d.name).join(' ') === key),
+      ...reqs((r) => tokens(r.title).join(' ') === key),
+    ])
   if (found.length === 0) found = unique(reqs((r) => tokens(r.title).join(' ').includes(key)))
   return found.toSorted((a, b) => compare(a.path, b.path) || a.line - b.line || compare(a.name, b.name))
+}
+
+// Files in the package of the spec whose names carry the name of the capability.
+const areaRows = (model, target, have) => {
+  const m = /^openspec\/specs\/wishem\/([^/]+)\/([^/]+)\//.exec(target.path)
+  if (!m) return []
+  const wanted = tokens(m[2])
+  return model.files
+    .filter(
+      (f) =>
+        f.path.startsWith(`nodejs/wishem/${m[1]}/`) && SHARE_KINDS.has(f.kind) && !have.some((r) => r.path === f.path),
+    )
+    .filter((f) => {
+      const set = new Set(tokens(basename(f.path, extname(f.path))))
+      return wanted.every((t) => set.has(t))
+    })
+    .map((f) => ({ kind: f.kind, role: 'area', path: f.path, line: 1, label: `same area: ${m[1]}/${m[2]}` }))
 }
 
 const aroundData = (model, target) => {
   const exact = []
   let shared
   if (target.type === 'symbol') {
-    exact.push({ kind: model.byPath.get(target.path).kind, role: 'definition', path: target.path, line: target.line, label: `export ${target.name}` })
+    exact.push({
+      kind: model.byPath.get(target.path).kind,
+      role: 'definition',
+      path: target.path,
+      line: target.line,
+      label: `export ${target.name}`,
+    })
     for (const item of model.importersOf(target)) {
       const kind = model.byPath.get(item.path).kind
       exact.push({
@@ -816,26 +872,62 @@ const aroundData = (model, target) => {
       const rows = []
       for (const r of [...model.requirements, ...model.modifiers.filter((m) => !m.added)]) {
         if (r.ids?.includes(target.name) && !rows.some((x) => x.path === r.path && x.label.endsWith(r.title)))
-          rows.push({ kind: r.kind, role: 'shared', path: r.path, line: wordLine(model, r.path, target.name, r.line), label: clip(`requirement ${r.title}`) })
+          rows.push({
+            kind: r.kind,
+            role: 'shared',
+            path: r.path,
+            line: wordLine(model, r.path, target.name, r.line),
+            label: clip(`requirement ${r.title}`),
+          })
       }
       for (const path of holders) {
         const f = model.byPath.get(path)
         if (f.type === 'md')
-          rows.push({ kind: f.kind, role: 'shared', path, line: wordLine(model, path, target.name), label: 'mentions it in backticks' })
+          rows.push({
+            kind: f.kind,
+            role: 'shared',
+            path,
+            line: wordLine(model, path, target.name),
+            label: 'mentions it in backticks',
+          })
         else if (!exact.some((x) => x.path === path))
-          rows.push({ kind: f.kind, role: 'shared', path, line: wordLine(model, path, target.name), label: 'uses the name, no import' })
+          rows.push({
+            kind: f.kind,
+            role: 'shared',
+            path,
+            line: wordLine(model, path, target.name),
+            label: 'uses the name, no import',
+          })
       }
       shared = { rows, ignored: [] }
     }
   } else {
-    exact.push({ kind: model.byPath.get(target.path).kind, role: 'definition', path: target.path, line: target.line, label: clip(`requirement ${target.name}`) })
+    exact.push({
+      kind: model.byPath.get(target.path).kind,
+      role: 'definition',
+      path: target.path,
+      line: target.line,
+      label: clip(`requirement ${target.name}`),
+    })
     const lower = target.name.toLowerCase()
     for (const m of model.modifiers) {
-      if (m.title.toLowerCase() === lower && m.path !== target.path && (m.op === 'MODIFIED' || m.op === 'REMOVED' || m.op === 'RENAMED'))
-        exact.push({ kind: 'change', role: 'change', path: m.path, line: m.line, label: `modifies (${m.op.toLowerCase()})` })
+      if (
+        m.title.toLowerCase() === lower &&
+        m.path !== target.path &&
+        (m.op === 'MODIFIED' || m.op === 'REMOVED' || m.op === 'RENAMED')
+      )
+        exact.push({
+          kind: 'change',
+          role: 'change',
+          path: m.path,
+          line: m.line,
+          label: `modifies (${m.op.toLowerCase()})`,
+        })
     }
-    shared = sharedRows(model, target.ids ?? [], undefined)
+    const pkg = /^openspec\/specs\/wishem\/([^/]+)\//.exec(target.path)
+    shared = sharedRows(model, target.ids ?? [], undefined, pkg ? `nodejs/wishem/${pkg[1]}/` : undefined)
     shared.rows = shared.rows.filter((r) => r.path !== target.path)
+    shared.rows.push(...areaRows(model, target, shared.rows))
   }
   return { exact, shared }
 }
@@ -859,7 +951,8 @@ const renderGroups = (groups, cap, noun) => {
     const shown = rows.slice(0, cap)
     lines.push(`${kind}: ${rows.length} ${rows.length === 1 ? noun : `${noun}s`}, ${shown.length} shown`)
     for (const row of shown) lines.push(rowText(row))
-    if (rows.length > shown.length) lines.push(`  ${rows.length - shown.length} more ${kind} ${noun}s not shown (raise --cap or --max)`)
+    if (rows.length > shown.length)
+      lines.push(`  ${rows.length - shown.length} more ${kind} ${noun}s not shown (raise --cap or --max)`)
   }
   return lines
 }
@@ -876,7 +969,10 @@ const fitOutput = (render, max, fixedCap) => {
 
 const cutJson = (groups, cap) =>
   Object.fromEntries(
-    Object.entries(groups).map(([kind, rows]) => [kind, { total: rows.length, shown: Math.min(rows.length, cap), entries: rows.slice(0, cap) }]),
+    Object.entries(groups).map(([kind, rows]) => [
+      kind,
+      { total: rows.length, shown: Math.min(rows.length, cap), entries: rows.slice(0, cap) },
+    ]),
   )
 
 const toRow = (e) => ({ kind: e.kind, path: e.path, line: e.line, type: e.type, label: entryLabel(e) })
@@ -907,7 +1003,10 @@ const fitCap = (groups, max) => {
 const runAround = (model, name, opts) => {
   const candidates = resolveTarget(model, name)
   if (candidates.length === 0)
-    return { output: `not found: "${name}" (no exported symbol and no requirement title of this name; try: map.mjs find ${name})`, code: 1 }
+    return {
+      output: `not found: "${name}" (no exported symbol and no requirement title of this name; try: map.mjs find ${name})`,
+      code: 1,
+    }
   if (candidates.length > 1) {
     const lines = [`ambiguous: ${candidates.length} candidates for "${name}"; repeat with path#name`]
     for (const c of candidates.slice(0, 40)) lines.push(`  ${c.path}#${c.name}:${c.line}  ${c.type}`)
@@ -927,9 +1026,13 @@ const runAround = (model, name, opts) => {
         {
           target: { type: target.type, name: target.name, path: target.path, line: target.line },
           exact: Object.fromEntries(Object.entries(cutJson(exactGroups, cap)).map(([k, v]) => [k, v.entries])),
-          exactCut: Object.fromEntries(Object.entries(cutJson(exactGroups, cap)).map(([k, v]) => [k, v.total - v.shown])),
+          exactCut: Object.fromEntries(
+            Object.entries(cutJson(exactGroups, cap)).map(([k, v]) => [k, v.total - v.shown]),
+          ),
           shared: Object.fromEntries(Object.entries(cutJson(sharedGroups, cap)).map(([k, v]) => [k, v.entries])),
-          sharedCut: Object.fromEntries(Object.entries(cutJson(sharedGroups, cap)).map(([k, v]) => [k, v.total - v.shown])),
+          sharedCut: Object.fromEntries(
+            Object.entries(cutJson(sharedGroups, cap)).map(([k, v]) => [k, v.total - v.shown]),
+          ),
           commonLimit: model.limit,
           ignored: shared.ignored,
         },
@@ -944,7 +1047,7 @@ const runAround = (model, name, opts) => {
       `around ${target.type} "${target.name}" at ${target.path}:${target.line}`,
       'EXACT links (resolved imports, re-exports, same title):',
       ...renderGroups(exactGroups, cap, 'place'),
-      'BY SHARED IDENTIFIERS (not exact; the text shares names in backticks or code):',
+      'BY SHARED IDENTIFIERS OR SPEC AREA (not exact; shared names in backticks or code, or a file name in the package of the spec):',
       ...renderGroups(sharedGroups, cap, 'place'),
       ignoredLine,
     ].join('\n')
@@ -988,7 +1091,11 @@ export const run = (argv, { cwd = process.cwd() } = {}) => {
   const max = number(values.max, DEFAULT_MAX)
   const cap = number(values.cap, undefined)
   const commonLimit = number(values['common-limit'], DEFAULT_COMMON_LIMIT)
-  if ((command !== 'find' && command !== 'around') || rest.length === 0 || [max, cap ?? 1, commonLimit].some(Number.isNaN))
+  if (
+    (command !== 'find' && command !== 'around') ||
+    rest.length === 0 ||
+    [max, cap ?? 1, commonLimit].some(Number.isNaN)
+  )
     return { output: USAGE, code: 2 }
   const root = values.root ?? findRoot(cwd)
   if (!existsSync(root) || !statSync(root).isDirectory()) return { output: `root not found: ${root}`, code: 2 }
