@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the code storage: the subsystem that keeps the files of the code folders of a project and a code part in agreement in the two directions, and that keeps each text that it overwrites or removes.
+Defines the code storage: the subsystem that keeps the files of the code folders of a project and a code part in agreement in the two directions, and that keeps each file that it overwrites or removes.
 
 ## ADDED Requirements
 
@@ -99,17 +99,12 @@ The storage SHALL send no input for a file whose text equals the part or its las
 
 ### Requirement: A change of the code part writes the files
 
-After each change of the code part, also by a rewind, the storage SHALL write each file that differs from its last sync, and SHALL remove each file that the part does not have and that was state. Each write SHALL be atomic. The file SHALL keep its permission bits. The storage SHALL prepare all files of a job, and then write and remove them with no other work of the process in between: code files before sidecars, removals of sidecars before code files. It SHALL print one line for each file.
+After each change of the code part, also by a rewind, the storage SHALL write each file that differs from its last sync, and SHALL remove each file that the part does not have and that was state. The file SHALL keep its permission bits. The storage SHALL prepare all files of a job, and then write and remove them with no other work of the process in between: code files before sidecars, removals of sidecars before code files. It SHALL print one line for each file.
 
 #### Scenario: A rewind
 
 - **WHEN** a hand edit changed `Color.ts`, a second one added `New.ts` and `New.script.json`, and a rewind returns to the state before them
 - **THEN** `Color.ts` has the earlier bytes, the two new files do not exist, and the part and the folder are equal
-
-#### Scenario: No partial file
-
-- **WHEN** a test reads `Color.ts` in a loop while the part changes it between two texts of 200 KiB
-- **THEN** each read gives one of the two texts
 
 #### Scenario: The order
 
@@ -124,31 +119,126 @@ After each change of the code part, also by a rewind, the storage SHALL write ea
 #### Scenario: A path that differs only in case
 
 - **WHEN** the file system has no case, and one input removes `scripts/color.ts` and adds `scripts/Color.ts`
-- **THEN** the temporary file of the new text exists before the removal, and the folder has `Color.ts` with the new text
+- **THEN** the temporary file of the new text exists before the removal, the removal comes directly before the write, the folder has `Color.ts` with the new text, and the replaced folder has `color.ts` with its text
 
-### Requirement: The storage keeps each text that it overwrites or removes
+#### Scenario: A new file whose name differs only in case from a file that is not state
 
-Before a write or a removal, the storage SHALL put the text of the file on the disk into the hidden store of the model folder of its target (`wishem/host-nodejs/byte-storage`), and the line of the terminal SHALL name the copy. A failed copy SHALL be a failed write. No undo and no start SHALL take code from the copy. The change of a file in the time between the compare and the write, and a write through a handle that an editor keeps open, are known risks with no copy.
+- **WHEN** the file system has no case, the folder has a link `color.ts`, and an input adds `scripts/Color.ts`
+- **THEN** the link stays, the terminal shows one line that `Color.ts` cannot be written, and the storage ends its job
+
+### Requirement: A reader gets no partial file
+
+While the storage writes a file, a reader SHALL get the whole text before the write, the whole text after it, or, for a moment, no file. A reader SHALL NOT get a partial file.
+
+#### Scenario: No partial file
+
+- **WHEN** a test reads `Color.ts` in a loop while the part changes it between two texts of 200 KiB
+- **THEN** each read gives one of the two texts or no file, and no read gives a different text
+
+### Requirement: The storage keeps each file that it overwrites or removes
+
+When a write or a removal takes a file from its path, the storage SHALL move that file to `.wishem/replaced/<time>/<path of the file>` of the model folder of its target, and the line of the terminal SHALL name it. All files of one step SHALL be in one folder, which no other step uses. When the folder cannot be made, the write SHALL be a failed write. When the moved file cannot go there, it SHALL stay next to its path, and the line SHALL name it.
 
 #### Scenario: A rewind over a hand edit
 
 - **WHEN** a person edits `Color.ts`, and a rewind returns to the state before the edit
-- **THEN** `Color.ts` has the earlier text, the terminal shows `wrote <path> (the text before it: <copy>)`, and the copy has the bytes of the hand edit, also after the construct stops
+- **THEN** `Color.ts` has the earlier text, the terminal shows `wrote <path> (the file before it: <replaced file>)`, and the replaced file has the name `Color.ts` and the bytes of the hand edit, also after the construct stops and after the next start
 
 #### Scenario: A removal
 
 - **WHEN** a person adds `New.ts`, and a rewind removes it
-- **THEN** the line `removed <path> (the text before it: <copy>)` names a copy with the text of `New.ts`
+- **THEN** the line `removed <path> (the file before it: <replaced file>)` names a file with the text of `New.ts`
 
-#### Scenario: A copy that fails
+#### Scenario: Two files in one step
 
-- **WHEN** the hidden store cannot be written, and a rewind changes `Color.ts`
-- **THEN** `Color.ts` keeps the hand edit, the terminal shows one line that the text cannot be kept, and the next change after the cause is gone writes the file
+- **WHEN** a rewind replaces hand edits of `Color.ts` and `Color.script.json`, and a second rewind replaces a hand edit of `Color.ts`
+- **THEN** the first two files are in one folder below `scripts/`, and the third one is in a different folder
+
+#### Scenario: The replaced folder cannot be made
+
+- **WHEN** `.wishem` of the model folder is a file, and a rewind changes `Color.ts`
+- **THEN** `Color.ts` keeps the hand edit, the terminal shows one line that the file before it cannot be kept, and the next change after the cause is gone writes the file
+
+#### Scenario: A model folder on a different file system
+
+- **WHEN** the move to the replaced folder gives `EXDEV`
+- **THEN** `Color.ts` has the new text, and after the second read of the storage the replaced folder has the bytes of the file before it, and the code folder has no moved file
+
+#### Scenario: A write through an open handle
+
+- **WHEN** a program opened `Color.ts` before a write of the storage, and writes to its handle after it and before the second read
+- **THEN** `Color.ts` has the text of the part, the replaced file has the text of the program, and the terminal shows one line that names the replaced file
 
 #### Scenario: A new file
 
 - **WHEN** an input adds `New.ts` that the folder does not have
-- **THEN** the storage makes no copy, and the line is `wrote <path>`
+- **THEN** the storage makes no replaced folder, and the line is `wrote <path>`
+
+### Requirement: Wishem does not read or remove a replaced file
+
+No undo, no start, no watch, and no other program of Wishem SHALL take code from a replaced file. Wishem SHALL NOT remove a replaced file. A person can remove the folders at any time.
+
+#### Scenario: A restart
+
+- **WHEN** a construct with replaced files stops and starts again, and a rewind replaces one more file
+- **THEN** each earlier replaced file has its bytes, and the part holds no text of them
+
+#### Scenario: A person removes the folder
+
+- **WHEN** a person removes `.wishem/replaced/` while the construct runs, and a rewind then replaces a file
+- **THEN** the write works, a new folder has the replaced file, and no input comes from the removal
+
+### Requirement: A line names the hand edits that a rewind replaced
+
+When a rewind replaced or removed files whose text came from a hand edit of this run, the storage SHALL print one line with the code paths, the replaced folder, and the sequence number before the rewind. A rewind to that number SHALL give the hand edits again while the record of the run has it.
+
+#### Scenario: Back and again
+
+- **WHEN** a person edits `Color.ts` and `Count.ts`, a rewind returns to the state before, and a second rewind goes to the number of the line
+- **THEN** the terminal shows one line with both paths, the folder, and the number, and after the second rewind both files have the hand edits
+
+#### Scenario: A text that no person made
+
+- **WHEN** an input of a different subsystem changes `Color.ts`, and a rewind restores the first text
+- **THEN** the terminal shows the line `wrote`, and no line of replaced hand edits
+
+### Requirement: A start repairs a write that a crash cut
+
+Before the first read of the code folders, a start SHALL put back each file that a write moved and that is not at its path. When the path has a file, the moved file SHALL go to a replaced folder. A moved file that is the same file as its path SHALL lose only its second name. Each file that it moves SHALL give one line. A second repair SHALL change nothing. A repair that fails SHALL give one line, and the start SHALL go on. A program with no code storage does not repair a folder.
+
+#### Scenario: A kill at each step
+
+- **WHEN** the process of the storage is killed before the move, after the move, after the compare, after the new file is placed, or before the moved file is in the replaced folder, and the construct starts again
+- **THEN** `Color.ts` has the whole text before the write or the whole text of the write, the text before the write is at the path or in the replaced folder, the part has the text of the disk, and the folder has no moved file
+
+#### Scenario: A save after the crash
+
+- **WHEN** the process is killed after the move, a person saves `Color.ts` with a third text, and the construct starts again
+- **THEN** `Color.ts` has the text of the person, and the moved file is in a replaced folder with one line
+
+#### Scenario: A removal that a crash cut
+
+- **WHEN** the process is killed after the move of a removal, and the construct starts again
+- **THEN** the file is at its path again, with one line
+
+#### Scenario: A link back that a crash cut
+
+- **WHEN** the moved file and its path are the same file at the start
+- **THEN** the path has its text, the moved name does not exist, and no replaced folder is made
+
+### Requirement: A folder with no hard links
+
+When the file system of a code folder has no hard links, the storage SHALL print one line for the folder at the start and SHALL keep the folder in agreement in the same way. A save in the time between the last look at the path and the write can then be lost. The text that the storage replaces SHALL be kept, as in each other folder.
+
+#### Scenario: No hard links
+
+- **WHEN** each `link` in the scripts folder fails with `EPERM`, a person edits `Color.ts`, and a rewind returns to the state before
+- **THEN** the terminal shows one line at the start, `Color.ts` has the earlier text, and the replaced file has the hand edit
+
+#### Scenario: A save in a folder with no hard links
+
+- **WHEN** a save puts a file at the path after the storage moved the old file and before its last look at the path
+- **THEN** the save stays at the path and becomes an input
 
 ### Requirement: A rewind does not remove a file that was not state
 
@@ -176,12 +266,42 @@ A file that was on the disk and was not state while the part did not have it SHA
 
 ### Requirement: A newer hand edit wins over a write
 
-Directly before each write or removal, the storage SHALL compare the file with its last sync. When they differ, the storage SHALL NOT write that file, and no file when it finds the difference before its first write. It SHALL take the hand edit as in "A hand edit is an input", and SHALL then compare the part and the folder again. When the part had a different change of the same file, the storage SHALL print one line that the hand edit stays.
+Before its first write, the storage SHALL compare each file with its last sync, and SHALL write nothing when one differs. A write or a removal SHALL move the file away, SHALL compare what it moved, and SHALL place a new file only when the path has no file. A moved file that differs SHALL go back, and a file at the path SHALL stay. The storage SHALL take the hand edit as in "A hand edit is an input", and SHALL print one line when the part had a different change of the file.
 
 #### Scenario: A hand edit during a write
 
 - **WHEN** an input changes `Color.ts`, the storage is held before its write, a person saves a different text, and the hold ends
 - **THEN** the file has the text of the person, the part has it too, the record holds the input and then the `set-files` of the hand edit, and the terminal shows the line
+
+#### Scenario: A save between the last compare and the move
+
+- **WHEN** the storage compared all files of a job, and a person saves `Color.ts` directly before the move: in place, by a rename, or by a removal and a new file
+- **THEN** `Color.ts` has the text of the person, the record has it, and the storage does not write the file in that step
+
+#### Scenario: A save while the path has no file
+
+- **WHEN** the storage moved `Color.ts`, and a person makes the file again, directly after the move or directly before the new file is placed, in place or by a rename
+- **THEN** `Color.ts` has the text of the person, the record has it, the replaced folder has the text before it, and the terminal shows the line that the edit stays
+
+#### Scenario: A save after the new file is placed
+
+- **WHEN** a person saves `Color.ts` directly after the storage placed the new file
+- **THEN** `Color.ts` has the text of the person, and the record has the change and then the hand edit
+
+#### Scenario: A new file at the path of a write
+
+- **WHEN** an input adds `New.ts`, and a person makes `New.ts` directly before the storage places it
+- **THEN** the file has the text of the person, and the record has it
+
+#### Scenario: A removal by the person
+
+- **WHEN** a person removes `Color.ts` directly before the move of a write
+- **THEN** `Color.ts` does not exist, and the record has a `set-files` with `null`
+
+#### Scenario: A link or a FIFO directly before the move
+
+- **WHEN** a link, a FIFO, or a folder takes the place of `Color.ts` directly before the move
+- **THEN** it is at the path with its content after the job, the target of the link does not change, and the process does not block
 
 #### Scenario: A hand edit during a rewind of two files
 
@@ -193,9 +313,47 @@ Directly before each write or removal, the storage SHALL compare the file with i
 - **WHEN** a person empties `Color.ts`, an input then changes a different file, and the person writes the text of `Color.ts` at the first job of that input
 - **THEN** the record holds no `set-files` with an empty text
 
+### Requirement: A write loses no save of a person
+
+In a folder with hard links, a version of a file that a save of a person put on the disk with no error SHALL stay at its path, in the record, or in a replaced file, until that person or a later hand edit replaces it. A file that cannot go back SHALL stay next to its path, with one line, and its missing path SHALL NOT be a removal. These results are proved on Linux with local file systems only.
+
+#### Scenario: A moved file that a later save follows
+
+- **WHEN** a person saves `Color.ts` directly before the move, and saves it again with a different text while the path has no file
+- **THEN** `Color.ts` has the second text, the replaced folder has the first one, and the terminal shows one line that names it
+
+#### Scenario: A file that cannot go back
+
+- **WHEN** the moved file differs, and each way to put it back fails one time
+- **THEN** the terminal shows one line with its place, the record has no `null` for it, and the next job puts it back and takes it as an edit
+
+#### Scenario: Many saves and writes at one time
+
+- **WHEN** a second process saves a file at the same time as each write of the storage, in place, by a rename, by a removal and a new file, and through an open handle
+- **THEN** each save that ended with no error is at the path or in a moved file: no version is lost
+
+### Requirement: The limits of a write are known
+
+While the path has no file, a program that opens, renames, or removes it can get an error, and only that program can tell the person. The storage SHALL give no line for a text that a program writes through a handle after the second read, and cannot see a text that a program replaces between two reads. A file of a different user that the system does not permit to link goes back by a rename, and a save in that moment can be lost.
+
+#### Scenario: A save that opens the file for a change
+
+- **WHEN** a program opens `Color.ts` for reading and writing while the path has no file
+- **THEN** the program gets `ENOENT`, `Color.ts` has the text of the part after the write, and the next save of the program is a hand edit
+
+#### Scenario: A removal that ignores a missing file
+
+- **WHEN** a person removes `Color.ts` with `rm -f` while the path has no file
+- **THEN** the command ends with no error, and `Color.ts` has the text of the part
+
 ### Requirement: A failed write is reported and tried again
 
-When a write or a removal fails, the storage SHALL print one line that names the file and the reason, SHALL stop the job, and SHALL try again at the next change of the part or of the folder. It SHALL NOT change the part.
+When a write or a removal fails, the storage SHALL print one line that names the file and the reason, SHALL leave the file before it at the path, SHALL stop the job, and SHALL try again at the next change of the part or of the folder. It SHALL NOT change the part.
+
+#### Scenario: A new file that cannot be placed
+
+- **WHEN** the storage moved `Color.ts`, and the new file cannot be placed (`ENOSPC`)
+- **THEN** `Color.ts` has the text before the write, the terminal shows one line, and the part does not change
 
 #### Scenario: A write that fails one time
 

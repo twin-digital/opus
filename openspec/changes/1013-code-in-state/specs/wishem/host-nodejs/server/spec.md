@@ -4,7 +4,7 @@
 
 ### Requirement: startConstruct can keep code
 
-`startConstruct` SHALL take the code folders of the model and of the product: a scripts folder, a views folder, or both. It SHALL add the part `code` for the folders of the model and `product-code` for the folders of the product, and SHALL keep each one with a code storage. With no code folder, it SHALL add no code part. Code folders of a product with no product SHALL fail the start.
+`startConstruct` SHALL take the code folders of the model and of the product: a scripts folder, a views folder, or both. It SHALL add the part `code` for the folders of the model and `product-code` for the folders of the product, and SHALL keep each one with a code storage. It SHALL repair the folders before it reads them. With no code folder, it SHALL add no code part. Code folders of a product with no product SHALL fail the start.
 
 #### Scenario: Both targets
 
@@ -15,6 +15,11 @@
 
 - **WHEN** a test starts a construct with no code folder
 - **THEN** the hub has no code part, and no code folder is watched
+
+#### Scenario: A start after a crash
+
+- **WHEN** a construct starts with a scripts folder in which a write of `Color.ts` was cut after the move
+- **THEN** `Color.ts` is at its path, and the part has it
 
 #### Scenario: A failed start
 

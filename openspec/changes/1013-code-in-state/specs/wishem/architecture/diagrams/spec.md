@@ -159,14 +159,14 @@ The component diagram of the workbench process SHALL show the tool server as a c
 
 ### Requirement: The diagrams show the code storage
 
-The component diagram of the workbench process SHALL show the code storages as a component inside the process boundary, with their relationships to the workbench construct, to the files of the code, and to the hidden byte stores. The table of the components SHALL say that a code storage sends a hand edit as an input, writes each change of a code part to the files, keeps each text that it overwrites or removes in the hidden store, and loads no script.
+The component diagram of the workbench process SHALL show the code storages as a component inside the process boundary, with their relationships to the workbench construct, to the files of the code, and to the two model folders. The table of the components SHALL say that a code storage sends a hand edit as an input, writes each change of a code part to the files, moves each file that it overwrites or removes to `.wishem/replaced/` of a model folder, and loads no script.
 
 #### Scenario: The component diagram
 
 - **WHEN** the start script starts the workbench construct with the code folders of the workbench and of the product
-- **THEN** the component diagram shows the code storages, a relationship from them to the workbench construct with the label "Send hand edits, read the code", a relationship from them to the views and the scripts with the label "Reads, watches, and writes [file system]", and a relationship from them to the hidden byte stores with the label "Reads and writes [file system]"
+- **THEN** the component diagram shows the code storages, a relationship from them to the workbench construct with the label "Send hand edits, read the code", a relationship from them to the views and the scripts with the label "Reads, watches, and writes [file system]", and a relationship from them to the model folder and to the product model folder with the label "Moves replaced files [file system]"
 
 #### Scenario: The text of the document
 
 - **WHEN** a person reads the architecture document
-- **THEN** it says that a rewind of the workbench writes the code files, that the code storages also use the hidden byte stores, and that the link refuses the inputs that change code
+- **THEN** it says that a rewind of the workbench writes the code files, that the model folders also hold the replaced files, which no program reads and no program removes, and that the link refuses the inputs that change code

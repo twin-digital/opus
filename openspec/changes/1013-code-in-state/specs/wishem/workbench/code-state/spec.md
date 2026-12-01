@@ -27,17 +27,36 @@ The `start` script SHALL keep the part `code` for the workbench scripts folder a
 
 ### Requirement: A rewind of the workbench restores the code files
 
-A `hub/rewind` of the workbench construct SHALL restore the files of the scripts, the views, and the sidecars of both targets. A rewind to a later position SHALL give the later files again.
+A `hub/rewind` of the workbench construct SHALL restore the files of the scripts, the views, and the sidecars of both targets. A rewind to a later position SHALL give the later files again. A rewind SHALL restore each file, also a file that a person edited after the position and that no wish changed. The terminal SHALL name these hand edits, the folder with the replaced files, and the position that gives them again.
 
 #### Scenario: Undo and redo of three files
 
 - **WHEN** a person edits `AppBar.ts`, `Count.ts`, and `Count.tsx`, a client rewinds to the position before the edits, and then to the position after them
 - **THEN** the three files have their first bytes after the first rewind, and the edited bytes after the second
 
-#### Scenario: The copies of the two targets
+#### Scenario: The line of the replaced hand edits
+
+- **WHEN** a person edits `AppBar.ts`, `Count.ts`, and `Count.tsx`, and a client rewinds to the position before the edits
+- **THEN** the terminal shows one line for the workbench with `scripts/AppBar.ts`, and one line after `wishem: product: ` with `scripts/Count.ts` and `views/Count.tsx`, each with its folder and the sequence number before the rewind, and a rewind to that number gives the edited bytes
+
+#### Scenario: A hand edit of a different file after a change
+
+- **WHEN** an input changes `Count.ts`, a person then edits `Count.tsx`, and a client rewinds to the position before the input
+- **THEN** both files have their first bytes, and the line of the replaced hand edits names `views/Count.tsx` and does not name `scripts/Count.ts`
+
+#### Scenario: The folders of the two targets
 
 - **WHEN** a rewind takes an edit of `AppBar.ts` and an edit of `Count.ts` from the disk
-- **THEN** the hidden store of the workbench model has the text of `AppBar.ts`, the one of the product model has the text of `Count.ts`, and the two lines name them
+- **THEN** `.wishem/replaced/<time>/scripts/` of the workbench model folder has the edited `AppBar.ts`, the one of the product model folder has the edited `Count.ts`, and `git status` of a project of `wishem new` shows neither
+
+### Requirement: A start repairs the code folders before a program reads them
+
+The `start` script SHALL repair the code folders of both targets (`wishem/host-nodejs/code-storage`) before it checks the product scripts and before it starts the workbench script process.
+
+#### Scenario: A start after a crash
+
+- **WHEN** a kill cut a write of `AppBar.ts` after the move, and a person runs the `start` script
+- **THEN** the terminal shows that `AppBar.ts` was put back before the line of the workbench script process, the workbench starts, and a rename of the title adds 1 to `renames`
 
 ### Requirement: A rewind loads the restored code in the product constructs and the page
 

@@ -19,16 +19,19 @@ The plan starts from part A of the outline in the comment of #1013 (tasks A1 to 
 
 1. A rewind of the workbench restores the code files, also the text before a hand edit (D1). `main` leaves them.
 2. A hand edit is always taken, also with faults, and wins over a change of the state at the same time (D5).
-3. Each text that a write or a removal of the storage takes from the disk stays in the hidden store `.wishem/blobs/` of the model folder of its target, and the line of the terminal names it. No undo reads it (R12, D6).
+3. Each file that a write or a removal of the storage takes from the disk stays in `.wishem/replaced/<time>/<path of the file>` of the model folder of its target, and the line of the terminal names it. After a rewind, one line names the replaced hand edits and the `seq` that gives them again. No undo reads a replaced file, and Wishem removes none (R12, D6, D8).
 4. A file of the scripts folder that is not code (a swap file, a README, a `.wasm`) gives no reload (D3).
 5. Limits: 256 KiB for a file, 4 MiB and 1000 files for a part. A larger file stays a file that runs, and is not restored by a rewind.
 6. A symbolic link in a code folder is not state. A link to the folder itself is permitted.
 7. A rewind of the workbench changes the code of `play` and keeps its live state.
 8. A rewind does not remove a file that was on the disk and was not state at its position (a link, a large file, a file with no text, a file that cannot be read, an extra file, a refused file, a role that could not be read at the start). One line says it.
-9. A failed copy into the hidden store is a failed write: nothing is overwritten.
+9. When the replaced folder cannot be made, the write fails, and nothing is overwritten.
 10. A code folder that is removed or replaced is not kept for the rest of the run, also when the same path exists again.
 11. The files of one change come in one step, or none of them when a hand edit is found before the step.
 12. A rewind can start a product construct before its files are written. When the start fails, a person presses Run.
+13. A path has no file for a moment of a write. A save or a removal in that moment can give an error in its program.
+14. A start puts back a file that a crash left aside. A removal that a crash cut comes back.
+15. A folder with no hard links gets one line at the start, and a weaker write.
 
 No question for the owner: each one has an option that the issue, #870, or #844 gives, or that can change later with no loss.
 
@@ -49,7 +52,7 @@ A script of 100 lines kept one file and one variable in agreement with the algor
 
 The 33 empty reads are the reason for step 3 of D5: an edit is taken only after 50 ms with no event. A `fs.watch` event of a person's save in place arrives for the truncation, so the quiet time covers the second step of the save.
 
-The window: `linkSync` of the old file before the rename, and a compare of the link after it, would find an edit of the first 0.07 ms. It makes a second name for each write in the folder (a watch event, and a stale file after a crash) and leaves a smaller window. `rename` of the old file away and `linkSync` of the new one leaves no window, but a reader sees no file for a short time, and "atomic" is a requirement. Rejected, both.
+The method of this probe (compare, then a rename over the file) lost saves in the exploration below. The plan does not use it.
 
 ## Probe 2: the base results on main (Node.js 26.13.1, 10e34cc1 and 4ac06c1a have the same code here)
 
@@ -62,6 +65,61 @@ The `start` script ran with copies of the workbench model, scripts, and views an
 - `hub/rewind` to 1: `ok`, then `update/reload` from `scripts` (seq 6, the last version). The file kept the edit 1 second later. `construct play stopped`, because the position was before `constructs/start`. So a test that needs `play` rewinds to a position after the report of `running`.
 - `SIGINT`: exit code 0.
 
+The results of `main` for the steps of the test guide: step 1 gives no part `code` and no part `product-code`. Step 2 gives `unknown-type`. Step 3 gives the same reload lines. Step 5 gives `ok`, and each file keeps the edit.
+
+## The exploration of the races (2026-12-01)
+
+The owner was concerned about races that overwrite hand edits. Each round of the probe had one storage commit (`S` to `P`) and one save of a person (`V`) in a different process, timed to overlap. The rates are not the rates of real use. Lost: the save ended with no error, and `V` is neither at the path nor in a kept file. Linux 6.8, ext4, Node.js 24.16 and 26.13.
+
+| Method                                          | Lost versions of the rounds | Removals that the storage undid |
+| ----------------------------------------------- | --------------------------- | ------------------------------- |
+| The model folder today (no compare)             | 6109 of 16000               | 816                             |
+| Compare, then a rename over the file (24)       | 2783 of 20000               | 275                             |
+| The same (26)                                   | 2872 of 20000               | 305                             |
+| A hard link of the target first                 | 744 of 20000                | 325                             |
+| The same with a compare of the inode            | 414 of 20000                | 158                             |
+| In place, by the path                           | 918 of 16000                | 221                             |
+| In place, by an open handle                     | 217 of 16000                | 0                               |
+| **Move aside, compare, link** (24)              | 0 of 32000                  | 0                               |
+| **Move aside, compare, link** (26)              | 0 of 20000                  | 0                               |
+| Move aside, then `COPYFILE_EXCL`                | 374 of 32000                | 0                               |
+| Move aside, then `lstat` and a rename           | 691 of 32000                | 0                               |
+| An exchange of two files (`renameat2`, 26, FFI) | 0 of 16000                  | 0                               |
+
+- The ways of the saves: truncate, open `r+`, a handle that was open before, a rename, a backup and a new file (vim), a removal and a new file (git), two saves. The commit time is equal to the one of a rename: median 61 to 74 µs for 4 KB.
+- The moment with no file: about 60 µs for 4 KB. For 200 KB with a reader that loads the machine: median 270 µs, p99 1.5 to 2.4 ms, maximum 5 ms. The watch of Vite 8.3.4 gave only `change` in 1500 commits, and 4466 transforms gave no error.
+- 400 kills at random times, 300 files each: 87 files had no file at the path. After the repair: 0 wrong files, 0 lost old texts.
+- The exchange has no moment with no file. It is Linux only and needs `--experimental-ffi` or an add-on. It can replace the method later with no change of behavior. Node.js has no lock that an editor respects.
+
+A second probe at the revision of the plan ran the commit of D6 with a save in place, by a rename, by a removal and a new file, and through an open handle: 0 lost of 4000 rounds with Node.js 24 and 0 of 4000 with Node.js 26, in 7.3 s each. With a rename in place of the link, it lost 162 of 2000. With the open handle, 459 and 468 of 1000 saves were in the moved file only. 100 files of 10 KB: pass 1 2.6 ms, pass 2 9.1 ms. It also showed: `rm -f` in the moment with no file gives exit code 0 and removes nothing; `link` over a folder or a dangling link gives `EEXIST`; a rename of one name of a file over its other name does nothing, so the repair unlinks it; a move to a different file system gives `EXDEV`; a name of 243 bytes has no room for the name of a moved file (`ENAMETOOLONG`, a failed write).
+
+Points that the exploration did not have:
+
+- A repair in `startConstruct` alone is too late. `start.ts` runs `checkScripts` and `startScriptHost` first. A sidecar with no code file then stops the start, so no repair would run.
+- A new file that always gives `EEXIST` (a name that differs only in case from a file that is not state) would loop. Two times in one job is a failed write.
+- A moved file that cannot go back would be taken as a removal by the person. Its path is held until it is back.
+- The moved files end with `.wishem-old` and not with `.old`, so the repair touches no file of a person.
+- `link` of a file of a different user can give `EPERM` (`fs.protected_hardlinks`), so such a file goes back by a rename.
+- The second read is at a `quiet` job that the commit itself starts, so it does not depend on an event of the watch.
+
+Not run: macOS, Windows, NFS, a file system with no hard links, real editors, a loss of power, the real storage.
+
+## The meaning of a rewind over hand edits
+
+| Option                                               | The wish is removed | The state is the one at `seq` | Reason                                                     |
+| ---------------------------------------------------- | ------------------- | ----------------------------- | ---------------------------------------------------------- |
+| Restore all, keep the files with their names, a line | yes                 | yes                           | Selected                                                   |
+| Refuse while a hand edit is after the target         | with force          | yes                           | A person has no place to see the refusal, and no look back |
+| Ask in the page                                      | yes                 | yes                           | A client has no page. The undo control of #877 can add it  |
+| Keep files whose last change is a hand edit          | no                  | no                            | The file holds the code of the wish; a broken file stays   |
+| Three-way merge                                      | sometimes           | no                            | Conflicts, and a merge tool in the state                   |
+| Hand edits outside the history                       | no                  | partly                        | The replay of hand code does not work (D10)                |
+| Undo reverts only the inputs of the wish             | partly              | no                            | Handler writes have no inverse. #876 and #877 can add it   |
+
+The weak case: a wish changes file 1, a person edits file 2, and the undo of the wish also takes the edit of file 2. The line names it, and the redo of the run and the replaced file give it back. A warning, a guard, or a question can come later with no change of a format: the record holds the source of each `set-files`. So the three conditions of "When to ask the owner" are not all true.
+
+**The growth of `.wishem/replaced`.** Wishem removes nothing. Each automatic rule (an age, a size, a number) removes a text that only this folder can have, because the record ends with the process. The size is at most 256 KiB for each write over a file. A person removes the folders; the designer guide says how. #902 is about `.wishem/blobs/`, whose files a state can name, and it does not touch this folder. A different issue can add a tool with a rule that the owner agrees to. Checked on `main`: the model storage watches the model folder with no recursion and ignores the name `.wishem`; the plugins of Vite act on an event only when the folder of the file is the views folder; `wishem build` copies no `.wishem`. In a browser test the model folder is below the root of Vite, so Vite gets events of replaced files. No module of its graph has such a path.
+
 ## Probe 3: the folder, the FIFO, the block, and the copy (Node.js 24.16 and 26.13.1, Linux, 2026-11-30)
 
 | Case                                                                                           | Result                                                                                                      |
@@ -73,7 +131,7 @@ The `start` script ran with copies of the workbench model, scripts, and views an
 | `openSync` and a read of a regular file with these flags                                       | the text                                                                                                    |
 | 100 files of 10 KB: pass 1 (read each file)                                                    | 2 to 3 ms                                                                                                   |
 | 100 files of 10 KB: compare and rename of one file in pass 2                                   | median 0.08 ms; maximum 2.8 ms in one run, 0.2 ms in three runs                                             |
-| `createByteStore().write` of 10 KB                                                             | median 0.2 to 0.3 ms, maximum 0.7 ms. A byte order mark, `\r\n`, and a multi-byte text come back equal      |
+| `createByteStore().write` of 10 KB (not used)                                                  | median 0.2 to 0.3 ms, maximum 0.7 ms. A byte order mark, `\r\n`, and a multi-byte text come back equal      |
 | A file with the name of the hash and a wrong content                                           | `write` gives the hash, and `read` gives no value. So the job reads after the write                         |
 | `.wishem` is a file                                                                            | `write` rejects with `ENOTDIR … mkdir`                                                                      |
 
@@ -83,14 +141,14 @@ The lead agent accepted each finding of the review. These points need more than 
 
 - P-I4: `dev:ino` is not enough (probe 3). The storage keeps a handle of each folder.
 - P-I3: The set of undone digests holds each earlier value of the digest of the state, and not only the last one: two quick edits and then a rewind can have a load of the first edit in progress. A full proof is not possible with the digest of a folder. The open case is a load of a mix of undone code and a hand edit that the state did not have. The proposal, the spec `wishem/workbench/workbench-scripts`, and Task 6 say it.
-- P-I1: The job copies each text that it destroys, and not only the text of a hand edit: the record ends with the process, so the text of a wish has no other place on the disk either. `.wishem/` was not ignored by git in this repository.
+- P-I1: The job keeps each text that it replaces, and not only the text of a hand edit: the record ends with the process, so the text of a wish has no other place on the disk either. `.wishem/` was not ignored by git in this repository.
 - P-I5: The paths whose size did not change come first in the order of the limits. With only "the paths of the part first", a file that grows would hold a file of the part that did not change.
 - P-C1: "It was not state" also holds a removal that a wish of #1015 makes of such a path, because the storage does not know the cause of a change of the part. #1015 can decide to change it.
-- P-M1: A `lstat` with the same `dev:ino` also makes the compare of the new path wrong, so the compare reads only the old path.
+- P-M1: For two paths that differ only in case, the removal comes directly before the write, and the link is the compare of the new path. No compare of `dev:ino` is necessary.
 
 ## Why the jobs of D5 are enough
 
-A write happens only when the disk was equal to the last sync directly before it, and each other content becomes an input first. So an unread edit does not go (except in the window of Risks), and each content that the storage overwrote is in the record and in the hidden store. All files of one change come in one block, so a watch or Vite does not load new code with an old sidecar. An edit never causes a write of the same path, so two storages, a formatter, and the generator of the view types end: the generator adds a prop map, the storage takes it as an edit, and nothing is written.
+A write happens only when the file that it moved was equal to the last sync, and each other content becomes an input first. So an unread edit does not go (except in a folder with no hard links), and each content that the storage overwrote is in the record and in the replaced folder. All files of one change come in one block, so a watch or Vite does not load new code with an old sidecar. An edit never causes a write of the same path, so two storages, a formatter, and the generator of the view types end: the generator adds a prop map, the storage takes it as an edit, and nothing is written.
 
 ## Risks that no implementer needs
 
@@ -105,7 +163,7 @@ A write happens only when the disk was equal to the last sync directly before it
 | #941 item 1 (kept answers after a failure during a replay)                        | Not fixed. The files do not depend on the answers. Step 9 tests a rewind with a failed process |
 | #941 item 2 (a refused `reloaded` is the last load)                               | Not fixed. D9 uses the last load less: not when the digests agree                              |
 | #1044 (two rewinds to 0 in one turn)                                              | Not fixed. D9 does not change `begun` or `start()`. No test sends two rewinds in one turn      |
-| #1037 (PR #1055) and #1058 (list values of a handler)                             | No behavior meets. See the order in `design-record.md`                                         |
+| #1037 (PR #1055) and #1058 (list values of a handler)                             | No behavior meets. See "The work next to this change"                                          |
 | #979 (message of a name that is not in the map)                                   | Not touched                                                                                    |
 | #943 (a label crosses a group boundary)                                           | Not fixed. Task 9 renders the same diagram and moves no label of it                            |
 | #1007 (a component field shows a wrong component)                                 | Not touched: no change of the panel                                                            |
@@ -115,7 +173,8 @@ A write happens only when the disk was equal to the last sync directly before it
 ## Alternatives
 
 - **Git, or a folder of backups, as the undo.** It is a second history, and one undo would have two parts that can disagree. Rejected.
-- **A question before a rewind that takes a hand edit** (the warning of R12). A rewind comes from each link client and from one key, and an undo with a question is no undo of one step. Rejected: a copy and a line.
+- **A question before a rewind that takes a hand edit** (the warning of R12). A rewind comes from each link client. Rejected for `hub/rewind`. The undo control of #877 can ask.
+- **Copies by hash in `.wishem/blobs/`.** No person finds them when the terminal is gone, and #902 would remove them. Rejected.
 
 - **The part holds hashes, and the byte store the texts.** The byte index exists for assets. A record would not hold the code, and a replay in a different process would need the hidden store. Rejected.
 - **One part for both targets.** Simpler list, but a change of the product would send the workbench code to each client, and #1015 would check a prefix. Rejected.
@@ -134,7 +193,7 @@ A write happens only when the disk was equal to the last sync directly before it
 - **#1014 (draft PR, reviewed plan).** It changes `start.ts` (the folders of the tool server, `checker`), `agent`, `render.mjs`, and modifies "The diagrams show the tool server", as this change does. Its requirement "The diagrams show the code check process" has a relationship "Reads [file system]" from the workbench process to the workbench scripts folder, and its copy of "The diagrams show the tool server" has "Reads [file system]" to the product scripts folder; after this change each label is "Reads, watches, and writes [file system]". When #1014 merges first, this change MODIFIES the two requirements on the text of #1014 (the scenarios "The code check process in the container diagram" and "The container diagram", and the sentence "reads the workbench scripts folder" of the first). When this change merges first, #1014 changes the label in both, and its plan needs a follow-up step for it (reported to the lead agent; the plan of #1014 is not changed here). `checkCode` takes `files.texts` by the path in the folder: #1015 removes the prefix `scripts/` or `views/` of the part.
 - **#1015 (needs this change).** It sends `codeInputs('code' | 'product-code').setFiles(…)` through the port of a wish session, and reads the parts. The warning of a hand edit comes from the source of the last `set-files` of a path. The limits of #1014 (256 KiB) are equal.
 - **#878 (needs this change).** The tab **Code** reads `product-code` from the link. The status "hand-written" comes from the sources of the record or of the part; the plan adds no field for it, because the sidecar with the stored wish is also a file of the part.
-- **#969 (the pattern).** `package.json` and the lockfile are not code files. #969 makes its own part and can use `attachCodeStorage` as the pattern. `prepare`/`commit` of `write-atomic.ts` is reusable.
+- **#969 (the pattern).** `package.json` and the lockfile are not code files. #969 makes its own part and can use `attachCodeStorage` as the pattern. `prepareChange` of `replace-file.ts` is reusable, also for #1065 (the model folder).
 - **#911 (deferred).** It does not hold this change.
 - **#733, #859 (generated types).** Not touched.
 
