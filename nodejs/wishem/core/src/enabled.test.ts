@@ -50,9 +50,12 @@ describe('enabledComponents', () => {
   })
 
   it('does not change the entity', () => {
-    const e = entity([component('1', CT, false), component('2')])
+    const first = component('1', CT, false)
+    const second = component('2')
+    const e = entity([first, second])
     enabledComponents(e)
-    expect(e.components).toHaveLength(2)
+    expect(e.components).toEqual([first, second])
+    expect(e.components[0]).toBe(first)
   })
 })
 
