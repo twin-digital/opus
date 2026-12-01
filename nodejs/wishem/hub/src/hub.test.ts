@@ -164,6 +164,23 @@ describe('start and stop', () => {
     }).toThrow(Error)
   })
 
+  it('names the status stopped for a second stop during an event', async () => {
+    const { hub, keyboard } = running()
+    let second: unknown
+    hub.attach({ id: 'screen', kind: 'output' }).subscribe((event) => {
+      if (event.type === 'applied') {
+        hub.stop()
+        try {
+          hub.stop()
+        } catch (error) {
+          second = error
+        }
+      }
+    })
+    await keyboard.submit(setField)
+    expect((second as Error).message).toBe('The hub cannot stop from the status "stopped".')
+  })
+
   it('rejects an input before the start', async () => {
     const hub = createHub({ subsystems: [store] })
     const keyboard = hub.attach({ id: 'keyboard', kind: 'input' })
@@ -529,6 +546,16 @@ describe('record', () => {
     const { keyboard } = running()
     const result = await keyboard.submit({ type: 'store/set-field', payload: { n: 1n } })
     expect(result).toMatchObject({ ok: false, reason: 'invalid' })
+  })
+
+  it('rejects a payload that is a function and names the payload', async () => {
+    const { keyboard } = running()
+    const result = await keyboard.submit({ type: 'store/set-field', payload: () => 1 })
+    expect(result).toEqual({
+      ok: false,
+      reason: 'invalid',
+      problems: [{ message: 'The payload is not JSON data.', path: ['payload'] }],
+    })
   })
 
   it('freezes the nested objects of a payload in the record', async () => {
