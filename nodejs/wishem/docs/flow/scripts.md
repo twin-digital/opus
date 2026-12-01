@@ -59,64 +59,23 @@ node nodejs/wishem/docs/flow-scripts/finish-change.mjs <change> [--specs-checked
 
 ## mutate.mjs
 
-`mutate.mjs` makes the mutations of the pass by mutation, runs the tests that cover each one, and never writes to a file of the worktree of the agent. It writes only to `.superpowers/mutate/`. Run it from a worktree, in the foreground, with no pipe. The script mutates the files of HEAD in a sandbox. The agent commits the source files and the test files before `list` and `run`.
+`mutate.mjs` lists the mechanical mutations of source files. It writes the list in the format of the runner of the `break-test` skill. It does not run a test and does not write a source file.
 
 ```bash
-node nodejs/wishem/docs/flow-scripts/mutate.mjs setup <package folder>
-node nodejs/wishem/docs/flow-scripts/mutate.mjs list <package folder> <file>... [--max-per-file <n>]
-node nodejs/wishem/docs/flow-scripts/mutate.mjs run <package folder> <file>... [--tests <file or pattern>]... [--max-minutes <n>] [--only <id>...] [--timeout <s>] [--max-per-file <n>]
-node nodejs/wishem/docs/flow-scripts/mutate.mjs report [<package folder>]
-node nodejs/wishem/docs/flow-scripts/mutate.mjs judge <id> equivalent "<reason>"
-node nodejs/wishem/docs/flow-scripts/mutate.mjs clean <package folder>
+node nodejs/wishem/docs/flow-scripts/mutate.mjs <file>... [--out <path>] [--kind <kind>]... [--max <n>] [--force]
 ```
 
-- **Paths.** The package folder is relative to the current folder. Each file is relative to the package folder. A call with an absolute path, a path outside the package, a file that HEAD does not track, a test file, or a symbolic link ends with exit code 2.
-- **`setup`.** It makes the sandbox: a detached worktree of HEAD in `.superpowers/mutate/<package>/tree`. It installs the dependencies (`pnpm install --frozen-lockfile --offline`, then a normal install when that fails) and builds the package and its dependencies (`pnpm exec turbo run build --filter=<package name>...`), both through `heavy.mjs`. The build runs again when HEAD changes. Each step ends in less than 150 seconds and keeps its result. When a step does not end, `setup` exits with 3: run it again. `setup` also exits with 5 (resource limit) and 75 (no free slot): run the same command again later. It prints the time and the disk use. It exits with 2 when the disk has less than 10 GB free or when `git worktree add` is refused.
-- **`clean`.** It stops the processes of the sandbox and removes the sandbox. It is safe to run again.
-- **`list`.** It writes the mutations of the committed files to `.superpowers/mutate/<package>/list.txt` (id, `file:line`, kind, line before and after) and runs nothing. It keeps at most 90 mutations of a file and prints how many it left out (`left out by --max-per-file <n>`). `--max-per-file` sets another number. The kept mutations are the ones with the lowest hash, so the choice is stable.
-- **Parser.** The script uses the `typescript` package of the repository. A mutation changes one range of the text of one file. Its ID is `<file name without extension>:<line>:<kind>:<hash>`. One program text gives one mutation. The hash covers the path, the position, the kind, and the old and new text, so the ID stays the same while the file stays the same.
-- **Kinds that the script makes.**
-  - `compare`: `<`, `<=`, `>`, `>=` changed to the next boundary.
-  - `equality`: `===`, `!==`, `==`, `!=` reversed.
-  - `logical`: `&&` and `||` exchanged.
-  - `negate`: the condition of an `if` or of `?:` negated.
-  - `guard`: the condition of an `if` that ends in `return`, `throw`, `break`, or `continue` replaced by `false`.
-  - `early-return`: a `return` statement in an `if` removed.
-  - `call`: a statement that holds a call (also with `await`) removed. A declaration is not a call.
-  - `await`: `await` removed.
-  - `finally` and `catch`: the body replaced by `{}`.
-  - `boolean`: `true` and `false` exchanged.
-  - `number`: a number literal plus one.
-  - `error-code`: a string such as `ENOENT` or `ERR_X`, a string for the property `code`, or a string that a `.code` is compared with, with `_` added.
-  - `optional-arg`: the last argument of a call with two or more arguments, or an options object that is the only argument. A removed required argument does not compile: the result is `invalid`.
-  - `nullish`: `a ?? b` changed to `a`.
-- **Kinds that the script does not make.** Type-only code (types, interfaces, `declare`, type arguments), comments, imports and re-exports, and calls to `console`, `log`, and `logger` (also their arguments). Conditions of loops (a loop that does not end gives a timeout). Text of messages. Other values: a different constant, a different method (`some` for `every`), a different index, a removed property, a swapped argument, and a changed return value. The agent writes these by hand.
-- **Tests for a mutation.** `--tests` (each is a vitest file or pattern, relative to the package folder), else the test files of the package that import the file directly or through other files of the package (the import graph of the sources), else all the test files of the package.
-- **Run.** `run` needs `setup` first and refuses when a named file, a test file of the package, or the lockfile differs from HEAD in the worktree of the agent (exit code 2, the line names the files). For each mutation the script writes the changed file in the sandbox, runs the tests through `heavy.mjs` (`env NODE_OPTIONS=--max-old-space-size=1024 NO_COLOR=1 MUTATE_REPORT=<file> sh -c 'date +%s%N ><start file>; exec "$@"' sh timeout -k 5 <s> pnpm exec vitest run --maxWorkers=2 --bail=1 --reporter=json <files>`, or `node --test --test-reporter=tap <files>`, with no bail, for a package without vitest), and goes on. Before each call the sandbox moves to HEAD. The limit `timeout` is three times the time of the baseline, from 20 to 100 seconds. The time starts when the command starts, so a wait for a slot does not count. `--timeout` sets it (at most 120, and it must fit `--max-minutes`). Exit code 75 of `heavy.mjs` (no free slot) is tried again after one second, until the time of the call ends. A test command that exits with 75 and does not print the message of `heavy.mjs` runs twice, and then the result is `unclear`. The script starts no run when the resource log (`resources.csv`, last line, at most 3 minutes old) shows memory above 80 % or throttling above 20 %. It prints the cause and exits with 5. Run the same command later.
-- **Result of a mutation.** A kill needs the name of a failed test in a machine report (vitest JSON, or `node --test` TAP). A test that fails by an assertion or a thrown error is a kill. Each other result has its own state and is outside the score: `survived`, `timeout` (the tests ended by the limit, by exit code 124 or 137, or one test exceeded its limit; run again with a longer `--timeout`), `invalid` (the type check of the TypeScript language service finds a new error; no test ran), `unclear` (no report, no executed test, a failed hook or file, an unhandled error, or a signal or exit code with no failed test), `not run` (the baseline fails), and `unclear (flaky)` (the test of a kill fails with no mutation).
-- **Baseline.** At each call, before the first mutation of a set of tests, the tests run once with no mutation. At least one test must run and none may fail, else the call ends with exit code 4 and the last lines of the output. At the end of the call, the script runs each set of tests with a kill once with no mutation. A kill stays only when its test passes there. A kill that the call cannot check stays open and runs again. A call needs time for one mutation run and one run with no mutation; when the tests are too slow for that, `run` ends with exit code 2.
-- **Parts.** A call ends in `--max-minutes` minutes (default 2, at most 140 seconds), the wait for a slot included. It starts a test run only when the limit, the wait for a slot, and the end of the run fit in the time that is left. The script keeps the state in `.superpowers/mutate/<package>/state.json`. A next call goes on with the next mutation. A result stays only when the source file, the test files, and the lockfile have the same hashes as at the call that made it. The script prints how many results it drops.
-- **Lock.** Each command of a package takes one lock for the life of the process (`flock`). A second call of the package ends with exit code 2. The lock is free after each end of the process, also after SIGKILL. Two packages have two sandboxes and share no file.
-- **Killed call.** After SIGKILL the helper of the lock ends the processes of the sandbox and releases the lock. A next call of `run`, `setup`, or `clean` sweeps the processes that remain.
-- **Processes.** The script starts the tests in their own process group, with no core file. After each run it records the descendants of the run and the processes that name the sandbox in the environment, the working folder, or the command line. It kills the group, waits, scans up to three times, and kills the rest. A call of `run`, `setup`, or `clean` also stops the processes that a dead call left. The end of a run does not wait for the output of a child. After a SIGINT, SIGTERM, or SIGHUP the script stops these processes and exits. The script never uses `git stash`. A cut run leaves nothing to restore: the file of the agent has no change, and the sandbox moves to HEAD at the next call.
-- **Report.** `report` prints at most 40 lines for each package that has at most 20 files: the commit, a `STALE` line when a source file, the test files, or the lockfile differ from the state (exit code 1), the totals for all files and for each file (the counts of the states add up to the number of mutations; `--max-per-file` leaves some out, and the line counts them), each survivor (`file:line`, kind, the line before and after), and each timeout, invalid, unclear, and not run mutation. When a test file reads built output (see **Does not do**), one `DIST TESTS` line names these test files, and each survivor that they cover has the mark `(dist tests do not see it)`. It writes the full list to `.superpowers/mutate/<package>/report.txt`. `judge <id> equivalent "<reason>"` marks a survivor as equivalent. Record the first-pass totals before a `--only` rerun, which replaces the result of its mutation.
-- **Does not do.** The script does not run the full suite (it runs the tests that import the file, or all tests), does not keep the list of all failing tests (`--bail=1` gives the first), and does not run the pass by test or `init` and `verify`. It type checks the mutated file only. It does not build for each mutation, so a test that reads built output (a test or a source file that it imports holds a path with `dist/`) cannot see a mutation: write the mutation by hand and build, or leave it out. It does not type check the files that import the mutated file. Aliases and `new URL` workers are not in the import graph: use `--tests`.
-- **Exit codes of `run` and `setup`.**
-
-| Exit code     | Meaning                                                                                 |
-| ------------- | --------------------------------------------------------------------------------------- |
-| 0             | The call ended with no stop. Read `report` for the results.                             |
-| 1             | An error.                                                                               |
-| 2             | Usage error, a file that differs from HEAD, a refused path, no setup, or a second call. |
-| 3             | The time of the call ended. Run the same command again.                                 |
-| 4             | The baseline fails (a test fails, no test runs, or the run ends with no report).        |
-| 5             | The resource log shows too much memory or throttling. Run the same command again later. |
-| 75            | `heavy.mjs` has no free slot until the time ends. Run the same command again.           |
-| 129, 130, 143 | Stopped by SIGHUP, SIGINT, or SIGTERM. The script stops its processes.                  |
-
-`report` exits with 0 when no survivor, timeout, mutation not run, or pending mutation is open, with 1 when one is open, and with 2 when there is no state. `judge` exits with 1 for an unknown mutation or a mutation that is not a survivor, and with 2 for a usage error.
-
-- Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/mutate.test.mjs nodejs/wishem/docs/flow-scripts/mutate-safety.test.mjs nodejs/wishem/docs/flow-scripts/mutate-classify.test.mjs nodejs/wishem/docs/flow-scripts/mutate-limits.test.mjs`. The four files take about 190 seconds together: run one file at a time.
+- **Files.** Each file is a source file of the working tree. The path is relative to the current folder. The script refuses a missing file, a test file, a declaration file, a file outside the working tree, and a file in `node_modules`, `dist`, or `.superpowers`.
+- **List.** The default list is `.superpowers/break-test/mutations.json`. It is a JSON array of `{ id, file, find, replace, note }`. `file` is relative to the root of the working tree. `--out` gives a different path inside `.superpowers/`. The script refuses a path outside it. It refuses an existing list unless you give `--force`.
+- **Find.** `find` occurs one time in the file. When the changed text is not unique, `find` is the whole line. When the line is not unique, the entry has `occurrence`, as the runner defines it.
+- **IDs.** An ID has the form `<file name>:<kind>:<hash>`. The hash comes from the line, the kind, and the replacement. It stays the same when other lines change.
+- **Kinds.** In the order of preference: `guard`, `negate`, `logical`, `nullish`, `equality`, `compare`, `number`, `boolean`, `early-return`, `call`, `catch`, `finally`, `await`, `error-code`. `--kind` keeps the named kinds.
+- **Not listed.** Text of a message, a comment, a type, an import, a condition that narrows a type (`typeof`, `instanceof`, `in`, a call named `isX` or `hasX`), a flag `ok`, and a `catch` block that ends with `return` or `throw`. Some listed mutations can still fail the type check. The runner marks them `NOT VALID` when you give it `--valid`.
+- **Limit.** The list has at most 90 mutations for each file (`--max`). With more, the script keeps the kinds in the order above, and in a fixed order within a kind. It prints the number that it left out.
+- **Summary.** The script prints one line for each file: the count for each kind and the number left out.
+- **Exit codes.** 0 for a list. 2 for a usage error or a refusal.
+- **Use.** Run `init`, `run`, `verify`, and `report` of the runner on the list. The list does not replace the judgment of the agent: the agent adds the breaks that a script cannot express and decides for each survivor.
+- Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/mutate.test.mjs`.
 
 ## check-change.mjs
 
