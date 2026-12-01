@@ -3,6 +3,7 @@
 // The number of slots is in /workspace/.agent/wishem/heavy-slots (default 2, at most 4).
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
 // Waits at most 15 seconds for a free slot. Exits 75 with no run when each slot stays busy; then try again.
+// WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // Each call appends one line to /workspace/.agent/wishem/heavy-log.csv.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -12,12 +13,10 @@ import { STATE_DIR as STATE } from './state-dir.mjs'
 const LOG = join(STATE, 'heavy-log.csv')
 const SLOT_FILE = join(STATE, 'heavy-slots')
 const TURBO_FILE = join(STATE, 'turbo-concurrency')
-export const ALL_SLOTS = [
-  '/tmp/wishem-heavy.lock',
-  '/tmp/wishem-heavy-2.lock',
-  '/tmp/wishem-heavy-3.lock',
-  '/tmp/wishem-heavy-4.lock',
-]
+const LOCK_DIR = process.env.WISHEM_LOCK_DIR ?? '/tmp'
+export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-heavy-3.lock', 'wishem-heavy-4.lock'].map(
+  (name) => join(LOCK_DIR, name),
+)
 const BUSY = 201
 const WAIT_MS = 15_000
 const POLL_MS = 500
