@@ -9,7 +9,7 @@ T3-I2 | I | D10 puts @types in dependencies but lint:deps fails | escalated | le
 T3-M1 | M | pixi sidecar passes props through, no test | deferred | follow-up
 T3-M2 | M | view-test-support.ts built into dist | deferred | follow-up
 T3-M3 | M | optional wishem refused, D5 text silent | deferred | follow-up with the D5 text update
-T4-I1 | I | fork-kill test does not discriminate, no break proof | escalated | lead: new case of 4.5 also cannot fail (redundant guard: uncaught send error ends the process); see ledger
+T4-I1 | I | fork-kill test does not discriminate, no break proof | escalated | lead ruling 2: the test proves the outcome, its failing run removes the three redundant guards
 T4-I2 | I | 4.4 time2 never aborts, only SIGABRT mutation proves it | fixed | real SIGABRT case added, c7c19b6b
 T4-I3 | I | files error kills the process, design silent | escalated | lead ruling: the kill stays, D2 says it; no code change
 T4-M1 | M | /proc polls in the fork test and checker.child | deferred | follow-up: no event exists for a grandchild process
