@@ -132,6 +132,118 @@ const describeProblem = (sidecar: string, componentType: Id, problem: NameProble
   }
 }
 
+/** The types of one sidecar, in memory. */
+export interface SidecarTypes {
+  /** The text of the generated file. No value: the generator writes no file. */
+  readonly text?: string
+  readonly props?: PropMap
+  /** True: the sidecar had no `props`, and `props` comes from the labels. */
+  readonly isNewMap: boolean
+  readonly componentType?: Id
+  /** False: an error in the sidecar, or no definition of the component type. */
+  readonly hasDefinition: boolean
+  readonly errors: readonly string[]
+  readonly warnings: readonly string[]
+}
+
+/**
+ * Makes the generated file of one view sidecar. `file` is the name of the sidecar file, and `text` is its text.
+ * `kind` has no value when the sidecar has no `kind` that is text.
+ * A sidecar of a kind other than `react` has no text.
+ * A React sidecar with no definition has the text of an empty type, and no warning.
+ */
+export const viewSidecarTypes = (
+  file: string,
+  text: string,
+  definitions: readonly ComponentTypeDefinition[],
+  command: string,
+): SidecarTypes & { readonly kind?: string } => {
+  const failed = (errors: string[], kind?: string, componentType?: Id, warnings: string[] = []) => ({
+    kind,
+    componentType,
+    isNewMap: false,
+    hasDefinition: false,
+    errors,
+    warnings,
+  })
+  let data: unknown
+  try {
+    data = JSON.parse(text) as unknown
+  } catch {
+    return failed([`${file}: the text is not valid JSON`])
+  }
+  const sidecar = parseSidecar(data)
+  if (!sidecar) {
+    return failed([
+      isObject(data) && typeof data.kind === 'string' && typeof data.componentType === 'string' ?
+        `${file}: the entry "props" is not a map from names to field IDs`
+      : `${file}: the sidecar needs a "kind" and a "componentType" that are text`,
+    ])
+  }
+  const { kind, componentType } = sidecar
+  const isReact = kind === REACT_KIND
+  const definition = definitions.find((candidate) => candidate.id === componentType)
+  if (!definition) {
+    return {
+      kind,
+      componentType,
+      isNewMap: false,
+      hasDefinition: false,
+      errors: [],
+      warnings: [],
+      ...(isReact ? { text: renderViewTypes(file, componentType, command, undefined) } : {}),
+    }
+  }
+  let props = sidecar.props
+  const warnings: string[] = []
+  let isNewMap = false
+  if (!props) {
+    const created = newPropMap(definition)
+    if (created.problems.length > 0) {
+      return {
+        ...failed(
+          created.problems.map((problem) => describeProblem(file, componentType, problem)),
+          kind,
+          componentType,
+        ),
+        hasDefinition: true,
+      }
+    }
+    props = created.props
+    isNewMap = true
+  } else {
+    const named = new Set(Object.values(props))
+    for (const field of definition.fields.filter((candidate) => !named.has(candidate.id))) {
+      warnings.push(
+        `${file}: the field ${field.id} ("${field.label}") of the component type ${componentType} has no name in the prop map, so the view does not get it. Add a name to "props" to give it to the view.`,
+      )
+    }
+    const errors: string[] = []
+    for (const problem of mappedProps(props, definition).problems) {
+      if (problem.kind === 'field-not-defined') {
+        warnings.push(
+          `${file}: the prop "${problem.name}" names the field ${problem.field}, which the component type ${componentType} does not have, so ${isReact ? 'the type Props has no member for it' : 'the prop has no value'}`,
+        )
+      } else if (isReact) {
+        errors.push(`${file}: the prop map has the reserved name "${problem.name}"`)
+      }
+    }
+    if (errors.length > 0) {
+      return { ...failed(errors, kind, componentType, warnings), hasDefinition: true }
+    }
+  }
+  return {
+    kind,
+    componentType,
+    props,
+    isNewMap,
+    hasDefinition: true,
+    errors: [],
+    warnings,
+    ...(isReact ? { text: renderViewTypes(file, componentType, command, definition, props) } : {}),
+  }
+}
+
 const readIfExists = async (path: string): Promise<string | undefined> => {
   try {
     return await readFile(path, 'utf8')
@@ -193,93 +305,49 @@ export const generateViewTypes = async (options: ViewTypesOptions): Promise<View
   for (const sidecarFile of sidecars) {
     const file = `${base(sidecarFile, SIDECAR_SUFFIX)}${GENERATED_SUFFIX}`
     let original: string
-    let data: unknown
     try {
       original = await readFile(join(views, sidecarFile), 'utf8')
-      data = JSON.parse(original) as unknown
     } catch (error) {
       expected.add(file)
-      result.errors.push(
-        error instanceof SyntaxError ?
-          `${sidecarFile}: the text is not valid JSON`
-        : `${sidecarFile}: the file cannot be read (${describeFailure(error)})`,
-      )
+      result.errors.push(`${sidecarFile}: the file cannot be read (${describeFailure(error)})`)
       continue
     }
-    const sidecar = parseSidecar(data)
-    const isReact = isObject(data) && data.kind === REACT_KIND
-    if (!sidecar) {
+    const types = viewSidecarTypes(sidecarFile, original, definitions, command)
+    const isReact = types.kind === REACT_KIND
+    if (types.kind === undefined || isReact) {
       expected.add(file)
-      result.errors.push(
-        isObject(data) && typeof data.kind === 'string' && typeof data.componentType === 'string' ?
-          `${sidecarFile}: the entry "props" is not a map from names to field IDs`
-        : `${sidecarFile}: the sidecar needs a "kind" and a "componentType" that are text`,
-      )
+    }
+    result.warnings.push(...types.warnings)
+    if (types.errors.length > 0) {
+      result.errors.push(...types.errors)
       continue
     }
-    if (isReact) {
-      expected.add(file)
-    }
-
-    const definition = definitions.find((candidate) => candidate.id === sidecar.componentType)
-    if (!definition) {
+    const data = JSON.parse(original) as Record<string, unknown>
+    if (!types.hasDefinition) {
       if (isReact) {
         result.warnings.push(
-          `${sidecarFile}: the component type ${sidecar.componentType} has no definition, so the type Props has no member`,
+          `${sidecarFile}: the component type ${types.componentType} has no definition, so the type Props has no member`,
         )
-        outputs.push({ file, text: renderViewTypes(sidecarFile, sidecar.componentType, command, undefined) })
-      } else if (!sidecar.props) {
+        outputs.push({ file, text: types.text })
+      } else if (data.props === undefined) {
         result.warnings.push(
-          `${sidecarFile}: the component type ${sidecar.componentType} has no definition, so the prop map is not written`,
+          `${sidecarFile}: the component type ${types.componentType} has no definition, so the prop map is not written`,
         )
       }
       continue
-    }
-
-    let propMap = sidecar.props
-    let sidecarOutput: SidecarOutput = { file: sidecarFile, original }
-    if (!propMap) {
-      const created = newPropMap(definition)
-      if (created.problems.length > 0) {
-        result.errors.push(
-          ...created.problems.map((problem) => describeProblem(sidecarFile, sidecar.componentType, problem)),
-        )
-        continue
-      }
-      propMap = created.props
-      sidecarOutput = {
-        file: sidecarFile,
-        original,
-        text: `${JSON.stringify({ ...(data as object), props: propMap }, null, 2)}\n`,
-        addedProps: Object.keys(propMap),
-      }
-    } else {
-      const { problems } = mappedProps(propMap, definition)
-      const named = new Set(Object.values(propMap))
-      for (const field of definition.fields.filter((candidate) => !named.has(candidate.id))) {
-        result.warnings.push(
-          `${sidecarFile}: the field ${field.id} ("${field.label}") of the component type ${sidecar.componentType} has no name in the prop map, so the view does not get it. Add a name to "props" to give it to the view.`,
-        )
-      }
-      let reserved = false
-      for (const problem of problems) {
-        if (problem.kind === 'field-not-defined') {
-          result.warnings.push(
-            `${sidecarFile}: the prop "${problem.name}" names the field ${problem.field}, which the component type ${sidecar.componentType} does not have, so ${isReact ? 'the type Props has no member for it' : 'the prop has no value'}`,
-          )
-        } else if (isReact) {
-          reserved = true
-          result.errors.push(`${sidecarFile}: the prop map has the reserved name "${problem.name}"`)
-        }
-      }
-      if (reserved) {
-        continue
-      }
     }
     outputs.push({
       file: isReact ? file : undefined,
-      text: isReact ? renderViewTypes(sidecarFile, sidecar.componentType, command, definition, propMap) : undefined,
-      sidecar: sidecarOutput,
+      text: types.text,
+      sidecar:
+        types.isNewMap && types.props ?
+          {
+            file: sidecarFile,
+            original,
+            text: `${JSON.stringify({ ...data, props: types.props }, null, 2)}\n`,
+            addedProps: Object.keys(types.props),
+          }
+        : { file: sidecarFile, original },
     })
   }
 

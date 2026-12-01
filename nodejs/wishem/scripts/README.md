@@ -187,6 +187,14 @@ scriptTypesLines(result).forEach((line) => console.log(line))
 
 `scriptTypesLines(result)` gives one line for each warning, each error, and each file that is not current.
 
+`scriptSidecarTypes(file, text, definitions, command)` makes the generated file of one sidecar in memory. `file` is the name of the sidecar file, and `text` is its text. The generator calls it, so the text is the text that the generator writes. It returns `SidecarTypes`:
+
+- `text`: the text of the generated file. No value: the sidecar has an error, or its component type has no definition.
+- `props`: the prop map. With no `props` in the sidecar, `props` is the map of the labels, and `isNewMap` is `true`.
+- `componentType`: the component type of the sidecar, when the sidecar names one.
+- `hasDefinition`: `false` for an error in the sidecar, or for a component type with no definition. A component type with no definition gives no warning in the result.
+- `errors` and `warnings`: the texts of the generator.
+
 ## Asynchronous errors
 
 The entry `script-errors` (`@thrashplay/wishem-scripts/script-errors`) keeps a process alive when a script makes an error in a later turn. It uses `AsyncLocalStorage`, so it is not in the root entry.
