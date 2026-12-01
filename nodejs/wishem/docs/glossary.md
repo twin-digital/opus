@@ -20,6 +20,8 @@ Terms in each group are in alphabetical order.
 
 ## The project
 
+**Assets section** (**Proposed**): The part of the product panel, below the list of entities, that shows each asset of the model of the panel with a thumbnail, its labels, its short ID, and its number of uses. It has the controls of the **import**.
+
 **Model side** (**Proposed**): The definitions, the behaviors, and the authored state of a product or of a workbench. The model side is the model.
 
 **Mount** (**Proposed**): To put the model of a product in the workbench construct. The product model is the store `product` of the workbench construct. The store validates it alone, and it refers to nothing of the workbench. A storage subsystem of its own keeps it.
@@ -31,8 +33,6 @@ Terms in each group are in alphabetical order.
 **Product scripts** (**Proposed**): The folder of the scripts of a product. A script is a file with a handler for each event of a component type, a sidecar with the prop map, and a generated file with the types of the props. Each product construct process loads the product scripts, and the update subsystem of the product construct runs the handlers. The designer names the folder with the option `--product-scripts` of the `wishem` command and of the `start` script. Before the start, the command checks the scripts in a child process.
 
 **Product panel** (**Proposed**): The tool of the workbench page that lists the entities of the mounted product or of the workbench model, and changes and clears their field values. It is derived from the definitions of that model. The select `Model` gives the part that it reads, `product` or `store`. It sends `product/<operation>` or `store/<operation>`. It has the **assets section**.
-
-**Assets section** (**Proposed**): The part of the product panel, below the list of entities, that shows each asset of the model of the panel with a thumbnail, its labels, its short ID, and its number of uses. It has the controls of the **import**.
 
 **Project**: What a designer makes with Wishem. A project has two parts: the product, and the workbench. The workbench holds one authored model, and that model contains the model of the product. The product knows nothing about the workbench.
 
