@@ -16,9 +16,9 @@ const DEFAULT_OUT = '.superpowers/break-test/mutations.json'
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/
 const DECLARATION_FILE = /\.d\.[cm]?ts$/
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
-const RUNNER_FILE = /^(state\.json|results\.jsonl|current\.json|run\.pid|output)(\/|$)/
+const RUNNER_FILE = /^$|^(state\.json|results\.jsonl|current\.json|run\.pid|output)(\/|$)/
 const LOG_CALL = /^(?!Math\.)(console|(\w+\.)*(logger|log))(\.\w+)?$/i
-const NARROWING_CALL = /^(\w+\.)*(is|has)[A-Z]\w*$/
+const NARROWING_CALL = /^(?!Number\.|Object\.)(\w+\.)*(is|has)[A-Z]\w*$/
 const ERROR_CODE = /^(E[A-Z0-9]{2,}|ERR_[A-Z0-9_]+)$/
 const K = ts.SyntaxKind
 const COMPARE = {
@@ -67,7 +67,11 @@ export const generate = (fileName, text) => {
     (ts.isBlock(node) && node.statements.length > 0 && abrupt(node.statements.at(-1)))
   const isNothing = (n) => n.kind === K.NullKeyword || ts.isVoidExpression(n)
   const isName = (n) => ts.isIdentifier(n) || ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)
-  const isValue = (n) => isName(n) || ts.isLiteralExpression(n) || n.kind === K.TrueKeyword || n.kind === K.FalseKeyword
+  const isLit = (n) =>
+    (ts.isIdentifier(n) && n.text === 'undefined') ||
+    (ts.isStringLiteral(n) && n.text !== '') ||
+    n.kind === K.TrueKeyword ||
+    n.kind === K.FalseKeyword
   const isRef = (n) => ts.isIdentifier(n) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)
   const refsIn = (node, names = []) => {
     if (isRef(node)) names.push(node.text)
@@ -87,7 +91,7 @@ export const generate = (fileName, text) => {
       op === K.InKeyword ||
       (ts.isCallExpression(node) && NARROWING_CALL.test(textOf(node.expression))) ||
       (left !== undefined &&
-        (isNothing(left) || isNothing(right) || (isName(left) && isValue(right)) || (isName(right) && isValue(left))))
+        (isNothing(left) || isNothing(right) || (isName(left) && isLit(right)) || (isName(right) && isLit(left))))
     if (hit) found.push(node)
     else {
       const passes =
@@ -327,6 +331,7 @@ export const main = (argv, cwd, out) => {
   for (const kind of kinds) if (!KINDS.includes(kind)) throw new Stop(`MUTATE usage error: unknown kind ${kind}.`)
   const max = values.max === undefined ? DEFAULT_MAX : Number(values.max)
   if (!Number.isInteger(max) || max < 1) throw new Stop('MUTATE usage error: --max is a positive integer.')
+  if (values.out === '') fail('--out needs a path.')
   const top = git(cwd, ['rev-parse', '--show-toplevel'])
   if (top.status !== 0) fail('the current folder is not in a git working tree.')
   const root = fs.realpathSync(top.stdout)

@@ -309,6 +309,44 @@ test('the script lists no guard for a narrowing condition on a name that the cod
   )
 })
 
+const BOUNDARY_SOURCE = `export const b = (a: unknown, c: unknown, o: object, d: string | null, e: boolean | undefined, f: string | boolean, g: unknown): number => {
+  if (a === c) return 1
+  if (a === 5) return 2
+  if (f === '') return 3
+  if (Number.isInteger(a)) return 4
+  if (Object.hasOwn(o, 'k')) return 5
+  if (d === null) return 6
+  if (e === undefined) return 7
+  if (e === true) return 8
+  if (f === 'x') return 9
+  if (isRecord(g)) return 10
+  return use(a, c, o, d, e, f, g)
+}
+`
+
+test('the script lists a condition that compares a name with a name, a number, or an empty string, or calls Number or Object', (t) => {
+  const { list } = listOf(t, BOUNDARY_SOURCE, ['--kind', 'guard'])
+  assert.deepEqual(
+    list.map(lineOf).sort((x, y) => x - y),
+    [2, 3, 4, 5, 6],
+  )
+})
+
+const NARROWED_SOURCE = `export const q = (a: string | null, b: string | undefined, c: boolean | undefined, d: 'x' | 'y', g: unknown): number => {
+  if (a === null) return 1
+  if (b === undefined) return 2
+  if (c === true) return 3
+  if (d === 'x') return 4
+  if (isRecord(g)) return 5
+  return use(a, b, c, d, g)
+}
+`
+
+test('the script does not list a condition that compares a name with null, undefined, true, or a non-empty string', (t) => {
+  const { list } = listOf(t, NARROWED_SOURCE, ['--kind', 'guard'])
+  assert.deepEqual(list.map(lineOf), [])
+})
+
 const FREE_SOURCE = `export const p1 = (a?: string, x = { a: 1 }): number => {
   if (a === undefined) return x.a
   return 0
@@ -467,6 +505,14 @@ test('the script refuses each file name of the runner', (t) => {
     assert.match(r.out, /file of the runner/, name)
   }
   assert.match(mutate(dir, ['pkg/src/a.ts', '--out', '.superpowers']).out, /outside \.superpowers/)
+  assert.equal(existsSync(join(dir, '.superpowers')), false)
+  const folder = mutate(dir, ['pkg/src/a.ts', '--out', '.superpowers/break-test'])
+  assert.equal(folder.status, 2)
+  assert.match(folder.out, /file of the runner/)
+  assert.equal(existsSync(join(dir, '.superpowers')), false)
+  const empty = mutate(dir, ['pkg/src/a.ts', '--out', ''])
+  assert.equal(empty.status, 2)
+  assert.match(empty.out, /--out needs a path/)
   assert.equal(existsSync(join(dir, '.superpowers')), false)
   assert.equal(mutate(dir, ['pkg/src/a.ts', '--out', '.superpowers/break-test/other.json']).status, 0)
   assert.equal(mutate(dir, ['pkg/src/a.ts', '--out', '.superpowers/state.json']).status, 0)
