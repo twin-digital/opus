@@ -51,7 +51,7 @@ describe('createByteIndex', () => {
   it('names the path and the severity of each problem of a first entry', () => {
     let error: unknown
     try {
-      createByteIndex({ id: 'bytes', entries: { x: { mediaType: 'png', size: 1 } } as unknown as ByteIndexPart })
+      createByteIndex({ id: 'bytes', entries: { x: { mediaType: 'png', size: 1 } } })
     } catch (thrown) {
       error = thrown
     }
@@ -328,15 +328,13 @@ describe('bytesProblems', () => {
 
   it('gives no problem for a value that is not a string', () => {
     const model = modelWith(['image/*'])
-    const first = model.entities[0]?.components[0]
-    if (first) first.fields = { [BYTES]: 5 as unknown as string }
+    model.entities[0].components[0].fields = { [BYTES]: 5 }
     expect(bytesProblems(model, {}, 'bytes')).toEqual([])
   })
 
   it('uses the type of the component and the indexes of the owner and the component in the path', () => {
     const model = modelWith(['image/*'])
     const entity = model.entities[0]
-    if (!entity) throw new Error('no entity')
     const other = { id: 'ct_99999999-8888-4777-8666-555555555555', label: 'Other', fields: [] }
     model.definitions.unshift(other)
     entity.components.unshift({
@@ -346,7 +344,7 @@ describe('bytesProblems', () => {
       fields: {},
     })
     model.entities.unshift({ id: 'e_11111111-2222-4333-8444-555555555555', enabled: true, components: [] })
-    entity.components[1] = { ...entity.components[1], fields: { [BYTES]: H3 } } as never
+    entity.components[1] = { ...entity.components[1], fields: { [BYTES]: H3 } }
     expect(bytesProblems(model, {}, 'bytes').map((problem) => problem.path)).toEqual([
       ['entities', 1, 'components', 1, 'fields', BYTES],
     ])
