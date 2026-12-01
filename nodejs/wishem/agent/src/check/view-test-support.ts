@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { startCheck } from './check-program.js'
 import type { CodeCheck, CodeRequest } from './problems.js'
@@ -39,6 +41,28 @@ export const checkView = (
       break
     }
     running.give(Object.fromEntries(needs.map((path) => [path, path in files ? files[path] : null])))
+  }
+  return running.run()
+}
+
+/** Runs a check and answers each need with the file below `root` on the disk, or `null`. */
+export const checkViewOnDisk = async (request: CodeRequest): Promise<CodeCheck> => {
+  const running = startCheck(request)
+  for (let round = 0; round < 20; round++) {
+    const needs = running.needs()
+    if (needs.length === 0) {
+      break
+    }
+    const entries = await Promise.all(
+      needs.map(async (path) => {
+        try {
+          return [path, await readFile(join(request.root, path), 'utf8')] as const
+        } catch {
+          return [path, null] as const
+        }
+      }),
+    )
+    running.give(Object.fromEntries(entries))
   }
   return running.run()
 }

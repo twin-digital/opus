@@ -289,7 +289,12 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
           resolvedUsingTsExtension: /\.(?:ts|tsx|mts)$/.test(name) && !name.endsWith('.d.ts'),
         }
       }
-      return permitted.includes(name) ? resolvePackage(name, agentFile) : undefined
+      if (permitted.includes(name)) {
+        return resolvePackage(name, agentFile)
+      }
+      if (isUnder(containingFile, folder) || memory.has(containingFile)) {
+        return undefined
+      }
     }
     if (isAbsoluteSpecifier(name)) {
       return undefined

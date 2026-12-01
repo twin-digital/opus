@@ -55,6 +55,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
     const folderRel = relative(root, folder).split(sep).join('/')
     const rel = (file: string) => posix.join(folderRel, file)
     const codeRel = rel(`${name}.${extension}`)
+    const codeFile = `${name}.${extension}`
     const sidecarFile = isView ? `${name}.view.json` : `${name}.script.json`
     const viewTypes = isView ? viewSidecarTypes(sidecarFile, sidecar, definitions, 'checkView') : undefined
     const types = viewTypes ?? scriptSidecarTypes(sidecarFile, sidecar, definitions, 'checkScript')
@@ -141,11 +142,11 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           const message = cleanMessage(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'), root)
           const { file } = diagnostic
           if (!file || diagnostic.start === undefined) {
-            return { file: codeRel, message, code: `TS${String(diagnostic.code)}` }
+            return { file: codeFile, message, code: `TS${String(diagnostic.code)}` }
           }
           const { line, character } = file.getLineAndCharacterOfPosition(diagnostic.start)
           return {
-            file: relative(root, file.fileName).split(sep).join('/'),
+            file: relative(folder, file.fileName).split(sep).join('/'),
             message,
             line: line + 1,
             column: character + 1,
@@ -172,7 +173,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
               .map(problemOf),
           )
           problems.push(...semantic)
-          if (!problems.some((problem) => problem.file === codeRel)) {
+          if (!problems.some((problem) => problem.file === codeFile)) {
             problems.push(
               ...(isView ?
                 checkViewDefaultExport({ program, name, codePath, probePath })

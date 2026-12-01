@@ -1,8 +1,11 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { COUNT, COUNT_FIELD, checkView, countHead } from './view-test-support.js'
+import { wishemPath } from '../test-support.js'
+import type { CodeRequest } from './problems.js'
+import { COUNT, COUNT_FIELD, checkView, checkViewOnDisk, countHead, viewRequest } from './view-test-support.js'
 
 const TIMEOUT = 30_000
 const VIEW = `${countHead('wishem: ViewTools')}const V = ({ count }: P) => <p>{count}</p>\nexport default V\n`
@@ -169,6 +172,97 @@ describe('the assets of a view', () => {
       expect(wrong.problems[0]).toMatchObject({ code: 'TS2322', line: 2 })
       const record = checkView(`import b from './b.module.css'\nexport const n: number = b.x\n${VIEW}`, files)
       expect(record.problems[0]).toMatchObject({ code: 'TS2322', line: 2 })
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the root of a view', () => {
+  const APP_BAR = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
+  const src = wishemPath('workbench-app/src/').replace(/\/$/, '')
+  const appBar = async (root: string): Promise<CodeRequest> => {
+    const folder = join(src, 'views')
+    return {
+      kind: 'view',
+      name: 'AppBar',
+      code: await readFile(join(folder, 'AppBar.tsx'), 'utf8'),
+      sidecar: await readFile(join(folder, 'AppBar.view.json'), 'utf8'),
+      definitions: [
+        JSON.parse(
+          await readFile(wishemPath(`workbench/model/definitions/${APP_BAR}.json`), 'utf8'),
+        ) as ComponentTypeDefinition,
+      ],
+      folder,
+      root,
+      others: [],
+    }
+  }
+
+  it(
+    'passes AppBar with the source folder of the page as the import root',
+    async () => {
+      const result = await checkViewOnDisk(await appBar(src))
+      expect(result.problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses the import of the components folder with no import root',
+    async () => {
+      const result = await checkViewOnDisk(await appBar(join(src, 'views')))
+      expect(result.problems).toContainEqual({
+        file: 'AppBar.tsx',
+        message: 'The file "../components/AppBar.js" is out of the folder.',
+        line: 1,
+        column: 24,
+      })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses a path above the import root',
+    () => {
+      const root = '/virtual/project/src'
+      const result = checkView(`import '../../secret.js'\n${VIEW}`, {}, { folder: `${root}/views`, root })
+      expect(result.problems).toEqual([
+        { file: 'Count.tsx', message: 'The file "../../secret.js" is out of the folder.', line: 1, column: 8 },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives no problem for a package that a trusted file imports and does not find',
+    () => {
+      const root = '/virtual/project/src'
+      const code = `import { x } from '../lib.js'\nexport const n: number = x\n${VIEW}`
+      const files = { 'lib.ts': "import { q } from 'no-such-package'\nexport const x: number = q\n" }
+      expect(checkView(code, files, { folder: `${root}/views`, root }).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'resolves the package of a trusted file from its real folder',
+    async () => {
+      const base = await mkdtemp(join(tmpdir(), 'wishem-root-'))
+      try {
+        await mkdir(join(base, 'node_modules', 'foo'), { recursive: true })
+        await mkdir(join(base, 'src', 'views'), { recursive: true })
+        await writeFile(join(base, 'node_modules', 'foo', 'package.json'), '{"name":"foo","types":"index.d.ts"}')
+        await writeFile(join(base, 'node_modules', 'foo', 'index.d.ts'), 'export declare const n: number\n')
+        await writeFile(join(base, 'src', 'lib.ts'), "import { n } from 'foo'\nexport const m = n\n")
+        const root = join(base, 'src')
+        const folder = join(root, 'views')
+        const result = await checkViewOnDisk(
+          viewRequest(`import { m } from '../lib.js'\nexport const s: string = m\n${VIEW}`, { folder, root }),
+        )
+        expect(result.problems.map((problem) => problem.code)).toEqual(['TS2322'])
+      } finally {
+        await rm(base, { recursive: true })
+      }
     },
     TIMEOUT,
   )

@@ -149,7 +149,7 @@ export const checkRules = (input: RulesInput): RulesResult => {
   const file = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext, false)
   const at = (position: number, message: string): CodeProblem => {
     const { line, character } = file.getLineAndCharacterOfPosition(position)
-    return { file: fileName, message, line: line + 1, column: character + 1 }
+    return { file: posix.basename(fileName), message, line: line + 1, column: character + 1 }
   }
   const permitted = PERMITTED_PACKAGES[kind]
   const dropped: { start: number; end: number }[] = []
