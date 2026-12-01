@@ -12,7 +12,14 @@ export const PIXI_PAGE_DIR = join(PACKAGE_DIR, '..', 'pixi-page')
 export const GODOT_DIR = join(PACKAGE_DIR, '..', 'renderer-godot')
 export const WORKBENCH_DIR = join(PACKAGE_DIR, '..', 'workbench-app')
 export const START_MS = 60_000
-export const POLL_MS = 5000
+/**
+ * The limit of a wait for the color of a picture or for a tick. The slowest wait takes 1.9 s on a machine with a low load.
+ */
+export const POLL_MS = 10_000
+/**
+ * The limit of the end of a process after SIGINT. The exit takes 0.5 s at most.
+ */
+export const INTERRUPT_MS = 20_000
 
 export interface Child {
   process: ChildProcess
@@ -98,10 +105,16 @@ export const stopChild = async (child: Child | undefined) => {
   }
 }
 
-/** Sends SIGINT (the Ctrl+C of a terminal) and gives the exit code. */
+/** Sends SIGINT (the Ctrl+C of a terminal) and gives the exit code. The timer of the limit ends with the wait. */
 export const interrupt = async (child: Child) => {
   child.process.kill('SIGINT')
-  const code = await Promise.race([child.exited, sleep(20_000).then(() => 'timeout' as const)])
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(resolve, INTERRUPT_MS, 'timeout')
+  })
+  const code = await Promise.race([child.exited, limit]).finally(() => {
+    clearTimeout(timer)
+  })
   assert.notEqual(code, 'timeout', 'the process ends after SIGINT')
   return code
 }
