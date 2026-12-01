@@ -1968,15 +1968,6 @@ const wClient = el(
   '[External: agent process]',
   'Reads and changes the project with a wish session.',
 )
-const wCcp = el(
-  'container',
-  852,
-  64,
-  'Code check process',
-  '[Container: Node.js]',
-  'Checks the code in a worker thread.',
-  { w: 200 },
-)
 const wFiles = el(
   'store',
   LEFT,
@@ -2076,7 +2067,16 @@ const wBlobs = el(
   'By content hash, a local cache.',
   { h: WP_FOLDER_H },
 )
-const WP_LEGEND_Y = WP_PRODUCT_Y + WP_FOLDER_H + 40
+const WP_CCP_LINE_Y = WP_PRODUCT_Y + WP_FOLDER_H + 56
+const wCcp = el(
+  'container',
+  WP_NEW_X,
+  WP_CCP_LINE_Y + 56,
+  'Code check process',
+  '[Container: Node.js]',
+  'Checks the code in a worker thread.',
+)
+const WP_LEGEND_Y = WP_CCP_LINE_Y + 56 + CARD_H + 40
 const WP_LANE = {
   client: 392,
   start: 360,
@@ -2090,9 +2090,8 @@ const WP_LANE = {
   hostUp: 900,
   startHost: 928,
 }
-const WP_CCP_LINE_Y = 186
-const WP_CCP_LANE_X = 524
-const WP_WIDTH = 1090
+const WP_CCP_LANE_X = 12
+const WP_WIDTH = 1040
 const WP_BLOBS_LANE_X = 956
 const WP_MID = (row) => WP_ROW(row) + CARD_H + 48
 
@@ -2169,19 +2168,17 @@ const componentsWorkbenchProcess = {
       [WP_LANE.client, 240],
     ),
     rel('quiet', [top(wTool, 258), bottom(wFiles, 258)], 'Reads [file system]', [258, 230]),
-    clearChip(
-      rel(
-        'quiet',
-        [
-          right(wTool, WP_ROW(1) + 92),
-          [WP_CCP_LANE_X, WP_ROW(1) + 92],
-          [WP_CCP_LANE_X, WP_CCP_LINE_Y],
-          [bottom(wCcp)[0], WP_CCP_LINE_Y],
-          bottom(wCcp),
-        ],
-        'Starts, stops,\nand sends code\n[child process,\nIPC]',
-        [WP_CCP_LANE_X, 280],
-      ),
+    rel(
+      'quiet',
+      [
+        left(wTool, WP_ROW(1) + 92),
+        [WP_CCP_LANE_X, WP_ROW(1) + 92],
+        [WP_CCP_LANE_X, WP_CCP_LINE_Y],
+        [top(wCcp, 430)[0], WP_CCP_LINE_Y],
+        top(wCcp, 430),
+      ],
+      'Starts, stops,\nand sends code\n[child process,\nIPC]',
+      [220, WP_CCP_LINE_Y],
     ),
     rel('quiet', [top(wStart, 173), bottom(wTool, 173)], 'Starts', [173, WP_MID(1)]),
     rel(
