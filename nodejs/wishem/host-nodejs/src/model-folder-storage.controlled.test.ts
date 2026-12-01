@@ -171,7 +171,13 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     return gate.release
   }
 
-  const writtenFiles = () => vi.mocked(fsp.rename).mock.calls.map(([, to]) => path.relative(folder, String(to)))
+  /** The files whose write ended, in the order of the writes. */
+  const writtenFiles = () => {
+    const { calls, settledResults } = vi.mocked(fsp.rename).mock
+    return calls
+      .filter((_call, index) => settledResults[index]?.type === 'fulfilled')
+      .map(([, to]) => path.relative(folder, String(to)))
+  }
   const removedFiles = () =>
     vi
       .mocked(fsp.rm)
