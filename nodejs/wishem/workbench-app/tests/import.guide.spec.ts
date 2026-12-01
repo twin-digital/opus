@@ -26,10 +26,20 @@ import {
  * `--import`. The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
  * Each wait counts: `page.goto`, `page.evaluate`, `context.newPage`, each action and `expect`, and the link.
  *
- * Test 1 (steps 3 to 4a): 45 waits, 450 seconds. Test 2 (same bytes): 19 waits, 190 seconds.
- * Test 3 (model Workbench): 18 waits, 180 seconds. The test limits are 480, 220, and 220 seconds.
+ * Test 1 (steps 3 to 3d): 27 waits, 270 seconds. Test 2 (steps 4 and 4a): 20 waits of 10 seconds and 3 groups with
+ * one deadline each (20, 30, and 20 seconds): 270 seconds. Test 3 (same bytes): 19 waits, 190 seconds. Test 4
+ * (model Workbench): 18 waits, 180 seconds. The test limits are 300, 300, 220, and 220 seconds.
  */
 const WAIT = { timeout: WAIT_MS }
+
+/**
+ * One deadline for a group of waits that follow one event. The limit of each wait is the rest of the deadline, so the
+ * sum of the waits of the group is at most `ms`.
+ */
+const deadline = (ms: number) => {
+  const end = Date.now() + ms
+  return () => ({ timeout: Math.max(end - Date.now(), 1) })
+}
 const items = (page: Page) => page.locator('[data-assets] [data-asset-uses]')
 const itemOf = (page: Page, assetId: string) =>
   page.locator('[data-assets] li').filter({ hasText: assetId.slice(0, 10) })
@@ -56,14 +66,13 @@ const rewindTo = async (port: Port, seq: number, ids: string[]) => {
 }
 
 test.describe('the import of a file, with two pages', () => {
-  test('steps 3 to 4a: the drop, the hand edit, the selection, the rewind, and a new drop', async ({ context }) => {
-    test.setTimeout(480_000)
+  test('steps 3 to 3d: the drop, the hand edit, and the selection', async ({ context }) => {
+    test.setTimeout(300_000)
     const { link, port } = await openImportWorkbench()
     const bytes = ownPng('coin')
     const name = `Coin ${STAMP}`
     const file = `coin-${STAMP}.png`
     const startIds = assetIds(port)
-    const start = startIds[0] ?? ''
     const seq = await importSeq()
     const applied: RecordedInput[] = []
     port.subscribe((event) => {
@@ -110,6 +119,41 @@ test.describe('the import of a file, with two pages', () => {
         await expect(itemOf(page, id).locator('[data-asset-uses]')).toHaveText('1 use', WAIT)
       }
       await expect(itemOf(one.page, startIds[0] ?? '').locator('[data-asset-uses]')).toHaveText('0 uses', WAIT)
+    } finally {
+      try {
+        await rewindTo(port, seq, startIds)
+      } finally {
+        link.close()
+      }
+    }
+  })
+
+  test('steps 4 and 4a: the rewind restores the start asset and removes the file, and a new drop', async ({
+    context,
+  }) => {
+    test.setTimeout(300_000)
+    const { link, port } = await openImportWorkbench()
+    const bytes = ownPng('coin-rewind')
+    const name = `Coin rewind ${STAMP}`
+    const file = `coin-rewind-${STAMP}.png`
+    const startIds = assetIds(port)
+    const start = startIds[0] ?? ''
+    const seq = await importSeq()
+    try {
+      const one = await openPage(context)
+      const two = await openPage(context)
+      const before = one.shown
+
+      // The setup: a drop, and the selection of the imported asset in the `Sprite` row.
+      const imported = until(port, 'a new asset', () => assetIds(port).length === startIds.length + 1)
+      await dropFiles(one.page, [{ name: `${name}.png`, type: 'image/png', bytes }])
+      await imported
+      await expect(items(two.page)).toHaveCount(before + 1, WAIT)
+      const id = assetIds(port).find((added) => !startIds.includes(added)) ?? ''
+      const selected = deadline(20_000)
+      await one.page.getByRole('button', { name: /Counter, Color/ }).click(selected())
+      await one.page.getByRole('combobox', { name: 'image' }).selectOption(id, selected())
+      await expect(itemOf(one.page, start).locator('[data-asset-uses]')).toHaveText('0 uses', selected())
 
       // A hand edit of the file of the start asset: the rewind restores the image `RING`.
       const swapped = until(port, 'H2 in the start asset', () => hashOfAsset(port, start) === H2)
@@ -119,21 +163,23 @@ test.describe('the import of a file, with two pages', () => {
         await expect(itemOf(page, start).locator('img')).toHaveJSProperty('naturalWidth', 3, WAIT)
       }
 
-      // The rewind to before the drop.
+      // The rewind to before the drop: the waits of the pages follow this one event.
       await rewindTo(port, seq, startIds)
+      const rewound = deadline(30_000)
       for (const { page } of [one, two]) {
-        await expect(items(page)).toHaveCount(before, WAIT)
-        await expect(itemOf(page, start).locator('img')).toHaveJSProperty('naturalWidth', 2, WAIT)
-        await expect(itemOf(page, start).locator('[data-asset-uses]')).toHaveText('1 use', WAIT)
+        await expect(items(page)).toHaveCount(before, rewound())
+        await expect(itemOf(page, start).locator('img')).toHaveJSProperty('naturalWidth', 2, rewound())
+        await expect(itemOf(page, start).locator('[data-asset-uses]')).toHaveText('1 use', rewound())
       }
-      await expect.poll(() => assetFiles(`coin-${STAMP}`), WAIT).toEqual([])
+      await expect.poll(() => assetFiles(`coin-rewind-${STAMP}`), WAIT).toEqual([])
 
-      // A new drop of the same file.
+      // A new drop of the same file: the waits of the result follow this one event.
       await dropFiles(one.page, [{ name: `${name}.png`, type: 'image/png', bytes }])
-      await expect(items(one.page)).toHaveCount(before + 1, WAIT)
-      await expect(items(two.page)).toHaveCount(before + 1, WAIT)
-      await expect.poll(() => assetFiles(`coin-${STAMP}`), WAIT).toEqual([file])
-      await expect(lines(one.page)).toHaveText([`${name}.pngImported`], WAIT)
+      const dropped = deadline(20_000)
+      await expect(items(one.page)).toHaveCount(before + 1, dropped())
+      await expect(items(two.page)).toHaveCount(before + 1, dropped())
+      await expect.poll(() => assetFiles(`coin-rewind-${STAMP}`), dropped()).toEqual([file])
+      await expect(lines(one.page)).toHaveText([`${name}.pngImported`], dropped())
     } finally {
       try {
         await rewindTo(port, seq, startIds)
