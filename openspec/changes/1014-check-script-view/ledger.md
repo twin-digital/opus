@@ -17,3 +17,7 @@ Ruling: (lead, 2026-12-01) T4-I1. The test of the kill after the fork sends a ch
 Ruling: (lead, 2026-12-01) T4-I2. The case `time2` stays. Its failing run is the `SIGABRT` break. A new case with a real `SIGABRT` tests that an abort leaves no core file (4.4).
 
 Ruling: (lead, 2026-12-01) T4-I3. An error `files` after the send of `check` kills the process (D2). Reason: the error is rare, the cost is about 0.5 s, and the process has one path for each end. T4-M2 agrees with D2 (the time starts at the send) and needs no change.
+
+Sublead 3 started 2026-12-01. origin/main had no new commit.
+
+- Task 4 fix round: fixer c7c19b6b (agent checker.process 29 pass Node 26, 27 + 2 skipped Node 24). T4-I2 fixed (real SIGABRT case, mode `abort`). T4-I1 STOP for the lead: the new case of 4.5 also cannot fail. With the `disconnect` listener and the `process.connected` check removed, the fork test passes, because the worker posts `need` after the program is dead, `process.send` into the closed channel throws, and the uncaught error ends the process. With `uncaughtException` also swallowed, the test fails. No kill at `sent` reaches a busy worker (a busy worker needs `files` from the dead program). Only the busy and idle kill tests prove the guard. Report: .superpowers/t4-fix1.txt. Class sweep: 3 tests fail only when all redundant guards go (close of a waiting check, checkCode after close, check in onExit of idle), 2 have no break proof (close with no process, files.texts). No re-review yet; tasks 5 to 7 not started.
