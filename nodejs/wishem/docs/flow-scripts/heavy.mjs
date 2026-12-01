@@ -13,7 +13,7 @@ import { STATE_DIR as STATE } from './state-dir.mjs'
 const LOG = join(STATE, 'heavy-log.csv')
 const SLOT_FILE = join(STATE, 'heavy-slots')
 const TURBO_FILE = join(STATE, 'turbo-concurrency')
-const LOCK_DIR = process.env.WISHEM_LOCK_DIR ?? '/tmp'
+const LOCK_DIR = process.env.WISHEM_LOCK_DIR || '/tmp'
 export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-heavy-3.lock', 'wishem-heavy-4.lock'].map(
   (name) => join(LOCK_DIR, name),
 )
