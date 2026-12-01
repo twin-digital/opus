@@ -356,6 +356,12 @@ describe('add-entity', () => {
     expect(frozenDeep(next)).toBe(true)
   })
 
+  it('refuses the ID of an entity that exists', () => {
+    const store = createStore({ model: workbench() })
+    const error = refusal(() => send(store, store.initial, 'store/add-entity', { entity: { ...newEntity(), id: ENT } }))
+    expect(error.problems).toEqual([{ message: `An entity has the ID "${ENT}"`, path: ['payload', 'entity', 'id'] }])
+  })
+
   it('keeps the earlier entity and the definitions as the same objects', () => {
     const store = createStore({ model: workbench() })
     const next = send(store, store.initial, 'store/add-entity', { entity: newEntity() })
@@ -2204,6 +2210,29 @@ describe('the inputs of the component types, fields, and components', () => {
       const { store, part } = start(sameType())
       const next = send(store, part, 'store/remove-field', { componentType: CT, field: FLD })
       expect(next.entities[0]?.components.map((component) => component.fields)).toEqual([{}, {}])
+    })
+
+    it('keeps the value of a component of another type with the same field ID', () => {
+      const model: Model = {
+        assets: [],
+        definitions: [
+          { id: CT, label: 'Color', fields: [{ id: FLD, label: 'color', type: 'string' }] },
+          { id: CT2, label: 'Tint', fields: [{ id: FLD, label: 'tint', type: 'string' }] },
+        ],
+        entities: [
+          {
+            id: ENT,
+            enabled: true,
+            components: [
+              { id: C1, type: CT, enabled: true, fields: { [FLD]: 'a' } },
+              { id: C2, type: CT2, enabled: true, fields: { [FLD]: 'b' } },
+            ],
+          },
+        ],
+      }
+      const { store, part } = start(model)
+      const next = send(store, part, 'store/remove-field', { componentType: CT, field: FLD })
+      expect(next.entities[0]?.components.map((component) => component.fields)).toEqual([{}, { [FLD]: 'b' }])
     })
 
     it('removes a field that has no value', () => {

@@ -1,4 +1,5 @@
-import { createHub } from '@thrashplay/wishem-hub'
+import { createHub, InputRefusedError } from '@thrashplay/wishem-hub'
+import type { RecordedInput } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
 import { byteIndexInputs, bytesProblems, createByteIndex, normalizeMediaType } from './byte-index.js'
 import type { ByteEntry, ByteIndexPart } from './byte-index.js'
@@ -30,6 +31,11 @@ describe('normalizeMediaType', () => {
     ['/png', undefined],
     ['', undefined],
     ['image/png/x', undefined],
+    ['application/vnd.api+json', 'application/vnd.api+json'],
+    ['audio/x-wav', 'audio/x-wav'],
+    ['a/b', 'a/b'],
+    ['-a/b', undefined],
+    ['image/a-', 'image/a-'],
   ])('gives %j for %j', (text, expected) => {
     expect(normalizeMediaType(text)).toBe(expected)
   })
@@ -40,6 +46,27 @@ describe('createByteIndex', () => {
     const { part } = start({ [H1]: RING })
     expect(part()).toEqual({ [H1]: RING })
     expect(Object.keys(part()[H1] ?? {})).toEqual(['mediaType', 'size', 'width', 'height'])
+  })
+
+  it('names the path and the severity of each problem of a first entry', () => {
+    let error: unknown
+    try {
+      createByteIndex({ id: 'bytes', entries: { x: { mediaType: 'png', size: 1 } } as unknown as ByteIndexPart })
+    } catch (thrown) {
+      error = thrown
+    }
+    expect((error as ModelError).problems).toEqual([
+      {
+        severity: 'error',
+        message: 'The hash "x" is not "sha256-" and 64 hexadecimal digits in lowercase',
+        path: ['entries', 'x'],
+      },
+      {
+        severity: 'error',
+        message: 'The media type "png" is not "<type>/<subtype>" in lowercase with no parameters',
+        path: ['entries', 'x', 'mediaType'],
+      },
+    ])
   })
 
   it('has an empty part with no first entries', () => {
@@ -112,9 +139,15 @@ describe('createByteIndex', () => {
     expect(part()).toBe(before)
   })
 
-  it('refuses an input type that is not add', async () => {
+  it('throws for an input type that is not add, with a valid payload', () => {
+    const index = createByteIndex({ id: 'bytes' })
+    const input = { seq: 1, source: 'test', type: 'bytes/other', payload: { hash: H1, ...RING } } as RecordedInput
+    expect(() => index.apply(index.initial, input, { read: () => ({}) })).toThrow(InputRefusedError)
+  })
+
+  it('does not list an input type that is not add', async () => {
     const { form } = start()
-    expect(await form.submit({ type: 'bytes/other', payload: {} })).toMatchObject({ ok: false })
+    expect(await form.submit({ type: 'bytes/other', payload: {} })).toMatchObject({ ok: false, reason: 'unknown-type' })
   })
 
   const refused = async (payload: unknown) => {
@@ -162,6 +195,39 @@ describe('createByteIndex', () => {
       { message: 'The width 0 is not a positive integer', path: ['payload', 'width'] },
       { message: 'The height 1.5 is not a positive integer', path: ['payload', 'height'] },
     ])
+  })
+
+  it('adds an entry with a size of 0', async () => {
+    const { form, inputs, part } = start()
+    await form.submit(inputs.add({ hash: H3, mediaType: 'audio/wav', size: 0 }))
+    expect(part()[H3]).toEqual({ mediaType: 'audio/wav', size: 0 })
+  })
+
+  it('refuses a media type that is not a string', async () => {
+    expect(await refused({ hash: H1, ...RING, mediaType: 5 })).toEqual([
+      {
+        message: 'The media type 5 is not "<type>/<subtype>" in lowercase with no parameters',
+        path: ['payload', 'mediaType'],
+      },
+    ])
+  })
+
+  it.each([
+    ['media type', { mediaType: 'image/jpeg' }],
+    ['width', { width: 3 }],
+    ['height', { height: 3 }],
+  ])('refuses the same hash with a different %s', async (_name, change) => {
+    const { form, inputs, part } = start({ [H1]: RING })
+    const result = await form.submit(inputs.add({ hash: H1, ...RING, ...change }))
+    expect(result).toMatchObject({ ok: false })
+    expect(part()).toEqual({ [H1]: RING })
+  })
+
+  it.each([
+    ['null', null],
+    ['an array', [H1]],
+  ])('refuses a payload that is %s', async (_name, payload) => {
+    expect(await refused(payload)).toEqual([{ message: 'The payload is not an object', path: ['payload'] }])
   })
 
   it('refuses a payload that is not an object', async () => {
@@ -253,6 +319,37 @@ describe('bytesProblems', () => {
 
   it('gives no problem for a value with an entry that accept accepts', () => {
     expect(bytesProblems(modelWith(['image/*'], { asset: H1, entity: H1 }), { [H1]: RING }, 'bytes')).toEqual([])
+  })
+
+  it('names the entry of the hash, not a key of the prototype', () => {
+    const [problem] = bytesProblems(modelWith(['image/*'], { asset: 'toString' }), {}, 'bytes')
+    expect(problem.message).toContain('and the byte index "bytes" has no bytes with that hash')
+  })
+
+  it('gives no problem for a value that is not a string', () => {
+    const model = modelWith(['image/*'])
+    const first = model.entities[0]?.components[0]
+    if (first) first.fields = { [BYTES]: 5 as unknown as string }
+    expect(bytesProblems(model, {}, 'bytes')).toEqual([])
+  })
+
+  it('uses the type of the component and the indexes of the owner and the component in the path', () => {
+    const model = modelWith(['image/*'])
+    const entity = model.entities[0]
+    if (!entity) throw new Error('no entity')
+    const other = { id: 'ct_99999999-8888-4777-8666-555555555555', label: 'Other', fields: [] }
+    model.definitions.unshift(other)
+    entity.components.unshift({
+      id: 'c_11111111-2222-4333-8444-555555555555',
+      type: other.id,
+      enabled: true,
+      fields: {},
+    })
+    model.entities.unshift({ id: 'e_11111111-2222-4333-8444-555555555555', enabled: true, components: [] })
+    entity.components[1] = { ...entity.components[1], fields: { [BYTES]: H3 } } as never
+    expect(bytesProblems(model, {}, 'bytes').map((problem) => problem.path)).toEqual([
+      ['entities', 1, 'components', 1, 'fields', BYTES],
+    ])
   })
 
   it('gives no problem for a model with no bytes value', () => {
