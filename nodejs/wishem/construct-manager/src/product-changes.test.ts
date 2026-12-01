@@ -788,6 +788,11 @@ describe('productChanges', () => {
         modelOf([], [{ ...ring, components: hero.components }]),
       ],
       [
+        'an added asset with one component ID of a removed entity and one new component ID',
+        modelOf([hero], []),
+        modelOf([], [{ ...ring, components: [ring.components[0] as Component, hero.components[0] as Component] }]),
+      ],
+      [
         'an added entity with the component ID of a removed asset',
         modelOf([], [ring]),
         modelOf([{ ...hero, components: ring.components }], []),
