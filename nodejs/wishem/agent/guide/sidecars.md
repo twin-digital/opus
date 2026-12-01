@@ -79,7 +79,7 @@ export default {
 } satisfies Handlers
 ```
 
-In a real script, `Props` and `Handlers` come from `./<Name>.script.gen.ts` with `import type`. `checkScript` and `checkView` make the generated file in memory, so the import is correct before the file is on the disk.
+In a real script, `Props` and `Handlers` come from `./<Name>.script.gen.js` with `import type`. `checkScript` and `checkView` make the generated file in memory, so the import is correct before the file is on the disk.
 
 ## What a change of the model does to a sidecar
 

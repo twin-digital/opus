@@ -15,7 +15,7 @@ Use `checkView` to check the code of a view. `checkView` writes nothing. No tool
 
 ## What a view imports
 
-A view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page can also import files of the source folder of the page. A value import of `@thrashplay/wishem-renderer-react`, any other package, a path out of the folder, a reference directive, and `// @ts-nocheck` are problems. The generated types come from `./<name>.view.gen.ts` with `import type`. The check makes this file in memory.
+A view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page can also import files of the source folder of the page. A value import of `@thrashplay/wishem-renderer-react`, any other package, a path out of the folder, a reference directive, and `// @ts-nocheck` are problems. The generated types come from `./<name>.view.gen.js` with `import type`. The check makes this file in memory.
 
 The check takes only views of the kind `react`. It also checks that the default export is a function component, and that its prop `wishem` has the type `ViewTools` or `ViewTools<Values>`.
 

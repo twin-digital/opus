@@ -11,7 +11,7 @@ A script is two files in the folder of the scripts of the product:
 
 A component type has one script or none. Use `readScript` to read both files of a script. Use `checkScript` to check the code of a script. `checkScript` writes nothing. No tool writes a script yet. The tool that writes scripts comes later (#1015). Use `query` to see which component types have a script.
 
-Each target has its own scripts folder. See the topic `workbench-and-product`.
+Each target can have a scripts folder. See the topic `workbench-and-product`.
 
 The sidecar maps the name of each prop to the ID of a field:
 
@@ -66,7 +66,7 @@ Correct each problem of a check, and call `checkScript` again. Tell the designer
 - Keep no state at module level. Keep state in a field of the component.
 - A code file uses only TypeScript syntax that Node.js can strip. It imports types with `import type`.
 - A script imports only files of its folder and types of `@thrashplay/wishem-scripts`. It imports no other package and no Node.js module. A value import of a file of the folder names the file that Node.js loads: the `.ts` path, for example `./colors.ts`. A `.json` file needs `with { type: 'json' }`. A path out of the folder, a reference directive, and `// @ts-nocheck` are problems.
-- The generated types come from `./<Name>.script.gen.ts` with `import type`. The check makes this file in memory, so it passes even when the file is not on the disk yet.
+- The generated types come from `./<Name>.script.gen.js` with `import type`. The check makes this file in memory, so it passes even when the file is not on the disk yet.
 - A script can read the files of its scripts folder and of the Wishem packages that it imports. A script cannot write a file, start a process or a worker, or read the environment. Each of these attempts is a fault with the text `ERR_ACCESS_DENIED`.
 
 ## The events
