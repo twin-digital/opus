@@ -166,7 +166,7 @@ describe('the assets of a view', () => {
   it(
     'types a plain asset as a string and a module of styles as a record',
     () => {
-      const files = { 'a.css': true, 'b.module.css': true }
+      const files = { 'a.css': true, 'b.module.css': true } as const
       pass(`import a from './a.css'\nimport b from './b.module.css'\nexport const s: string = a + b.x\n${VIEW}`, files)
       const wrong = checkView(`import a from './a.css'\nexport const n: number = a\n${VIEW}`, files)
       expect(wrong.problems[0]).toMatchObject({ code: 'TS2322', line: 2 })

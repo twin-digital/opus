@@ -47,7 +47,7 @@ describe('the default export of a view', () => {
       expect(checkView('export default () => <p>a</p>\n').problems).toEqual([])
       const component =
         "import { Component } from 'react'\n" +
-        `${TOOLS}` +
+        TOOLS +
         'export default class V extends Component<{ count: number | undefined; wishem: ViewTools }> {\n  render() {\n    return <p>{this.props.count}</p>\n  }\n}\n'
       expect(checkView(component).problems).toEqual([])
     },
