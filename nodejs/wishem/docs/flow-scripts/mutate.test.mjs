@@ -1,331 +1,168 @@
 // Usage: node --test mutate.test.mjs
-// Each test uses a temporary git repository with a linked worktree and a fake test command.
+// Each test runs the lister in a temporary git repository.
 import assert from 'node:assert/strict'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import {
-  SOURCE,
-  git,
-  idOf,
-  listLines,
-  makeRepo,
-  mutate,
-  prepare,
-  readState,
-  resultsOf,
-  run,
-  runArgs,
-} from './mutate-fixture.mjs'
+import ts from 'typescript'
 
-test('list refuses a named file that differs from HEAD, and names it', (t) => {
-  const repo = makeRepo(t)
-  writeFileSync(join(repo.wt, 'pkg/src/a.ts'), `${SOURCE}// edit\n`)
-  const result = mutate(repo, ['list', 'pkg', 'src/a.ts'])
-  assert.equal(result.status, 2)
-  assert.match(result.out, /commit first.*pkg\/src\/a\.ts/)
-})
-
-test('list gives a usage error for a bad call', (t) => {
-  const repo = makeRepo(t, { 'pkg/src/a.ts': SOURCE, 'pkg/src/a.test.ts': 'x', 'other/b.ts': 'x' })
-  assert.equal(mutate(repo, ['list']).status, 2)
-  assert.equal(mutate(repo, ['list', 'pkg']).status, 2)
-  assert.equal(mutate(repo, ['list', 'pkg', 'src/a.ts', '--nope']).status, 2)
-  assert.match(mutate(repo, ['list', 'pkg', 'src/a.ts', '--max-per-file=5']).out, /unknown option --max-per-file=5/)
-  assert.match(mutate(repo, ['list', 'pkg', 'src/missing.ts']).out, /does not exist/)
-  assert.match(mutate(repo, ['list', 'pkg', 'src/a.test.ts']).out, /test file/)
-  assert.match(mutate(repo, ['list', 'pkg', '../other/b.ts']).out, /not in the package/)
-  assert.equal(mutate(repo, ['bogus']).status, 2)
-})
-
-test('list makes each kind of mutation', (t) => {
-  const repo = makeRepo(t)
-  const result = mutate(repo, ['list', 'pkg', 'src/a.ts'])
-  assert.equal(result.status, 0, result.out)
-  const lines = listLines(repo)
-  const has = (kind, before, after) =>
-    assert.ok(
-      lines.some((l) => l.kind === kind && l.change.includes(before) && l.change.includes(after)),
-      `${kind} ${before} => ${after}\n${lines.map((l) => `${l.kind} ${l.change}`).join('\n')}`,
-    )
-  has('compare', 'if (a > 3)', 'if (a >= 3)')
-  has('equality', 'a === 2', 'a !== 2')
-  has('logical', '&&', '||')
-  has('negate', 'if (a > 3)', 'if (!(a > 3))')
-  has('guard', 'if (a > 3)', 'if (false)')
-  has('early-return', 'return 1', ';')
-  has('call', 'g(1, 2)', ';')
-  has('call', 'cleanup()', ';')
-  has('call', 'await g(a, b)', ';')
-  has('boolean', 'const flag = true', 'const flag = false')
-  has('number', 'a ?? 7', 'a ?? 8')
-  has('await', 'await g(a, b)', 'g(a, b)')
-  has('finally', 'finally {', 'finally {}')
-  has('catch', 'catch (error) {', 'catch (error) {}')
-  has('error-code', "'ENOENT'", "'ENOENT_'")
-  has('optional-arg', 'g(a, b)', 'g(a)')
-  has('nullish', 'a ?? 7', 'const t = a')
-})
-
-test('list leaves out type code, comments, imports, and log text', (t) => {
-  const repo = makeRepo(t)
-  mutate(repo, ['list', 'pkg', 'src/a.ts'])
-  const text = listLines(repo)
-    .map((l) => l.change)
-    .join('\n')
-  for (const left of ['type T', 'interface I', '5 > 3 comment', 'readFileSync', 'console.log', "'hello'"]) {
-    assert.ok(!text.includes(left), `${left} is mutated`)
+const SCRIPT = join(import.meta.dirname, 'mutate.mjs')
+const LIST = '.superpowers/break-test/mutations.json'
+const SOURCE = `export const f = async (a: number, b?: string, o?: { x: number }): Promise<number> => {
+  if (a > 3) return 1
+  if (a === 2 && b) {
+    cleanup()
+    return 2
   }
-})
+  const flag = true
+  const v = a ? 1 : 2
+  const n = o?.x ?? 7
+  await g(a, b)
+  try {
+    g(1, 2)
+  } catch {
+    h()
+  } finally {
+    done()
+  }
+  if (a === 9) throw Object.assign(new Error('x'), { code: 'ENOENT' })
+  return flag ? v + n : 0
+}
+`
 
-test('list gives each mutation one stable id and writes nothing to the worktree', (t) => {
-  const repo = makeRepo(t)
-  mutate(repo, ['list', 'pkg', 'src/a.ts'])
-  const first = listLines(repo)
-  mutate(repo, ['list', 'pkg', 'src/a.ts'])
-  assert.deepEqual(listLines(repo), first)
-  assert.equal(new Set(first.map((l) => l.id)).size, first.length)
-  assert.match(first[0].id, /^a:\d+:[a-z-]+:[0-9a-f]{6}$/)
-  assert.equal(git(repo.wt, 'status', '--porcelain').stdout, '')
-})
-
-test('list keeps at most --max-per-file mutations of a file', (t) => {
-  const repo = makeRepo(t)
-  mutate(repo, ['list', 'pkg', 'src/a.ts'])
-  const all = listLines(repo)
-  assert.ok(all.length > 10)
-  const total = all.length
-  const cut = mutate(repo, ['list', 'pkg', 'src/a.ts', '--max-per-file', '5'])
-  assert.match(cut.out, new RegExp(`pkg/src/a\\.ts: 5 mutations; left out by --max-per-file ${total - 5}\\n`))
-  assert.doesNotMatch(mutate(repo, ['list', 'pkg', 'src/a.ts']).out, /left out/)
-  mutate(repo, ['list', 'pkg', 'src/a.ts', '--max-per-file', '5'])
-  const few = listLines(repo)
-  assert.equal(few.length, 5)
-  for (const line of few) assert.ok(all.some((other) => other.id === line.id))
-})
-
-test('run refuses until setup is done, and names the uncommitted files', (t) => {
-  const repo = makeRepo(t)
-  assert.match(mutate(repo, runArgs(repo, [])).out, /run setup first/)
-  prepare(repo)
-  writeFileSync(join(repo.wt, 'pkg/src/a.ts'), `${SOURCE}// edit\n`)
-  assert.match(mutate(repo, runArgs(repo, [])).out, /commit first.*pkg\/src\/a\.ts/)
-  git(repo.wt, 'checkout', '--', 'pkg/src/a.ts')
-  writeFileSync(join(repo.wt, 'pkg/src/a.test.ts'), 'x')
-  const untracked = mutate(repo, runArgs(repo, []))
-  assert.equal(untracked.status, 2)
-  assert.match(untracked.out, /commit first.*a\.test\.ts/)
-})
-
-test('run records killed with the first failing test, survived, and leaves the worktree clean', (t) => {
-  const repo = makeRepo(t)
-  const killed = idOf(repo, 'compare', 'a >= 3')
-  const survived = idOf(repo, 'boolean', 'const flag = false')
-  const result = run(repo, ['--only', killed, survived], { env: { MUTANT_FAIL: 'a >= 3' } })
-  assert.equal(result.status, 0, result.out)
-  const results = resultsOf(repo)
-  assert.equal(results[killed].state, 'killed')
-  assert.match(results[killed].test, /checks the value/)
-  assert.equal(results[survived].state, 'survived')
-  assert.equal(Object.keys(results).length, 2)
-  assert.equal(git(repo.wt, 'status', '--porcelain').stdout, '')
-})
-
-test('run reports a timeout apart from a kill and runs it again with a longer limit', (t) => {
-  const repo = makeRepo(t)
-  const id = idOf(repo, 'boolean', 'const flag = false')
-  const slow = run(repo, ['--only', id, '--timeout', '3'], {
-    env: { SLEEP_ON: 'const flag = false', SLEEP_MS: '8000' },
-  })
-  assert.equal(slow.status, 0, slow.out)
-  assert.equal(resultsOf(repo)[id].state, 'timeout')
-  assert.equal(resultsOf(repo)[id].limit, 3)
-  const again = run(repo, ['--only', id, '--timeout', '30'], {
-    env: { SLEEP_ON: 'const flag = false', SLEEP_MS: '2000' },
-  })
-  assert.equal(again.status, 0, again.out)
-  assert.equal(resultsOf(repo)[id].state, 'survived')
-})
-
-test('run records a mutation that does not parse as invalid', (t) => {
-  const repo = makeRepo(t)
-  const id = idOf(repo, 'boolean', 'const flag = false')
-  const state = readState(repo)
-  state.mutations.find((m) => m.id === id).replacement = '}}}'
-  writeFileSync(join(repo.wt, '.superpowers/mutate/@t_pkg/state.json'), JSON.stringify(state))
-  const result = run(repo, ['--only', id])
-  assert.equal(result.status, 0, result.out)
-  assert.equal(resultsOf(repo)[id].state, 'invalid')
-  assert.match(resultsOf(repo)[id].reason, /does not compile/)
-})
-
-test('run stops with exit 4 when the baseline fails and marks the mutations not run', (t) => {
-  const repo = makeRepo(t)
-  const id = idOf(repo, 'boolean', 'const flag = false')
-  const result = run(repo, ['--only', id], { env: { FAIL_ALL: '1' } })
-  assert.equal(result.status, 4)
-  assert.match(result.out, /baseline fails.*always fails/)
-  assert.equal(resultsOf(repo)[id].reason, 'baseline fails')
-  const fixed = run(repo, ['--only', id])
-  assert.equal(fixed.status, 0, fixed.out)
-  assert.equal(resultsOf(repo)[id].state, 'survived')
-})
-
-test('a kill whose test fails with no mutation is unclear (flaky), outside the score', (t) => {
-  const repo = makeRepo(t)
-  const id = idOf(repo, 'boolean', 'const flag = false')
-  const result = run(repo, ['--only', id], { env: { FLAKE_FILE: join(repo.base, 'flake') } })
-  assert.equal(result.status, 0, result.out)
-  assert.equal(resultsOf(repo)[id].state, 'unclear')
-  assert.match(resultsOf(repo)[id].reason, /^flaky/)
-  assert.match(
-    mutate(repo, ['report', 'pkg']).out,
-    /TOTAL: \d+ mutations = killed 0, survived 0 \(equivalent 0\), timeout 0, invalid \d+, unclear 1/,
-  )
-})
-
-test('run stops with exit 5 when the resource log shows memory or throttling above the limit', (t) => {
-  const repo = makeRepo(t)
-  const id = idOf(repo, 'boolean', 'const flag = false')
-  const csv = (age, memory, throttled) =>
-    writeFileSync(
-      join(repo.stateDir, 'resources.csv'),
-      `time,mem_pct,throttled_pct\n${new Date(Date.now() - age).toISOString()},${memory},${throttled}\n`,
-    )
-  prepare(repo)
-  csv(1000, 85, 0)
-  const high = run(repo, ['--only', id])
-  assert.equal(high.status, 5)
-  assert.match(high.out, /memory 85/)
-  csv(1000, 10, 25)
-  assert.match(run(repo, ['--only', id]).out, /throttling 25/)
-  assert.equal(resultsOf(repo)[id], undefined)
-  csv(10 * 60_000, 99, 99)
-  assert.equal(run(repo, ['--only', id]).status, 0)
-  csv(1000, 80, 20)
-  assert.equal(run(repo, ['--only', id]).status, 0)
-})
-
-test('run picks the test files that import the file, also by another file', (t) => {
-  const repo = makeRepo(t, {
-    'pkg/src/a.ts': SOURCE,
-    'pkg/src/a.test.ts': "import './a.js'",
-    'pkg/src/b.test.ts': "import './b.js'",
-    'pkg/src/b.ts': 'export const b = 1',
-    'pkg/src/d.ts': "export * from './a.js'",
-    'pkg/src/c.test.ts': "import './d.js'",
-  })
-  const id = idOf(repo, 'boolean', 'const flag = false')
-  const log = join(repo.base, 'args.log')
-  assert.equal(run(repo, ['--only', id], { env: { ARGS_LOG: log } }).status, 0)
-  assert.equal(readFileSync(log, 'utf8').trim().split('\n').at(-1), 'src/a.test.ts src/c.test.ts')
-  const explicit = join(repo.base, 'explicit.log')
-  run(repo, ['--only', id, '--tests', 'src/b.test.ts'], { env: { ARGS_LOG: explicit } })
-  assert.equal(readFileSync(explicit, 'utf8').trim().split('\n').at(-1), 'src/b.test.ts')
-})
-
-test('run uses all test files when no test file imports the file', (t) => {
-  const repo = makeRepo(t, { 'pkg/src/a.ts': SOURCE, 'pkg/src/b.test.ts': 'x', 'pkg/src/c.test.ts': 'y' })
-  const id = idOf(repo, 'boolean', 'const flag = false')
-  const log = join(repo.base, 'args.log')
-  run(repo, ['--only', id], { env: { ARGS_LOG: log } })
-  assert.equal(readFileSync(log, 'utf8').trim().split('\n').at(-1), 'src/b.test.ts src/c.test.ts')
-})
-
-test('run starts each test through heavy with the limits of the rules', (t) => {
-  const repo = makeRepo(t)
-  writeFileSync(join(repo.wt, 'pkg/package.json'), '{"name":"@t/pkg","devDependencies":{"vitest":"1"}}\n')
-  git(repo.wt, 'commit', '-qam', 'vitest')
-  const id = idOf(repo, 'boolean', 'const flag = false')
-  const log = join(repo.base, 'heavy.log')
-  prepare(repo)
-  mutate(repo, ['run', 'pkg', 'src/a.ts', '--only', id], {
-    env: { HEAVY_LOG: log, FAKE_HEAVY_DRY: '1', MUTATE_COMMAND: '' },
-  })
-  const line = readFileSync(log, 'utf8').trim().split('\n').at(-1)
-  assert.match(
-    line,
-    /^env NODE_OPTIONS=--max-old-space-size=1024 NO_COLOR=1 MUTATE_REPORT=\S+ sh -c date \+%s%N >\S+; exec "\$@" sh timeout -k 5 \d+ pnpm exec vitest run --maxWorkers=2 --bail=1 --reporter=json --outputFile=\S+$/,
-  )
-})
-
-const runThree = (repo) => {
-  const killed = idOf(repo, 'compare', 'a >= 3')
-  const first = idOf(repo, 'boolean', 'const flag = false')
-  const second = idOf(repo, 'number', 'a ?? 8')
-  const result = run(repo, ['--only', killed, first, second], { env: { MUTANT_FAIL: 'a >= 3' } })
-  assert.equal(result.status, 0, result.out)
-  return { killed, first, second }
+const makeRepo = (t, files = { 'pkg/src/a.ts': SOURCE }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'mutate-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  spawnSync('git', ['init', '-q'], { cwd: dir })
+  const all = { '.gitignore': '.superpowers/\n', ...files }
+  for (const [name, text] of Object.entries(all)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true })
+    writeFileSync(join(dir, name), text)
+  }
+  return dir
 }
 
-test('report prints the score and each survivor with the line before and after', (t) => {
-  const repo = makeRepo(t)
-  const { first, second } = runThree(repo)
-  const result = mutate(repo, ['report', 'pkg'])
-  assert.equal(result.status, 1)
-  assert.match(result.out, /TOTAL: \d+ mutations = killed 1, survived 2 \(equivalent 0\).*score 33\.3 %/)
-  assert.match(result.out, new RegExp(`SURVIVED ${first} pkg/src/a\\.ts:\\d+ boolean`))
-  assert.match(result.out, /- const flag = true\n\s*\+ const flag = false/)
-  assert.ok(result.out.includes(second))
-  assert.equal(mutate(repo, ['report']).out, result.out)
+const mutate = (dir, args, cwd = dir) => {
+  const r = spawnSync('node', [SCRIPT, ...args], { cwd, encoding: 'utf8' })
+  return { status: r.status, out: r.stdout + r.stderr }
+}
+
+const readList = (dir, path = LIST) => JSON.parse(readFileSync(join(dir, path), 'utf8'))
+
+/** Applies an entry as the runner does. */
+const applyEntry = (text, e) => {
+  const hits = []
+  for (let i = text.indexOf(e.find); i !== -1; i = text.indexOf(e.find, i + 1)) hits.push(i)
+  const at = hits[(e.occurrence ?? 1) - 1]
+  assert.ok(at !== undefined, `${e.id}: no place`)
+  if (e.occurrence === undefined) assert.equal(hits.length, 1, `${e.id}: find is not unique`)
+  return text.slice(0, at) + e.replace + text.slice(at + e.find.length)
+}
+
+const kindOf = (e) => e.id.split(':')[1]
+const syntaxErrors = (text) => ts.transpileModule(text, { reportDiagnostics: true }).diagnostics.length
+
+const treeHash = (dir) => {
+  spawnSync('git', ['add', '-A'], { cwd: dir })
+  return spawnSync('git', ['write-tree'], { cwd: dir, encoding: 'utf8' }).stdout
+}
+
+test('lists each kind, and each mutation is a valid program', (t) => {
+  const dir = makeRepo(t)
+  const r = mutate(dir, ['pkg/src/a.ts'])
+  assert.equal(r.status, 0, r.out)
+  const list = readList(dir)
+  const has = (kind, snippet) =>
+    assert.ok(
+      list.some((e) => kindOf(e) === kind && applyEntry(SOURCE, e).includes(snippet)),
+      `${kind}: ${snippet}`,
+    )
+  has('compare', 'if (a >= 3)')
+  has('equality', 'a !== 2')
+  has('logical', 'a === 2 || b')
+  has('negate', 'if (!(a > 3))')
+  has('guard', 'if (false)')
+  has('early-return', 'if (a > 3) {}')
+  has('early-return', '    ;\n  }')
+  has('call', '    ;\n    return 2')
+  has('call', '  ;\n  try')
+  has('boolean', 'const flag = false')
+  has('nullish', 'const n = o?.x\n')
+  has('await', '  g(a, b)\n')
+  has('finally', 'finally {}')
+  has('catch', 'catch {}')
+  has('number', 'a > 4')
+  has('error-code', "'ENOENT_'")
+  has('optional-arg', 'g(1)')
+  for (const e of list) assert.equal(syntaxErrors(applyEntry(SOURCE, e)), 0, e.id)
+  assert.match(r.out, /pkg\/src\/a\.ts: \d+ listed .*compare \d+/)
 })
 
-test('judge marks a survivor equivalent and the score shows it apart', (t) => {
-  const repo = makeRepo(t)
-  const { first, second, killed } = runThree(repo)
-  assert.equal(mutate(repo, ['judge', first, 'equivalent', 'same result']).status, 0)
-  const partly = mutate(repo, ['report'])
-  assert.match(partly.out, /equivalent 1/)
-  assert.match(partly.out, /adjusted 50\.0 %/)
-  assert.ok(!partly.out.includes(`SURVIVED ${first}`))
-  mutate(repo, ['judge', second, 'equivalent', 'no effect'])
-  const all = mutate(repo, ['report'])
-  assert.equal(all.status, 1, 'the mutations with no result stay open')
-  assert.match(all.out, /adjusted 100\.0 %/)
-  assert.match(readFileSync(join(repo.wt, '.superpowers/mutate/@t_pkg/report.txt'), 'utf8'), /EQUIVALENT .*same result/)
-  assert.equal(mutate(repo, ['judge', killed, 'equivalent', 'x']).status, 1)
+test('find is unique, or occurrence names the place; IDs are unique and stable', (t) => {
+  const twice = `export const f = (a: number) => {\n  if (a) {\n    g()\n  }\n  if (a) {\n    g()\n  }\n}\n`
+  const dir = makeRepo(t, { 'pkg/a.ts': twice })
+  mutate(dir, ['pkg/a.ts'])
+  const list = readList(dir)
+  assert.ok(list.some((e) => e.occurrence === 2))
+  for (const e of list) assert.notEqual(applyEntry(twice, e), twice)
+  assert.equal(new Set(list.map((e) => e.id)).size, list.length)
+  writeFileSync(join(dir, 'pkg/a.ts'), `// top\n// top\n${twice}`)
+  mutate(dir, ['pkg/a.ts', '--out', '.superpowers/b.json'])
+  assert.deepEqual(
+    readList(dir, '.superpowers/b.json').map((e) => e.id),
+    list.map((e) => e.id),
+  )
 })
 
-test('judge gives an error for a bad call or an unknown mutation', (t) => {
-  const repo = makeRepo(t)
-  const { first } = runThree(repo)
-  assert.equal(mutate(repo, ['judge', 'nope:1:call:000000', 'equivalent', 'x']).status, 1)
-  assert.equal(mutate(repo, ['judge', first, 'equivalent']).status, 2)
-  assert.equal(mutate(repo, ['judge', first, 'fine', 'x']).status, 2)
-  assert.equal(mutate(repo, ['judge']).status, 2)
+test('--max keeps the preferred kinds, in a fixed choice, and prints the number left out', (t) => {
+  const dir = makeRepo(t)
+  const first = mutate(dir, ['pkg/src/a.ts', '--max', '4'])
+  const list = readList(dir)
+  assert.equal(list.length, 4)
+  assert.ok(list.every((e) => ['guard', 'negate', 'logical', 'nullish', 'equality'].includes(kindOf(e))))
+  assert.match(first.out, /\d+ left out/)
+  mutate(dir, ['pkg/src/a.ts', '--max', '4', '--force'])
+  assert.deepEqual(readList(dir), list)
 })
 
-test('report keeps to 40 lines and writes the full list to a file', (t) => {
-  const repo = makeRepo(t)
-  mutate(repo, ['list', 'pkg', 'src/a.ts'])
-  const ids = listLines(repo)
-    .slice(0, 24)
-    .map((l) => l.id)
-  assert.equal(run(repo, ['--only', ...ids]).status, 0)
-  const result = mutate(repo, ['report'])
-  const shown = result.out.trimEnd().split('\n')
-  assert.ok(shown.length <= 40, `${shown.length} lines`)
-  assert.match(result.out, /and \d+ more/)
-  const full = readFileSync(join(repo.wt, '.superpowers/mutate/@t_pkg/report.txt'), 'utf8')
-  for (const id of ids) assert.ok(full.includes(id), id)
+test('--kind keeps only the named kinds', (t) => {
+  const dir = makeRepo(t)
+  mutate(dir, ['pkg/src/a.ts', '--kind', 'call', '--kind', 'boolean'])
+  const kinds = new Set(readList(dir).map(kindOf))
+  assert.deepEqual([...kinds].sort(), ['boolean', 'call'])
+  assert.equal(mutate(dir, ['pkg/src/a.ts', '--kind', 'nope', '--force']).status, 2)
 })
 
-test('report lists timeouts and not run mutations apart from the survivors', (t) => {
-  const repo = makeRepo(t)
-  const slow = idOf(repo, 'boolean', 'const flag = false')
-  run(repo, ['--only', slow, '--timeout', '3'], { env: { SLEEP_ON: 'const flag = false', SLEEP_MS: '8000' } })
-  const state = readState(repo)
-  const other = state.mutations.find((m) => m.id !== slow)
-  state.results[other.id] = { state: 'invalid', reason: 'does not compile: TS1005', limit: 1 }
-  writeFileSync(join(repo.wt, '.superpowers/mutate/@t_pkg/state.json'), JSON.stringify(state))
-  const result = mutate(repo, ['report'])
-  assert.equal(result.status, 1)
-  assert.match(result.out, new RegExp(`TIMEOUT ${slow} .*limit 3 s`))
-  assert.match(result.out, /INVALID .*does not compile/)
-  assert.match(result.out, /timeout 1, invalid 1,/)
-  assert.doesNotMatch(result.out, /SURVIVED/)
+test('the script refuses bad calls and an existing list', (t) => {
+  const dir = makeRepo(t, { 'pkg/src/a.ts': SOURCE, 'pkg/src/a.test.ts': 'x', 'pkg/types.d.ts': 'x' })
+  const outside = makeRepo(t, { 'b.ts': SOURCE })
+  symlinkSync(join(outside, 'b.ts'), join(dir, 'pkg/link.ts'))
+  assert.match(mutate(dir, [join(outside, 'b.ts')]).out, /outside the working tree/)
+  assert.match(mutate(dir, ['pkg/link.ts']).out, /outside the working tree/)
+  assert.match(mutate(dir, ['pkg/src/missing.ts']).out, /does not exist/)
+  assert.match(mutate(dir, ['pkg/src/a.test.ts']).out, /test file/)
+  assert.match(mutate(dir, ['pkg/src/a.ts', '--out', 'pkg/out.json']).out, /outside \.superpowers/)
+  assert.match(mutate(dir, ['pkg/src/a.ts', '--out', '.superpowers/../x.json']).out, /outside \.superpowers/)
+  assert.equal(mutate(dir, []).status, 2)
+  assert.equal(mutate(dir, ['pkg/src/a.ts']).status, 0)
+  const again = mutate(dir, ['pkg/src/a.ts'])
+  assert.equal(again.status, 2)
+  assert.match(again.out, /exists.*--force/)
+  assert.equal(mutate(dir, ['pkg/src/a.ts', '--force']).status, 0)
 })
 
-test('report gives exit 2 when there is no state', (t) => {
-  assert.equal(mutate(makeRepo(t), ['report']).status, 2)
+test('the script runs from a sub folder and writes paths relative to the root', (t) => {
+  const dir = makeRepo(t)
+  assert.equal(mutate(dir, ['src/a.ts'], join(dir, 'pkg')).status, 0)
+  assert.ok(readList(dir).every((e) => e.file === 'pkg/src/a.ts'))
+})
+
+test('the script changes no source file', (t) => {
+  const dir = makeRepo(t)
+  const before = treeHash(dir)
+  mutate(dir, ['pkg/src/a.ts'])
+  mutate(dir, ['pkg/src/a.ts', '--out', 'pkg/x.json'])
+  assert.equal(treeHash(dir), before)
 })
