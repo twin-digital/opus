@@ -61,6 +61,7 @@ describe('ProductPanel', () => {
           scope={[{ store: 'product', model }]}
           source='product'
           bytesUrl={(hash) => `/bytes/${hash}`}
+          imports={{ results: [], skipped: 0, onClear: () => undefined }}
           onSource={() => undefined}
           onSelect={() => undefined}
           {...props}
@@ -232,6 +233,7 @@ describe('ProductPanel', () => {
             scope={[{ store: 'product', model: deckModel }]}
             source='product'
             bytesUrl={(hash) => `/bytes/${hash}`}
+            imports={{ results: [], skipped: 0, onClear: () => undefined }}
             onSource={() => undefined}
             selected={DECK}
             onSelect={() => undefined}

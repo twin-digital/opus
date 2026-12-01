@@ -2,10 +2,13 @@ import type { Id, Model } from '@thrashplay/wishem-core'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import { useCallback, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
+import { DropOverlay } from '../components/DropOverlay.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { outcomeText } from '../outcome-text.js'
 import type { PagePort } from './page-port.js'
 import { faultText, useScriptFault } from './script-fault.js'
+import { useFileDrop } from './use-file-drop.js'
+import { useImport } from './use-import.js'
 import { usePart } from './use-part.js'
 import type { StageState } from './use-stage-link.js'
 
@@ -43,6 +46,12 @@ export const ProductTool = ({ port, input, stage }: ProductToolProps): ReactNode
   const wrapper = useRef<HTMLDivElement>(null)
   const focusInInspector = useRef(false)
   const bytesUrl = useCallback((hash: string) => port.bytesUrl(hash), [port])
+  const imported = useImport(
+    input,
+    product?.definitions ?? [],
+    source === 'workbench' ? 'An import adds an asset to the product.' : undefined,
+  )
+  const dragging = useFileDrop(imported.onFiles, product !== undefined)
 
   const exists = model?.entities.some((entity) => entity.id === selected) ?? false
   if (selected !== undefined && !exists) {
@@ -83,6 +92,7 @@ export const ProductTool = ({ port, input, stage }: ProductToolProps): ReactNode
       <ProductPanel
         model={model}
         bytesUrl={bytesUrl}
+        imports={imported.controls}
         scope={
           source === 'product' ?
             [{ store: 'product', model: product }]
@@ -114,6 +124,7 @@ export const ProductTool = ({ port, input, stage }: ProductToolProps): ReactNode
           })
         }
       />
+      {dragging && <DropOverlay />}
     </div>
   )
 }

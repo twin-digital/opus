@@ -5,6 +5,7 @@ import { AssetList } from '../../../components/AssetList.js'
 import { Button } from '../../../components/Button.js'
 import { Callout } from '../../../components/Callout.js'
 import { EntityInspector } from '../../../components/EntityInspector.js'
+import { ImportControls } from '../../../components/ImportControls.js'
 import { Field } from '../../../components/Field.js'
 import { Panel } from '../../../components/Panel.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
@@ -13,7 +14,7 @@ import { Select, type SelectOption } from '../../../components/Select.js'
 import { TextInput } from '../../../components/TextInput.js'
 import { ScriptFaultCallout } from '../../../tools/ScriptFault.js'
 import { Specimen } from '../../Specimen.js'
-import { longItems, specimenBytesUrl, specimenItems } from './AssetSpecimens.js'
+import { idleImports, longItems, longResults, specimenBytesUrl, specimenItems } from './AssetSpecimens.js'
 import { GENERATOR_ENTITY, workbenchModel, workbenchScope } from './workbench-panel.js'
 
 const noop = () => undefined
@@ -121,6 +122,7 @@ export const Narrow = () => (
             scope={workbenchScope}
             source='workbench'
             bytesUrl={specimenBytesUrl}
+            imports={{ ...idleImports, note: 'An import adds an asset to the product.' }}
             onSource={noop}
             selected={GENERATOR_ENTITY}
             onSelect={noop}
@@ -133,6 +135,11 @@ export const Narrow = () => (
     <Specimen label='Asset list, narrow'>
       <div className='w-[390px] max-w-full' data-testid='asset-list-narrow'>
         <AssetList items={[...specimenItems, ...longItems]} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
+    <Specimen label='Import, results, narrow'>
+      <div className='w-[390px] max-w-full' data-testid='import-results-narrow'>
+        <ImportControls {...idleImports} results={longResults} />
       </div>
     </Specimen>
     <Specimen label='Asset list, empty, narrow'>

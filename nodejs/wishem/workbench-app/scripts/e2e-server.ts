@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -16,6 +16,10 @@
 // `.e2e-bytes-scripts/` and its view files (no test file) to `.e2e-bytes-views/`, as for `--run`. The path
 // `/__bytes-requests` answers the number of requests that reached the server for `/bytes/` and
 // `/constructs/<id>/bytes/`.
+// With `--import`, the workbench is the base model with the fixture `tests/fixtures/import/model` in `.e2e-import-model/`,
+// and the product is the sample product with the fixture `tests/fixtures/import/product` (a type `Sound`, a `Sprite`,
+// and the asset of `RING`) in `.e2e-import-product/`. The scripts and the views of the sample product are copied to
+// `.e2e-import-scripts/` and `.e2e-import-views/`, as for `--bytes`. Port 4195.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -41,6 +45,7 @@ const { values } = parseArgs({
     scripts: { type: 'boolean' },
     'stage-send': { type: 'boolean' },
     bytes: { type: 'boolean' },
+    import: { type: 'boolean' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -48,16 +53,18 @@ const { values } = parseArgs({
 const withStageSend = values['stage-send'] === true
 const withRefsWrite = values['refs-write'] === true
 const withBytes = values.bytes === true
+const withImport = values.import === true
 const withRun = values.run === true || withStageSend || withRefsWrite
-const withProductCode = withRun || withBytes
+const withProductCode = withRun || withBytes || withImport
 const withList = values.list === true
 const withRefs = values.refs === true
 const withScripts = values.scripts === true
-const withProduct = values.product === true || withRun || withList || withRefs || withBytes
+const withProduct = values.product === true || withRun || withList || withRefs || withBytes || withImport
 
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
+  : withImport ? 4195
   : withBytes ? 4194
   : withStageSend ? 4191
   : withRefsWrite ? 4193
@@ -71,6 +78,7 @@ const root = resolve(import.meta.dirname, '..')
 const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
+  : withImport ? '.e2e-import-model'
   : withBytes ? '.e2e-bytes-model'
   : withStageSend ? '.e2e-stage-model'
   : withRefsWrite ? '.e2e-refs-write-model'
@@ -86,6 +94,7 @@ const productCopy = resolve(
   withList ? '.e2e-list-product'
   : withRefs ? '.e2e-refs-product'
   : withRefsWrite ? '.e2e-refs-write-product'
+  : withImport ? '.e2e-import-product'
   : withBytes ? '.e2e-bytes-product'
   : withStageSend ? '.e2e-stage-product'
   : withRun ? '.e2e-run-product'
@@ -95,6 +104,7 @@ const viewsCopy = resolve(
   root,
   withStageSend ? '.e2e-stage-views'
   : withRefsWrite ? '.e2e-refs-write-views'
+  : withImport ? '.e2e-import-views'
   : withBytes ? '.e2e-bytes-views'
   : '.e2e-run-views',
 )
@@ -102,6 +112,7 @@ const scriptsCopy = resolve(
   root,
   withStageSend ? '.e2e-stage-scripts'
   : withRefsWrite ? '.e2e-refs-write-product-scripts'
+  : withImport ? '.e2e-import-scripts'
   : withBytes ? '.e2e-bytes-scripts'
   : '.e2e-run-scripts',
 )
@@ -116,6 +127,11 @@ if (withRefsWrite) {
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
   await cp(resolve(fixture, 'product'), productCopy, { recursive: true })
   await cp(resolve(fixture, 'scripts'), refsWriteScriptsCopy, { recursive: true })
+} else if (withImport) {
+  const fixture = resolve(root, 'tests', 'fixtures', 'import')
+  await cp(resolve(fixture, 'model'), copy, { recursive: true })
+  await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
+  await cp(resolve(fixture, 'product'), productCopy, { recursive: true })
 } else if (withBytes) {
   await cp(resolve(root, '..', 'sample-product', 'model'), productCopy, { recursive: true })
   await cp(resolve(root, 'tests', 'fixtures', 'bytes', 'product'), productCopy, { recursive: true })

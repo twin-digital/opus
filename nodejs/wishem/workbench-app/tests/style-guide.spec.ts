@@ -468,7 +468,68 @@ test.describe('components section', () => {
         name: 'Assets',
         exact: true,
       })
-      await expect(assets).toHaveText('AssetsNo assets yet.')
+      await expect(assets).toHaveText('Import PNGAn import adds an asset to the product.AssetsNo assets yet.')
+    })
+
+    test(`${id}: the import specimens show the button, the results, and the overlay`, async ({ page }) => {
+      const idle = specimen(page, id, 'Import, idle')
+      await expect(idle.getByRole('button', { name: 'Import PNG' })).toBeEnabled()
+      await expect(idle.getByRole('status')).toHaveAttribute('aria-atomic', 'false')
+      await expect(idle.getByRole('status')).toHaveText('')
+      await expect(idle.getByRole('button', { name: 'Clear results' })).toHaveCount(0)
+      await expect(idle.locator('input[type="file"]')).toHaveAttribute('tabindex', '-1')
+      await expect(specimen(page, id, 'Import, disabled').getByRole('button', { name: 'Import PNG' })).toBeDisabled()
+      const results = specimen(page, id, 'Import, results')
+      await expect(results.getByRole('status').locator('li')).toHaveText([
+        'ring.pngImported',
+        'notes.txtOnly a PNG file can be imported.',
+        'gold-ring.pngImporting',
+        'next.pngWaiting',
+      ])
+      await expect(results.getByRole('status')).toContainText('1 file was not imported. At most 20 files at a time.')
+      await expect(results.getByRole('button', { name: 'Clear results' })).toBeVisible()
+      const colors = await results
+        .getByRole('status')
+        .locator('li > span:last-child')
+        .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).color))
+      expect(new Set(colors).size).toBe(3)
+      const overlay = specimen(page, id, 'Import, overlay').locator('[data-drop-overlay]')
+      await expect(overlay).toHaveAttribute('aria-hidden', 'true')
+      await expect(overlay).toContainText('Drop PNG files to add assets to the product')
+      const look = await overlay.evaluate((e) => ({
+        events: getComputedStyle(e).pointerEvents,
+        border: getComputedStyle(e.firstElementChild as Element).borderStyle,
+      }))
+      expect(look).toEqual({ events: 'none', border: 'dashed' })
+    })
+
+    test(`${id}: at 390 pixels the import button and the results have the full width and need no horizontal scroll`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const box = specimen(page, id, 'Import, results, narrow').getByTestId('import-results-narrow')
+      await expect(box).toBeVisible()
+      const sizes = await box.evaluate((e) => ({
+        box: e.getBoundingClientRect().width,
+        button: e.querySelector('button')?.getBoundingClientRect().width,
+        scrolls: e.scrollWidth > e.clientWidth,
+      }))
+      expect(sizes.scrolls).toBe(false)
+      expect(sizes.button).toBe(sizes.box - 32)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
+    })
+
+    test(`${id}: the product panel shows the import button in the assets section`, async ({ page }) => {
+      const assets = specimen(page, id, 'Product panel').getByRole('region', { name: 'Assets', exact: true })
+      const button = assets.getByRole('button', { name: 'Import PNG' })
+      await expect(button).toBeEnabled()
+      const header = await assets.locator('[data-assets-header]').boundingBox()
+      const item = await assets.locator('li').first().boundingBox()
+      const at = await button.boundingBox()
+      expect(at?.y ?? 0).toBeGreaterThan((header?.y ?? 0) + (header?.height ?? 0) - 1)
+      expect((at?.y ?? 0) + (at?.height ?? 0)).toBeLessThanOrEqual(item?.y ?? 0)
     })
 
     test(`${id}: the specimens of an asset field show a select with the states of a select`, async ({ page }) => {

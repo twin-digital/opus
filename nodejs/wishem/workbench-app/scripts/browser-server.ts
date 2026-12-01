@@ -2,6 +2,7 @@
 // Usage: node browser-server.ts <command> [args...]
 //
 // Builds the style guide, copies the test build into the browser container, and serves it there.
+// Copies `tests/fixtures/import/drop/` to `/srv/drop` of the container for the trusted drags of the import tests.
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { runBrowserServer } from '@thrashplay/wishem-browser-server/browser-server'
@@ -29,6 +30,13 @@ await runBrowserServer({
         undefined
     if (!copied) {
       fail('cannot copy the test build into the browser container.')
+    }
+
+    const dropped =
+      docker(['exec', container, 'mkdir', '-p', '/srv/drop']) !== undefined &&
+      docker(['cp', `${packageDir}/tests/fixtures/import/drop/.`, `${container}:/srv/drop`]) !== undefined
+    if (!dropped) {
+      fail('cannot copy the files of the drop tests into the browser container.')
     }
 
     const serving = docker(['exec', '-d', container, 'node', '/srv/static-server.ts', '/srv/site', String(STATIC_PORT)])

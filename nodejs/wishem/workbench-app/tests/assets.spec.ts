@@ -14,12 +14,15 @@ import {
   hashOf,
   openWorkbench,
   putRing,
+  startPlay,
   until,
 } from './bytes-support.js'
+import { dragEventOf } from './import-support.js'
 
 // Steps 1 and 3c of "The test guide": the assets section of the page, on the server `--bytes`.
 // The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
 // The longest test ("a save of RING2") has 10 waits (100 seconds) and the hooks `endState` (4 waits, 40 seconds).
+// The test of step 7a has 9 waits (90 seconds) and the hooks (40 seconds).
 // The test limit is 150 seconds.
 test.setTimeout(150_000)
 
@@ -89,6 +92,50 @@ test('a 404 for the bytes of the page address shows not shown', async ({ page })
   await expect(item.locator('img')).toHaveCount(0)
   expect(requests).toBeGreaterThan(0)
   await expect(thumbnail(page, STYLED)).toHaveJSProperty('naturalWidth', 4, { timeout: WAIT_MS })
+})
+
+test('step 7a: a drag of the image of the stage starts no import, and the next drag of files does', async ({
+  page,
+}) => {
+  const { link } = await startPlay()
+  const requests: string[] = []
+  const opened: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/import') {
+      requests.push(request.url())
+    }
+  })
+  page.context().on('page', (other) => opened.push(other.url()))
+  try {
+    await open(page)
+    const stage = page.getByRole('complementary', { name: 'Run' }).locator('img').first()
+    await expect(stage).toHaveJSProperty('naturalWidth', 2, { timeout: WAIT_MS })
+    await page.evaluate(() => {
+      ;(window as unknown as { dragstarts: number }).dragstarts = 0
+      window.addEventListener('dragstart', () => {
+        ;(window as unknown as { dragstarts: number }).dragstarts += 1
+      })
+    })
+    const box = await stage.boundingBox()
+    expect(box).not.toBeNull()
+    await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2)
+    await page.mouse.down()
+    await page.mouse.move(100, 500, { steps: 5 })
+    expect(await page.evaluate(() => (window as unknown as { dragstarts: number }).dragstarts)).toBe(1)
+    expect(await dragEventOf(page, 'dragenter', 'files')).toBe(false)
+    expect(await dragEventOf(page, 'dragover', 'files')).toBe(false)
+    await expect(page.locator('[data-drop-overlay]')).toHaveCount(0, { timeout: WAIT_MS })
+    await page.mouse.up()
+    expect(requests).toEqual([])
+    expect(opened).toEqual([])
+    expect(await dragEventOf(page, 'dragenter', 'files')).toBe(true)
+    expect(await dragEventOf(page, 'dragover', 'files')).toBe(true)
+    await expect(page.locator('[data-drop-overlay]')).toBeVisible({ timeout: WAIT_MS })
+    await dragEventOf(page, 'dragleave', 'files', true)
+    await expect(page.locator('[data-drop-overlay]')).toHaveCount(0, { timeout: WAIT_MS })
+  } finally {
+    link.close()
+  }
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {

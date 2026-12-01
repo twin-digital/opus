@@ -1,0 +1,132 @@
+import { expect, test, type Page } from '@playwright/test'
+import { RING, WAIT_MS, assetFiles, dragEventOf, dropFiles } from './import-support.js'
+
+// Steps 5, 6, 6a, 6b, and 7 of "The test guide", and the drop with a closed link, on the server `--import`.
+// The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
+// The longest test ("21 files") has 8 waits of 10 seconds and one wait of 30 seconds for the 20 imports: 110 seconds.
+// The test limit is 150 seconds.
+test.setTimeout(150_000)
+
+const WAIT = { timeout: WAIT_MS }
+const status = (page: Page) => page.locator('[data-assets] [role="status"]')
+const lines = (page: Page) => status(page).locator('li')
+const importButton = (page: Page) => page.getByRole('button', { name: 'Import PNG' })
+const items = (page: Page) => page.locator('[data-assets] [data-asset-uses]')
+
+/** Opens the page and gives the number of assets that the server has now. */
+const open = async (page: Page) => {
+  await page.goto('/', { timeout: WAIT_MS })
+  await expect(importButton(page)).toBeEnabled(WAIT)
+  return items(page).count()
+}
+
+test('step 5: the button imports a selected file, and the same file again', async ({ page }) => {
+  const before = await open(page)
+  let afterFirst: string[] = []
+  for (const round of [1, 2]) {
+    await importButton(page).focus()
+    const chooser = page.waitForEvent('filechooser', WAIT)
+    await page.keyboard.press('Enter')
+    await (await chooser).setFiles({ name: 'Gold Ring.png', mimeType: 'image/png', buffer: RING })
+    await expect(lines(page)).toHaveText(['Gold Ring.pngImported'], WAIT)
+    await expect(items(page)).toHaveCount(before + round, WAIT)
+    await expect(importButton(page)).toBeFocused(WAIT)
+    if (round === 1) {
+      afterFirst = assetFiles('gold-ring')
+    }
+  }
+  // The same bytes share one asset file.
+  expect(assetFiles('gold-ring')).toEqual(afterFirst)
+})
+
+test('step 6: a drop of notes.txt and Gold Ring.png gives one refusal and one import', async ({ page }) => {
+  const before = await open(page)
+  const prevented = await dropFiles(page, [
+    { name: 'notes.txt', type: 'text/plain', bytes: Buffer.from('text') },
+    { name: 'Gold Ring.png', type: 'image/png' },
+  ])
+  expect(prevented).toEqual([true, true, true])
+  await expect(lines(page)).toHaveText(['notes.txtOnly a PNG file can be imported.', 'Gold Ring.pngImported'], WAIT)
+  await expect(items(page)).toHaveCount(before + 1, WAIT)
+})
+
+test('steps 6a and 6b: 21 files give 20 results, and Clear results moves the focus to Import PNG', async ({ page }) => {
+  const before = await open(page)
+  const files = Array.from({ length: 21 }, (_v, n) => ({ name: `ring ${String(n + 1)}.png`, type: 'image/png' }))
+  await dropFiles(page, files)
+  await expect(status(page)).toContainText('1 file was not imported. At most 20 files at a time.', WAIT)
+  await expect(lines(page)).toHaveCount(20, WAIT)
+  await expect(status(page).getByText('Imported', { exact: true })).toHaveCount(20, { timeout: 30_000 })
+  await expect(items(page)).toHaveCount(before + 20, WAIT)
+  await page.getByRole('button', { name: 'Clear results' }).click()
+  await expect(importButton(page)).toBeFocused(WAIT)
+  await expect(lines(page)).toHaveCount(0, WAIT)
+})
+
+test('step 7: a drag of text keeps its behavior, and a drag of files shows the overlay and leaves', async ({
+  page,
+}) => {
+  await open(page)
+  const overlay = page.locator('[data-drop-overlay]')
+  expect(await dragEventOf(page, 'dragenter', 'text')).toBe(false)
+  expect(await dragEventOf(page, 'dragover', 'text')).toBe(false)
+  await expect(overlay).toHaveCount(0, WAIT)
+  expect(await dragEventOf(page, 'dragenter', 'files')).toBe(true)
+  await expect(overlay).toBeVisible(WAIT)
+  await expect(overlay).toContainText('Drop PNG files to add assets to the product', WAIT)
+  await dragEventOf(page, 'dragleave', 'files', false)
+  await expect(overlay).toBeVisible(WAIT)
+  await dragEventOf(page, 'dragleave', 'files', true)
+  await expect(overlay).toHaveCount(0, WAIT)
+})
+
+/** A trusted drag of `/srv/drop/Gold Ring.png` of the browser container, with the CDP of the page. */
+const trustedDrop = async (page: Page) => {
+  const session = await page.context().newCDPSession(page)
+  const data = { items: [], files: ['/srv/drop/Gold Ring.png'], dragOperationsMask: 1 }
+  const [x, y] = [640, 300]
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+    await session.send('Input.dispatchDragEvent', { type, x, y, data })
+  }
+  await session.detach()
+}
+
+test('a trusted drop imports the file, and the browser opens no page', async ({ page }) => {
+  const before = await open(page)
+  const opened: string[] = []
+  page.context().on('page', (other) => opened.push(other.url()))
+  const url = page.url()
+  await trustedDrop(page)
+  await expect(lines(page)).toHaveText(['Gold Ring.pngImported'], WAIT)
+  await expect(items(page)).toHaveCount(before + 1, WAIT)
+  expect(page.url()).toBe(url)
+  expect(opened).toEqual([])
+})
+
+test('a trusted drop with a closed link keeps the page and shows a result', async ({ page }) => {
+  const sockets: { close: () => void }[] = []
+  let blocked = false
+  await page.routeWebSocket(/\/link$/, (socket) => {
+    if (blocked) {
+      void socket.close()
+      return
+    }
+    socket.connectToServer()
+    sockets.push({ close: () => void socket.close() })
+  })
+  await open(page)
+  const opened: string[] = []
+  page.context().on('page', (other) => opened.push(other.url()))
+  const url = page.url()
+  blocked = true
+  sockets.forEach((socket) => {
+    socket.close()
+  })
+  await trustedDrop(page)
+  await expect(lines(page)).toHaveText(
+    ['Gold Ring.pngThe asset is not added. The workbench does not run. Start it, and try again.'],
+    WAIT,
+  )
+  expect(page.url()).toBe(url)
+  expect(opened).toEqual([])
+})

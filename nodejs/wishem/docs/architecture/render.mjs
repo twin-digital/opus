@@ -1738,7 +1738,7 @@ const pPanel = el(
   P_ROW(4),
   'Product panel',
   '[Component: React]',
-  'Lists the entities of a model and changes a field value or a flag.',
+  'Lists entities and assets, changes a value or a flag, and imports PNG files.',
 )
 const pRun = el(
   'component',
@@ -1766,7 +1766,7 @@ const pProductViews = el(
 )
 
 // One lane at the left of the cards for each arrow that goes up to the top. The lower the card, the further out the lane.
-const P_LANE = { stage: 34, run: 64, panel: 94 }
+const P_LANE = { stage: 34, run: 64, panel: 94, assets: 109 }
 const P_PANEL_Y = 362
 const P_RUN_Y = 302
 const P_BELOW_RENDERER = P_ROW(2) + CARD_H
@@ -1777,7 +1777,7 @@ const componentsPage = {
   name: 'components-page',
   title: 'Component diagram: the page of the workbench',
   description:
-    'The page has ten components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The views, the product panel, the run controls, and the stage draw with the catalog.',
+    'The page has ten components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The views, the product panel, the run controls, and the stage draw with the catalog.',
   width: WIDTH_PX,
   height: P_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1822,10 +1822,16 @@ const componentsPage = {
     rel(
       'quiet',
       [left(pPanel), [P_LANE.panel, P_MID(4)], [P_LANE.panel, P_PANEL_Y], [620, P_PANEL_Y], top(pClient, 620)],
-      'Reads part product or store, as the select Model gives\nSends the field and enabled inputs to that store\n[ports]',
+      'Reads part product or store, as the select Model gives\nSends the field and enabled inputs to that store\nSends add-asset to the store product\n[ports]',
       [380, P_PANEL_Y],
     ),
     rel('quiet', [right(pPanel), left(pCatalog, P_MID(4))], 'Draws with', [478, P_MID(4)]),
+    rel(
+      'quiet',
+      [left(pPanel, P_ROW(4) + 24), [P_LANE.assets, P_ROW(4) + 24], [P_LANE.assets, 164], left(pProcess, 164)],
+      'Gets thumbnails, sends imported files [HTTP]',
+      [308, 164],
+    ),
 
     // The run controls and the stage
     rel(

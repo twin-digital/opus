@@ -1,0 +1,104 @@
+import { readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import type { Model } from '@thrashplay/wishem-core'
+import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
+import type { Page } from '@playwright/test'
+import { RING2, within } from './bytes-support.js'
+
+export { H1, H2, RING, RING2, WAIT_MS, until, within } from './bytes-support.js'
+
+// The helpers of the specs that share the server `--import`.
+export const IMPORT_BASE = 'http://127.0.0.1:4195'
+export const IMPORT_LINK = 'ws://127.0.0.1:4195/link'
+export const IMPORT_ASSETS = resolve(import.meta.dirname, '..', '.e2e-import-product', 'assets')
+
+/**
+ * The names in the asset folder of the product that start with `prefix`.
+ */
+export const assetFiles = (prefix: string) => readdirSync(IMPORT_ASSETS).filter((name) => name.startsWith(prefix))
+
+/**
+ * A link to the workbench of the server `--import` with an input port. A link that opens after the limit is closed.
+ */
+export const openImportWorkbench = async () => {
+  const socket = new WebSocket(IMPORT_LINK)
+  const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }]))
+  try {
+    const link = await within('open of the workbench', opening)
+    return { link, port: link.ports.guide }
+  } catch (error) {
+    socket.close()
+    void opening.then(
+      (late) => {
+        late.close()
+      },
+      () => undefined,
+    )
+    throw error
+  }
+}
+
+/**
+ * The number of assets in the part `product`.
+ */
+export const assetCount = (port: { read: () => Record<string, unknown> }) =>
+  (port.read().product as Model | undefined)?.assets.length ?? 0
+
+export interface DropFile {
+  name: string
+  type: string
+  /** Default: `RING2`. */
+  bytes?: Buffer
+}
+
+/**
+ * Dispatches `dragenter`, `dragover`, and `drop` events with a `DataTransfer` of files, on the body of the page.
+ * Gives `defaultPrevented` of each event.
+ */
+export const dropFiles = (page: Page, files: DropFile[]): Promise<boolean[]> =>
+  page.evaluate(
+    (given) => {
+      const transfer = new DataTransfer()
+      for (const file of given) {
+        transfer.items.add(
+          new File([Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0))], file.name, { type: file.type }),
+        )
+      }
+      return ['dragenter', 'dragover', 'drop'].map((type) => {
+        const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer })
+        document.body.dispatchEvent(event)
+        return event.defaultPrevented
+      })
+    },
+    files.map((file) => ({ name: file.name, type: file.type, base64: (file.bytes ?? RING2).toString('base64') })),
+  )
+
+/**
+ * Dispatches one made drag event on the body of the page. `files` makes a drag with `Files`, and `text` one with text.
+ * Gives `defaultPrevented`.
+ */
+export const dragEventOf = (
+  page: Page,
+  type: 'dragenter' | 'dragover' | 'dragleave',
+  kind: 'files' | 'text',
+  relatedTargetIsNull = false,
+): Promise<boolean> =>
+  page.evaluate(
+    ({ type: eventType, kind: dragKind, leave }) => {
+      const transfer = new DataTransfer()
+      if (dragKind === 'files') {
+        transfer.items.add(new File([new Uint8Array([1])], 'a.png', { type: 'image/png' }))
+      } else {
+        transfer.setData('text/plain', 'a selected text')
+      }
+      const event = new DragEvent(eventType, {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: transfer,
+        relatedTarget: leave ? null : document.body,
+      })
+      document.body.dispatchEvent(event)
+      return event.defaultPrevented
+    },
+    { type, kind, leave: relatedTargetIsNull },
+  )

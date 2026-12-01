@@ -20,7 +20,7 @@ import {
 } from '../../../components/FieldRow.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
 import { Specimen } from '../../Specimen.js'
-import { RING_HASH, specimenBytesUrl, WIDE_HASH } from './AssetSpecimens.js'
+import { idleImports, RING_HASH, specimenBytesUrl, WIDE_HASH } from './AssetSpecimens.js'
 import { GENERATOR_ENTITY, workbenchModel, workbenchScope } from './workbench-panel.js'
 
 const field = (id: string, type: FieldDefinition['type']): FieldDefinition => ({ id: `f_${id}`, label: id, type })
@@ -521,6 +521,7 @@ export const ProductPanelSpecimens = () => (
           scope={[{ store: 'product', model }]}
           source='product'
           bytesUrl={specimenBytesUrl}
+          imports={idleImports}
           onSource={select}
           selected={SAMPLE_ENTITY}
           onSelect={select}
@@ -536,6 +537,7 @@ export const ProductPanelSpecimens = () => (
           scope={workbenchScope}
           source='workbench'
           bytesUrl={specimenBytesUrl}
+          imports={{ ...idleImports, note: 'An import adds an asset to the product.' }}
           onSource={select}
           selected={GENERATOR_ENTITY}
           onSelect={select}
