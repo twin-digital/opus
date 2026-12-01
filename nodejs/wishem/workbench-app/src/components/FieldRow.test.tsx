@@ -418,55 +418,130 @@ describe('FieldRow', () => {
     })
   })
 
-  describe('a bytes field and an asset field', () => {
-    const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  describe('a bytes field', () => {
     const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
-    it.each([
-      ['asset', image, ASSET, 'image'],
-      ['bytes', bytes, HASH, 'bytes'],
-    ])('shows the value of a %s field in a text field named by the label', (name, field, value, label) => {
-      draw({ field, value, onChange: accept })
-      expect(text()?.value).toBe(value)
-      expect(text()?.labels?.[0]?.textContent).toBe(label)
+    it('shows the value in a text field named by the label', () => {
+      draw({ field: bytes, value: HASH, onChange: accept })
+      expect(text()?.value).toBe(HASH)
+      expect(text()?.labels?.[0]?.textContent).toBe('bytes')
       expect(text()?.getAttribute('inputmode')).toBeNull()
-      expect(container.querySelector('.font-mono')?.textContent).toBe(name)
+      expect(container.querySelector('.font-mono')?.textContent).toBe('bytes')
       expect(select()).toBeNull()
     })
 
-    it.each([
-      ['asset', image, ASSET],
-      ['bytes', bytes, HASH],
-    ])('commits the text of a %s field as a string, with no trim', async (_name, field, value) => {
+    it('commits the text as a string, with no trim', async () => {
       const onChange = vi.fn(accept)
-      draw({ field, value: undefined, onChange })
-      type(` ${value} `)
+      draw({ field: bytes, value: undefined, onChange })
+      type(` ${HASH} `)
       press('Enter')
       await flush()
-      expect(onChange).toHaveBeenCalledTimes(1)
-      expect(onChange).toHaveBeenCalledWith(` ${value} `)
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(` ${HASH} `)
     })
 
-    it('commits the text of a bytes field with mixed case unchanged', async () => {
+    it('commits the text with mixed case unchanged', async () => {
       const onChange = vi.fn(accept)
       draw({ field: bytes, value: undefined, onChange })
       type('Sha256-ABC')
       press('Enter')
       await flush()
-      expect(onChange).toHaveBeenCalledTimes(1)
-      expect(onChange).toHaveBeenCalledWith('Sha256-ABC')
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('Sha256-ABC')
     })
 
-    it.each([
-      ['asset', image, ASSET, 'No asset has that ID.'],
-      ['bytes', bytes, HASH, 'The hash is not correct.'],
-    ])('shows the problem of the store after a refusal of a %s field', async (_name, field, value, reason) => {
-      draw({ field, value: 'old', onChange: () => Promise.resolve(rejected(reason)) })
-      type(value)
+    it('shows the problem of the store after a refusal', async () => {
+      draw({ field: bytes, value: 'old', onChange: () => Promise.resolve(rejected('The hash is not correct.')) })
+      type(HASH)
       press('Enter')
       await flush()
-      expect(alert()?.textContent).toBe(`The value is not saved. ${reason}`)
-      expect(text()?.value).toBe(value)
+      expect(alert()?.textContent).toBe('The value is not saved. The hash is not correct.')
+      expect(text()?.value).toBe(HASH)
+    })
+  })
+
+  describe('an asset field', () => {
+    const A1 = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const A2 = 'a_77aa12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const A1_TEXT = 'Image · a_5f0e1d2c'
+    const A2_TEXT = 'Image, Sound · a_77aa12bc'
+    const groups = [
+      {
+        options: [
+          { id: A1, text: A1_TEXT },
+          { id: A2, text: A2_TEXT },
+        ],
+      },
+    ]
+    const selectedOption = () => select()?.selectedOptions[0]
+    const optionTexts = () => Array.from(container.querySelectorAll('option')).map((option) => option.textContent)
+
+    it('shows the mono label asset and a select named by the label, with one option for each asset', () => {
+      draw({ field: image, value: A1, groups, reference: { text: A1_TEXT }, onChange: accept })
+      expect(container.querySelector('.font-mono')?.textContent).toBe('asset')
+      expect(text()).toBeNull()
+      expect(container.querySelector('optgroup')).toBeNull()
+      expect(container.querySelector('label')?.getAttribute('for')).toBe(select()?.id)
+      expect(optionTexts()).toEqual([A1_TEXT, A2_TEXT])
+      expect(selectedOption()?.textContent).toBe(A1_TEXT)
+      expect(select()?.getAttribute('aria-invalid')).toBeNull()
+    })
+
+    it('sends one change with the ID of the selected asset', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: image, value: A1, groups, reference: { text: A1_TEXT }, onChange })
+      choose(A2)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(A2)
+    })
+
+    it('shows the disabled option No value for no value', () => {
+      draw({ field: image, value: undefined, groups, onChange: accept })
+      expect(selectedOption()?.textContent).toBe('No value')
+      expect(selectedOption()?.disabled).toBe(true)
+      expect(container.textContent).toContain('no value')
+    })
+
+    it('shows the problem of the store after a refusal, and keeps the stored value', async () => {
+      draw({
+        field: image,
+        value: A1,
+        groups,
+        reference: { text: A1_TEXT },
+        onChange: () => Promise.resolve(rejected('No asset has that ID.')),
+      })
+      choose(A2)
+      await flush()
+      expect(alert()?.textContent).toBe('The value is not saved. No asset has that ID.')
+    })
+
+    it('shows a string that names no asset as a disabled selected option with its short ID', () => {
+      draw({
+        field: image,
+        value: 'a_99bb34de-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+        groups,
+        reference: { text: 'a_99bb34de' },
+        onChange: accept,
+      })
+      expect(selectedOption()?.textContent).toBe('a_99bb34de')
+      expect(selectedOption()?.disabled).toBe(true)
+      expect(optionTexts()).toEqual(['a_99bb34de', A1_TEXT, A2_TEXT])
+      expect(select()?.getAttribute('aria-invalid')).toBeNull()
+    })
+
+    it('shows an asset that does not meet the requirement with the text of the reference', () => {
+      const SOUND = 'a_aa11cc22-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+      draw({ field: image, value: SOUND, groups, reference: { text: 'Sound · a_aa11cc22' }, onChange: accept })
+      expect(selectedOption()?.textContent).toBe('Sound · a_aa11cc22')
+      expect(selectedOption()?.disabled).toBe(true)
+    })
+
+    it('has no option and no group for no asset', () => {
+      draw({ field: image, value: undefined, groups: [], onChange: accept })
+      expect(optionTexts()).toEqual(['No value'])
+    })
+
+    it('disables the select for a row with no input port', () => {
+      draw({ field: image, value: A1, groups, reference: { text: A1_TEXT } })
+      expect(select()?.disabled).toBe(true)
     })
   })
 

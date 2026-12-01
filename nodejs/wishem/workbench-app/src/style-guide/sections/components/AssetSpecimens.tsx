@@ -1,0 +1,114 @@
+import { DropOverlay } from '../../../components/DropOverlay.js'
+import { ImportControls, type ImportControlsProps, type ImportResult } from '../../../components/ImportControls.js'
+import { AssetList } from '../../../components/AssetList.js'
+import type { AssetItem } from '../../../components/assets.js'
+import { Thumbnail } from '../../../components/Thumbnail.js'
+import { Specimen } from '../../Specimen.js'
+
+export const RING_HASH = `sha256-${'1'.repeat(64)}`
+export const WIDE_HASH = `sha256-${'2'.repeat(64)}`
+const RING_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP4tNL6v6zfjf8MIALEAQBYxwov8sTjXwAAAABJRU5ErkJggg=='
+const WIDE_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFklEQVR4nGP4tNL6v6zfjf9ii73+AwAu1gcapbvY2AAAAABJRU5ErkJggg=='
+
+/**
+ * The addresses of the specimens are `data:` URLs, so the style guide requests nothing from a different host.
+ */
+export const specimenBytesUrl = (hash: string): string => {
+  const data = hash === WIDE_HASH ? WIDE_PNG : RING_PNG
+  return `data:image/png;base64,${data}`
+}
+
+export const specimenItems: AssetItem[] = [
+  { id: 'a_5f0e1d2c-0001', label: 'Image', shortId: 'a_5f0e1d2c', enabled: true, uses: 1, hash: RING_HASH },
+  { id: 'a_77aa12bc-0002', label: 'Image, Sound', shortId: 'a_77aa12bc', enabled: false, uses: 0 },
+  { id: 'a_3c9d8e7f-0003', label: 'Wide banner', shortId: 'a_3c9d8e7f', enabled: true, uses: 2, hash: WIDE_HASH },
+]
+
+const noop = () => undefined
+
+/**
+ * The import controls of the specimens of the product panel: idle, with the button enabled.
+ */
+export const idleImports: ImportControlsProps = { results: [], skipped: 0, onFiles: noop, onClear: noop }
+
+const results: ImportResult[] = [
+  { id: 1, name: 'ring.png', state: 'imported' },
+  { id: 2, name: 'notes.txt', state: 'failed', text: 'Only a PNG file can be imported.' },
+  { id: 3, name: 'gold-ring.png', state: 'importing' },
+  { id: 4, name: 'next.png', state: 'waiting' },
+]
+export const longResults: ImportResult[] = [
+  { id: 1, name: `${'a'.repeat(255)}.png`, state: 'failed', text: 'The file name cannot be used.' },
+  ...results.slice(0, 1),
+]
+
+export const longItems: AssetItem[] = [
+  {
+    id: 'a_9b8a7c6d-0004',
+    label: 'An image with a very long name that does not fit the width of the column',
+    shortId: 'a_9b8a7c6d',
+    enabled: false,
+    uses: 12,
+    hash: WIDE_HASH,
+  },
+]
+
+/**
+ * The thumbnail in each state, the asset list with assets and with none, and the import controls. The images are `data:` URLs.
+ * The loading state is the thumbnail that holds its first state (`held`): an empty square with an image that is not visible.
+ */
+export const AssetSpecimens = () => (
+  <>
+    <Specimen label='Thumbnail'>
+      <div className='flex flex-wrap items-start gap-4 p-4' data-testid='thumbnails'>
+        <div data-testid='thumbnail-loading'>
+          <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} initial='held' />
+        </div>
+        <div data-testid='thumbnail-square'>
+          <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} />
+        </div>
+        <div data-testid='thumbnail-wide'>
+          <Thumbnail hash={WIDE_HASH} bytesUrl={specimenBytesUrl} />
+        </div>
+        <div data-testid='thumbnail-none'>
+          <Thumbnail bytesUrl={specimenBytesUrl} />
+        </div>
+        <div data-testid='thumbnail-not-shown'>
+          <Thumbnail hash={RING_HASH} bytesUrl={specimenBytesUrl} initial='not-shown' />
+        </div>
+      </div>
+    </Specimen>
+    <Specimen label='Asset list'>
+      <div className='w-72' data-testid='asset-list'>
+        <AssetList items={specimenItems} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, empty'>
+      <div className='w-72' data-testid='asset-list-empty'>
+        <AssetList items={[]} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
+    <Specimen label='Import, idle'>
+      <div className='w-72' data-testid='import-idle'>
+        <ImportControls {...idleImports} />
+      </div>
+    </Specimen>
+    <Specimen label='Import, disabled'>
+      <div className='w-72' data-testid='import-disabled'>
+        <ImportControls {...idleImports} onFiles={undefined} />
+      </div>
+    </Specimen>
+    <Specimen label='Import, results'>
+      <div className='w-72' data-testid='import-results'>
+        <ImportControls {...idleImports} results={results} skipped={1} />
+      </div>
+    </Specimen>
+    <Specimen label='Import, overlay'>
+      <div className='relative h-48 w-full overflow-hidden bg-ground' data-testid='import-overlay'>
+        <DropOverlay contained />
+      </div>
+    </Specimen>
+  </>
+)

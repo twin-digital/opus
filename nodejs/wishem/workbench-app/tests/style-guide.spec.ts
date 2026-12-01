@@ -48,6 +48,17 @@ const fitViewport = async (page: Page, testId: string) => {
   )
 }
 
+/**
+ * Scrolls each image of the element into view, and waits for its `load`.
+ */
+const imagesLoaded = async (page: Page, testId: string) => {
+  const images = page.getByTestId(testId).locator('img')
+  for (const image of await images.all()) {
+    await image.scrollIntoViewIfNeeded()
+    await expect.poll(async () => image.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true)
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/style-guide.html')
   await page.evaluate(async () => document.fonts.ready)
@@ -58,6 +69,7 @@ for (const section of sections) {
     const id = `${section}-${theme}`
 
     test(`${id}: screenshot`, async ({ page }) => {
+      await imagesLoaded(page, id)
       await isolate(page, id)
       await fitViewport(page, id)
       await expect(page.getByTestId(id)).toHaveScreenshot(`${id}.png`)
@@ -434,6 +446,181 @@ test.describe('components section', () => {
       await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset a_5f0e1d2c')
     })
 
+    test(`${id}: the product panel has the assets section, 288 pixels wide, below the list`, async ({ page }) => {
+      await imagesLoaded(page, id)
+      const panel = specimen(page, id, 'Product panel')
+      const list = panel.getByRole('navigation', { name: 'Entities' })
+      const assets = panel.getByRole('region', { name: 'Assets', exact: true })
+      await expect(assets.locator('li')).toHaveCount(2)
+      await expect(assets.locator('[data-asset-uses]')).toHaveText(['0 uses', '0 uses'])
+      const listBox = await list.boundingBox()
+      const assetsBox = await assets.boundingBox()
+      expect((await list.locator('..').boundingBox())?.width).toBe(288)
+      expect(assetsBox?.width).toBe(listBox?.width)
+      expect(assetsBox?.x).toBe(listBox?.x)
+      expect(assetsBox?.y ?? 0).toBeGreaterThanOrEqual((listBox?.y ?? 0) + (listBox?.height ?? 0))
+      const inspector = panel.getByText('Select an entity to change it.').or(panel.getByRole('group').first())
+      expect((await inspector.first().boundingBox())?.x ?? 0).toBeGreaterThanOrEqual(
+        (assetsBox?.x ?? 0) + (assetsBox?.width ?? 0),
+      )
+    })
+
+    test(`${id}: the specimen of the workbench model shows the zero state in the assets section`, async ({ page }) => {
+      const assets = specimen(page, id, 'Product panel, workbench').getByRole('region', {
+        name: 'Assets',
+        exact: true,
+      })
+      await expect(assets).toHaveText('Import PNGAn import adds an asset to the product.AssetsNo assets yet.')
+    })
+
+    test(`${id}: the import specimens show the button, the results, and the overlay`, async ({ page }) => {
+      const idle = specimen(page, id, 'Import, idle')
+      await expect(idle.getByRole('button', { name: 'Import PNG' })).toBeEnabled()
+      await expect(idle.getByRole('status')).toHaveAttribute('aria-atomic', 'false')
+      await expect(idle.getByRole('status')).toHaveText('')
+      await expect(idle.getByRole('button', { name: 'Clear results' })).toHaveCount(0)
+      await expect(idle.locator('input[type="file"]')).toHaveAttribute('tabindex', '-1')
+      await expect(specimen(page, id, 'Import, disabled').getByRole('button', { name: 'Import PNG' })).toBeDisabled()
+      const results = specimen(page, id, 'Import, results')
+      await expect(results.getByRole('status').locator('li')).toHaveText([
+        'ring.pngImported',
+        'notes.txtOnly a PNG file can be imported.',
+        'gold-ring.pngImporting',
+        'next.pngWaiting',
+      ])
+      await expect(results.getByRole('status')).toContainText('1 file was not imported. At most 20 files at a time.')
+      await expect(results.getByRole('button', { name: 'Clear results' })).toBeVisible()
+      const colors = await results
+        .getByRole('status')
+        .locator('li > span:last-child')
+        .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).color))
+      expect(new Set(colors).size).toBe(3)
+      const overlay = specimen(page, id, 'Import, overlay').locator('[data-drop-overlay]')
+      await expect(overlay).toHaveAttribute('aria-hidden', 'true')
+      await expect(overlay).toContainText('Drop PNG files to add assets to the product')
+      const look = await overlay.evaluate((e) => ({
+        events: getComputedStyle(e).pointerEvents,
+        border: getComputedStyle(e.firstElementChild as Element).borderStyle,
+      }))
+      expect(look).toEqual({ events: 'none', border: 'dashed' })
+    })
+
+    test(`${id}: at 390 pixels the import button and the results have the full width and need no horizontal scroll`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const box = specimen(page, id, 'Import, results, narrow').getByTestId('import-results-narrow')
+      await expect(box).toBeVisible()
+      const sizes = await box.evaluate((e) => ({
+        box: e.getBoundingClientRect().width,
+        button: e.querySelector('button')?.getBoundingClientRect().width,
+        scrolls: e.scrollWidth > e.clientWidth,
+      }))
+      expect(sizes.scrolls).toBe(false)
+      expect(sizes.button).toBe(sizes.box - 32)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
+    })
+
+    test(`${id}: the product panel shows the import button in the assets section`, async ({ page }) => {
+      const assets = specimen(page, id, 'Product panel').getByRole('region', { name: 'Assets', exact: true })
+      const button = assets.getByRole('button', { name: 'Import PNG' })
+      await expect(button).toBeEnabled()
+      const header = await assets.locator('[data-assets-header]').boundingBox()
+      const item = await assets.locator('li').first().boundingBox()
+      const at = await button.boundingBox()
+      expect(at?.y ?? 0).toBeGreaterThan((header?.y ?? 0) + (header?.height ?? 0) - 1)
+      expect((at?.y ?? 0) + (at?.height ?? 0)).toBeLessThanOrEqual(item?.y ?? 0)
+    })
+
+    test(`${id}: the specimens of an asset field show a select with the states of a select`, async ({ page }) => {
+      const select = (label: string) => specimen(page, id, label).getByRole('combobox', { name: 'image' })
+      await expect(select('Field row, asset')).toBeEnabled()
+      await expect(select('Field row, asset').locator('option')).toHaveCount(2)
+      await expect(select('Field row, asset').locator('option:checked')).toHaveText('Image · a_5f0e1d2c')
+      await expect(select('Field row, asset').locator('optgroup')).toHaveCount(0)
+      await expect(specimen(page, id, 'Field row, asset, no value')).toContainText('no value')
+      await expect(select('Field row, asset, no value').locator('option:checked')).toHaveText('No value')
+      const stray = select('Field row, asset, not an option').locator('option:checked')
+      await expect(stray).toHaveText('a_00000000')
+      await expect(stray).toBeDisabled()
+      await expect(specimen(page, id, 'Field row, asset, not saved').getByRole('alert')).toHaveText(
+        'The value is not saved. The workbench does not run. Start it, and try again.',
+      )
+    })
+
+    test(`${id}: the thumbnails show each state, and a wide image keeps its ratio`, async ({ page }) => {
+      const thumbnails = specimen(page, id, 'Thumbnail')
+      await imagesLoaded(page, id)
+      await expect(thumbnails.getByTestId('thumbnail-none')).toHaveText('no image')
+      await expect(thumbnails.getByTestId('thumbnail-not-shown')).toHaveText('not shown')
+      await expect(thumbnails.getByTestId('thumbnail-not-shown').locator('img')).toHaveCount(0)
+      await expect(thumbnails.getByTestId('thumbnail-loading')).toHaveText('')
+      await expect(thumbnails.getByTestId('thumbnail-loading').locator('img')).toHaveCount(1)
+      await expect(thumbnails.getByTestId('thumbnail-loading').locator('img')).toBeHidden()
+      const wide = thumbnails.getByTestId('thumbnail-wide').locator('img')
+      const look = await wide.evaluate((e: HTMLImageElement) => ({
+        width: e.getBoundingClientRect().width,
+        natural: [e.naturalWidth, e.naturalHeight],
+        fit: getComputedStyle(e).objectFit,
+        rendering: getComputedStyle(e).imageRendering,
+        alt: e.alt,
+        draggable: e.draggable,
+      }))
+      expect(look.width).toBeGreaterThanOrEqual(46)
+      expect(look).toMatchObject({ natural: [3, 1], fit: 'contain', rendering: 'pixelated', alt: '', draggable: false })
+      const square = await thumbnails.getByTestId('thumbnail-square').boundingBox()
+      expect([square?.width, square?.height]).toEqual([48, 48])
+    })
+
+    test(`${id}: a drag of a thumbnail starts no dragstart`, async ({ page }) => {
+      await imagesLoaded(page, id)
+      await page.evaluate(() => {
+        ;(window as { dragstarts?: number }).dragstarts = 0
+        window.addEventListener('dragstart', () => {
+          ;(window as { dragstarts?: number }).dragstarts = ((window as { dragstarts?: number }).dragstarts ?? 0) + 1
+        })
+      })
+      const box = await specimen(page, id, 'Thumbnail').getByTestId('thumbnail-wide').locator('img').boundingBox()
+      expect(box).not.toBeNull()
+      const x = (box?.x ?? 0) + (box?.width ?? 0) / 2
+      const y = (box?.y ?? 0) + (box?.height ?? 0) / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 60, y + 40, { steps: 5 })
+      await page.mouse.up()
+      expect(await page.evaluate(() => (window as { dragstarts?: number }).dragstarts)).toBe(0)
+    })
+
+    test(`${id}: the asset list shows the items, and the empty list shows the zero state`, async ({ page }) => {
+      const list = specimen(page, id, 'Asset list')
+      await expect(list.locator('[data-assets-header]')).toHaveText('Assets3')
+      await expect(list.locator('li')).toHaveCount(3)
+      await expect(list.locator('[data-asset-uses]')).toHaveText(['1 use', '0 uses', '2 uses'])
+      await expect(list.getByText('Disabled', { exact: true })).toHaveCount(1)
+      await expect(list.locator('button, a, input, select, [tabindex]')).toHaveCount(0)
+      await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
+    })
+
+    test(`${id}: at 390 pixels the asset list wraps a long label and needs no horizontal scroll`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      for (const [testId, label] of [
+        ['asset-list-narrow', 'Asset list, narrow'],
+        ['asset-list-empty-narrow', 'Asset list, empty, narrow'],
+      ] as const) {
+        const box = specimen(page, id, label).getByTestId(testId)
+        await expect(box).toBeVisible()
+        expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
+      const label = specimen(page, id, 'Asset list, narrow').locator('[data-asset-label]').last()
+      const lineHeight = await label.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+      expect((await label.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5)
+    })
+
     test(`${id}: at 390 pixels the select Model is above the list and the panel needs no horizontal scroll`, async ({
       page,
     }) => {
@@ -443,6 +630,12 @@ test.describe('components section', () => {
       const model = panel.getByRole('combobox', { name: 'Model' })
       const list = panel.getByRole('navigation', { name: 'Entities' })
       expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
+      const assets = panel.getByRole('region', { name: 'Assets', exact: true })
+      const field = panel.getByRole('combobox', { name: 'target' })
+      const listBox = await list.boundingBox()
+      const assetsBox = await assets.boundingBox()
+      expect(assetsBox?.y ?? 0).toBeGreaterThanOrEqual((listBox?.y ?? 0) + (listBox?.height ?? 0))
+      expect(assetsBox?.y ?? 0).toBeLessThan((await field.boundingBox())?.y ?? 0)
       const box = panel.getByTestId('product-panel-workbench-narrow')
       expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
       expect(

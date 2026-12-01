@@ -1,5 +1,6 @@
 import { Section } from '../Section.js'
 import { AppBarAndZeroState } from './components/AppBarAndZeroState.js'
+import { AssetSpecimens } from './components/AssetSpecimens.js'
 import { Buttons } from './components/Buttons.js'
 import { Content } from './components/Content.js'
 import { Controls } from './components/Controls.js'
@@ -26,6 +27,7 @@ export const Components = () => (
     <Content />
     <Narrow />
     <ProductPanelSpecimens />
+    <AssetSpecimens />
     <RunControls />
   </Section>
 )
