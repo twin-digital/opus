@@ -9,4 +9,5 @@ Sublead 1 started 2026-12-01. Merged origin/main a70e9940 (host-nodejs tests onl
 Ruling: (lead, 2026-12-01) T3-I2. `@types/react` and `@types/react-dom` are in the devDependencies of `agent`. Task 7 adds `TYPE_PACKAGES` to `workbench-archive`. The delta spec does not change. D5 has the text of 5219ece6 and the rule of T3-M3.
 
 Sublead 2 started 2026-12-01. Merged origin/main 438bc895 (product-build tests only).
+
 - Task 4: implementer DONE bbc37876 (agent 421 tests Node 26; checker.process 28 pass Node 24 + 2 skipped; lint:deps ok; no core files; union 5.5 s, time2 1.7 s). Review (sonnet) 0 C / 3 I / 3 M. STOP before fixes: T4-I2 plan fault (4.4 case time2 cannot fail as planned), T4-I3 design choice (files error kills the process). T4-I1 fix waits for the ruling. Reports: .superpowers/t4-report.txt, t4-review.txt.
