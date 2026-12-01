@@ -66,7 +66,7 @@ The process never reads the folder of the designer. It asks for files:
 3. The parent answers each `need` with a text, `true` (an asset file that exists, no text), or `null` (no file). A text of `texts` comes first. Else `readCodeFile(root, path, limit)` reads the file: a link out of `root` gives `FolderError`.
 4. The worker makes the program, and sends `result` or `failed`.
 
-The order of the sources: the arguments `code` and `sidecar`, then `texts`, then the disk. An entry of `texts` for the code file or for the sidecar of `name` has no effect. An entry for the generated file of `name` has no effect (D3). A `folder` that does not exist is an empty folder: each file of it is absent, and it has no sidecar. A folder that exists and cannot be read gives `files`.
+The order of the sources: the arguments `code` and `sidecar`, then `texts`, then the disk. An entry of `texts` for the code file or for the sidecar of `name` has no effect. An entry for the generated file of `name` has no effect (D3). A `folder` that does not exist is an empty folder: each file of it is absent, and it has no sidecar. A folder that exists and cannot be read gives `files`. An error `files` after the send of `check` kills the process, as a limit does.
 
 `readCodeFile` gets the optional `limit` (bytes). With it, it calls `stat` for the real path before the read: a path that is not a regular file gives `FolderError` (`The file x.ts is not a regular file.`), and a larger file gives a `FileLimitError` with no read. The files have the limit of 256 KiB, and the sidecars (the list, and the own sidecar of a tool) 64 KiB.
 

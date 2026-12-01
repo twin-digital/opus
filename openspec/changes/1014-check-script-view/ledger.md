@@ -11,3 +11,9 @@ Ruling: (lead, 2026-12-01) T3-I2. `@types/react` and `@types/react-dom` are in t
 Sublead 2 started 2026-12-01. Merged origin/main 438bc895 (product-build tests only).
 
 - Task 4: implementer DONE bbc37876 (agent 421 tests Node 26; checker.process 28 pass Node 24 + 2 skipped; lint:deps ok; no core files; union 5.5 s, time2 1.7 s). Review (sonnet) 0 C / 3 I / 3 M. STOP before fixes: T4-I2 plan fault (4.4 case time2 cannot fail as planned), T4-I3 design choice (files error kills the process). T4-I1 fix waits for the ruling. Reports: .superpowers/t4-report.txt, t4-review.txt.
+
+Ruling: (lead, 2026-12-01) T4-I1. The test of the kill after the fork sends a check of `union` before the kill (4.5). If the new case also cannot fail with no listener and no `process.connected`, stop for the lead with the measured reason.
+
+Ruling: (lead, 2026-12-01) T4-I2. The case `time2` stays. Its failing run is the `SIGABRT` break. A new case with a real `SIGABRT` tests that an abort leaves no core file (4.4).
+
+Ruling: (lead, 2026-12-01) T4-I3. An error `files` after the send of `check` kills the process (D2). Reason: the error is rare, the cost is about 0.5 s, and the process has one path for each end. T4-M2 agrees with D2 (the time starts at the send) and needs no change.
