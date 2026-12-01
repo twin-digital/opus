@@ -32,17 +32,48 @@ gh project item-list 6 --owner twin-digital --limit 200 --format json \
 
 ```bash
 node nodejs/wishem/docs/flow-scripts/check-change.mjs run [--base <ref>] [--node26] [--repeat <n>] [--ui] [--packages a,b] [--test-groups <n>] [--max-minutes <n>]
-node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--need build,typecheck,lint,test,node26,ui,repeat:<n>]
+node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>] [--need build,typecheck,lint,test,node26,ui,repeat:<n>]
 ```
 
-- **Packages.** `run` takes the packages that changed against the merge base with `origin/main` (`--base` sets another ref) and the packages that depend on them, from the `package.json` files of the workspace. `--packages` sets the exact list instead.
-- **Parts.** Each part is one command through `heavy.mjs`: `build`, `typecheck`, `lint`, and `test` for each package on the default Node.js. `--node26` adds `test` on Node.js 26. `--repeat <n>` adds `n` more runs of `test`. `--ui` adds `test:ui` for a package that has the script. The runs on Node.js 26 and the repeats use `turbo --force --only`, so that the turbo cache does not replace them.
+- **Packages.** `run` takes the changed files against the merge base with `origin/main`. `--base` sets another ref. It must be a commit that is an ancestor of `origin/main`. A changed file maps to the needed packages as follows.
+  - A file of a package: that package and the packages that depend on it, from the `package.json` files of the workspace.
+  - A file of a package that the change deletes: the packages that depended on it at the merge base.
+  - A file in `.changeset/`: no check.
+  - A file that a test of a package reads: that package and its dependents. The table `READERS` in the script lists these files (for example `nodejs/wishem/docs/architecture/**` for `@thrashplay/wishem-docs-check`).
+  - Other documentation (`nodejs/wishem/docs/**`, `openspec/**`, `docs/**`, `*.md`) that no test reads: no check.
+  - A file in `nodejs/wishem/docs/flow-scripts/`: one part that runs `node --test` on each `*.test.mjs` of that folder.
+  - Each other file that no package owns (lock file, `turbo.json`, `pnpm-workspace.yaml`, `.github/**`, `.prettierrc`, other `tooling` files): all packages.
+
+  `run` prints one line `CHECK scope: <reasons>` for each file that no package owns. When nothing needs a check, `run` prints `CHECK not needed: <reason>` and exits with code 0. `--packages` sets the exact list instead. An empty value of `--packages` or `--need` is a usage error.
+
+- **Parts.** Each part is one command through `heavy.mjs`. `build`, `typecheck`, and `lint` each run as one group for all needed packages (`turbo run build --filter a --filter b`). When a group prints `CUT`, `run` splits it in two halves and runs each half. The receipt names the packages of each group. `test` is one part for each package on the default Node.js. `--node26` adds `test` on Node.js 26. `--repeat <n>` adds `n` more runs of `test`. `--ui` adds `test:ui` for a package that has the script. The build group also builds `@twin-digital/vitest-config`, because the test parts need it.
+- **No cache for tests.** The parts `test`, `node26`, `repeat`, and `ui` use `turbo --only --cache=local:,remote:`. This option neither reads nor writes the turbo cache, so a replay never replaces a test run. The groups of `build`, `typecheck`, and `lint` may replay. The receipt holds `cached: {hit, total}` from the turbo summary for each part.
+- **Node.js version.** The default `test` part must run on the Node.js major of `engines` (or `.nvmrc`) in the root `package.json`. A part with another major has the result `wrongnode`. Start `run` with Node.js of that major in `PATH`.
+- **Count of tests.** The receipt holds the number of tests that ran for each `test` part. A `test` part with 0 tests has the result `zero` and fails, when git tracks a test file in the package. When git tracks no test file, the part has the result `notests` and does not block.
+- **No scripts.** A changed package with none of the scripts `build`, `typecheck`, `lint`, and `test` is recorded as `no scripts`. It does not block.
 - **Slots.** Exit code 75 of `heavy.mjs` (no slot) is tried again, at most 40 times. Exit code 124 is a failed part with the word `CUT`. The limits of `heavy.mjs` do not change.
 - **A test that is too long.** When a `test` part prints `CUT`, run the same command again with `--test-groups <n>`. The script sorts the test files of the package and sends each file to one of `n` groups. Each group is one part (`test:g1of3`) that passes its files to vitest after `--`. Use a higher `n` until no group is cut. The command list is different, so the new run has its own receipt.
-- **Resume.** `run` again for the same commit and the same command list skips the parts that passed. `--max-minutes <n>` (default 8) stops between parts, prints how many parts remain, and exits with code 3. Run the same command again, in a new foreground call.
-- **Output.** At most 40 lines: one line for each package, the failure lines of the failed parts (at most 30), and the path of the receipt. The exit code is 0 (all parts passed), 1 (a part failed), 2 (usage error, or a worktree that is not clean), or 3 (stopped).
-- **Receipt.** The receipt is a JSON file in `/workspace/.agent/wishem/receipts/` with the name `<short sha>-<hash of the command list>.json`. It holds the full commit, the tree SHA, the packages, and each part with its command, the Node.js version of the child, the exit code, the start, the duration, the path and the SHA-256 of its log, and whether the worktree was clean before and after the part. The logs are in `receipts/logs/`, so that they outlive the worktree. One writer at a time holds `<receipt>.lock`. The script writes the receipt by rename. A part that leaves the worktree dirty (a changed file or an untracked file that git does not ignore) has the result `dirty` and stops the run.
-- **Verify.** `verify` prints `RECEIPT valid: <n> parts` (exit 0) or `RECEIPT not valid: <reasons>` (exit 1). A receipt is valid only when: the commit and the tree are those of HEAD (or of `--commit`; with HEAD the worktree must be clean now); each part passed, and was clean before and after; each needed part exists for each needed package with the expected command; the Node.js 26 parts ran on Node.js 26; a split `test` has each group and covers each test file that exists now; and each log exists with the recorded hash. The needed packages are the changed packages and their dependents from git, or `--packages`. Git gives them again, so the receipt cannot lower them. The needed parts default to `build,typecheck,lint,test`. A missing, malformed, or older-format receipt is not valid.
+- **Resume.** `run` again for the same commit and the same command list skips the parts that passed. `--max-minutes <n>` (default 8, at least 3) stops between parts, prints how many parts remain, and exits with code 3. Run the same command again, in a new foreground call. A resume reuses only the parts that ran in the same worktree path.
+- **Output.** At most 40 lines: one line for each package, the failure lines of the failed parts (at most 30), and the path of the receipt. The exit code is 0 (all parts passed, or no check needed), 1 (a part failed), 2 (usage error, or a worktree that is not clean), or 3 (stopped).
+- **Receipt.** The receipt is a JSON file in `/workspace/.agent/wishem/receipts/` with the name `<short sha>-<hash of the command list>.json`. It holds the full commit, the tree SHA, the packages, and each part with its command, the Node.js version of the child, the exit code, the start, the duration, the path and the SHA-256 of its log, and whether the worktree was clean before and after the part. The logs are in `receipts/logs/`, so that they outlive the worktree. `run` deletes the receipts and logs that are older than 7 days. It deletes only files with its own name form, one file at a time. One writer at a time holds `<receipt>.lock`. The script writes the receipt by rename. A part that leaves the worktree dirty (a changed file or an untracked file that git does not ignore) has the result `dirty` and stops the run.
+- **Verify.** `verify` finds the needed packages with the same function as `run`. Git gives the changed files again, so the receipt cannot lower them. The output and the exit code are one of the following.
+  - `RECEIPT valid: <n> parts, <m> packages, kinds <list>, base <short sha>, replayed <k>` and exit 0. `<k>` is the number of group parts that turbo replayed from its cache.
+  - `RECEIPT not valid: <reasons>` and exit 1.
+  - `RECEIPT not needed: <reason>` and exit 3, when no part is needed. This is never `valid`.
+  - `RECEIPT usage error: <reason>` and exit 2.
+
+  When `--packages`, `--need`, or `--base` is in use, a valid receipt prints a second line `NARROWED by <options>`. A narrowed `valid` does not cover the whole change.
+
+- **Valid receipt.** A receipt is valid only when all of the following are true.
+  - The commit and the tree are those of HEAD. With `--commit`, they are those of that commit, and the tree of HEAD is equal to it.
+  - With HEAD, the worktree is clean now.
+  - Each part passed, and was clean before and after.
+  - Each needed part exists for each needed package, with the expected command.
+  - The default `test` parts ran on the Node.js major of the repo. The Node.js 26 parts ran on Node.js 26.
+  - A split `test` has each group and covers each test file that exists now.
+  - Each log exists with the recorded hash.
+  - A missing, malformed, or older-format receipt is not valid.
+  - The needed parts default to `build,typecheck,lint,test`.
 - **Limit.** A receipt is evidence of an honest run. It gives no protection against an agent that writes a false file.
 
 ## The scripts
