@@ -167,6 +167,22 @@ describe('the directives', () => {
     const { problems } = rulesOf('// @ts-nocheck\nexport default {}')
     expect(problems).toEqual([{ file: 'A.ts', message: '@ts-nocheck is not permitted.', line: 1, column: 1 }])
   })
+
+  it.each([
+    '// do not use @ts-nocheck here',
+    '/* @ts-nocheck */',
+    '/** @ts-nocheck */',
+    '// @ts-nocheck: reason',
+    '//// @ts-nocheck',
+  ])('gives no problem for the comment %s', (comment) => {
+    expect(rulesOf(`${comment}\nexport default {}`).problems).toEqual([])
+  })
+
+  it.each(['/// @ts-nocheck', '//@ts-nocheck', '//   @ts-nocheck  '])('refuses the line %s', (comment) => {
+    expect(rulesOf(`${comment}\nexport default {}`).problems).toEqual([
+      { file: 'A.ts', message: '@ts-nocheck is not permitted.', line: 1, column: 1 },
+    ])
+  })
 })
 
 describe('a second script of one component type', () => {
@@ -340,7 +356,7 @@ describe.skipIf(major < 26)('the load of Node.js and the rules (Node.js 26)', ()
       })
       const refused = problems.some((problem) => /Node\.js (?:does not load|loads)/.test(problem.message))
       // import x = require() is not a form of the load rules: the syntax check (TS1294) finds it.
-      expect(refused || form.title === 'import x = require()').toBe(form.fails)
+      expect(refused).toBe(form.fails && form.title !== 'import x = require()')
     },
     60_000,
   )

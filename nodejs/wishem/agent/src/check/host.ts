@@ -153,9 +153,11 @@ const EXTENSIONS: readonly (readonly [string, ts.Extension])[] = [
 const extensionOf = (path: string): ts.Extension =>
   EXTENSIONS.find(([ending]) => path.endsWith(ending))?.[1] ?? ts.Extension.Ts
 
-/** The range of the `@ts-nocheck` comment in the header of a text. */
+const NO_CHECK = /^\/\/\/?\s*@ts-nocheck\s*$/
+
+/** The range of the `@ts-nocheck` line comment in the header of a text, matched as TypeScript matches it. */
 export const findNoCheck = (text: string): { pos: number; end: number } | undefined =>
-  (ts.getLeadingCommentRanges(text, 0) ?? []).find((range) => text.slice(range.pos, range.end).includes('@ts-nocheck'))
+  (ts.getLeadingCommentRanges(text, 0) ?? []).find((range) => NO_CHECK.test(text.slice(range.pos, range.end)))
 
 const blank = (text: string, from: number, to: number): string =>
   text.slice(0, from) + text.slice(from, to).replaceAll(/[^\r\n]/g, ' ') + text.slice(to)

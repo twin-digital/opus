@@ -181,15 +181,23 @@ describe('startCheck', () => {
   )
 
   it(
-    'holds no absolute path in a message',
+    'holds no absolute path in a message that names a file',
     () => {
-      const files = { 'h.ts': 'export const v: { a: number } = { a: 1 }' }
-      const code = `import { v } from './h.ts'\nexport const w: string = v\nexport default {}\n`
-      const messages = check(code, files)
-        .problems.map((problem) => problem.message)
-        .join('\n')
-      expect(messages).not.toContain(FOLDER)
-      expect(messages).not.toMatch(/\/virtual|\/home|\/workspace/)
+      const files = { 'h.ts': 'export const v = 1' }
+      const code = `import * as h from './h.ts'\nexport const w: string = h\nexport default {}\n`
+      const messages = check(code, files).problems.map((problem) => problem.message)
+      expect(messages.some((message) => message.includes('import("h")'))).toBe(true)
+      expect(messages.join('\n')).not.toMatch(/\/virtual|\/home|\/workspace/)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses import x = require() of a helper file',
+    () => {
+      const files = { 'h.ts': 'export const v = 1' }
+      const { problems } = check(`import h = require('./h.ts')\nvoid h\nexport default {}\n`, files)
+      expect(problems.map((problem) => problem.code)).toContain('TS1294')
     },
     TIMEOUT,
   )
