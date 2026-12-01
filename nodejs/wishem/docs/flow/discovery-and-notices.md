@@ -16,6 +16,7 @@ For each question, give:
 Then:
 
 - Give the issue the type `Question`. Put it in the milestone `[WSH] Discovery`, add it to the project, and assign it to the owner.
+- Send a notice. See "A notice to the phone of the owner".
 - Set the status of each task that waits to `Blocked`.
 - Continue with a task that is not blocked. Keep one subagent at work when such a task exists.
 - When no task can start after the task in progress, see "A notice to the phone of the owner".
@@ -29,20 +30,22 @@ The Pushover credentials are in the file `~/.pushover.env`. The file has two lin
 
 Do not print the credentials. Do not write them in a file of the repository, in an issue, or in a brief.
 
-GitHub tells the owner about each discovery issue and each review issue, because the issue is assigned to the owner. A notice to the phone is for the cases in which the work stops or is about to stop.
+A notice to the phone tells the owner that a question or a milestone waits for the owner, or that the work stops or is about to stop. The owner decided on 2026-12-01 that each question and each complete milestone gets a notice.
 
 ### When to send a notice
 
+- **A question for the owner.** The lead agent assigns an issue of the type `Question` to the owner. Send the notice when the issue is assigned, also when the question blocks no task.
+- **A milestone is complete.** The lead agent creates the review issue of the milestone and assigns it to the owner. Send the notice then. A break-test issue also has the type `Review`, but it is not for the owner and gets no notice.
 - **The work is about to stop.** No task with the status `Todo` can start, and at least one task is `Blocked` by a discovery issue. Send the notice when this condition becomes true, also when an agent still works on a task. Reason: the owner can answer before that agent completes its task, and then the work does not stop.
 - **The work stopped.** Each case of [When to stop](../autonomous-flow.md#when-to-stop): a milestone fails its final review two times, the checks on `main` stay red, or the credentials do not work.
 - **A usage limit stopped a subagent.** A subagent reports that it stopped because of a usage limit of its model. The owner can reset the limit. Send one notice for each such event. The lead agent cannot read the usage, so it cannot send a notice before the limit. When the limit stops the lead agent, no notice is possible.
 
-Send one notice for each set of open discovery issues. Send a new notice only when the set changes. Do not send a notice for a question that blocks only a part of the work, or for a review issue.
+Send one notice for each question and for each complete milestone. When the lead agent assigns more than one question at the same time, one notice names all of them. Send one notice for each set of open discovery issues that is about to stop the work. Send a new one only when the set changes.
 
 ### What a notice holds
 
-- A title that says what the owner must do. Example: "Wishem: answer 2 questions to keep the work going".
-- The number and the link of each discovery issue that blocks, or the cause of the stop.
+- A title that says what the owner must do. Examples: "Wishem: answer 2 questions to keep the work going", "Wishem: a question for you", "Wishem: a milestone is complete, please review".
+- The number and the link of each question, the number and the link of the review issue, or the cause of the stop.
 - No secret, no code, and no text of an issue.
 
 ### How to send a notice
