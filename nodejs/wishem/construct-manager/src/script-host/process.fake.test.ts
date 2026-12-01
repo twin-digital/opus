@@ -32,17 +32,8 @@ const flush = (): Promise<void> =>
 describe('the script process entry', () => {
   const handlers = new Map<string, (...args: never[]) => void>()
   const originalConsole = Object.fromEntries(CONSOLE_NAMES.map((name) => [name, console[name]]))
-  const sendDescriptor = Object.getOwnPropertyDescriptor(process, 'send')
-  const connectedDescriptor = Object.getOwnPropertyDescriptor(process, 'connected')
+  const realProcess = process
   let sent: HostReply[] = []
-
-  const restore = (key: 'send' | 'connected', descriptor: PropertyDescriptor | undefined): void => {
-    if (descriptor === undefined) {
-      Reflect.deleteProperty(process, key)
-    } else {
-      Object.defineProperty(process, key, descriptor)
-    }
-  }
 
   beforeEach(() => {
     sent = []
@@ -62,29 +53,42 @@ describe('the script process entry', () => {
     for (const name of CONSOLE_NAMES) {
       console[name] = originalConsole[name] as never
     }
-    restore('send', sendDescriptor)
-    restore('connected', connectedDescriptor)
+    vi.unstubAllGlobals()
   })
 
-  /** Loads the entry with a fake IPC channel. */
+  /** Loads the entry with a stand-in for the global `process`. The real `process` stays as it is. */
   const load = async (options: { send?: boolean; connected?: boolean } = {}) => {
-    Object.defineProperty(process, 'send', {
-      configurable: true,
-      writable: true,
-      value:
+    const exit = vi.fn()
+    const overrides: Record<string, unknown> = {
+      send:
         options.send === false ?
           undefined
-        : vi.fn((message: HostReply) => {
+        : (message: HostReply) => {
             sent.push(message)
             return true
-          }),
-    })
-    Object.defineProperty(process, 'connected', { configurable: true, value: options.connected ?? true })
-    vi.spyOn(process, 'on').mockImplementation(((event: string, listener: (...args: never[]) => void) => {
-      handlers.set(event, listener)
-      return process
-    }) as never)
-    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+          },
+      connected: options.connected ?? true,
+      exit,
+      on: (event: string, listener: (...args: any[]) => void) => {
+        if (event === 'message' || event === 'disconnect') {
+          handlers.set(event, listener)
+        } else {
+          realProcess.on(event, listener)
+        }
+      },
+    }
+    vi.stubGlobal(
+      'process',
+      new Proxy(realProcess, {
+        get: (target, key) => {
+          if (Object.hasOwn(overrides, key)) {
+            return overrides[key as string]
+          }
+          const value: unknown = Reflect.get(target, key, target)
+          return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value
+        },
+      }),
+    )
     vi.resetModules()
     await import('./process.js')
     const receive = (message: HostRequest): void => {
