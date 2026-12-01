@@ -205,12 +205,14 @@ describe('the limit of the record', () => {
 
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('refuses the interval %s', (checkpointInterval) => {
     expect(() => createHub({ subsystems: [counter], checkpointInterval })).toThrow(HubConfigurationError)
-    expect(() => createHub({ subsystems: [counter], checkpointInterval })).toThrow(/checkpointInterval/)
+    expect(() => createHub({ subsystems: [counter], checkpointInterval })).toThrow(
+      /checkpointInterval must be a positive integer/,
+    )
   })
 
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('refuses the limit %s', (recordLimit) => {
     expect(() => createHub({ subsystems: [counter], recordLimit })).toThrow(HubConfigurationError)
-    expect(() => createHub({ subsystems: [counter], recordLimit })).toThrow(/recordLimit/)
+    expect(() => createHub({ subsystems: [counter], recordLimit })).toThrow(/recordLimit must be a positive integer/)
   })
 
   it('accepts a limit that is equal to the interval', () => {
