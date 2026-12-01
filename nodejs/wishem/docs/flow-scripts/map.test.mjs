@@ -86,7 +86,7 @@ test('only a folder pattern of .gitignore hides a folder, and a bare name does n
 
 test('a file row has its first doc line, and exports have lines', () => {
   const root = tree(BASE)
-  const out = q(root, ['find', 'store', 'model']).output
+  const out = [q(root, ['find', 'store']).output, q(root, ['find', 'model']).output].join('\n')
   assert.match(out, /nodejs\/wishem\/core\/src\/store\.ts:1 +file The store holds entities\./)
   assert.match(out, /nodejs\/wishem\/core\/src\/store\.ts:2 +export createStore/)
   assert.match(out, /nodejs\/wishem\/core\/src\/store\.ts:4 +export Model/)
@@ -94,7 +94,7 @@ test('a file row has its first doc line, and exports have lines', () => {
 
 test('Markdown headings, requirements, scenarios, and test titles have lines', () => {
   const root = tree(BASE)
-  const out = q(root, ['find', 'store', 'keeps', 'creates', 'create']).output
+  const out = ['keeps', 'creates', 'create'].map((term) => q(root, ['find', term]).output).join('\n')
   assert.match(out, /spec\.md:5 +requirement The store keeps entities/)
   assert.match(out, /spec\.md:9 +scenario Create/)
   assert.match(out, /store\.test\.ts:4 +test creates a store/)
@@ -312,4 +312,130 @@ test('the command line works with --root and prints usage on a bad call', () => 
   const bad = run(['frob'])
   assert.equal(bad.code, 2)
   assert.match(bad.output, /usage:/)
+})
+
+const git = (root, ...args) =>
+  execFileSync(
+    'git',
+    ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-C', root, ...args],
+    { encoding: 'utf8' },
+  )
+const commit = (root, message) => {
+  git(root, 'add', '-A')
+  git(root, 'commit', '-q', '-m', message)
+  return git(root, 'rev-parse', '--short', 'HEAD').trim()
+}
+const HEADING = '### Requirement: A hub starts cleanly\n\nThe hub SHALL start.\n'
+const SPEC = 'openspec/specs/wishem/hub/hub/spec.md'
+
+const historyTree = () => {
+  const root = tree({
+    '.gitignore': '.superpowers/\n',
+    'nodejs/wishem/hub/package.json': json({ name: '@x/hub' }),
+  })
+  git(root, 'init', '-q', '-b', 'main')
+  commit(root, 'base')
+  mkdirSync(join(root, 'openspec/specs/wishem/hub/hub'), { recursive: true })
+  writeFileSync(join(root, SPEC), `# Hub\n\n${HEADING}\n#### Scenario: Boot\n\n- **WHEN** it boots\n`)
+  writeFileSync(join(root, 'nodejs/wishem/hub/src-boot.ts'), 'export const boot = 1\n')
+  writeFileSync(join(root, 'nodejs/wishem/hub/src-boot.test.ts'), "test('starts the hub cleanly', () => {})\n")
+  const first = commit(root, 'add the requirement')
+  for (let i = 0; i < 70; i += 1)
+    writeFileSync(join(root, `nodejs/wishem/hub/bulk-${i}.ts`), `export const b${i} = 1\n`)
+  mkdirSync(join(root, 'openspec/changes/9-x/specs/wishem/hub/hub'), { recursive: true })
+  writeFileSync(
+    join(root, 'openspec/changes/9-x/specs/wishem/hub/hub/spec.md'),
+    `## MODIFIED Requirements\n\n${HEADING}`,
+  )
+  const bulk = commit(root, 'bulk')
+  return { root, first, bulk }
+}
+
+test('around a requirement lists the files of the commits that added it, as class history', () => {
+  const { root, first, bulk } = historyTree()
+  const out = q(root, ['around', 'A hub starts cleanly']).output
+  assert.match(out, /BY HISTORY \(class history, not exact/)
+  assert.match(out, new RegExp(`history +nodejs/wishem/hub/src-boot\\.ts:1 +commit ${first}`))
+  assert.match(out, /history +nodejs\/wishem\/hub\/src-boot\.test\.ts/)
+  assert.match(out, new RegExp(`history skipped: ${bulk} \\(\\d+ files\\)`))
+  assert.doesNotMatch(out, /bulk-1\.ts/)
+})
+
+test('history uses only commits reachable from HEAD of the root', () => {
+  const { root } = historyTree()
+  git(root, 'switch', '-q', '-c', 'later', 'HEAD~1')
+  writeFileSync(join(root, 'nodejs/wishem/hub/late.ts'), 'export const late = 1\n')
+  mkdirSync(join(root, 'openspec/changes'), { recursive: true })
+  writeFileSync(join(root, 'openspec/changes/8-y.md'), `${HEADING}\n`)
+  const later = commit(root, 'later knowledge')
+  git(root, 'switch', '-q', 'main')
+  const out = q(root, ['around', 'A hub starts cleanly']).output
+  assert.doesNotMatch(out, new RegExp(later))
+  assert.doesNotMatch(out, /late\.ts/)
+})
+
+test('a checkout with no history says that history is not available', () => {
+  const root = tree({ ...BASE, 'openspec/specs/wishem/hub/hub/spec.md': `# Hub\n\n${HEADING}` })
+  const out = q(root, ['around', 'A hub starts cleanly']).output
+  assert.match(out, /history: not available \(no git history in this checkout\)/)
+})
+
+const TITLES = {
+  ...BASE,
+  'openspec/specs/wishem/hub/link/spec.md':
+    '# Link\n\n### Requirement: A remote port reports the end of its link\n\nProse only.\n\n#### Scenario: The wire closes\n\n- **WHEN** it closes\n',
+  'nodejs/wishem/hub/src/a.test.ts':
+    "test('a remote port reports the end of the link', () => {})\ntest('a port opens', () => {})\ntest('a port closes', () => {})\ntest('a port waits', () => {})\ntest('the wire closes at once', () => {})\n",
+  'nodejs/wishem/hub/src/b.test.ts': "test('a link has a port', () => {})\ntest('a port is a port', () => {})\n",
+}
+
+test('around a requirement ranks tests by rare words of its title and scenarios, as class title words', () => {
+  const root = tree(TITLES)
+  const out = q(root, ['around', 'A remote port reports the end of its link']).output
+  assert.match(out, /BY TITLE WORDS \(class title words, not exact/)
+  const part = out.split('BY TITLE WORDS')[1].split('BY SHARED')[0]
+  assert.match(part, /title words +nodejs\/wishem\/hub\/src\/a\.test\.ts:1 +test a remote port reports/)
+  assert.match(part, /a\.test\.ts:5 +test the wire closes at once/)
+  assert.doesNotMatch(part, /a port opens/)
+})
+
+test('find ranks by rare words and keeps a hit only with half of the weight of the query', () => {
+  const root = tree(TITLES)
+  const out = q(root, ['find', 'port', 'reports', 'wire']).output
+  assert.doesNotMatch(out, /a port opens/)
+  assert.doesNotMatch(out, /a port waits/)
+  assert.match(out, /a\.test\.ts:1 /)
+})
+
+test('find with no entry at half weight gives the best hits of each kind', () => {
+  const root = tree(TITLES)
+  const out = q(root, ['find', 'port', 'zzzunknown', 'wire', 'closes', 'reports', 'yyyunknown']).output
+  assert.match(out, /test: [1-9]/)
+  assert.match(out, /closes at once|reports the end/)
+})
+
+test('verb forms and plurals share a stem', () => {
+  const root = tree(TITLES)
+  assert.match(q(root, ['find', 'closed']).output, /a\.test\.ts:3 +test a port closes/)
+  assert.match(q(root, ['find', 'report']).output, /a\.test\.ts:1 +test a remote port reports/)
+  assert.match(q(root, ['find', 'createstore']).output, /store\.ts:2 +export createStore/)
+})
+
+test('around ends with the kinds that have no hit in any class', () => {
+  const root = tree(TITLES)
+  const out = q(root, ['around', 'A remote port reports the end of its link']).output
+  assert.match(out, /no hit after all classes: .*change/)
+  assert.doesNotMatch(out, /no hit after all classes: .*test/)
+})
+
+test('synonyms keep only pairs of noun phrases and drop a cell with a cut word', () => {
+  const root = tree({
+    ...BASE,
+    'nodejs/wishem/docs/glossary.md':
+      '# Glossary\n\n## Terms that are not used\n\n| Do not use | Use | Reason |\n| --- | --- | --- |\n| Sim | Model, or the renderer\'s objects | R. |\n| Client | The hub and the remote port, or the two sides of a link | R. |\n| Kernel, microkernel | Hub | R. |\n| Slot | No term. Write "the product". | R. |\n',
+  })
+  assert.doesNotMatch(q(root, ['find', 'sim']).output, /synonyms:/)
+  assert.doesNotMatch(q(root, ['find', 'client']).output, /synonyms:/)
+  assert.doesNotMatch(q(root, ['find', 'slot']).output, /synonyms:/)
+  assert.match(q(root, ['find', 'kernel']).output, /synonyms: kernel -> .*hub/)
 })

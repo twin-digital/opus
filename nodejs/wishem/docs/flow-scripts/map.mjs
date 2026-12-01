@@ -2,6 +2,7 @@
 //   [--root <folder>] [--json] [--max <bytes>] [--cap <n>] [--archive] [--no-cache] [--common-limit <n>]
 // Builds a project map of Wishem from the files of a checkout and answers one query. It reads files only.
 // A cache of the parse results lives in `.superpowers/map-cache/`, keyed by the content of each file.
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join, posix } from 'node:path'
@@ -45,11 +46,18 @@ const compare = (a, b) =>
 
 // ---------- terms ----------
 
+// Plural, verb form (ing, ed), doubled consonant, and final e.
 const stem = (word) => {
-  if (word.length > 4 && word.endsWith('ies')) return `${word.slice(0, -3)}y`
-  if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1)
-  return word
+  let w = word
+  if (w.length > 4 && w.endsWith('ies')) w = `${w.slice(0, -3)}y`
+  else if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1)
+  if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3)
+  else if (w.length > 3 && w.endsWith('ed')) w = w.slice(0, -2)
+  if (/([^aeiouls0-9])\1$/.test(w)) w = w.slice(0, -1)
+  if (w.length > 2 && w.endsWith('e')) w = w.slice(0, -1)
+  return w
 }
+const squash = (word) => word.replaceAll('e', '')
 
 export const tokens = (text) =>
   text
@@ -234,17 +242,25 @@ const extractOther = (text, ext, base) => {
   return out
 }
 
+const NOUN_PHRASE = /^[A-Za-z][A-Za-z-]*( [A-Za-z][A-Za-z-]*){0,2}$/
+const FUNCTION_WORDS = new Set(['and', 'or', 'of', 'for', 'to', 'with', 'in', 'on', 'is', 'are', 'not', 'no', 'write'])
+
+// A cell with a quote or an apostrophe has a cut word and gives no item.
 const synonymItems = (cell) =>
-  cell
-    .replace(/,?\s+\bfor\b[^.]*\.?/g, ',')
-    .split(',')
-    .map((piece) =>
-      piece
-        .trim()
-        .replace(/^(or|the)\s+/i, '')
-        .replace(/\.$/, ''),
-    )
-    .filter((piece) => piece && !/^no term/i.test(piece) && piece.split(/\s+/).length <= 3)
+  /['’"“”]/.test(cell) ?
+    []
+  : cell
+      .replace(/,?\s+\bfor\b[^.]*\.?/g, ',')
+      .split(',')
+      .map((piece) =>
+        piece
+          .trim()
+          .replace(/^(or|the)\s+/i, '')
+          .replace(/\.$/, ''),
+      )
+      .filter(
+        (piece) => NOUN_PHRASE.test(piece) && !piece.split(' ').some((word) => FUNCTION_WORDS.has(word.toLowerCase())),
+      )
 
 const extractMd = (text, base) => {
   const out = { doc: '', entries: [], ticks: [], synonyms: [] }
@@ -295,8 +311,8 @@ const extractMd = (text, base) => {
         if (term) out.entries.push({ t: 'term', text: term[1].trim(), line: n })
         const row = /^\|(.+)\|(.+)\|(.+)\|\s*$/.exec(line)
         if (row && !/^\s*-+\s*$/.test(row[1]) && !/do not use/i.test(row[1])) {
-          const group = [...synonymItems(row[1]), ...synonymItems(row[2])]
-          if (group.length > 1) out.synonyms.push(group)
+          const [left, right] = [synonymItems(row[1]), synonymItems(row[2])]
+          if (left.length > 0 && right.length > 0) out.synonyms.push([...left, ...right])
         }
       }
     }
@@ -626,7 +642,10 @@ const indexModel = (root, files, stats, options) => {
     const reqs = f.ex.entries.filter((e) => e.t === 'requirement')
     for (const e of reqs) {
       const ids = f.ex.reqs?.find((r) => r.line === e.line)?.ids ?? []
-      const item = { title: e.text, path: f.path, line: e.line, kind: f.kind, op: e.op, ids }
+      const rest = f.ex.entries.slice(f.ex.entries.indexOf(e) + 1)
+      const end = rest.findIndex((x) => x.t === 'requirement' || x.t === 'heading')
+      const scenarios = (end < 0 ? rest : rest.slice(0, end)).filter((x) => x.t === 'scenario').map((x) => x.text)
+      const item = { title: e.text, path: f.path, line: e.line, kind: f.kind, op: e.op, ids, scenarios }
       if (f.kind === 'spec') requirements.push(item)
       else {
         if (e.op === 'ADDED' || !e.op) item.added = true
@@ -668,10 +687,24 @@ const indexModel = (root, files, stats, options) => {
     }
   }
 
+  // Inverse document frequency of a stemmed word, over all entries and over test titles.
+  const frequency = (list) => {
+    const df = new Map()
+    for (const e of list) for (const t of new Set(tokens(e.own))) df.set(t, (df.get(t) ?? 0) + 1)
+    return (t) => Math.log(1 + list.length / (df.get(t) ?? 1))
+  }
+  const testEntries = entries.filter((e) => e.type === 'test')
+  const entriesByPath = new Map()
+  for (const e of entries) entriesByPath.set(e.path, [...(entriesByPath.get(e.path) ?? []), e])
+
   return {
     root,
     files,
     byPath,
+    idf: frequency(entries),
+    testIdf: frequency(testEntries),
+    testEntries,
+    entriesByPath,
     stats,
     options,
     definitions,
@@ -697,8 +730,8 @@ const termMatches = (set, list, term) => {
   const [t] = term
   if (set.has(t)) return true
   for (let i = 0; i + 1 < list.length; i += 1) {
-    if (list[i] + list[i + 1] === t) return true
-    if (i + 2 < list.length && list[i] + list[i + 1] + list[i + 2] === t) return true
+    if (squash(list[i] + list[i + 1]) === squash(t)) return true
+    if (i + 2 < list.length && squash(list[i] + list[i + 1] + list[i + 2]) === squash(t)) return true
   }
   return false
 }
@@ -713,8 +746,8 @@ const expandTerms = (model, terms) => {
     for (const group of groups) {
       if (!group.some((g) => g.key === key)) continue
       for (const g of group) {
-        if (g.key === key || added.has(g.key)) continue
-        added.add(g.key)
+        if (g.key === key || added.has(g.item.toLowerCase())) continue
+        added.add(g.item.toLowerCase())
         all.push({ raw: g.item, tokens: tokens(g.item), weight: 0.5, base: raw })
       }
     }
@@ -725,28 +758,35 @@ const expandTerms = (model, terms) => {
 
 const findEntries = (model, terms) => {
   const { all, notes } = expandTerms(model, terms)
-  const hits = []
+  const weightOf = (list) => list.reduce((sum, t) => sum + model.idf(t), 0)
+  const total = [...new Set(all.filter((t) => t.weight === 1).map((t) => t.base))].reduce(
+    (sum, base) => sum + weightOf(tokens(base)),
+    0,
+  )
+  const found = []
   for (const entry of model.entries) {
     const list = tokens(entry.own)
     const set = new Set(list)
     const matched = new Map()
-    let score = 0
+    let bonus = 0
     for (const term of all) {
       if (term.tokens.length === 0 || !termMatches(set, list, term.tokens)) continue
-      const gain = term.weight
+      const gain = term.weight * weightOf(term.tokens)
       if (!matched.has(term.base) || matched.get(term.base) < gain) matched.set(term.base, gain)
-      score += gain
-      if (entry.type !== 'file' && list.length === term.tokens.length) score += 1
+      if (entry.type !== 'file' && list.length === term.tokens.length) bonus += weightOf(term.tokens)
     }
-    if (matched.size > 0) hits.push({ entry, coverage: matched.size, score })
+    if (matched.size === 0) continue
+    const weight = [...matched.values()].reduce((a, b) => a + b, 0)
+    found.push({ entry, weight, score: weight + bonus })
   }
-  hits.sort(
-    (a, b) =>
-      b.coverage - a.coverage ||
-      b.score - a.score ||
-      compare(a.entry.path, b.entry.path) ||
-      a.entry.line - b.entry.line,
+  // A hit has at least half of the weight of the query words; a kind with none keeps its best hits.
+  const best = new Map()
+  for (const h of found) best.set(h.entry.kind, Math.max(best.get(h.entry.kind) ?? 0, h.score))
+  const strong = new Set(found.filter((h) => h.weight * 2 >= total).map((h) => h.entry.kind))
+  const hits = found.filter((h) =>
+    strong.has(h.entry.kind) ? h.weight * 2 >= total : h.score === best.get(h.entry.kind),
   )
+  hits.sort((a, b) => b.score - a.score || compare(a.entry.path, b.entry.path) || a.entry.line - b.entry.line)
   return { hits, notes }
 }
 
@@ -808,7 +848,14 @@ const resolveTarget = (model, name) => {
   const reqs = (match) =>
     model.requirements
       .filter((r) => match(r) && (!wantPath || r.path === wantPath))
-      .map((r) => ({ type: 'requirement', name: r.title, path: r.path, line: r.line, ids: r.ids }))
+      .map((r) => ({
+        type: 'requirement',
+        name: r.title,
+        path: r.path,
+        line: r.line,
+        ids: r.ids,
+        scenarios: r.scenarios,
+      }))
   const unique = (list) => {
     const seen = new Set()
     return list.filter((c) => {
@@ -845,9 +892,104 @@ const areaRows = (model, target, have) => {
     .map((f) => ({ kind: f.kind, role: 'area', path: f.path, line: 1, label: `same area: ${m[1]}/${m[2]}` }))
 }
 
+const MAX_HISTORY_FILES = 60
+
+const gitOut = (root, args) => {
+  try {
+    return execFileSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+  } catch {
+    return undefined
+  }
+}
+
+const uniqueTokens = (text) => [...new Set(tokens(text))]
+
+// Files of the commits, reachable from HEAD of the root, that added or changed the heading of the requirement.
+const historyData = (model, target) => {
+  const { root } = model
+  if (gitOut(root, ['rev-parse', '--verify', '-q', 'HEAD']) === undefined)
+    return { available: false, rows: [], skipped: [] }
+  const prefix = (gitOut(root, ['rev-parse', '--show-prefix']) ?? '').trim()
+  const shas = (
+    gitOut(root, ['log', '--no-merges', '--format=%H', `-S### Requirement: ${target.name}`, '--', 'openspec']) ?? ''
+  )
+    .split('\n')
+    .filter(Boolean)
+  const wanted = new Set(uniqueTokens([target.name, ...(target.scenarios ?? []), ...(target.ids ?? [])].join(' ')))
+  const skipped = []
+  const best = new Map()
+  for (const sha of shas) {
+    const names = (gitOut(root, ['diff-tree', '--no-commit-id', '--name-only', '-r', '--root', sha]) ?? '')
+      .split('\n')
+      .filter(Boolean)
+    if (names.length > MAX_HISTORY_FILES) {
+      skipped.push({ sha: sha.slice(0, 7), files: names.length })
+      continue
+    }
+    for (const name of names) {
+      if (!name.startsWith(prefix)) continue
+      const path = name.slice(prefix.length)
+      const file = model.byPath.get(path)
+      if (!file || !SHARE_KINDS.has(file.kind)) continue
+      const words = new Set(tokens([path, ...(model.entriesByPath.get(path) ?? []).map((e) => e.text)].join(' ')))
+      let overlap = 0
+      for (const t of wanted) if (words.has(t)) overlap += model.idf(t)
+      const score = (overlap + 0.1) / Math.log2(2 + names.length)
+      const old = best.get(path)
+      if (!old || old.score < score)
+        best.set(path, {
+          path,
+          kind: file.kind,
+          score,
+          sha: sha.slice(0, 7),
+          files: names.length,
+          commits: (old?.commits ?? 0) + 1,
+        })
+      else old.commits += 1
+    }
+  }
+  const rows = [...best.values()]
+    .toSorted((a, b) => b.score - a.score || compare(a.path, b.path))
+    .map((h) => ({
+      kind: h.kind,
+      role: 'history',
+      path: h.path,
+      line: 1,
+      label: `commit ${h.sha} (${h.files} files)${h.commits > 1 ? ` +${h.commits - 1} more` : ''}`,
+    }))
+  return { available: true, rows, skipped }
+}
+
+// Tests whose titles share rare words with the requirement title or with a scenario title.
+const titleRows = (model, target) => {
+  const best = new Map()
+  for (const query of [target.name, ...(target.scenarios ?? [])]) {
+    const words = uniqueTokens(query)
+    const total = words.reduce((sum, t) => sum + model.testIdf(t), 0)
+    if (total === 0) continue
+    for (const e of model.testEntries) {
+      const set = new Set(tokens(e.own))
+      const matched = words.reduce((sum, t) => sum + (set.has(t) ? model.testIdf(t) : 0), 0)
+      if (matched * 2 < total) continue
+      const key = `${e.path}:${e.line}`
+      const score = matched / total
+      if (!best.has(key) || best.get(key).score < score) best.set(key, { e, score })
+    }
+  }
+  return [...best.values()]
+    .toSorted((a, b) => b.score - a.score || compare(a.e.path, b.e.path) || a.e.line - b.e.line)
+    .map(({ e }) => ({ kind: e.kind, role: 'title words', path: e.path, line: e.line, label: clip(`test ${e.text}`) }))
+}
+
 const aroundData = (model, target) => {
   const exact = []
   let shared
+  let history
+  let title
   if (target.type === 'symbol') {
     exact.push({
       kind: model.byPath.get(target.path).kind,
@@ -928,8 +1070,10 @@ const aroundData = (model, target) => {
     shared = sharedRows(model, target.ids ?? [], undefined, pkg ? `nodejs/wishem/${pkg[1]}/` : undefined)
     shared.rows = shared.rows.filter((r) => r.path !== target.path)
     shared.rows.push(...areaRows(model, target, shared.rows))
+    history = historyData(model, target)
+    title = titleRows(model, target)
   }
-  return { exact, shared }
+  return { exact, shared, history, title }
 }
 
 const groupRows = (rows, kinds) => {
@@ -955,6 +1099,21 @@ const renderGroups = (groups, cap, noun) => {
       lines.push(`  ${rows.length - shown.length} more ${kind} ${noun}s not shown (raise --cap or --max)`)
   }
   return lines
+}
+
+const renderSparse = (groups, cap, noun) => {
+  const used = Object.fromEntries(Object.entries(groups).filter(([, rows]) => rows.length > 0))
+  return Object.keys(used).length === 0 ? ['  no hit'] : renderGroups(used, cap, noun)
+}
+
+const historyLines = (history, groups, cap) => {
+  if (!history.available) return ['BY HISTORY: history: not available (no git history in this checkout)']
+  const skipped = history.skipped.map((c) => `${c.sha} (${c.files} files)`)
+  return [
+    'BY HISTORY (class history, not exact; files of the commits that added or changed the requirement heading, up to HEAD of the root):',
+    ...renderSparse(groups, cap, 'place'),
+    ...(skipped.length > 0 ? [`history skipped: ${skipped.join(', ')} (more than ${MAX_HISTORY_FILES} files)`] : []),
+  ]
 }
 
 const fitOutput = (render, max, fixedCap) => {
@@ -1014,10 +1173,17 @@ const runAround = (model, name, opts) => {
     return { output: lines.join('\n'), code: 3 }
   }
   const [target] = candidates
-  const { exact, shared } = aroundData(model, target)
+  const { exact, shared, history, title } = aroundData(model, target)
   const kinds = kindsOf(model)
   const exactGroups = groupRows(exact, EXACT_KINDS)
   const sharedGroups = groupRows(shared.rows, kinds)
+  const historyGroups = history?.available ? groupRows(history.rows, kinds) : undefined
+  const titleGroups = title ? groupRows(title, kinds) : undefined
+  const hitKinds = new Set(
+    [...exact, ...shared.rows, ...(history?.rows ?? []), ...(title ?? [])].map((row) => row.kind),
+  )
+  const noHit = kinds.filter((k) => !hitKinds.has(k))
+  const noHitLine = `no hit after all classes: ${noHit.length > 0 ? noHit.join(', ') : 'none'}`
   const ignoredLine = `common-identifier limit: ${model.limit} files (identifiers in more files are ignored); ignored: ${shared.ignored.length > 0 ? shared.ignored.join(', ') : 'none'}`
   if (opts.json) {
     const cap = opts.cap ?? Math.min(fitCap(exactGroups, opts.max / 2), fitCap(sharedGroups, opts.max / 2))
@@ -1033,6 +1199,17 @@ const runAround = (model, name, opts) => {
           sharedCut: Object.fromEntries(
             Object.entries(cutJson(sharedGroups, cap)).map(([k, v]) => [k, v.total - v.shown]),
           ),
+          history:
+            history ?
+              history.available ?
+                { rows: history.rows.slice(0, cap * 3), skipped: history.skipped }
+              : 'not available'
+            : undefined,
+          titleWords:
+            titleGroups ?
+              Object.fromEntries(Object.entries(cutJson(titleGroups, cap)).map(([k, v]) => [k, v.entries]))
+            : undefined,
+          noHit,
           commonLimit: model.limit,
           ignored: shared.ignored,
         },
@@ -1049,6 +1226,14 @@ const runAround = (model, name, opts) => {
       ...renderGroups(exactGroups, cap, 'place'),
       'BY SHARED IDENTIFIERS OR SPEC AREA (not exact; shared names in backticks or code, or a file name in the package of the spec):',
       ...renderGroups(sharedGroups, cap, 'place'),
+      ...(history ? historyLines(history, historyGroups, cap) : []),
+      ...(titleGroups ?
+        [
+          'BY TITLE WORDS (class title words, not exact; tests with rare words of the title or a scenario):',
+          ...renderSparse(titleGroups, cap, 'place'),
+        ]
+      : []),
+      noHitLine,
       ignoredLine,
     ].join('\n')
   return { output: fitOutput(render, opts.max, opts.cap), code: 0 }
