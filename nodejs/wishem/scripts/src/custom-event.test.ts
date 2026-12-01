@@ -3,7 +3,7 @@ import { isCustomEventName, SEND_INPUT } from './custom-event.js'
 import { SCRIPT_EVENTS } from './types.js'
 
 describe('isCustomEventName', () => {
-  it.each(['generate', 'reset-title', 'step-2'])('gives true for the correct name %s', (name) => {
+  it.each(['generate', 'reset-title', 'step-2', 'level2'])('gives true for the correct name %s', (name) => {
     expect(isCustomEventName(name)).toBe(true)
   })
 

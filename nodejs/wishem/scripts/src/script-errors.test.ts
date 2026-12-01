@@ -9,6 +9,37 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 const CHILD = fileURLToPath(new URL('script-errors.child.ts', import.meta.url))
 
+const SOURCE_URL = new URL('./', import.meta.url).href
+
+/** Code of an inline process: the hook of the paths, the handler of the errors, and the line function. */
+const PRELUDE = `
+import { existsSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+import { fileURLToPath } from 'node:url'
+registerHooks({
+  resolve: (specifier, context, next) => {
+    if (specifier.startsWith('.') && specifier.endsWith('.js') && context.parentURL !== undefined) {
+      const target = new URL(specifier.replace(/\\.js$/, '.ts'), context.parentURL)
+      if (existsSync(fileURLToPath(target))) {
+        return next(target.href, context)
+      }
+    }
+    return next(specifier, context)
+  },
+})
+const { handleScriptErrors, inScript } = await import(${JSON.stringify(SOURCE_URL)} + 'script-errors.ts')
+const argument = process.argv.at(-1)
+handleScriptErrors((line) => {
+  process.stdout.write('LINE ' + line + '\\n')
+  process.stdout.write('WELL ' + String(line.isWellFormed()) + '\\n')
+  setImmediate(() => {
+    setImmediate(() => {
+      process.exit(0)
+    })
+  })
+})
+`
+
 /** The limit of the wait for the end of the child: at least 3 times the expected time of less than 1 second. */
 const END_MS = 10_000
 
@@ -20,6 +51,8 @@ interface Run {
   lines: string[]
   /** The lines `ERR <text>` of the child. */
   errors: string[]
+  /** One value for each line: whether its text has no lone surrogate before the child writes it. */
+  wellFormed: boolean[]
   stderr: string
 }
 
@@ -31,9 +64,9 @@ describe('script errors in a process', () => {
     child = undefined
   })
 
-  const run = (scenario: string, folder = ''): Promise<Run> =>
+  const spawnRun = (label: string, args: string[]): Promise<Run> =>
     new Promise((resolve, reject) => {
-      const started = spawn(process.execPath, ['--conditions=source', CHILD, scenario, folder], {
+      const started = spawn(process.execPath, ['--conditions=source', ...args], {
         stdio: ['ignore', 'pipe', 'pipe'],
       })
       child = started
@@ -46,7 +79,7 @@ describe('script errors in a process', () => {
         stderr += chunk.toString()
       })
       const timer = setTimeout(() => {
-        reject(new Error(`the case ${scenario} did not end in ${String(END_MS)} ms`))
+        reject(new Error(`the case ${label} did not end in ${String(END_MS)} ms`))
       }, END_MS)
       started.on('close', (code) => {
         clearTimeout(timer)
@@ -58,9 +91,29 @@ describe('script errors in a process', () => {
           .split('\n')
           .filter((line) => line.startsWith('ERR '))
           .map((line) => line.slice(4))
-        resolve({ code, lines, errors, stderr })
+        const wellFormed = stdout
+          .split('\n')
+          .filter((line) => line.startsWith('WELL '))
+          .map((line) => line === 'WELL true')
+        resolve({ code, lines, errors, wellFormed, stderr })
       })
     })
+
+  const run = (scenario: string, folder = ''): Promise<Run> => spawnRun(scenario, [CHILD, scenario, folder])
+
+  /** Runs `body` after the prelude in a new process. `argument` is the last argument of the process. */
+  const runInline = (label: string, body: string, argument: string): Promise<Run> =>
+    spawnRun(label, ['--input-type=module', '--eval', `${PRELUDE}${body}`, argument])
+
+  /** The line of the first asynchronous error of a script A that a promise rejection with `message` makes. */
+  const lineOfRejection = (message: string): Promise<Run> =>
+    runInline(
+      'rejection',
+      `inScript({ name: 'A' }, () => {
+  void Promise.reject(new Error(JSON.parse(argument)))
+})`,
+      JSON.stringify(message),
+    )
 
   describe('an error that no script made', () => {
     it.each(['own-rejection', 'own-timer'])(
@@ -167,9 +220,40 @@ describe('script errors in a process', () => {
     })
 
     it('replaces a lone surrogate of the text', { timeout: TEST_MS }, async () => {
-      const result = await run('reason:rejection:lone-surrogate')
-      expect(result.lines).toHaveLength(1)
-      expect((result.lines[0] ?? '').isWellFormed()).toBe(true)
+      const result = await lineOfRejection('a\ud800b')
+      expect(result.lines).toEqual(['the script A has an asynchronous error: a\ufffdb'])
+      expect(result.wellFormed).toEqual([true])
+    })
+
+    it('replaces a lone surrogate at the end of a text that is not cut', { timeout: TEST_MS }, async () => {
+      const result = await lineOfRejection('ab\ud800')
+      expect(result.lines).toEqual(['the script A has an asynchronous error: ab\ufffd'])
+      expect(result.wellFormed).toEqual([true])
+    })
+
+    it.each(['\ud800', '\udbff'])(
+      'drops a high surrogate at the end of the cut text (%j)',
+      { timeout: TEST_MS },
+      async (unit) => {
+        const result = await lineOfRejection(`${'x'.repeat(499)}${unit}tail`)
+        expect(result.lines).toEqual([`the script A has an asynchronous error: ${'x'.repeat(499)}...`])
+      },
+    )
+
+    it(
+      'cuts a text of 500 characters that is longer than 500 characters after the escape',
+      {
+        timeout: TEST_MS,
+      },
+      async () => {
+        const result = await lineOfRejection(`${'x'.repeat(499)}\n`)
+        expect(result.lines).toEqual([`the script A has an asynchronous error: ${'x'.repeat(499)}\\...`])
+      },
+    )
+
+    it('replaces U+001F, the last control character of the first range', { timeout: TEST_MS }, async () => {
+      const result = await lineOfRejection('a\u001fb')
+      expect(result.lines).toEqual(['the script A has an asynchronous error: a\\u001fb'])
     })
 
     it.each(['rejection', 'timer'])(
@@ -283,6 +367,30 @@ describe('script errors in a process', () => {
       expect(result.code).toBe(0)
       expect(result.errors).toEqual([text])
       expect(result.lines).toEqual(leaks ? ['the script Bad has an asynchronous error: leak'] : [])
+    })
+
+    it('gives one line for the top-level code and the text of an import error', { timeout: TEST_MS }, async () => {
+      folder = await mkdtemp(join(tmpdir(), 'wishem-script-errors-'))
+      await writeFile(
+        join(folder, 'Bad.script.json'),
+        JSON.stringify({ componentType: 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512', props: {} }),
+      )
+      await writeFile(
+        join(folder, 'Bad.ts'),
+        "void Promise.reject(new Error('top boom'))\nthrow { toString() { void Promise.reject(new Error('text boom')); return 'bad text' } }\nexport default {}\n",
+      )
+      const result = await runInline(
+        'load-import-error-twice',
+        `const { loadScriptSet } = await import(${JSON.stringify(SOURCE_URL)} + 'node.ts')
+try {
+  await loadScriptSet(argument)
+} catch {
+  // The load fails with a ScriptError.
+}`,
+        folder,
+      )
+      expect(result.code).toBe(0)
+      expect(result.lines).toHaveLength(1)
     })
 
     it('gives one line for the top-level code and a handler of one load', { timeout: TEST_MS }, async () => {
