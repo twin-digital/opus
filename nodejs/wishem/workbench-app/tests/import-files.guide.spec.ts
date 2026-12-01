@@ -3,7 +3,7 @@ import { RING, WAIT_MS, assetFiles, dragEventOf, dropFiles } from './import-supp
 
 // Steps 5, 6, 6a, 6b, and 7 of "The test guide", and the drop with a closed link, on the server `--import`.
 // The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
-// The longest test ("21 files") has 8 waits of 10 seconds and one wait of 30 seconds for the 20 imports: 110 seconds.
+// The longest test (step 5) has 12 waits of 10 seconds: 120 seconds. The test "21 files" has 7 waits of 10 seconds and one of 30 seconds: 100 seconds.
 // The test limit is 150 seconds.
 test.setTimeout(150_000)
 
