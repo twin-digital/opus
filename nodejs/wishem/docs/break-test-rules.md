@@ -16,6 +16,26 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 - Do not write a file to a place that other agents share, such as the scratchpad of the session or `/tmp`.
 - The runner restores each mutant from the object database of git and compares the git blob ID of each protected file with its ID at `init`. Do not use `git checkout` or `git stash` to restore: a different git process in the worktree can make them fail.
 
+## The script `mutate.mjs`
+
+[`mutate.mjs`](flow/scripts.md#mutatemjs) makes the mutations of the kinds that it lists, runs the tests that cover each one through `heavy.mjs`, and restores the file. Use it for the first pass of each source file of the scope. Run it in the foreground in parts: run the same command again after exit code 3, 5, or 75.
+
+It replaces these steps of the skill:
+
+- Step 3 (run each mutation) for the mutations that it makes: apply, check, run the tests, restore, and the record of the first failing test. It checks only the syntax unless you give `--types`. It restores from a journal and not from `init` of the runner, and it needs no `--lock-file`.
+- Step 4 (first-pass totals): `report` gives tried, killed, survived, timeouts, and not run for each file. Record the score before you change a test.
+- In step 2, the list of the mutations of its kinds. The limit of 90 mutations for one source file stays (`--max-per-file`).
+
+It does not replace these steps:
+
+- Step 1 and the rest of step 2: you still read the requirements and the code, and you list the mutations that a requirement needs and that the script cannot make (a different constant, a different method, a removed property, a changed return value, a message, a data file, a sequence of features, real processes). Run these with the runner `mutants.mjs`.
+- Step 5 and the pass by test (the inventory of the tests, the helpers, the fixtures). Use the results of `report` and the full report file as input.
+- The decision for each survivor: you decide if the behavior is required. Mark an equivalent survivor with `judge <id> equivalent "<reason>"`. Write the missing tests. Prove each new test with a mutation: `run ... --only <id>` gives the proof.
+- Step 7 and the end of this file: three runs of the suite, the final check, the report with its nine items, and the commit.
+- A timeout is not a kill. Decide by the rule of the skill, or run it again with a longer `--timeout`.
+
+Each other rule of the skill and of this file stays: one run at a time in a tree, no background work, no `git checkout` or `git stash` to restore, and no commit while a mutation is in place. Do not run `mutate.mjs` and `mutants.mjs` at the same time in one tree.
+
 ## The lock
 
 - Give the runner the shared lock at `init`: `--lock-file /tmp/wishem-heavy.lock`. Each run of the tests then takes the lock for that run only.

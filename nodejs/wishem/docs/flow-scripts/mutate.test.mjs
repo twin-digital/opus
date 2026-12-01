@@ -43,7 +43,7 @@ const env = process.env
 if (env.PID_FILE) writeFileSync(env.PID_FILE, String(process.pid))
 if (env.ARGS_LOG) appendFileSync(env.ARGS_LOG, process.argv.slice(2).join(' ') + '\\n')
 if (env.SLEEP_ALL) await wait(Number(env.SLEEP_ALL))
-if (env.SLEEP_ON && text.includes(env.SLEEP_ON)) await wait(5000)
+if (env.SLEEP_ON && text.includes(env.SLEEP_ON)) await wait(Number(env.SLEEP_MS ?? 5000))
 if (env.FAIL_ALL) {
   console.log('FAIL src/a.test.ts > suite > always fails')
   process.exit(1)
@@ -412,7 +412,7 @@ const isAlive = (pid) => {
 const startHanging = async (repo) => {
   const id = idOf(repo, 'boolean', 'const flag = false')
   const pidFile = join(repo.base, 'test.pid')
-  const env = { ...envOf(repo), SLEEP_ON: 'const flag = false', PID_FILE: pidFile }
+  const env = { ...envOf(repo), SLEEP_ON: 'const flag = false', SLEEP_MS: '30000', PID_FILE: pidFile }
   const child = spawn(
     process.execPath,
     [script, 'run', 'pkg', 'pkg/src/a.ts', '--command', fakeCommand(repo), '--only', id, '--timeout', '30'],
