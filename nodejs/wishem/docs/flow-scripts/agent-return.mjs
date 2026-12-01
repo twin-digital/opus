@@ -31,7 +31,7 @@ const realOf = (path) => {
 
 const MAX_BYTES = 1024 * 1024
 const SKIPPED_FOLDERS = new Set(['ci', 'quiet', 'node_modules'])
-const skippedName = (name) => SKIPPED_FOLDERS.has(name) || name.startsWith('triage-test-')
+const isSkippedFolder = (name) => SKIPPED_FOLDERS.has(name) || name.startsWith('triage-test-')
 
 // Returns the files to copy and the number of files left out. A symbolic link is never followed.
 const reportFiles = (folder) => {
@@ -42,8 +42,8 @@ const reportFiles = (folder) => {
       const full = join(dir, name)
       const stat = lstatSync(full)
       if (stat.isSymbolicLink()) leftOut += 1
-      else if (stat.isDirectory()) walk(full, skipping || skippedName(name))
-      else if (!stat.isFile() || skipping || skippedName(name) || stat.size > MAX_BYTES) leftOut += 1
+      else if (stat.isDirectory()) walk(full, skipping || isSkippedFolder(name))
+      else if (!stat.isFile() || skipping || stat.size > MAX_BYTES) leftOut += 1
       else found.push(full)
     }
   }
@@ -81,6 +81,7 @@ export const agentReturn = (argv) => {
     }
   }
   if (!existsSync(folder)) return { output: `agent-return: no .superpowers folder in ${worktree}`, code: 1 }
+  if (lstatSync(folder).isSymbolicLink()) return { output: `agent-return: ${folder} is a symbolic link`, code: 1 }
   const realWorktree = realpathSync(worktree)
   const dest = realOf(argv[1])
   if (dest === realWorktree || dest.startsWith(`${realWorktree}${sep}`)) {

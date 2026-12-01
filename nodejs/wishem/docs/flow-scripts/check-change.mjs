@@ -292,13 +292,19 @@ const parseOptions = (args) => {
     '--need',
   ])
   for (let at = 0; at < args.length; at += 1) {
-    const arg = args[at]
+    const word = args[at]
+    const equals = word.startsWith('--') ? word.indexOf('=') : -1
+    const arg = equals === -1 ? word : word.slice(0, equals)
+    const inline = equals === -1 ? undefined : word.slice(equals + 1)
     if (withValue.has(arg)) {
-      const value = args[(at += 1)]
+      const value = inline ?? args[(at += 1)]
       if (value === undefined || value === '') options.errors.push(`${arg} needs a value`)
       else options.values[arg] = value
-    } else if (arg === '--ui') options.flags.add(arg)
-    else if (arg.startsWith('--')) options.errors.push(`unknown flag ${arg}`)
+    } else if (arg === '--ui') {
+      if (inline === undefined) options.flags.add(arg)
+      else options.errors.push('--ui takes no value')
+    } else if (arg.startsWith('--')) options.errors.push(`unknown flag ${arg}`)
+    else if (arg.startsWith('-')) options.errors.push(`unknown argument ${arg}`)
     else options.positional.push(arg)
   }
   return options
@@ -936,6 +942,9 @@ const verify = (options, io) => {
 export const main = (argv, io) => {
   const [command, ...rest] = argv
   const options = parseOptions(rest)
+  const stray = options.positional.slice(command === 'verify' ? 1 : 0)
+  if ((command === 'run' || command === 'verify') && stray.length > 0)
+    options.errors.push(`unexpected argument ${stray[0]}`)
   if (command === 'run') return run(options, io)
   if (command === 'verify') return verify(options, io)
   io.out('usage: node check-change.mjs run [options] | verify <receipt> [options]')

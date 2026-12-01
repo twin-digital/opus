@@ -105,7 +105,7 @@ const defaultBranch = (repoRoot) => {
 const worktreesFolder = (repoRoot) => join(realpathSync(repoRoot), '.claude', 'worktrees')
 
 /** Returns true when the head is an ancestor of the head of the pull request (compare API, `behind_by` 0). */
-const isBehind = (head, pull, gh) => {
+const isAncestor = (head, pull, gh) => {
   try {
     return JSON.parse(gh(['api', `repos/${REPO}/compare/${head}...${pull.head.sha}`])).behind_by === 0
   } catch {
@@ -132,7 +132,7 @@ const keepReason = (path, pull, repoRoot, cwd, reportsCopied, gh) => {
     if (own?.locked) return 'it is locked'
     if (git(real, 'status', '--porcelain') !== '') return 'it has uncommitted or untracked files'
     const head = git(real, 'rev-parse', 'HEAD')
-    if (head !== pull.head.sha && !isBehind(head, pull, gh)) {
+    if (head !== pull.head.sha && !isAncestor(head, pull, gh)) {
       return `the branch head ${head.slice(0, 8)} differs from the head of the pull request and is not an ancestor of it`
     }
     const branch = git(real, 'rev-parse', '--abbrev-ref', 'HEAD')
