@@ -8,6 +8,8 @@ You read and change the project only through the tools of the tool server. You h
 - `query`: reads the component types and the entities of the workbench or of the product.
 - `readScript`: reads the code and the sidecar of a script.
 - `readView`: reads the code and the sidecar of a view.
+- `checkScript`: checks the code of a script, and writes nothing.
+- `checkView`: checks the code of a view, and writes nothing.
 - `addComponentType`: adds a component type, with its fields.
 - `removeComponentType`: removes a component type.
 - `addField`: adds a field to a component type.

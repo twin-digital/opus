@@ -62,7 +62,7 @@ export interface CodeCheckerOptions {
 }
 
 const MAX_CODE_BYTES = 262144
-const MAX_SIDECAR_BYTES = 65536
+export const MAX_SIDECAR_BYTES = 65536
 const MAX_WAITING = 4
 
 interface Proc {
@@ -89,6 +89,24 @@ const memoryText = (memoryMb: number): string =>
   `The check needed more than ${String(memoryMb)} MB of JavaScript heap, so it was stopped. Nothing changed. Make the code or its types smaller, and check again.`
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/** Throws a `CodeCheckError` with the reason `size` when the code or the sidecar is larger than its limit. */
+export const checkSizes = (code: string, sidecar?: string): void => {
+  const codeBytes = Buffer.byteLength(code)
+  if (codeBytes > MAX_CODE_BYTES) {
+    throw new CodeCheckError(
+      'size',
+      `The code has ${String(codeBytes)} bytes. The limit is ${String(MAX_CODE_BYTES)} bytes.`,
+    )
+  }
+  const sidecarBytes = sidecar === undefined ? 0 : Buffer.byteLength(sidecar)
+  if (sidecarBytes > MAX_SIDECAR_BYTES) {
+    throw new CodeCheckError(
+      'size',
+      `The sidecar has ${String(sidecarBytes)} bytes. The limit is ${String(MAX_SIDECAR_BYTES)} bytes.`,
+    )
+  }
+}
 
 /** Makes a checker. It starts the code check process at the first check and keeps it for the next checks. */
 export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker => {
@@ -321,20 +339,7 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
     if (!isCodeName(name)) {
       throw new CodeCheckError('failed', `The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
     }
-    const codeBytes = Buffer.byteLength(code)
-    if (codeBytes > MAX_CODE_BYTES) {
-      throw new CodeCheckError(
-        'size',
-        `The code has ${String(codeBytes)} bytes. The limit is ${String(MAX_CODE_BYTES)} bytes.`,
-      )
-    }
-    const sidecarBytes = Buffer.byteLength(sidecar)
-    if (sidecarBytes > MAX_SIDECAR_BYTES) {
-      throw new CodeCheckError(
-        'size',
-        `The sidecar has ${String(sidecarBytes)} bytes. The limit is ${String(MAX_SIDECAR_BYTES)} bytes.`,
-      )
-    }
+    checkSizes(code, sidecar)
     pending += 1
     try {
       return await queue.enqueue(() => run(kind, name, code, sidecar, definitions, files), checkOptions?.isWanted)
