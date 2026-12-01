@@ -56,7 +56,8 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   }
   const seen = new Set<number>()
   let pausing = false
-  let starting = false
+  /** The count of `update/start` inputs of the port that the hub has not applied or refused. */
+  let pendingStarts = 0
   const { library } = options
   /** The message of the last load, when it failed. */
   let failure: string | null = null
@@ -81,17 +82,18 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   })
 
   const start = () => {
-    starting = true
-    port
-      .submit({ type: UPDATE_START })
-      .then((result) => {
+    pendingStarts++
+    port.submit({ type: UPDATE_START }).then(
+      (result) => {
         if (!result.ok) {
+          pendingStarts--
           notify(refused(result))
         }
-      }, ignore)
-      .finally(() => {
-        starting = false
-      })
+      },
+      () => {
+        pendingStarts--
+      },
+    )
   }
 
   /** The last version and digest that `reloaded` sent. */
@@ -157,6 +159,9 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       return
     }
     const { input } = event
+    if (input.type === UPDATE_START && input.source === SCRIPTS_ID && pendingStarts > 0) {
+      pendingStarts--
+    }
     const rewound = input.type === 'hub/rewind'
     const resumed =
       input.type === UPDATE_RESUME ||
@@ -164,7 +169,7 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     if (rewound) {
       restore(part)
     }
-    if ((rewound || resumed) && !part.begun && fault === null && !starting) {
+    if ((rewound || resumed) && !part.begun && fault === null && pendingStarts === 0) {
       start()
     }
   }
