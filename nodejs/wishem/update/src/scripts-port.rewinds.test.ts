@@ -139,13 +139,21 @@ describe('rewinds in one turn', () => {
 
   it('sends one update/start after two rewinds to 0 with a fault of start', async () => {
     const { state, record } = await runFull([0, 0], { breaks: true })
+    const one = await runFull([0], { breaks: true })
     expect(state[UPDATE_ID]).toMatchObject({ begun: false, started: [], fault: { event: 'start', message: 'boom' } })
-    expect(record.slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/start'])
+    expect(state.time).toEqual(one.state.time)
+    expect(state.store).toEqual(one.state.store)
+    expect(record.slice(-3)).toEqual(['controls:hub/rewind', 'scripts:update/start', 'scripts:time/set-running'])
+    expect(state.time).toMatchObject({ running: false })
   })
 
   it('sends one update/start after the rewinds 0, 2, 0 with a fault of start', async () => {
     const { state, record } = await runFull([0, 2, 0], { breaks: true })
+    const one = await runFull([0], { breaks: true })
     expect(state[UPDATE_ID]).toMatchObject({ begun: false, started: [], fault: { event: 'start', message: 'boom' } })
-    expect(record.slice(-2)).toEqual(['controls:hub/rewind', 'scripts:update/start'])
+    expect(state.time).toEqual(one.state.time)
+    expect(state.store).toEqual(one.state.store)
+    expect(record.slice(-3)).toEqual(['controls:hub/rewind', 'scripts:update/start', 'scripts:time/set-running'])
+    expect(state.time).toMatchObject({ running: false })
   })
 })
