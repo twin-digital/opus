@@ -11,10 +11,8 @@ describe('InputRefusedError', () => {
     expect(new InputRefusedError(problems).problems).toEqual(problems)
   })
 
-  it('holds the message of each problem in its message', () => {
-    const error = new InputRefusedError([{ message: 'first', path: ['x'] }, { message: 'second' }])
-    expect(error.message).toContain('first')
-    expect(error.message).toContain('second')
+  it('joins the messages of the problems with a semicolon and a space', () => {
+    expect(new InputRefusedError([{ message: 'first' }, { message: 'second' }]).message).toBe('first; second')
   })
 
   it('has a message that is not empty when there is no problem', () => {
@@ -40,5 +38,15 @@ describe('ReplayError', () => {
     expect(error.name).toBe('ReplayError')
     expect(error.seq).toBe(3)
     expect(error.problems).toEqual(problems)
+  })
+
+  it('has a message with the number and the messages of the problems', () => {
+    const error = new ReplayError(3, [{ message: 'a' }, { message: 'b' }])
+    expect(error.message).toBe('The input 3 of the record does not apply: a; b')
+  })
+
+  it('keeps the cause', () => {
+    const cause = new Error('x')
+    expect(new ReplayError(3, [], { cause }).cause).toBe(cause)
   })
 })
