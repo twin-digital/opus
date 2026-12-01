@@ -34,6 +34,7 @@ const ROUTES = [(hash: string) => `/bytes/${hash}`, (hash: string) => `/construc
 
 // The server is shared with `images.guide.spec.ts`: the file ends with `RING` in the asset file and `play` stopped.
 test.afterAll(async () => {
+  test.setTimeout(60_000)
   await endState()
 })
 

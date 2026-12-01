@@ -98,7 +98,7 @@ describe('the test guide: the import route of the workbench', () => {
     expect(await response.json()).toEqual({ error: 'The workbench has no product' })
   })
 
-  // Sum: start 6, 2 fetches 6.
+  // Sum: start 6, 1 fetch 3.
   it('writes the line of the process when put fails, and answers 500', { timeout: 30000 }, async () => {
     const lines: string[] = []
     const workbench = await guide.start(undefined, {

@@ -26,9 +26,9 @@ import {
  * `--import`. The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
  * Each wait counts: `page.goto`, `page.evaluate`, `context.newPage`, each action and `expect`, and the link.
  *
- * Test 1 (steps 3 to 3d): 27 waits, 270 seconds. Test 2 (steps 4 and 4a): 20 waits of 10 seconds and 3 groups with
- * one deadline each (20, 30, and 20 seconds): 270 seconds. Test 3 (same bytes): 19 waits, 190 seconds. Test 4
- * (model Workbench): 18 waits, 180 seconds. The test limits are 300, 300, 220, and 220 seconds.
+ * Test 1 (steps 3 to 3d): 28 waits, 280 seconds. Test 2 (steps 4 and 4a): 24 waits of 10 seconds and 3 groups with
+ * one deadline each (20, 30, and 20 seconds): 310 seconds. Test 3 (same bytes): 19 waits, 190 seconds. Test 4
+ * (model Workbench): 18 waits, 180 seconds. The test limits are 300, 340, 220, and 220 seconds.
  */
 const WAIT = { timeout: WAIT_MS }
 
@@ -131,7 +131,7 @@ test.describe('the import of a file, with two pages', () => {
   test('steps 4 and 4a: the rewind restores the start asset and removes the file, and a new drop', async ({
     context,
   }) => {
-    test.setTimeout(300_000)
+    test.setTimeout(340_000)
     const { link, port } = await openImportWorkbench()
     const bytes = ownPng('coin-rewind')
     const name = `Coin rewind ${STAMP}`
@@ -150,10 +150,16 @@ test.describe('the import of a file, with two pages', () => {
       await imported
       await expect(items(two.page)).toHaveCount(before + 1, WAIT)
       const id = assetIds(port).find((added) => !startIds.includes(added)) ?? ''
+      await expect.poll(() => assetFiles(`coin-rewind-${STAMP}`), WAIT).toEqual([file])
       const selected = deadline(20_000)
       await one.page.getByRole('button', { name: /Counter, Color/ }).click(selected())
       await one.page.getByRole('combobox', { name: 'image' }).selectOption(id, selected())
       await expect(itemOf(one.page, start).locator('[data-asset-uses]')).toHaveText('0 uses', selected())
+
+      // A hand edit of the file of the imported asset: the rewind removes the edited file.
+      const editedNew = until(port, 'H1 in the imported asset', () => hashOfAsset(port, id) === H1)
+      saveAssetFile(file, RING)
+      await editedNew
 
       // A hand edit of the file of the start asset: the rewind restores the image `RING`.
       const swapped = until(port, 'H2 in the start asset', () => hashOfAsset(port, start) === H2)

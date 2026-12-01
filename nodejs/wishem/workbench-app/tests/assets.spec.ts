@@ -24,7 +24,8 @@ import { dragEventOf } from './import-support.js'
  * The expected time of a wait is less than 1 second. Each wait has its own limit: WAIT_MS (10 seconds).
  * Each wait counts: `page.goto`, `page.evaluate`, each action, `expect`, and the link. `open` has 2 waits.
  * The hook `endState` has 4 waits (40 seconds) and runs before each test. `startPlay` has one limit of 30 seconds.
- * The limit of a test is the sum of its waits and the hook, and 20 seconds.
+ * The limit of a test is the sum of its waits and the hook, and 20 seconds. The limit of the file (120 seconds) covers
+ * the hook `beforeEach`, which runs before the body of a test sets its limit. The hook `afterAll` sets 60 seconds.
  *
  * | Test             | Waits | Sum   | Limit |
  * | ---------------- | ----- | ----- | ----- |
@@ -41,11 +42,14 @@ const STYLED = hashOf(fixtureFile('styled.svg'))
 const SCRIPTED = hashOf(fixtureFile('scripted.svg'))
 
 // The server is shared with `bytes.guide.spec.ts` and `images.guide.spec.ts`: the file ends with `RING` in the asset file and `play` stopped.
+test.setTimeout(120_000)
+
 test.beforeEach(async () => {
   await endState()
 })
 
 test.afterAll(async () => {
+  test.setTimeout(60_000)
   await endState()
 })
 

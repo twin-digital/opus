@@ -9,7 +9,7 @@ import { STAMP, WAIT_MS, assetFiles, dragEventOf, dropFiles, ownPng } from './im
  *
  * | Test                  | Waits | Sum   | Limit |
  * | --------------------- | ----- | ----- | ----- |
- * | step 5                | 25    | 250 s | 270 s |
+ * | step 5                | 23    | 230 s | 270 s |
  * | step 6                | 6     | 60 s  | 80 s  |
  * | steps 6a and 6b       | 10    | 130 s | 150 s |
  * | step 7                | 13    | 130 s | 150 s |

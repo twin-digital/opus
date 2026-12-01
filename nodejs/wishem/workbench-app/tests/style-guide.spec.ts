@@ -557,6 +557,7 @@ test.describe('components section', () => {
       await expect(thumbnails.getByTestId('thumbnail-not-shown')).toHaveText('not shown')
       await expect(thumbnails.getByTestId('thumbnail-not-shown').locator('img')).toHaveCount(0)
       await expect(thumbnails.getByTestId('thumbnail-loading')).toHaveText('')
+      await expect(thumbnails.getByTestId('thumbnail-loading').locator('img')).toHaveCount(1)
       await expect(thumbnails.getByTestId('thumbnail-loading').locator('img')).toBeHidden()
       const wide = thumbnails.getByTestId('thumbnail-wide').locator('img')
       const look = await wide.evaluate((e: HTMLImageElement) => ({
