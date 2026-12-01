@@ -25,6 +25,17 @@ const mapEntry = (assetId: string, assetPath: string) => ({
   component: cid(assetId, CT_IMG),
   field: FLD_BYTES,
 })
+const FLD_SECOND = 'fld_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+const COMP_A = 'c_00000000-0000-4000-8000-0000000000a1'
+const COMP_B = 'c_00000000-0000-4000-8000-0000000000b2'
+const twoFieldType = {
+  id: CT_IMG,
+  label: 'Image',
+  fields: [
+    { id: FLD_BYTES, label: 'first', type: 'bytes' },
+    { id: FLD_SECOND, label: 'second', type: 'bytes' },
+  ],
+}
 const modelOf = (assets: [string, string][], entityHash?: string): Model =>
   ({
     definitions: [imageType],
@@ -85,12 +96,68 @@ describe('model-files', () => {
       expect([...files.keys()]).toEqual([RING2_HASH])
     })
 
-    it('gives no entry for a hash of an entity', async () => {
-      await writeMap([mapEntry(A1, 'assets/ring.png')])
+    it('gives no entry for a hash of an entity, also when the map names the entity', async () => {
+      await writeMap([mapEntry(A1, 'assets/ring.png'), mapEntry(E1, 'assets/entity.png')])
 
       const files = await assetFilesByHash(folder, modelOf([[A1, RING_HASH]], RING2_HASH))
 
       expect(files.has(RING2_HASH)).toBe(false)
+    })
+
+    it('keeps the files of two components of one asset apart', async () => {
+      const model = {
+        definitions: [imageType],
+        entities: [],
+        assets: [
+          {
+            id: A1,
+            enabled: true,
+            components: [
+              { id: COMP_A, type: CT_IMG, enabled: true, fields: { [FLD_BYTES]: RING_HASH } },
+              { id: COMP_B, type: CT_IMG, enabled: true, fields: { [FLD_BYTES]: RING2_HASH } },
+            ],
+          },
+        ],
+      } as unknown as Model
+      const entry = (component: string, assetPath: string) => ({
+        path: assetPath,
+        asset: A1,
+        component,
+        field: FLD_BYTES,
+      })
+      await writeMap([entry(COMP_A, 'assets/a.png'), entry(COMP_B, 'assets/b.png')])
+
+      const files = await assetFilesByHash(folder, model)
+
+      expect([...files]).toEqual([
+        [RING_HASH, ['assets/a.png']],
+        [RING2_HASH, ['assets/b.png']],
+      ])
+    })
+
+    it('keeps the files of two fields of one component apart', async () => {
+      const model = {
+        definitions: [twoFieldType],
+        entities: [],
+        assets: [
+          {
+            id: A1,
+            enabled: true,
+            components: [
+              { id: COMP_A, type: CT_IMG, enabled: true, fields: { [FLD_BYTES]: RING_HASH, [FLD_SECOND]: RING2_HASH } },
+            ],
+          },
+        ],
+      } as unknown as Model
+      const entry = (field: string, assetPath: string) => ({ path: assetPath, asset: A1, component: COMP_A, field })
+      await writeMap([entry(FLD_BYTES, 'assets/a.png'), entry(FLD_SECOND, 'assets/b.png')])
+
+      const files = await assetFilesByHash(folder, model)
+
+      expect([...files]).toEqual([
+        [RING_HASH, ['assets/a.png']],
+        [RING2_HASH, ['assets/b.png']],
+      ])
     })
 
     it('gives an empty map for no map file', async () => {
