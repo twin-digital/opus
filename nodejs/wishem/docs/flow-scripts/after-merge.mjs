@@ -4,6 +4,7 @@
 // With --worktree it removes the worktree and its branch only when nothing is lost. It closes no issue.
 // The head of the worktree is the head of the pull request or an ancestor of it.
 // `git worktree remove` deletes ignored files: a file in .superpowers/ blocks the removal until --reports-copied.
+// The last step runs `break-test-issue.mjs --change --pr <pr>`. A failure of that step does not stop or undo the other steps. It gives exit code 1.
 // A rerun is safe: a dropped row and a removed worktree are reported and skipped.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
@@ -34,6 +35,20 @@ const defaults = () => ({
       encoding: 'utf8',
     })
     if (result.status !== 0) throw new Error(result.stderr.trim())
+  },
+  breakTest: (pr) => {
+    const result = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, 'break-test-issue.mjs'), '--change', '--pr', pr],
+      {
+        cwd: dirname(
+          execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim(),
+        ),
+        encoding: 'utf8',
+      },
+    )
+    if (result.error) throw result.error
+    return { output: `${result.stdout}${result.stderr}`.trim(), code: result.status ?? 1 }
   },
   cwd: () => process.cwd(),
   repoRoot: dirname(
@@ -258,6 +273,23 @@ export const afterMerge = async (argv, overrides = {}) => {
         code = Math.max(code, result.code)
       }
     }
+  }
+
+  try {
+    const step = deps.breakTest(options.pr)
+    const lines = step.output.split('\n').filter((line) => line !== '')
+    if (step.code === 0) out.push(...lines.map((line) => `break-test: ${line}`))
+    else {
+      out.push('break-test step failed', ...lines.map((line) => `  ${line}`))
+      code = 1
+    }
+  } catch (error) {
+    out.push(
+      `break-test step failed: ${String(error.stderr ?? error.message)
+        .replaceAll(/\s+/g, ' ')
+        .trim()}`,
+    )
+    code = 1
   }
   return { output: out.join('\n'), code }
 }

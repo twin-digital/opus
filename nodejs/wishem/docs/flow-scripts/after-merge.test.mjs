@@ -49,6 +49,7 @@ const make = ({
   runs = [[{ databaseId: 777, createdAt: 'x' }]],
   repoRoot = '/nowhere',
   compare,
+  breakTest = { output: 'core: created #50', code: 0 },
   ...extra
 } = {}) => {
   const calls = []
@@ -73,6 +74,11 @@ const make = ({
     },
     setBoard: (id, status) => calls.push(['board', id, status]),
     dropRow: (match) => calls.push(['drop', match]),
+    breakTest: (pr) => {
+      calls.push(['breakTest', pr])
+      if (breakTest instanceof Error) throw breakTest
+      return breakTest
+    },
     ...extra,
   }
   return { deps, calls, clock: () => clock }
@@ -451,4 +457,42 @@ test('an ancestor head keeps the old-value check of the branch delete', async ()
   assert.equal(result.code, 1)
   assert.match(result.output, /branch feat kept/)
   assert.notEqual(git(repo.root, 'branch', '--list', 'feat'), '')
+})
+
+test('runs the break-test step for the pull request after the other steps', async () => {
+  const result = await run(['5', '--issue', '11', '--row', 'a1'])
+  assert.deepEqual(
+    result.calls.filter((call) => call[0] === 'breakTest'),
+    [['breakTest', '5']],
+  )
+  assert.equal(result.calls.at(-1)[0], 'breakTest')
+  assert.equal(result.code, 0)
+  assert.match(result.output, /break-test: core: created #50/)
+})
+test('does not run the break-test step for a pull request that is not merged', async () => {
+  const result = await run(['5', '--issue', '11'], { pull: PR({ merged: false }) })
+  assert.equal(result.calls.filter((call) => call[0] === 'breakTest').length, 0)
+})
+test('a break-test step that throws gives exit code 1 and keeps the other steps', async () => {
+  const { root, tree, head } = makeRepo()
+  const result = await run(['5', '--issue', '11', '--worktree', tree], {
+    repoRoot: root,
+    pull: PR({ head: { sha: head } }),
+    breakTest: new Error('gh failed'),
+  })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /break-test step failed: gh failed/)
+  assert.match(result.output, /#11 done/)
+  assert.match(result.output, /worktree removed with branch feat/)
+  assert.equal(existsSync(tree), false)
+})
+test('a break-test step with exit code 1 gives exit code 1 and shows its output', async () => {
+  const result = await run(['5', '--issue', '11'], { breakTest: { output: 'core: error: status', code: 1 } })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /break-test step failed/)
+  assert.match(result.output, /core: error: status/)
+})
+test('an earlier failure keeps its exit code when the break-test step passes', async () => {
+  const result = await run(['5', '--issue', '99'])
+  assert.equal(result.code, 1)
 })
