@@ -22,6 +22,15 @@ describe('parseSidecar', () => {
     expect(Object.keys(sidecar?.props ?? {})).toEqual(['title', 'subTitle'])
   })
 
+  it('gives a copy of the map, not the map of the input', () => {
+    const props = { title: 'fld_1' }
+    const sidecar = parseSidecar({ kind: 'react', componentType: 'ct_1', props })
+
+    expect(sidecar?.props).not.toBe(props)
+    props.title = 'fld_2'
+    expect(sidecar?.props).toEqual({ title: 'fld_1' })
+  })
+
   it('gives an empty map for the entry props {}', () => {
     expect(parseSidecar({ kind: 'react', componentType: 'ct_1', props: {} })).toEqual({
       kind: 'react',
