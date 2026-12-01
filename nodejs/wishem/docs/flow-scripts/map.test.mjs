@@ -62,7 +62,7 @@ const q = (root, args) => run([...args, '--root', root])
 
 test('maps roots, kinds, and skipped folders', () => {
   const root = tree(BASE)
-  const all = JSON.parse(q(root, ['find', 'store', '--json', '--max', '60000']).output)
+  const all = JSON.parse(q(root, ['find', 'store', 'script', '--json', '--max', '60000']).output)
   assert.deepEqual(Object.keys(all.groups).toSorted(), ['change', 'config', 'doc', 'guide', 'source', 'spec', 'test'])
   const paths = Object.values(all.groups).flatMap((g) => g.entries.map((e) => e.path))
   assert.ok(!paths.some((p) => p.includes('node_modules') || p.includes('/dist/')))
@@ -72,7 +72,7 @@ test('maps roots, kinds, and skipped folders', () => {
 
 test('a file row has its first doc line, and exports have lines', () => {
   const root = tree(BASE)
-  const out = q(root, ['find', 'store']).output
+  const out = q(root, ['find', 'store', 'model']).output
   assert.match(out, /nodejs\/wishem\/core\/src\/store\.ts:1 +file The store holds entities\./)
   assert.match(out, /nodejs\/wishem\/core\/src\/store\.ts:2 +export createStore/)
   assert.match(out, /nodejs\/wishem\/core\/src\/store\.ts:4 +export Model/)
