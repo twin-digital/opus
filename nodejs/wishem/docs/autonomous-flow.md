@@ -177,7 +177,7 @@ Correct a finding in the task only when one of these conditions is true:
 - A check of the pull request fails.
 - A later correction needs a breaking change to an interface that the task adds.
 
-One more case: the final fix wave of a change can fix a Minor finding when the finding is in a file that the change already touches and the fix takes less than about 15 minutes. A scoped re-review checks the fix. The owner decided this on 2026-11-28 (#704).
+One more case: the final fix wave of a change can fix a Minor finding when the finding is in a file that the change already touches and the fix takes less than about 15 minutes. A scoped re-review checks the fix, except a text-only fix (see [Reviews](flow/briefs-and-reviews.md#reviews)). The owner decided this on 2026-11-28 (#704).
 
 For each other finding, create a follow-up issue, and add it to the project. The rules are in [`flow/briefs-and-reviews.md`](flow/briefs-and-reviews.md).
 

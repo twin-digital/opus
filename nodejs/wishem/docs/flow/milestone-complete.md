@@ -15,7 +15,7 @@ The milestone is not complete until each issue of the type `Bug` of the mileston
    A failure is an issue of the type `Bug` in the milestone R1 Tech Debt. Reason: the owner decided on 2026-11-28 to check each package once at each milestone completion. `main` had a type error in `renderer-pixi` from #535 that no check of a pull request found (fixed by #663).
 
 3. Write the test guide of the milestone. See "The test guide of a milestone".
-4. Create one issue with the type `Review` in the milestone `[WSH] Review`, add it to the project, and assign it to the owner. The issue has these parts:
+4. Create one issue with the type `Review` in the milestone `[WSH] Review`, add it to the project, and assign it to the owner. Then send a notice (see [A notice to the phone of the owner](discovery-and-notices.md#a-notice-to-the-phone-of-the-owner)). The issue has these parts:
    - A link to the test guide of the milestone.
    - A link to each specification of the milestone.
    - What was built, how it was built, and the reason.
