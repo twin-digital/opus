@@ -1,7 +1,16 @@
 // Usage: node --test agent-return.test.mjs
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -22,7 +31,10 @@ const makeTree = (files) => {
   const tree = temp()
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: tree })
   mkdirSync(join(tree, '.superpowers'))
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(tree, '.superpowers', name), text)
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(join(tree, '.superpowers', name, '..'), { recursive: true })
+    writeFileSync(join(tree, '.superpowers', name), text)
+  }
   return tree
 }
 
@@ -82,6 +94,9 @@ test('refuses a worktree that does not exist', () => {
   const result = agentReturn([join(temp(), 'missing'), temp()])
   assert.equal(result.code, 1)
   assert.match(result.output, /does not exist/)
+  assert.match(result.output, /isolated agent with no tracked change loses its worktree/)
+  assert.match(result.output, /transcript/)
+  assert.equal(result.output.split('\n').length, 1)
 })
 test('refuses a worktree with no .superpowers folder', () => {
   const tree = temp()
@@ -98,4 +113,50 @@ test('refuses a destination inside the worktree', () => {
 })
 test('needs two arguments', () => {
   assert.equal(agentReturn([temp()]).code, 2)
+})
+
+test('copies the files of subfolders and keeps the relative path', () => {
+  const tree = makeTree({ 'top.txt': 'T', 'sub/a.txt': 'A', 'sub/deep/b.mjs': 'B', 'sub/c.json': 'C' })
+  const dest = temp()
+  const result = agentReturn([tree, dest])
+  assert.equal(result.code, 0)
+  assert.equal(readFileSync(join(dest, 'top.txt'), 'utf8'), 'T')
+  assert.equal(readFileSync(join(dest, 'sub', 'a.txt'), 'utf8'), 'A')
+  assert.equal(readFileSync(join(dest, 'sub', 'deep', 'b.mjs'), 'utf8'), 'B')
+  assert.deepEqual(readdirSync(join(dest, 'sub')).sort(), ['a.txt', 'deep'])
+})
+test('files of the same name in different subfolders do not collide', () => {
+  const tree = makeTree({ 'x/a.txt': 'X', 'y/a.txt': 'Y' })
+  const dest = temp()
+  agentReturn([tree, dest])
+  assert.equal(readFileSync(join(dest, 'x', 'a.txt'), 'utf8'), 'X')
+  assert.equal(readFileSync(join(dest, 'y', 'a.txt'), 'utf8'), 'Y')
+})
+test('refuses a destination that is a symbolic link into the worktree', () => {
+  const tree = makeTree({ 'a.txt': 'A' })
+  const link = join(temp(), 'link')
+  symlinkSync(tree, link)
+  const result = agentReturn([tree, join(link, 'out')])
+  assert.equal(result.code, 1)
+  assert.match(result.output, /inside the worktree/)
+  assert.deepEqual(readdirSync(tree).sort(), ['.git', '.superpowers'])
+})
+test('copies a changed file with a suffix only once', () => {
+  const tree = makeTree({ 'a.txt': 'new' })
+  const dest = temp()
+  writeFileSync(join(dest, 'a.txt'), 'old')
+  agentReturn([tree, dest])
+  const second = agentReturn([tree, dest])
+  assert.equal(readdirSync(dest).length, 2)
+  assert.match(second.output, /nothing new to copy/)
+})
+test('caps the copied lines at 5 and the output at 10 lines', () => {
+  const files = {}
+  for (let i = 0; i < 30; i += 1) files[`r${i}.txt`] = `x${i}`
+  const tree = makeTree(files)
+  for (let i = 0; i < 30; i += 1) writeFileSync(join(tree, `f${i}.txt`), 'x')
+  const lines = agentReturn([tree, temp()]).output.split('\n')
+  assert.equal(lines.length, 10)
+  assert.equal(lines.filter((line) => line.startsWith('copied ')).length, 4)
+  assert.equal(lines.filter((line) => /^\.\.\. \d+ more$/.test(line)).length, 2)
 })

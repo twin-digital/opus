@@ -1,11 +1,12 @@
 // Usage: node agent-return.mjs <worktree> <dest folder>
-// Copies .superpowers/*.txt and .superpowers/*.mjs out of a worktree, so that its removal loses no report.
+// Copies the *.txt and *.mjs files of .superpowers/ and its subfolders out of a worktree, with the relative path,
+// so that its removal loses no report.
 // A file with different content never gets overwritten: the copy gets the suffix `-<hash>`.
 // Prints the copied paths and `git status --short` of the worktree, at most 10 lines.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { extname, join, resolve, sep, basename } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const MAX_LINES = 10
@@ -16,10 +17,28 @@ const hash = (buffer) => createHash('sha256').update(buffer).digest('hex').slice
 const cap = (lines, max) =>
   lines.length <= max ? lines : [...lines.slice(0, max - 1), `... ${lines.length - max + 1} more`]
 
+// Resolves symbolic links, also in the part of the path that does not exist yet.
+const realOf = (path) => {
+  const rest = []
+  let current = resolve(path)
+  while (!existsSync(current)) {
+    rest.unshift(basename(current))
+    current = dirname(current)
+  }
+  return join(realpathSync(current), ...rest)
+}
+
+const reportFiles = (folder) =>
+  readdirSync(folder, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile() && /\.(txt|mjs)$/.test(entry.name))
+    .map((entry) => join(entry.parentPath, entry.name))
+    .toSorted()
+
 // Returns the path of the new copy, or undefined when the destination has the same content already.
 const copyOne = (source, destFolder) => {
   const content = readFileSync(source)
   const name = basename(source)
+  mkdirSync(destFolder, { recursive: true })
   const same = (path) => existsSync(path) && readFileSync(path).equals(content)
   const plain = join(destFolder, name)
   if (!existsSync(plain)) return copy(source, plain)
@@ -37,17 +56,22 @@ const copy = (source, target) => {
 export const agentReturn = (argv) => {
   if (argv.length !== 2) return { output: USAGE, code: 2 }
   const worktree = resolve(argv[0])
-  const dest = resolve(argv[1])
   const folder = join(worktree, '.superpowers')
-  if (!existsSync(worktree)) return { output: `agent-return: ${worktree} does not exist`, code: 1 }
+  if (!existsSync(worktree)) {
+    return {
+      output: `agent-return: ${worktree} does not exist; an isolated agent with no tracked change loses its worktree, so recover the text from its transcript`,
+      code: 1,
+    }
+  }
   if (!existsSync(folder)) return { output: `agent-return: no .superpowers folder in ${worktree}`, code: 1 }
-  if (dest === worktree || dest.startsWith(`${worktree}${sep}`)) {
+  const realWorktree = realpathSync(worktree)
+  const dest = realOf(argv[1])
+  if (dest === realWorktree || dest.startsWith(`${realWorktree}${sep}`)) {
     return { output: `agent-return: ${dest} is inside the worktree`, code: 1 }
   }
   mkdirSync(dest, { recursive: true })
-  const copied = readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.(txt|mjs)$/.test(entry.name))
-    .map((entry) => copyOne(join(folder, entry.name), dest))
+  const copied = reportFiles(folder)
+    .map((file) => copyOne(file, join(dest, dirname(relative(folder, file)))))
     .filter((path) => path !== undefined)
   const copiedLines = cap(
     copied.length === 0 ? ['nothing new to copy'] : copied.map((path) => `copied ${path}`),

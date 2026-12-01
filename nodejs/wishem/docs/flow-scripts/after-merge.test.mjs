@@ -23,7 +23,7 @@ const makeRepo = () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'after-merge-test-')))
   temps.push(root)
   git(root, 'init', '-q', '-b', 'main')
-  writeFileSync(join(root, '.gitignore'), '.claude/\nignored.txt\n')
+  writeFileSync(join(root, '.gitignore'), '.claude/\nignored.txt\n.superpowers/\n')
   writeFileSync(join(root, 'a.txt'), 'a')
   git(root, 'add', '.')
   git(root, 'commit', '-q', '-m', 'init')
@@ -38,12 +38,18 @@ const makeRepo = () => {
 const PR = (over = {}) => ({ merged: true, merge_commit_sha: 'm'.repeat(40), head: { sha: 'h'.repeat(40) }, ...over })
 const ITEMS = {
   items: [
-    { id: 'PVTI_1', content: { number: 11 } },
-    { id: 'PVTI_2', content: { number: 12 } },
+    { id: 'PVTI_1', content: { number: 11, repository: 'twin-digital/opus' } },
+    { id: 'PVTI_2', content: { number: 12, repository: 'twin-digital/opus' } },
+    { id: 'PVTI_X', content: { number: 13, repository: 'twin-digital/other' } },
   ],
 }
 
-const make = ({ pull = PR(), runs = [[{ databaseId: 777, createdAt: 'x' }]], repoRoot = '/nowhere' } = {}) => {
+const make = ({
+  pull = PR(),
+  runs = [[{ databaseId: 777, createdAt: 'x' }]],
+  repoRoot = '/nowhere',
+  ...extra
+} = {}) => {
   const calls = []
   let polls = 0
   let clock = 0
@@ -62,6 +68,7 @@ const make = ({ pull = PR(), runs = [[{ databaseId: 777, createdAt: 'x' }]], rep
     },
     setBoard: (id, status) => calls.push(['board', id, status]),
     dropRow: (match) => calls.push(['drop', match]),
+    ...extra,
   }
   return { deps, calls, clock: () => clock }
 }
@@ -159,7 +166,7 @@ test('keeps a worktree with an untracked file', async () => {
   assert.match(result.output, /uncommitted/)
   assert.ok(existsSync(repo.tree))
 })
-test('ignores an ignored file', async () => {
+test('other ignored files do not block the removal', async () => {
   const repo = makeRepo()
   writeFileSync(join(repo.tree, 'ignored.txt'), 'x')
   const result = await run(['5', '--issue', '11', '--worktree', repo.tree], {
@@ -204,5 +211,187 @@ test('refuses a path that is not a worktree', async () => {
     repoRoot: repo.root,
   })
   assert.equal(result.code, 1)
+  assert.match(result.output, /not a worktree/)
   assert.ok(existsSync(folder))
+})
+
+const remove = (repo, extra = [], options = {}) =>
+  run(['5', '--issue', '11', '--worktree', repo.tree, ...extra], {
+    pull: PR({ head: { sha: repo.head } }),
+    repoRoot: repo.root,
+    ...options,
+  })
+const addReports = (repo, ...names) => {
+  for (const name of names) {
+    const file = join(repo.tree, '.superpowers', name)
+    mkdirSync(join(file, '..'), { recursive: true })
+    writeFileSync(file, 'report')
+  }
+}
+
+test('keeps a worktree with a file in .superpowers and names it', async () => {
+  const repo = makeRepo()
+  addReports(repo, 'report.md')
+  const result = await remove(repo)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /\.superpowers.*report\.md/)
+  assert.ok(existsSync(repo.tree))
+})
+test('keeps a worktree with a file in a nested folder of .superpowers', async () => {
+  const repo = makeRepo()
+  addReports(repo, 'deep/er/note.txt')
+  const result = await remove(repo)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /note\.txt/)
+  assert.ok(existsSync(repo.tree))
+})
+test('names at most 3 files of .superpowers', async () => {
+  const repo = makeRepo()
+  addReports(repo, 'f1.md', 'f2.md', 'f3.md', 'f4.md', 'f5.md')
+  const result = await remove(repo)
+  assert.equal((result.output.match(/f\d\.md/g) ?? []).length, 3)
+  assert.ok(result.output.split('\n').length <= 10)
+})
+test('an empty .superpowers folder does not block', async () => {
+  const repo = makeRepo()
+  mkdirSync(join(repo.tree, '.superpowers', 'empty'), { recursive: true })
+  assert.equal((await remove(repo)).code, 0)
+})
+test('--reports-copied permits the removal with files in .superpowers', async () => {
+  const repo = makeRepo()
+  addReports(repo, 'report.md')
+  const result = await remove(repo, ['--reports-copied'])
+  assert.equal(result.code, 0, result.output)
+  assert.equal(existsSync(repo.tree), false)
+})
+test('keeps a worktree with a detached HEAD', async () => {
+  const repo = makeRepo()
+  git(repo.tree, 'checkout', '-q', '--detach')
+  const result = await remove(repo)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /detached/)
+  assert.ok(existsSync(repo.tree))
+})
+test('keeps the branch when it moved before the delete', async () => {
+  const repo = makeRepo()
+  const result = await remove(repo, [], {
+    beforeBranchDelete: () => git(repo.root, 'update-ref', 'refs/heads/feat', git(repo.root, 'rev-parse', 'main')),
+  })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /branch feat kept/)
+  assert.notEqual(git(repo.root, 'branch', '--list', 'feat'), '')
+})
+test('refuses to remove main', async () => {
+  const repo = makeRepo()
+  const tree = join(repo.root, '.claude', 'worktrees', 'm')
+  git(repo.root, 'worktree', 'add', '-q', '-f', tree, 'main')
+  const result = await run(['5', '--issue', '11', '--worktree', tree], {
+    pull: PR({ head: { sha: git(tree, 'rev-parse', 'HEAD') } }),
+    repoRoot: repo.root,
+  })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /branch main is the default branch/)
+  assert.notEqual(git(repo.root, 'branch', '--list', 'main'), '')
+})
+test('refuses to remove the default branch of the remote', async () => {
+  const repo = makeRepo()
+  git(repo.root, 'update-ref', 'refs/remotes/origin/dev', 'HEAD')
+  git(repo.root, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/dev')
+  const tree = join(repo.root, '.claude', 'worktrees', 'd')
+  git(repo.root, 'worktree', 'add', '-q', '-b', 'dev', tree)
+  const result = await run(['5', '--issue', '11', '--worktree', tree], {
+    pull: PR({ head: { sha: git(tree, 'rev-parse', 'HEAD') } }),
+    repoRoot: repo.root,
+  })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /default branch/)
+  assert.ok(existsSync(tree))
+})
+test('refuses a branch in use by another worktree', async () => {
+  const repo = makeRepo()
+  git(repo.root, 'worktree', 'add', '-q', '-f', join(repo.root, '.claude', 'worktrees', 'w2'), 'feat')
+  const result = await remove(repo)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /in use by another worktree/)
+  assert.ok(existsSync(repo.tree))
+})
+test('refuses the worktree of the current directory', async () => {
+  const repo = makeRepo()
+  mkdirSync(join(repo.tree, 'sub'))
+  const result = await remove(repo, [], { cwd: () => join(repo.tree, 'sub') })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /current directory/)
+  assert.ok(existsSync(repo.tree))
+})
+test('refuses a locked worktree', async () => {
+  const repo = makeRepo()
+  git(repo.root, 'worktree', 'lock', repo.tree)
+  const result = await remove(repo)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /locked/)
+  assert.ok(existsSync(repo.tree))
+})
+test('removes the config section of the branch', async () => {
+  const repo = makeRepo()
+  git(repo.root, 'config', 'branch.feat.remote', 'origin')
+  git(repo.root, 'config', 'branch.feat.merge', 'refs/heads/feat')
+  git(repo.root, 'config', 'branch.keep.remote', 'origin')
+  assert.equal((await remove(repo)).code, 0)
+  assert.throws(() => git(repo.root, 'config', '--get-regexp', '^branch\\.feat\\.'))
+  assert.equal(git(repo.root, 'config', 'branch.keep.remote'), 'origin')
+})
+test('a rerun continues when the row is gone and the worktree is removed', async () => {
+  const repo = makeRepo()
+  const options = {
+    pull: PR({ head: { sha: repo.head } }),
+    repoRoot: repo.root,
+    dropRow: () => {
+      throw new Error('sheet: 0 rows contain "a1"; need exactly 1')
+    },
+  }
+  const args = ['5', '--issue', '11', '--worktree', repo.tree, '--row', 'a1']
+  const first = await run(args, options)
+  assert.equal(first.code, 0, first.output)
+  const second = await run(args, options)
+  assert.equal(second.code, 0, second.output)
+  assert.match(second.output, /row already dropped/)
+  assert.match(second.output, /worktree already removed/)
+})
+test('another sheet error does not stop the worktree step', async () => {
+  const repo = makeRepo()
+  const result = await remove(repo, ['--row', 'a1'], {
+    dropRow: () => {
+      throw new Error('sheet: 2 rows contain "a1"; need exactly 1')
+    },
+  })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /row not dropped/)
+  assert.equal(existsSync(repo.tree), false)
+})
+test('a missing path outside .claude/worktrees is not "already removed"', async () => {
+  const repo = makeRepo()
+  const result = await run(['5', '--issue', '11', '--worktree', join(repo.root, 'nope')], { repoRoot: repo.root })
+  assert.equal(result.code, 1)
+  assert.match(result.output, /does not exist/)
+})
+test('matches the board item by repository and number', async () => {
+  const result = await run(['5', '--issue', '13'])
+  assert.equal(result.code, 1)
+  assert.match(result.output, /no board item for #13/)
+})
+test('lists the runs of the merge commit on main with the exact arguments', async () => {
+  const result = await run(['5', '--issue', '11'])
+  assert.ok(
+    result.calls.some(
+      (call) =>
+        call[1] ===
+        `run list -R twin-digital/opus --commit ${'m'.repeat(40)} --branch main --workflow CI/CD --json databaseId,createdAt -L 5`,
+    ),
+  )
+})
+test('takes the newest run by createdAt, in any order of the list', async () => {
+  const older = { databaseId: 1, createdAt: '2026-12-01T10:00:00Z' }
+  const newer = { databaseId: 2, createdAt: '2026-12-01T11:00:00Z' }
+  assert.match((await run(['5', '--issue', '11'], { runs: [[older, newer]] })).output, /run 2/)
+  assert.match((await run(['5', '--issue', '11'], { runs: [[newer, older]] })).output, /run 2/)
 })

@@ -76,10 +76,73 @@ test('refuses at the cap in total', () => {
   assert.match(result.output, /total 7/)
   assert.equal(run(['--implementers', '0', '--total', '6']).code, 0)
 })
-test('refuses at the cap of token use', () => {
-  assert.equal(CAPS.tokenUse, 1)
-  assert.match(run([...base, '--token-use', '1']).output, /token use 1/)
-  assert.equal(run([...base, '--token-use', '0']).code, 0)
+test('the slot of the milestone has the cap 1', () => {
+  assert.equal(CAPS.milestoneSlot, 1)
+  const slot = (n) => run([...base, '--for-token-use', '--milestone-slot', String(n)])
+  assert.match(slot(1).output, /milestone slot 1 \(cap 1\)/)
+  assert.equal(slot(0).code, 0)
+})
+test('with --for-token-use only the slot and the resources count', () => {
+  const args = ['--for-token-use', '--milestone-slot', '0', '--implementers', '5', '--total', '9']
+  assert.equal(run(args).code, 0)
+  assert.equal(run(args, { freeBytes: () => 0 }).code, 1)
+})
+test('without the flag the slot count does not count', () => {
+  assert.equal(run([...base, '--milestone-slot', '3']).code, 0)
+})
+test('--delegation checks only the total', () => {
+  const args = ['--delegation', '--total', '3']
+  assert.equal(run(args).code, 0)
+  assert.equal(run(['--delegation', '--total', '7']).code, 1)
+  assert.equal(run(['--delegation', '--total', '3', '--implementers', '4']).code, 0)
+})
+test('a count that the mode needs is a usage error', () => {
+  assert.equal(run(['--for-token-use']).code, 2)
+  assert.equal(run(['--for-token-use', '--milestone-slot', 'x']).code, 2)
+  assert.equal(run(['--delegation']).code, 2)
+  assert.equal(run([...base, '--milestone-slot', 'x']).code, 2)
+  assert.equal(run(['--for-token-use', '--delegation', '--milestone-slot', '0', '--total', '1']).code, 2)
+})
+test('a flag value that starts with -- is a usage error', () => {
+  assert.equal(run(['--implementers', '--total', '--total', '3']).code, 2)
+  assert.equal(run([...base, '--issue', '--row', '--row', 'x']).code, 2)
+})
+test('names the board write when the sheet fails', () => {
+  const args = [...base, '--issue', 'PVTI_1', '--row', 'a1 | run']
+  const result = run(args, {
+    addRow: () => {
+      throw new Error('sheet broke\nmore')
+    },
+  })
+  assert.equal(result.code, 1)
+  assert.equal(result.output.split('\n').length, 1)
+  assert.match(result.output, /PVTI_1.*progress.*sheet broke/)
+  assert.deepEqual(result.calls, [['board', 'PVTI_1', 'progress']])
+})
+const bad = (name, log, now) => {
+  test(`fails closed: ${name}`, () => {
+    const result = run(base, { readLog: () => log, ...(now ? { now: () => now } : {}) })
+    assert.equal(result.code, 1)
+    assert.match(result.output, /resource log line not valid/)
+  })
+}
+bad('too few cells', csv('2026-12-01T09:59:00Z,1,2,50,0,0,0,1,4,25'))
+bad('too many cells', csv(`${line('2026-12-01T09:59:00Z', 50, 5)},7`))
+bad('empty memory', csv(line('2026-12-01T09:59:00Z', '', 5)))
+bad('empty throttling', csv(line('2026-12-01T09:59:00Z', 50, '')))
+bad('memory not a number', csv(line('2026-12-01T09:59:00Z', 'abc', 5)))
+bad('throttling is NaN', csv(line('2026-12-01T09:59:00Z', 50, 'NaN')))
+bad('memory is Infinity', csv(line('2026-12-01T09:59:00Z', 'Infinity', 5)))
+bad('time more than 5 s in the future', csv(line('2026-12-01T10:00:06Z', 50, 5)))
+bad('time not a date', csv(line('soon', 50, 5)))
+bad('header has no mem_pct', `${HEADER.replace('mem_pct', 'mem_x')}\n${line('2026-12-01T09:59:00Z', 50, 5)}\n`)
+test('accepts a time up to 5 s in the future', () => {
+  assert.equal(run(base, { readLog: () => csv(line('2026-12-01T10:00:05Z', 50, 5)) }).code, 0)
+})
+test('reads the cells by the names of the header', () => {
+  const header = 'throttled_pct,time,mem_pct'
+  const log = `${header}\n5,2026-12-01T09:59:00Z,90\n`
+  assert.match(run(base, { readLog: () => log }).output, /memory 90/)
 })
 test('lists each reason on one line', () => {
   const result = run(['--implementers', '2', '--total', '9'], { freeBytes: () => 0 })

@@ -1,17 +1,21 @@
-// Usage: node after-merge.mjs <pr> --issue <number>... [--worktree <path>] [--row <match>]
+// Usage: node after-merge.mjs <pr> --issue <number>... [--worktree <path> [--reports-copied]] [--row <match>]
 // Run after `merge-when-green.mjs`. Confirms the merge (REST API), sets the board item of each issue to done,
 // prints the run id of `main` for the merge commit, and drops the sheet row with --row.
 // With --worktree it removes the worktree and its branch only when nothing is lost. It closes no issue.
+// `git worktree remove` deletes ignored files: a file in .superpowers/ blocks the removal until --reports-copied.
+// A rerun is safe: a dropped row and a removed worktree are reported and skipped.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { realpathSync } from 'node:fs'
-import { dirname, join, sep } from 'node:path'
+import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setStatus } from './board.mjs'
 
 const REPO = 'twin-digital/opus'
 const RUN_WAIT_MS = 60_000
 const RUN_POLL_MS = 5_000
-const USAGE = 'usage: node after-merge.mjs <pr> --issue <number>... [--worktree <path>] [--row <match>]'
+const USAGE =
+  'usage: node after-merge.mjs <pr> --issue <number>... [--worktree <path> [--reports-copied]] [--row <match>]'
+const MAX_NAMED = 3
 
 const defaults = () => ({
   now: () => Date.now(),
@@ -30,6 +34,7 @@ const defaults = () => ({
     })
     if (result.status !== 0) throw new Error(result.stderr.trim())
   },
+  cwd: () => process.cwd(),
   repoRoot: dirname(
     execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim(),
   ),
@@ -43,48 +48,118 @@ const parse = (argv) => {
   const issues = []
   let worktree
   let row
+  let reportsCopied = false
   for (let i = 0; i < rest.length; i += 1) {
     if (rest[i] === '--worktree') worktree = rest[++i]
     else if (rest[i] === '--row') row = rest[++i]
+    else if (rest[i] === '--reports-copied') reportsCopied = true
     else if (rest[i] === '--issue') {
       while (i + 1 < rest.length && !rest[i + 1].startsWith('--')) issues.push(rest[++i])
     } else return undefined
   }
   const valid = /^\d+$/.test(pr ?? '') && issues.length > 0 && issues.every((issue) => /^\d+$/.test(issue))
-  return valid && worktree !== '' && row !== '' ? { pr, issues, worktree, row } : undefined
+  return valid && worktree !== '' && row !== '' ? { pr, issues, worktree, row, reportsCopied } : undefined
 }
 
+const filesUnder = (folder) => {
+  const found = []
+  const walk = (dir) => {
+    let entries
+    try {
+      entries = readdirSync(dir)
+    } catch {
+      return
+    }
+    for (const name of entries.toSorted()) {
+      const full = join(dir, name)
+      if (lstatSync(full).isDirectory()) walk(full)
+      else found.push(relative(folder, full))
+    }
+  }
+  walk(folder)
+  return found
+}
+
+const worktreeEntries = (repoRoot) =>
+  git(repoRoot, 'worktree', 'list', '--porcelain')
+    .split('\n\n')
+    .map((block) => {
+      const lines = block.split('\n')
+      const path = lines.find((line) => line.startsWith('worktree '))?.slice(9)
+      return {
+        path: path === undefined ? undefined : realpathSync(path),
+        branch: lines.find((line) => line.startsWith('branch refs/heads/'))?.slice(18),
+        locked: lines.some((line) => line === 'locked' || line.startsWith('locked ')),
+      }
+    })
+
+const defaultBranch = (repoRoot) => {
+  try {
+    return git(repoRoot, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').replace(/^origin\//, '')
+  } catch {
+    return undefined
+  }
+}
+
+const worktreesFolder = (repoRoot) => join(realpathSync(repoRoot), '.claude', 'worktrees')
+
 /** Returns the reason to keep the worktree, or undefined when it can go. */
-const keepReason = (path, pull, repoRoot) => {
+const keepReason = (path, pull, repoRoot, cwd, reportsCopied) => {
   let real
   try {
     real = realpathSync(path)
   } catch {
     return `${path} does not exist`
   }
-  if (!real.startsWith(`${join(realpathSync(repoRoot), '.claude', 'worktrees')}${sep}`)) {
+  if (!real.startsWith(`${worktreesFolder(repoRoot)}${sep}`)) {
     return `${path} is not under .claude/worktrees/`
   }
   try {
     if (realpathSync(git(real, 'rev-parse', '--show-toplevel')) !== real) return `${path} is not a worktree`
+    const here = realpathSync(cwd)
+    if (here === real || here.startsWith(`${real}${sep}`)) return 'it is the worktree of the current directory'
+    const own = worktreeEntries(repoRoot).find((entry) => entry.path === real)
+    if (own?.locked) return 'it is locked'
     if (git(real, 'status', '--porcelain') !== '') return 'it has uncommitted or untracked files'
     const head = git(real, 'rev-parse', 'HEAD')
     if (head !== pull.head.sha) return `the branch head ${head.slice(0, 8)} differs from the head of the pull request`
-    if (git(real, 'rev-parse', '--abbrev-ref', 'HEAD') === 'HEAD') return 'its HEAD is detached'
+    const branch = git(real, 'rev-parse', '--abbrev-ref', 'HEAD')
+    if (branch === 'HEAD') return 'its HEAD is detached'
+    if (branch === 'main' || branch === defaultBranch(repoRoot)) return `branch ${branch} is the default branch`
+    if (worktreeEntries(repoRoot).some((entry) => entry.branch === branch && entry.path !== real)) {
+      return `branch ${branch} is in use by another worktree`
+    }
+    const reports = reportsCopied ? [] : filesUnder(join(real, '.superpowers'))
+    if (reports.length > 0) {
+      const named = reports.slice(0, MAX_NAMED).join(', ')
+      const more = reports.length > MAX_NAMED ? ` and ${reports.length - MAX_NAMED} more` : ''
+      return `.superpowers/ holds ${reports.length} file(s) that the removal deletes: ${named}${more}; run agent-return.mjs, then use --reports-copied`
+    }
   } catch (error) {
     return `git failed: ${String(error.stderr ?? error.message).split('\n')[0]}`
   }
   return undefined
 }
 
-const removeWorktree = (path, repoRoot) => {
+/** Removes the worktree and the branch. Returns the output line and the exit code. */
+const removeWorktree = (path, repoRoot, beforeBranchDelete) => {
   const real = realpathSync(path)
   const branch = git(real, 'rev-parse', '--abbrev-ref', 'HEAD')
   const head = git(real, 'rev-parse', 'HEAD')
   git(repoRoot, 'worktree', 'remove', real)
-  // The old value makes the delete fail when the branch moved.
-  git(repoRoot, 'update-ref', '-d', `refs/heads/${branch}`, head)
-  return branch
+  beforeBranchDelete?.()
+  try {
+    // The old value makes the delete fail when the branch moved.
+    git(repoRoot, 'update-ref', '-d', `refs/heads/${branch}`, head)
+  } catch {
+    return { line: `worktree removed; branch ${branch} kept: it moved or the delete failed`, code: 1 }
+  }
+  try {
+    git(repoRoot, 'config', '--remove-section', `branch.${branch}`)
+  } catch {
+    // No config section for the branch.
+  }
+  return { line: `worktree removed with branch ${branch}`, code: 0 }
 }
 
 /** Returns `{ output, code }`. The overrides replace the clock, gh, the board, the sheet, and the repository root. */
@@ -102,7 +177,7 @@ export const afterMerge = async (argv, overrides = {}) => {
     deps.gh(['project', 'item-list', '6', '--owner', 'twin-digital', '--format', 'json', '--limit', '2000']),
   ).items
   for (const issue of options.issues) {
-    const item = items.find((entry) => String(entry.content?.number) === issue)
+    const item = items.find((entry) => String(entry.content?.number) === issue && entry.content?.repository === REPO)
     if (!item) {
       out.push(`no board item for #${issue}`)
       code = 1
@@ -143,17 +218,33 @@ export const afterMerge = async (argv, overrides = {}) => {
   out.push(runId === undefined ? 'no run of main within 60 s' : `run ${runId}`)
 
   if (options.row !== undefined) {
-    deps.dropRow(options.row)
-    out.push(`row dropped: ${options.row}`)
+    try {
+      deps.dropRow(options.row)
+      out.push(`row dropped: ${options.row}`)
+    } catch (error) {
+      const message = String(error.message).replaceAll(/\s+/g, ' ')
+      if (/\b0 rows contain/.test(message)) out.push(`row already dropped: ${options.row}`)
+      else {
+        out.push(`row not dropped: ${message}`)
+        code = 1
+      }
+    }
   }
 
   if (options.worktree !== undefined) {
-    const reason = keepReason(options.worktree, pull, deps.repoRoot)
-    if (reason) {
-      out.push(`worktree kept: ${reason}`)
-      code = 1
+    const missing = !existsSync(options.worktree)
+    if (missing && resolve(options.worktree).startsWith(`${worktreesFolder(deps.repoRoot)}${sep}`)) {
+      out.push('worktree already removed')
     } else {
-      out.push(`worktree removed with branch ${removeWorktree(options.worktree, deps.repoRoot)}`)
+      const reason = keepReason(options.worktree, pull, deps.repoRoot, deps.cwd(), options.reportsCopied)
+      if (reason) {
+        out.push(`worktree kept: ${reason}`)
+        code = 1
+      } else {
+        const result = removeWorktree(options.worktree, deps.repoRoot, deps.beforeBranchDelete)
+        out.push(result.line)
+        code = Math.max(code, result.code)
+      }
     }
   }
   return { output: out.join('\n'), code }
