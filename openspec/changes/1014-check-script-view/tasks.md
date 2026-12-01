@@ -116,5 +116,6 @@ Interfaces: consumes `createCodeChecker` of the installed `@thrashplay/wishem-ag
 
 ## Workflow follow-up
 
-- Break-test `agent` (`src/check/`), `scripts` (`script-types`), and `renderer-react` (`view-types`) before the final review.
-- Archive the change after the review. When #900 or #1013 merged first, copy the requirement "The diagrams show the tool server" from `main` again, and run `render.mjs`.
+- A change gets no break-test. After the merge, `after-merge.mjs` adds `agent` (`src/check/`), `scripts` (`script-types`), and `renderer-react` (`view-types`) to the break-test issues.
+- Archive the change after the review (`finish-change.mjs`). Before that, compare each requirement that a delta modifies with `main` again.
+- When #1013 is merged first, this change does these steps: in "The diagrams show the code check process", the sentence and the label to the workbench scripts folder become "Reads, watches, and writes [file system]". Copy "The diagrams show the tool server" from `main` again, with `renderer-react` in the arrows of `agent`; its label to the product scripts folder is the one of #1013. Set the two labels in the diagram of `design.md`, and run `render.mjs`. When this change is merged first, #1013 does its steps.

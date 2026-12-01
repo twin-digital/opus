@@ -2,10 +2,10 @@
 
 ## Context
 
-See `proposal.md` for the reason. These names are on `main` (10e34cc1):
+See `proposal.md` for the reason. These names are on `main` (6e04b523):
 
 - `agent`: `startToolServer` and `TargetFolders` (`src/tool-server.ts`, `src/tools/types.ts`), `createMcpServer` and `TOOL_NAMES` (`src/mcp.ts`), `readCodeFile`, `isCodeName`, `readTargetFolders`, `FolderError` (`src/tools/folders.ts`), `resolveTarget` and `NO_PRODUCT` (`src/tools/target.ts`), the test `system-prompt.test.ts` (the prompt names each tool), `guide-examples.test.ts`.
-- `scripts`: `parseScriptSidecar`, `isCustomEventName`, `SCRIPT_EVENTS`, `checkScripts` (the texts of the load), `generateScriptTypes` (`src/script-types.ts`; its `renderScriptTypes` and `describeProblem` are not exported).
+- `scripts`: `parseScriptSidecar`, `isCustomEventName`, `SCRIPT_EVENTS`, `checkScripts` (the texts of the load. Its text `the default export cannot be read` is for a read that throws at run time; the check runs no code, so it has no such problem), `generateScriptTypes` (`src/script-types.ts`; its `renderScriptTypes` and `describeProblem` are not exported).
 - `renderer-react`: `parseSidecar`, `mappedProps`, `newPropMap`, `renderViewTypes`, `generateViewTypes` (`src/view-types.ts`), `collectViews` (the texts of the page).
 - `workbench-app`: `startWorkbench` (`scripts/start.ts`) gives the tool server `workbench: { views }` and no scripts folder of the workbench. `scripts/call-tools.ts` sends the calls of a file.
 - `workbench-archive`: `resolveDependencies` reads the `dependencies` of each package of the archive. `tests/project.guide.test.ts` is the test with an npm install.
@@ -446,10 +446,11 @@ flowchart LR
     archive[(Workbench archive)]
   end
   designer -->|Looks at| page & rpage & pixipage
+  designer -->|Imports files| page
   designer -->|Starts and stops| wbp & cmd & rserver & sample & pixip & runner
   designer -->|Edits files| model & product & scripts & wscripts
   designer -->|Installs| archive
-  page -->|Code and bytes, links| wbp
+  page -->|Code and bytes, imported files, links| wbp
   wbp -->|Starts, stops, and sends code - child process, IPC| ccp
   wbp -->|Reads - file system| wscripts
   wbp -->|Reads - file system| scripts
@@ -483,7 +484,7 @@ flowchart LR
   writer -->|Starts| cmd
 ```
 
-The component diagram of the workbench process gets the code check process outside the boundary and the relationship from the tool server. `render.mjs` also writes the package view: `agent` to `renderer-react` (both in layer 3, no cycle).
+The component diagram of the workbench process gets the code check process outside the boundary and the relationship from the tool server. The lane of "Keeps imported bytes" (x 850) is at the right of the boundary, and the tool server is in the left column. The new relationship does not use that lane. `render.mjs` also writes the package view: `agent` to `renderer-react` (both in layer 3, no cycle).
 
 ## Examples
 
@@ -593,11 +594,11 @@ All packages are private. No published package changes.
 
 ## Issues of the same files
 
-- #900 (branch `900-import-images`): changes `start.ts`, `render.mjs`, the images, and the requirements of the container diagram and the component diagram. This change modifies a different requirement and adds one. The second one to merge runs `render.mjs` again and adds its texts by hand.
-- #1037 (PR #1055, a Bug): changes the guide `script-api`, `scripts/src/types.ts` (a comment), and `read-sources.ts`. The check does not load a script, so no behavior meets. Keep both texts of the guide.
-- #1013: no interface is needed. It adds the part of the code. `files.texts` takes it. #1013 also changes `start.ts` and the README of `workbench-app`.
+- #900 (on `main`): `importPlugin` of `start.ts`, the elements and labels of the import in the diagrams. This change modifies a different requirement and adds one. Keep these texts and labels.
+- #1037 (PR #1055, on `main`): the guide `script-api`, `scripts/src/types.ts`, `check.ts`, and `read-sources.ts` (the scope of a script for its asynchronous errors). The check does not load a script, so no behavior meets. Task 6 keeps the text of the guide about asynchronous work and about a `toStringTag`.
+- #1013 (PR #1059, not merged): no interface is needed. It adds the part of the code. `files.texts` takes it. #1013 also changes `start.ts` and the README of `workbench-app`. The second one to merge adapts the diagrams ("Workflow follow-up" of `tasks.md`).
 - #1015: uses `checkCode` and changes the tools, the guide, and the prompt after this change.
-- Bugs: #979 (a message of the load; the check has a text of its own for that fault, and #979 stays), #943 (the same container diagram; not corrected; the new arrow crosses no label), #941 and #1044 (a rewind; not touched), #1039, #1032, #1034, #1007 (not touched).
+- Bugs: #979 (a message of the load; the check has a text of its own for that fault, and #979 stays), #943 (the same container diagram; not corrected; the new arrow crosses no label), #1064 (the component diagram of the workbench process, the same image; not corrected; the new arrow adds no crossing), #1063 and #1039 (the servers of `test:ui` of `workbench-app`; this change does not change them), #941 (a rewind), #1058 (a result at run time; the check runs no handler), #1034, #1007, #1062, #1065, #1085 (other files; not touched).
 
 ## Risks / Trade-offs
 
