@@ -255,6 +255,7 @@ describe('the bytes handler', () => {
 
         expect(reply.status).toBe(404)
         expect(bytes.reads).toEqual([])
+        expect(bytes.entryCalls).toBe(0)
       },
     )
 
@@ -336,6 +337,26 @@ describe('the bytes handler', () => {
         expect(bytes.entryCalls).toBe(0)
       },
     )
+
+    it('waits for next before it gives its own result', async () => {
+      const steps: string[] = []
+      const handler = withBytes([source(() => ({}))], async (_request, response) => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 20))
+        steps.push('next')
+        response.writeHead(204)
+        response.end()
+      })
+      mount(async (request, response) => {
+        await handler(request, response)
+        steps.push('handler')
+      })
+
+      const reply = await send('/snapshot')
+      await within(Promise.all(outcomes), 'end of the handler')
+
+      expect(reply.status).toBe(204)
+      expect(steps).toEqual(['next', 'handler'])
+    })
 
     it('answers status 404 when withBytes has no next', async () => {
       mount(withBytes([source(() => ({}))]))
@@ -514,7 +535,56 @@ describe('the bytes handler', () => {
   })
 
   describe('a client that closes the connection during a read', { timeout: TEST_MS }, () => {
-    it('writes nothing, gives no error, and the next request gets 200', async () => {
+    it.each([
+      ['bytes', () => Promise.resolve(RING)],
+      ['no bytes', () => Promise.resolve(undefined)],
+      ['a read that fails', () => Promise.reject(new Error('disk'))],
+    ])('does not answer a closed response for %s', async (_name, result) => {
+      const called = deferred()
+      const release = deferred()
+      const closed = deferred()
+      const slow: BytesSource = {
+        entries: () => ({ [RING_HASH]: PNG }),
+        read: async () => {
+          called.resolve()
+          await release.promise
+          return result()
+        },
+      }
+      const heads: number[] = []
+      const handler = createBytesHandler([slow])
+      mount((request, response) => {
+        const writeHead = response.writeHead.bind(response)
+        response.writeHead = (status: number) => {
+          heads.push(status)
+          return writeHead(status)
+        }
+        response.once('close', () => {
+          closed.resolve()
+        })
+        outcomes.push(handler(request, response))
+      })
+      const outgoing = httpRequest({
+        host: '127.0.0.1',
+        port,
+        path: `/bytes/${RING_HASH}`,
+        agent: false,
+        signal: AbortSignal.timeout(LIMIT_MS),
+      })
+      outgoing.on('error', () => undefined)
+      outgoing.end()
+
+      await within(called.promise, 'call of read')
+      outgoing.destroy()
+      await within(closed.promise, 'close of the response')
+      release.resolve()
+      const answer = await within(outcomes[0], 'end of the handler')
+
+      expect(answer).toBe(true)
+      expect(heads).toEqual([])
+    })
+
+    it('gives true, and the next request gets 200', async () => {
       const called = deferred()
       const release = deferred<Uint8Array>()
       const slow: BytesSource = {
@@ -532,7 +602,6 @@ describe('the bytes handler', () => {
         })
         outcomes.push(handler(request, response))
       })
-      const writes: string[] = []
       const outgoing = httpRequest({
         host: '127.0.0.1',
         port,
@@ -541,9 +610,6 @@ describe('the bytes handler', () => {
         signal: AbortSignal.timeout(LIMIT_MS),
       })
       outgoing.on('error', () => undefined)
-      outgoing.on('response', () => {
-        writes.push('response')
-      })
       outgoing.end()
 
       await within(called.promise, 'call of read')
@@ -553,7 +619,6 @@ describe('the bytes handler', () => {
       const result = await within(outcomes[0], 'end of the handler')
 
       expect(result).toBe(true)
-      expect(writes).toEqual([])
 
       serve([source(() => ({ [RING_HASH]: PNG }), { [RING_HASH]: RING })])
       const next = await send(`/bytes/${RING_HASH}`)
