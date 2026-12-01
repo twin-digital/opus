@@ -61,6 +61,10 @@ if (mutated && env.SPAWN) {
     pids.push(reaper.pid)
   }
   writeFileSync(env.CHILD_FILE, pids.join(' '))
+  if (env.SPAWN === 'leave') {
+    await wait(1500)
+    process.exit(0)
+  }
   if (env.IGNORE_TERM) process.on('SIGTERM', () => {})
   await wait(Number(env.SLEEP_MS ?? 60000))
 }

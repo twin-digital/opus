@@ -289,6 +289,15 @@ for (const mode of ['orphan', 'reaper']) {
   })
 }
 
+test('a child that outlives its parent is found by the record of the run', (t) => {
+  const repo = makeRepo(t)
+  const id = idOf(repo, 'boolean', 'const flag = false')
+  const env = { ...realHeavy, SLEEP_ON: 'const flag = false', SPAWN: 'leave' }
+  const result = run(repo, ['--only', id, '--timeout', '20'], { env })
+  assert.equal(result.status, 0, result.out)
+  assert.deepEqual(pidsOf(repo).filter(isAlive), [])
+})
+
 test('a child that holds the output and a test that ignores SIGTERM do not hang the call', async (t) => {
   const repo = makeRepo(t)
   prepare(repo)

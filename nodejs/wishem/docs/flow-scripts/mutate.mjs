@@ -63,7 +63,6 @@ class Stop extends Error {
 
 const usage = (message) => new Stop(2, `MUTATE usage error: ${message}`)
 const sha1 = (data) => createHash('sha1').update(data).digest('hex')
-const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 const safe = (text) => text.replaceAll(/[^\w.@-]/g, '_')
 const lines = (text) => text.split('\n').filter((line) => line !== '')
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -385,7 +384,7 @@ const refresh = (pkg, state, max, out) => {
     for (const record of state.mutations.filter((m) => m.file === file.rel && !ids.has(m.id)))
       if (state.results[record.id] !== undefined) (dropped++, delete state.results[record.id])
     state.mutations = [...state.mutations.filter((m) => m.file !== file.rel), ...fresh]
-    state.files[file.rel] = { blob: file.blob, max, hash: sha256(file.text) }
+    state.files[file.rel] = { blob: file.blob, max }
   }
   state.stamp = pkg.stamp
   state.commit = pkg.commit
@@ -393,13 +392,7 @@ const refresh = (pkg, state, max, out) => {
 }
 
 const printListSummary = (state, files, listFile, out) => {
-  for (const { rel } of files) {
-    const own = state.mutations.filter((m) => m.file === rel)
-    const kinds = {}
-    for (const m of own) kinds[m.kind] = (kinds[m.kind] ?? 0) + 1
-    const parts = Object.entries(kinds).map(([kind, count]) => `${kind} ${count}`)
-    out(`MUTATE ${rel}: ${own.length} mutations (${parts.join(', ')})`)
-  }
+  for (const { rel } of files) out(`MUTATE ${rel}: ${state.mutations.filter((m) => m.file === rel).length} mutations`)
   out(`MUTATE list: ${listFile}`)
 }
 
@@ -554,26 +547,9 @@ const walkSources = (dir, out = []) => {
 const resolveSpecifier = (from, spec, known) => {
   if (!spec.startsWith('.')) return undefined
   const base = resolve(dirname(from), spec)
-  const swapped = [/\.js$/, /\.mjs$/, /\.cjs$/, /\.jsx$/].flatMap((pattern) =>
-    pattern.test(base) ?
-      [
-        base.replace(pattern, '.ts'),
-        base.replace(pattern, '.tsx'),
-        base.replace(pattern, '.mts'),
-        base.replace(pattern, '.cts'),
-      ]
-    : [],
-  )
-  const guesses = [
-    base,
-    ...swapped,
-    `${base}.ts`,
-    `${base}.tsx`,
-    `${base}.js`,
-    `${base}.mjs`,
-    join(base, 'index.ts'),
-    join(base, 'index.js'),
-  ]
+  const stem = base.replace(/\.[cm]?[jt]sx?$/, '')
+  const guesses = [base, ...['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs'].map((ext) => `${stem}${ext}`)]
+  guesses.push(...['.ts', '.js'].flatMap((ext) => [`${base}${ext}`, join(base, `index${ext}`)]))
   return guesses.find((guess) => known.has(guess))
 }
 
@@ -916,8 +892,6 @@ const commandRun = async (pkg, options, out) => {
   }
   const mutateOnce = async (record, file, selection) => {
     const limit = limitFor(signature(selection))
-    if (sha256(file.text) !== state.files[record.file].hash)
-      throw new Stop(2, `MUTATE refused: ${record.file} changed since the list`)
     const mutated = file.text.slice(0, record.start) + record.replacement + file.text.slice(record.end)
     const base = { at: new Date().toISOString(), limit, tests: selection.all ? 'all' : selection.files.join(' ') }
     if (mutated === file.text) return { ...base, state: 'notrun', reason: 'no change' }
@@ -964,15 +938,6 @@ const percent = (part, whole) => (whole === 0 ? 'n/a' : `${((100 * part) / whole
 
 const placeOf = (record) => `${record.file}:${record.line} ${record.kind}`
 
-/** Fits blocks of lines into a budget. A cut section ends with one line `and <n> more`. */
-const fit = (blocks, budget) => {
-  const size = blocks[0]?.length ?? 1
-  const room = Math.floor(budget / size)
-  if (blocks.length <= room) return blocks.flat()
-  const shown = blocks.slice(0, Math.max(0, room - 1))
-  return [...shown.flat(), `and ${blocks.length - shown.length} more: see the full report`]
-}
-
 const reportOf = (name, state, fullFile) => {
   const rows = state.mutations.map((record) => ({ record, result: state.results[record.id] }))
   const pick = (test) => rows.filter(({ result }) => result !== undefined && test(result))
@@ -988,31 +953,27 @@ const reportOf = (name, state, fullFile) => {
     `MUTATE score ${percent(killed.length, killed.length + survived.length)} (killed ${killed.length} / killed + survived ${killed.length + survived.length}); equivalent ${equivalent.length}; adjusted ${percent(killed.length, killed.length + open.length)}`,
     `MUTATE other: timeout ${timeouts.length}, not run ${notRun.length}`,
   ]
-  const survivorBlock = ({ record }) => [
+  const survivors = open.map(({ record }) => [
     `SURVIVED ${record.id} ${placeOf(record)}`,
     `  - ${record.before}`,
     `  + ${record.after}`,
-  ]
-  const timeoutLine = ({ record, result }) =>
-    `TIMEOUT ${record.id} ${placeOf(record)} limit ${result.limit} s: run again with a longer --timeout`
-  const notRunLine = ({ record, result }) => `NOT RUN ${record.id} ${placeOf(record)}: ${result.reason}`
-  const room = MAX_LINES - head.length - 1
-  const timeoutShown = fit(
-    timeouts.map((row) => [timeoutLine(row)]),
-    Math.min(timeouts.length, 6),
+  ])
+  const timeoutLines = timeouts.map(
+    ({ record, result }) =>
+      `TIMEOUT ${record.id} ${placeOf(record)} limit ${result.limit} s: run again with a longer --timeout`,
   )
-  const notRunShown = fit(
-    notRun.map((row) => [notRunLine(row)]),
-    Math.min(notRun.length, 6),
-  )
-  const survivorShown = fit(open.map(survivorBlock), room - timeoutShown.length - notRunShown.length)
-  const screen = [...head, ...survivorShown, ...timeoutShown, ...notRunShown, `MUTATE full report: ${fullFile}`]
+  const notRunLines = notRun.map(({ record, result }) => `NOT RUN ${record.id} ${placeOf(record)}: ${result.reason}`)
+  const others = [...timeoutLines.slice(0, 6), ...notRunLines.slice(0, 6)]
+  const room = Math.floor((MAX_LINES - head.length - others.length - 2) / 3)
+  const shown = survivors.slice(0, survivors.length > room ? room - 1 : room).flat()
+  const more = survivors.length > room ? [`and ${survivors.length - room + 1} more: see the full report`] : []
+  const screen = [...head, ...shown, ...more, ...others, `MUTATE full report: ${fullFile}`]
   const full = [
     ...head,
-    ...open.flatMap(survivorBlock),
+    ...survivors.flat(),
     ...equivalent.map(({ record, result }) => `EQUIVALENT ${record.id} ${placeOf(record)}: ${result.judged.reason}`),
-    ...timeouts.map(timeoutLine),
-    ...notRun.map(notRunLine),
+    ...timeoutLines,
+    ...notRunLines,
     ...waiting.map(({ record }) => `PENDING ${record.id} ${placeOf(record)}`),
     ...killed.map(({ record, result }) => `KILLED ${record.id} ${placeOf(record)}: ${result.test}`),
   ]
