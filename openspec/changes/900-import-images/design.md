@@ -416,7 +416,7 @@ Start `pnpm --filter @thrashplay/wishem-workbench-app start --model "$G/model" -
    - b. Press `Clear results`: the focus is on `Import PNG`.
 7. Drag a selected text to a text field: the text moves, no overlay.
    - a. Press Run. Drag the image of the stage over the page and drop it: no overlay, no result, and the page stays. Press Stop.
-8. Stop the workbench (Ctrl+C) and drop a file: the page stays open, and the result says `The connection to the workbench ended. Try again.` Start it again: the page connects again with no reload, and the assets and their thumbnails are there. Drop the file: `Imported`.
+8. Stop the workbench (Ctrl+C) and drop a file: the page stays open, and the result says `The connection to the workbench ended. Try again.` Start it again: the page reloads by itself, the results of the page go, and the assets and their thumbnails are there. Drop the file: `Imported`.
 9. `curl -i -X POST --data-binary @"$G/Gold Ring.png" -H 'Content-Type: image/png' 'http://127.0.0.1:5173/import?name=x.png'`: 403. With `-H 'Origin: http://127.0.0.1:5173'`: 200 and the hash. With `-H 'Origin: https://example.com'`: 403. With `-H 'Content-Type: text/plain'` and the correct origin: 415. With `--data-binary @"$G/notes.txt"`: 415.
 10. Open the style guide: the specimens of "The style guide shows the asset components" in light and dark mode.
 
