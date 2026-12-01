@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,6 +32,23 @@ describe('readScriptDigests', () => {
     expect(digests.Color).toMatch(/^[0-9a-f]{64}$/)
     expect(digests.Color).not.toBe(digests.Count)
     expect(digest).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('gives the digest of the set as the SHA-256 of the lines name:digest', async () => {
+    script('Count')
+    script('Color')
+    const { digests, digest } = await readScriptDigests(folder)
+    const lines = ['Color', 'Count'].map((name) => `${name}:${digests[name]}\n`).join('')
+    expect(digest).toBe(createHash('sha256').update(lines).digest('hex'))
+  })
+
+  it('gives different digests when a byte moves from the name of a helper file to its content', async () => {
+    script('Count')
+    write('foo', 'bar')
+    const first = await readScriptDigests(folder)
+    rmSync(join(folder, 'foo'))
+    write('foob', 'ar')
+    expect((await readScriptDigests(folder)).digests.Count).not.toBe(first.digests.Count)
   })
 
   it('gives equal digests for equal files', async () => {

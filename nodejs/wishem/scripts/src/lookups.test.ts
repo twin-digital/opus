@@ -112,6 +112,12 @@ describe('createLookups', () => {
     expect(Object.isFrozen(lookups.entitiesWith(COUNTER))).toBe(true)
   })
 
+  it('gives the same object for the same component and the same entity', () => {
+    expect(lookups.component(C_COUNT)).toBe(lookups.component(C_COUNT))
+    expect(lookups.entity(E1)).toBe(lookups.entity(E1))
+    expect(lookups.entity(E1)?.components[0]).toBe(lookups.component(C_COUNT))
+  })
+
   it('does not change the model when it freezes a result', () => {
     expect(Object.isFrozen(model.entities[0])).toBe(false)
     expect(Object.isFrozen(model.entities[0].components)).toBe(false)
@@ -141,6 +147,15 @@ describe('createLookups', () => {
       const entry = createLookups(model, (type) => maps[type], index).bytes(HASH)
       expect(entry).toEqual({ mediaType: 'image/png', size: 75, width: 2, height: 2 })
       expect(Object.isFrozen(entry)).toBe(true)
+    })
+
+    it('gives an entry that is already frozen as the same object', () => {
+      const frozen = Object.freeze({ mediaType: 'image/png', size: 75 })
+      expect(createLookups(model, (type) => maps[type], { [HASH]: frozen }).bytes(HASH)).toBe(frozen)
+    })
+
+    it.each(['constructor', 'toString', '__proto__'])('gives no value for the name %s of Object.prototype', (name) => {
+      expect(createLookups(model, (type) => maps[type], index).bytes(name)).toBeUndefined()
     })
 
     it('gives no value for a hash with no entry', () => {
