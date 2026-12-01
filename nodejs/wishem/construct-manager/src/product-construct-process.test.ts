@@ -662,3 +662,51 @@ setInterval(() => {}, 1000)
     expect(refused).toBe(true)
   })
 })
+
+describe('the output streams of the product construct process', () => {
+  const children: ChildProcess[] = []
+  let folder = ''
+
+  afterEach(async () => {
+    for (const child of children.splice(0)) {
+      child.kill('SIGKILL')
+    }
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  it('writes the line of an asynchronous script error to the standard error and not to the standard output', async () => {
+    folder = await mkdtemp(join(tmpdir(), 'wishem-streams-'))
+    await writeFile(
+      join(folder, 'Counter.script.json'),
+      JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } }),
+    )
+    await writeFile(
+      join(folder, 'Counter.ts'),
+      "export default { 'time/advance': () => { setTimeout(() => { throw new Error('late') }, 0) } }\n",
+    )
+    const child = fork(PROCESS_FILE, [], { execArgv: [], stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
+    children.push(child)
+    let out = ''
+    let err = ''
+    child.stdout?.on('data', (chunk: Buffer) => {
+      out += chunk.toString()
+    })
+    child.stderr?.on('data', (chunk: Buffer) => {
+      err += chunk.toString()
+    })
+    child.on('message', (message: { t?: string }) => {
+      if (message.t === 'ready') {
+        child.send({ t: 'serve' })
+      }
+    })
+    child.send({ t: 'start', id: 'play', model, running: true, stepMs: 50, productScripts: folder })
+    const deadline = Date.now() + WAIT_LIMIT_MS
+    while (!err.includes('has an asynchronous error: late')) {
+      if (Date.now() > deadline) {
+        throw new Error(`No error line on the standard error. Out: ${out} Err: ${err}`)
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    expect(out).not.toContain('asynchronous error')
+  })
+})

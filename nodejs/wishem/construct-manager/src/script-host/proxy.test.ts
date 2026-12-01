@@ -230,6 +230,86 @@ describe('the proxy of the update subsystem', () => {
     proxy.update.apply(initial, input(2), context({ store: model }))
     expect(proxy.failure).toBe('The workbench script process ended with the exit code 3.')
   })
+
+  it('gives the limit in seconds with a plural for a timeout', () => {
+    const { proxy } = make(() => ({ kind: 'timed-out' }), undefined, { callTimeoutMs: 2500 })
+    proxy.update.apply(initial, input(2), context({ store: model }))
+    expect(proxy.failure).toBe('The workbench script process did not answer in 2.5 seconds.')
+  })
+
+  it('gives the signal, or unknown, when the process ended with no exit code', () => {
+    const signaled = make(() => ({ kind: 'ended', code: null, signal: 'SIGTERM' }))
+    signaled.proxy.update.apply(initial, input(2), context({ store: model }))
+    expect(signaled.proxy.failure).toBe('The workbench script process ended with the signal SIGTERM.')
+    const unknown = make(() => ({ kind: 'ended', code: null, signal: null }))
+    unknown.proxy.update.apply(initial, input(2), context({ store: model }))
+    expect(unknown.proxy.failure).toBe('The workbench script process ended with the signal unknown.')
+  })
+
+  it('names the input type and the seq of the input in the fault', () => {
+    const { proxy } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'error', message: 'bug' } }))
+    const part = proxy.update.apply(initial, input(7, 'store/clear-field'), context({ store: model }))
+    expect(part.fault).toMatchObject({ event: 'store/clear-field', seq: 7 })
+  })
+
+  it('keeps the fault that the part has, and clears the writes', () => {
+    const fault = { script: 'Old', event: 'e', entity: 'x', component: 'y', message: 'old', seq: 1 }
+    const write = { type: 'set-field', script: 'Old', payload: { component: C1, field: TITLE, value: 'a' } }
+    const withFault = { ...initial, fault } as UpdatePart
+    const withWrites = { ...withFault, writes: [write] } as unknown as UpdatePart
+    const { proxy } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'error', message: 'bug' } }))
+    const same = proxy.update.apply(withFault, input(2), context({ store: model }))
+    expect(same).toBe(withFault)
+    const cleared = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'error', message: 'bug' } }))
+    const part = cleared.proxy.update.apply(withWrites, input(2), context({ store: model }))
+    expect(part.fault).toBe(fault)
+    expect(part.writes).toEqual([])
+  })
+
+  it('sends no part of the byte index when the joined state has none', () => {
+    const { proxy, requests } = make(() => ({ kind: 'timed-out' }), 'bytes')
+    proxy.update.apply(initial, input(2), context({ store: model }))
+    expect(Object.keys(requests[0]?.state ?? {})).toEqual(['store'])
+  })
+
+  it('gives each call its own ID', () => {
+    const { proxy, requests } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } }))
+    proxy.update.apply(initial, input(2), context({ store: model }))
+    proxy.update.apply(initial, input(3), context({ store: model }))
+    expect(requests.map((request) => request.id)).toEqual([1, 2])
+  })
+
+  it('goes down with the type of an unknown answer', () => {
+    const { proxy } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'weird' } as never }))
+    proxy.update.apply(initial, input(2), context({ store: model }))
+    expect(proxy.failure).toBe('The workbench script process gave the answer weird.')
+  })
+
+  it('refuses an input that is older than the highest seq, and not an input with the highest seq', () => {
+    const replies: HostReply['type'][] = ['same', 'same', 'error']
+    const { proxy } = make((request) => ({
+      kind: 'reply',
+      reply: { id: request.id, type: replies.shift() ?? 'error', message: 'bug' } as HostReply,
+    }))
+    proxy.update.apply(initial, input(9), context({ store: model }))
+    proxy.update.apply(initial, input(4), context({ store: model }))
+    proxy.update.apply(initial, input(5), context({ store: model }))
+    expect(proxy.state).toBe('down')
+    expect(() => proxy.update.apply(initial, input(7), context({ store: model }))).toThrow(InputRefusedError)
+    expect(proxy.update.apply(initial, input(9), context({ store: model })).fault).not.toBeNull()
+  })
+
+  it('gives the kept part of the answer same for the same input, after the failure', () => {
+    const replies: HostReply['type'][] = ['same', 'error']
+    const { proxy } = make((request) => ({
+      kind: 'reply',
+      reply: { id: request.id, type: replies.shift() ?? 'error', message: 'bug' } as HostReply,
+    }))
+    const first = input(2)
+    expect(proxy.update.apply(initial, first, context({ store: model }))).toBe(initial)
+    proxy.update.apply(initial, input(3), context({ store: model }))
+    expect(proxy.update.apply(initial, first, context({ store: model }))).toBe(initial)
+  })
 })
 
 const rename = (title: string) => storeInputs('store').setField({ component: C1, field: TITLE, value: title })

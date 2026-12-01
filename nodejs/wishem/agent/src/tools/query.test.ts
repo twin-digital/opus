@@ -344,4 +344,52 @@ describe('the warnings of the component references', () => {
     expect(result.warnings).toHaveLength(1)
     expect(result.warnings[0]).toContain('"target" of "Other"')
   })
+
+  it('limits the lines to the owner of the component, in the assets and in the entities', async () => {
+    const missing = 'c_a1b2c3d4-0000-4000-8000-000000000001'
+    const base = workbenchModel()
+    const model: Model = {
+      ...base,
+      entities: [
+        { id: 'e_1a2b3c4d-0000-4000-8000-000000000002', enabled: true, components: [] },
+        {
+          id: 'e_1a2b3c4d-0000-4000-8000-000000000003',
+          enabled: true,
+          components: [component('c_1a2b3c4d-0000-4000-8000-000000000004', OTHER, OTHER_FIELD, missing)],
+        },
+      ],
+      assets: [
+        {
+          id: 'a_1a2b3c4d-0000-4000-8000-000000000005',
+          enabled: true,
+          components: [component('c_1a2b3c4d-0000-4000-8000-000000000006', OTHER, OTHER_FIELD, missing)],
+        },
+        {
+          id: 'a_1a2b3c4d-0000-4000-8000-000000000007',
+          enabled: true,
+          components: [
+            component('c_1a2b3c4d-0000-4000-8000-000000000008', OTHER, OTHER_FIELD, missing),
+            component('c_1a2b3c4d-0000-4000-8000-000000000009', GENERATOR, TARGET_FIELD, missing),
+          ],
+        },
+      ],
+    }
+    const context = contextOf(undefined, false, model)
+    expect((await value(context, { target: 'workbench' })).warnings).toHaveLength(4)
+    const result = await value(context, { target: 'workbench', componentType: GENERATOR })
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toContain('Asset')
+    expect(result.warnings[0]).toContain('"target" of "Generator"')
+  })
+
+  it('gives no line for a problem that is not a component reference', async () => {
+    const base = workbenchModel(SPRITE_COMPONENT)
+    const model: Model = {
+      ...base,
+      definitions: [...base.definitions, { id: SPRITE, label: 'Other', fields: [] }],
+    }
+    const context = contextOf(spriteModel('image'), false, model)
+    expect((await value(context, { target: 'workbench' })).warnings).toEqual([])
+    expect((await value(context, { target: 'workbench', componentType: OTHER })).warnings).toEqual([])
+  })
 })
