@@ -1,11 +1,12 @@
 // Usage: node mutate.mjs <file>... [--out <path>] [--kind <kind>]... [--max <n>] [--force]
 // Lists the mechanical mutations of source files in the format of the runner of the break-test skill:
 // a JSON array of { id, file, find, replace, note, occurrence? }. It writes only the list, never a source file.
-// Each file is relative to the current folder. The default list is .superpowers/break-test/mutations.json.
+// Each file is relative to the current folder. A file that two names give is listed one time.
+// The default list is .superpowers/break-test/mutations.json. --out is relative to the current folder.
 // Exit codes: 0 done, 2 usage error or refusal.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import fs from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import ts from 'typescript'
@@ -13,7 +14,9 @@ import ts from 'typescript'
 const DEFAULT_MAX = 90
 const DEFAULT_OUT = '.superpowers/break-test/mutations.json'
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/
+const DECLARATION_FILE = /\.d\.[cm]?ts$/
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
+const RUNNER_FILE = /^(state\.json|results\.jsonl|current\.json|run\.pid|output)(\/|$)/
 const LOG_CALL = /^(?!Math\.)(console|(\w+\.)*(logger|log))(\.\w+)?$/i
 const NARROWING_CALL = /^(\w+\.)*(is|has)[A-Z]\w*$/
 const ERROR_CODE = /^(E[A-Z0-9]{2,}|ERR_[A-Z0-9_]+)$/
@@ -31,23 +34,11 @@ const EQUALITY = {
   [K.ExclamationEqualsToken]: '==',
 }
 const LOGICAL = { [K.AmpersandAmpersandToken]: '||', [K.BarBarToken]: '&&' }
-// Order of preference for the cap: conditions, boundaries, return values, removed statements, then the rest.
-const KINDS = [
-  'guard',
-  'negate',
-  'logical',
-  'nullish',
-  'equality',
-  'compare',
-  'number',
-  'boolean',
-  'early-return',
-  'call',
-  'catch',
-  'finally',
-  'await',
-  'error-code',
-]
+// Order of preference: the cap takes one mutation of each kind in turn, in this order.
+const KINDS =
+  'guard negate logical nullish equality compare number boolean early-return call catch finally await error-code'.split(
+    ' ',
+  )
 
 class Stop extends Error {}
 
@@ -60,6 +51,7 @@ export const generate = (fileName, text) => {
     : /\.[cm]?jsx?$/.test(fileName) ? ts.ScriptKind.JS
     : ts.ScriptKind.TS
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, scriptKind)
+  if (sf.parseDiagnostics.length > 0) throw new Stop(`MUTATE refused: ${fileName} has a syntax error.`)
   const out = []
   const start = (node) => node.getStart(sf)
   const textOf = (node) => text.slice(start(node), node.end)
@@ -73,12 +65,51 @@ export const generate = (fileName, text) => {
     ts.isContinueStatement(node) ||
     ts.isBreakStatement(node) ||
     (ts.isBlock(node) && node.statements.length > 0 && abrupt(node.statements.at(-1)))
-  // A condition that narrows a type: a changed condition does not compile.
-  const narrows = (node) => {
+  const isNothing = (n) => n.kind === K.NullKeyword || ts.isVoidExpression(n)
+  const isName = (n) => ts.isIdentifier(n) || ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)
+  const isValue = (n) => isName(n) || ts.isLiteralExpression(n) || n.kind === K.TrueKeyword || n.kind === K.FalseKeyword
+  const isRef = (n) => ts.isIdentifier(n) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)
+  const refsIn = (node, names = []) => {
+    if (isRef(node)) names.push(node.text)
+    ts.forEachChild(node, (child) => {
+      refsIn(child, names)
+    })
+    return names
+  }
+  // The parts of a condition that can narrow a type.
+  const narrowing = (node, bare = true, found = []) => {
     const op = ts.isBinaryExpression(node) ? node.operatorToken.kind : undefined
-    if (ts.isTypeOfExpression(node) || op === K.InstanceOfKeyword || op === K.InKeyword) return true
-    if (ts.isCallExpression(node) && NARROWING_CALL.test(textOf(node.expression))) return true
-    return ts.forEachChild(node, narrows) === true
+    const [left, right] = EQUALITY[op] === undefined ? [] : [node.left, node.right]
+    const hit =
+      (bare && isName(node)) ||
+      ts.isTypeOfExpression(node) ||
+      op === K.InstanceOfKeyword ||
+      op === K.InKeyword ||
+      (ts.isCallExpression(node) && NARROWING_CALL.test(textOf(node.expression))) ||
+      (left !== undefined &&
+        (isNothing(left) || isNothing(right) || (isName(left) && isValue(right)) || (isName(right) && isValue(left))))
+    if (hit) found.push(node)
+    else {
+      const passes =
+        ts.isParenthesizedExpression(node) ||
+        LOGICAL[op] !== undefined ||
+        (ts.isPrefixUnaryExpression(node) && node.operator === K.ExclamationToken)
+      ts.forEachChild(node, (child) => {
+        narrowing(child, passes, found)
+      })
+    }
+    return found
+  }
+  // A condition narrows when a name of a narrowing part occurs after that part in the same function.
+  const narrows = (condition) => {
+    const scope = ts.findAncestor(condition, ts.isFunctionLike) ?? sf
+    return narrowing(condition).some((part) => {
+      const names = new Set(refsIn(part))
+      const later = (node) =>
+        node.end > part.end &&
+        ((isRef(node) && start(node) >= part.end && names.has(node.text)) || ts.forEachChild(node, later) === true)
+      return later(scope)
+    })
   }
   const negate = (condition) => {
     const op = ts.isBinaryExpression(condition) ? condition.operatorToken : undefined
@@ -107,8 +138,6 @@ export const generate = (fileName, text) => {
       ts.isExportDeclaration(node) ||
       ts.isImportEqualsDeclaration(node) ||
       ts.isInterfaceDeclaration(node) ||
-      ts.isTypeAliasDeclaration(node) ||
-      ts.isTypeParameterDeclaration(node) ||
       ts.isHeritageClause(node) ||
       node.modifiers?.some((modifier) => modifier.kind === K.DeclareKeyword) === true
     )
@@ -123,7 +152,10 @@ export const generate = (fileName, text) => {
       else if (narrows(top)) return ts.forEachChild(node, visit)
       else if (EQUALITY[kind] !== undefined) add('equality', start(op), op.end, EQUALITY[kind])
       else if (LOGICAL[kind] !== undefined) add('logical', start(op), op.end, LOGICAL[kind])
-      else if (kind === K.QuestionQuestionToken) add('nullish', start(node), node.end, textOf(node.right))
+      else if (kind === K.QuestionQuestionToken) {
+        const right = textOf(node.right)
+        add('nullish', start(node), node.end, ts.isObjectLiteralExpression(node.right) ? `(${right})` : right)
+      }
     } else if (ts.isIfStatement(node)) {
       if (!narrows(node.expression)) {
         negate(node.expression)
@@ -148,20 +180,21 @@ export const generate = (fileName, text) => {
       const block = node.catchClause?.block
       if (block && block.statements.length > 0 && !abrupt(block)) add('catch', start(block), block.end, '{}')
     } else if (ts.isAwaitExpression(node)) {
-      add('await', start(node), node.end, textOf(node.expression))
+      // Only an await whose value is not used.
+      if (ts.isExpressionStatement(node.parent)) add('await', start(node), node.end, textOf(node.expression))
     } else if (node.kind === K.TrueKeyword || node.kind === K.FalseKeyword) {
       // The flag `ok` is the tag of a result type: a changed value does not compile.
       if (!(ts.isPropertyAssignment(node.parent) && node.parent.name.getText(sf) === 'ok'))
         add('boolean', start(node), node.end, node.kind === K.TrueKeyword ? 'false' : 'true')
     } else if (ts.isNumericLiteral(node)) {
       const parent = node.parent
-      const isName = (ts.isPropertyAssignment(parent) || ts.isEnumMember(parent)) && parent.name === node
+      const isKey = (ts.isPropertyAssignment(parent) || ts.isEnumMember(parent)) && parent.name === node
       const value = Number(node.text)
-      if (!isName && Number.isFinite(value)) add('number', start(node), node.end, String(value + 1))
+      if (!isKey && Number.isFinite(value)) add('number', start(node), node.end, String(value + 1))
     } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       if (isCodeString(node)) {
         const quote = text[start(node)]
-        add('error-code', start(node), node.end, `${quote}${node.text}_${quote}`)
+        add('error-code', start(node), node.end, `${quote}${text.slice(start(node) + 1, node.end - 1)}_${quote}`)
       }
     }
     ts.forEachChild(node, visit)
@@ -199,7 +232,18 @@ const entryOf = (rel, text, candidate) => {
   return { entry, line, whole: whole.trim(), offset: candidate.start - lineStart, wholeAfter: wholeAfter.trim() }
 }
 
-/** Lists the mutations of one file: at most `max`, the preferred kinds first. */
+/** Takes one record of each kind in turn, in the order of KINDS, and in the order of the hash within a kind. */
+const takeInTurns = (records, max) => {
+  const queues = KINDS.map((kind) =>
+    records.filter((r) => r.kind === kind).sort((a, b) => a.hash.localeCompare(b.hash)),
+  )
+  const kept = []
+  for (let round = 0; kept.length < max && queues.some((q) => q.length > round); round++)
+    for (const queue of queues) if (queue.length > round && kept.length < max) kept.push(queue[round])
+  return kept
+}
+
+/** Lists the mutations of one file: at most `max`, shared over the kinds. */
 export const mutationsOf = (rel, text, { max = DEFAULT_MAX, kinds = KINDS } = {}) => {
   const seen = new Set()
   const records = []
@@ -217,10 +261,7 @@ export const mutationsOf = (rel, text, { max = DEFAULT_MAX, kinds = KINDS } = {}
       note: `line ${line}: ${whole.slice(0, 80)} => ${wholeAfter.slice(0, 80)}`,
     })
   }
-  const kept = [...records]
-    .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.hash.localeCompare(b.hash))
-    .slice(0, max)
-    .sort((a, b) => a.start - b.start || a.kind.localeCompare(b.kind))
+  const kept = takeInTurns(records, max).sort((a, b) => a.start - b.start || a.kind.localeCompare(b.kind))
   const used = new Map()
   const base = basename(rel).replace(/\.[^.]+$/, '')
   const list = kept.map((r) => {
@@ -234,23 +275,35 @@ export const mutationsOf = (rel, text, { max = DEFAULT_MAX, kinds = KINDS } = {}
   return { list, counts, leftOut: records.length - kept.length }
 }
 
+/** Runs git with no GIT_* variable, so that the folder decides the working tree. */
 const git = (cwd, args) => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...env, GIT_OPTIONAL_LOCKS: '0' } })
   return { status: r.status ?? 1, stdout: String(r.stdout ?? '').trim() }
 }
 
-/** Resolves a path through symbolic links, also when the end of it does not exist yet. */
-const realish = (path) => {
-  const rest = []
-  let head = resolve(path)
-  while (!existsSync(head)) {
-    rest.unshift(basename(head))
-    head = dirname(head)
+const inside = (parent, child) => child === parent || child.startsWith(parent + sep)
+
+const statOrNull = (path, stat = fs.lstatSync) => {
+  try {
+    return stat(path)
+  } catch {
+    return null
   }
-  return join(realpathSync(head), ...rest)
 }
 
-const inside = (parent, child) => child === parent || child.startsWith(parent + sep)
+/** Writes through a temporary file in the same folder, so that no link of the output is followed. */
+const writeSafely = (path, data) => {
+  fs.mkdirSync(dirname(path), { recursive: true })
+  const temporary = `${path}.${process.pid}.tmp`
+  try {
+    fs.writeFileSync(temporary, data, { flag: 'wx' })
+    fs.renameSync(temporary, path)
+  } catch (error) {
+    if (statOrNull(temporary) !== null) fs.unlinkSync(temporary)
+    throw error
+  }
+}
 
 const parse = (argv) => {
   try {
@@ -283,34 +336,50 @@ export const main = (argv, cwd, out) => {
   if (!Number.isInteger(max) || max < 1) throw new Stop('MUTATE usage error: --max is a positive integer.')
   const top = git(cwd, ['rev-parse', '--show-toplevel'])
   if (top.status !== 0) fail('the current folder is not in a git working tree.')
-  const root = realpathSync(top.stdout)
-  const outPath = realish(resolve(cwd, values.out ?? join(root, DEFAULT_OUT)))
-  if (!inside(join(root, '.superpowers'), outPath) || outPath === join(root, '.superpowers'))
-    fail(`${values.out} is outside .superpowers/ of the working tree.`)
-  if (existsSync(outPath) && values.force !== true)
-    fail(`${relative(root, outPath)} exists. Use --force to replace it.`)
+  const root = fs.realpathSync(top.stdout)
+  const outPath = resolve(fs.realpathSync(cwd), values.out ?? join(root, DEFAULT_OUT))
+  const shown = relative(root, outPath)
+  const safe = join(root, '.superpowers')
+  if (!inside(safe, outPath) || outPath === safe) fail(`${shown} is outside .superpowers/ of the working tree.`)
+  if (RUNNER_FILE.test(relative(join(safe, 'break-test'), outPath))) fail(`${shown} is a file of the runner.`)
+  const chain = []
+  for (let path = outPath; path !== root; path = dirname(path)) chain.unshift(path)
+  for (const path of chain) {
+    const stat = statOrNull(path)
+    if (stat === null) break
+    const name = relative(root, path)
+    if (stat.isSymbolicLink()) fail(`${name} is a symbolic link.`)
+    if (path !== outPath && !stat.isDirectory()) fail(`${name} is not a folder.`)
+    if (path === outPath && !stat.isFile()) fail(`${name} is not a file.`)
+    if (path === outPath && stat.nlink > 1) fail(`${name} has more than one hard link.`)
+    if (path === outPath && values.force !== true) fail(`${name} exists. Use --force to replace it.`)
+  }
   const all = []
+  const listed = new Set()
   for (const name of files) {
     const abs = resolve(cwd, name)
-    if (!existsSync(abs)) fail(`${name} does not exist.`)
-    const real = realpathSync(abs)
+    if (statOrNull(abs, fs.statSync) === null) fail(`${name} does not exist.`)
+    const real = fs.realpathSync(abs)
     if (!inside(root, real)) fail(`${name} is outside the working tree.`)
+    if (!fs.statSync(real).isFile()) fail(`${name} is not a file.`)
     const rel = relative(root, real)
     if (TEST_FILE.test(rel)) fail(`${name} is a test file.`)
-    if (!SOURCE_FILE.test(rel) || rel.endsWith('.d.ts')) fail(`${name} is not a source file.`)
+    if (!SOURCE_FILE.test(rel) || DECLARATION_FILE.test(rel))
+      fail(`${name} is not a source file (.ts .tsx .js .jsx .mts .cts .mjs .cjs).`)
     if (/(^|\/)(node_modules|dist|\.superpowers)\//.test(rel)) fail(`${name} is not in a source folder.`)
-    const { list, counts, leftOut } = mutationsOf(rel, readFileSync(real, 'utf8'), { max, kinds })
+    if (listed.has(rel)) continue
+    listed.add(rel)
+    const { list, counts, leftOut } = mutationsOf(rel, fs.readFileSync(real, 'utf8'), { max, kinds })
     all.push(...list)
     const parts = KINDS.filter((k) => counts[k]).map((k) => `${k} ${counts[k]}`)
     out(`${rel}: ${list.length} listed (${parts.join(', ')}); ${leftOut} left out`)
   }
-  mkdirSync(dirname(outPath), { recursive: true })
-  writeFileSync(outPath, `${JSON.stringify(all, null, 2)}\n`)
-  out(`list: ${relative(root, outPath)} (${all.length} mutations)`)
+  writeSafely(outPath, `${JSON.stringify(all, null, 2)}\n`)
+  out(`list: ${shown} (${all.length} mutations)`)
   return 0
 }
 
-if (import.meta.filename === process.argv[1]) {
+if (process.argv[1] !== undefined && fs.realpathSync(process.argv[1]) === import.meta.filename) {
   try {
     process.exitCode = main(process.argv.slice(2), process.cwd(), (line) => console.log(line))
   } catch (error) {
