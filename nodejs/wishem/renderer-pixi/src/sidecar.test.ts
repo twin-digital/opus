@@ -14,9 +14,22 @@ describe('parseSidecar', () => {
   })
 
   it('gives the props of a correct map, in order', () => {
-    const sidecar = parseSidecar({ kind: 'pixi', componentType: 'ct_1', props: { color: 'fld_1', maxHealth: 'fld_2' } })
+    const sidecar = parseSidecar({ kind: 'pixi', componentType: 'ct_1', props: { maxHealth: 'fld_2', color: 'fld_1' } })
     expect(sidecar).toEqual({ kind: 'pixi', componentType: 'ct_1', props: { color: 'fld_1', maxHealth: 'fld_2' } })
-    expect(Object.keys(sidecar?.props ?? {})).toEqual(['color', 'maxHealth'])
+    expect(Object.keys(sidecar?.props ?? {})).toEqual(['maxHealth', 'color'])
+  })
+
+  it('accepts a name of one letter', () => {
+    expect(parseSidecar({ kind: 'pixi', componentType: 'ct_1', props: { a: 'fld_1' } })?.props).toEqual({ a: 'fld_1' })
+  })
+
+  it('gives a copy of the map', () => {
+    const props = { color: 'fld_1' }
+    const sidecar = parseSidecar({ kind: 'pixi', componentType: 'ct_1', props })
+
+    props.color = 'fld_2'
+
+    expect(sidecar?.props).toEqual({ color: 'fld_1' })
   })
 
   it('gives an empty map for an empty map', () => {

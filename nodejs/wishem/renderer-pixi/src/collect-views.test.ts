@@ -128,7 +128,7 @@ describe('collectViews', () => {
     const error = catchError(() => collectViews({ './views/Header.view.json': sidecar(CLEAR_COLOR) }, {}))
 
     expect(error.files).toEqual(['Header.view.json'])
-    expect(error.message).toContain('Header.view.json')
+    expect(error.message).toBe('wishem: the sidecar Header.view.json has no view file Header.ts. No view is drawn.')
   })
 
   it.each<[string, unknown]>([
@@ -152,6 +152,7 @@ describe('collectViews', () => {
     ['a kind that is not text', { default: { kind: 1, componentType: CLEAR_COLOR } }],
     ['an array', { default: [] }],
     ['no default export', {}],
+    ['a module that is not an object', null],
   ])('names the sidecar when it has %s', (_name, module) => {
     const error = catchError(() => collectViews({ './views/ClearColor.view.json': module }, {}))
 
@@ -167,6 +168,7 @@ describe('collectViews', () => {
       ),
     )
 
+    expect(error.name).toBe('ViewCollectionError')
     expect(error.files).toEqual(['ClearColor.view.json', 'Header.view.json'])
     expect(error.message).toContain(CLEAR_COLOR)
   })

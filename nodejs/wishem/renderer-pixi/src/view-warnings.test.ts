@@ -69,6 +69,13 @@ describe('viewWarnings', () => {
     ])
   })
 
+  it('gives one warning, and no error, for a view with props whose component type has no definition', () => {
+    const table = tableOf(['A.view.json', TYPE_A, { title: 'fld_0' }])
+    expect(viewWarnings(table, [])).toEqual([
+      { kind: 'component-type-not-defined', sidecar: 'A.view.json', componentType: TYPE_A },
+    ])
+  })
+
   it('gives the warnings of a later view after a view with no definition', () => {
     const table = tableOf(['A.view.json', TYPE_A], ['B.view.json', TYPE_B, { title: 'fld_7' }])
     expect(viewWarnings(table, [definition(TYPE_B, 'title')])).toEqual([
