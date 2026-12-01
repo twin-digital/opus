@@ -1000,7 +1000,7 @@ const commandRun = async (pkg, options, out) => {
   const format = !process.env.MUTATE_COMMAND && !isVitest(folder) ? 'tap' : 'vitest'
   const heavyArgs = (selection, limit) => [
     ...['env', 'NODE_OPTIONS=--max-old-space-size=1024', 'NO_COLOR=1', `MUTATE_REPORT=${reportFile}`],
-    ...['sh', '-c', `date +%s%3N >${startFile}; exec "$@"`, 'sh'],
+    ...['sh', '-c', `date +%s%N >${startFile}; exec "$@"`, 'sh'],
     ...['timeout', '-k', '5', String(limit), ...testArgv(folder, selection, reportFile)],
   ]
   const runTests = async (selection, limit) => {
@@ -1008,7 +1008,7 @@ const commandRun = async (pkg, options, out) => {
     rmSync(startFile, { force: true })
     const result = await startRun(clock, heavyArgs(selection, limit), folder, limit, pkg.tree)
     // The time of the tests starts when the command starts, after the wait for a slot.
-    const began = existsSync(startFile) ? Number(readFileSync(startFile, 'utf8')) : Number.NaN
+    const began = existsSync(startFile) ? Number(readFileSync(startFile, 'utf8')) / 1e6 : Number.NaN
     const ms = Number.isFinite(began) ? Math.max(0, Date.now() - began) : result.ms
     return { ...result, ms, report: readReport(reportFile, format, pkg.tree) }
   }

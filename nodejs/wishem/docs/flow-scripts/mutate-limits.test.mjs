@@ -48,9 +48,10 @@ test('a wait for a slot inside heavy does not count in the time of the baseline'
   const repo = makeRepo(t)
   const id = idOf(repo, 'boolean', 'const flag = false')
   const result = run(repo, ['--only', id, '--max-minutes', '2.3'], {
-    env: { SLEEP_ALL: '3000', FAKE_HEAVY_WAIT_MS: '5000' },
+    env: { SLEEP_ALL: '7000', FAKE_HEAVY_WAIT_MS: '3000' },
     timeout: 100_000,
   })
   assert.equal(result.status, 0, result.out)
-  assert.equal(resultsOf(repo)[id].limit, 20, 'the limit is three times 3 s, with the 20 s floor')
+  const { limit } = resultsOf(repo)[id]
+  assert.ok(limit >= 21 && limit <= 24, `the limit is three times the 7 s of the tests, not of the 3 s wait: ${limit}`)
 })

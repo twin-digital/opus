@@ -245,7 +245,7 @@ test('run starts each test through heavy with the limits of the rules', (t) => {
   const line = readFileSync(log, 'utf8').trim().split('\n').at(-1)
   assert.match(
     line,
-    /^env NODE_OPTIONS=--max-old-space-size=1024 NO_COLOR=1 MUTATE_REPORT=\S+ sh -c date \+%s%3N >\S+; exec "\$@" sh timeout -k 5 \d+ pnpm exec vitest run --maxWorkers=2 --bail=1 --reporter=json --outputFile=\S+$/,
+    /^env NODE_OPTIONS=--max-old-space-size=1024 NO_COLOR=1 MUTATE_REPORT=\S+ sh -c date \+%s%N >\S+; exec "\$@" sh timeout -k 5 \d+ pnpm exec vitest run --maxWorkers=2 --bail=1 --reporter=json --outputFile=\S+$/,
   )
 })
 
