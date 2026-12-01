@@ -11,7 +11,8 @@ import ts from 'typescript'
 
 const USAGE =
   'usage: node map.mjs find <term>... | around <symbol | requirement title | path#name> [--root <folder>] [--json] [--max <bytes>] [--cap <n>] [--archive] [--no-cache] [--common-limit <n>]'
-const VERSION = 1
+// The cache version is the hash of this script, so a change of the parser drops the cache.
+const VERSION = createHash('sha1').update(readFileSync(new URL(import.meta.url))).digest('hex')
 const ROOTS = ['nodejs/wishem', 'openspec/specs/wishem', 'openspec/changes']
 const SKIP_DIRS = new Set([
   'node_modules',
@@ -99,6 +100,24 @@ const rootIdentifier = (expr) => {
   return ts.isIdentifier(node) ? node.text : undefined
 }
 
+// The names that `const { a, b } = await import('x')` and `(await import('x')).a` take.
+const dynamicNames = (call) => {
+  let parent = call.parent
+  if (parent && ts.isAwaitExpression(parent)) parent = parent.parent
+  if (parent && ts.isVariableDeclaration(parent) && ts.isObjectBindingPattern(parent.name)) {
+    return parent.name.elements
+      .filter((el) => ts.isIdentifier(el.name))
+      .map((el) => ({
+        imported: el.propertyName && ts.isIdentifier(el.propertyName) ? el.propertyName.text : el.name.text,
+        local: el.name.text,
+      }))
+  }
+  if (parent && ts.isParenthesizedExpression(parent) && ts.isPropertyAccessExpression(parent.parent)) {
+    return [{ imported: parent.parent.name.text, local: parent.parent.name.text }]
+  }
+  return []
+}
+
 const extractCode = (text, ext) => {
   const sf = ts.createSourceFile(
     `file${ext}`,
@@ -164,7 +183,7 @@ const extractCode = (text, ext) => {
     if (ts.isCallExpression(node)) {
       const arg = node.arguments[0]
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword && arg && ts.isStringLiteralLike(arg)) {
-        out.imports.push({ spec: arg.text, line: lineOf(sf, node), names: [] })
+        out.imports.push({ spec: arg.text, line: lineOf(sf, node), names: dynamicNames(node) })
       }
       const root = rootIdentifier(node.expression)
       if (root && TEST_ROOTS.has(root) && arg && ts.isStringLiteralLike(arg) && !ts.isCallExpression(node.expression)) {
@@ -296,7 +315,7 @@ const ignoredNames = (root) => {
   if (!existsSync(file)) return names
   for (const raw of readFileSync(file, 'utf8').split('\n')) {
     const line = raw.trim()
-    if (!line || line.startsWith('#') || line.startsWith('!')) continue
+    if (!line || line.startsWith('#') || line.startsWith('!') || !line.endsWith('/')) continue
     const name = line.replace(/^\//, '').replace(/\/$/, '')
     if (/^[\w.-]+$/.test(name)) names.add(name)
   }
@@ -341,7 +360,7 @@ const discover = (root, archive) => {
     for (const entry of readdirSync(abs, { withFileTypes: true }).toSorted((a, b) => compare(a.name, b.name))) {
       const path = `${rel}/${entry.name}`
       if (entry.isDirectory()) {
-        if (!skip.has(entry.name)) walk(path)
+        if (!skip.has(entry.name) && !entry.name.startsWith('dist')) walk(path)
       } else if (entry.isFile()) {
         const type = typeOf(path)
         const kind = type && kindOf(path, type, archive)
@@ -469,7 +488,7 @@ const indexModel = (root, files, stats, options) => {
     return undefined
   }
   const resolveSpec = (from, spec) => {
-    if (spec.startsWith('.')) return resolveFile(posix.join(dirname(from), spec))
+    if (spec.startsWith('.')) return resolveTarget('.', posix.join(dirname(from), spec))
     return resolvePackage(spec)
   }
 
@@ -703,11 +722,11 @@ const findEntries = (model, terms) => {
 
 const entryLabel = (e) => clip(e.type === 'file' ? `file ${e.text}`.trim() : `${e.type} ${e.text}`)
 
-const wordLine = (model, path, id) => {
+const wordLine = (model, path, id, from = 1) => {
   try {
     const re = new RegExp(`(?<![\\w$])${id.replace(/\$/g, '\\$')}(?![\\w$])`)
     const lines = readFileSync(join(model.root, path), 'utf8').split('\n')
-    const index = lines.findIndex((line) => re.test(line))
+    const index = lines.findIndex((line, i) => i >= from - 1 && re.test(line))
     return index < 0 ? 1 : index + 1
   } catch {
     return 1
@@ -797,12 +816,14 @@ const aroundData = (model, target) => {
       const rows = []
       for (const r of [...model.requirements, ...model.modifiers.filter((m) => !m.added)]) {
         if (r.ids?.includes(target.name) && !rows.some((x) => x.path === r.path && x.label.endsWith(r.title)))
-          rows.push({ kind: r.kind, role: 'shared', path: r.path, line: wordLine(model, r.path, target.name), label: clip(`requirement ${r.title}`) })
+          rows.push({ kind: r.kind, role: 'shared', path: r.path, line: wordLine(model, r.path, target.name, r.line), label: clip(`requirement ${r.title}`) })
       }
       for (const path of holders) {
         const f = model.byPath.get(path)
         if (f.type === 'md')
           rows.push({ kind: f.kind, role: 'shared', path, line: wordLine(model, path, target.name), label: 'mentions it in backticks' })
+        else if (!exact.some((x) => x.path === path))
+          rows.push({ kind: f.kind, role: 'shared', path, line: wordLine(model, path, target.name), label: 'uses the name, no import' })
       }
       shared = { rows, ignored: [] }
     }

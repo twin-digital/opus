@@ -70,6 +70,19 @@ test('maps roots, kinds, and skipped folders', () => {
   assert.ok(paths.includes('nodejs/wishem/agent/guide/script-api.md'))
 })
 
+test('only a folder pattern of .gitignore hides a folder, and a bare name does not', () => {
+  const root = tree({
+    ...BASE,
+    '.gitignore': '.superpowers/\ncore\nout/\n',
+    'nodejs/wishem/core/src/kept.ts': 'export const keptMarker = 1\n',
+    'nodejs/wishem/hub/out/gone.ts': 'export const goneMarker = 1\n',
+    'nodejs/wishem/hub/dist-style/gone2.ts': 'export const goneTwoMarker = 1\n',
+  })
+  assert.match(q(root, ['find', 'keptMarker']).output, /kept\.ts:1 +export keptMarker/)
+  assert.doesNotMatch(q(root, ['find', 'goneMarker']).output, /gone\.ts/)
+  assert.doesNotMatch(q(root, ['find', 'goneTwoMarker']).output, /gone2\.ts/)
+})
+
 test('a file row has its first doc line, and exports have lines', () => {
   const root = tree(BASE)
   const out = q(root, ['find', 'store', 'model']).output
@@ -100,6 +113,19 @@ test('around a symbol: definition, importers through names, subpaths, and barrel
   assert.doesNotMatch(sub, /missing\.js/)
 })
 
+test('around a symbol follows a destructured dynamic import and lists a use of the name with no import', () => {
+  const root = tree({
+    ...BASE,
+    'nodejs/wishem/hub/src/lazy.ts': "export const load = async () => {\n  const { helper } = await import('@x/core/util')\n  return helper()\n}\n",
+    'nodejs/wishem/hub/src/same-name.ts': 'const helper = 1\nexport const other = helper\n',
+  })
+  const out = q(root, ['around', 'helper']).output
+  assert.match(out, /importer +nodejs\/wishem\/hub\/src\/lazy\.ts:2/)
+  const [exact, shared] = out.split(/BY SHARED IDENTIFIERS/)
+  assert.doesNotMatch(exact, /same-name\.ts/)
+  assert.match(shared, /same-name\.ts:1 +uses the name, no import/)
+})
+
 test('around a symbol names the links by shared identifiers separately', () => {
   const root = tree(BASE)
   const out = q(root, ['around', 'createStore']).output
@@ -108,6 +134,24 @@ test('around a symbol names the links by shared identifiers separately', () => {
   assert.doesNotMatch(exact, /rules\.md/)
   assert.match(shared, /rules\.md/)
   assert.match(shared, /spec\.md:7/)
+})
+
+test('an import of a built file resolves to its source file', () => {
+  const root = tree({
+    ...BASE,
+    'nodejs/wishem/docs/demo.mjs': "const { startHub } = await import('../hub/dist/hub.js')\nstartHub()\n",
+  })
+  assert.match(q(root, ['around', 'startHub']).output, /importer +nodejs\/wishem\/docs\/demo\.mjs:1/)
+})
+
+test('a requirement row of a symbol points into its own requirement', () => {
+  const root = tree({
+    ...BASE,
+    'openspec/specs/wishem/core/store/spec.md': `${BASE['openspec/specs/wishem/core/store/spec.md']}\n### Requirement: A second one\n\nThe store SHALL also use \`createStore\`.\n`,
+  })
+  const out = q(root, ['around', 'createStore']).output
+  assert.match(out, /spec\.md:7 +requirement The store keeps entities/)
+  assert.match(out, /spec\.md:16 +requirement A second one/)
 })
 
 test('around a requirement: code, tests, docs by shared identifiers, and the open change', () => {
