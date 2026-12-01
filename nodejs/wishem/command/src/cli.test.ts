@@ -507,6 +507,25 @@ describe('wishem command', () => {
         expect(process_.stdout()).not.toContain('link at')
       })
 
+      it('exits with code 1 for a file in the place of the folder, and starts no server', async () => {
+        const file = path.join(folder, 'scripts-file')
+        await writeFile(file, '')
+        const process_ = start(['start', folder, '--product', productFolder, '--product-scripts', file, '--port', '0'])
+        expect(await process_.exit).toBe(1)
+        expect(process_.stderr()).toContain(`wishem: the product scripts folder ${file} does not exist`)
+        expect(process_.stdout()).not.toContain('link at')
+      })
+
+      it('names the absolute path of a relative folder that does not exist', async () => {
+        const process_ = start(
+          ['start', folder, '--product', productFolder, '--product-scripts', './missing', '--port', '0'],
+          { cwd: folder },
+        )
+        expect(await process_.exit).toBe(1)
+        const expected = path.join(await realpath(folder), 'missing')
+        expect(process_.stderr()).toContain(`wishem: the product scripts folder ${expected} does not exist`)
+      })
+
       it('prints the reason for a sidecar with no prop map, and starts no server', async () => {
         await writeFile(path.join(scripts, 'Count.script.json'), JSON.stringify({ componentType: PRODUCT_CT }))
         await writeFile(path.join(scripts, 'Count.ts'), 'export default {}\n')
