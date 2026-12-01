@@ -9,3 +9,9 @@ T3-I2 | I | D10 puts @types in dependencies but lint:deps fails | escalated | le
 T3-M1 | M | pixi sidecar passes props through, no test | deferred | follow-up
 T3-M2 | M | view-test-support.ts built into dist | deferred | follow-up
 T3-M3 | M | optional wishem refused, D5 text silent | deferred | follow-up with the D5 text update
+T4-I1 | I | fork-kill test does not discriminate, no break proof | escalated | stop for the lead with T4-I2 and T4-I3; a fix needs a case that holds the worker
+T4-I2 | I | 4.4 time2 never aborts, only SIGABRT mutation proves it | escalated | plan fault: the plan case cannot fail; lead rules on a case that aborts
+T4-I3 | I | files error kills the process, design silent | escalated | design choice: kill or keep the process; lead decides
+T4-M1 | M | /proc polls in the fork test and checker.child | deferred | follow-up: no event exists for a grandchild process
+T4-M2 | M | listOthers runs before the time timer starts | deferred | follow-up: D2 says the timer starts at check
+T4-M3 | M | tasks.md files list lacks messages.ts and limit-cases.ts | deferred | follow-up: plan text only
