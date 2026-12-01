@@ -40,12 +40,12 @@ A notice to the phone tells the owner that a question or a milestone waits for t
 - **The work stopped.** Each case of [When to stop](../autonomous-flow.md#when-to-stop): a milestone fails its final review two times, the checks on `main` stay red, or the credentials do not work.
 - **A usage limit stopped a subagent.** A subagent reports that it stopped because of a usage limit of its model. The owner can reset the limit. Send one notice for each such event. The lead agent cannot read the usage, so it cannot send a notice before the limit. When the limit stops the lead agent, no notice is possible.
 
-Send one notice for each question and for each complete milestone. When the lead agent assigns more than one question at the same time, one notice names all of them. Send one notice for each set of open discovery issues that is about to stop the work. Send a new one only when the set changes.
+Send one notice for each `Question` issue and for each complete milestone. When the lead agent assigns more than one `Question` issue at the same time, one notice names all of them. When a new issue also makes the work about to stop, one notice covers both events. Send one notice for each set of open discovery issues that is about to stop the work. Send a new one only when the set changes.
 
 ### What a notice holds
 
 - A title that says what the owner must do. Examples: "Wishem: answer 2 questions to keep the work going", "Wishem: a question for you", "Wishem: a milestone is complete, please review".
-- The number and the link of each question, the number and the link of the review issue, or the cause of the stop.
+- The number and the link of each `Question` issue, the number and the link of the review issue, or the cause of the stop.
 - No secret, no code, and no text of an issue.
 
 ### How to send a notice
