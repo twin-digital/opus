@@ -9,9 +9,14 @@ T3-I2 | I | D10 puts @types in dependencies but lint:deps fails | escalated | le
 T3-M1 | M | pixi sidecar passes props through, no test | deferred | follow-up
 T3-M2 | M | view-test-support.ts built into dist | deferred | follow-up
 T3-M3 | M | optional wishem refused, D5 text silent | deferred | follow-up with the D5 text update
-T4-I1 | I | fork-kill test does not discriminate, no break proof | escalated | lead ruling 2: the test proves the outcome, its failing run removes the three redundant guards
-T4-I2 | I | 4.4 time2 never aborts, only SIGABRT mutation proves it | fixed | real SIGABRT case added, c7c19b6b
+T4-I1 | I | fork-kill test does not discriminate, no break proof | fixed | lead ruling 2: outcome test, fails with the three guards removed (c7c19b6b), re-review closed
+T4-I2 | I | 4.4 time2 never aborts, only SIGABRT mutation proves it | fixed | real SIGABRT case added, c7c19b6b, re-review closed
 T4-I3 | I | files error kills the process, design silent | escalated | lead ruling: the kill stays, D2 says it; no code change
 T4-M1 | M | /proc polls in the fork test and checker.child | deferred | follow-up: no event exists for a grandchild process
 T4-M2 | M | listOthers runs before the time timer starts | deferred | follow-up: D2 says the timer starts at check
 T4-M3 | M | tasks.md files list lacks messages.ts and limit-cases.ts | fixed | the lead added the two files to the list of Task 4
+T4-M4 | M | one inline comment in checker.child.ts is far over one line | deferred | follow-up: no effect on behavior
+T5-I1 | I | README says a reaper kills the code check process | fixed | row rewritten (disconnect, worker thread), text only, 5d33c4a7
+T5-M1 | M | test of --views of another folder cannot tell root from no root | deferred | follow-up: other tests prove importRoot
+T5-M2 | M | check-code.ts SIDECAR_LIMIT duplicates MAX_SIDECAR_BYTES | deferred | follow-up: equal values
+T5-M3 | M | default checker of toolContext is never closed | deferred | follow-up: no process starts before the first check
