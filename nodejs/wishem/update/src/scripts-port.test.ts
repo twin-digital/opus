@@ -517,7 +517,9 @@ describe('attachScripts: the fault of a refused update/start', () => {
   })
 })
 
-/** A hub that shows a part `update` with no start, and a port that answers each submit with `submit`. */
+/**
+ * A hub that shows a part `update` with no start, and a port that answers each submit with `submit`.
+ */
 const stubHub = (submit: () => Promise<SubmitResult>) => {
   const state = { [UPDATE_ID]: { begun: false, fault: null } }
   const port = { read: () => state, submit, subscribe: () => () => undefined, close: () => undefined }
