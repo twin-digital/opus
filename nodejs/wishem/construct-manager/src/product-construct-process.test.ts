@@ -164,6 +164,13 @@ describe('the messages of the product construct process', () => {
     expect(await exit).toBe(1)
   })
 
+  it('answers ping with pong', async () => {
+    const { child, messages, seen } = rawChild()
+    child.send({ t: 'ping' })
+    await seen('pong')
+    expect(messages).toEqual([{ t: 'pong' }])
+  })
+
   it('ends with the exit code 0 on stop', async () => {
     const { child, seen, exit } = rawChild()
     child.send({ t: 'start', id: 'play', model, running: true })
