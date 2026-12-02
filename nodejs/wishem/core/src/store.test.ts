@@ -1220,7 +1220,7 @@ describe('set-component-enabled', () => {
 describe('set-component-enabled of a disabled entity', () => {
   it('keeps the flag of the entity', () => {
     const model = sameType()
-    const disabled: Model = { ...model, entities: [{ ...model.entities[0]!, enabled: false }] }
+    const disabled: Model = { ...model, entities: [{ ...model.entities[0], enabled: false }] }
     const store = createStore({ model: disabled })
     const next = send(store, store.initial, 'store/set-component-enabled', { component: C2, enabled: false })
     expect(next.entities[0]?.enabled).toBe(false)
