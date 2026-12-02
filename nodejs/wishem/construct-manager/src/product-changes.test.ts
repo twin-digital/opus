@@ -232,6 +232,13 @@ describe('productChanges', () => {
     ],
   ]
 
+  it('gives one replace-model for a new order of entities that have no components', () => {
+    const empty = (id: string): Entity => ({ id, enabled: true, components: [] })
+    const before: Model = { ...base(), entities: [empty(E_1), empty(E_2)] }
+    const after: Model = { ...before, entities: [empty(E_2), empty(E_1)] }
+    expect(productChanges(before, after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
+  })
+
   it('gives one replace-model for a new component ID and a new order of the components', () => {
     const cases: ((model: Model) => void)[] = [
       (model) => {

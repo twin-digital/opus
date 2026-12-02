@@ -99,7 +99,7 @@ describe('the messages of the product construct process', () => {
   const rawChild = () => {
     const child = fork(PROCESS_FILE, [], { execArgv: [], stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
     children.push(child)
-    const messages: { t: string; message?: string; count?: number }[] = []
+    const messages: { t: string; message?: string; count?: number; linkUrl?: string }[] = []
     child.on('message', (message: { t: string }) => messages.push(message))
     const exit = new Promise<number | null>((resolve) => {
       child.once('exit', (code) => {
@@ -167,8 +167,26 @@ describe('the messages of the product construct process', () => {
   it('answers ping with pong', async () => {
     const { child, messages, seen } = rawChild()
     child.send({ t: 'ping' })
-    await seen('pong')
-    expect(messages).toEqual([{ t: 'pong' }])
+    // The child handles the messages in order, so `refused` follows the answer to the ping.
+    child.send({ t: 'check-scripts', folder: '/missing/scripts' })
+    await seen('refused')
+    expect(messages.map((message) => message.t)).toEqual(['pong', 'refused'])
+  })
+
+  it('serves no byte requests when the start message has readsBytes false', async () => {
+    const { child, messages, seen } = rawChild()
+    const entries: ByteIndexPart = { [H1]: { mediaType: 'image/png', size: 75, width: 2, height: 2 } }
+    child.send({ t: 'start', id: 'play', model, running: true, bytes: entries, readsBytes: false })
+    await seen('ready')
+    child.send({ t: 'serve' })
+    await seen('serving')
+    const { port } = new URL(messages.find((message) => message.t === 'serving')?.linkUrl ?? '')
+    const answer = await Promise.race([
+      fetch(`http://127.0.0.1:${port}/bytes/${H1}`).then((response) => response.status),
+      new Promise<string>((resolve) => setTimeout(resolve, 1500, 'no answer')),
+    ])
+    expect(answer).toBe(404)
+    expect(messages.some((message) => message.t === 'bytes-request')).toBe(false)
   })
 
   it('ends with the exit code 0 on stop', async () => {
@@ -303,6 +321,21 @@ describe('the product construct process', () => {
       expect(alive(without.pid)).toBe(false)
     },
   )
+
+  it('gives a link whose welcome has the step length of the start message', async () => {
+    await setup()
+    const construct = await launch({ stepMs: 200 })
+    const port = await connect(construct, { id: 'probe', kind: 'output' })
+    expect((port.read().time as TimePart).stepMs).toBe(200)
+  })
+
+  it('does not tick the clock before the step of the start message has passed', async () => {
+    await setup()
+    const construct = await launch({ stepMs: 60000 })
+    const before = countOf(construct.reader.read())
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(countOf(construct.reader.read())).toBe(before)
+  })
 
   it('gives a pid that is not this process, and onProcess gets it before the launch resolves', async () => {
     await setup()
