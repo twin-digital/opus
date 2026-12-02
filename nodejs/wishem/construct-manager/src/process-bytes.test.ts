@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBytesRequests } from './process-bytes.js'
 
 const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
@@ -83,5 +83,55 @@ describe('createBytesRequests', () => {
   it('rejects when the send fails', async () => {
     const { requests } = makeChannel(10000, new Error('closed'))
     await expect(requests.read(H1)).rejects.toThrow('closed')
+  })
+
+  it('rejects with an Error that holds the text of a send failure that is not an Error', async () => {
+    const { requests } = makeChannel(10000, 'closed text' as unknown as Error)
+    const error: unknown = await requests.read(H1).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toBe('closed text')
+  })
+
+  it('resolves the bytes for an answer with error false', async () => {
+    const { requests } = makeChannel()
+    const read = requests.read(H1)
+    requests.answer({ t: 'bytes-answer', request: 1, error: false, base64: 'AQ==' })
+    expect(await read).toEqual(new Uint8Array([1]))
+  })
+
+  it('resolves empty bytes for an answer with an empty base64 text', async () => {
+    const { requests } = makeChannel()
+    const read = requests.read(H1)
+    requests.answer({ t: 'bytes-answer', request: 1, base64: '' })
+    expect(await read).toEqual(new Uint8Array())
+  })
+
+  describe('with fake timers', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('rejects at answerMs and not before', async () => {
+      vi.useFakeTimers()
+      const { requests } = makeChannel(100)
+      let outcome = 'open'
+      requests.read(H1).catch(() => {
+        outcome = 'rejected'
+      })
+      await vi.advanceTimersByTimeAsync(99)
+      expect(outcome).toBe('open')
+      await vi.advanceTimersByTimeAsync(1)
+      expect(outcome).toBe('rejected')
+    })
+
+    it('leaves no timer after an answer', async () => {
+      vi.useFakeTimers()
+      const { requests } = makeChannel(100)
+      const read = requests.read(H1)
+      expect(vi.getTimerCount()).toBe(1)
+      requests.answer({ t: 'bytes-answer', request: 1, base64: 'AQ==' })
+      await read
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 })
