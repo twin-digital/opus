@@ -419,6 +419,7 @@ export interface Refs {
   it('ignores a file that is not a sidecar and not a generated file', async () => {
     writeFileSync(join(folder, 'Color.ts'), 'export default {}\n')
     writeFileSync(join(folder, 'colors.ts'), 'export {}\n')
+    writeFileSync(join(folder, 'package.json'), '{}\n')
     expect(await run([color()])).toEqual({ files: [], warnings: [], errors: [] })
   })
 })
