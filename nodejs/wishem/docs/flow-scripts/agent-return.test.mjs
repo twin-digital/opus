@@ -236,3 +236,8 @@ test('refuses a .superpowers that is a symbolic link', () => {
   assert.match(result.output, /symbolic link/)
   assert.deepEqual(readdirSync(dest), [])
 })
+
+test('prints the number of copied files with the number of left out files', () => {
+  const tree = makeTree({ 'a.txt': 'A', 'b.ts': 'B', 'triage-test-x/c.txt': 'C' })
+  assert.match(agentReturn([tree, temp()]).output, /^left out 1 file\(s\), copied 2 file\(s\)$/m)
+})

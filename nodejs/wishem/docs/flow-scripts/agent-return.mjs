@@ -1,7 +1,7 @@
 // Usage: node agent-return.mjs <worktree> <dest folder>
 // Copies each file of .superpowers/ and its subfolders out of a worktree, with the relative path,
 // so that its removal loses no report. It leaves out files over 1 MB, symbolic links, and the
-// folders triage-test-*, ci, quiet, and node_modules. It prints the number of files left out.
+// folders triage-test-*, ci, quiet, and node_modules. It prints the number of files left out and the number of files copied.
 // A file with different content never gets overwritten: the copy gets the suffix `-<hash>`.
 // Prints the copied paths and `git status --short` of the worktree, at most 10 lines.
 import { execFileSync } from 'node:child_process'
@@ -104,7 +104,7 @@ export const agentReturn = (argv) => {
   } catch (error) {
     status = [`git status failed: ${String(error.stderr ?? error.message).split('\n')[0]}`]
   }
-  const leftLine = `left out ${leftOut} file(s)`
+  const leftLine = `left out ${leftOut} file(s), copied ${copied.length} file(s)`
   const statusLines = cap(status.length === 0 ? ['git status: clean'] : status, MAX_LINES - copiedLines.length - 1)
   return { output: [...copiedLines, leftLine, ...statusLines].join('\n'), code: 0 }
 }
