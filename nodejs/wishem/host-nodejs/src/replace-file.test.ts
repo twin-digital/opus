@@ -517,6 +517,19 @@ describe('replace-file', () => {
       expect(fs.existsSync(moved)).toBe(false)
     })
 
+    it('loses a late write through a handle after the copy, with no error', () => {
+      fs.writeFileSync(moved, S)
+      const fd = fs.openSync(moved, 'r+')
+      try {
+        const kept = copyMoved(move())
+        expect(() => fs.writeSync(fd, 'late write', 0)).not.toThrow()
+        expect(read(kept.place as string)).toBe(S)
+        expect(fs.existsSync(moved)).toBe(false)
+      } finally {
+        fs.closeSync(fd)
+      }
+    })
+
     it('copies to a new folder when the replaced file exists, and keeps its bytes', () => {
       fs.mkdirSync(path.join(folder, 'scripts'))
       fs.writeFileSync(path.join(folder, 'scripts', 'Color.ts'), 'KEEP')
