@@ -280,6 +280,8 @@ test('search rejects a term list that is not a list of strings', () => {
   writeFileSync(join(run, 'run.json'), JSON.stringify({ commit: COMMIT }))
   writeFileSync(join(run, 'terms.json'), JSON.stringify({ Q1: 'gamma' }))
   assert.throws(() => searchRun(run, { snapRoot }), /list of strings/)
+  writeFileSync(join(run, 'terms.json'), JSON.stringify({ Q1: [1] }))
+  assert.throws(() => searchRun(run, { snapRoot }), /list of strings/)
 })
 
 test('index ranks a file with an archive path last', () => {

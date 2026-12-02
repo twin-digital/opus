@@ -1,5 +1,5 @@
-// Usage: node scout.mjs prepare <run dir> --commit <sha> | search <run dir> | merge <run dir> | briefs <run dir> [--commit <sha>] [--subject <text>]
-// A run dir is a path, or a name under /workspace/.agent/wishem/scout/.
+// Usage: node scout.mjs prepare <run folder> --commit <sha> | search <run folder> | merge <run folder> | briefs <run folder> [--commit <sha>] [--subject <text>]
+// A run folder is a path, or a name under /workspace/.agent/wishem/scout/.
 import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -407,7 +407,7 @@ const main = (argv) => {
   const opt = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined)
   if (!runArg || !['prepare', 'search', 'merge', 'briefs'].includes(cmd)) {
     console.error(
-      'usage: node scout.mjs prepare <run dir> --commit <sha> | search <run dir> | merge <run dir> | briefs <run dir> [--commit <sha>] [--subject <text>]',
+      'usage: node scout.mjs prepare <run folder> --commit <sha> | search <run folder> | merge <run folder> | briefs <run folder> [--commit <sha>] [--subject <text>]',
     )
     return 2
   }
