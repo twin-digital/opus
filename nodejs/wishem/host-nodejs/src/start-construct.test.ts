@@ -15,7 +15,13 @@ import { WebSocket } from 'ws'
 import { attachModelFolderStorage, FILES_ID } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
 import { serveHub } from './serve-hub.js'
-import { PRODUCT_FILES_ID, PRODUCT_FILES_WRITER_ID, PRODUCT_ID, startConstruct } from './start-construct.js'
+import {
+  DEFAULT_PORT,
+  PRODUCT_FILES_ID,
+  PRODUCT_FILES_WRITER_ID,
+  PRODUCT_ID,
+  startConstruct,
+} from './start-construct.js'
 import type { Construct, ConstructOptions } from './start-construct.js'
 import { cid, comp } from './test/components.js'
 
@@ -964,6 +970,10 @@ describe('startConstruct with a product', () => {
           .sort(),
       ).toEqual(['Color', 'Counter'])
       expect(part(started, 'product').entities).toHaveLength(1)
+    })
+
+    it('exports the default port 4747', () => {
+      expect(DEFAULT_PORT).toBe(4747)
     })
 
     it('exports the IDs of the product', () => {
