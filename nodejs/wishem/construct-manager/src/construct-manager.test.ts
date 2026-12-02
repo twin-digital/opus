@@ -420,6 +420,30 @@ describe('attachConstructManager', () => {
     expect(manager.running.size).toBe(0)
   })
 
+  it('launches no second construct after a close that comes while the first start runs', async () => {
+    const launched: string[] = []
+    let closing: Promise<void> | undefined
+    await setupLate(
+      async () => {
+        await tester.submit(constructInputs.start('play'))
+        await tester.submit(constructInputs.start('check'))
+      },
+      () => {
+        const inner = inProcessLauncher({ scripts: sampleScripts, timer: clock.timer, now: clock.now })
+        return {
+          launch: (request, hooks) => {
+            launched.push(request.id)
+            closing ??= manager.close()
+            return inner(request, hooks)
+          },
+        }
+      },
+    )
+    await eventually(() => closing !== undefined)
+    await closing
+    expect(launched).toEqual(['play'])
+  })
+
   it('sends no change of the product after a close', async () => {
     setup()
     await start()
