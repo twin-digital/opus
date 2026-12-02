@@ -131,6 +131,14 @@ describe('generateScriptTypes', () => {
     expect(members).toEqual(['target: string | undefined'])
   })
 
+  it('escapes the end of a comment in a label', async () => {
+    sidecar('Color', COLOR, { color: COLOR_FIELD })
+    await run([color('a */ b')])
+    const generated = text('Color.script.gen.ts')
+    expect(generated).toContain('/** The field "a *\\/ b" (')
+    expect(generated).not.toContain('*/ b')
+  })
+
   it('gives the type of a reference with the names of the requirement', async () => {
     const TARGET_FIELD = 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091a2b3c4'
     const OTHER_FIELD = 'fld_9c0d1e2f-3a4b-4c5d-8e6f-8091a2b3c4d5'
@@ -179,6 +187,35 @@ export interface Refs {
     expect(existsSync(join(folder, 'Old.script.gen.ts'))).toBe(false)
     expect(result.files).toEqual([
       { file: 'Old.script.gen.ts', status: 'removed', addedProps: [], removedProps: ['gone'] },
+    ])
+  })
+
+  it('gives the added and the removed props of a file that changes', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD, next: NEXT_FIELD })
+    writeFileSync(
+      join(folder, 'Count.script.gen.ts'),
+      'export interface Props {\n  readonly count: number\n  readonly gone: string\n}\n',
+    )
+    const definition: ComponentTypeDefinition = {
+      id: COUNTER,
+      label: 'Counter',
+      fields: [
+        { id: COUNT_FIELD, label: 'count', type: 'number' },
+        { id: NEXT_FIELD, label: 'next', type: 'number' },
+      ],
+    }
+    const result = await run([definition])
+    expect(result.files).toEqual([
+      { file: 'Count.script.gen.ts', status: 'changed', addedProps: ['next'], removedProps: ['gone'] },
+    ])
+  })
+
+  it('reads the props of a file that has no closing brace', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    writeFileSync(join(folder, 'Count.script.gen.ts'), 'export interface Props {\n  readonly gone: ')
+    const result = await run([counter()])
+    expect(result.files).toEqual([
+      { file: 'Count.script.gen.ts', status: 'changed', addedProps: ['count'], removedProps: ['gone'] },
     ])
   })
 
@@ -382,6 +419,7 @@ export interface Refs {
   it('ignores a file that is not a sidecar and not a generated file', async () => {
     writeFileSync(join(folder, 'Color.ts'), 'export default {}\n')
     writeFileSync(join(folder, 'colors.ts'), 'export {}\n')
+    writeFileSync(join(folder, 'package.json'), '{}\n')
     expect(await run([color()])).toEqual({ files: [], warnings: [], errors: [] })
   })
 })

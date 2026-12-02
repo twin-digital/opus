@@ -15,12 +15,14 @@ export type {
   ScriptRefs,
   ScriptEventType,
   ScriptSelf,
+  ScriptScope,
   ScriptSet,
   ScriptSidecar,
   ScriptSource,
 } from './types.js'
 export { SCRIPT_RESERVED_PROP_NAMES, parseScriptSidecar } from './sidecar.js'
 export { checkScripts } from './check.js'
+export type { CheckScriptsOptions } from './check.js'
 export { changedScripts } from './script-set.js'
 export { errorText } from './error-text.js'
 export { createLookups } from './lookups.js'

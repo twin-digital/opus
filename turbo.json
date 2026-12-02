@@ -40,7 +40,13 @@
     "deploy:cdk": {
       "cache": false,
       "dependsOn": ["build", "^deploy:cdk"],
-      "passThroughEnv": ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
+      "passThroughEnv": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_DEFAULT_REGION",
+        "AWS_REGION",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
     },
     "destroy:serverless": {
       "cache": false,
@@ -48,7 +54,13 @@
     },
     "destroy:cdk": {
       "cache": false,
-      "passThroughEnv": ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
+      "passThroughEnv": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_DEFAULT_REGION",
+        "AWS_REGION",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN"
+      ]
     },
     "dev": {
       "cache": false,
@@ -88,6 +100,25 @@
       "inputs": [
         "src/**",
         "behavior_pack/**",
+        "package.json",
+        "vitest.config.ts",
+        "vitest.config.d/**",
+        "tsconfig.json",
+        "tsconfig.*.json"
+      ],
+      "outputs": ["coverage.json"]
+    },
+    "@thrashplay/wishem-agent#test": {
+      "dependsOn": ["upstream-sources", "@twin-digital/vitest-config#build", "^build", "build"],
+      "inputs": [
+        "src/**",
+        "guide/**",
+        "prompt/**",
+        "tests/**",
+        "$TURBO_ROOT$/nodejs/wishem/sample-product/scripts/**",
+        "$TURBO_ROOT$/nodejs/wishem/sample-product/views/**",
+        "$TURBO_ROOT$/nodejs/wishem/workbench/scripts/**",
+        "$TURBO_ROOT$/nodejs/wishem/workbench-app/src/**",
         "package.json",
         "vitest.config.ts",
         "vitest.config.d/**",
@@ -156,13 +187,16 @@
       "inputs": [
         "src/**",
         "scripts/**",
+        "tests/fixtures/**",
         "index.html",
         "package.json",
         "vite.config.ts",
         "vite.config.d/**",
         "vitest.config.ts",
         "vitest.config.d/**",
+        "$TURBO_ROOT$/nodejs/wishem/sample-product/**",
         "$TURBO_ROOT$/nodejs/wishem/workbench/model/**",
+        "$TURBO_ROOT$/nodejs/wishem/workbench/scripts/**",
         "tsconfig.json",
         "tsconfig.*.json"
       ],

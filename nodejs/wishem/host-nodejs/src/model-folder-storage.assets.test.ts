@@ -474,4 +474,59 @@ describe('the storage subsystem and the asset files', () => {
       },
     )
   })
+
+  describe('A failed write of an asset file holds state.json', () => {
+    it('writes no state.json and keeps the old file when an asset file cannot be written', async () => {
+      await start({ withAsset: true })
+      await addBytes(RING2)
+      const stateBefore = await text('state.json')
+      vi.mocked(rename).mockImplementation(async (from, to) => {
+        if (path.relative(folder, String(to)).startsWith('assets/')) {
+          throw new Error('disk full')
+        }
+        await actualFs.rename(from, to)
+      })
+      const end = await send(setImage(A1, RING2_HASH))
+      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(lines).toContain(`wishem: cannot write ${PATH1}: disk full`)
+      expect(await text('state.json')).toBe(stateBefore)
+      expect(await bytes(PATH1)).toEqual(RING)
+    })
+  })
+
+  describe('The line for a hash with no bytes', () => {
+    it('prints the line one time for two write jobs', async () => {
+      await start({ withAsset: true, hidden: false })
+      await addBytes(GIF)
+      await send(setImage(A1, GIF_HASH))
+      await send(inputs.setField({ component: cid(E1, CT_LBL), field: FLD_TITLE, value: 'Again' }))
+      expect(lines.filter((line) => line.includes('the hidden store has no bytes'))).toHaveLength(1)
+    })
+  })
+
+  describe('The put of bytes', () => {
+    const data = new TextEncoder().encode('hello')
+
+    it('keeps the media type option and gives the same entry for a second put of the same bytes', async () => {
+      await start()
+      const first = await storage.bytes?.put(data, { mediaType: 'text/plain' })
+      const second = await storage.bytes?.put(data)
+      expect(first).toMatchObject({ ok: true, entry: { mediaType: 'text/plain' } })
+      expect(second).toEqual(first)
+      expect(filesInputs()).toHaveLength(1)
+    })
+
+    it('runs the next put after a put that fails', async () => {
+      await start()
+      const stored = storage.bytes
+      if (stored === undefined) {
+        throw new Error('the storage has no bytes API')
+      }
+      await rm(assetPath('.wishem'), { recursive: true, force: true })
+      await writeFile(assetPath('.wishem'), 'x')
+      await expect(stored.put(data)).rejects.toThrow()
+      await rm(assetPath('.wishem'))
+      await expect(stored.put(data)).resolves.toMatchObject({ ok: true })
+    })
+  })
 })

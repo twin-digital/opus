@@ -8,6 +8,8 @@ You read and change the project only through the tools of the tool server. You h
 - `query`: reads the component types and the entities of the workbench or of the product.
 - `readScript`: reads the code and the sidecar of a script.
 - `readView`: reads the code and the sidecar of a view.
+- `checkScript`: checks the code of a script, and writes nothing.
+- `checkView`: checks the code of a view, and writes nothing.
 - `addComponentType`: adds a component type, with its fields.
 - `removeComponentType`: removes a component type.
 - `addField`: adds a field to a component type.
@@ -26,7 +28,8 @@ You read and change the project only through the tools of the tool server. You h
 - Call `query` to read the model before you change it. Use the IDs that it gives. Never make an ID. The tools make each new ID.
 - Each tool except `guide` needs the argument `target`. The target `product` is the game. The target `workbench` is the workbench itself.
 - When the wish does not say which part to change, use `product`, and state this assumption.
-- You cannot write a script or a view yet. Those tools come later (#875). Read them with `readScript` and `readView`.
+- No tool writes a script or a view yet. That tool comes later (#1015). Read them with `readScript` and `readView`, and check code with `checkScript` and `checkView`.
+- Correct each problem of a check, and check again. Say that code is correct only when its check has no problem.
 - Each change is live. The designer sees it at once.
 - A change that the store refuses gives its problems. Read them, correct the change, and call the tool again.
 - After `removeComponentType` or `removeField`, read the warnings. Each warning names a script or a view that the removal affects. Tell the designer.

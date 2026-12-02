@@ -1,0 +1,363 @@
+import { execFile } from 'node:child_process'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { CodeKind } from './problems.js'
+import { checkRules } from './rules.js'
+
+const run = promisify(execFile)
+
+const rulesOf = (
+  code: string,
+  files: Record<string, string> = {},
+  extra: { kind?: CodeKind; others?: { name: string; componentType: string }[]; componentType?: string } = {},
+) =>
+  checkRules({
+    kind: extra.kind ?? 'script',
+    name: 'A',
+    fileName: 'A.ts',
+    text: code,
+    lookup: (path) =>
+      path === 'A.ts' ? code
+      : path in files ? files[path]
+      : null,
+    sidecarFile: 'A.script.json',
+    componentType: extra.componentType,
+    others: extra.others ?? [],
+  })
+
+const messagesOf = (code: string, files: Record<string, string> = {}) =>
+  rulesOf(code, files).problems.map((problem) => problem.message)
+
+const SCRIPTS =
+  'The module "node:fs" cannot be imported. A script imports only files of its folder and types of @thrashplay/wishem-scripts.'
+
+describe('the packages', () => {
+  it('refuses a package that is not permitted, with its position', () => {
+    const { problems } = rulesOf("\nimport fs from 'node:fs'\n")
+    expect(problems).toEqual([{ file: 'A.ts', message: SCRIPTS, line: 2, column: 16 }])
+  })
+
+  it('refuses each form that names a package', () => {
+    const code = [
+      "import 'lodash'",
+      "export { x } from 'node:path'",
+      "import f = require('node:os')",
+      "const a = import('node:net')",
+      "type Q = import('node:url').Q",
+    ].join('\n')
+    expect(messagesOf(code).map((message) => /^The module "([^"]+)" cannot be imported\./.exec(message)?.[1])).toEqual([
+      'lodash',
+      'node:path',
+      'node:os',
+      'node:net',
+      'node:url',
+    ])
+  })
+
+  it('allows a type import of the type package and refuses a value import', () => {
+    expect(messagesOf("import type { Script } from '@thrashplay/wishem-scripts'")).toEqual([])
+    expect(messagesOf("type S = import('@thrashplay/wishem-scripts').Script")).toEqual([])
+    const refused = 'Import only types of "@thrashplay/wishem-scripts": use import type.'
+    expect(messagesOf("import { Script } from '@thrashplay/wishem-scripts'")).toEqual([refused])
+    expect(messagesOf("import { type Script } from '@thrashplay/wishem-scripts'")).toEqual([refused])
+    expect(messagesOf("import x = require('@thrashplay/wishem-scripts')")).toEqual([refused])
+    expect(messagesOf("export { Script } from '@thrashplay/wishem-scripts'")).toEqual([refused])
+    expect(messagesOf("export type { Script } from '@thrashplay/wishem-scripts'")).toEqual([])
+  })
+
+  it('refuses a subpath of the type package', () => {
+    expect(messagesOf("import type { x } from '@thrashplay/wishem-scripts/node'")[0]).toContain('cannot be imported')
+  })
+
+  it('applies the rules of a view', () => {
+    const { problems } = rulesOf("import 'node:fs'", {}, { kind: 'view' })
+    expect(problems[0].message).toBe(
+      'The module "node:fs" cannot be imported. A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.',
+    )
+    expect(rulesOf("import { useState } from 'react'", {}, { kind: 'view' }).problems).toEqual([])
+    expect(
+      rulesOf("import { x } from '@thrashplay/wishem-renderer-react'", {}, { kind: 'view' }).problems[0].message,
+    ).toBe('Import only types of "@thrashplay/wishem-renderer-react": use import type.')
+  })
+})
+
+describe('the paths out of the folder', () => {
+  it('refuses a relative path out of the root and an absolute path', () => {
+    expect(messagesOf("import x from '../secret.ts'")).toEqual(['The file "../secret.ts" is out of the folder.'])
+    expect(messagesOf("import x from '/etc/hostname'")).toEqual(['The file "/etc/hostname" is out of the folder.'])
+    expect(messagesOf("type Q = import('../secret.ts').Q")).toEqual(['The file "../secret.ts" is out of the folder.'])
+  })
+
+  it('drops the resolution diagnostics of a refused specifier', () => {
+    const { dropped } = rulesOf("import fs from 'node:fs'\nimport a from '../a.ts'")
+    expect(dropped).toHaveLength(2)
+    expect(dropped[0]).toEqual({ start: 0, end: 24 })
+  })
+})
+
+describe('the load of a file of the folder', () => {
+  const colors = { 'colors.ts': 'export const COLORS = []' }
+
+  it('accepts a value import of a ts path', () => {
+    expect(messagesOf("import { COLORS } from './colors.ts'", colors)).toEqual([])
+  })
+
+  it('refuses a js path and a path with no extension, and names the right path', () => {
+    expect(messagesOf("import { COLORS } from './colors.js'", colors)).toEqual([
+      'Node.js does not load "./colors.js". Use the path "./colors.ts".',
+    ])
+    expect(messagesOf("import { COLORS } from './colors'", colors)).toEqual([
+      'Node.js does not load "./colors". Use the path "./colors.ts".',
+    ])
+    expect(messagesOf("import { COLORS } from './dir'", { 'dir/index.ts': '' })).toEqual([
+      'Node.js does not load "./dir". Use the path "./dir/index.ts".',
+    ])
+  })
+
+  it('refuses a tsx file and a json file with no attribute', () => {
+    expect(messagesOf("import x from './x.tsx'", { 'x.tsx': '' })).toEqual(['Node.js does not load "./x.tsx".'])
+    expect(messagesOf("import x from './table.json'", { 'table.json': '{}' })).toEqual([
+      'Node.js loads "./table.json" only with { type: \'json\' }.',
+    ])
+    expect(messagesOf("import x from './table.json' with { type: 'json' }", { 'table.json': '{}' })).toEqual([])
+  })
+
+  it('accepts a js file that exists beside a ts file of the same name', () => {
+    expect(messagesOf("import './h.js'", { 'h.js': '', 'h.ts': '' })).toEqual([])
+  })
+
+  it('applies to export from and a dynamic import, and not to a type import', () => {
+    expect(messagesOf("export { COLORS } from './colors.js'", colors)).toHaveLength(1)
+    expect(messagesOf("const a = await import('./colors.js')", colors)).toHaveLength(1)
+    expect(messagesOf('const a = await import(name)', colors)).toEqual([])
+    expect(messagesOf("import type { COLORS } from './colors.js'", colors)).toEqual([])
+    expect(messagesOf("type Q = import('./colors.js').Q", colors)).toEqual([])
+    expect(messagesOf("export type { COLORS } from './colors.js'", colors)).toEqual([])
+  })
+
+  it('gives no problem for a file that does not exist', () => {
+    expect(messagesOf("import x from './nope.ts'")).toEqual([])
+  })
+
+  it('refuses import x = require() of a file of the folder', () => {
+    expect(messagesOf("import x = require('./colors.js')", colors)).toHaveLength(1)
+  })
+})
+
+describe('the directives', () => {
+  it('refuses each reference directive with its position', () => {
+    const code = [
+      '/// <reference path="/etc/hostname" />',
+      '/// <reference types="node" />',
+      '/// <reference lib="dom" />',
+    ].join('\n')
+    const { problems } = rulesOf(code)
+    expect(problems.map((problem) => [problem.message, problem.line])).toEqual([
+      ['A reference directive is not permitted.', 1],
+      ['A reference directive is not permitted.', 2],
+      ['A reference directive is not permitted.', 3],
+    ])
+  })
+
+  it('refuses @ts-nocheck', () => {
+    const { problems } = rulesOf('// @ts-nocheck\nexport default {}')
+    expect(problems).toEqual([{ file: 'A.ts', message: '@ts-nocheck is not permitted.', line: 1, column: 1 }])
+  })
+
+  it.each([
+    '// do not use @ts-nocheck here',
+    '/* @ts-nocheck */',
+    '/** @ts-nocheck */',
+    '// @ts-nocheck: reason',
+    '//// @ts-nocheck',
+  ])('gives no problem for the comment %s', (comment) => {
+    expect(rulesOf(`${comment}\nexport default {}`).problems).toEqual([])
+  })
+
+  it.each(['/// @ts-nocheck', '//@ts-nocheck', '//   @ts-nocheck  '])('refuses the line %s', (comment) => {
+    expect(rulesOf(`${comment}\nexport default {}`).problems).toEqual([
+      { file: 'A.ts', message: '@ts-nocheck is not permitted.', line: 1, column: 1 },
+    ])
+  })
+})
+
+describe('a second script of one component type', () => {
+  it('names the two sidecars in their order', () => {
+    const others = [{ name: 'Color', componentType: 'ct_1' }]
+    expect(rulesOf('', {}, { others, componentType: 'ct_1' }).problems).toEqual([
+      { file: 'A.script.json', message: 'A.script.json and Color.script.json have the same component type ct_1' },
+    ])
+    expect(
+      rulesOf('', {}, { others: [{ name: 'Aa', componentType: 'ct_1' }], componentType: 'ct_1' }).problems[0].message,
+    ).toBe('A.script.json and Aa.script.json have the same component type ct_1')
+    expect(
+      rulesOf('', {}, { others: [{ name: '0', componentType: 'ct_1' }], componentType: 'ct_1' }).problems[0].message,
+    ).toBe('0.script.json and A.script.json have the same component type ct_1')
+  })
+
+  it('gives no problem for another component type or an unknown one', () => {
+    expect(
+      rulesOf('', {}, { others: [{ name: 'Color', componentType: 'ct_2' }], componentType: 'ct_1' }).problems,
+    ).toEqual([])
+    expect(rulesOf('', {}, { others: [{ name: 'Color', componentType: 'ct_2' }] }).problems).toEqual([])
+  })
+})
+
+// The load of Node.js is the reference for the rules of the files of the folder.
+const major = Number(process.versions.node.split('.')[0])
+const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'load-scripts.child.ts')
+const folders: string[] = []
+
+afterEach(async () => {
+  for (const folder of folders.splice(0)) {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+const loads = async (files: Record<string, string>): Promise<boolean> => {
+  const folder = await mkdtemp(join(tmpdir(), 'wishem-rules-'))
+  folders.push(folder)
+  const all = {
+    'A.script.json': JSON.stringify({ componentType: 'ct_x', props: {} }),
+    ...files,
+  }
+  for (const [path, text] of Object.entries(all)) {
+    await mkdir(dirname(join(folder, path)), { recursive: true })
+    await writeFile(join(folder, path), text)
+  }
+  const { stdout } = await run(process.execPath, [CHILD, folder], { timeout: 60_000, killSignal: 'SIGKILL' })
+  return (JSON.parse(stdout.trim().split('\n').at(-1) as string) as { ok: boolean }).ok
+}
+
+const FORMS: { title: string; import: string; files: Record<string, string>; fails: boolean }[] = [
+  {
+    title: 'a value import of a ts path',
+    import: "import { v } from './h.ts'\nvoid v",
+    files: { 'h.ts': 'export const v = 1' },
+    fails: false,
+  },
+  {
+    title: 'a value import of a mts path',
+    import: "import { v } from './h.mts'\nvoid v",
+    files: { 'h.mts': 'export const v = 1' },
+    fails: false,
+  },
+  {
+    title: 'a value import of a mjs path',
+    import: "import { v } from './h.mjs'\nvoid v",
+    files: { 'h.mjs': 'export const v = 1' },
+    fails: false,
+  },
+  {
+    title: 'a value import of a js file',
+    import: "import { v } from './h.js'\nvoid v",
+    files: { 'h.js': 'export const v = 1' },
+    fails: false,
+  },
+  {
+    title: 'a js path and a ts file',
+    import: "import { v } from './h.js'\nvoid v",
+    files: { 'h.ts': 'export const v = 1' },
+    fails: true,
+  },
+  {
+    title: 'a path with no extension',
+    import: "import { v } from './h'\nvoid v",
+    files: { 'h.ts': 'export const v = 1' },
+    fails: true,
+  },
+  {
+    title: 'a folder path',
+    import: "import { v } from './h'\nvoid v",
+    files: { 'h/index.ts': 'export const v = 1' },
+    fails: true,
+  },
+  {
+    title: 'a tsx file',
+    import: "import { v } from './h.tsx'\nvoid v",
+    files: { 'h.tsx': 'export const v = 1' },
+    fails: true,
+  },
+  {
+    title: 'a json file with no attribute',
+    import: "import v from './h.json'\nvoid v",
+    files: { 'h.json': '{}' },
+    fails: true,
+  },
+  {
+    title: 'a json file with the attribute',
+    import: "import v from './h.json' with { type: 'json' }\nvoid v",
+    files: { 'h.json': '{}' },
+    fails: false,
+  },
+  {
+    title: 'a type import with a js path',
+    import: "import type { V } from './h.js'",
+    files: { 'h.ts': 'export type V = 1' },
+    fails: false,
+  },
+  {
+    title: 'a type modifier with a js path',
+    import: "import { type V } from './h.js'",
+    files: { 'h.ts': 'export type V = 1' },
+    fails: true,
+  },
+  {
+    title: 'an export from with a js path',
+    import: "export { v } from './h.js'",
+    files: { 'h.ts': 'export const v = 1' },
+    fails: true,
+  },
+  {
+    title: 'an export from with a ts path',
+    import: "export { v } from './h.ts'",
+    files: { 'h.ts': 'export const v = 1' },
+    fails: false,
+  },
+  {
+    title: 'a dynamic import with a js path',
+    import: "await import('./h.js')",
+    files: { 'h.ts': 'export const v = 1' },
+    fails: true,
+  },
+  {
+    title: 'a dynamic import with a ts path',
+    import: "await import('./h.ts')",
+    files: { 'h.ts': 'export const v = 1' },
+    fails: false,
+  },
+  {
+    title: 'import x = require()',
+    import: "import h = require('./h.ts')\nvoid h",
+    files: { 'h.ts': 'export const v = 1' },
+    fails: true,
+  },
+]
+
+describe.skipIf(major < 26)('the load of Node.js and the rules (Node.js 26)', () => {
+  it.each(FORMS)(
+    'agrees for $title',
+    async (form: (typeof FORMS)[number]) => {
+      const code = `${form.import}\nexport default {}\n`
+      const files: Record<string, string> = { ...form.files, 'A.ts': code }
+      expect(await loads(files)).toBe(!form.fails)
+      const { problems } = checkRules({
+        kind: 'script',
+        name: 'A',
+        fileName: 'A.ts',
+        text: code,
+        lookup: (path) => (path in files ? files[path] : null),
+        sidecarFile: 'A.script.json',
+        others: [],
+      })
+      const refused = problems.some((problem) => /Node\.js (?:does not load|loads)/.test(problem.message))
+      // import x = require() is not a form of the load rules: the syntax check (TS1294) finds it.
+      expect(refused).toBe(form.fails && form.title !== 'import x = require()')
+    },
+    60_000,
+  )
+})

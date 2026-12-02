@@ -232,6 +232,13 @@ describe('productChanges', () => {
     ],
   ]
 
+  it('gives one replace-model for a new order of entities that have no components', () => {
+    const empty = (id: string): Entity => ({ id, enabled: true, components: [] })
+    const before: Model = { ...base(), entities: [empty(E_1), empty(E_2)] }
+    const after: Model = { ...before, entities: [empty(E_2), empty(E_1)] }
+    expect(productChanges(before, after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
+  })
+
   it('gives one replace-model for a new component ID and a new order of the components', () => {
     const cases: ((model: Model) => void)[] = [
       (model) => {
@@ -786,6 +793,11 @@ describe('productChanges', () => {
         'an added asset with the component ID of a removed entity',
         modelOf([hero], []),
         modelOf([], [{ ...ring, components: hero.components }]),
+      ],
+      [
+        'an added asset with one component ID of a removed entity and one new component ID',
+        modelOf([hero], []),
+        modelOf([], [{ ...ring, components: [ring.components[0], hero.components[0]] }]),
       ],
       [
         'an added entity with the component ID of a removed asset',

@@ -124,6 +124,107 @@ const describeProblem = (sidecar: string, componentType: Id, problem: NameProble
   }
 }
 
+/** The types of one sidecar, in memory. */
+export interface SidecarTypes {
+  /** The text of the generated file. No value: the generator writes no file. */
+  readonly text?: string
+  readonly props?: PropMap
+  /** True: the sidecar had no `props`, and `props` comes from the labels. */
+  readonly isNewMap: boolean
+  readonly componentType?: Id
+  /** False: an error in the sidecar, or no definition of the component type. */
+  readonly hasDefinition: boolean
+  readonly errors: readonly string[]
+  readonly warnings: readonly string[]
+}
+
+/**
+ * Makes the generated file of one sidecar. `file` is the name of the sidecar file, and `text` is its text.
+ * With no `props`, the result holds the prop map of the labels.
+ * With no definition, the result has no text and no warning.
+ */
+export const scriptSidecarTypes = (
+  file: string,
+  text: string,
+  definitions: readonly ComponentTypeDefinition[],
+  command: string,
+): SidecarTypes => {
+  const failed = (errors: string[], componentType?: Id): SidecarTypes => ({
+    isNewMap: false,
+    componentType,
+    hasDefinition: false,
+    errors,
+    warnings: [],
+  })
+  let data: unknown
+  try {
+    data = JSON.parse(text) as unknown
+  } catch {
+    return failed([`${file}: the text is not valid JSON`])
+  }
+  let sidecar: { componentType: Id; props?: PropMap }
+  try {
+    sidecar =
+      isObject(data) && typeof data.componentType === 'string' && data.props === undefined ?
+        { componentType: data.componentType }
+      : parseScriptSidecar(file, data)
+  } catch (error) {
+    if (!(error instanceof ScriptError)) {
+      throw error
+    }
+    return failed([error.message])
+  }
+  const { componentType } = sidecar
+  const definition = definitions.find((candidate) => candidate.id === componentType)
+  if (!definition) {
+    return { isNewMap: false, componentType, hasDefinition: false, errors: [], warnings: [] }
+  }
+  if (!sidecar.props) {
+    const created = newPropMap(definition)
+    if (created.problems.length > 0) {
+      return {
+        ...failed(
+          created.problems.map((problem) => describeProblem(file, componentType, problem)),
+          componentType,
+        ),
+        hasDefinition: true,
+      }
+    }
+    return {
+      text: renderScriptTypes(file, componentType, command, definition, created.props),
+      props: created.props,
+      isNewMap: true,
+      componentType,
+      hasDefinition: true,
+      errors: [],
+      warnings: [],
+    }
+  }
+  const warnings: string[] = []
+  const named = new Set(Object.values(sidecar.props))
+  for (const field of definition.fields.filter((candidate) => !named.has(candidate.id))) {
+    warnings.push(
+      `${file}: the field ${field.id} ("${field.label}") of the component type ${componentType} has no name in the prop map, so the script does not get it. Add a name to "props" to give it to the script.`,
+    )
+  }
+  for (const problem of mappedProps(sidecar.props, definition).problems) {
+    if (problem.kind === 'field-not-defined') {
+      warnings.push(
+        `${file}: the prop "${problem.name}" names the field ${problem.field}, which the component type ${componentType} does not have, so the type Props has no member for it`,
+      )
+    }
+  }
+  return {
+    text: renderScriptTypes(file, componentType, command, definition, sidecar.props),
+    props: sidecar.props,
+    isNewMap: false,
+    componentType,
+    hasDefinition: true,
+    errors: [],
+    warnings,
+  }
+}
+
 const readIfExists = async (path: string): Promise<string | undefined> => {
   try {
     return await readFile(path, 'utf8')
@@ -186,79 +287,42 @@ export const generateScriptTypes = async (options: ScriptTypesOptions): Promise<
     const file = `${sidecarFile.slice(0, -SIDECAR_SUFFIX.length)}${GENERATED_SUFFIX}`
     expected.add(file)
     let original: string
-    let data: unknown
     try {
       original = await readFile(join(scripts, sidecarFile), 'utf8')
-      data = JSON.parse(original) as unknown
     } catch (error) {
-      result.errors.push(
-        error instanceof SyntaxError ?
-          `${sidecarFile}: the text is not valid JSON`
-        : `${sidecarFile}: the file cannot be read (${errorText(error)})`,
-      )
+      result.errors.push(`${sidecarFile}: the file cannot be read (${errorText(error)})`)
       continue
     }
-    const fields = isObject(data) ? data : {}
-    let sidecar: { componentType: Id; props?: PropMap }
-    try {
-      sidecar =
-        typeof fields.componentType === 'string' && fields.props === undefined ?
-          { componentType: fields.componentType }
-        : parseScriptSidecar(sidecarFile, data)
-    } catch (error) {
-      if (!(error instanceof ScriptError)) {
-        throw error
-      }
-      result.errors.push(error.message)
+    const types = scriptSidecarTypes(sidecarFile, original, definitions, command)
+    result.warnings.push(...types.warnings)
+    if (types.errors.length > 0) {
+      result.errors.push(...types.errors)
       continue
     }
-
-    const definition = definitions.find((candidate) => candidate.id === sidecar.componentType)
-    if (!definition) {
+    if (!types.hasDefinition) {
       result.warnings.push(
-        `${sidecarFile}: the component type ${sidecar.componentType} has no definition, so the file is not written`,
+        `${sidecarFile}: the component type ${types.componentType} has no definition, so the file is not written`,
       )
       continue
     }
-
-    if (!sidecar.props) {
-      const created = newPropMap(definition)
-      if (created.problems.length > 0) {
-        result.errors.push(
-          ...created.problems.map((problem) => describeProblem(sidecarFile, sidecar.componentType, problem)),
-        )
-        continue
-      }
+    if (types.text === undefined) {
+      continue
+    }
+    if (types.isNewMap && types.props) {
+      const fields = JSON.parse(original) as Record<string, unknown>
       outputs.push({
         file,
-        text: renderScriptTypes(sidecarFile, sidecar.componentType, command, definition, created.props),
+        text: types.text,
         sidecar: {
           file: sidecarFile,
           original,
-          text: `${JSON.stringify({ ...fields, props: created.props }, null, 2)}\n`,
-          addedProps: Object.keys(created.props),
+          text: `${JSON.stringify({ ...fields, props: types.props }, null, 2)}\n`,
+          addedProps: Object.keys(types.props),
         },
       })
       continue
     }
-
-    const named = new Set(Object.values(sidecar.props))
-    for (const field of definition.fields.filter((candidate) => !named.has(candidate.id))) {
-      result.warnings.push(
-        `${sidecarFile}: the field ${field.id} ("${field.label}") of the component type ${sidecar.componentType} has no name in the prop map, so the script does not get it. Add a name to "props" to give it to the script.`,
-      )
-    }
-    for (const problem of mappedProps(sidecar.props, definition).problems) {
-      if (problem.kind === 'field-not-defined') {
-        result.warnings.push(
-          `${sidecarFile}: the prop "${problem.name}" names the field ${problem.field}, which the component type ${sidecar.componentType} does not have, so the type Props has no member for it`,
-        )
-      }
-    }
-    outputs.push({
-      file,
-      text: renderScriptTypes(sidecarFile, sidecar.componentType, command, definition, sidecar.props),
-    })
+    outputs.push({ file, text: types.text })
   }
 
   for (const { file, text, sidecar } of outputs) {

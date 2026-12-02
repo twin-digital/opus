@@ -47,7 +47,7 @@ describe('the system prompt', () => {
 
   it('names no tool that the tool server does not have', async () => {
     const prompt = await readSystemPrompt()
-    for (const name of ['checkScript', 'checkView', 'writeScript', 'writeView']) {
+    for (const name of ['writeScript', 'writeView']) {
       expect(prompt, name).not.toContain(name)
     }
     const named = [...prompt.matchAll(/`((?:check|write|add|remove|set|clear|read)[A-Z][A-Za-z]*)`/g)].map(

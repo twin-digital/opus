@@ -223,6 +223,81 @@ describe('holdWarnings', () => {
     ])
   })
 
+  describe('a holder with two references that close cycles', () => {
+    const FIELD_CARDS = 'fld_8d2e3f40-5b6c-4d7e-9f80-1b2c3d4e5f60'
+    const E_C = 'e_11111111-0000-4000-8000-000000000003'
+    const listDefinition: ComponentTypeDefinition = {
+      id: LIST,
+      label: 'List',
+      fields: [
+        { id: FIELD_FIRST, label: 'first', type: 'reference' },
+        { id: FIELD_CARDS, label: 'cards', type: 'reference-list' },
+      ],
+    }
+    const both = tableOf(entry('List.view.json', LIST, { first: FIELD_FIRST, cards: FIELD_CARDS }))
+
+    it('gives one warning for each entity that the holder names with one field', () => {
+      const model: Model = {
+        assets: [],
+        definitions: [listDefinition],
+        entities: [
+          { id: E_A, enabled: true, components: [comp(E_A, LIST, { [FIELD_FIRST]: E_B })] },
+          { id: E_B, enabled: true, components: [comp(E_B, LIST, { [FIELD_FIRST]: E_C })] },
+          { id: E_C, enabled: true, components: [comp(E_C, LIST, { [FIELD_CARDS]: [E_A, E_B] })] },
+        ],
+      }
+
+      expect(holdWarnings(both, model).map(({ fields, entities }) => ({ fields, entities }))).toEqual([
+        { fields: [FIELD_CARDS], entities: [E_C, E_A] },
+        { fields: [FIELD_CARDS], entities: [E_C, E_B] },
+      ])
+    })
+
+    it('gives one warning for each field that names one entity', () => {
+      const model: Model = {
+        assets: [],
+        definitions: [listDefinition],
+        entities: [
+          { id: E_A, enabled: true, components: [comp(E_A, LIST, { [FIELD_FIRST]: E_B })] },
+          { id: E_B, enabled: true, components: [comp(E_B, LIST, { [FIELD_FIRST]: E_A, [FIELD_CARDS]: [E_A] })] },
+        ],
+      }
+
+      expect(holdWarnings(both, model).map(({ fields, entities }) => ({ fields, entities }))).toEqual([
+        { fields: [FIELD_FIRST], entities: [E_B, E_A] },
+        { fields: [FIELD_CARDS], entities: [E_B, E_A] },
+      ])
+    })
+
+    it('gives one warning for each sidecar that names the same field ID', () => {
+      const OTHER = 'ct_2b3c4d5e-6f70-4a81-9b92-a3b4c5d6e7f8'
+      const model: Model = {
+        assets: [],
+        definitions: [
+          { id: LIST, label: 'List', fields: [{ id: FIELD_FIRST, label: 'first', type: 'reference' }] },
+          { id: OTHER, label: 'Other', fields: [{ id: FIELD_FIRST, label: 'first', type: 'reference' }] },
+        ],
+        entities: [
+          { id: E_A, enabled: true, components: [comp(E_A, LIST, { [FIELD_FIRST]: E_B })] },
+          {
+            id: E_B,
+            enabled: true,
+            components: [comp(E_B, LIST, { [FIELD_FIRST]: E_A }), comp(E_B, OTHER, { [FIELD_FIRST]: E_A })],
+          },
+        ],
+      }
+      const twoViews = tableOf(
+        entry('List.view.json', LIST, { first: FIELD_FIRST }),
+        entry('Other.view.json', OTHER, { first: FIELD_FIRST }),
+      )
+
+      expect(holdWarnings(twoViews, model).map(({ sidecar, componentType }) => ({ sidecar, componentType }))).toEqual([
+        { sidecar: 'List.view.json', componentType: LIST },
+        { sidecar: 'Other.view.json', componentType: OTHER },
+      ])
+    })
+  })
+
   it('sorts the warnings by sidecar', () => {
     const OTHER = 'ct_2b3c4d5e-6f70-4a81-9b92-a3b4c5d6e7f8'
     const FIELD_NEXT = 'fld_3d4e5f60-7182-4a93-8ba4-b5c6d7e8f901'

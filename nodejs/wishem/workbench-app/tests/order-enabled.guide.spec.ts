@@ -60,13 +60,18 @@ const within = async <T>(name: string, promise: Promise<T>, ms = 15_000) => {
   }
 }
 
+let links = 0
+
 /** A link client of the workbench, with an input port. */
 const workbenchLink = async () => {
+  // Each link has its own ID: the hub frees the ID of a closed link after it sees the close.
+  links += 1
+  const id = `order-guide-${String(process.pid)}-${String(links)}`
   const link = await within(
     'the link to the workbench',
-    openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'order-guide', kind: 'input' }]),
+    openLink(await webSocketChannel(new WebSocket(LINK)), [{ id, kind: 'input' }]),
   )
-  const port: Port = link.ports['order-guide']
+  const port: Port = link.ports[id]
   const submit = (input: Input) => within(`the result of the input ${input.type}`, port.submit(input))
   const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
   return { link, port, entry, submit }

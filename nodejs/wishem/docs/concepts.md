@@ -111,6 +111,16 @@ The file `asset-files.json` ties each asset file to the asset, the component, an
 
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 
+### How an image comes into a product
+
+An image comes into a product in three ways. (**Proposed**)
+
+- **Import.** The designer drops PNG files on the page of the workbench, or presses `Import PNG`. The page posts each file to the workbench process, which keeps the bytes in the hidden store of the product. Then the page sends one `product/add-asset` input. The input adds an asset with one component that holds the hash. The record holds the input, and a rewind removes the asset. The bytes stay in the hidden store.
+- **Hand edit.** A person saves a PNG file in `assets/` of the product model folder. The storage subsystem sends the new hash for the asset that the file belongs to.
+- **Tool.** A tool of the page can add an asset with the same input, `product/add-asset`. The agent has no tool that adds an asset.
+
+An import of equal bytes makes a second asset. An import accepts only PNG. The designer cannot select the type of the asset, and cannot rename or remove an asset in the product panel. The select of an `asset` field lists the assets of the product, and the designer selects the new asset there.
+
 ### Component references
 
 A field of the type `component` holds the ID of one component of an entity or of an asset. The component can be the component that holds the field. The definition of the field can have `requires`, a list of items `{ name, type, accept? }`. A component meets the requirement when, for each item, its component type has a field whose label is the `name` exactly and whose type is the `type`. (**Agreed**)

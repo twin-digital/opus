@@ -1,34 +1,45 @@
 import { describe, expect, it } from 'vitest'
+import * as byteIndex from './byte-index.js'
+import * as enabled from './enabled.js'
+import { isEqual } from './equality.js'
+import { ModelError } from './errors.js'
 import * as api from './index.js'
+import * as mediaTypes from './media-types.js'
+import { FIELD_TYPES } from './model.js'
+import * as propNames from './prop-names.js'
+import * as references from './references.js'
+import * as store from './store.js'
+import { validateModel } from './validate-model.js'
 
 describe('the package exports', () => {
   it('gives ModelError, validateModel, createStore, storeInputs, and isEqual', () => {
-    expect(api.ModelError).toBeTypeOf('function')
-    expect(api.validateModel).toBeTypeOf('function')
-    expect(api.createStore).toBeTypeOf('function')
-    expect(api.storeInputs).toBeTypeOf('function')
-    expect(api.isEqual).toBeTypeOf('function')
+    expect(api.ModelError).toBe(ModelError)
+    expect(api.validateModel).toBe(validateModel)
+    expect(api.createStore).toBe(store.createStore)
+    expect(api.storeInputs).toBe(store.storeInputs)
+    expect(api.isEqual).toBe(isEqual)
   })
 
   it('gives enabledComponents and assetComponent', () => {
-    expect(api.enabledComponents).toBeTypeOf('function')
-    expect(api.assetComponent).toBeTypeOf('function')
+    expect(api.enabledComponents).toBe(enabled.enabledComponents)
+    expect(api.assetComponent).toBe(enabled.assetComponent)
   })
 
   it('gives the helpers of the content hash and the media types', () => {
-    expect(api.isBytesHash).toBeTypeOf('function')
-    expect(api.isMediaTypePattern).toBeTypeOf('function')
-    expect(api.acceptsMediaType).toBeTypeOf('function')
+    expect(api.isBytesHash).toBe(mediaTypes.isBytesHash)
+    expect(api.isMediaTypePattern).toBe(mediaTypes.isMediaTypePattern)
+    expect(api.acceptsMediaType).toBe(mediaTypes.acceptsMediaType)
   })
 
   it('gives the byte index and its helpers', () => {
-    expect(api.createByteIndex).toBeTypeOf('function')
-    expect(api.byteIndexInputs).toBeTypeOf('function')
-    expect(api.normalizeMediaType).toBeTypeOf('function')
-    expect(api.bytesProblems).toBeTypeOf('function')
+    expect(api.createByteIndex).toBe(byteIndex.createByteIndex)
+    expect(api.byteIndexInputs).toBe(byteIndex.byteIndexInputs)
+    expect(api.normalizeMediaType).toBe(byteIndex.normalizeMediaType)
+    expect(api.bytesProblems).toBe(byteIndex.bytesProblems)
   })
 
   it('gives FIELD_TYPES with the eight field types', () => {
+    expect(api.FIELD_TYPES).toBe(FIELD_TYPES)
     expect(api.FIELD_TYPES).toEqual([
       'string',
       'number',
@@ -42,24 +53,24 @@ describe('the package exports', () => {
   })
 
   it('gives the helpers of the prop names', () => {
-    expect(api.fieldName).toBeTypeOf('function')
-    expect(api.isPropName).toBeTypeOf('function')
-    expect(api.propNames).toBeTypeOf('function')
-    expect(api.newPropMap).toBeTypeOf('function')
-    expect(api.mappedProps).toBeTypeOf('function')
+    expect(api.fieldName).toBe(propNames.fieldName)
+    expect(api.isPropName).toBe(propNames.isPropName)
+    expect(api.propNames).toBe(propNames.propNames)
+    expect(api.newPropMap).toBe(propNames.newPropMap)
+    expect(api.mappedProps).toBe(propNames.mappedProps)
   })
 
   it('gives isFieldRequirementList', () => {
-    expect(api.isFieldRequirementList).toBeTypeOf('function')
+    expect(api.isFieldRequirementList).toBe(references.isFieldRequirementList)
   })
 
   it('gives the lookup of the target of a component reference', () => {
-    expect(api.coversMediaType).toBeTypeOf('function')
-    expect(api.meetsRequirement).toBeTypeOf('function')
-    expect(api.findComponent).toBeTypeOf('function')
-    expect(api.checkComponentReference).toBeTypeOf('function')
-    expect(api.componentTargets).toBeTypeOf('function')
-    expect(api.describeRequirementItem).toBeTypeOf('function')
+    expect(api.coversMediaType).toBe(mediaTypes.coversMediaType)
+    expect(api.meetsRequirement).toBe(references.meetsRequirement)
+    expect(api.findComponent).toBe(references.findComponent)
+    expect(api.checkComponentReference).toBe(references.checkComponentReference)
+    expect(api.componentTargets).toBe(references.componentTargets)
+    expect(api.describeRequirementItem).toBe(references.describeRequirementItem)
   })
 
   it('does not give createCore', () => {
@@ -105,5 +116,15 @@ describe('isEqual', () => {
     expect(
       api.isEqual({ definitions: [], entities: [one, entity([])] }, { definitions: [], entities: [entity([]), one] }),
     ).toBe(false)
+  })
+
+  it('tells null from an empty record', () => {
+    expect(api.isEqual(null, {})).toBe(false)
+    expect(api.isEqual([null], [{}])).toBe(false)
+    expect(api.isEqual({ a: null }, { a: {} })).toBe(false)
+  })
+
+  it('tells a list from a record with the same keys', () => {
+    expect(api.isEqual(['a'], { 0: 'a' })).toBe(false)
   })
 })

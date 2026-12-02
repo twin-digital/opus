@@ -262,6 +262,9 @@ describe('the hub rejects a rewind that it cannot do', () => {
     const length = hub.record().length
     const result = await keyboard.submit(hubInputs.rewind(hub.recordStart().seq - 1))
     expect(result).toMatchObject({ ok: false, reason: 'invalid', problems: [{ path: ['payload', 'seq'] }] })
+    expect(result).toMatchObject({
+      problems: [{ message: `The target must be an integer from ${hub.recordStart().seq} to 20.` }],
+    })
     expect(hub.read()).toBe(before)
     expect(hub.record()).toHaveLength(length)
     expect(hub.seq).toBe(20)

@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { FIELD_TYPES } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MODEL, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
@@ -198,6 +199,21 @@ describe('a component field with a requirement', () => {
     expect(addFieldSchema.safeParse({ ...base, requires: COUNTER }).success).toBe(true)
     expect(addFieldSchema.safeParse({ ...base, type: 'component', requires: COMPONENT_REQUIRES }).success).toBe(true)
     expect(addFieldSchema.safeParse({ ...base, requires: [{ name: 'a' }] }).success).toBe(false)
+  })
+
+  it('the schema takes a field with no requires', () => {
+    const base = { target: 'product', componentType: COLOR, label: 'x', type: 'string' } as const
+    expect(addFieldSchema.safeParse(base).success).toBe(true)
+  })
+
+  it('the schema takes an item with no accept and each field type, and refuses an item with no name or an unknown type', () => {
+    const base = { target: 'product', componentType: COLOR, label: 'x', type: 'component' } as const
+    expect(addFieldSchema.safeParse({ ...base, requires: [{ name: 'a', type: 'bytes' }] }).success).toBe(true)
+    for (const type of FIELD_TYPES) {
+      expect(addFieldSchema.safeParse({ ...base, requires: [{ name: 'a', type }] }).success, type).toBe(true)
+    }
+    expect(addFieldSchema.safeParse({ ...base, requires: [{ name: 'a', type: 'other' }] }).success).toBe(false)
+    expect(addFieldSchema.safeParse({ ...base, requires: [{ type: 'bytes' }] }).success).toBe(false)
   })
 })
 

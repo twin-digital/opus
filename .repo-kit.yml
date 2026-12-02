@@ -30,6 +30,10 @@ packages:
     # generated exports would offer its internals to a consumer that does not exist.
     rules:
       package-manifest: false
+  '@thrashplay/wishem-agent':
+    # `typescript` is a runtime dependency (the code check compiles with it), so sync does not write it into `devDependencies`.
+    rules:
+      typescript: false
   '@thrashplay/wishem-browser-server':
     # A Node.js library: Vite is a dependency (the page server), so there is no static Vite application
     # to build, serve or preview.

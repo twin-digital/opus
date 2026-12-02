@@ -59,7 +59,7 @@ describe('constructProcessOptions', () => {
   })
 
   it('gives an empty environment on Windows with no SystemRoot', () => {
-    expect(constructProcessOptions('/build', { platform: 'win32', env: { PATH: 'C:\\bin' } }).env).toEqual({})
+    expect(constructProcessOptions('/build', { platform: 'win32', env: { PATH: 'C:\\bin' } }).env).toStrictEqual({})
   })
 
   it('uses the running Node.js and platform by default', () => {

@@ -1,6 +1,7 @@
 import { checkScripts } from './check.js'
 import { readScriptDigests } from './digests.js'
 import { nextLoadToken, readScriptSources } from './read-sources.js'
+import { inScript } from './script-errors.js'
 import type { LoadedScript, ScriptSet } from './types.js'
 
 export { readScriptDigests, readScriptSources }
@@ -13,7 +14,9 @@ export type { ScriptsWatch, WatchScriptsOptions } from './watch.js'
 export const loadScriptSet = async (folder: string): Promise<ScriptSet> => {
   const token = nextLoadToken()
   const { digests, digest } = await readScriptDigests(folder)
-  const scripts = checkScripts(await readScriptSources(folder, { token }))
+  const scripts = checkScripts(await readScriptSources(folder, { token }), {
+    inScript: (source, body) => inScript(source.scope ?? source, body),
+  })
   return { scripts, digests, digest }
 }
 

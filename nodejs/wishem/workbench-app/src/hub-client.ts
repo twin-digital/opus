@@ -1,5 +1,5 @@
 import { connectLink } from '@thrashplay/wishem-hub'
-import type { Port, WebSocketLike } from '@thrashplay/wishem-hub'
+import type { Port, RemotePort, WebSocketLike } from '@thrashplay/wishem-hub'
 
 export interface HubClient {
   /** Closes the link and opens no new one. A second call does nothing. */
@@ -8,7 +8,7 @@ export interface HubClient {
 
 export interface HubPorts {
   /** `page-<hex>`. */
-  output: Port
+  output: RemotePort
   /** `page-<hex>-input`. */
   input: Port
 }

@@ -1,5 +1,39 @@
 # @thrashplay/wishem-pixi-page
 
+## 0.1.1
+
+### Patch Changes
+
+- 277a081: The PixiJS page server passes `/bytes/<hash>` to its construct, through `browser-server`.
+- 44d040b: The PixiJS page draws the image of a `Sprite` component with the view `Sprite` of the sample product.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+  - @thrashplay/wishem-hub@0.2.0
+  - @thrashplay/wishem-clock@0.1.1
+  - @thrashplay/wishem-core@0.2.0
+  - @thrashplay/wishem-renderer-pixi@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

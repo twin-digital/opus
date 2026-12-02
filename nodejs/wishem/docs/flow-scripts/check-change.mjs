@@ -1,0 +1,1010 @@
+// Usage: node check-change.mjs run [--base <ref>] [--repeat <n>] [--ui] [--packages a,b]
+//          [--test-groups <n>] [--max-minutes <n>]
+//        node check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>]
+//          [--need build,typecheck,lint,test,ui,repeat:<n>]
+// `run` checks the changed packages and their dependents, each through heavy.mjs.
+// Build, type check, and lint run as one group for all packages. Each test runs for one package.
+// It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
+// 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again).
+// `verify` exits 0 for a valid receipt, 1 for each other case, 2 for a usage error, 3 when no part is needed.
+// A receipt is evidence of an honest run only.
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { failureLines } from './failure-lines.mjs'
+import { STATE_DIR } from './state-dir.mjs'
+
+const HEAVY = join(dirname(fileURLToPath(import.meta.url)), 'heavy.mjs')
+const FORMAT = 2
+const MAX_TRIES = 40
+const PART_BUDGET_MS = 140_000
+const MAX_LINES = 40
+const KEEP_MS = 7 * 86_400_000
+const DEFAULT_NEED = ['build', 'typecheck', 'lint', 'test']
+const SCRIPT_OF = {
+  build: 'build',
+  typecheck: 'typecheck',
+  lint: 'lint',
+  test: 'test',
+  repeat: 'test',
+  ui: 'test:ui',
+}
+const GROUPED = ['build', 'typecheck', 'lint']
+const GROUP = '(group)'
+const SCRIPTS_PACKAGE = '(flow-scripts)'
+const SCRIPTS_DIR = 'nodejs/wishem/docs/flow-scripts'
+const VITEST_CONFIG = '@twin-digital/vitest-config'
+const NO_CACHE = ['--only', '--cache=local:,remote:']
+const LTS_MAJOR = { iron: 20, jod: 22, krypton: 24, lithium: 26 }
+const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', '.superpowers', '.git', 'coverage'])
+// Files that a test of another package reads. The packages run their tests when the file changes.
+export const READERS = [
+  [/^nodejs\/wishem\/docs\/architecture\//, ['@thrashplay/wishem-docs-check']],
+  [/^nodejs\/wishem\/docs\/designer-guide\.md$/, ['@thrashplay/wishem']],
+  [/^nodejs\/wishem\/workbench-app\/src\/styles\/tokens\.css$/, ['@thrashplay/wishem-docs-check']],
+  [/^nodejs\/wishem\/[^/]+\/package\.json$/, ['@thrashplay/wishem-docs-check']],
+  [/^nodejs\/wishem\/agent\/guide\/renderers\.md$/, ['@thrashplay/wishem-renderer-pixi']],
+  [/^nodejs\/wishem\/sample-product\/(model|scripts|views)\//, ['@thrashplay/wishem-agent']],
+  [/^nodejs\/wishem\/workbench-app\/src\//, ['@thrashplay/wishem-agent']],
+  [/^nodejs\/wishem\/workbench\/(model|scripts)\//, ['@thrashplay/wishem-agent']],
+]
+const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
+const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
+const KEY_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}$/
+const LOG_NAME = /^[\w.@-]+__[\w.@:-]+\.log$/
+
+const sha256 = (data) => createHash('sha256').update(data).digest('hex')
+const safe = (text) => text.replaceAll(/[^\w.@-]/g, '_')
+const lines = (text) => text.split('\n').filter((line) => line !== '')
+const major = (text) => Number(/^v?(\d+)/.exec(String(text))?.[1])
+const isTestKind = (kind) => kind === 'test' || kind === 'repeat'
+const covers = (part, name) => part.package === name || (part.packages?.includes(name) ?? false)
+const SCRIPT_KINDS = ['build', 'typecheck', 'lint', 'test']
+
+const linkPackages = (raw) => {
+  const packages = new Map()
+  for (const [name, entry] of raw) {
+    const specs = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].flatMap((field) =>
+      Object.entries(entry.json[field] ?? {}),
+    )
+    const dependencies = specs
+      .filter(([dep, spec]) => raw.has(dep) && String(spec).startsWith('workspace:'))
+      .map(([dep]) => dep)
+    packages.set(name, {
+      name,
+      dir: entry.dir,
+      scripts: entry.json.scripts ?? {},
+      dependencies: [...new Set(dependencies)].sort(),
+    })
+  }
+  return packages
+}
+
+/** Reads the workspace packages: name, dir, scripts, and the names of the workspace dependencies. */
+export const discoverPackages = (root) => {
+  const text = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')
+  const section = /^packages:\s*\n((?:[ \t]+-.*\n?)*)/m.exec(text)?.[1] ?? ''
+  const globs = lines(section).map((line) =>
+    line
+      .replace(/^\s+-\s+/, '')
+      .replaceAll(/['"]/g, '')
+      .trim(),
+  )
+  const dirs = []
+  const expand = (base, parts) => {
+    if (parts.length === 0) return dirs.push(base)
+    const [head, ...rest] = parts
+    if (head !== '*') return expand(join(base, head), rest)
+    const folder = join(root, base)
+    if (!existsSync(folder)) return
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      if (entry.isDirectory() && !SKIP_DIRS.has(entry.name)) expand(join(base, entry.name), rest)
+    }
+  }
+  for (const glob of globs) expand('', glob.split('/'))
+  const raw = new Map()
+  for (const dir of dirs) {
+    const file = join(root, dir, 'package.json')
+    if (!existsSync(file)) continue
+    const json = JSON.parse(readFileSync(file, 'utf8'))
+    if (typeof json.name === 'string') raw.set(json.name, { dir, json })
+  }
+  return linkPackages(raw)
+}
+
+/** Reads the packages of the merge base commit from git. */
+const basePackages = (io, mergeBase) => {
+  const raw = new Map()
+  const listed = mergeBase === undefined ? undefined : io.git(['ls-tree', '-r', '--name-only', mergeBase])
+  for (const file of lines(listed?.stdout ?? '')) {
+    if (!/(^|\/)package\.json$/.test(file) || file.includes('node_modules')) continue
+    const shown = io.git(['show', `${mergeBase}:${file}`])
+    try {
+      const json = JSON.parse(shown.stdout)
+      if (typeof json.name === 'string') raw.set(json.name, { dir: dirname(file), json })
+    } catch {
+      // A file that is not valid JSON is not a package.
+    }
+  }
+  return linkPackages(raw)
+}
+
+const ownerOf = (packages, file) => {
+  let best
+  for (const pkg of packages.values()) {
+    if (file.startsWith(`${pkg.dir}/`) && (best === undefined || pkg.dir.length > best.dir.length)) best = pkg
+  }
+  return best
+}
+
+/** Returns the sorted names of the packages that own a changed file (longest folder prefix). */
+export const changedPackages = (packages, files) => {
+  const found = new Set()
+  for (const file of files) {
+    const owner = ownerOf(packages, file)
+    if (owner) found.add(owner.name)
+  }
+  return [...found].sort()
+}
+
+/** Returns the names and all packages that depend on them, directly or through other packages. */
+export const withDependents = (packages, names) => {
+  const result = new Set(names)
+  for (let grew = true; grew;) {
+    grew = false
+    for (const pkg of packages.values()) {
+      if (!result.has(pkg.name) && pkg.dependencies.some((dep) => result.has(dep))) {
+        result.add(pkg.name)
+        grew = true
+      }
+    }
+  }
+  return [...result].sort()
+}
+
+const testFiles = (root, dir) => {
+  const found = []
+  const walk = (folder) => {
+    for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (!SKIP_DIRS.has(entry.name)) walk(join(folder, entry.name))
+      } else if (/\.test\.[cm]?[jt]sx?$/.test(entry.name)) found.push(relative(dir, join(folder, entry.name)))
+    }
+  }
+  walk(dir)
+  return found.sort()
+}
+
+const scriptTests = (root) => {
+  const folder = join(root, SCRIPTS_DIR)
+  if (!existsSync(folder)) return []
+  return readdirSync(folder)
+    .filter((name) => name.endsWith('.test.mjs'))
+    .sort()
+    .map((name) => `${SCRIPTS_DIR}/${name}`)
+}
+
+const hasTrackedTests = (io, dir) =>
+  lines(io.git(['ls-files', '--', dir]).stdout).some((file) => /\.test\.[cm]?[jt]sx?$/.test(file))
+
+const groupsOf = (files, count) => {
+  const size = Math.max(1, Math.min(count, files.length))
+  return Array.from({ length: size }, (_, index) => files.filter((_file, at) => at % size === index))
+}
+
+/** Returns the command (without heavy.mjs) of one part. `names` is a name or a list of names. */
+export const commandFor = (kind, names, files) => {
+  const filters = [names].flat().flatMap((name) => ['--filter', name])
+  const turbo = (task, extra = []) => ['pnpm', 'exec', 'turbo', 'run', task, ...filters, ...extra]
+  if (kind === 'ui') return turbo('test:ui', NO_CACHE)
+  if (isTestKind(kind)) return turbo('test', [...NO_CACHE, ...(files ? ['--', ...files] : [])])
+  return turbo(kind)
+}
+
+const partId = (part) => {
+  const base = part.kind === 'repeat' ? `repeat-${part.repeat}` : part.kind
+  return part.group ? `${base}:g${part.group.index}of${part.group.count}` : base
+}
+
+const groupPart = (kind, packages, whole) => ({
+  package: GROUP,
+  kind,
+  packages,
+  id: whole ? kind : `${kind}:${sha256(packages.join(',')).slice(0, 6)}`,
+  command: commandFor(kind, packages),
+})
+
+/** Builds the list of parts for the packages, in run order. */
+const planParts = (root, packages, names, options) => {
+  const plan = []
+  const active = names.filter((name) => SCRIPT_KINDS.some((script) => script in packages.get(name).scripts))
+  const needsTest = active.some((name) => 'test' in packages.get(name).scripts)
+  if (options.scripts) {
+    plan.push({
+      package: SCRIPTS_PACKAGE,
+      kind: 'scripts',
+      id: 'scripts',
+      command: ['node', '--test', ...options.scripts],
+    })
+  }
+  for (const kind of GROUPED) {
+    let group = active.filter((name) => kind in packages.get(name).scripts)
+    const config = packages.get(VITEST_CONFIG)
+    if (kind === 'build' && needsTest && config && 'build' in config.scripts && !group.includes(VITEST_CONFIG))
+      group = [...group, VITEST_CONFIG]
+    if (group.length > 0) plan.push(groupPart(kind, group, true))
+  }
+  for (const name of active) {
+    const pkg = packages.get(name)
+    const add = (kind, repeat) => {
+      const base = { package: name, kind, ...(repeat ? { repeat } : {}) }
+      const files = isTestKind(kind) && options.groups > 1 ? testFiles(root, pkg.dir) : []
+      if (files.length > 1) {
+        const groups = groupsOf(files, options.groups)
+        for (const [at, group] of groups.entries()) {
+          const part = { ...base, group: { index: at + 1, count: groups.length }, files: group }
+          plan.push({ ...part, id: partId(part), command: commandFor(kind, name, group) })
+        }
+        return
+      }
+      plan.push({ ...base, id: partId(base), command: commandFor(kind, name) })
+    }
+    if ('test' in pkg.scripts) {
+      add('test')
+      for (let index = 1; index <= options.repeat; index += 1) add('repeat', index)
+    }
+    if (options.ui && 'test:ui' in pkg.scripts) add('ui')
+  }
+  return plan
+}
+
+const commandHash = (plan) =>
+  sha256(JSON.stringify(plan.map((part) => [part.package, part.id, part.command]))).slice(0, 12)
+
+const isClean = (io) => {
+  const result = io.git(['status', '--porcelain', '--untracked-files=all'])
+  return result.status === 0 && result.stdout.trim() === ''
+}
+
+const parseOptions = (args) => {
+  const options = { positional: [], flags: new Set(), values: {}, errors: [] }
+  const withValue = new Set([
+    '--base',
+    '--repeat',
+    '--packages',
+    '--test-groups',
+    '--max-minutes',
+    '--commit',
+    '--need',
+  ])
+  for (let at = 0; at < args.length; at += 1) {
+    const word = args[at]
+    const equals = word.startsWith('--') ? word.indexOf('=') : -1
+    const arg = equals === -1 ? word : word.slice(0, equals)
+    const inline = equals === -1 ? undefined : word.slice(equals + 1)
+    if (withValue.has(arg)) {
+      const value = inline ?? args[(at += 1)]
+      if (value === undefined || value === '') options.errors.push(`${arg} needs a value`)
+      else options.values[arg] = value
+    } else if (arg === '--ui') {
+      if (inline === undefined) options.flags.add(arg)
+      else options.errors.push('--ui takes no value')
+    } else if (arg.startsWith('--')) options.errors.push(`unknown flag ${arg}`)
+    else if (arg.startsWith('-')) options.errors.push(`unknown argument ${arg}`)
+    else options.positional.push(arg)
+  }
+  return options
+}
+
+const listOf = (text) => text.split(',').filter((item) => item !== '')
+
+/** Returns the first usage error of the options, or undefined. */
+const usageError = (io, options) => {
+  if (options.errors.length > 0) return options.errors[0]
+  for (const name of ['--packages', '--need']) {
+    const value = options.values[name]
+    if (value !== undefined && listOf(value).length === 0) return `${name} needs a list`
+  }
+  const base = options.values['--base']
+  if (base !== undefined && io.git(['merge-base', '--is-ancestor', base, 'origin/main']).status !== 0)
+    return `--base ${base} is not a commit that is an ancestor of origin/main`
+  return undefined
+}
+
+const count = (text, fallback, min) => {
+  if (text === undefined) return fallback
+  const value = Number(text)
+  return Number.isInteger(value) && value >= min ? value : Number.NaN
+}
+
+const gitText = (io, args) => {
+  const result = io.git(args)
+  return result.status === 0 ? result.stdout.trim() : undefined
+}
+
+/** Sorts each changed file: its package, the packages that read it, the flow scripts, or all packages. */
+const classify = (io, packages, files, mergeBase) => {
+  const direct = new Set()
+  const reasons = []
+  let all = false
+  let scripts = false
+  let previous
+  for (const file of files) {
+    const readers = READERS.filter(([pattern]) => pattern.test(file)).flatMap(([, names]) => names)
+    for (const name of readers) direct.add(name)
+    const owner = ownerOf(packages, file)
+    if (owner) {
+      direct.add(owner.name)
+    } else if (file.startsWith('.changeset/')) {
+      continue
+    } else if (readers.length > 0) {
+      reasons.push(`${file}: read by tests of ${readers.join(', ')}`)
+    } else if (file.startsWith(`${SCRIPTS_DIR}/`)) {
+      scripts = true
+      reasons.push(`${file}: flow script, node --test of its folder`)
+    } else if (DOC_FILE.test(file)) {
+      reasons.push(`${file}: documentation that no test reads`)
+    } else {
+      previous ??= basePackages(io, mergeBase)
+      const gone = ownerOf(previous, file)
+      if (gone) {
+        for (const name of withDependents(previous, [gone.name])) direct.add(name)
+        reasons.push(`${file}: package ${gone.name} is deleted, so its dependents are needed`)
+      } else {
+        all = true
+        reasons.push(`${file}: no package owns it, so all packages are needed`)
+      }
+    }
+  }
+  const seeds = all ? [...packages.keys()] : [...direct].filter((name) => packages.has(name))
+  return {
+    names: withDependents(packages, seeds),
+    scripts: scripts ? scriptTests(io.root) : undefined,
+    reasons: [...new Set(reasons)],
+  }
+}
+
+/** Returns the checks that a change needs. `run` and `verify` both use it. */
+const needFor = (io, packages, options, commit) => {
+  const given = options.values['--packages']
+  if (given !== undefined) return { names: listOf(given), reasons: [], explicit: true }
+  const base = options.values['--base'] ?? 'origin/main'
+  const mergeBase = gitText(io, ['merge-base', commit, base])
+  const diff =
+    mergeBase === undefined ? undefined : gitText(io, ['diff', '--name-only', '--no-renames', mergeBase, commit])
+  if (diff === undefined) return undefined
+  const found = classify(io, packages, lines(diff), mergeBase)
+  const empty = found.names.length === 0 && found.scripts === undefined
+  const reason = found.reasons.length > 0 ? found.reasons.join('; ') : 'no changed file needs a check'
+  return { ...found, mergeBase, empty, reason }
+}
+
+const scopeLine = (found) => {
+  const shown = found.reasons.slice(0, 3).join('; ')
+  const more = found.reasons.length > 3 ? `; and ${found.reasons.length - 3} more` : ''
+  return `CHECK scope: ${shown}${more}`
+}
+
+const acquireLock = (io, path) => {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const handle = openSync(path, 'wx')
+      writeFileSync(handle, String(io.pid))
+      closeSync(handle)
+      return true
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+      const pid = Number.parseInt(readFileSync(path, 'utf8'), 10)
+      if (Number.isInteger(pid) && io.isAlive(pid)) return false
+      unlinkSync(path)
+    }
+  }
+  return false
+}
+
+const loadReceipt = (path) => {
+  try {
+    const json = JSON.parse(readFileSync(path, 'utf8'))
+    return json !== null && typeof json === 'object' ? json : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const isPassed = (part) =>
+  (part.result === 'passed' || part.result === 'notests') && part.cleanBefore === true && part.cleanAfter === true
+
+const readLog = (path) => {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+const TAGS = { cut: 'CUT', noslot: 'NO SLOT', dirty: 'DIRTY', wrongnode: 'WRONG NODE' }
+const tagOf = (part) =>
+  part.result === 'zero' ?
+    `0 TESTS RAN, ${part.skipped ?? 0} skipped or todo`
+  : (TAGS[part.result] ?? `exit ${part.exit}`)
+
+const report = (io, state) => {
+  const { parts, pending, receipt, stopped, names, noScripts } = state
+  const unknown = parts.filter((part) => part.result === 'unknown')
+  const failed = parts.filter((part) => !isPassed(part) && part.result !== 'unknown')
+  const total = parts.length + pending.length
+  const head =
+    stopped ? `CHECK STOPPED: ${pending.length} parts remain. Run the same command again to resume.`
+    : failed.length > 0 ?
+      `CHECK FAILED: ${failed.length} of ${total} parts failed${unknown.length > 0 ? `, ${unknown.length} not known` : ''}`
+    : `CHECK passed: ${total} parts`
+  const packageLines = names.map((name) => {
+    if (noScripts.includes(name)) return { name, ok: true, text: `${name}: no scripts` }
+    const done = parts.filter((part) => covers(part, name))
+    const later = pending.filter((part) => covers(part, name)).length
+    const bad = done.filter((part) => !isPassed(part))
+    const tags = bad.filter((part) => part.result !== 'unknown').map((part) => `${part.id} (${tagOf(part)})`)
+    const unclear = bad.filter((part) => part.result === 'unknown').map((part) => part.id)
+    const text = `${name}: ${done.length - bad.length}/${done.length + later} parts passed`
+    return {
+      name,
+      ok: bad.length === 0 && later === 0,
+      text: `${text}${later > 0 ? `, ${later} not run` : ''}${tags.length > 0 ? `; FAILED ${tags.join(', ')}` : ''}${unclear.length > 0 ? `; NOT KNOWN ${unclear.join(', ')}` : ''}`,
+    }
+  })
+  const okLines = packageLines.filter((entry) => entry.ok)
+  const shown = [...packageLines.filter((entry) => !entry.ok), ...(okLines.length > 10 ? [] : okLines)].map(
+    (entry) => entry.text,
+  )
+  if (okLines.length > 10) shown.push(`${okLines.length} packages passed each part`)
+  const out = [head, ...shown.slice(0, 20)]
+  const budget = Math.min(30, MAX_LINES - out.length - 1)
+  const details = []
+  for (const part of failed) {
+    if (details.length >= budget) break
+    details.push(`${part.package} ${part.id} log: ${part.log}`)
+    for (const line of failureLines(readLog(part.log), 5)) {
+      if (details.length < budget) details.push(`  ${line}`)
+    }
+  }
+  for (const line of [...out, ...details.slice(0, budget), receipt]) io.out(line)
+}
+
+/** Reads the Node major that the repo needs from `engines`, or from `.nvmrc`. */
+const requiredMajor = (root) => {
+  try {
+    const engines = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).engines?.node
+    const found = /\d+/.exec(String(engines ?? ''))
+    if (found) return Number(found[0])
+  } catch {
+    // No package.json or no engines.
+  }
+  try {
+    const text = readFileSync(join(root, '.nvmrc'), 'utf8').trim()
+    return /^v?\d/.test(text) ? major(text) : LTS_MAJOR[text.replace('lts/', '')]
+  } catch {
+    return undefined
+  }
+}
+
+/** Returns one line when the Node of PATH is not the required major, or undefined. */
+const nodeProblem = (io, needed) => {
+  const found = io.nodeVersion()
+  if (needed === undefined || major(found) === needed) return undefined
+  const folder = io.nodeFolder(needed)
+  const fix =
+    folder ? `Start the command with PATH=${folder}:$PATH` : `No Node ${needed} is under ~/.nvm/versions/node/`
+  return `required Node ${needed}, found ${found === '' ? 'none' : found}. ${fix}`
+}
+
+const prune = (io, key) => {
+  const limit = io.now() - KEEP_MS
+  const stale = (file) => {
+    try {
+      return statSync(file).mtimeMs < limit
+    } catch {
+      return false
+    }
+  }
+  const logsDir = join(io.receiptsDir, 'logs')
+  for (const name of readdirSync(io.receiptsDir)) {
+    if (RECEIPT_NAME.test(name) && !name.startsWith(key) && stale(join(io.receiptsDir, name)))
+      unlinkSync(join(io.receiptsDir, name))
+  }
+  if (!existsSync(logsDir)) return
+  for (const folder of readdirSync(logsDir)) {
+    if (!KEY_NAME.test(folder) || folder === key) continue
+    for (const name of readdirSync(join(logsDir, folder))) {
+      if (LOG_NAME.test(name) && stale(join(logsDir, folder, name))) unlinkSync(join(logsDir, folder, name))
+    }
+    try {
+      rmdirSync(join(logsDir, folder))
+    } catch {
+      // The folder still holds a file of another name.
+    }
+  }
+}
+
+const fail = (io, text, code) => {
+  io.out(`CHECK: ${text}`)
+  return code
+}
+
+const run = (options, io) => {
+  const usage = usageError(io, options)
+  if (usage !== undefined) return fail(io, usage, 2)
+  const packages = discoverPackages(io.root)
+  const commit = gitText(io, ['rev-parse', 'HEAD'])
+  const tree = gitText(io, ['rev-parse', 'HEAD^{tree}'])
+  if (commit === undefined || tree === undefined) return fail(io, 'git cannot read HEAD', 2)
+  const found = needFor(io, packages, options, commit)
+  if (found === undefined) return fail(io, 'git cannot find the changed files', 2)
+  const { names } = found
+  const unknown = names.filter((name) => !packages.has(name))
+  if (unknown.length > 0) return fail(io, `unknown package: ${unknown.join(', ')}`, 2)
+  if (found.empty) {
+    io.out(`CHECK not needed: ${found.reason}`)
+    return 0
+  }
+  const groups = count(options.values['--test-groups'], 1, 1)
+  const repeat = count(options.values['--repeat'], 0, 0)
+  const maxMinutes = count(options.values['--max-minutes'], 8, 3)
+  if (Number.isNaN(groups) || Number.isNaN(repeat) || Number.isNaN(maxMinutes))
+    return fail(io, 'a number option is not valid (--max-minutes is at least 3)', 2)
+  const plan = planParts(io.root, packages, names, {
+    repeat,
+    ui: options.flags.has('--ui'),
+    groups,
+    scripts: found.scripts,
+  })
+  if (!isClean(io)) return fail(io, 'the worktree is not clean. Commit the changes first.', 2)
+  const wrong = nodeProblem(io, requiredMajor(io.root))
+  if (wrong !== undefined) return fail(io, wrong, 2)
+  if (found.reasons.length > 0) io.out(scopeLine(found))
+  const key = `${commit.slice(0, 8)}-${commandHash(plan)}`
+  mkdirSync(io.receiptsDir, { recursive: true })
+  prune(io, key)
+  const path = join(io.receiptsDir, `${key}.json`)
+  if (!acquireLock(io, `${path}.lock`)) return fail(io, `another run writes ${path}`, 2)
+  try {
+    return runParts({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes })
+  } finally {
+    unlinkSync(`${path}.lock`)
+  }
+}
+
+/** Returns the queue of the plan. A resume cuts the passed packages out of a group and runs the failed ones alone. */
+const queueOf = (plan, parts, earlier) =>
+  plan.flatMap((item) => {
+    if (!item.packages) return [item]
+    const done = new Set(
+      parts
+        .filter((part) => part.kind === item.kind && part.packages?.every((name) => item.packages.includes(name)))
+        .flatMap((part) => part.packages),
+    )
+    const rest = item.packages.filter((name) => !done.has(name))
+    const failed = new Set(
+      earlier
+        .filter((part) => part.kind === item.kind && part.result === 'failed')
+        .flatMap((part) => part.packages ?? []),
+    )
+    const lists = [rest.filter((name) => !failed.has(name)), rest.filter((name) => failed.has(name))]
+    const queued = lists.filter((list) => list.length > 0)
+    if (queued.length === 1 && queued[0].length === item.packages.length) return [item]
+    return queued.map((list) => groupPart(item.kind, list, false))
+  })
+
+const plain = (raw) => raw.replaceAll(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '')
+
+/** Counts the tests that passed or failed, and the tests that did not run, from vitest or `node --test`. */
+const summarize = (raw) => {
+  const output = plain(raw)
+  const total = (counts, word) => counts.reduce((sum, item) => sum + (item[word] ?? 0), 0)
+  const vitest = [...output.matchAll(/\bTests\s+((?:\d+ \w+ \| )*\d+ \w+) \(\d+\)/g)].map(([, list]) =>
+    Object.fromEntries([...list.matchAll(/(\d+) (\w+)/g)].map(([, amount, word]) => [word, Number(amount)])),
+  )
+  const node = Object.fromEntries(
+    ['pass', 'fail', 'skipped', 'todo'].map((word) => [
+      word,
+      [...output.matchAll(new RegExp(`^(?:# |ℹ )${word} (\\d+)`, 'gm'))].reduce(
+        (sum, found) => sum + Number(found[1]),
+        0,
+      ),
+    ]),
+  )
+  const counts =
+    vitest.length > 0 ? vitest : [{ passed: node.pass, failed: node.fail, skipped: node.skipped, todo: node.todo }]
+  const cached = /Cached:\s+(\d+) cached, (\d+) total/.exec(output)
+  return {
+    tests: total(counts, 'passed') + total(counts, 'failed'),
+    skipped: total(counts, 'skipped') + total(counts, 'todo'),
+    cached: cached ? { hit: Number(cached[1]), total: Number(cached[2]) } : null,
+  }
+}
+
+/** Returns the packages of the names that have a turbo ERROR line. */
+const erroredPackages = (raw, names) => {
+  const named = new Set([...plain(raw).matchAll(/^(\S+)#[^\s:]+:\s+ERROR\s/gm)].map((found) => found[1]))
+  return names.filter((name) => named.has(name))
+}
+
+const runParts = ({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes }) => {
+  const { names } = found
+  const started = io.now()
+  const needed = requiredMajor(io.root)
+  const old = loadReceipt(path)
+  const kept = old?.format === FORMAT && old.commit === commit && Array.isArray(old.parts) ? old.parts : []
+  const fits = (part) =>
+    plan.some((item) =>
+      item.packages ?
+        item.kind === part.kind && part.packages?.every((name) => item.packages.includes(name))
+      : item.package === part.package && item.id === part.id,
+    )
+  const parts = kept.filter((part) => isPassed(part) && part.worktree === io.root && fits(part))
+  const queue = queueOf(plan, parts, kept).filter(
+    (item) => item.packages || !parts.some((part) => part.package === item.package && part.id === item.id),
+  )
+  const noScripts = names.filter((name) => !SCRIPT_KINDS.some((script) => script in packages.get(name).scripts))
+  const logDir = join(io.receiptsDir, 'logs', key)
+  const save = () => {
+    const receipt = {
+      format: FORMAT,
+      commit,
+      tree,
+      base: options.values['--base'] ?? 'origin/main',
+      mergeBase: found.mergeBase ?? null,
+      packages: names,
+      noScripts,
+      scripts: found.scripts ?? null,
+      commands: plan.map((part) => ({ package: part.package, id: part.id, command: part.command })),
+      createdAt: old?.createdAt ?? new Date(started).toISOString(),
+      updatedAt: new Date(io.now()).toISOString(),
+      parts,
+    }
+    const temp = `${path}.${io.pid}.tmp`
+    writeFileSync(temp, JSON.stringify(receipt, null, 2))
+    renameSync(temp, path)
+  }
+  const state = { parts, pending: queue, receipt: path, stopped: false, names, noScripts }
+  const finish = (code) => {
+    save()
+    report(io, state)
+    return code
+  }
+  mkdirSync(logDir, { recursive: true })
+  while (queue.length > 0) {
+    const item = queue[0]
+    if (io.now() - started + PART_BUDGET_MS > maxMinutes * 60_000) {
+      state.stopped = true
+      return finish(3)
+    }
+    if (!isClean(io)) return finish(2)
+    const begin = io.now()
+    let result
+    let tries = 0
+    for (; tries < MAX_TRIES; tries += 1) {
+      if (tries > 0 && io.now() - started + PART_BUDGET_MS > maxMinutes * 60_000) break
+      result = io.exec({ command: item.command, root: io.root })
+      if (result.status !== 75) break
+    }
+    if (result === undefined || (result.status === 75 && tries < MAX_TRIES)) {
+      state.stopped = true
+      return finish(3)
+    }
+    if (result.status === 124 && item.packages?.length > 1) {
+      const half = Math.ceil(item.packages.length / 2)
+      queue.splice(
+        0,
+        1,
+        groupPart(item.kind, item.packages.slice(0, half), false),
+        groupPart(item.kind, item.packages.slice(half), false),
+      )
+      continue
+    }
+    const cleanAfter = isClean(io)
+    const logPath = join(
+      logDir,
+      `${safe(item.package === GROUP ? `${item.kind}-${item.packages.length}` : item.package)}__${safe(item.id)}.log`,
+    )
+    const badNode = needed !== undefined && major(result.node) !== needed
+    const output =
+      badNode ? `${result.output}\nFAIL Node ${result.node}, the repo needs Node ${needed}\n` : result.output
+    writeFileSync(logPath, output)
+    const { tests, skipped, cached } = summarize(result.output)
+    const counted = isTestKind(item.kind) || item.kind === 'scripts'
+    let outcome =
+      result.status === 75 ? 'noslot'
+      : result.status === 124 ? 'cut'
+      : result.status !== 0 ? 'failed'
+      : cleanAfter ? 'passed'
+      : 'dirty'
+    if (outcome === 'passed' && badNode) outcome = 'wrongnode'
+    if (outcome === 'passed' && counted && tests === 0)
+      outcome = item.kind === 'scripts' || hasTrackedTests(io, packages.get(item.package).dir) ? 'zero' : 'notests'
+    const named = outcome === 'failed' && item.packages ? erroredPackages(result.output, item.packages) : []
+    const split =
+      named.length > 0 && named.length < item.packages.length ?
+        [
+          [groupPart(item.kind, named, false), 'failed'],
+          [
+            groupPart(
+              item.kind,
+              item.packages.filter((name) => !named.includes(name)),
+              false,
+            ),
+            'unknown',
+          ],
+        ]
+      : [[item, outcome]]
+    for (const [source, verdict] of split)
+      parts.push({
+        package: source.package,
+        ...(source.packages ? { packages: source.packages } : {}),
+        id: source.id,
+        kind: source.kind,
+        ...(source.repeat ? { repeat: source.repeat } : {}),
+        ...(source.group ? { group: source.group, files: source.files } : {}),
+        command: source.command,
+        worktree: io.root,
+        node: result.node,
+        exit: result.status,
+        start: new Date(begin).toISOString(),
+        durationMs: io.now() - begin,
+        ...(counted ? { tests, skipped } : {}),
+        cached,
+        log: logPath,
+        logSha256: sha256(output),
+        cleanBefore: true,
+        cleanAfter,
+        result: verdict,
+      })
+    queue.shift()
+    save()
+    if (!cleanAfter) return finish(2)
+  }
+  return finish(parts.some((part) => !isPassed(part)) ? 1 : 0)
+}
+
+const verifyReasons = (io, options) => {
+  const [file] = options.positional
+  const wanted = options.values['--commit']
+  const head = gitText(io, ['rev-parse', 'HEAD'])
+  const target = wanted === undefined ? head : gitText(io, ['rev-parse', wanted])
+  const targetTree =
+    target === undefined ? undefined : gitText(io, ['rev-parse', `${wanted === undefined ? 'HEAD' : target}^{tree}`])
+  if (target === undefined || targetTree === undefined) return { reasons: ['git cannot read the commit'] }
+  const packages = discoverPackages(io.root)
+  const found = needFor(io, packages, options, target)
+  if (found === undefined) return { reasons: ['git cannot find the changed files'] }
+  if (found.empty) return { empty: found.reason, reasons: [] }
+  if (file === undefined) return { reasons: ['no receipt path'] }
+  const receipt = loadReceipt(file)
+  if (receipt === undefined) return { reasons: ['receipt is missing or malformed'] }
+  if (receipt.format !== FORMAT) return { reasons: [`receipt format ${FORMAT} is required`] }
+  const shape = (part) =>
+    part !== null &&
+    typeof part === 'object' &&
+    typeof part.package === 'string' &&
+    typeof part.kind === 'string' &&
+    Array.isArray(part.command) &&
+    typeof part.log === 'string' &&
+    typeof part.logSha256 === 'string' &&
+    typeof part.result === 'string' &&
+    typeof part.cleanBefore === 'boolean' &&
+    typeof part.cleanAfter === 'boolean'
+  if (
+    typeof receipt.commit !== 'string' ||
+    typeof receipt.tree !== 'string' ||
+    !Array.isArray(receipt.parts) ||
+    !receipt.parts.every(shape)
+  ) {
+    return { reasons: ['receipt is malformed'] }
+  }
+  const reasons = []
+  if (receipt.commit !== target)
+    reasons.push(`receipt commit ${receipt.commit.slice(0, 8)} is not commit ${target.slice(0, 8)}`)
+  if (receipt.tree !== targetTree) reasons.push('receipt tree differs from the tree of the commit')
+  if (wanted === undefined && !isClean(io)) reasons.push('worktree is not clean now')
+  if (wanted !== undefined && target !== head && gitText(io, ['rev-parse', 'HEAD^{tree}']) !== targetTree)
+    reasons.push('commit is not HEAD and the tree of HEAD differs')
+  const need = listOf(options.values['--need'] ?? DEFAULT_NEED.join(','))
+  const needed = requiredMajor(io.root)
+  for (const part of receipt.parts) {
+    const label = `${part.package} ${partId(part)}`
+    if (!isPassed(part))
+      reasons.push(`part ${label} did not pass (${part.result}, clean ${part.cleanBefore}/${part.cleanAfter})`)
+    if (!existsSync(part.log)) reasons.push(`log of ${label} is missing`)
+    else if (sha256(readFileSync(part.log)) !== part.logSha256) reasons.push(`log of ${label} changed (hash differs)`)
+  }
+  if (found.scripts !== undefined) {
+    const expected = ['node', '--test', ...found.scripts].join(' ')
+    const own = receipt.parts.find((part) => part.kind === 'scripts' && isPassed(part))
+    if (own === undefined) reasons.push('part of the flow script tests is missing or not passed')
+    else if (own.command.join(' ') !== expected)
+      reasons.push('command of the flow script tests differs from the files now')
+    else if (needed !== undefined && major(own.node) !== needed)
+      reasons.push(`flow script tests ran on Node ${own.node}, the repo needs Node ${needed}`)
+  }
+  for (const name of found.names) {
+    const pkg = packages.get(name)
+    if (pkg === undefined) {
+      reasons.push(`package ${name} is not in the workspace`)
+      continue
+    }
+    if (!SCRIPT_KINDS.some((script) => script in pkg.scripts)) continue
+    const own = receipt.parts.filter((part) => covers(part, name))
+    if (own.length === 0) {
+      reasons.push(`package ${name} has no part`)
+      continue
+    }
+    const wantedParts = need.flatMap((item) => {
+      const [kind, amount] = item.split(':')
+      if (kind === 'repeat')
+        return Array.from({ length: Number(amount) || 1 }, (_, at) => ({
+          kind,
+          repeat: at + 1,
+          label: `repeat:${at + 1}`,
+        }))
+      return [{ kind, label: kind }]
+    })
+    for (const item of wantedParts) {
+      if (!(item.kind in SCRIPT_OF)) {
+        reasons.push(`need ${item.kind} is not known`)
+        continue
+      }
+      if (!(SCRIPT_OF[item.kind] in pkg.scripts)) continue
+      const matching = own.filter(
+        (part) => part.kind === item.kind && (item.repeat === undefined || part.repeat === item.repeat),
+      )
+      const problem = checkKind(io, pkg, item, matching, needed)
+      if (problem !== undefined) reasons.push(`${name}: ${problem}`)
+    }
+  }
+  return { reasons, found, receipt, target }
+}
+
+/** Returns a reason when the matching parts do not cover the kind, or undefined. */
+const checkKind = (io, pkg, item, matching, needed) => {
+  const passed = matching.filter(isPassed)
+  const whole = passed.find((part) => part.group === undefined)
+  let used
+  if (whole) used = [whole]
+  else {
+    const counts = new Set(passed.filter((part) => part.group).map((part) => part.group.count))
+    for (const total of counts) {
+      const set = Array.from({ length: total }, (_, at) =>
+        passed.find((part) => part.group?.count === total && part.group.index === at + 1),
+      )
+      if (set.every((part) => part !== undefined)) used = set
+    }
+  }
+  if (used === undefined) return `part ${item.label} missing or not passed`
+  for (const part of used) {
+    if (needed !== undefined && major(part.node) !== needed)
+      return `part ${item.label} ran on Node ${part.node}, the repo needs Node ${needed}`
+    const base = part.command.includes('--') ? part.command.slice(0, part.command.indexOf('--')) : part.command
+    const expected = commandFor(item.kind, GROUPED.includes(item.kind) ? (part.packages ?? [pkg.name]) : pkg.name)
+    if (base.join(' ') !== expected.join(' ') || (part.packages && !part.packages.includes(pkg.name)))
+      return `command of part ${item.label} differs from the expected command`
+  }
+  if (isTestKind(item.kind) && !whole) {
+    const files = used.flatMap((part) => part.files ?? []).sort()
+    if (files.join('\n') !== testFiles(io.root, pkg.dir).join('\n'))
+      return `test files of part ${item.label} differ from the files now`
+  }
+  return undefined
+}
+
+const verify = (options, io) => {
+  const usage = usageError(io, options)
+  if (usage !== undefined) {
+    io.out(`RECEIPT usage error: ${usage}`)
+    return 2
+  }
+  const outcome = verifyReasons(io, options)
+  if (outcome.empty !== undefined) {
+    io.out(`RECEIPT not needed: ${outcome.empty}`)
+    return 3
+  }
+  const reasons = [...new Set(outcome.reasons)]
+  if (reasons.length > 0) {
+    const more = reasons.length > 8 ? `; and ${reasons.length - 8} more` : ''
+    io.out(`RECEIPT not valid: ${reasons.slice(0, 8).join('; ')}${more}`)
+    return 1
+  }
+  const { receipt, found, target } = outcome
+  const kinds = [...new Set(receipt.parts.map((part) => part.kind))].sort()
+  const replayed = receipt.parts.filter((part) => GROUPED.includes(part.kind) && (part.cached?.hit ?? 0) > 0).length
+  const mergeBase = gitText(io, ['merge-base', target, options.values['--base'] ?? 'origin/main'])
+  io.out(
+    `RECEIPT valid: ${receipt.parts.length} parts, ${found.names.length} packages, kinds ${kinds.join(',')}, base ${mergeBase?.slice(0, 8) ?? '-'}, replayed ${replayed}`,
+  )
+  const narrowed = ['--packages', '--need', '--base'].filter((name) => options.values[name] !== undefined)
+  if (narrowed.length > 0) io.out(`NARROWED by ${narrowed.map((name) => `${name} ${options.values[name]}`).join(', ')}`)
+  return 0
+}
+
+/** Runs one command of the script. Returns the exit code. */
+export const main = (argv, io) => {
+  const [command, ...rest] = argv
+  const options = parseOptions(rest)
+  const stray = options.positional.slice(command === 'verify' ? 1 : 0)
+  if ((command === 'run' || command === 'verify') && stray.length > 0)
+    options.errors.push(`unexpected argument ${stray[0]}`)
+  if (command === 'run') return run(options, io)
+  if (command === 'verify') return verify(options, io)
+  io.out('usage: node check-change.mjs run [options] | verify <receipt> [options]')
+  return 2
+}
+
+const realGit = (root) => (args) => {
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  return { status: result.status ?? 1, stdout: result.stdout ?? '' }
+}
+
+const nodeVersion = () => (spawnSync('node', ['--version'], { encoding: 'utf8' }).stdout ?? '').trim()
+
+/** Returns the `bin` folder of the newest Node of the major under `~/.nvm/versions/node/`, or undefined. */
+const nodeFolder = (wanted) => {
+  const base = join(homedir(), '.nvm', 'versions', 'node')
+  try {
+    const names = readdirSync(base).filter((name) => major(name) === wanted)
+    names.sort((left, right) => left.localeCompare(right, undefined, { numeric: true }))
+    return names.length > 0 ? join(base, names.at(-1), 'bin') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const realExec = ({ command, root }) => {
+  const node = nodeVersion()
+  const result = spawnSync(process.execPath, [HEAVY, ...command], {
+    cwd: root,
+    env: process.env,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  })
+  return { status: result.status ?? 1, output: `${result.stdout ?? ''}${result.stderr ?? ''}`, node }
+}
+
+const isAlive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' })
+  const root = top.status === 0 ? top.stdout.trim() : process.cwd()
+  const io = {
+    root,
+    receiptsDir: process.env.WISHEM_RECEIPTS_DIR ?? join(STATE_DIR, 'receipts'),
+    git: realGit(root),
+    exec: realExec,
+    nodeVersion,
+    nodeFolder,
+    now: () => Date.now(),
+    isAlive,
+    pid: process.pid,
+    out: (line) => console.log(line),
+  }
+  process.exit(main(process.argv.slice(2), io))
+}

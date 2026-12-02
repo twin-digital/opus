@@ -2,12 +2,14 @@
 
 A test guide is the test plan of one milestone. It lists the new features of the milestone. A person follows it by hand, alone, to see and test what the milestone delivered. The rules for a guide are in `nodejs/wishem/docs/flow/milestone-complete.md`, in the section "The test guide of a milestone".
 
-| Milestone                | Guide                                                    | Programs          |
-| ------------------------ | -------------------------------------------------------- | ----------------- |
-| A1 Construct             | [a1-construct.md](a1-construct.md)                       | `a1-construct/`   |
-| A2 Time                  | [a2-time.md](a2-time.md)                                 | `a2-time/`        |
-| A3 React views           | [a3-react-views.md](a3-react-views.md)                   | `a3-react-views/` |
-| A4 Workbench and product | [a4-workbench.md](a4-workbench.md)                       | `a4-workbench/`   |
-| A5 Renderers             | [a5-renderers.md](a5-renderers.md)                       | `a5-renderers/`   |
-| A6 Distribution          | [a6-distribution.md](a6-distribution.md)                 | none              |
-| W1 Workbench components  | [w1-workbench-components.md](w1-workbench-components.md) | none              |
+| Milestone                | Guide                                                    | Programs                   |
+| ------------------------ | -------------------------------------------------------- | -------------------------- |
+| A1 Construct             | [a1-construct.md](a1-construct.md)                       | `a1-construct/`            |
+| A2 Time                  | [a2-time.md](a2-time.md)                                 | `a2-time/`                 |
+| A3 React views           | [a3-react-views.md](a3-react-views.md)                   | `a3-react-views/`          |
+| A4 Workbench and product | [a4-workbench.md](a4-workbench.md)                       | `a4-workbench/`            |
+| A5 Renderers             | [a5-renderers.md](a5-renderers.md)                       | `a5-renderers/`            |
+| A6 Distribution          | [a6-distribution.md](a6-distribution.md)                 | none                       |
+| W1 Workbench components  | [w1-workbench-components.md](w1-workbench-components.md) | none                       |
+| W2 Scripts               | [w2-scripts.md](w2-scripts.md)                           | `w2-scripts/`              |
+| W3 Component references  | [w3-component-references.md](w3-component-references.md) | `w3-component-references/` |

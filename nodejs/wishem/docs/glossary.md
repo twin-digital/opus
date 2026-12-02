@@ -20,6 +20,8 @@ Terms in each group are in alphabetical order.
 
 ## The project
 
+**Assets section** (**Proposed**): The part of the product panel, below the list of entities, that shows each asset of the model of the panel with a thumbnail, its labels, its short ID, and its number of uses. It has the controls of the **import**.
+
 **Model side** (**Proposed**): The definitions, the behaviors, and the authored state of a product or of a workbench. The model side is the model.
 
 **Mount** (**Proposed**): To put the model of a product in the workbench construct. The product model is the store `product` of the workbench construct. The store validates it alone, and it refers to nothing of the workbench. A storage subsystem of its own keeps it.
@@ -30,7 +32,7 @@ Terms in each group are in alphabetical order.
 
 **Product scripts** (**Proposed**): The folder of the scripts of a product. A script is a file with a handler for each event of a component type, a sidecar with the prop map, and a generated file with the types of the props. Each product construct process loads the product scripts, and the update subsystem of the product construct runs the handlers. The designer names the folder with the option `--product-scripts` of the `wishem` command and of the `start` script. Before the start, the command checks the scripts in a child process.
 
-**Product panel** (**Proposed**): The tool of the workbench page that lists the entities of the mounted product or of the workbench model, and changes and clears their field values. It is derived from the definitions of that model. The select `Model` gives the part that it reads, `product` or `store`. It sends `product/<operation>` or `store/<operation>`.
+**Product panel** (**Proposed**): The tool of the workbench page that lists the entities of the mounted product or of the workbench model, and changes and clears their field values. It is derived from the definitions of that model. The select `Model` gives the part that it reads, `product` or `store`. It sends `product/<operation>` or `store/<operation>`. It has the **assets section**.
 
 **Project**: What a designer makes with Wishem. A project has two parts: the product, and the workbench. The workbench holds one authored model, and that model contains the model of the product. The product knows nothing about the workbench.
 
@@ -42,9 +44,9 @@ Terms in each group are in alphabetical order.
 
 ## The model
 
-**Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` names it, and a renderer draws that use. An asset can be imported or made by the agent. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
+**Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` names it, and a renderer draws that use. An asset comes from an import of a file, or from a tool of the page that sends `product/add-asset`. The agent has no tool that adds an asset. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
 
-**Asset file**: The file in `assets/` of a model folder that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash.
+**Asset file**: The file in `assets/` of a model folder that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash. An import of bytes that no asset file holds writes a new asset file with the stem of the file name. An import of equal bytes writes no new asset file.
 
 **Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each asset file to the asset, the component, and the field of each value that it holds. It holds no hash. Git holds it.
 
@@ -76,6 +78,8 @@ Terms in each group are in alphabetical order.
 
 **ID** (**Agreed** for a component type, a field, an entity, and an asset): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity, `a_` for an asset, `c_` for a component.
 
+**Import** (**Proposed**): The action of the designer that adds PNG files to the product. The designer drops files on the page or presses `Import PNG`. For each file, the workbench keeps the bytes in the hidden store of the product and adds one asset with one component that holds the hash. The designer can undo an import with a rewind. An import is not a hand edit of an asset file.
+
 **Label** (**Agreed** for a component type and a field): The name of a registered thing that the designer sees. The designer can change it. A change of a label does not change the name of a prop.
 
 **Live state**: The joined state of one construct of a product. It is in memory. Its durable form is a checkpoint and the record (**Proposed**).
@@ -96,7 +100,7 @@ Terms in each group are in alphabetical order.
 
 **State**: The authored state and the live state together.
 
-**Use**: A component of an entity or of an asset with an `asset` field that names an asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
+**Use**: A component of an entity or of an asset with an `asset` field that names an asset. The assets section shows the number of uses of each asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
 
 ## Time
 
@@ -160,6 +164,10 @@ Terms in each group are in alphabetical order.
 
 **Check**: A repeatable test that the agent writes from a behavior prompt or an expectation.
 
+**Check (of code)** (**Proposed**): The result of one run of the code check process for one script or one React view: the problems with file, line, and column, the warnings of the generator, the prop map, and the text of the generated types. The tools `checkScript` and `checkView` give it. A check writes no file. Do not confuse it with **Check**, the test that the agent writes.
+
+**Code check process** (**Proposed**): The child process that the code checker of the package `agent` starts at the first check. It checks the code of a script or of a React view with the TypeScript compiler API in a worker thread. It has no permission to write a file or to start a process, and it runs no code of the designer. It ends at an idle time, at `close()`, and when its parent ends.
+
 ## Constructs and subsystems
 
 **Adapter**: The code that connects a library to a subsystem.
@@ -194,7 +202,7 @@ Terms in each group are in alphabetical order.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
 
-**Hidden store**: The folder `.wishem/blobs/` of a model folder, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`.
+**Hidden store**: The folder `.wishem/blobs/` of a model folder, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. An import puts the bytes of a file in it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`.
 
 **Hub**: The part of a construct that connects the subsystems. Each subsystem communicates only with the hub. The hub joins the model data that the model subsystems hold, and gives that data to each subsystem that asks. The hub carries hub events, and it keeps the ordered record of inputs that rewind and replay use. A job belongs in the hub only if a subsystem cannot do it.
 

@@ -166,6 +166,7 @@ describe('the container diagram', () => {
     expect(lines.sort()).toEqual([
       'Example: sample-product',
       'Example: sample-product',
+      'Package: agent',
       'Package: command',
       'Package: construct-manager',
       'Package: construct-manager',
@@ -220,6 +221,7 @@ describe('the component diagram of the workbench process', () => {
     }
     expect(svg).toContain('Product construct process')
     expect(svg).toContain('Workbench script process')
+    expect(svg).toContain('Code check process')
   })
 })
 

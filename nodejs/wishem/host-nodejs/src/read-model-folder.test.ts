@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { validateModel } from '@thrashplay/wishem-core'
 import type { Problem } from '@thrashplay/wishem-core'
-import { readModelFolder, withSource } from './read-model-folder.js'
+import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
 import { comp } from './test/components.js'
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
@@ -35,15 +35,44 @@ describe('readModelFolder', () => {
     await write('state.json', state)
     const result = await readModelFolder(folder)
     expect(result.problems).toEqual([])
-    expect(result.data).toEqual({ definitions: [definition()], entities: state.entities })
+    expect(result.data).toStrictEqual({ definitions: [definition()], entities: state.entities })
   })
 
   it('gives a problem that names state.json when the file is missing', async () => {
     const result = await readModelFolder(folder)
     expect(result.data).toBeUndefined()
+    expect(result.problems).toStrictEqual([
+      { severity: 'error', message: 'the file does not exist', path: [], source: 'state.json' },
+    ])
+    expect(result.definitionFiles).toEqual([])
+  })
+
+  it('gives a problem with the error text when state.json cannot be read', async () => {
+    await mkdir(path.join(folder, 'state.json'))
+    const result = await readModelFolder(folder)
+    expect(result.data).toBeUndefined()
     expect(result.problems).toHaveLength(1)
     expect(result.problems[0]?.source).toBe('state.json')
-    expect(result.problems[0]?.severity).toBe('error')
+    expect(result.problems[0]?.message).toMatch(/^the file cannot be read \(.*EISDIR/)
+  })
+
+  it('gives the problem of state.json before the problems of definition files', async () => {
+    await write('state.json', '{')
+    await write('definitions/a.json', '{')
+    await write('definitions/b.json', '{')
+    const result = await readModelFolder(folder)
+    expect(result.problems.map((problem) => problem.source)).toEqual([
+      'state.json',
+      path.join('definitions', 'a.json'),
+      path.join('definitions', 'b.json'),
+    ])
+  })
+
+  it('gives data with no entities for a state.json that holds null', async () => {
+    await write('state.json', 'null')
+    const result = await readModelFolder(folder)
+    expect(result.problems).toEqual([])
+    expect(result.data).toStrictEqual({ definitions: [], entities: undefined })
   })
 
   it('gives no component types and no problem when definitions is absent or empty', async () => {
@@ -68,7 +97,7 @@ describe('readModelFolder', () => {
     const result = await readModelFolder(missing)
     expect(result.data).toBeUndefined()
     expect(result.problems[0]?.source).toBe(missing)
-    expect(result.problems[0]?.message).toContain(missing)
+    expect(result.problems[0]?.message).toBe(`the model folder ${missing} does not exist`)
   })
 
   it('takes the ID from the file content, not the file name', async () => {
@@ -162,10 +191,22 @@ describe('readModelFolder', () => {
     expect(result.problems[0]?.source).toBe(target)
   })
 
+  it('names a line number of two digits', async () => {
+    await write('state.json', `{${'\n'.repeat(11)}x}`)
+    const result = await readModelFolder(folder)
+    expect(result.problems[0]?.message).toBe('the text is not valid JSON (line 12)')
+  })
+
+  it('names no line for an empty file', async () => {
+    await write('state.json', '')
+    const result = await readModelFolder(folder)
+    expect(result.problems[0]?.message).toBe('the text is not valid JSON')
+  })
+
   it('names the line of the error in text that is not valid JSON', async () => {
     await write('state.json', '{\n"entities": [],\n  x}')
     const result = await readModelFolder(folder)
-    expect(result.problems[0]?.message).toContain('line 3')
+    expect(result.problems[0]?.message).toBe('the text is not valid JSON (line 3)')
   })
 
   it('names the second definition file for a problem in the second definition', async () => {
@@ -211,7 +252,37 @@ describe('withSource', () => {
   })
 
   it('sets no source for an index that has no file, or for another path', () => {
-    const result = withSource([problem(['definitions', 5]), problem(['other', 0]), problem([])], files)
-    expect(result.map((item) => item.source)).toEqual([undefined, undefined, undefined])
+    const problems = [problem(['definitions', 5]), problem(['other', 0]), problem([])]
+    expect(withSource(problems, files)).toStrictEqual(problems)
+  })
+})
+
+describe('toAbsoluteSources', () => {
+  const problem = (source?: string): Problem => ({
+    severity: 'error',
+    message: 'm',
+    path: [],
+    ...(source === undefined ? {} : { source }),
+  })
+
+  it('sets the folder of a source that is the folder itself', () => {
+    const result = toAbsoluteSources([problem('models/one')], 'models/one')
+    expect(result[0]?.source).toBe(path.resolve('models/one'))
+  })
+
+  it('sets a source below the folder', () => {
+    const result = toAbsoluteSources(
+      [problem('state.json'), problem(path.join('definitions', 'a.json'))],
+      '/models/one',
+    )
+    expect(result.map((item) => item.source)).toEqual([
+      path.resolve('/models/one', 'state.json'),
+      path.resolve('/models/one', 'definitions', 'a.json'),
+    ])
+  })
+
+  it('keeps a problem with no source', () => {
+    const problems = [problem()]
+    expect(toAbsoluteSources(problems, '/models/one')).toStrictEqual(problems)
   })
 })

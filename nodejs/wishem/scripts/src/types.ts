@@ -73,7 +73,9 @@ type Through<R extends object> = { readonly [K in keyof R]?: Partial<R[K]> }
 
 /**
  * The result of a handler: the own props that it changes, and the props of each target that it writes. It is an object
- * of any class, not an array, a `Map`, a `Date`, an `Error`, a `RegExp`, or a function. A `P` with an index signature
+ * whose built-in `Object.prototype.toString` gives `[object Object]` (any class). It is not an array, a `Date`, an
+ * `Error`, a `RegExp`, a function, a `Map`, or an object with another `Symbol.toStringTag`, but a `Map` with the tag
+ * `Object` is accepted. A `P` with an index signature
  * (an untyped script) also allows `through` beside the props.
  */
 export type HandlerResult<P, R extends object = ScriptRefs> =
@@ -100,10 +102,18 @@ export interface ScriptSidecar {
   readonly props: PropMap
 }
 
+/** The object that keys the asynchronous errors of the code of one script and one load. */
+export interface ScriptScope {
+  /** The name of the script. */
+  readonly name: string
+}
+
 /** The input of the check: what a loader or a bundle read. */
 export interface ScriptSource {
   /** For example `Color`. */
   readonly name: string
+  /** The scope of the code that the loader ran for this source. No value: the source is the scope. */
+  readonly scope?: ScriptScope
   readonly sidecar: unknown
   /** The module namespace of the code file. */
   readonly code: unknown
@@ -111,6 +121,8 @@ export interface ScriptSource {
 
 export interface LoadedScript {
   readonly name: string
+  /** The scope of the load that gave the script. No value: the script is the scope. */
+  readonly scope?: ScriptScope
   readonly componentType: Id
   readonly props: PropMap
   /** Each own key of the default export whose value is a function. */

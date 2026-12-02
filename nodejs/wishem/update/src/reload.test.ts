@@ -182,6 +182,25 @@ describe('update/reload', () => {
     expect(update()).toEqual(before)
   })
 
+  it('refuses a digest of the same length that differs', async () => {
+    const { start, input, library, update } = open(setOf('d1', countScript(addTo(1))))
+    await start()
+    library.add(setOf('d2', countScript(addTo(10))))
+    const before = update()
+    const result = await input.submit({ type: 'update/reload', payload: { version: 2, digest: 'e2' } })
+    expect(problemsOf(result)).toEqual([
+      'The version 2 of the scripts in this process is not the version of the record.',
+    ])
+    expect(update()).toEqual(before)
+  })
+
+  it('refuses a digest that is not a string', async () => {
+    const { start, input } = open(setOf('d1', countScript(addTo(1))))
+    await start()
+    const result = await input.submit({ type: 'update/reload', payload: { version: 1, digest: 1 } })
+    expect(problemsOf(result)).toEqual(['The payload of update/reload has no number version and no string digest.'])
+  })
+
   it('refuses a payload with no version and digest', async () => {
     const { input } = open(setOf('d1'))
     const result = await input.submit({ type: 'update/reload', payload: { version: 1 } })

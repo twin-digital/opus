@@ -1,5 +1,13 @@
 # @twin-digital/cli-lib
 
+## 0.0.3
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [dc1fdb5]
+  - @twin-digital/logger-lib@0.0.3
+
 ## 0.0.2
 
 ### Patch Changes

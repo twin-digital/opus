@@ -586,6 +586,17 @@ describe('generateViewTypes', () => {
       expect(existsSync(generated('ClearColor'))).toBe(false)
     })
 
+    it('removes the generated file of a sidecar of another kind that has a map', async () => {
+      sidecar('ClearColor', { kind: 'pixi', componentType: COLOR_TYPE, props: { color: COLOR } })
+      writeFileSync(generated('ClearColor'), renderViewTypes('ClearColor.view.json', COLOR_TYPE, COMMAND, color()))
+      const result = await run([color()])
+      expect(existsSync(generated('ClearColor'))).toBe(false)
+      expect(result.files).toEqual([
+        entry('ClearColor.view.gen.ts', 'removed', [], ['color']),
+        entry('ClearColor.view.json', 'current'),
+      ])
+    })
+
     it('gives no file to a sidecar of an unknown kind that has a map', async () => {
       sidecar('AppBar', { kind: 'vue', componentType: APP_BAR, props: MAP })
       const result = await run([appBar('title')])
@@ -617,6 +628,13 @@ describe('generateViewTypes', () => {
       expect(result.warnings[0]).toContain('ClearColor.view.json')
       expect(text('ClearColor')).toBe(before)
       expect(result.files).toEqual([])
+    })
+
+    it('gives no warning for a sidecar of the kind pixi that has a map', async () => {
+      sidecar('ClearColor', { kind: 'pixi', componentType: COLOR_TYPE, props: { color: COLOR } })
+      const result = await run([])
+      expect(result.warnings).toEqual([])
+      expect(result.errors).toEqual([])
     })
 
     it('writes the map when the definition is added later', async () => {
@@ -734,6 +752,23 @@ describe('generateViewTypes', () => {
       expect(result.errors).toEqual([
         'Header.view.json: the file changed while the generator ran, so the prop map is not written',
       ])
+      expect(existsSync(generated('Header'))).toBe(false)
+      expect(result.files).toEqual([])
+    })
+
+    it('is not written, and gives the error, when the file cannot be read again', async () => {
+      bare('Header')
+      const result = await generateViewTypes({
+        definitions: [appBar('title')],
+        views,
+        command: COMMAND,
+        beforeSidecarWrite: (file) => {
+          rmSync(join(views, file))
+          mkdirSync(join(views, file))
+        },
+      })
+      expect(result.errors).toHaveLength(1)
+      expect(result.errors[0]).toContain('Header.view.json: the file cannot be written')
       expect(existsSync(generated('Header'))).toBe(false)
       expect(result.files).toEqual([])
     })

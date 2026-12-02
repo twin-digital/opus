@@ -187,6 +187,13 @@ describe('validateModel', () => {
       expect(problems[0]?.message).toContain('fld_')
     })
 
+    it('names the prefix of a field for a component type that has a field ID', () => {
+      const problems = errors(model([appBar({ id: FLD })], []))
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'id'])
+      expect(problems[0]?.message).toContain('the prefix "fld_"')
+      expect(problems[0]?.message).toContain('the prefix "ct_"')
+    })
+
     it('names an ID of the wrong form', () => {
       const problems = errors(model([appBar({ id: 'app-bar' })], []))
       expect(problems[0]?.message).toContain('app-bar')
@@ -985,6 +992,44 @@ describe('validateModel: assets', () => {
       const result = validateModel(input)
       expect(result.ok && result.model.assets).not.toBe(input.assets)
     })
+
+    it('names the index for an asset that is not an object', () => {
+      const problems = errors(withAssets(['x']))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0])
+      expect(problems[0]?.message).toBe('Asset 0 is not an object')
+    })
+
+    it('names the asset for a `components` value that is not a list', () => {
+      const problems = errors(withAssets([asset({})]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components'])
+      expect(problems[0]?.message).toContain(`Asset ${ASSET}`)
+    })
+
+    it('names the asset and the index for a component that is not an object', () => {
+      const problems = errors(withAssets([asset([component({}, CT, { id: CA }), 'x'])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 1])
+      expect(problems[0]?.message).toContain(`Asset ${ASSET}`)
+    })
+
+    it('names the asset and the component for a component with no fields record', () => {
+      const bare = { id: CA, type: CT, enabled: true }
+      const problems = errors(withAssets([asset([bare])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields'])
+      expect(problems[0]?.message).toContain(`Asset ${ASSET}`)
+      expect(problems[0]?.message).toContain(CA)
+    })
+
+    it('names the asset and the key for a field that is not declared', () => {
+      const problems = errors(withAssets([asset([component({ [FLD2]: 'x' }, CT, { id: CA })])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', FLD2])
+      expect(problems[0]?.message).toContain(`Asset ${ASSET}`)
+      expect(problems[0]?.message).toContain(FLD2)
+    })
   })
 
   describe('IDs', () => {
@@ -1030,6 +1075,13 @@ describe('validateModel: assets', () => {
       expect(problems[0]?.path).toEqual(['assets', 0, 'enabled'])
       expect(problems[0]?.message).toContain(`Asset ${ASSET}`)
     })
+
+    it('names the component and `enabled` for a component flag that is not a boolean', () => {
+      const problems = errors(withAssets([asset([component({}, CT, { id: CA, enabled: 'no' })])]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'enabled'])
+      expect(problems[0]?.message).toContain(CA)
+    })
   })
 
   describe('references from an asset', () => {
@@ -1056,6 +1108,67 @@ describe('validateModel: assets', () => {
       expect(problems[0]?.message).toBe(
         `Asset ${ASSET} has the field "target" of "Link", which refers to the entity "${ENT2}", and no entity has that ID`,
       )
+    })
+
+    it('names the asset and the prefix e_ for a reference with an ID of a component', () => {
+      const problems = errors({ definitions: [appBar(), refType], entities: [entity()], assets: [asset([link(C1)])] })
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', REF])
+      expect(problems[0]?.message).toContain(`Asset ${ASSET}`)
+      expect(problems[0]?.message).toContain('"e_" is necessary')
+    })
+
+    describe('a reference list of an asset', () => {
+      const listType = { id: CT2, label: 'Group', fields: [{ id: REF, label: 'members', type: 'reference-list' }] }
+      const group = (members: unknown[]) => component({ [REF]: members }, CT2, { id: CA })
+      const check = (members: unknown[]) =>
+        errors({ definitions: [appBar(), listType], entities: [entity()], assets: [asset([group(members)])] })
+
+      it('names the index for an item that repeats an earlier item', () => {
+        const problems = check([ENT, ENT])
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', REF, 1])
+        expect(problems[0]?.message).toContain(`Asset ${ASSET}`)
+        expect(problems[0]?.message).toContain('repeats')
+      })
+
+      it('names the index for an item that is not an entity ID', () => {
+        const problems = check([ENT, C1])
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', REF, 1])
+        expect(problems[0]?.message).toContain('"e_" is necessary')
+      })
+    })
+
+    describe('a component field and an asset field of an asset', () => {
+      const useType = {
+        id: CT2,
+        label: 'Use',
+        fields: [
+          { id: REF, label: 'part', type: 'component' },
+          { id: FLD2, label: 'icon', type: 'asset' },
+        ],
+      }
+      const check = (fields: Record<string, unknown>) =>
+        errors({
+          definitions: [appBar(), useType],
+          entities: [],
+          assets: [asset([component(fields, CT2, { id: CA })])],
+        })
+
+      it('names the prefix c_ for a component field with an ID that is not a component ID', () => {
+        const problems = check({ [REF]: ENT })
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', REF])
+        expect(problems[0]?.message).toContain('"c_" is necessary')
+      })
+
+      it('names the prefix a_ for an asset field with an ID that is not an asset ID', () => {
+        const problems = check({ [FLD2]: ENT })
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', FLD2])
+        expect(problems[0]?.message).toContain('"a_" is necessary')
+      })
     })
   })
 })
@@ -1295,6 +1408,17 @@ describe('validateModel: bytes and asset fields', () => {
       expect(problems[0]?.message).toBe(
         `Field "image" of Component type "Picture" requires the component type "${missing}", which is not defined`,
       )
+    })
+
+    it('names the requires problems in the order of the definitions', () => {
+      const first = 'ct_00000000-0000-4000-8000-000000000001'
+      const second = 'ct_00000000-0000-4000-8000-000000000002'
+      const other = { ...pictureType({ requires: second }), id: CT3, label: 'Photo' }
+      const problems = errors(data([pictureType({ requires: first }), other], [], []))
+      expect(problems.map((problem) => problem.path)).toEqual([
+        ['definitions', 0, 'fields', 0, 'requires'],
+        ['definitions', 1, 'fields', 0, 'requires'],
+      ])
     })
 
     it('accepts requires for a component type that the definitions list later', () => {

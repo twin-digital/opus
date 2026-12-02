@@ -10,6 +10,7 @@ import { UPDATE_ID, createUpdate } from './update.js'
 const COLORED = 'ct_22222222-2222-4222-8222-222222222222'
 const OTHER = 'ct_33333333-3333-4333-8333-333333333333'
 const COLOR = 'fld_22222222-2222-4222-8222-222222222222'
+const PTR = 'fld_44444444-4444-4444-8444-444444444444'
 const E1 = 'e_11111111-1111-4111-8111-111111111111'
 const A = 'c_11111111-1111-4111-8111-111111111111'
 const B = 'c_22222222-2222-4222-8222-222222222222'
@@ -67,6 +68,7 @@ const harness = async (first: ScriptSet, initial: Model = model()) => {
   return {
     input,
     update,
+    store: () => hub.read().store as Model,
     reload,
     tick: () => input.submit(timeInputs.advance(50)),
     resume: () => input.submit(timeInputs.setRunning(true)),
@@ -111,6 +113,49 @@ const faulted = async (seen: string[], extra: Handlers = {}, initial: Model = mo
 }
 
 describe('a reload while a fault is held', () => {
+  it('holds the names of the corrected scripts in sorted order', async () => {
+    const first = { ...watching('v2', []), digest: 'v2', digests: { Color: 'Color:v1', Other: 'Other:v2' } }
+    const { reload, update } = await faulted([])
+    await reload(first)
+    await reload(watching('v3', []))
+    expect(update().missed?.corrected).toEqual(['Color', 'Other'])
+  })
+
+  it('runs a later handler of one component against the model that the earlier handler wrote', async () => {
+    const RED = '#ff0000'
+    const { set, reload, resume, next, store } = await faulted([], {
+      reload: () => ({ color: BLACK }),
+      changed: () => ({ color: RED }),
+    })
+    await set(A, RED)
+    await reload(next())
+    await resume()
+    expect(store().entities[0]?.components.map((c) => c.fields[COLOR])).toEqual([RED, BLACK])
+  })
+
+  it('reads a reference that an earlier handler wrote in the same input', async () => {
+    const RED = '#ff0000'
+    const linked = model()
+    linked.definitions[0]?.fields.push({
+      id: PTR,
+      label: 'ptr',
+      type: 'component',
+      requires: [{ name: 'color', type: 'string' }],
+    })
+    const { set, reload, resume, store } = await faulted([], {}, linked)
+    const script = colorScript({
+      reload: (_props, { self }) => (self.component === A ? { ptr: B } : undefined),
+      changed: (_props, { ref }) => {
+        const target = ref('ptr')
+        return target ? { color: target.color } : undefined
+      },
+    })
+    await set(A, RED)
+    await reload(setOf('v2', { ...script, props: { color: COLOR, ptr: PTR } }, otherScript({})))
+    await resume()
+    expect(store().entities[0]?.components[0]?.fields[COLOR]).toBe(BLUE)
+  })
+
   it('sets the code, keeps the fault, runs no handler, and holds the names of the changed scripts', async () => {
     const seen: string[] = []
     const { reload, next, update } = await faulted(seen)
@@ -127,6 +172,17 @@ describe('a reload while a fault is held', () => {
     const { reload, update } = await faulted([])
     await reload(setOf('v2', otherScript({})))
     await reload(setOf('v3', colorScript({}), otherScript({ start: () => undefined })))
+    expect(update().missed?.reloaded).toEqual(['Color', 'Other'])
+    expect(update().missed?.corrected).toEqual(['Color', 'Other'])
+  })
+
+  it('keeps the names of an earlier held reload when a later reload changes other scripts', async () => {
+    const { reload, update } = await faulted([])
+    const first = setOf('v2', colorScript({}), otherScript({}))
+    await reload({ ...first, digests: { Color: 'Color:v2', Other: 'Other:v1' } })
+    expect(update().missed?.corrected).toEqual(['Color'])
+    const second = setOf('v3', colorScript({}), otherScript({}))
+    await reload({ ...second, digests: { Color: 'Color:v2', Other: 'Other:v3' } })
     expect(update().missed?.reloaded).toEqual(['Color', 'Other'])
     expect(update().missed?.corrected).toEqual(['Color', 'Other'])
   })

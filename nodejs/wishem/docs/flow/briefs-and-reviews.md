@@ -21,8 +21,11 @@ A test of one requirement does not find a fault that needs two features in a seq
 - The final reviewer compares the runtime units that the change adds or changes with the container diagram and its table, and runs `node nodejs/wishem/docs/architecture/render.mjs --check`. The check replaces the comparison of the imports by hand. A package, a process, or a relationship that the document does not show is a finding of the grade Important. Reason: the change that added the clock package did not add it to the document, and a milestone with two changes has no review of the full milestone that would find it.
 - The final reviewer runs the checks of each package that depends on a changed package, and not only of the changed packages. The final reviewer also runs the tests of these packages. Run `build typecheck test` with the turbo filter `...<package>` (the package and its dependents). Reason: a change of a library package can break the types of a package that imports it (see #663), and a test of a dependent can fail in CI when only the type check ran (a test of `update` failed on #773).
 - The final reviewer also runs `test:ui` of each changed package that has it, and of each dependent that has it: `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run test:ui --filter ...<package>`. The browser tests run in the Docker image of the `scripts/browser-server.ts` of the package, and the Godot tests run Godot in Docker. A container with no browser or no Godot is not a reason to skip them. Split a long run by file only where the script gives the file to its test runner. Reason: the final review of #842 did not run `test:ui` of `workbench-app` ("no browser"), and CI found two failing Playwright tests after the finisher marked the pull request ready.
+- A reviewer may use a valid receipt of `check-change.mjs` in place of its own run of the same checks (build, type check, lint, tests, `test:ui`, repeats). The reviewer runs `verify` itself, in its own worktree, and uses the receipt only when the first output line is `RECEIPT valid`. The line `NARROWED by --need ...` of the final reviewer is expected. A `NARROWED` line with `--packages` or `--base` means that the receipt does not cover the whole change. A task reviewer runs `node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt>`. The final reviewer runs `node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> --need build,typecheck,lint,test,ui`. A receipt with the output `RECEIPT not needed` or `RECEIPT not valid` does not count. The reviewer still does the test guide, its own probes, its break checks, and each check that the receipt does not hold. A receipt for another commit does not count. See [`flow/scripts.md`](scripts.md#check-changemjs).
 - Each review checks the margin rule for automated tests with real processes or a browser (see "The steps that a person does").
 - An integration of a branch that is behind `main` (a merge of `main` with conflicts) lists, in its report, each **Agreed** item of the issue and each requirement that the merge resolution changes. The review of the integration compares the resolution with each item of the issue, not only with the report. Reason: the integration of #497 replaced the native `disabled` of the button with `aria-disabled`, against decision 2 of the issue, and its report said that no agreed item changed. The review found it.
+- The owner decided on 2026-12-01 that a review of a change whose files are only tests (plus changesets) uses sonnet. A review of anything that belongs to the flow stays with opus: `docs/autonomous-flow.md`, `docs/flow/`, `docs/flow-scripts/` (its tests also), `docs/break-test-rules.md`, hooks, and briefs. The plan review and the final review of each other change stay with opus.
+- A fix that changes only text (comments and documents) and no file of the flow (`docs/autonomous-flow.md`, `docs/flow/`, `docs/flow-scripts/`, `docs/break-test-rules.md`, hooks, and briefs) needs no re-review. The lead agent reads its diff. The owner decided this on 2026-12-01.
 - A change with one task has one review: the final review of the full branch. The diff of the task is the diff of the branch, so a review of the task reads the same code.
 
 ## The size of a plan
@@ -47,6 +50,16 @@ The owner adopted these rules on 2026-11-30. The reasons are in [tokens](tokens.
 ## The review of a plan
 
 - A plan gets one review and one fix round. After that, a small text fix of the plan is permitted (sonnet), and the task reviews of the apply find the rest. The retrospective reports each gap of a plan that a task review or a final review found, and the cost of the implementers. If the plans get worse or the implementers cost more, the lead agent proposes a change of this rule.
+
+## Fix rounds
+
+A fix brief holds these items:
+
+- The class of each finding (for example "a wait with no own limit", "a read of a caught value"), not only the place. The fixer finds each instance of the class in the full diff of the change, and lists the places that it checked.
+- The stopping rule of the class: the cases that the fix must cover, named in the first brief (for example "each hostile value of an input"). Do not leave the cases open for the next review.
+- The text of each spec and guide that the fix must follow. A fixer makes no decision where a spec says nothing. It reports the gap.
+- At most about 12 findings for one fixer. Above this, the lead agent starts two fixers from the start.
+- The report of the fixer holds `git show --stat HEAD` and, for each new test, the failing line from a run with the code broken.
 
 ## Follow-up issues
 
@@ -75,4 +88,6 @@ A brief of a planner holds each item. A brief of a task reviewer and of a final 
 - One changeset for each distinct change, as `~/.claude/rules/changesets.md` says.
 - The margin rule, the hold point, and the restored values for the automated tests of the test guide (see "The steps that a person does"). A brief of an implementer holds them, and a brief of a reviewer holds the check of them.
 - The outline, the size limit, and the task extracts (see [The size of a plan](#the-size-of-a-plan)).
+- Send independent reads in one turn. Start the reads of a task with `read-pack.mjs` and `read-many.mjs` (see [The scripts](scripts.md#the-scripts)).
+- When the scout ran (see [scout](scout.md)), the brief gives the path of `places.txt`. The planner or the reviewer uses it to find places. It still searches when a place that it needs is not in the list. The places are not findings and not requirements. It reads each diff and each requirement that it judges itself.
 - A planner does not drop or reduce a feature that the owner named in the issue or in a decision. When the full feature costs much work, the planner plans it in more tasks, or asks the owner. Reason: the owner overruled #650, which left out the arrows of the package view.

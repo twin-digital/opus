@@ -60,6 +60,13 @@ describe('describeBytes of an image', () => {
     expect(describeBytes(SVG_NO_SIZE)).toEqual({ mediaType: 'image/svg+xml', size: SVG_NO_SIZE.length })
   })
 
+  it.each([
+    ['a width of 0', gif(0, 5)],
+    ['a height of 0', gif(5, 0)],
+  ])('gives no size for an image with %s', (_name, data) => {
+    expect(describeBytes(data)).toEqual({ mediaType: 'image/gif', size: data.length })
+  })
+
   it('does not swap the size of a JPEG for its orientation', () => {
     expect(describeBytes(jpeg(30, 20, 6))).toMatchObject({ mediaType: 'image/jpeg', width: 30, height: 20 })
   })
@@ -85,7 +92,7 @@ describe('describeBytes of other bytes', () => {
     expect(describeBytes(TGA_BYTES)).toEqual({ mediaType: 'application/octet-stream', size: TGA_BYTES.length })
   })
 
-  it('gives no size for a BMP with the width 0', () => {
+  it('gives no size and application/octet-stream for a BMP', () => {
     expect(describeBytes(BMP_WIDTH_0)).toEqual({ mediaType: 'application/octet-stream', size: BMP_WIDTH_0.length })
   })
 
@@ -96,6 +103,13 @@ describe('describeBytes of other bytes', () => {
   it('does not take a media type of an image from the writer for bytes that are not an image', () => {
     expect(describeBytes(text('hello'), { mediaType: 'image/png' }).mediaType).toBe('application/octet-stream')
   })
+
+  it.each(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'])(
+    'does not take the media type %s from the writer for text',
+    (mediaType) => {
+      expect(describeBytes(text('hello'), { mediaType })).toEqual({ mediaType: 'application/octet-stream', size: 5 })
+    },
+  )
 
   it('ignores a media type of the writer that is not valid', () => {
     expect(describeBytes(text('hello'), { mediaType: 'wav', extension: '.wav' }).mediaType).toBe('audio/wav')

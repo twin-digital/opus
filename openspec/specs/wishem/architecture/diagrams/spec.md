@@ -83,6 +83,11 @@ The architecture document SHALL hold a C4 component diagram of the page of the w
 - **WHEN** a view gets the component of an asset and the URL of its bytes through the prop `wishem`, and the renderer gets the URL from the port
 - **THEN** the label of the relationship from the views to the renderer names the read of assets, the text of the renderer says that it gives a view the components of assets and the URLs of bytes, and the document says that the browser gets the bytes of an image from the address of the page
 
+#### Scenario: The product panel imports files
+
+- **WHEN** the product panel gets thumbnails with `bytesUrl`, posts files to `/import`, and sends `product/add-asset` through the input port
+- **THEN** the component diagram shows a relationship from the product panel to the workbench process with the label "Gets thumbnails, sends imported files [HTTP]", the relationship from the product panel to the client of the hub names `add-asset`, and the row of the product panel names the assets section
+
 ### Requirement: The entity diagram of the model folder
 
 The architecture document SHALL hold an entity diagram of the model folder, in `nodejs/wishem/docs/architecture/entities-model-folder-light.svg` and `entities-model-folder-dark.svg`. The diagram SHALL show each entity of the model folder, its keys, and each relationship with its cardinality. The diagram SHALL apply to each model folder: the model folder of the workbench and the product folder have the same entities.
@@ -273,7 +278,12 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: A page that gets bytes
 
 - **WHEN** the workbench process answers `/bytes/<hash>` and `/constructs/<id>/bytes/<hash>` for the page
-- **THEN** the container diagram shows the relationship "Gets page code and bytes [HTTP]" from the page to the workbench process
+- **THEN** the container diagram shows the relationship "Gets page code and bytes, sends imported files [HTTP]" from the page to the workbench process
+
+#### Scenario: A page that imports files
+
+- **WHEN** the page of the workbench posts a file to `/import` of the workbench process
+- **THEN** the container diagram shows the relationship "Gets page code and bytes, sends imported files [HTTP]" from the page to the workbench process, a relationship from the designer to the page that names the import of files, and the row of the workbench process names `POST /import`
 
 ### Requirement: The package dependency view
 
@@ -417,7 +427,7 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 #### Scenario: The page connects through the Vite development server
 
 - **WHEN** the Vite development server serves the page code and passes the WebSocket at `/link` and the requests for `/bytes/` to the workbench construct
-- **THEN** the component diagram shows the page outside the process boundary, a relationship from the page to the Vite development server with the label "Gets page code and bytes [HTTP]", and a relationship from the Vite development server to the workbench construct with the label "Passes the link and bytes [WebSocket, HTTP]", and the row of the Vite development server names the paths `/bytes/<hash>` and `/constructs/<id>/bytes/<hash>`
+- **THEN** the component diagram shows the page outside the process boundary, a relationship from the page to the Vite development server with the label "Gets page code and bytes, sends imported files [HTTP]", and a relationship from the Vite development server to the workbench construct with the label "Passes the link and bytes [WebSocket, HTTP]", and the row of the Vite development server names the paths `/bytes/<hash>` and `/constructs/<id>/bytes/<hash>`
 
 #### Scenario: A change adds a part to the workbench process
 
@@ -438,6 +448,11 @@ The architecture document SHALL hold a C4 component diagram of the workbench pro
 
 - **WHEN** each storage subsystem writes the bytes of its model folder to its hidden byte store and gives `put` and `read` through `Construct.bytes`
 - **THEN** the component diagram shows the hidden byte stores outside the process boundary, a relationship from the storage subsystems to them with the label "Reads and writes [file system]", and the row of the workbench construct names the byte indexes `bytes` and `product-bytes`
+
+#### Scenario: The import route keeps the bytes
+
+- **WHEN** the Vite development server answers `POST /import` in a plugin of the start script and calls `put` of `Construct.bytes.product`
+- **THEN** the component diagram shows a relationship from the Vite development server to the storage subsystems with the label "Keeps imported bytes", and the row of the Vite development server names `POST /import`
 
 ### Requirement: The diagrams show the run controls and the stage
 
@@ -470,7 +485,7 @@ The component diagram of the workbench process SHALL show the tool server as a c
 #### Scenario: The package dependency view
 
 - **WHEN** a person runs `render.mjs` after the package `agent` is added
-- **THEN** the view shows `agent` in the layer "Hosts, renderers, and products", with arrows to `core`, `hub`, and `scripts`, and an arrow from `workbench-app` to `agent`
+- **THEN** the view shows `agent` in the layer "Hosts, renderers, and products", with arrows to `core`, `hub`, `renderer-react`, and `scripts`, and an arrow from `workbench-app` to `agent`
 
 ### Requirement: The package dependency view leaves out a package for the version only
 
@@ -527,3 +542,17 @@ The description of the component diagram of the workbench process and its table 
 
 - **WHEN** a person compares the labels of the relationships of the container diagram and of the component diagram of the workbench process with `origin/main`
 - **THEN** each label is the same
+
+### Requirement: The diagrams show the code check process
+
+The container diagram and the component diagram of the workbench process SHALL show the code check process outside the boundary of the workbench process, and its relationship to the part that starts it. The container diagram SHALL show that the workbench process reads the workbench scripts folder.
+
+#### Scenario: The code check process in the container diagram
+
+- **WHEN** the tool server starts the code check process for a check of code
+- **THEN** the container diagram shows the code check process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and sends code [child process, IPC]", and a relationship from the workbench process to the workbench scripts folder with the label "Reads [file system]", and the table row of the code check process says that its worker thread checks the code, and that it runs no code of the designer, writes no file, and has no network
+
+#### Scenario: The code check process in the component diagram
+
+- **WHEN** a tool of the tool server checks code
+- **THEN** the component diagram of the workbench process shows a relationship from the tool server to the code check process with the label "Starts, stops, and sends code [child process, IPC]"

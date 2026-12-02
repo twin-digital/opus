@@ -1,5 +1,12 @@
 # @thrashplay/music
 
+## 0.10.2
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- 85a1178: The studio server test of an early client exit waits for each clip lookup before it ends the request.
+
 ## 0.10.1
 
 ### Patch Changes

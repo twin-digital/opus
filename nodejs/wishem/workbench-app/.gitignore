@@ -18,3 +18,7 @@
 .e2e-bytes-product/
 .e2e-bytes-scripts/
 .e2e-bytes-views/
+.e2e-import-model/
+.e2e-import-product/
+.e2e-import-scripts/
+.e2e-import-views/

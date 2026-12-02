@@ -39,4 +39,17 @@ describe('ModelError', () => {
       expect(error.message).toContain(problem.message)
     }
   })
+
+  it('gives the problems in the message in the order of the list', () => {
+    const error = thrownBy({
+      definitions: [],
+      entities: [
+        { id: ENT, components: [{ id: C1, type: CT, fields: {} }] },
+        { id: 'e_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', components: [{ id: C2, type: CT, fields: {} }] },
+      ],
+    })
+    const [first, second] = error.problems.map((problem) => error.message.indexOf(problem.message))
+    expect(first).toBeGreaterThanOrEqual(0)
+    expect(second).toBeGreaterThan(first)
+  })
 })

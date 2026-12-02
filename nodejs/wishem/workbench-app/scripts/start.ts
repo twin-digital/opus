@@ -7,7 +7,7 @@ import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { startToolServer, type ToolServer } from '@thrashplay/wishem-agent'
+import { startToolServer, type CodeCheckerOptions, type ToolServer } from '@thrashplay/wishem-agent'
 import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
@@ -34,6 +34,7 @@ import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
+import { importPlugin } from './import-bytes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
 
@@ -81,6 +82,8 @@ export interface WorkbenchOptions {
   onAssetScan?: (store: string, scan: AssetScan) => void
   /** For tests: called after each write of the asset files. `store` is `store` or `product`. */
   onAssetWrite?: (store: string, write: AssetWrite) => void
+  /** For tests: the options of the code checker of the tool server. */
+  checker?: CodeCheckerOptions
   /** Default: write to the terminal. */
   log?: (line: string) => void
 }
@@ -562,8 +565,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     tools = await startToolServer({
       hub: construct.hub,
       port: toolPort,
+      ...(options.checker === undefined ? {} : { checker: options.checker }),
       folders: {
-        workbench: { views },
+        workbench: {
+          views,
+          ...(scripts === undefined ? {} : { scripts: resolve(scripts) }),
+          ...(options.views === undefined ? { viewsImportRoot: resolve(packageRoot, 'src') } : {}),
+        },
         ...(product === undefined ?
           {}
         : {
@@ -606,6 +614,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,
             read: (hash) => construct.bytes.product.read(hash),
           }),
+          importPlugin(() => (product === undefined ? undefined : construct.bytes.product), { log }),
         ],
         ...(productViews === undefined ? {} : { resolve: { dedupe: ['react', 'react-dom'] } }),
         server: {

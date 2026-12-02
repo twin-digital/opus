@@ -3,11 +3,12 @@
 // The beforeAll limit and the limits of the 12 tests add up to 15 + 9 * 5 + 20 + 2 * 10 = 100 seconds.
 import { createServer } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { cleanupRuns, linkOf, runProduct, until } from './run-process.js'
+import { cleanupRuns, groupAlive, linkOf, runProduct, until } from './run-process.js'
 import { makeRunBuild } from './run-build.js'
 import type { RunBuild } from './run-build.js'
 
 const BUILD_MS = 15_000
+const USAGE = 'usage: node run.mjs [--port <number>] [--paused] [--godot <path> [-- <godot argument>...]]'
 const FAST_MS = 5_000
 const RUN_MS = 20_000
 const START_MS = 10_000
@@ -25,6 +26,13 @@ afterAll(async () => {
 afterEach(cleanupRuns)
 
 describe('run.mjs of a real build: the options and the start', () => {
+  it('names the port and the limits in the line for a port that is too large', { timeout: FAST_MS }, async () => {
+    const started = runProduct(build.folder, ['--port', '70000'], { exitMs: FAST_MS })
+
+    expect(await started.exit).toBe(2)
+    expect(started.output()).toContain('wishem: the port must be a number from 0 to 65535, not "70000"')
+  })
+
   it.each([
     ['an empty port', ['--port', '']],
     ['a port of 65536', ['--port', '65536']],
@@ -37,7 +45,7 @@ describe('run.mjs of a real build: the options and the start', () => {
     const started = runProduct(build.folder, args, { exitMs: FAST_MS })
 
     expect(await started.exit).toBe(2)
-    expect(started.output()).toContain('usage: node run.mjs')
+    expect(started.output()).toContain(USAGE)
     expect(started.output()).toMatch(/^wishem: \S/m)
     expect(linkOf(started.output())).toBeUndefined()
   })
@@ -87,6 +95,31 @@ describe('run.mjs of a real build: the options and the start', () => {
     } finally {
       await new Promise((resolve) => blocker.close(resolve))
     }
+  })
+
+  it('ends with exit code 2 for a start limit of 0', { timeout: FAST_MS }, async () => {
+    const started = runProduct(build.folder, ['--port', '0'], {
+      env: { WISHEM_TEST_START_LIMIT_MS: '0' },
+      exitMs: FAST_MS,
+    })
+
+    expect(await started.exit).toBe(2)
+    expect(started.output()).toContain('WISHEM_TEST_START_LIMIT_MS must be a positive integer, not "0"')
+    expect(linkOf(started.output())).toBeUndefined()
+  })
+
+  it('keeps a construct process that listens in the start limit', { timeout: RUN_MS }, async () => {
+    const started = runProduct(build.folder, ['--port', '0'], { env: { WISHEM_TEST_START_LIMIT_MS: '1000' } })
+    await until(
+      () => linkOf(started.output()) !== undefined,
+      () => started.output(),
+    )
+
+    await new Promise((resolve) => setTimeout(resolve, 1800))
+
+    expect(started.output()).not.toContain('did not start')
+    expect(started.child.exitCode).toBeNull()
+    expect(groupAlive(started)).toBe(true)
   })
 
   it(

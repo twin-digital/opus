@@ -1,9 +1,21 @@
+// @vitest-environment node
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PRODUCT_SCRIPTS_MODULE_ID, runConfig } from './run-config.js'
+
+const directory = vi.hoisted(() => ({ descending: false }))
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  const readdirSync = ((...args: Parameters<typeof actual.readdirSync>) => {
+    const names = actual.readdirSync(...args)
+    return directory.descending && Array.isArray(names) ? [...names].sort().reverse() : names
+  }) as typeof actual.readdirSync
+  return { ...actual, readdirSync }
+})
 
 const RESOLVED = `\0${PRODUCT_SCRIPTS_MODULE_ID}`
 
@@ -52,6 +64,13 @@ describe('runConfig', () => {
     expect(config.plugins).toEqual([])
   })
 
+  it.each(['run', 'construct'] as const)('reads no config file and logs only warnings (%s)', (entry) => {
+    const config = runConfig({ entry, outDir: '/out' })
+
+    expect(config.configFile).toBe(false)
+    expect(config.logLevel).toBe('warn')
+  })
+
   it.each(['run', 'construct'] as const)('builds one file for Node.js 24 with no source map (%s)', (entry) => {
     const config = runConfig({ entry, outDir: '/out' })
     const output = (config.build?.rolldownOptions?.output ?? {}) as { codeSplitting?: unknown; format?: unknown }
@@ -79,11 +98,11 @@ describe('runConfig', () => {
       const plugin = scriptsPlugin()
 
       expect(call(plugin.resolveId, PRODUCT_SCRIPTS_MODULE_ID)).toBe(RESOLVED)
-      expect(call(plugin.load, RESOLVED)).toBe('export const sources = []')
+      expect(call(plugin.load, RESOLVED)).toBe('export const load = async () => []')
       expect(call(plugin.load, 'other')).toBeUndefined()
     })
 
-    it('imports each code file and each sidecar of the folder, in the order of the names', async () => {
+    it('imports each code file with its own dynamic import and a scope, in the order of the names', async () => {
       await writeFile(join(folder, 'B.script.json'), JSON.stringify({ componentType: 'ct_b' }))
       await writeFile(join(folder, 'B.ts'), 'export default {}')
       await writeFile(join(folder, 'A.script.json'), JSON.stringify({ componentType: 'ct_a' }))
@@ -93,12 +112,32 @@ describe('runConfig', () => {
 
       const text = String(call(scriptsPlugin(folder).load, RESOLVED))
 
-      expect(text).toContain(`import * as code0 from ${JSON.stringify(join(folder, 'A.ts'))}`)
-      expect(text).toContain(`import * as code1 from ${JSON.stringify(join(folder, 'B.ts'))}`)
+      expect(text).toContain(`run(scope, () => import(${JSON.stringify(join(folder, 'A.ts'))}))`)
+      expect(text).toContain(`run(scope, () => import(${JSON.stringify(join(folder, 'B.ts'))}))`)
+      expect(text).not.toMatch(/^import /m)
       expect(text).not.toContain('gen')
       expect(text.indexOf('"A"')).toBeLessThan(text.indexOf('"B"'))
+      expect(text.match(/const scope = /g)).toHaveLength(2)
       expect(text).toContain('"sidecar":{"componentType":"ct_a"}')
-      expect(text).toContain('code: code0')
+    })
+
+    it('imports the code files in the order of the names when the folder lists them in reverse', async () => {
+      await writeFile(join(folder, 'A.script.json'), JSON.stringify({ componentType: 'ct_a' }))
+      await writeFile(join(folder, 'B.script.json'), JSON.stringify({ componentType: 'ct_b' }))
+      directory.descending = true
+
+      const text = String(call(scriptsPlugin(folder).load, RESOLVED))
+
+      directory.descending = false
+      expect(text.indexOf('"A"')).toBeLessThan(text.indexOf('"B"'))
+    })
+
+    it('writes the sidecar as compact JSON', async () => {
+      await writeFile(join(folder, 'A.script.json'), JSON.stringify({ componentType: 'ct_a', x: [1] }, null, 2))
+
+      const text = String(call(scriptsPlugin(folder).load, RESOLVED))
+
+      expect(text).toContain('"sidecar":{"componentType":"ct_a","x":[1]}')
     })
 
     it('replaces the stub module of the product process', () => {

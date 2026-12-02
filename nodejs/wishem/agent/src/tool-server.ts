@@ -4,6 +4,8 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { checkAccess } from './access.js'
+import { createCodeChecker } from './check/checker.js'
+import type { CodeCheckerOptions } from './check/checker.js'
 import { GUIDE_FOLDER } from './guide.js'
 import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
@@ -22,6 +24,8 @@ export interface ToolServerOptions {
   port?: number
   /** Default: `guide/` of the package. */
   guideFolder?: string
+  /** For tests only: the options of the code checker. */
+  checker?: CodeCheckerOptions
   /** For tests only: a call waits for this promise before it sends its input. */
   holdBeforeSubmit?: (tool: string) => Promise<void>
 }
@@ -42,6 +46,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
   const stores = options.stores ?? DEFAULT_STORES
   const guideFolder = options.guideFolder ?? GUIDE_FOLDER
   let url = ''
+  const checker = createCodeChecker(options.checker)
   const sessions = createSessionRegistry(options.hub, () => url)
 
   const handler = createMcpHandler(
@@ -56,6 +61,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         stores,
         folders: options.folders,
         guideFolder,
+        checker,
         isOpen: session.isOpen,
         ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),
       })
@@ -87,7 +93,15 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
   let closing: Promise<void> | undefined
   const close = () => {
     closing ??= (async () => {
+      let checkerError: unknown
+      let hasCheckerError = false
       await sessions.closeAll()
+      try {
+        await checker.close()
+      } catch (error) {
+        checkerError = error
+        hasCheckerError = true
+      }
       await handler.close()
       server.closeAllConnections()
       await new Promise<void>((resolve) => {
@@ -95,6 +109,9 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
           resolve()
         })
       })
+      if (hasCheckerError) {
+        throw checkerError
+      }
     })()
     return closing
   }

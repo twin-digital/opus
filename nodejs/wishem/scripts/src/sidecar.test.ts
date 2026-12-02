@@ -53,8 +53,10 @@ describe('parseScriptSidecar', () => {
     ['a name that starts with a digit', { '2nd': FIELD }],
     ['a value that is not a text', { color: 3 }],
     ['a list', [FIELD]],
+    ['an empty list', []],
     ['null', null],
     ['a text', FIELD],
+    ['an empty text', ''],
   ])('fails with %s in the prop map', (_label, props) => {
     const error = failure({ componentType: TYPE, props })
     expect(error).toBeInstanceOf(ScriptError)

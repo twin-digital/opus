@@ -9,7 +9,9 @@ A script is two files in the folder of the scripts of the product:
 - `<Name>.ts`: the code file. Its default export is an object of handlers.
 - `<Name>.script.json`: the sidecar. It holds the `componentType` (the ID of one component type) and the prop map `props`.
 
-A component type has one script or none. Use `readScript` to read both files of a script. You have no tool that writes a script yet. The tools that write scripts come later (#875). Now you only read scripts. Use `query` to see which component types have a script.
+A component type has one script or none. Use `readScript` to read both files of a script. Use `checkScript` to check the code of a script. `checkScript` writes nothing. No tool writes a script yet. The tool that writes scripts comes later (#1015). Use `query` to see which component types have a script.
+
+Each target can have a scripts folder. See the topic `workbench-and-product`.
 
 The sidecar maps the name of each prop to the ID of a field:
 
@@ -27,7 +29,7 @@ The default export has one handler for each event that the script uses. A handle
 - `props`: one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A `reference` field gives the ID of an entity. A `reference-list` field gives a list of IDs.
 - `context`: the event, the component, `random`, `ref`, and the lookups. See "The context".
 
-A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise."
+A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise." Do not start asynchronous work in a handler: an error of that work gives no fault and no input. The process prints one line, `the script <name> has an asynchronous error: <message>`, one time for each load of the script, and it continues. The message has one line and at most 500 characters, and `...` follows a cut message. These cases can still end the process: code that removes the listeners of the process, calls `process.exit`, or replaces `console.error` or `process.send`, a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, a list value of a result that has code (a Proxy, a getter, a `toJSON`, or an iterator), and an error of a Wishem class that a script imports.
 
 This script adds 1 to `count` at each tick:
 
@@ -47,13 +49,24 @@ export default script
 
 The props and the context are frozen. A handler never changes them.
 
+## Check a script
+
+Call `checkScript` with the target, the name, and the code. The check has these parts:
+
+- It reads the sidecar `<Name>.script.json`, or takes the argument `sidecar` (`componentType` and, when you give it, `props`).
+- With no `props`, the check makes the prop map from the labels of the fields of the component type (see the topic `sidecars`), and gives it in the result.
+- It gives the problems of the code with the file, the line, and the column. It runs no handler.
+
+Correct each problem of a check, and call `checkScript` again. Tell the designer that code is correct only when the check has no problem.
+
 ## The rules of a script
 
 - A handler is a pure function. Use only the props, the context, and constants.
 - Use `random()` of the context. Never use `Math.random` or `Date.now`. A replay and a rewind must give the same result.
 - Keep no state at module level. Keep state in a field of the component.
 - A code file uses only TypeScript syntax that Node.js can strip. It imports types with `import type`.
-- A code file imports no package, except the types of `@thrashplay/wishem-scripts`.
+- A script imports only files of its folder and types of `@thrashplay/wishem-scripts`. It imports no other package and no Node.js module. A value import of a file of the folder names the file that Node.js loads: the `.ts` path, for example `./colors.ts`. A `.json` file needs `with { type: 'json' }`. A path out of the folder, a reference directive, and `// @ts-nocheck` are problems.
+- The generated types come from `./<Name>.script.gen.js` with `import type`. The check makes this file in memory, so it passes even when the file is not on the disk yet.
 - A script can read the files of its scripts folder and of the Wishem packages that it imports. A script cannot write a file, start a process or a worker, or read the environment. Each of these attempts is a fault with the text `ERR_ACCESS_DENIED`.
 
 ## The events
@@ -174,7 +187,7 @@ A product that does not run gets no event. The product construct sends `start` f
 
 ## A fault
 
-A handler faults when it throws, returns a promise, returns a value that is not an object (an array, a `Map`, a `Date`, an `Error`, a `RegExp`, and a function are not), returns a prop that the prop map does not have, or returns a value that the store refuses. Then:
+A handler faults when it throws, returns a promise, returns a value that is not an object (an array, a `Map`, a `Date`, an `Error`, a `RegExp`, a function, and an object with another `Symbol.toStringTag` such as a module namespace are not; a `Map` with the tag `Object` is accepted), returns a prop that the prop map does not have, or returns a value that the store refuses. Then:
 
 - The change that caused the event applies to the model. No write of a handler of that change applies.
 - The product records the fault: the script, the event, the entity, the component, and the message.

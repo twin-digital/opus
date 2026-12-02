@@ -93,6 +93,12 @@ pnpm --filter @thrashplay/wishem release-assets
 
 The archive writer starts at the packages in `LAUNCHER_PACKAGES` (`src/archive/packages.ts`). `dependencies` of this package holds each Wishem package except `docs-check`, so a new version of a Wishem package gives this package a new version. The archive holds only the closure of `LAUNCHER_PACKAGES`. The test `src/wishem-dependencies.test.ts` of `docs-check` checks `dependencies`.
 
+## The packages of the code check
+
+The installed `@thrashplay/wishem-agent` checks the code of a script and of a view with `typescript`. The check reads the type packages `@types/react` and `@types/react-dom`, and `csstype` of `@types/react`. The archive holds none of these packages. `dependencies` of the archive gives an exact version of `typescript`, `@types/react`, and `@types/react-dom`, and npm installs them with their licences (`typescript` Apache-2.0, the others MIT). They add about 26 MB to an install.
+
+`typescript` is in `dependencies` of `agent`. The writer takes the versions of `@types/react` and `@types/react-dom` from the folder of `agent`, because `agent` lists them in `devDependencies`. The constant `TYPE_PACKAGES` in `src/archive/packages.ts` names them. The writer refuses two versions of one package with the reason `version-conflict`. A product build does not hold these packages.
+
 ## Release steps
 
 The release `@thrashplay/wishem@<version>` is a changesets release. The CI run of `main` makes it when the Version Packages pull request merges. The job `release-assets` of `publish.yaml` runs the script `release-assets` and uploads `wishem-workbench-<version>.tgz`, `sample-product.tar.gz`, and `SHA256SUMS` to it.

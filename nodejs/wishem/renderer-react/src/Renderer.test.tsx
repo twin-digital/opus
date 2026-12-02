@@ -591,6 +591,15 @@ describe('Renderer', () => {
       expect(error).not.toHaveBeenCalled()
     })
 
+    it('draws nothing for a component whose type has a view and has no definition', () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const model = baseModel()
+      const withoutA = { ...model, definitions: model.definitions.filter(({ id }) => id !== CT_A) }
+      const port = { read: () => ({ store: withoutA }), subscribe: () => () => undefined } as unknown as PortReader
+      draw(port)
+      expect(wrappers()).toHaveLength(0)
+    })
+
     it('draws nothing for an entity that has no component of a type, and logs no error', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
       draw(startWorld(baseModel()).output, tableOf(sourceA, { name: 'B', componentType: CT_B, view: () => <b /> }))
@@ -852,25 +861,44 @@ describe('Renderer', () => {
       expect(seen.at(-1)).toBe(first)
     })
 
-    it('gives a new wishem after a change of the definition', async () => {
+    it('gives a new wishem after a change of the definition: the tools refuse a name whose field is lost', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
       const seen: ViewTools[] = []
-      const { input, output } = startWorld(baseModel())
-      render(output, tableOf(SEEN_VIEW_SOURCE(seen)), input)
-      const before = new Set(seen)
-      const model = baseModel()
+      let model = baseModel()
+      const listeners = new Set<() => void>()
+      const port = {
+        read: () => ({ store: model }),
+        subscribe: (listener: () => void) => {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+      } as unknown as PortReader
+      const submit = vi.fn(() => Promise.resolve({ ok: true as const, seq: 1 }))
+      render(port, tableOf(SEEN_VIEW_SOURCE(seen)), { submit })
+      const current = model
 
+      model = {
+        ...current,
+        definitions: current.definitions.map((definition) =>
+          definition.id === CT_A ? { ...definition, fields: [] } : definition,
+        ),
+      }
+      act(() => {
+        listeners.forEach((listener) => {
+          listener()
+        })
+      })
+      let outcome: Awaited<ReturnType<ViewTools['setField']>> | undefined
       await act(async () => {
-        await input.submit(
-          inputs.replaceModel({
-            ...model,
-            definitions: model.definitions.map((definition) =>
-              definition.id === CT_A ? { ...definition, label: 'Header' } : definition,
-            ),
-          }),
-        )
+        outcome = await (seen.at(-1) as ViewTools).setField('title', 'x')
       })
 
-      expect(before.has(seen.at(-1) as ViewTools)).toBe(false)
+      expect(submit).not.toHaveBeenCalled()
+      expect(outcome).toMatchObject({
+        ok: false,
+        reason: 'invalid',
+        problems: [{ message: 'No field has the prop name "title"' }],
+      })
     })
 
     it('gives a new wishem after a change of the input port', () => {

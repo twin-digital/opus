@@ -556,6 +556,72 @@ describe('the storage subsystem for files', () => {
       }
     })
 
+    it('writes a component type that comes back to the file of its ID', async () => {
+      await place(path.join(definitionsFolder(), 'other.json'), second)
+      await eventually(() => store().definitions.length === 2)
+      expect((await client.submit(inputs.removeComponentType({ componentType: CT2 }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 1)
+      expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 2)
+      expect(await definitionNames()).toEqual([`${CT}.json`, `${CT2}.json`].sort())
+    })
+
+    it('reports no lost change after the removal of a component type', async () => {
+      await place(definitionFile(CT2), second)
+      await eventually(() => store().definitions.length === 2)
+      expect((await client.submit(inputs.removeComponentType({ componentType: CT2 }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 1)
+      await storage.close()
+      expect(lines.filter((line) => line.includes('does not hold the last changes'))).toEqual([])
+    })
+
+    it('makes the definitions folder for a new component type', async () => {
+      await rm(definitionsFolder(), { recursive: true })
+      await pause(200)
+      expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
+      await eventually(() =>
+        readDefinition(CT2).then(
+          () => true,
+          () => false,
+        ),
+      )
+      expect(await readDefinition(CT2)).toEqual(second)
+    })
+
+    it('lists only the JSON files when a write comes before the first read', async () => {
+      const other = await mkdtemp(path.join(tmpdir(), 'wishem-storage-'))
+      await mkdir(path.join(other, 'definitions'))
+      const original = JSON.stringify(definition('AppBar'))
+      await writeFile(path.join(other, 'definitions', `${CT}.json`), original)
+      await writeFile(path.join(other, 'definitions', 'a-copy.txt'), original)
+      await writeFile(path.join(other, 'state.json'), JSON.stringify(state('Wishem')))
+      const read = validateModel((await actualRead(other)).data)
+      if (!read.ok) {
+        throw new Error('the fixture is not correct')
+      }
+      const otherHub = createHub({ subsystems: [createStore({ model: read.model })] })
+      const otherStorage = attachModelFolderStorage({
+        folder: other,
+        hub: otherHub,
+        first: read.model,
+        log: () => undefined,
+      })
+      otherHub.start()
+      try {
+        const peer = otherHub.attach({ id: 'peer', kind: 'input' })
+        const changed = { ...read.model, definitions: [definition('Changed')] } as Model
+        expect((await peer.submit(inputs.replaceModel(changed))).ok).toBe(true)
+        await eventually(async () =>
+          (await readFile(path.join(other, 'definitions', `${CT}.json`), 'utf8')).includes('Changed'),
+        )
+        expect(await readFile(path.join(other, 'definitions', 'a-copy.txt'), 'utf8')).toBe(original)
+      } finally {
+        await otherStorage.close()
+        otherHub.stop()
+        await rm(other, { recursive: true, force: true })
+      }
+    })
+
     it('writes only the file of the component type for a new field', async () => {
       await actualFs.rename(definitionFile(), path.join(definitionsFolder(), 'color.json'))
       await place(path.join(definitionsFolder(), 'other.json'), second)
@@ -698,6 +764,85 @@ describe('the storage subsystem for files', () => {
       await finish(3)
       expect(order).toEqual([flickerFile, 'state.json', ctFile])
       expectCorrectAndQuiet()
+    })
+
+    describe('with more than one step before or after state.json', () => {
+      const CTX = 'ct_a1b2c3d4-0001-4a1b-8c2d-3e4f5a6b7c01'
+      const CTY = 'ct_a1b2c3d4-0002-4a1b-8c2d-3e4f5a6b7c02'
+      const FX = 'fld_a1b2c3d4-0003-4a1b-8c2d-3e4f5a6b7c03'
+      const FY = 'fld_a1b2c3d4-0004-4a1b-8c2d-3e4f5a6b7c04'
+      const FY2 = 'fld_a1b2c3d4-0005-4a1b-8c2d-3e4f5a6b7c05'
+      const fileOf = (id: string) => `definitions/${id}.json`
+      const needs = (id: string, label: string, field: string, requires: string) => ({
+        id,
+        label,
+        fields: [{ id: field, label: 'link', type: 'asset' as const, requires }],
+      })
+      const plain = (id: string, label: string, fields: string[]) => ({
+        id,
+        label,
+        fields: fields.map((field) => ({ id: field, label: field.slice(-2), type: 'string' as const })),
+      })
+      const appBar = () => definition('AppBar')
+      const bare = () => ({ ...appBar(), fields: [] })
+      const bareEntity = () => ({ id: E, enabled: true, components: [comp(E, CT)] })
+
+      /** Writes the first model and clears the record of the order. */
+      const setUp = async (model: object, steps: number) => {
+        recordOrder()
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(steps)
+        order.length = 0
+        folders.length = 0
+        recordOrder()
+      }
+
+      it('writes a new component type before a new component type that requires it', async () => {
+        recordOrder()
+        const model = {
+          definitions: [appBar(), needs(CTX, 'Needs', FX, CTY), plain(CTY, 'Target', [FY])],
+          entities: store().entities,
+          assets: [],
+        }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(2)
+        expect(order).toEqual([fileOf(CTY), fileOf(CTX)])
+        expectCorrectAndQuiet()
+      })
+
+      it('keeps the given order of new component types that require each other', async () => {
+        recordOrder()
+        const model = {
+          definitions: [appBar(), needs(CTX, 'First', FX, CTY), needs(CTY, 'Second', FY, CTX)],
+          entities: store().entities,
+          assets: [],
+        }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(2)
+        expect(order).toEqual([fileOf(CTX), fileOf(CTY)])
+        expect(folders.at(-1)?.ok).toBe(true)
+      })
+
+      it('writes state.json before the late steps, so that an asset that is removed does not block a step', async () => {
+        const holder = { id: A1, enabled: true, components: [comp(A1, CT, { [FLD]: 'y' })] }
+        await setUp({ definitions: [appBar(), flicker], entities: store().entities, assets: [holder] }, 2)
+        const model = { definitions: [bare()], entities: [bareEntity()], assets: [] }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(3)
+        expect(order).toEqual(['state.json', fileOf(CT), `rm ${fileOf(CTF)}`])
+        expectCorrectAndQuiet()
+      })
+
+      it('removes a component type before the type that it requires', async () => {
+        const target = plain(CTX, 'Target', [FX])
+        const user = needs(CTY, 'Needs', FY, CTX)
+        await setUp({ definitions: [appBar(), target, user], entities: store().entities, assets: [] }, 2)
+        const model = { definitions: [appBar()], entities: store().entities, assets: [] }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(2)
+        expect(order).toEqual([`rm ${fileOf(CTY)}`, `rm ${fileOf(CTX)}`])
+        expectCorrectAndQuiet()
+      })
     })
 
     it('writes the assets in the same step as the entities', async () => {
@@ -1646,13 +1791,13 @@ describe('The option targets', () => {
         }
       })
     })
-    // One step: a temporary file in the same folder, and a rename.
-    const file = path.join(folder, 'state.json')
+    // One step: a temporary file outside the watched folder, and a rename.
+    const temporary = `${folder}.part`
     await actualWriteFile(
-      `${file}.part`,
+      temporary,
       JSON.stringify(generatorState({ [TARGET]: SPRITE_COMPONENT, [OTHER_TARGET]: SPRITE_COMPONENT })),
     )
-    await actualFs.rename(`${file}.part`, file)
+    await actualFs.rename(temporary, path.join(folder, 'state.json'))
     await replaced
     await new Promise((resolve) => setImmediate(resolve))
   }
@@ -1679,7 +1824,9 @@ describe('The option targets', () => {
   it('gives no target when the option is absent', async () => {
     await editAndWait()
     const found = lines.filter((line) => line.includes('warning'))
-    expect(found).toHaveLength(2)
-    expect(found[0]).toContain('and no component has that ID')
+    expect(found).toEqual([
+      expect.stringContaining('and no component has that ID'),
+      expect.stringContaining('and no component has that ID'),
+    ])
   })
 })

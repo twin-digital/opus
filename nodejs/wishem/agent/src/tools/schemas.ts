@@ -33,6 +33,36 @@ export const readViewSchema = z.object({
 
 export type ReadViewArgs = z.infer<typeof readViewSchema>
 
+const sidecarSchema = z
+  .object({
+    componentType: z.string().describe('The ID of the component type of the code.'),
+    props: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe('The map from prop names to field IDs. Leave it out to use the labels of the fields.'),
+  })
+  .describe('The sidecar of the code. Leave it out to use the sidecar file of the name.')
+
+const checkShape = {
+  target: targetSchema,
+  code: z.string().describe('The full text of the code to check.'),
+  sidecar: sidecarSchema.optional(),
+}
+
+export const checkScriptSchema = z.object({
+  ...checkShape,
+  name: z.string().describe('The name of a script, for example "Color".'),
+})
+
+export type CheckScriptArgs = z.infer<typeof checkScriptSchema>
+
+export const checkViewSchema = z.object({
+  ...checkShape,
+  name: z.string().describe('The name of a view, for example "AppBar".'),
+})
+
+export type CheckViewArgs = z.infer<typeof checkViewSchema>
+
 const idSchema = (what: string) => z.string().describe(`The ID of ${what}.`)
 
 const valueSchema = z

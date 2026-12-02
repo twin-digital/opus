@@ -420,6 +420,30 @@ describe('the clock and the scripts of the product process', () => {
 })
 
 describe('the bytes of the product process', () => {
+  const rejected = async (root: string) => {
+    const error: unknown = await startProductProcess({ root, port: 0, log: () => undefined }).catch(
+      (caught: unknown) => caught,
+    )
+    return error as Error & { reason?: string }
+  }
+
+  it('rejects a bytes.json that is not correct with the reason bytes', { timeout: TEST_MS }, async () => {
+    const root = await build()
+    await writeFile(join(root, 'bytes.json'), '{ not json')
+
+    expect(await rejected(root)).toMatchObject({ reason: 'bytes', message: 'bytes.json is not correct' })
+  })
+
+  it('rejects a bytes.json that cannot be read with the reason bytes', { timeout: TEST_MS }, async () => {
+    const root = await build()
+    await mkdir(join(root, 'bytes.json'))
+
+    const error = await rejected(root)
+
+    expect(error.reason).toBe('bytes')
+    expect(error.message).toMatch(/^bytes\.json cannot be read: .*EISDIR/)
+  })
+
   const origin = (product: ProductProcess) => `http://127.0.0.1:${String(portOf(product.linkUrl))}`
   const get = (product: ProductProcess, path: string, init: RequestInit = {}) =>
     fetch(`${origin(product)}${path}`, { signal: AbortSignal.timeout(WAIT_MS), ...init })

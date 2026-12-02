@@ -1,5 +1,18 @@
 # @thrashplay/wishem-renderer-godot
 
+## 0.2.0
+
+### Minor Changes
+
+- 277a081: The GDScript remote port has `bytes_url(hash)`, which gives the URL of the bytes of a content hash.
+
+### Patch Changes
+
+- 44d040b: The packages use the new versions of `renderer-react`, `renderer-pixi`, and `sample-product`, which draw the images of assets.
+- 77e0aa0: Read a model or the props of a model with a `component` field.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- dc1fdb5: Build the Docker image on a Node.js 26 base image. The images that use pnpm install corepack with npm.
+
 ## 0.1.0
 
 ### Minor Changes

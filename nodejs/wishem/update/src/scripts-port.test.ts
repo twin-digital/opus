@@ -1,6 +1,6 @@
 import { createStore, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { TIME_ID, createTime, startClock, timeInputs, type ClockTimer, type TimePart } from '@thrashplay/wishem-clock'
-import { createHub, hubInputs, type Hub } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, type Hub, type SubmitResult } from '@thrashplay/wishem-hub'
 import type { LoadedScript, ScriptSet } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { createScriptLibrary } from './library.js'
@@ -497,5 +497,201 @@ describe('reloaded', () => {
     await controls.submit(hubInputs.rewind(hub.seq))
     await flush()
     expect(types(hub).at(-1)).toBe('controls:hub/rewind')
+  })
+})
+
+describe('attachScripts: the fault of a refused update/start', () => {
+  it('gives the fault the seq of the hub', async () => {
+    const { handlers } = failingAt(1)
+    const { hub, controls } = build(handlers)
+    const first = attachScripts(hub)
+    await controls.submit(timeInputs.advance(50))
+    await flush()
+    first.close()
+    const faults: ScriptFault[] = []
+    attachScripts(hub, { onFault: (fault) => faults.push(fault) })
+    await flush()
+    expect(faults).toHaveLength(1)
+    expect(faults[0]?.seq).toBe(hub.seq)
+    expect(hub.seq).toBeGreaterThan(0)
+  })
+})
+
+/**
+ * A hub that shows a part `update` with no start, and a port that answers each submit with `submit`.
+ */
+const stubHub = (submit: () => Promise<SubmitResult>) => {
+  const state = { [UPDATE_ID]: { begun: false, fault: null } }
+  const port = { read: () => state, submit, subscribe: () => () => undefined, close: () => undefined }
+  return { status: 'running', seq: 3, read: () => state, attach: () => port } as unknown as Hub
+}
+
+const refusal = (reason: string, problems: readonly { message: string }[]) =>
+  ({ ok: false, reason, problems }) as unknown as SubmitResult
+
+describe('attachScripts: the message of a refused update/start', () => {
+  const messageOf = async (submit: () => Promise<SubmitResult>) => {
+    const faults: ScriptFault[] = []
+    attachScripts(stubHub(submit), { onFault: (fault) => faults.push(fault) })
+    await flush()
+    return faults.map((fault) => fault.message)
+  }
+
+  it('joins the messages of the problems with a semicolon', async () => {
+    const problems = [{ message: 'a' }, { message: 'b' }]
+    expect(await messageOf(() => Promise.resolve(refusal('invalid', problems)))).toEqual(['a; b'])
+  })
+
+  it('gives the reason when the refusal has no problem', async () => {
+    expect(await messageOf(() => Promise.resolve(refusal('invalid', [])))).toEqual(['invalid'])
+  })
+
+  it('gives the message of an error that the hub rejects with', async () => {
+    expect(await messageOf(() => Promise.reject(new Error('lost')))).toEqual(['lost'])
+  })
+
+  it('gives the text of a value that the hub rejects with and that is not an error', async () => {
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+    expect(await messageOf(() => Promise.reject('plain'))).toEqual(['plain'])
+  })
+
+  it('sends update/start one time when no rewind and no resume follows the refusal', async () => {
+    let calls = 0
+    await messageOf(() => {
+      calls += 1
+      return calls === 1 ?
+          Promise.resolve(refusal('invalid', [{ message: 'a' }]))
+        : new Promise<SubmitResult>(() => undefined)
+    })
+    expect(calls).toBe(1)
+  })
+})
+
+describe('attachScripts: the pause of a fault', () => {
+  it('sends no pause when the part time does not run', () => {
+    const fault = { script: 'Thing', event: 'start', entity: '', component: '', message: 'm', seq: 1 }
+    const state = { [UPDATE_ID]: { begun: true, fault }, [TIME_ID]: { running: false } }
+    const sent: string[] = []
+    let listener: ((event: unknown) => void) | undefined
+    const port = {
+      read: () => state,
+      submit: (input: { type: string }) => {
+        sent.push(input.type)
+        return new Promise<SubmitResult>(() => undefined)
+      },
+      subscribe: (next: (event: unknown) => void) => {
+        listener = next
+        return () => undefined
+      },
+      close: () => undefined,
+    }
+    const hub = { status: 'running', seq: 3, read: () => state, attach: () => port } as unknown as Hub
+    attachScripts(hub)
+    listener?.({ type: 'applied', input: { seq: 1, source: 'other', type: 'x', payload: null } })
+    expect(sent).toEqual([UPDATE_START])
+  })
+})
+
+/**
+ * A hub with a fixed state. `emit` gives an applied input to the listener of the port.
+ * `sent` holds the type of each input that the port submits.
+ */
+const eventHub = (state: Record<string, unknown>, result: () => Promise<SubmitResult>) => {
+  const sent: string[] = []
+  const counts = { unsubscribed: 0, closed: 0 }
+  let listener: ((event: unknown) => void) | undefined
+  const port = {
+    read: () => state,
+    submit: (input: { type: string }) => {
+      sent.push(input.type)
+      return result()
+    },
+    subscribe: (next: (event: unknown) => void) => {
+      listener = next
+      return () => {
+        counts.unsubscribed += 1
+      }
+    },
+    close: () => {
+      counts.closed += 1
+    },
+  }
+  const hub = { status: 'running', seq: 3, read: () => state, attach: () => port } as unknown as Hub
+  const emit = (source: string, type: string, payload: unknown = null) => {
+    listener?.({ type: 'applied', input: { seq: 1, source, type, payload } })
+  }
+  return { hub, sent, counts, emit }
+}
+
+const pending = () => new Promise<SubmitResult>(() => undefined)
+
+describe('attachScripts: the checks and the flags of the port', () => {
+  it('throws when the hub has no update subsystem', () => {
+    const hub = createHub({ subsystems: [createTime()] })
+    hub.start()
+    expect(() => attachScripts(hub)).toThrow('The hub has no subsystem "update".')
+  })
+
+  it('gives the refusal of update/start as a fault with no entity and no component', async () => {
+    const faults: ScriptFault[] = []
+    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, () =>
+      Promise.resolve(refusal('invalid', [{ message: 'a' }])),
+    )
+    attachScripts(hub, { onFault: (fault) => faults.push(fault) })
+    await flush()
+    expect(faults).toEqual([
+      { script: UPDATE_ID, event: UPDATE_START, entity: '', component: '', message: 'a', seq: 3 },
+    ])
+  })
+
+  it('calls the next listener when a listener throws', async () => {
+    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, () =>
+      Promise.resolve(refusal('invalid', [{ message: 'a' }])),
+    )
+    const messages: string[] = []
+    const port = attachScripts(hub, {
+      onFault: () => {
+        throw new Error('listener')
+      },
+    })
+    port.onFault((fault) => messages.push(fault.message))
+    await flush()
+    expect(messages).toEqual(['a'])
+  })
+
+  it('sends no second update/start after a rewind while the first one has no applied input', async () => {
+    const { hub, sent, emit } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, () =>
+      Promise.resolve({ ok: true } as unknown as SubmitResult),
+    )
+    attachScripts(hub)
+    await flush()
+    emit('other', 'hub/rewind')
+    expect(sent).toEqual([UPDATE_START])
+  })
+
+  it('keeps the pause flag when a different source pauses the time', () => {
+    const fault = { script: 'Thing', event: 'start', entity: '', component: '', message: 'm', seq: 1 }
+    const state = { [UPDATE_ID]: { begun: true, fault }, [TIME_ID]: { running: true } }
+    const { hub, sent, emit } = eventHub(state, pending)
+    attachScripts(hub)
+    emit('other', 'x')
+    emit('other', 'time/set-running', { running: false })
+    expect(sent.filter((type) => type === 'time/set-running')).toHaveLength(1)
+  })
+
+  it('removes its listener and closes its port on close', () => {
+    const { hub, counts } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, pending)
+    attachScripts(hub).close()
+    expect(counts).toEqual({ unsubscribed: 1, closed: 1 })
+  })
+
+  it('names the missing library in the refusal of a reload', async () => {
+    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, pending)
+    const port = attachScripts(hub)
+    expect(await port.reload({ scripts: [], digests: {}, digest: 'd' })).toEqual({
+      ok: false,
+      reason: 'invalid',
+      problems: [{ message: 'The scripts port has no library.' }],
+    })
   })
 })

@@ -5,12 +5,12 @@ import { byteIndexInputs, createByteIndex, createStore } from '@thrashplay/wishe
 import type { Asset, ByteEntry, ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { PRODUCT_BYTES_ID, readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub, hubInputs } from '@thrashplay/wishem-hub'
-import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
+import type { Hub, Input, Port, SubmitResult } from '@thrashplay/wishem-hub'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
-import type { ConstructManager } from './construct-manager.js'
+import type { ConstructManager, ConstructManagerOptions } from './construct-manager.js'
 import { constructInputs, createConstructList } from './construct-list.js'
 import type { ConstructEntry, ConstructList } from './construct-list.js'
 import { CONSTRUCT_MANAGER_ID } from './ids.js'
@@ -80,7 +80,7 @@ describe('attachConstructManager with a byte index', () => {
   let tester: Port
   let manager: ConstructManager
 
-  const attach = (entries: ByteIndexPart = { [H1]: RING }) => {
+  const attach = (entries: ByteIndexPart = { [H1]: RING }, options: Partial<ConstructManagerOptions> = {}) => {
     hub = createHub({
       subsystems: [
         createStore(),
@@ -95,6 +95,7 @@ describe('attachConstructManager with a byte index', () => {
       hub,
       log: () => undefined,
       launch: inProcessLauncher({ scripts: sampleScripts }),
+      ...options,
     })
   }
 
@@ -139,6 +140,94 @@ describe('attachConstructManager with a byte index', () => {
     play()
       .record()
       .filter((recorded) => recorded.type === type && recorded.source === CONSTRUCT_MANAGER_ID)
+
+  it('sends no bytes to a construct that has no byte index, and logs no error', async () => {
+    const lines: string[] = []
+    const inner = inProcessLauncher({ scripts: sampleScripts })
+    attach(
+      { [H1]: RING },
+      {
+        log: (line) => lines.push(line),
+        launch: async (request, hooks) => {
+          const launched = await inner(request, hooks)
+          const read = () => {
+            const { bytes: _bytes, ...rest } = launched.reader.read()
+            return rest
+          }
+          return { ...launched, reader: { ...launched.reader, read } }
+        },
+      },
+    )
+    await start()
+    await tester.submit(addBytes(H2))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(lines.filter((line) => line.includes('construct manager:'))).toEqual([])
+    expect(managed('bytes/add')).toHaveLength(0)
+  })
+
+  it('logs the refusal of a bytes/add that the construct gives', async () => {
+    const lines: string[] = []
+    const inner = inProcessLauncher({ scripts: sampleScripts })
+    const refusal: SubmitResult = {
+      ok: false,
+      reason: 'invalid',
+      problems: [{ message: 'Refused by the test.', path: [] }],
+    }
+    attach(
+      { [H1]: RING },
+      {
+        log: (line) => lines.push(line),
+        launch: async (request, hooks) => {
+          const launched = await inner(request, hooks)
+          const submit = (input: Input) =>
+            input.type === 'bytes/add' ? Promise.resolve(refusal) : launched.input.submit(input)
+          return { ...launched, input: { ...launched.input, submit } }
+        },
+      },
+    )
+    await start()
+    await tester.submit(addBytes(H2))
+    await eventually(() => lines.includes('wishem: construct play: the bytes were refused: Refused by the test.'))
+  })
+
+  it('sends no bytes/add after a step back that the construct refuses', async () => {
+    const refusal: SubmitResult = {
+      ok: false,
+      reason: 'invalid',
+      problems: [{ message: 'Refused by the test.', path: [] }],
+    }
+    const gate = { refuse: false }
+    const adds: Input[] = []
+    const inner = inProcessLauncher({ scripts: sampleScripts })
+    attach(
+      { [H1]: RING },
+      {
+        launch: async (request, hooks) => {
+          const launched = await inner(request, hooks)
+          const submit = (input: Input) => {
+            if (input.type === 'bytes/add') {
+              adds.push(input)
+            }
+            return gate.refuse && (input.type === 'bytes/add' || input.type === 'hub/rewind') ?
+                Promise.resolve(refusal)
+              : launched.input.submit(input)
+          }
+          return { ...launched, input: { ...launched.input, submit } }
+        },
+      },
+    )
+    await start()
+    await send({ type: 'time/advance', payload: { ms: 50 } })
+    gate.refuse = true
+    await tester.submit(addBytes(H2))
+    await eventually(() => adds.length === 1)
+    const result = await tester.submit(constructInputs.rewind({ construct: 'play', ticks: 1 }))
+    expect(result.ok).toBe(true)
+    const seq = result.ok ? result.seq : -1
+    await eventually(() => entry('play')?.lastSend?.seq === seq)
+    expect(entry('play')?.lastSend?.result).toMatchObject({ ok: false })
+    expect(adds).toHaveLength(1)
+  })
 
   it('starts play with the entries of product-bytes', async () => {
     attach()

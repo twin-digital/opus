@@ -23,7 +23,13 @@ vi.mock('node:fs', async (importOriginal) => ({
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...actual, rename: vi.fn(actual.rename), writeFile: vi.fn(actual.writeFile), rm: vi.fn(actual.rm) }
+  return {
+    ...actual,
+    readdir: vi.fn(actual.readdir),
+    rename: vi.fn(actual.rename),
+    writeFile: vi.fn(actual.writeFile),
+    rm: vi.fn(actual.rm),
+  }
 })
 
 vi.mock('@thrashplay/wishem-core', async (importOriginal) => {
@@ -171,7 +177,13 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     return gate.release
   }
 
-  const writtenFiles = () => vi.mocked(fsp.rename).mock.calls.map(([, to]) => path.relative(folder, String(to)))
+  /** The files whose write ended, in the order of the writes. */
+  const writtenFiles = () => {
+    const { calls, settledResults } = vi.mocked(fsp.rename).mock
+    return calls
+      .filter((_call, index) => settledResults[index]?.type === 'fulfilled')
+      .map(([, to]) => path.relative(folder, String(to)))
+  }
   const removedFiles = () =>
     vi
       .mocked(fsp.rm)
@@ -211,6 +223,8 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     vi.mocked(readModelFolder).mockImplementation(actualRead)
     vi.mocked(fsp.writeFile).mockReset()
     vi.mocked(fsp.writeFile).mockImplementation(actualFs.writeFile)
+    vi.mocked(fsp.readdir).mockReset()
+    vi.mocked(fsp.readdir).mockImplementation(actualFs.readdir)
     vi.mocked(fsp.rename).mockReset()
     vi.mocked(fsp.rename).mockImplementation(actualFs.rename)
     vi.mocked(fsp.rm).mockReset()
@@ -395,6 +409,26 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     expect(await fileTitle()).toBe('Wishem')
     await setTitle('B')
     await eventually(async () => (await fileTitle()) === 'B')
+  })
+
+  describe('The file of a definition that two files hold', () => {
+    it('writes the changed definition to the first file by name', async () => {
+      await rm(path.join(folder, 'definitions', `${CT}.json`))
+      for (const name of ['a.json', 'b.json']) {
+        await writeFile(path.join(folder, 'definitions', name), JSON.stringify(definition))
+      }
+      const actualList = actualFs.readdir as (...args: unknown[]) => Promise<string[]>
+      vi.mocked(fsp.readdir).mockImplementation((async (target: string, ...rest: unknown[]) => {
+        const names = await actualList(target, ...rest)
+        return target.endsWith('definitions') ? [...names].sort().reverse() : names
+      }) as never)
+      start()
+      await firstRead()
+      const model = { ...store(), definitions: [{ ...definition, label: 'Caption' }] } as unknown as Model
+      await client.submit(inputs.replaceModel(model))
+      await eventually(() => writtenFiles().length > 0)
+      expect(writtenFiles()).toEqual([path.join('definitions', 'a.json')])
+    })
   })
 
   describe('A write request for a store that the writer already checked', () => {

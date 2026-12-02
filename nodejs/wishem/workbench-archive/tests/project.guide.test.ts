@@ -1,20 +1,34 @@
-// Steps 4 to 9, 13, and 14 of the test guide of the change 544-distribute-workbench, with the installed workbench.
+// Steps 4 to 9, 13, and 14 of the test guide of the change 544-distribute-workbench, and step 11 of the change 1014-check-script-view, with the installed workbench.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import type { TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { cleanup, PACKAGE, REPO, run, start, tempFolder, waitFor, waitForAsync, within } from './support.ts'
+import {
+  cleanup,
+  PACKAGE,
+  REPO,
+  run,
+  start,
+  tempFolder,
+  waitFor,
+  waitForAsync,
+  within,
+  writeArchive,
+} from './support.ts'
 import type { Proc } from './support.ts'
 
-// Measured: the writer 0.5 s, the install 40 s in CI, the start of the workbench 2 s, the crawl 1 s.
-const WRITE_MS = 15_000
+// Measured: the writer 0.65 s locally and 4.5 s with a CPU load of 5 times, the install 40 s in CI, the start of the workbench 2 s, the crawl 1 s.
+const WRITE_MS = 60_000
 const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const START_MS = 30_000
 const CRAWL_MS = 30_000
 const STOP_MS = 20_000
+// Measured: the whole step 11, with the process start and the five checks, 1.1 s locally.
+const CHECK_MS = 30_000
 const POLL_MS = 15_000
 // Measured: the save of an asset file to the new hash in the part, less than 0.1 s.
 const BYTES_MS = 30_000
@@ -50,6 +64,36 @@ interface Hub {
   webSocketChannel(socket: WebSocket): Promise<unknown>
 }
 
+const COUNT = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+const COUNT_DEFINITION = { id: COUNT, label: 'Count', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] }
+const COLOR_DEFINITION = { id: COLOR, label: 'Color', fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }] }
+
+interface Problem {
+  file: string
+  line?: number
+  code?: string
+}
+interface Checker {
+  checkCode(
+    kind: 'script' | 'view',
+    name: string,
+    code: string,
+    sidecar: string,
+    definitions: object[],
+    files: { folder: string; importRoot?: string },
+  ): Promise<{ problems: Problem[] }>
+  close(): Promise<void>
+}
+
+const readJsonFolder = async (folder: string): Promise<object[]> =>
+  Promise.all(
+    (await readdir(folder))
+      .sort()
+      .map(async (name) => JSON.parse(await readFile(join(folder, name), 'utf8')) as object),
+  )
+
 let root = ''
 let wishem = ''
 let work = ''
@@ -60,20 +104,16 @@ let storeInputs: (store?: string) => { setField(input: object): unknown }
 let constructInputs: { start(id: string): unknown }
 const sockets: WebSocket[] = []
 
-const setup = async () => {
+const setup = async (t: Pick<TestContext, 'diagnostic'>) => {
   const out = await tempFolder()
   const prefix = await tempFolder()
   work = await tempFolder()
   project = join(work, 'my-game')
   root = join(prefix, 'lib', 'node_modules', '@thrashplay', 'wishem')
   wishem = join(prefix, 'bin', 'wishem')
-  const written = await run(
-    'the writer',
-    process.execPath,
-    [join(PACKAGE, 'scripts', 'write-archive.ts'), '--version', '0.1.0-test', '--out', out],
-    WRITE_MS,
-  )
+  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out], WRITE_MS)
   assert.equal(written.code, 0, written.lines.join('\n'))
+  const installStarted = Date.now()
   const install = await run(
     'the install',
     'npm',
@@ -82,6 +122,7 @@ const setup = async () => {
     out,
   )
   assert.equal(install.code, 0, install.lines.join('\n'))
+  t.diagnostic(`the install: ${String(Date.now() - installStarted)} ms (limit ${String(INSTALL_MS)} ms)`)
   marker = join(out, 'installed')
   await writeFile(marker, '')
   const packages = join(root, 'node_modules', '@thrashplay')
@@ -206,7 +247,7 @@ const crawl = async (page: string) => {
 
 await test('the project of the installed workbench', async (t) => {
   t.after(teardown)
-  await setup()
+  await setup(t)
 
   await t.test(
     'step 4: wishem new makes the project, and refuses a folder that is not empty',
@@ -247,6 +288,100 @@ await test('the project of the installed workbench', async (t) => {
       assert.equal(onFile.code, 1)
       assert.deepEqual(onFile.lines, [`wishem: ${file} is not a folder, or a part of its path is a file`])
       assert.equal(await readFile(file, 'utf8'), 'keep')
+    },
+  )
+
+  await t.test(
+    'step 11: the installed agent package checks the views and the scripts of the project',
+    { timeout: 240_000 },
+    async () => {
+      const agent = (await import(
+        pathToFileURL(join(root, 'node_modules', '@thrashplay', 'wishem-agent', 'dist', 'index.js')).href
+      )) as { createCodeChecker(options: object): Checker }
+      const pids = new Set<number>()
+      const exits = new Map<number, Promise<void>>()
+      const exitWaiters = new Map<number, () => void>()
+      const checker = agent.createCodeChecker({
+        timeoutMs: CHECK_MS,
+        onStarted: (pid: number) => {
+          pids.add(pid)
+          exits.set(
+            pid,
+            new Promise<void>((resolve) => {
+              exitWaiters.set(pid, resolve)
+            }),
+          )
+        },
+        onExit: (pid: number) => exitWaiters.get(pid)?.(),
+      })
+      const views = join(project, 'product', 'views', 'react')
+      const scripts = join(project, 'product', 'scripts')
+      const helper = join(scripts, 'shade.ts')
+      try {
+        assert.equal(existsSync(join(project, 'node_modules')), false)
+        const viewCode = (body: string) =>
+          "import { useState } from 'react'\n" +
+          "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\n" +
+          "import type { Values } from './Count.view.gen.ts'\n" +
+          `interface P { count: number | undefined; wishem: ViewTools<Values> }\n${body}\nexport default V\n`
+        const goodView = viewCode('const V = ({ count }: P) => { const [n] = useState(count ?? 0); return <p>{n}</p> }')
+        const wrongView = viewCode('const V = ({ count }: P) => <p>{String(count).nope}</p>')
+        const viewSidecar = JSON.stringify({ kind: 'react', componentType: COUNT, props: { count: COUNT_FIELD } })
+        const checkView = (code: string) =>
+          checker.checkCode('view', 'Count', code, viewSidecar, [COUNT_DEFINITION], { folder: views })
+        const good = await within('the good view', checkView(goodView), CHECK_MS)
+        assert.deepEqual(good.problems, [])
+        const wrong = await within('the wrong view', checkView(wrongView), CHECK_MS)
+        assert.equal(wrong.problems[0]?.file, 'Count.tsx')
+        assert.ok(wrong.problems[0]?.line !== undefined)
+        assert.match(wrong.problems[0]?.code ?? '', /^TS\d+$/)
+
+        await writeFile(helper, 'export const shade = (value: string): string => `${value}!`\n')
+        const head = "import type { Handlers } from './Color.script.gen.ts'\nimport { shade } from './shade.ts'\n"
+        const scriptSidecar = JSON.stringify({ componentType: COLOR, props: { color: COLOR_FIELD } })
+        const checkScript = (handler: string) =>
+          checker.checkCode(
+            'script',
+            'Color',
+            `${head}export default { 'time/advance': () => ({ color: ${handler} }) } satisfies Handlers\n`,
+            scriptSidecar,
+            [COLOR_DEFINITION],
+            { folder: scripts },
+          )
+        const goodScript = await within('the good script', checkScript("shade('#fff')"), CHECK_MS)
+        assert.deepEqual(goodScript.problems, [])
+        const wrongScript = await within('the wrong script', checkScript('1'), CHECK_MS)
+        assert.equal(wrongScript.problems[0]?.code, 'TS2322')
+        assert.equal(wrongScript.problems[0]?.file, 'Color.ts')
+
+        const appBar = join(root, 'node_modules', '@thrashplay', 'wishem-workbench-app', 'src')
+        const appBarFolder = join(appBar, 'views')
+        const appBarSidecar = await readFile(join(appBarFolder, 'AppBar.view.json'), 'utf8')
+        const definitions = await readJsonFolder(
+          join(root, 'node_modules', '@thrashplay', 'wishem-workbench', 'model', 'definitions'),
+        )
+        const appBarCheck = await within(
+          'the AppBar view',
+          checker.checkCode(
+            'view',
+            'AppBar',
+            await readFile(join(appBarFolder, 'AppBar.tsx'), 'utf8'),
+            appBarSidecar,
+            definitions,
+            { folder: appBarFolder, importRoot: appBar },
+          ),
+          CHECK_MS,
+        )
+        assert.deepEqual(appBarCheck.problems, [])
+        assert.equal(pids.size, 1)
+      } finally {
+        await within('the close of the checker', checker.close(), STOP_MS)
+        await rm(helper, { force: true })
+      }
+      for (const pid of pids) {
+        await within(`the exit of the process ${String(pid)}`, exits.get(pid) as Promise<void>, STOP_MS)
+        assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+      }
     },
   )
 

@@ -678,12 +678,15 @@ describe('buildProduct', () => {
       const file = join(root, 'not-a-folder')
       await writeFile(file, 'x')
 
-      const error: unknown = await buildProduct(base('x', { out: join(file, 'sub'), productViews: VIEWS })).catch(
-        (caught: unknown) => caught,
-      )
+      const logged: string[] = []
+
+      const error: unknown = await buildProduct(
+        base('x', { out: join(file, 'sub'), productViews: VIEWS, log: (line) => logged.push(line) }),
+      ).catch((caught: unknown) => caught)
 
       expect(error).not.toBeInstanceOf(BuildError)
       expect((error as NodeJS.ErrnoException).code).toBe('ENOTDIR')
+      expect(logged).toEqual([])
     })
 
     it('names the file of a problem of the model, and ends with the line that nothing was built', async () => {

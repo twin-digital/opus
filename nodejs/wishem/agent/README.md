@@ -34,6 +34,44 @@ The session attaches one input port with the wish ID as its ID to the hub. Each 
 
 `WishSession.close()` removes the token and closes the port. The server refuses the token of a closed session with `401`. `ToolServer.close()` closes each session, ends the open connections, stops to listen, and releases the port.
 
+## The code checker
+
+`createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, and the text of the generated types. The checker needs no tool server and no hub. It writes no file and runs no code of the designer.
+
+`files` has these fields:
+
+- `folder`: the absolute path of the scripts folder or the views folder. A folder that does not exist is an empty folder.
+- `importRoot`: a folder around `folder`. A view can import the files of this folder. The default is `folder`.
+- `texts`: texts that replace files of `folder`, by the path in `folder` with `/`. The value `null` means that the file does not exist.
+
+The sources of a file have this order: the arguments `code` and `sidecar`, then `texts`, then the disk. A text for the code file, for its sidecar, or for the generated file has no effect.
+
+```typescript
+const checker = createCodeChecker()
+const check = await checker.checkCode('script', 'Color', code, sidecar, definitions, { folder })
+await checker.close()
+```
+
+The check runs in a child process that the checker starts at the first check. The main thread of the process owns the IPC, the time limit, and a worker thread. The worker thread makes the check with TypeScript. The process stays for the next check and ends after `idleMs` with no check. It also ends at `close()` and when the parent process ends. The process has no permission to write, to start a process, or (Node.js 26) to use the network. It has an empty environment. Its working folder is the root of the file system.
+
+A limit or a fault rejects with a `CodeCheckError`. Its `reason` is one of these:
+
+| Reason   | Cause                                                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `time`   | The check needs more than `timeoutMs` (default 10000). The process is stopped.                                                                                                                                                     |
+| `memory` | The check needs more than `memoryMb` (default 512) of JavaScript heap, or the process aborts.                                                                                                                                      |
+| `size`   | The code has more than 262144 bytes, or the sidecar has more than 65536 bytes.                                                                                                                                                     |
+| `files`  | The code imports more than 200 files, a file has more than 262144 bytes, or the files have more than 4194304 bytes together. A link out of the folder, and a file that is not a regular file or cannot be read, also give `files`. |
+| `busy`   | One check runs and 4 wait.                                                                                                                                                                                                         |
+| `closed` | The checker is closed, or `isWanted` gives `false` for a waiting check.                                                                                                                                                            |
+| `failed` | A fault of TypeScript, a process that ends, or a process that cannot start.                                                                                                                                                        |
+
+`memoryMb` is a limit of the JavaScript heap of the worker thread. It is not a limit of the memory of the process. The process holds 150 to 400 MB when idle.
+
+One check runs at a time. At most 4 checks wait, in their order. `isWanted` is called before a waiting check starts. `close()` rejects the running check and each waiting check with `closed`, ends each process, and waits for its exit. It gives the same promise on each call.
+
+The options `onStarted` and `onExit` are for tests. The tests of the process use `dist/check/process.js`, so build the package before you run them.
+
 ## The guide folder
 
 The folder `guide/` holds one Markdown file for each topic. The name of a topic is the name of its file with no `.md`. It matches `^[a-z0-9]+(-[a-z0-9]+)*$`. A file with a different name is not a topic.
@@ -86,7 +124,11 @@ Each read tool has the argument `target`: `workbench` or `product`. The option `
 - `readScript` gives `name`, `code` (`<name>.ts`), and `sidecar` (`<name>.script.json`) of a script.
 - `readView` gives `name`, `code` (`<name>.tsx`), and `sidecar` (`<name>.view.json`) of a view.
 
-A name matches `^[A-Za-z][A-Za-z0-9]*$`. A tool reads no file out of its folder, also through a symbolic link. The target `workbench` has no scripts folder, so `readScript` gives `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
+A name matches `^[A-Za-z][A-Za-z0-9]*$`. A tool reads no file out of its folder, also through a symbolic link. A target with no scripts folder gives `The <target> has no scripts folder.` for `readScript` and for `checkScript`, for example `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
+
+## The check tools
+
+`checkScript` and `checkView` check code with the code checker. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). With no `sidecar`, the tool reads `<name>.script.json` or `<name>.view.json` of the folder. The tool gives `passes`, `problems`, `more`, `warnings`, and, when the sidecar gives types, `props` and `types`. A sidecar with no `props` gets the prop map of the labels. A check writes no file. Each check tool has `readOnlyHint: true`.
 
 ## The change tools
 

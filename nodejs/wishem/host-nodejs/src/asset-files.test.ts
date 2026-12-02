@@ -63,6 +63,22 @@ describe('assetFileName', () => {
     expect(assetFileName({ ...base, name: 'com10' })).toBe('assets/com10.png')
   })
 
+  it.each(['prn', 'aux', 'nul'])('gives the reserved device name %s the suffix -asset', (name) => {
+    expect(assetFileName({ ...base, name })).toBe(`assets/${name}-asset.png`)
+  })
+
+  it('trims the hyphen that a cut at 64 characters leaves at the end', () => {
+    expect(assetFileName({ ...base, name: `${'a'.repeat(63)} b` })).toBe(`assets/${'a'.repeat(63)}.png`)
+  })
+
+  it('uses the word asset for a label of only symbols', () => {
+    expect(assetFileName({ ...base, componentTypeLabel: '!!' })).toBe('assets/asset-5f0e1d2c.png')
+  })
+
+  it('changes the symbols of the digits of the asset ID to hyphens', () => {
+    expect(assetFileName({ ...base, assetId: 'a_AB!!CD12' })).toBe('assets/image-ab-cd12.png')
+  })
+
   it.each([
     ['image/png', '.png'],
     ['image/jpeg', '.jpg'],
@@ -118,12 +134,23 @@ describe('the map', () => {
     expect(parseAssetFileMap(text, [value(H1)])).toEqual(entries)
   })
 
+  it('writes the map as JSON with an indent of two spaces and a final newline', () => {
+    expect(toAssetFileMap([entry()])).toBe(
+      `{\n  "files": [\n    {\n      "path": "assets/a.png",\n      "asset": "${A1}",\n      "component": "${C1}",\n      "field": "${FLD}"\n    }\n  ]\n}\n`,
+    )
+  })
+
   it('ignores a map that is not valid', () => {
     expect(parseAssetFileMap('not json', [value(H1)])).toBeUndefined()
     expect(parseAssetFileMap('{"files": 3}', [value(H1)])).toBeUndefined()
+    expect(parseAssetFileMap('null', [value(H1)])).toBeUndefined()
     expect(parseAssetFileMap('{"files": [{"path": "assets/a.png"}]}', [value(H1)])).toBeUndefined()
     expect(parseAssetFileMap(toAssetFileMap([entry(A1, C1, '../state.json')]), [value(H1)])).toBeUndefined()
     expect(parseAssetFileMap(toAssetFileMap([entry(A1, C1, 'assets/sub/a.png')]), [value(H1)])).toBeUndefined()
+  })
+
+  it.each(['assets/.hidden', 'x/assets/a.png', 'assets/a\\b.png', 'assets/'])('ignores the path %s', (path) => {
+    expect(parseAssetFileMap(toAssetFileMap([entry(A1, C1, path)]), [value(H1)])).toBeUndefined()
   })
 
   it('ignores an entry that names no bytes value of the model', () => {
@@ -255,5 +282,108 @@ describe('the file table', () => {
     const result = plan(table, [value(H1)])
     expect(result.entries[0].path).toBe('assets/ring.png')
     expect(result.writes).toEqual([{ path: 'assets/ring.png', hash: H1 }])
+  })
+
+  it('keeps a stem that starts with a dot when the extension changes', () => {
+    const table = createFileTable({ restores: [entry(A1, C1, 'assets/.hidden')] })
+    expect(plan(table, [value(H1)]).entries[0].path).toBe('assets/.hidden.png')
+  })
+
+  it('keeps the dots inside a stem when the extension changes', () => {
+    const table = createFileTable({ map: [entry(A1, C1, 'assets/a.b.png')] })
+    const result = table.plan({ values: [value(H1)], existing: new Set(), mediaTypeOf: () => 'image/gif' })
+    expect(result.entries[0].path).toBe('assets/a.b.gif')
+  })
+
+  it('gives the path of a restore the precedence over the path of the map', () => {
+    const table = createFileTable({
+      map: [entry(A1, C1, 'assets/map.png')],
+      restores: [entry(A1, C1, 'assets/restore.png')],
+    })
+    expect(plan(table, [value(H1)]).entries[0].path).toBe('assets/restore.png')
+  })
+
+  it('gives a different path to a hash when the last path of its hash is used in the same plan', () => {
+    const table = createFileTable()
+    table.setName(H1, 'Iron Ring')
+    table.setName(H3, 'Iron Ring')
+    table.commit(plan(table, [value(H1)]))
+    table.commit(plan(table, []))
+    table.commit(plan(table, [other(H3)]))
+    const result = plan(table, [other(H3), value(H1)])
+    expect(result.entries.map((item) => item.path)).toEqual(['assets/iron-ring.png', 'assets/iron-ring-2.png'])
+  })
+
+  it('does not give the last path of a hash when the file table holds it for another hash', () => {
+    const table = createFileTable()
+    table.setName(H1, 'Iron Ring')
+    table.commit(plan(table, [value(H1)]))
+    table.files.set('assets/iron-ring.png', H3)
+    const result = plan(table, [value(H1), other(H3)])
+    expect(result.entries.map((item) => item.path)).toEqual(['assets/iron-ring-2.png', 'assets/iron-ring.png'])
+  })
+
+  it('does not give the last path of a hash when a file that exists holds it', () => {
+    const table = createFileTable()
+    table.setName(H1, 'Iron Ring')
+    table.commit(plan(table, [value(H1)]))
+    expect(plan(table, [value(H1)], ['assets/iron-ring.png']).entries[0].path).toBe('assets/iron-ring-2.png')
+  })
+
+  it('gives a different path to each value that held the same path before', () => {
+    const table = createFileTable({
+      files: new Map([['assets/ring.png', H1]]),
+      map: [entry(A1, C1, 'assets/ring.png'), entry(A2, C2, 'assets/ring.png')],
+    })
+    const result = plan(table, [value(H2), other(H3)], ['assets/ring.png'])
+    expect(result.entries.map((item) => item.path)).toEqual(['assets/ring.png', 'assets/ring-2.png'])
+  })
+
+  it('gives a counted path with the new extension when the new extension path is taken', () => {
+    const table = createFileTable({
+      files: new Map([['assets/ring.png', H1]]),
+      map: [entry(A1, C1, 'assets/ring.png')],
+    })
+    const result = table.plan({
+      values: [value(H2)],
+      existing: new Set(['assets/ring.png', 'assets/ring.gif']),
+      mediaTypeOf: () => 'image/gif',
+    })
+    expect(result.entries[0].path).toBe('assets/ring-2.gif')
+  })
+
+  it('prefers the put name to the old name for a value that cannot keep its path', () => {
+    const table = createFileTable({
+      files: new Map([['assets/iron-ring.png', H1]]),
+      map: [entry(A1, C1, 'assets/iron-ring.png'), entry(A2, C2, 'assets/iron-ring.png')],
+    })
+    table.setName(H2, 'Gold Ring')
+    expect(plan(table, [value(H2), other(H1)], ['assets/iron-ring.png']).entries[0].path).toBe('assets/gold-ring.png')
+  })
+
+  it('does not give a path of the file table to a new name', () => {
+    const table = createFileTable({ files: new Map([['assets/iron-ring.png', H1]]) })
+    table.setName(H3, 'Iron Ring')
+    expect(plan(table, [value(H3)]).entries[0].path).toBe('assets/iron-ring-2.png')
+  })
+
+  it('gives the extension of the media type of the hash to a new name', () => {
+    const table = createFileTable()
+    table.setName(H1, 'Iron Ring')
+    const result = table.plan({ values: [value(H1)], existing: new Set(), mediaTypeOf: () => 'image/gif' })
+    expect(result.entries[0].path).toBe('assets/iron-ring.gif')
+  })
+
+  it('gives a restored value the last path of its hash when the name does not give that path', () => {
+    const table = createFileTable({ map: [entry(A1, C1, 'assets/ring.png')] })
+    table.commit(plan(table, [value(H1)]))
+    table.commit(plan(table, []))
+    expect(plan(table, [value(H1)]).entries[0].path).toBe('assets/ring.png')
+  })
+
+  it('forgets the path of a value that the last committed plan does not hold', () => {
+    const table = createFileTable({ map: [entry(A1, C1, 'assets/ring.png')] })
+    table.commit(plan(table, []))
+    expect(plan(table, [value(H2)]).entries[0].path).toBe('assets/image-5f0e1d2c.png')
   })
 })
