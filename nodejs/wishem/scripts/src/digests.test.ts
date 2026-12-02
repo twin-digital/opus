@@ -44,10 +44,10 @@ describe('readScriptDigests', () => {
 
   it('gives different digests when a byte moves from the name of a helper file to its content', async () => {
     script('Count')
-    write('foo.json', 'bar')
+    write('a.js', 'on')
     const first = await readScriptDigests(folder)
-    rmSync(join(folder, 'foo.json'))
-    write('foo.jsonb', 'ar')
+    rmSync(join(folder, 'a.js'))
+    write('a.json', '')
     expect((await readScriptDigests(folder)).digests.Count).not.toBe(first.digests.Count)
   })
 

@@ -20,11 +20,15 @@ export interface ScriptDigests {
   readonly digest: string
 }
 
-/** The names of the scripts of a list of code file names: the sidecar names without the suffix. */
+/**
+ * The names of the scripts of a list of code file names: the sidecar names without the suffix.
+ */
 const scriptNames = (names: readonly string[]): string[] =>
   names.filter((file) => file.endsWith(SIDECAR_SUFFIX)).map((file) => file.slice(0, -SIDECAR_SUFFIX.length))
 
-/** Gives the code file names of `scripts`, in the order of the names. */
+/**
+ * Gives the code file names of `scripts`, in the order of the names.
+ */
 const codeNames = (names: readonly string[]): string[] => names.filter((file) => isCodeFileName('scripts', file)).sort()
 
 /**
@@ -46,7 +50,9 @@ export const digestScriptFiles = (files: Readonly<Record<string, string | Uint8A
   return { digests, digest }
 }
 
-/** The digests of the `scripts/` entries of a code part. */
+/**
+ * The digests of the `scripts/` entries of a code part.
+ */
 export const codeDigests = (part: CodePart): ScriptDigests =>
   digestScriptFiles(
     Object.fromEntries(
@@ -56,7 +62,9 @@ export const codeDigests = (part: CodePart): ScriptDigests =>
     ),
   )
 
-/** Reads and hashes the code files of the folder. Imports nothing. */
+/**
+ * Reads and hashes the code files of the folder. Imports nothing.
+ */
 export const readScriptDigests = async (folder: string): Promise<ScriptDigests> => {
   let all: string[]
   try {

@@ -11,7 +11,9 @@ const sidecar = (name: string): string => JSON.stringify({ componentType: `ct_${
 describe('the digests of texts', () => {
   let folder = ''
 
-  /** Writes the files, and gives the `scripts/` part with the same texts. */
+  /**
+   * Writes the files, and gives the `scripts/` part with the same texts.
+   */
   const setup = (files: Record<string, string>): CodePart => {
     const part: Record<string, string> = {}
     for (const [name, content] of Object.entries(files)) {
@@ -70,14 +72,23 @@ describe('the digests of texts', () => {
   it('equal the digests of a folder for a byte order mark, \\r\\n, and a multi-byte text', async () => {
     const part = setup({
       ...count,
-      'Count.ts': '﻿export default {}\r\n',
+      'Count.ts': '\uFEFFexport default {}\r\n',
       'text.json': '["héllo 世界 😀"]\r\n',
     })
     expect(codeDigests(part)).toEqual(await readScriptDigests(folder))
   })
 
+  it('equal the digests of a folder for a script with a sidecar and no code file', async () => {
+    const part = setup({ 'Count.script.json': sidecar('Count'), 'colors.ts': 'export {}\n' })
+    const expected = await readScriptDigests(folder)
+    expect(Object.keys(expected.digests)).toEqual(['Count'])
+    expect(codeDigests(part)).toEqual(expected)
+    const files = Object.fromEntries(Object.entries(part).map(([path, text]) => [path.slice('scripts/'.length), text]))
+    expect(digestScriptFiles(files)).toEqual(expected)
+  })
+
   it('hash a Uint8Array like the text with the same bytes', () => {
-    const text = '﻿export default {}\r\n世'
+    const text = '\uFEFFexport default {}\r\n世'
     expect(digestScriptFiles({ ...count, 'Count.ts': new TextEncoder().encode(text) })).toEqual(
       digestScriptFiles({ ...count, 'Count.ts': text }),
     )
