@@ -120,15 +120,28 @@ describe('writeNotices', () => {
     },
   )
 
-  it('reads the first licence file in the order of the names', async () => {
+  it('joins the text of the licence files in the order of the names', async () => {
     const id = await pkg('p', 'p', '1.0.0')
-    for (const file of ['COPYING.txt', 'LICENSE', 'LICENSE-MIT', 'LICENSE.md']) {
+    for (const file of ['LICENSE.md', 'LICENSE-MIT', 'LICENSE', 'COPYING.txt']) {
       await writeFile(join(root, 'node_modules', 'p', file), `TEXT OF ${file}`)
     }
 
     await writeNotices(out, [id])
 
-    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toContain('TEXT OF COPYING.txt')
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toBe(
+      'p 1.0.0\n\nTEXT OF COPYING.txt\n\nTEXT OF LICENSE\n\nTEXT OF LICENSE-MIT\n\nTEXT OF LICENSE.md\n',
+    )
+  })
+
+  it('reads no file with a name that only contains the word licence', async () => {
+    const id = await pkg('p', 'p', '1.0.0', 'REAL TEXT')
+    for (const file of ['SUBLICENSE.md', 'LICENSEPLATE.txt']) {
+      await writeFile(join(root, 'node_modules', 'p', file), `TEXT OF ${file}`)
+    }
+
+    await writeNotices(out, [id])
+
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toBe('p 1.0.0\n\nREAL TEXT\n')
   })
 
   it('names the version of a package with no licence file', async () => {
@@ -174,13 +187,15 @@ describe('writeNotices', () => {
     const near = await pkg('@thrashplay/wishem', '@thrashplay/wishem', '1.0.0', 'LICENSE OF NEAR')
     const other = await pkg('@other/wishem-hub', '@other/wishem-hub', '2.0.0', 'LICENSE OF OTHER')
     const bare = await pkg('wishem-hub', 'wishem-hub', '3.0.0', 'LICENSE OF BARE')
+    const inner = await pkg('inner', 'x@thrashplay/wishem-hub', '4.0.0', 'LICENSE OF INNER')
 
-    await writeNotices(out, [near, other, bare])
+    await writeNotices(out, [near, other, bare, inner])
 
     const text = await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
     expect(text).toContain('@thrashplay/wishem 1.0.0')
     expect(text).toContain('@other/wishem-hub 2.0.0')
     expect(text).toContain('wishem-hub 3.0.0')
+    expect(text).toContain('x@thrashplay/wishem-hub 4.0.0')
   })
 
   it('writes the given note when no package gives an entry', async () => {
@@ -195,6 +210,13 @@ describe('writeNotices', () => {
     expect(await readFile(join(out, 'NOTICE.txt'), 'utf8')).toBe(
       'Wishem and the code of this product.\nAll rights reserved.\n\nThe files of this folder also hold code of other packages. THIRD-PARTY-NOTICES.txt gives the licence of each package.\n',
     )
+  })
+
+  it('writes an empty given notice and an empty given note as they are', async () => {
+    await writeNotices(out, [], { notice: '', noThirdPartyNote: '' })
+
+    expect(await readFile(join(out, 'NOTICE.txt'), 'utf8')).toBe('')
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toBe('')
   })
 
   it('writes the given notice as it is', async () => {

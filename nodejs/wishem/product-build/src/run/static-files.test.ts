@@ -82,6 +82,9 @@ beforeAll(async () => {
   await writeFile(join(folder, 'run.mjs'), 'SECRET')
   await symlink(join(folder, 'model', 'state.json'), join(page, 'leak.json'))
   await symlink(join(folder, 'model'), join(page, 'leakdir'))
+  await mkdir(join(folder, 'page-other'))
+  await writeFile(join(folder, 'page-other', 'secret.txt'), 'SECRET')
+  await symlink(join(folder, 'page-other', 'secret.txt'), join(page, 'sibling.txt'))
   await symlink(join(page, 'data.json'), join(page, 'alias.json'))
   server = createServer(createStaticFiles(page))
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -104,6 +107,13 @@ describe('a symbolic link in the page folder', () => {
 
   it('gives status 404 for a file below a link to a folder outside the folder', async () => {
     const response = await send('GET', '/leakdir/state.json')
+
+    expect(response.status).toBe(404)
+    expect(response.body).not.toContain('SECRET')
+  })
+
+  it('gives status 404 for a link to a folder that only starts like the page folder', async () => {
+    const response = await send('GET', '/sibling.txt')
 
     expect(response.status).toBe(404)
     expect(response.body).not.toContain('SECRET')
@@ -200,6 +210,7 @@ describe('the files of the page', () => {
     '/%00',
     '/./index.html',
     '/assets/./app.js',
+    '/assets/../data.json',
     '/x%5cy.txt',
     '/%zz',
     '/assets',
