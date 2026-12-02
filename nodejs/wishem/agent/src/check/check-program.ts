@@ -1,0 +1,211 @@
+import { posix, relative, join, sep } from 'node:path'
+import { viewSidecarTypes } from '@thrashplay/wishem-renderer-react/view-types'
+import { scriptSidecarTypes } from '@thrashplay/wishem-scripts/script-types'
+import ts from 'typescript'
+import { AMBIENT_VIEW } from './assets.js'
+import { checkScriptDefaultExport, scriptProbe } from './default-export.js'
+import {
+  AMBIENT_SCRIPT,
+  compilerOptions,
+  createCheckHost,
+  createHostSession,
+  type HostFs,
+  type HostSession,
+} from './host.js'
+import {
+  cleanMessage,
+  finishProblems,
+  type CodeCheck,
+  type CodeKind,
+  type CodeProblem,
+  type CodeRequest,
+} from './problems.js'
+import { checkViewDefaultExport, viewProbe } from './view-default-export.js'
+import { findNeeds, type Answer } from './resolve.js'
+import { checkRules } from './rules.js'
+
+export interface RunningCheck {
+  /** The paths below the root that the check needs and has not asked for. Empty: call `run`. */
+  needs(): string[]
+  /** The answers of the parent: a text, `true` (an asset), or `null` (no file). */
+  give(files: Readonly<Record<string, string | true | null>>): void
+  run(): CodeCheck
+}
+
+export interface CheckSession {
+  startCheck(request: CodeRequest): RunningCheck
+}
+
+const DROPPED_CODES = new Set([2307, 2591, 2882])
+
+const normalize = (path: string): string => posix.normalize(path.replaceAll('\\', '/')).replace(/^\.\//, '')
+
+/**
+ * Makes the checks of one process. The session keeps the source files of the lib folder and the packages, the reads
+ * of their files, and the last program of each kind.
+ */
+export const createCheckSession = (fs?: HostFs): CheckSession => {
+  const hostSession: HostSession = createHostSession(fs)
+  const oldPrograms = new Map<CodeKind, ts.Program>()
+
+  const startCheck = (request: CodeRequest): RunningCheck => {
+    const { kind, name, code, sidecar, definitions, folder, root, others } = request
+    const isView = kind === 'view'
+    const extension = isView ? 'tsx' : 'ts'
+    const folderRel = relative(root, folder).split(sep).join('/')
+    const rel = (file: string) => posix.join(folderRel, file)
+    const codeRel = rel(`${name}.${extension}`)
+    const codeFile = `${name}.${extension}`
+    const sidecarFile = isView ? `${name}.view.json` : `${name}.script.json`
+    const viewTypes = isView ? viewSidecarTypes(sidecarFile, sidecar, definitions, 'checkView') : undefined
+    const types = viewTypes ?? scriptSidecarTypes(sidecarFile, sidecar, definitions, 'checkScript')
+    const isReact = !isView || viewTypes?.kind === 'react'
+    const text = types.hasDefinition ? types.text : undefined
+
+    const codePath = join(folder, `${name}.${extension}`)
+    const genPath = join(folder, isView ? `${name}.view.gen.ts` : `${name}.script.gen.ts`)
+    const probePath = join(folder, '__wishem_probe__.ts')
+    const ambientPath = join(folder, '__wishem_ambient__.d.ts')
+    const memory = new Map<string, string>([
+      [codePath, code],
+      [join(folder, sidecarFile), sidecar],
+      [ambientPath, isView ? AMBIENT_VIEW : AMBIENT_SCRIPT],
+    ])
+    if (text !== undefined) {
+      memory.set(genPath, text)
+    }
+    const answers = new Map<string, string | true | null>()
+
+    const lookup = (path: string): Answer => {
+      const text = memory.get(join(root, path))
+      return text ?? answers.get(path)
+    }
+
+    const sidecarProblems: CodeProblem[] = types.errors.map((message) => ({ file: sidecarFile, message }))
+    if (isView && !isReact && sidecarProblems.length === 0) {
+      sidecarProblems.push({
+        file: sidecarFile,
+        message: `${sidecarFile}: the kind "${String(viewTypes?.kind)}" is not "react". The check takes React views only.`,
+      })
+    } else if (sidecarProblems.length === 0 && !types.hasDefinition) {
+      sidecarProblems.push({
+        file: sidecarFile,
+        message: `${sidecarFile}: the component type ${String(types.componentType)} has no definition`,
+      })
+    }
+
+    return {
+      needs: () => findNeeds(codeRel, kind, lookup),
+      give: (files) => {
+        for (const [path, answer] of Object.entries(files)) {
+          answers.set(normalize(path), answer)
+        }
+      },
+      run: () => {
+        const rules = checkRules({
+          kind,
+          name,
+          fileName: codeRel,
+          text: code,
+          lookup,
+          sidecarFile,
+          componentType: isReact ? types.componentType : undefined,
+          others,
+        })
+        const hasTypes = sidecarProblems.length === 0
+        if (hasTypes) {
+          memory.set(probePath, isView ? viewProbe(name) : scriptProbe(name))
+        }
+        const host = createCheckHost({ kind, root, folder, memory, answers, session: hostSession })
+        host.hasInvalidatedResolutions = () => true
+        const oldProgram = oldPrograms.get(kind)
+        const program = ts.createProgram({
+          rootNames: [ambientPath, codePath, ...(hasTypes ? [genPath, probePath] : [])],
+          options: compilerOptions(kind),
+          host,
+          ...(oldProgram ? { oldProgram } : {}),
+        })
+        oldPrograms.set(kind, program)
+
+        const hidden = new Set([genPath, probePath, ambientPath, join(folder, sidecarFile)])
+        const checked = program
+          .getSourceFiles()
+          .filter(
+            (file) =>
+              file.fileName.startsWith(folder + sep) && !hidden.has(file.fileName) && !file.fileName.endsWith('.json'),
+          )
+          .sort(
+            (a, b) =>
+              Number(b.fileName === codePath) - Number(a.fileName === codePath) || a.fileName.localeCompare(b.fileName),
+          )
+        const problemOf = (diagnostic: ts.Diagnostic): CodeProblem => {
+          const message = cleanMessage(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'), root)
+          const { file } = diagnostic
+          if (!file || diagnostic.start === undefined) {
+            return { file: codeFile, message, code: `TS${String(diagnostic.code)}` }
+          }
+          const { line, character } = file.getLineAndCharacterOfPosition(diagnostic.start)
+          return {
+            file: relative(folder, file.fileName).split(sep).join('/'),
+            message,
+            line: line + 1,
+            column: character + 1,
+            code: `TS${String(diagnostic.code)}`,
+          }
+        }
+
+        const syntax = checked.flatMap((file) => program.getSyntacticDiagnostics(file).map(problemOf))
+        const problems: CodeProblem[] = [...sidecarProblems, ...rules.problems, ...syntax]
+        if (syntax.length === 0 && hasTypes) {
+          const semantic = checked.flatMap((file) =>
+            program
+              .getSemanticDiagnostics(file)
+              .filter(
+                (diagnostic) =>
+                  !(
+                    file.fileName === codePath &&
+                    DROPPED_CODES.has(diagnostic.code) &&
+                    rules.dropped.some(
+                      (span) => (diagnostic.start ?? -1) >= span.start && (diagnostic.start ?? -1) <= span.end,
+                    )
+                  ),
+              )
+              .map(problemOf),
+          )
+          problems.push(...semantic)
+          if (!problems.some((problem) => problem.file === codeFile)) {
+            problems.push(
+              ...(isView ?
+                checkViewDefaultExport({ program, name, codePath, probePath })
+              : checkScriptDefaultExport({
+                  program,
+                  name,
+                  codePath,
+                  probePath,
+                  propNames: new Set(Object.keys(types.props ?? {})),
+                })),
+            )
+          }
+        }
+        const finished = finishProblems(problems)
+        return {
+          problems: finished.problems,
+          more: finished.more,
+          warnings: types.warnings,
+          ...(types.props ? { props: types.props } : {}),
+          ...(text !== undefined ? { types: text } : {}),
+        }
+      },
+    }
+  }
+
+  return { startCheck }
+}
+
+let shared: CheckSession | undefined
+
+/** Starts a check in the session of the process. */
+export const startCheck = (request: CodeRequest): RunningCheck => {
+  shared ??= createCheckSession()
+  return shared.startCheck(request)
+}

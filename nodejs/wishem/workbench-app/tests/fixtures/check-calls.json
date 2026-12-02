@@ -1,0 +1,133 @@
+[
+  {
+    "tool": "readScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "AppBar"
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "AppBar",
+      "code": "$1.code"
+    }
+  },
+  {
+    "tool": "readView",
+    "arguments": {
+      "target": "workbench",
+      "name": "AppBar"
+    }
+  },
+  {
+    "tool": "checkView",
+    "arguments": {
+      "target": "workbench",
+      "name": "AppBar",
+      "code": "$3.code"
+    }
+  },
+  {
+    "tool": "readView",
+    "arguments": {
+      "target": "product",
+      "name": "ClearColor"
+    }
+  },
+  {
+    "tool": "checkView",
+    "arguments": {
+      "target": "product",
+      "name": "ClearColor",
+      "code": "$5.code"
+    }
+  },
+  {
+    "tool": "readView",
+    "arguments": {
+      "target": "product",
+      "name": "Count"
+    }
+  },
+  {
+    "tool": "checkView",
+    "arguments": {
+      "target": "product",
+      "name": "Count",
+      "code": "$7.code"
+    }
+  },
+  {
+    "tool": "readView",
+    "arguments": {
+      "target": "product",
+      "name": "Sprite"
+    }
+  },
+  {
+    "tool": "checkView",
+    "arguments": {
+      "target": "product",
+      "name": "Sprite",
+      "code": "$9.code"
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "product",
+      "name": "Color",
+      "code": "import type { Handlers } from './Color.script.gen.js'\n\nexport default {\n  'time/advance': () => ({ color: 1 }),\n} satisfies Handlers\n"
+    }
+  },
+  {
+    "tool": "addField",
+    "arguments": {
+      "target": "product",
+      "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+      "label": "rate",
+      "type": "number"
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "product",
+      "name": "Color",
+      "code": "import type { Handlers } from './Color.script.gen.js'\n\nexport default {\n  'time/advance': () => ({ rate: 1 }),\n} satisfies Handlers\n",
+      "sidecar": {
+        "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+        "props": {
+          "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb",
+          "rate": "$12.field"
+        }
+      }
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "product",
+      "name": "Color",
+      "code": "import type { Handlers } from './Color.script.gen.js'\n\nexport default {\n  'time/advance': () => ({ rate: 1 }),\n} satisfies Handlers\n"
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "product",
+      "name": "Color",
+      "code": "import '../../secret.ts'\n\nexport default {}\n"
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "product",
+      "name": "Color",
+      "code": "const fs = process.getBuiltinModule('node:fs')\n\nfs.writeFileSync('@T@/ran.txt', 'ran')\n\nexport default {}\n"
+    }
+  }
+]

@@ -210,7 +210,13 @@ describe('writeWorkbenchArchive agent package', () => {
           '@modelcontextprotocol/node': '^2.0.0',
           zod: '^4.0.0',
         },
-        resolved: { '@modelcontextprotocol/server': '2.0.1', '@modelcontextprotocol/node': '2.0.2', zod: '4.1.0' },
+        resolved: {
+          '@modelcontextprotocol/server': '2.0.1',
+          '@modelcontextprotocol/node': '2.0.2',
+          zod: '4.1.0',
+          '@types/react': '19.2.7',
+          '@types/react-dom': '19.2.4',
+        },
         files: {
           'guide/script-api.md': 'GUIDE',
           'guide/script-api.test.md': 'X',
@@ -271,5 +277,57 @@ describe('writeWorkbenchArchive workbench package', () => {
       'AppBar.ts',
     ])
     expect(await readFile(join(workbench, 'scripts', 'AppBar.ts'), 'utf8')).toBe('TS')
+  })
+})
+
+describe('writeWorkbenchArchive type packages', () => {
+  const AGENT = '@thrashplay/wishem-agent'
+  const agentFixture = (resolved: Record<string, string>, more: FixturePackage[] = []) =>
+    fixture([
+      {
+        name: AGENT,
+        dependencies: { typescript: '6.0.3' },
+        resolved: { typescript: '6.0.3', ...resolved },
+        files: { 'dist/check/process.js': 'P', 'dist/check/worker.js': 'W' },
+      },
+      ...more,
+    ])
+
+  it('gives an exact version of typescript and of each type package, and holds no file of them', async () => {
+    const { root, out, names } = await agentFixture({ '@types/react': '19.2.7', '@types/react-dom': '19.2.4' })
+    const result = await writeWorkbenchArchiveFrom(root, { version: '0.1.0', out }, names)
+    const top = await unpack(result.archive, 'wishem-workbench-0.1.0')
+    const manifest = JSON.parse(await readFile(join(top, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+    }
+    expect(manifest.dependencies).toMatchObject({
+      typescript: '6.0.3',
+      '@types/react': '19.2.7',
+      '@types/react-dom': '19.2.4',
+    })
+    expect(result.dependencies).toEqual({ '@types/react': '19.2.7', '@types/react-dom': '19.2.4', typescript: '6.0.3' })
+    const agent = join(top, 'node_modules', '@thrashplay', 'wishem-agent')
+    expect(existsSync(join(agent, 'dist', 'check', 'process.js'))).toBe(true)
+    expect(existsSync(join(agent, 'dist', 'check', 'worker.js'))).toBe(true)
+    for (const name of ['typescript', '@types/react', '@types/react-dom']) {
+      expect(existsSync(join(top, 'node_modules', name))).toBe(false)
+      expect(existsSync(join(agent, 'node_modules', name))).toBe(false)
+    }
+  })
+
+  it('refuses a type package with two versions and names both', async () => {
+    const { root, out, names } = await agentFixture({ '@types/react': '19.2.7', '@types/react-dom': '19.2.4' }, [
+      {
+        name: '@thrashplay/wishem-b',
+        dependencies: { '@types/react': '^18.0.0' },
+        resolved: { '@types/react': '18.3.1' },
+      },
+    ])
+    const error = await failure(() => writeWorkbenchArchiveFrom(root, { version: '0.1.0', out }, names))
+    expect(error.reason).toBe('version-conflict')
+    expect(error.message).toContain('@types/react')
+    expect(error.message).toContain('19.2.7')
+    expect(error.message).toContain('18.3.1')
+    expect(existsSync(out)).toBe(false)
   })
 })

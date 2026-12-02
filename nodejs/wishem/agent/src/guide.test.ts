@@ -15,6 +15,7 @@ const context = (): ToolContext => ({
   stores: { workbench: 'store', product: 'product' },
   folders: {},
   guideFolder: folder,
+  checker: undefined as never,
   isOpen: () => true,
 })
 

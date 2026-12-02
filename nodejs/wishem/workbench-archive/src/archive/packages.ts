@@ -62,23 +62,37 @@ export const checkBuilt = (packages: readonly ArchivePackage[]) => {
   }
 }
 
+/**
+ * The type packages that the code check of `owner` reads. The owner lists them in `devDependencies`.
+ * The archive gives each of them an exact version, as the folder of the owner resolves it.
+ */
+export const TYPE_PACKAGES = {
+  owner: '@thrashplay/wishem-agent',
+  names: ['@types/react', '@types/react-dom'],
+} as const
+
 /** The exact version of each third-party package that the packages need, as the checkout resolves it. */
 export const resolveDependencies = async (packages: readonly ArchivePackage[]): Promise<Record<string, string>> => {
   const versions = new Map<string, { version: string; owner: string }>()
+  const record = (name: string, resolved: string, owner: string) => {
+    const known = versions.get(name)
+    if (known !== undefined && known.version !== resolved) {
+      throw new WorkbenchArchiveError(
+        'version-conflict',
+        `wishem: ${name} has two versions: ${known.version} (${known.owner}) and ${resolved} (${owner})`,
+      )
+    }
+    versions.set(name, { version: resolved, owner })
+  }
   for (const entry of packages) {
-    for (const [name, range] of Object.entries(entry.manifest.dependencies ?? {})) {
-      if (isWorkspaceRange(range)) {
-        continue
-      }
-      const resolved = (await readManifest(join(entry.folder, 'node_modules', name))).version
-      const known = versions.get(name)
-      if (known !== undefined && known.version !== resolved) {
-        throw new WorkbenchArchiveError(
-          'version-conflict',
-          `wishem: ${name} has two versions: ${known.version} (${known.owner}) and ${resolved} (${entry.name})`,
-        )
-      }
-      versions.set(name, { version: resolved, owner: entry.name })
+    const names = Object.entries(entry.manifest.dependencies ?? {})
+      .filter(([, range]) => !isWorkspaceRange(range))
+      .map(([name]) => name)
+    if (entry.name === TYPE_PACKAGES.owner) {
+      names.push(...TYPE_PACKAGES.names)
+    }
+    for (const name of names) {
+      record(name, (await readManifest(join(entry.folder, 'node_modules', name))).version, entry.name)
     }
   }
   return Object.fromEntries(
