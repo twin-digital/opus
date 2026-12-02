@@ -398,6 +398,35 @@ describe('the storage subsystem watches the asset files', () => {
       expect(lines).toHaveLength(count)
       expect(await text(PATH1)).toBe('text')
     })
+
+    it('sends the refused bytes again after the file returns to the known bytes', async () => {
+      await start({ assets: [[A1, RING_HASH]] })
+      await scanAfter(() => save(PATH1, 'text'))
+      await scanAfter(() => save(PATH1, RING))
+      const scan = await scanAfter(() => save(PATH1, 'text'))
+      expect(scan.submitted.map((input) => input.type)).toEqual(['store/set-field'])
+    })
+
+    it('sends the refused bytes again after an accepted save of other bytes', async () => {
+      await start({ assets: [[A1, RING_HASH]] })
+      await scanAfter(() => save(PATH1, 'text'))
+      await scanAfter(() => save(PATH1, RING2))
+      await strayScan('zz.png')
+      const scan = await scanAfter(() => save(PATH1, 'text'))
+      expect(scan.submitted.map((input) => input.type)).toEqual(['store/set-field'])
+    })
+  })
+
+  describe('A removed asset removes its file', () => {
+    it('removes the file of the last asset, and warns for a later save of its name', async () => {
+      await start({ assets: [[A1, RING_HASH]] })
+      const end = await writeAfter(() => client.submit(inputs.removeAsset(A1)))
+      expect(end.removed).toEqual([PATH1])
+      expect(existsSync(assetPath(PATH1))).toBe(false)
+      await strayScan('zz.png')
+      await scanAfter(() => save(PATH1, 'again'))
+      expect(lines).toContain(`wishem: warning in ${PATH1}: no asset has this file, so it is ignored`)
+    })
   })
 
   describe('A removed asset file is written again', () => {
@@ -425,6 +454,19 @@ describe('the storage subsystem watches the asset files', () => {
         'wishem: warning in assets/notes.png: no asset has this file, so it is ignored',
         'wishem: warning in assets/other.png: no asset has this file, so it is ignored',
       ])
+      expect(filesInputs()).toEqual([])
+    })
+
+    it('reads no file that starts with a dot in the first scan', async () => {
+      await start({ assets: [[A1, RING_HASH]], present: { [PATH1]: RING, 'assets/.hidden.png': ABC } })
+      expect(scans[0].read).toEqual([PATH1])
+    })
+
+    it('prints no warning for a new file that a value holds', async () => {
+      await start({ assets: [[A1, RING_HASH]] })
+      const scan = await scanAfter(() => save('assets/copy.png', RING))
+      expect(scan.read).toEqual(['assets/copy.png'])
+      expect(lines.filter((line) => line.includes('no asset has this file'))).toEqual([])
       expect(filesInputs()).toEqual([])
     })
 
@@ -460,6 +502,23 @@ describe('the storage subsystem watches the asset files', () => {
       expect(filesInputs().map((input) => input.type)).toEqual(['bytes/add', 'store/replace-model'])
       expect(part()[GIF_HASH]).toMatchObject({ mediaType: 'image/gif', width: 2, height: 3 })
       expect(existsSync(assetPath(`.wishem/blobs/${GIF_HASH}`))).toBe(true)
+    })
+
+    it('does not adopt the bytes of a file that starts with a dot', async () => {
+      await start({ assets: [[A1, RING_HASH]], present: { [PATH1]: RING, 'assets/.extra.gif': GIF } })
+      await setState(GIF_HASH)
+      await until(() => lines.includes('wishem: the last correct model stays'), 'line of the refusal')
+      expect(filesInputs()).toEqual([])
+      expect(part()[GIF_HASH]).toBeUndefined()
+    })
+
+    it('adds no entry for a hash in a field that is not a bytes field', async () => {
+      await start({ assets: [[A1, RING_HASH]], present: { [PATH1]: RING, 'assets/extra.gif': GIF } })
+      const titled = [{ id: E1, enabled: true, components: [comp(E1, CT_LBL, { [FLD_TITLE]: GIF_HASH })] }]
+      await save('state.json', JSON.stringify({ entities: titled, assets: [asset(A1, RING_HASH)] }))
+      await until(() => store().entities[0].components[0].fields[FLD_TITLE] === GIF_HASH, 'new title')
+      expect(filesInputs().map((input) => input.type)).toEqual(['store/replace-model'])
+      expect(part()[GIF_HASH]).toBeUndefined()
     })
 
     it('keeps the part and names state.json for a hash that neither holds', async () => {
