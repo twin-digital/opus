@@ -150,7 +150,7 @@ describe('the script process entry', () => {
       const { exit, receive } = await load()
       receive({ type: 'start', folder: '/scripts', targets: [] })
       await vi.advanceTimersByTimeAsync(49)
-      expect(sent).toEqual([{ type: 'start-failed', message: expect.stringContaining('The folder is not there.') }])
+      expect(sent).toEqual([{ type: 'start-failed', message: 'The folder is not there.' }])
       expect(exit).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(1)
       expect(exit).toHaveBeenCalledTimes(1)
