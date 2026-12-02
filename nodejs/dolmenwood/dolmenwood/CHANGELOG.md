@@ -1,5 +1,11 @@
 # @twin-digital/dolmenwood
 
+## 0.3.4
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+
 ## 0.3.3
 
 ### Patch Changes

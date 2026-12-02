@@ -1,5 +1,55 @@
 # @thrashplay/wishem-renderer-react
 
+## 0.2.0
+
+### Minor Changes
+
+- fa5d657: The entry `view-types` exports `viewSidecarTypes`, which makes the generated types of one sidecar in memory. `generateViewTypes` calls it.
+- 44d040b: The prop `wishem` of a React view has `bytesUrl(hash)`. `PortReader` has the optional `bytesUrl`.
+- 44d040b: `stubViewTools` takes the second argument `images`.
+- 44d040b: The prop `wishem` of a React view has `assetComponent(asset, componentType)`.
+- 77e0aa0: The generated view types give a `component` field as a string.
+- 08fa274: A view gets the tool `send`, which sends a custom event for its component.
+
+### Patch Changes
+
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [fa5d657]
+- Updated dependencies [5a47b17]
+- Updated dependencies [87d7979]
+- Updated dependencies [2bd1f3f]
+- Updated dependencies [26b8939]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1203318]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [08fa274]
+  - @thrashplay/wishem-scripts@0.2.0
+  - @thrashplay/wishem-hub@0.2.0
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

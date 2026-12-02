@@ -1,5 +1,11 @@
 # @twin-digital/design-process
 
+## 0.11.1
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+
 ## 0.11.0
 
 ### Minor Changes

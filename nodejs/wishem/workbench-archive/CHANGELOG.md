@@ -1,5 +1,162 @@
 # @thrashplay/wishem
 
+## 0.3.0
+
+### Minor Changes
+
+- fa5d657: The installed workbench can check code. The archive gives exact versions of `typescript`, `@types/react`, and `@types/react-dom` in `dependencies`.
+- f69e50f: Add the import of PNG files to the workbench that the archive holds.
+- 08fa274: A new project has the scripts of the workbench, and `wishem workbench` gives them to the workbench.
+
+### Patch Changes
+
+- 2bd1f3f: The READMEs say that a workbench script has no network, that a product construct process gets `--allow-net`, and that the `wishem` launcher needs Node.js 26 or later.
+- 06f36ea: The install tests of the workbench archive have a limit of at least 3 times the measured install time, and each test limit is larger than the sum of its waits.
+- 9c0ee53: Stop the tests of the async handler from replacing a built-in of the test worker across an await or a timer. The release-assets test has longer limits for the install and for each test.
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- 44d040b: The packages use the new versions of `renderer-react`, `renderer-pixi`, and `sample-product`, which draw the images of assets.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- 1a942a6: The workbench archive holds the dependency `image-size`.
+- Updated dependencies [6bc6152]
+- Updated dependencies [b563af8]
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [5a47b17]
+- Updated dependencies [87d7979]
+- Updated dependencies [2bd1f3f]
+- Updated dependencies [26b8939]
+- Updated dependencies [9c0ee53]
+- Updated dependencies [e2f93ed]
+- Updated dependencies [e2f93ed]
+- Updated dependencies [e2f93ed]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [f69e50f]
+- Updated dependencies [f69e50f]
+- Updated dependencies [f69e50f]
+- Updated dependencies [f69e50f]
+- Updated dependencies [f69e50f]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1203318]
+- Updated dependencies [f4f732a]
+- Updated dependencies [6bc16d9]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+- Updated dependencies [e11fc3b]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+  - @thrashplay/wishem-workbench-app@0.2.0
+  - @thrashplay/wishem-product-build@0.2.0
+  - @thrashplay/wishem-scripts@0.2.0
+  - @thrashplay/wishem-renderer-react@0.2.0
+  - @thrashplay/wishem-agent@0.2.0
+  - @thrashplay/wishem-update@0.2.0
+  - @thrashplay/wishem-construct-manager@0.2.0
+  - @thrashplay/wishem-hub@0.2.0
+  - @thrashplay/wishem-host-nodejs@0.2.0
+  - @thrashplay/wishem-renderer-godot@0.2.0
+  - @thrashplay/wishem-command@0.2.0
+  - @thrashplay/wishem-browser-server@0.1.0
+  - @thrashplay/wishem-three-renderers@0.2.0
+  - @thrashplay/wishem-pixi-page@0.1.1
+  - @thrashplay/wishem-clock@0.1.1
+  - @thrashplay/wishem-core@0.2.0
+  - @thrashplay/wishem-renderer-pixi@0.2.0
+  - @thrashplay/wishem-sample-product@0.2.0
+  - @thrashplay/wishem-workbench@0.2.0
+
 ## 0.2.0
 
 ### Minor Changes

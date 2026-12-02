@@ -1,5 +1,12 @@
 # @twin-digital/credential-shelf
 
+## 0.2.5
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- dc1fdb5: Build the Docker image on a Node.js 26 base image. The images that use pnpm install corepack with npm.
+
 ## 0.2.4
 
 ### Patch Changes

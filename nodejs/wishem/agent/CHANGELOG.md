@@ -1,5 +1,70 @@
 # @thrashplay/wishem-agent
 
+## 0.2.0
+
+### Minor Changes
+
+- fa5d657: `createCodeChecker` checks the code of a script or of a React view in a child process with limits of time, memory, size, and files. `readCodeFile` takes an optional limit in bytes.
+- fa5d657: The tool server serves the tools `checkScript` and `checkView`, which check code with the code checker and write nothing. `ToolServerOptions.checker` and `WorkbenchOptions.checker` give the checker, and the tool server closes it.
+- fa5d657: The guide and the system prompt tell the agent to check code with `checkScript` and `checkView`, and to correct each problem before it says that code is correct.
+- 77e0aa0: `addField` and `addComponentType` take a `component` field with `requires`.
+- 77e0aa0: `query` gives the warnings of the component references of the target.
+
+### Patch Changes
+
+- 5a47b17: A handler that returns a promise is a fault of the script with the message "The handler gives a promise." A later rejection of a native promise that a handler returns does not end the process. A `Proxy` with a `getPrototypeOf` trap or a `defineProperty` trap is an exception (issue #1037). A native promise whose `constructor` cannot be replaced and is not the built-in `Promise`, or that has a null prototype, is also an exception.
+- 87d7979: After a rewind to before `update/start`, the scripts port sends `update/reload` before `update/start`, so `start` runs with the current code. A reload while a fault is held gives the names of `missed.changed` by the prop map of the new code. The keys of a handler result must be own names of the prop map. A handler result is an object of any class. An array, a `Map`, a `Date`, an `Error`, a `RegExp`, and a function are faults.
+- 26b8939: A process that runs scripts continues after an asynchronous error of a script: a rejection that nobody handles, an event `error` with no listener, or a callback that throws. The process prints one line for each script and load: `the script <name> has an asynchronous error: <message>`. The error gives no fault, no input, and no change of the state. An error that no script made ends the process with exit code 1 and its text on the standard error (issue #1037).
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- 44d040b: The guide of the agent describes `assetComponent` and `bytesUrl` of a React view.
+- 44d040b: The guide topic `renderers` describes the tools for images in a PixiJS view.
+- 77e0aa0: The guide topic `model-contract` gives the field type `component`.
+- 8542ec9: The guide topic `script-api` gives the reads and the writes through a reference.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- f4f732a: Run the recovery check of the time limit test on a second checker. A slow cold start no longer ends the recovery check at the short limit.
+- 1a942a6: The guide of the agent names the lookup `bytes` of a handler and the refusal of a hash that has no bytes.
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [5a47b17]
+- Updated dependencies [87d7979]
+- Updated dependencies [2bd1f3f]
+- Updated dependencies [26b8939]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1203318]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+  - @thrashplay/wishem-scripts@0.2.0
+  - @thrashplay/wishem-renderer-react@0.2.0
+  - @thrashplay/wishem-hub@0.2.0
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

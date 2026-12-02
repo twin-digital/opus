@@ -1,5 +1,11 @@
 # @twin-digital/vitest-config
 
+## 0.1.3
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+
 ## 0.1.2
 
 ### Patch Changes

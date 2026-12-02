@@ -1,5 +1,12 @@
 # @twin-digital/discord-bot
 
+## 0.1.5
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- dc1fdb5: Run the Lambda function on the `nodejs26.x` runtime.
+
 ## 0.1.4
 
 ### Patch Changes

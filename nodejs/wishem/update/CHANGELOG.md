@@ -1,5 +1,67 @@
 # @thrashplay/wishem-update
 
+## 0.2.0
+
+### Minor Changes
+
+- 8542ec9: A handler reads and writes through a reference.
+- 8542ec9: The option `targets` lets a handler write into a different store of the construct.
+- 8542ec9: `createWritesStore` takes `owner` and `inputs`, and applies only the writes of its store.
+- 8542ec9: A write through a reference that is not valid is a fault with `reference`.
+- 8542ec9: The mode `invalidReference: 'refuse'` refuses the input of such a write.
+- 8542ec9: `scriptWrites` gives the store of each write.
+- 1a942a6: A handler reads the entry of the bytes of a hash with `context.bytes(hash)`.
+- 08fa274: A script can have a handler with a custom name. The inputs `update/send` and `update/resume` run the handler and clear a held fault.
+
+### Patch Changes
+
+- 5a47b17: A handler that returns a promise is a fault of the script with the message "The handler gives a promise." A later rejection of a native promise that a handler returns does not end the process. A `Proxy` with a `getPrototypeOf` trap or a `defineProperty` trap is an exception (issue #1037). A native promise whose `constructor` cannot be replaced and is not the built-in `Promise`, or that has a null prototype, is also an exception.
+- 87d7979: After a rewind to before `update/start`, the scripts port sends `update/reload` before `update/start`, so `start` runs with the current code. A reload while a fault is held gives the names of `missed.changed` by the prop map of the new code. The keys of a handler result must be own names of the prop map. A handler result is an object of any class. An array, a `Map`, a `Date`, an `Error`, a `RegExp`, and a function are faults.
+- 26b8939: A process that runs scripts continues after an asynchronous error of a script: a rejection that nobody handles, an event `error` with no listener, or a callback that throws. The process prints one line for each script and load: `the script <name> has an asynchronous error: <message>`. The error gives no fault, no input, and no change of the state. An error that no script made ends the process with exit code 1 and its text on the standard error (issue #1037).
+- 9c0ee53: Stop the tests of the async handler from replacing a built-in of the test worker across an await or a timer. The release-assets test has longer limits for the install and for each test.
+- e2f93ed: The scripts port pauses the time after a fault and a rewind to that fault in one turn, as it does after one rewind. This includes a new fault of `update/start` after rewinds in one turn.
+- e2f93ed: The scripts port sends the accepted code and then the last loaded code after a rewind, in the same turn as the rewind. A load that the hub refused or rejected loads again after a rewind that removes its cause.
+- e2f93ed: The scripts port sends `update/start` again when a rewind or a resume comes in the turn of a refused or rejected start and leaves `begun` `false` with no fault. It sends no second start when the port is closed or the hub does not run.
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- 77e0aa0: Read a model or the props of a model with a `component` field.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- e11fc3b: Two rewinds in one turn leave the update subsystem begun. The scripts port sends `update/start` after the last rewind.
+- Updated dependencies [fa5d657]
+- Updated dependencies [5a47b17]
+- Updated dependencies [87d7979]
+- Updated dependencies [2bd1f3f]
+- Updated dependencies [26b8939]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1203318]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [08fa274]
+  - @thrashplay/wishem-scripts@0.2.0
+  - @thrashplay/wishem-hub@0.2.0
+  - @thrashplay/wishem-clock@0.1.1
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,14 @@
 # @twin-digital/codex
 
+## 0.3.6
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- dc1fdb5: Build the Docker image on a Node.js 26 base image. The images that use pnpm install corepack with npm.
+- Updated dependencies [dc1fdb5]
+  - @twin-digital/dolmenwood@0.3.4
+
 ## 0.3.5
 
 ### Patch Changes

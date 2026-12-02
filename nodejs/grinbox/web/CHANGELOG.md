@@ -1,5 +1,14 @@
 # @grinbox/web
 
+## 0.5.2
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [dc1fdb5]
+  - @grinbox/server@0.5.2
+  - @grinbox/shared@0.5.2
+
 ## 0.5.1
 
 ### Patch Changes
