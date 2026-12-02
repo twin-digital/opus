@@ -224,7 +224,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     vi.mocked(fsp.writeFile).mockReset()
     vi.mocked(fsp.writeFile).mockImplementation(actualFs.writeFile)
     vi.mocked(fsp.readdir).mockReset()
-    vi.mocked(fsp.readdir).mockImplementation(actualFs.readdir as never)
+    vi.mocked(fsp.readdir).mockImplementation(actualFs.readdir)
     vi.mocked(fsp.rename).mockReset()
     vi.mocked(fsp.rename).mockImplementation(actualFs.rename)
     vi.mocked(fsp.rm).mockReset()
