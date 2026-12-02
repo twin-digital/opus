@@ -10,6 +10,7 @@ import { UPDATE_ID, createUpdate } from './update.js'
 const COLORED = 'ct_22222222-2222-4222-8222-222222222222'
 const OTHER = 'ct_33333333-3333-4333-8333-333333333333'
 const COLOR = 'fld_22222222-2222-4222-8222-222222222222'
+const PTR = 'fld_44444444-4444-4444-8444-444444444444'
 const E1 = 'e_11111111-1111-4111-8111-111111111111'
 const A = 'c_11111111-1111-4111-8111-111111111111'
 const B = 'c_22222222-2222-4222-8222-222222222222'
@@ -130,6 +131,29 @@ describe('a reload while a fault is held', () => {
     await reload(next())
     await resume()
     expect(store().entities[0]?.components.map((c) => c.fields[COLOR])).toEqual([RED, BLACK])
+  })
+
+  it('reads a reference that an earlier handler wrote in the same input', async () => {
+    const RED = '#ff0000'
+    const linked = model()
+    linked.definitions[0]?.fields.push({
+      id: PTR,
+      label: 'ptr',
+      type: 'component',
+      requires: [{ name: 'color', type: 'string' }],
+    })
+    const { set, reload, resume, store } = await faulted([], {}, linked)
+    const script = colorScript({
+      reload: (_props, { self }) => (self.component === A ? { ptr: B } : undefined),
+      changed: (_props, { ref }) => {
+        const target = ref('ptr')
+        return target ? { color: target.color } : undefined
+      },
+    })
+    await set(A, RED)
+    await reload(setOf('v2', { ...script, props: { color: COLOR, ptr: PTR } }, otherScript({})))
+    await resume()
+    expect(store().entities[0]?.components[0]?.fields[COLOR]).toBe(BLUE)
   })
 
   it('sets the code, keeps the fault, runs no handler, and holds the names of the changed scripts', async () => {

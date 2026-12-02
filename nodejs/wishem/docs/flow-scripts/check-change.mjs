@@ -60,7 +60,8 @@ export const READERS = [
   [/^nodejs\/wishem\/[^/]+\/package\.json$/, ['@thrashplay/wishem-docs-check']],
   [/^nodejs\/wishem\/agent\/guide\/renderers\.md$/, ['@thrashplay/wishem-renderer-pixi']],
   [/^nodejs\/wishem\/sample-product\/(model|scripts|views)\//, ['@thrashplay/wishem-agent']],
-  [/^nodejs\/wishem\/workbench-app\/src\/views\//, ['@thrashplay/wishem-agent']],
+  [/^nodejs\/wishem\/workbench-app\/src\//, ['@thrashplay/wishem-agent']],
+  [/^nodejs\/wishem\/workbench\/(model|scripts)\//, ['@thrashplay/wishem-agent']],
 ]
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
