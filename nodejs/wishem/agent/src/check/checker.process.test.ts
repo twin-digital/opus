@@ -283,7 +283,14 @@ describe('createCodeChecker with a real process', () => {
 })
 
 describe('the limits of a check', () => {
-  const expectLimit = async (probe: Probe, code: string, reason: 'time' | 'memory', text: string): Promise<void> => {
+  // The recovery check runs on `next`, so its cold start does not count against a short limit.
+  const expectLimit = async (
+    probe: Probe,
+    code: string,
+    reason: 'time' | 'memory',
+    text: string,
+    next: Probe = probe,
+  ): Promise<void> => {
     const rejected = script(probe, code)
     const caught = await error(rejected)
     const exitsAtRejection = probe.exits.length
@@ -293,14 +300,15 @@ describe('the limits of a check', () => {
     // onExit came before the rejection.
     expect(exitsAtRejection).toBe(1)
     expect(probe.exits[0]?.pid).toBe(probe.started[0])
-    expect((await script(probe, GOOD)).problems).toEqual([])
-    expect(probe.started).toHaveLength(2)
-    expect(probe.started[1]).not.toBe(probe.started[0])
+    expect((await script(next, GOOD)).problems).toEqual([])
+    expect(next.started).toHaveLength(next === probe ? 2 : 1)
+    expect(next.started.at(-1)).not.toBe(probe.started[0])
   }
 
   it('ends types that do not end at the time limit', async () => {
     const probe = start({ timeoutMs: 5000 })
-    await expectLimit(probe, UNION, 'time', 'The check did not end in 5 seconds, so it was stopped.')
+    const next = start({ timeoutMs: 60_000 })
+    await expectLimit(probe, UNION, 'time', 'The check did not end in 5 seconds, so it was stopped.', next)
   }, 30_000)
 
   it('ends types that need too much memory at the memory limit', async () => {
