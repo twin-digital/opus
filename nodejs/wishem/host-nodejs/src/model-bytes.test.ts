@@ -388,6 +388,159 @@ describe('readModelBytes', () => {
     expect(after).toEqual(texts)
   })
 
+  describe('the entries of the map name one value', () => {
+    const CT_PAIR = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+    const FLD_ONE = 'fld_3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f'
+    const FLD_TWO = 'fld_4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f80'
+    const C1 = 'c_10000000-0000-4000-8000-000000000001'
+    const C2 = 'c_10000000-0000-4000-8000-000000000002'
+    const pairType = {
+      id: CT_PAIR,
+      label: 'Pair',
+      fields: [
+        { id: FLD_ONE, label: 'one', type: 'bytes' },
+        { id: FLD_TWO, label: 'two', type: 'bytes' },
+      ],
+    }
+    const pair = (id: string, fields: Record<string, string>) => ({ id, type: CT_PAIR, enabled: true, fields })
+    const pairModel = (components: ReturnType<typeof pair>[]) =>
+      ({ definitions: [pairType], entities: [], assets: [{ id: A1, enabled: true, components }] }) as unknown as Model
+    const pairEntry = (component: string, field: string, assetPath: string) => ({
+      path: assetPath,
+      asset: A1,
+      component,
+      field,
+    })
+
+    it('gives an entry the component that it names', async () => {
+      await put('assets/ring.png', RING)
+      await put('assets/two.png', RING2)
+      await writeMap([pairEntry(C2, FLD_ONE, 'assets/two.png')])
+
+      const result = await readModelBytes(
+        folder,
+        pairModel([pair(C1, { [FLD_ONE]: RING_HASH }), pair(C2, { [FLD_ONE]: RING2_HASH })]),
+      )
+
+      expect(result.edits).toEqual([])
+      expect(result.files.get('assets/two.png')).toBe(RING2_HASH)
+    })
+
+    it('gives an entry the field that it names', async () => {
+      await put('assets/ring.png', RING)
+      await put('assets/two.png', RING2)
+      await writeMap([pairEntry(C1, FLD_TWO, 'assets/two.png')])
+
+      const result = await readModelBytes(
+        folder,
+        pairModel([pair(C1, { [FLD_ONE]: RING_HASH, [FLD_TWO]: RING2_HASH })]),
+      )
+
+      expect(result.edits).toEqual([])
+      expect(result.files.get('assets/two.png')).toBe(RING2_HASH)
+    })
+
+    it('names the place of each missing entry in the list of the file', async () => {
+      await writeMap([pairEntry(C1, FLD_TWO, 'assets/same.png'), pairEntry(C1, FLD_ONE, 'assets/same.png')])
+
+      const result = await readModelBytes(
+        folder,
+        pairModel([pair(C1, { [FLD_ONE]: RING_HASH, [FLD_TWO]: RING2_HASH })]),
+      )
+
+      expect(result.problems.map((problem) => problem.path)).toEqual([
+        ['files', 0],
+        ['files', 1],
+      ])
+    })
+
+    it('uses a second entry for the same value as no entry', async () => {
+      await put('assets/ring.png', RING)
+      await put('assets/other.png', RING2)
+      await writeMap([pairEntry(C1, FLD_ONE, 'assets/ring.png'), pairEntry(C1, FLD_ONE, 'assets/other.png')])
+
+      const result = await readModelBytes(folder, pairModel([pair(C1, { [FLD_ONE]: RING_HASH })]))
+
+      expect(result.edits).toEqual([])
+      expect([...result.files]).toEqual([['assets/ring.png', RING_HASH]])
+    })
+
+    it('reports no edit for a file that two entries name when the first entry owns the file', async () => {
+      await put('assets/x.png', RING)
+      await writeMap([pairEntry(C1, FLD_ONE, 'assets/x.png'), pairEntry(C1, FLD_TWO, 'assets/x.png')])
+
+      const result = await readModelBytes(
+        folder,
+        pairModel([pair(C1, { [FLD_ONE]: RING_HASH, [FLD_TWO]: RING2_HASH })]),
+      )
+
+      expect(result.edits).toEqual([])
+    })
+  })
+
+  describe('an edited file is not the file of its old hash', () => {
+    it('does not search the file of an entry for the hash of another value', async () => {
+      await put('assets/a.png', RING)
+      await writeMap([mapEntry(A1, 'assets/a.png')])
+
+      const result = await readModelBytes(
+        folder,
+        modelOf([
+          [A1, RING2_HASH],
+          [A2, RING_HASH],
+        ]),
+      )
+
+      expect(result.files.get('assets/a.png')).toBe(RING2_HASH)
+      expect(result.problems.map((problem) => problem.path)).toEqual([
+        ['assets', 1, 'components', 0, 'fields', FLD_BYTES],
+      ])
+    })
+
+    it('reads the old hash of an edited file from the hidden store, not from the edited file', async () => {
+      await put('assets/a.png', RING)
+      await hidden(GIF)
+      await writeMap([mapEntry(A1, 'assets/a.png')])
+
+      const result = await readModelBytes(
+        folder,
+        modelOf([
+          [A1, GIF_HASH],
+          [A2, GIF_HASH],
+        ]),
+      )
+
+      expect(result.entries[GIF_HASH]).toEqual(describeBytes(GIF))
+    })
+
+    it('does not claim another file with the old hash of an edited file', async () => {
+      await put('assets/a.png', RING2)
+      await put('assets/stray.png', RING)
+      await writeMap([mapEntry(A1, 'assets/a.png')])
+
+      const result = await readModelBytes(folder, modelOf([[A1, RING_HASH]]))
+
+      expect([...result.files]).toEqual([['assets/a.png', RING_HASH]])
+    })
+  })
+
+  it('describes the bytes of two files with one hash by the extension of the first file', async () => {
+    const data = new TextEncoder().encode('hello')
+    await put('assets/a.wav', data)
+    await put('assets/b.ogg', data)
+    await writeMap([mapEntry(A1, 'assets/a.wav'), mapEntry(A2, 'assets/b.ogg')])
+
+    const result = await readModelBytes(
+      folder,
+      modelOf([
+        [A1, contentHash(data)],
+        [A2, contentHash(data)],
+      ]),
+    )
+
+    expect(result.entries[contentHash(data)]).toEqual({ mediaType: 'audio/wav', size: 5 })
+  })
+
   it('works for a model with no bytes value and no assets folder', async () => {
     const result = await readModelBytes(folder, modelOf([]))
 
