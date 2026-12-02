@@ -404,6 +404,14 @@ describe('stubViewTools', () => {
     expect(settled).toBe(false)
   })
 
+  it('records the input of submit as the same object', async () => {
+    const { tools, calls } = stubViewTools()
+    const input = { type: 'a/b', payload: 1 }
+    await tools.submit(input)
+    expect(calls[0]).toHaveProperty('input', input)
+    expect((calls[0] as { input: unknown }).input).toBe(input)
+  })
+
   it('lists the calls in order', async () => {
     const { tools, calls } = stubViewTools()
     await tools.setField('title', 'a')
@@ -441,10 +449,14 @@ describe('stubViewTools', () => {
 describe('sendInput', () => {
   it('gives the outcome ok of the hub for an accepted input', async () => {
     const { hub, input } = world()
-    const outcome = await sendInput(input, { type: 'time/set-running', payload: true })
+    const first = await sendInput(input, { type: 'time/set-running', payload: true })
+    const second = await sendInput(input, { type: 'time/set-running', payload: false })
 
-    expect(outcome.ok).toBe(true)
-    expect(hub.record()).toHaveLength(1)
+    if (!first.ok || !second.ok) {
+      throw new Error('The hub refused an input.')
+    }
+    expect(second.seq).toBe(first.seq + 1)
+    expect(hub.record()).toHaveLength(2)
   })
 
   it('gives the refusal of the hub for a refused input', async () => {
@@ -523,6 +535,8 @@ describe('assetComponent and bytesUrl of createViewTools', () => {
       expect(tools.assetComponent(asset as never, type)).toBeUndefined()
     }
     expect(sent).toEqual([])
+    // Control: the same tools find a component for a valid asset.
+    expect(tools.assetComponent(A1, IMAGE)).toBeDefined()
   })
 
   it('gives no component when no list of assets is given', () => {
