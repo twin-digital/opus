@@ -1,5 +1,39 @@
 # @thrashplay/wishem-renderer-pixi
 
+## 0.2.0
+
+### Minor Changes
+
+- 44d040b: The renderer loads, checks, caches, and releases the textures of content hashes.
+- 44d040b: A PixiJS view gets the tools `assetComponent` and `texture` as the fourth argument of `update`.
+- 44d040b: The package exports `stubPixiViewTools` for tests of PixiJS views.
+
+### Patch Changes
+
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- 77e0aa0: Read a model or the props of a model with a `component` field.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+  - @thrashplay/wishem-hub@0.2.0
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

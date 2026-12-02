@@ -1,5 +1,11 @@
 # @twin-digital/json-patch-x
 
+## 0.3.2
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+
 ## 0.3.1
 
 ### Patch Changes

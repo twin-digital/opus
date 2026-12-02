@@ -1,5 +1,13 @@
 # @twin-digital/refbash
 
+## 0.1.8
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [dc1fdb5]
+  - @twin-digital/dolmenwood@0.3.4
+
 ## 0.1.7
 
 ### Patch Changes

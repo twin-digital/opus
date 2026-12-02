@@ -1,5 +1,90 @@
 # @thrashplay/wishem-product-build
 
+## 0.2.0
+
+### Minor Changes
+
+- 277a081: A product build holds the bytes of each hash in `model/assets/` or in `bytes/`. `run.mjs` serves them at `/bytes/<hash>` on the port of the build.
+- 08fa274: A view of the product page sends a custom event to the construct.
+
+### Patch Changes
+
+- b563af8: `run.mjs` ends with exit code 0 when Ctrl+C ends the construct process before its own signal arrives.
+- 5a47b17: A handler that returns a promise is a fault of the script with the message "The handler gives a promise." A later rejection of a native promise that a handler returns does not end the process. A `Proxy` with a `getPrototypeOf` trap or a `defineProperty` trap is an exception (issue #1037). A native promise whose `constructor` cannot be replaced and is not the built-in `Promise`, or that has a null prototype, is also an exception.
+- 26b8939: A process that runs scripts continues after an asynchronous error of a script: a rejection that nobody handles, an event `error` with no listener, or a callback that throws. The process prints one line for each script and load: `the script <name> has an asynchronous error: <message>`. The error gives no fault, no input, and no change of the state. An error that no script made ends the process with exit code 1 and its text on the standard error (issue #1037).
+- 44d040b: The packages use the new versions of `renderer-react`, `renderer-pixi`, and `sample-product`, which draw the images of assets.
+- 8542ec9: A product script reads and writes through a reference.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- dc1fdb5: The test preload `ts-register` uses `module.registerHooks()`.
+- 1a942a6: A product build holds the asset files and the entries of its hashes, and no hidden store. Its construct process gives the entries to its store.
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [5a47b17]
+- Updated dependencies [87d7979]
+- Updated dependencies [2bd1f3f]
+- Updated dependencies [26b8939]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1203318]
+- Updated dependencies [6bc16d9]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+  - @thrashplay/wishem-scripts@0.2.0
+  - @thrashplay/wishem-renderer-react@0.2.0
+  - @thrashplay/wishem-construct-manager@0.2.0
+  - @thrashplay/wishem-hub@0.2.0
+  - @thrashplay/wishem-host-nodejs@0.2.0
+  - @thrashplay/wishem-renderer-godot@0.2.0
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

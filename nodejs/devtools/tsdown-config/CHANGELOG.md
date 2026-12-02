@@ -1,5 +1,11 @@
 # @twin-digital/tsdown-config
 
+## 0.2.1
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+
 ## 0.2.0
 
 ### Minor Changes

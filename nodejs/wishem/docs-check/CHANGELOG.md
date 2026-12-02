@@ -1,5 +1,15 @@
 # @thrashplay/wishem-docs-check
 
+## 0.1.1
+
+### Patch Changes
+
+- fa5d657: Test that the architecture document shows the code check process.
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- 44d040b: The packages use the new versions of `renderer-react`, `renderer-pixi`, and `sample-product`, which draw the images of assets.
+- f69e50f: Update the dependency on `workbench-app`, which imports PNG files.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,38 @@
 # @thrashplay/wishem-sample-product
 
+## 0.2.0
+
+### Minor Changes
+
+- 44d040b: The model of the sample product has the types `Image` and `Sprite`. The root entry exports `IMAGE_TYPE`, `IMAGE_BYTES_FIELD`, `SPRITE_TYPE`, and `SPRITE_IMAGE_FIELD`.
+- 44d040b: The sample product has the React view `Sprite`, which draws the image of an asset.
+- 44d040b: The sample product has the PixiJS view `Sprite`, which draws the image of an asset.
+
+### Patch Changes
+
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- 8542ec9: The generated script types of the sample product hold `Refs`.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- 08fa274: The generated script types hold the type of the custom handlers.
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

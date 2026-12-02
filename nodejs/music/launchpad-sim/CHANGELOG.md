@@ -1,5 +1,14 @@
 # @thrashplay/launchpad-sim
 
+## 0.2.24
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [85a1178]
+  - @thrashplay/music@0.10.2
+
 ## 0.2.23
 
 ### Patch Changes
