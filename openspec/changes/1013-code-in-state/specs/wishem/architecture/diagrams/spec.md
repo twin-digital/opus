@@ -129,7 +129,12 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: A page that gets bytes
 
 - **WHEN** the workbench process answers `/bytes/<hash>` and `/constructs/<id>/bytes/<hash>` for the page
-- **THEN** the container diagram shows the relationship "Gets page code and bytes [HTTP]" from the page to the workbench process
+- **THEN** the container diagram shows the relationship "Gets page code and bytes, sends imported files [HTTP]" from the page to the workbench process
+
+#### Scenario: A page that imports files
+
+- **WHEN** the page of the workbench posts a file to `/import` of the workbench process
+- **THEN** the container diagram shows the relationship "Gets page code and bytes, sends imported files [HTTP]" from the page to the workbench process, a relationship from the designer to the page that names the import of files, and the row of the workbench process names `POST /import`
 
 #### Scenario: The code storage keeps the views folders
 
@@ -153,7 +158,7 @@ The component diagram of the workbench process SHALL show the tool server as a c
 #### Scenario: The package dependency view
 
 - **WHEN** a person runs `render.mjs` after the package `agent` is added
-- **THEN** the view shows `agent` in the layer "Hosts, renderers, and products", with arrows to `core`, `hub`, and `scripts`, and an arrow from `workbench-app` to `agent`
+- **THEN** the view shows `agent` in the layer "Hosts, renderers, and products", with arrows to `core`, `hub`, `renderer-react`, and `scripts`, and an arrow from `workbench-app` to `agent`
 
 ## ADDED Requirements
 

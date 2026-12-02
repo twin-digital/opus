@@ -4,12 +4,27 @@
 
 ### Requirement: The scripts port sends the current code after a rewind
 
-With no digest of the code of the state, after each rewind, when `version` of the part `update` is not the last version that the process loaded, or when the last load succeeded and `reloadError` is not `null`, the scripts port SHALL send `update/reload` with the last version. When the last load failed and `reloadError` does not hold its message, the port SHALL send `update/reload-failed` with that message. These inputs SHALL come before each input of a timer after the rewind.
+With no digest of the code of the state, after each rewind, the scripts port SHALL send the accepted load first, and then the last load. For each load: when `version` of the part `update` is not the version of the load, or when the load succeeded and `reloadError` is not `null`, the port SHALL send `update/reload` with that version. When the load failed and `reloadError` does not hold its message, the port SHALL send `update/reload-failed` with that message. These inputs SHALL come before each input of a timer after the rewind.
 
 #### Scenario: A step back across a reload
 
 - **WHEN** a construct applies a tick, a reload to the version 2, and `hub/rewind` to the state before the tick
 - **THEN** the record holds `update/reload` with the version 2 after the `hub/rewind`, with no `time/advance` between them, and the next tick runs the handlers of the version 2
+
+#### Scenario: A rewind that removes the cause of a refused reload
+
+- **WHEN** the hub refuses `update/reload` with the version 2 because a handler of `reload` writes through a reference with no target, and `hub/rewind` returns to a state in which the target exists
+- **THEN** the port sends `update/reload` with the version 2 after the `hub/rewind`, and `version` is 2
+
+#### Scenario: A rewind in the turn of a refused load
+
+- **WHEN** the version 2 is loaded, the hub refuses a later `update/reload`, and `hub/rewind` to a state before the version 2 applies in the same turn as that load
+- **THEN** the port sends `update/reload` with the version 2 in the same drain as the `hub/rewind`, and no handler of the version 1 runs for an input after the `hub/rewind`
+
+#### Scenario: The accepted code runs first
+
+- **WHEN** a rewind sends the accepted load and then the last load
+- **THEN** the handlers of `reload` of the accepted code run first, and can give a fault, or cause the refusal again; after a failed load and a later refused load, each rewind adds one more `update/reload-failed`; a load that queues behind a rewind in a listener runs again after the rewind; a listener that resumes the clock after each pause makes the drain endless, and a user of the port SHALL NOT do this
 
 #### Scenario: A step back to a position after a corrected failure
 
