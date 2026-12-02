@@ -1,5 +1,5 @@
 // Usage: node map.mjs find <term>... | around <symbol | requirement title | path#name>
-//   [--root <folder>] [--json] [--max <bytes>] [--cap <n>] [--archive] [--no-cache] [--common-limit <n>]
+//   [--root <folder>] [--json] [--max <bytes>] [--cap <n>] [--archive] [--no-cache] [--common-limit <n>] [--top <n>] [--title-cap <n>] [--history-repo <repo> --at <sha>]
 // Builds a project map of Wishem from the files of a checkout and answers one query. It reads files only.
 // A cache of the parse results lives in `.superpowers/map-cache/`, keyed by the content of each file.
 import { execFileSync } from 'node:child_process'
@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 
 const USAGE =
-  'usage: node map.mjs find <term>... | around <symbol | requirement title | path#name> [--root <folder>] [--json] [--max <bytes>] [--cap <n>] [--archive] [--no-cache] [--common-limit <n>]'
+  'usage: node map.mjs find <term>... | around <symbol | requirement title | path#name> [--root <folder>] [--json] [--max <bytes>] [--cap <n>] [--archive] [--no-cache] [--common-limit <n>] [--top <n>] [--title-cap <n>] [--history-repo <repo> --at <sha>]'
 // The cache version is the hash of this script, so a change of the parser drops the cache.
 const VERSION = createHash('sha1')
   .update(readFileSync(new URL(import.meta.url)))
@@ -36,6 +36,7 @@ const OTHER_CODE_EXT = new Set(['.gd', '.cs'])
 const MAX_FILE = 600_000
 const DEFAULT_MAX = 6000
 const DEFAULT_COMMON_LIMIT = 25
+const DEFAULT_TITLE_CAP = 10
 const SHARE_KINDS = new Set(['source', 'test', 'doc', 'guide'])
 const EXACT_KINDS = ['source', 'test', 'spec', 'change']
 
@@ -912,12 +913,15 @@ const uniqueTokens = (text) => [...new Set(tokens(text))]
 
 // Files of the commits, reachable from HEAD of the root, that added or changed the heading of the requirement.
 const historyData = (model, target) => {
-  const { root } = model
-  if (gitOut(root, ['rev-parse', '--verify', '-q', 'HEAD']) === undefined)
+  const { historyRepo, at } = model.options
+  const root = historyRepo ?? model.root
+  const rev = at ?? 'HEAD'
+  if (gitOut(root, ['rev-parse', '--verify', '-q', rev]) === undefined)
     return { available: false, rows: [], skipped: [] }
-  const prefix = (gitOut(root, ['rev-parse', '--show-prefix']) ?? '').trim()
+  const prefix = historyRepo ? '' : (gitOut(root, ['rev-parse', '--show-prefix']) ?? '').trim()
   const shas = (
-    gitOut(root, ['log', '--no-merges', '--format=%H', `-S### Requirement: ${target.name}`, '--', 'openspec']) ?? ''
+    gitOut(root, ['log', rev, '--no-merges', '--format=%H', `-S### Requirement: ${target.name}`, '--', 'openspec']) ??
+    ''
   )
     .split('\n')
     .filter(Boolean)
@@ -987,7 +991,7 @@ const titleRows = (model, target) => {
     .map(({ e }) => ({ kind: e.kind, role: 'title words', path: e.path, line: e.line, label: clip(`test ${e.text}`) }))
 }
 
-const aroundData = (model, target) => {
+const aroundData = (model, target, opts) => {
   const exact = []
   let shared
   let history
@@ -1073,7 +1077,7 @@ const aroundData = (model, target) => {
     shared.rows = shared.rows.filter((r) => r.path !== target.path)
     shared.rows.push(...areaRows(model, target, shared.rows))
     history = historyData(model, target)
-    title = titleRows(model, target)
+    title = titleRows(model, target).slice(0, opts.titleCap)
   }
   return { exact, shared, history, title }
 }
@@ -1138,8 +1142,35 @@ const cutJson = (groups, cap) =>
 
 const toRow = (e) => ({ kind: e.kind, path: e.path, line: e.line, type: e.type, label: entryLabel(e) })
 
+const TEXT_BELOW = 1
+const TEXT_FILES = 20
+
+// Lines that hold every term as a literal, case-insensitive; best files first.
+const textHits = (model, terms) => {
+  const wanted = terms.map((t) => t.toLowerCase())
+  const found = []
+  for (const f of model.files) {
+    if (!SHARE_KINDS.has(f.kind) && f.kind !== 'spec' && f.kind !== 'change') continue
+    let lines
+    try {
+      lines = readFileSync(join(model.root, f.path), 'utf8').split('\n')
+    } catch {
+      continue
+    }
+    const rows = []
+    lines.forEach((text, i) => {
+      const low = text.toLowerCase()
+      if (wanted.every((w) => low.includes(w)))
+        rows.push({ kind: f.kind, path: f.path, line: i + 1, type: 'line', text: text.trim() })
+    })
+    if (rows.length > 0) found.push({ score: rows.length, entry: rows[0] })
+  }
+  return found.toSorted((a, b) => b.score - a.score || compare(a.entry.path, b.entry.path)).slice(0, TEXT_FILES)
+}
+
 const runFind = (model, terms, opts) => {
-  const { hits, notes } = findEntries(model, terms)
+  const { hits: entryHits, notes } = findEntries(model, terms)
+  const hits = entryHits.length < TEXT_BELOW ? [...entryHits, ...textHits(model, terms)] : entryHits
   const kinds = kindsOf(model)
   const groups = groupRows(
     hits.map((h) => ({ ...toRow(h.entry), role: '' })),
@@ -1161,6 +1192,32 @@ const fitCap = (groups, max) => {
   return 1
 }
 
+// Class weights for the merged ranking; each class keeps its own order, a row scores weight / (rank + RANK_BIAS).
+const CLASS_WEIGHT = {
+  exact: 10,
+  shared: 7,
+  history: 3,
+  title: 2,
+}
+const RANK_BIAS = 2
+
+// One list of at most `top` places from all classes; a path keeps its best row.
+const rankRows = (classes, top) => {
+  const scored = []
+  for (const [cls, rows] of Object.entries(classes))
+    rows.forEach((row, rank) => scored.push({ row, score: CLASS_WEIGHT[cls] / (rank + RANK_BIAS) }))
+  scored.sort((a, b) => b.score - a.score)
+  const seen = new Set()
+  const out = []
+  for (const { row } of scored) {
+    if (seen.has(row.path)) continue
+    seen.add(row.path)
+    out.push(row)
+    if (out.length >= top) break
+  }
+  return out
+}
+
 const runAround = (model, name, opts) => {
   const candidates = resolveTarget(model, name)
   if (candidates.length === 0)
@@ -1175,7 +1232,30 @@ const runAround = (model, name, opts) => {
     return { output: lines.join('\n'), code: 3 }
   }
   const [target] = candidates
-  const { exact, shared, history, title } = aroundData(model, target)
+  const { exact, shared, history, title } = aroundData(model, target, opts)
+  if (opts.top !== undefined) {
+    const classes = { exact, shared: shared.rows, history: history?.rows ?? [], title: title ?? [] }
+    const ranked = rankRows(classes, opts.top)
+    const head = `around ${target.type} "${target.name}" at ${target.path}:${target.line}`
+    if (opts.json)
+      return {
+        output: JSON.stringify(
+          {
+            target: { type: target.type, name: target.name, path: target.path, line: target.line },
+            ranked,
+            total: Object.values(classes).reduce((n, rows) => n + rows.length, 0),
+          },
+          null,
+          1,
+        ),
+        code: 0,
+      }
+    const total = Object.values(classes).reduce((n, rows) => n + rows.length, 0)
+    return {
+      output: [`${head}`, `top ${ranked.length} of ${total} places, best first`, ...ranked.map(rowText)].join('\n'),
+      code: 0,
+    }
+  }
   const kinds = kindsOf(model)
   const exactGroups = groupRows(exact, EXACT_KINDS)
   const sharedGroups = groupRows(shared.rows, kinds)
@@ -1267,6 +1347,10 @@ export const run = (argv, { cwd = process.cwd() } = {}) => {
         archive: { type: 'boolean' },
         'no-cache': { type: 'boolean' },
         'common-limit': { type: 'string' },
+        'history-repo': { type: 'string' },
+        at: { type: 'string' },
+        top: { type: 'string' },
+        'title-cap': { type: 'string' },
       },
     })
   } catch (error) {
@@ -1286,8 +1370,20 @@ export const run = (argv, { cwd = process.cwd() } = {}) => {
     return { output: USAGE, code: 2 }
   const root = values.root ?? findRoot(cwd)
   if (!existsSync(root) || !statSync(root).isDirectory()) return { output: `root not found: ${root}`, code: 2 }
-  const model = buildMap(root, { archive: values.archive, cache: !values['no-cache'], commonLimit })
-  const opts = { json: values.json, max, cap }
+  const model = buildMap(root, {
+    archive: values.archive,
+    cache: !values['no-cache'],
+    commonLimit,
+    historyRepo: values['history-repo'],
+    at: values.at,
+  })
+  const opts = {
+    json: values.json,
+    max,
+    cap,
+    top: number(values.top, undefined),
+    titleCap: number(values['title-cap'], DEFAULT_TITLE_CAP),
+  }
   if (command === 'find') {
     const terms = rest.flatMap((arg) => arg.split(/\s+/)).filter(Boolean)
     return { output: runFind(model, terms, opts), code: 0, stats: model.stats }

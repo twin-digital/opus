@@ -453,3 +453,44 @@ test('title words ignore words that are in more than 5% of the test titles', () 
   assert.match(part, /test the rare thing/)
   assert.doesNotMatch(part, /alpha beta gamma delta epsilon zeta item/)
 })
+
+test('--history-repo and --at read history of a repository for a root with no .git', () => {
+  const { root, first } = historyTree()
+  const snap = tree({ 'nodejs/wishem/hub/src-boot.ts': 'export const boot = 1\n', [SPEC]: `# Hub\n\n${HEADING}\n` })
+  const none = run(['around', 'A hub starts cleanly', '--root', snap]).output
+  assert.match(none, /history: not available/)
+  const out = run(['around', 'A hub starts cleanly', '--root', snap, '--history-repo', root, '--at', first]).output
+  assert.match(out, new RegExp(`history +nodejs/wishem/hub/src-boot\\.ts:1 +commit ${first}`))
+  const bad = run(['around', 'A hub starts cleanly', '--root', snap, '--history-repo', root, '--at', 'nope']).output
+  assert.match(bad, /history: not available/)
+})
+
+test('--top gives one ranked list with exact links first and a count of all places', () => {
+  const root = tree(BASE)
+  const out = q(root, ['around', 'createStore', '--top', '2']).output
+  const lines = out.split('\n')
+  assert.match(lines[1], /^top 2 of \d+ places, best first$/)
+  assert.equal(lines.length, 4)
+  assert.match(lines[2], /definition +nodejs\/wishem\/core\/src\/store\.ts:2/)
+  const data = JSON.parse(q(root, ['around', 'createStore', '--top', '3', '--json']).output)
+  assert.equal(data.ranked.length, 3)
+  assert.ok(data.total >= 3)
+  assert.equal(new Set(data.ranked.map((r) => r.path)).size, 3)
+})
+
+test('--title-cap limits the rows of class title words', () => {
+  const root = tree(TITLES)
+  const some = q(root, ['around', 'A remote port reports the end of its link', '--title-cap', '5']).output
+  const none = q(root, ['around', 'A remote port reports the end of its link', '--title-cap', '0']).output
+  assert.match(some, /title words +nodejs/)
+  assert.doesNotMatch(none, /title words +nodejs/)
+})
+
+test('find scans lines for a literal term when the entries give no hit', () => {
+  const root = tree({
+    ...BASE,
+    'nodejs/wishem/core/src/permit.ts': "export const run = () => {\n  const flag = '--zzflagzz'\n  return flag\n}\n",
+  })
+  const out = q(root, ['find', 'zzflagzz']).output
+  assert.match(out, /nodejs\/wishem\/core\/src\/permit\.ts:2 +line .*zzflagzz/)
+})
