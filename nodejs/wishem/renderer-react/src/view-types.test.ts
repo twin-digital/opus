@@ -548,9 +548,7 @@ describe('generateViewTypes', () => {
       sidecar('AppBar', { kind: 'react', componentType: APP_BAR, props })
       const before = text('AppBar')
       const result = await run([appBar('title')])
-      expect(result.errors).toHaveLength(1)
-      expect(result.errors[0]).toContain('AppBar.view.json')
-      expect(result.errors[0]).toContain('"props"')
+      expect(result.errors).toEqual(['AppBar.view.json: the entry "props" is not a map from names to field IDs'])
       expect(result.files).toEqual([])
       expect(existsSync(generated('AppBar'))).toBe(false)
       expect(text('AppBar')).toBe(before)
@@ -862,8 +860,7 @@ describe('generateViewTypes', () => {
   it('gives an error for a sidecar with no componentType', async () => {
     sidecar('AppBar', { kind: 'react' })
     const result = await run([appBar('title')])
-    expect(result.errors).toHaveLength(1)
-    expect(result.errors[0]).toContain('AppBar.view.json')
+    expect(result.errors).toEqual(['AppBar.view.json: the sidecar needs a "kind" and a "componentType" that are text'])
   })
 
   describe('with check', () => {
