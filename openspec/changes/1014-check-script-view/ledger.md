@@ -32,3 +32,7 @@ Sublead 4 started 2026-12-01. Merged origin/main c3b68d0d (core tests only; core
 - Task 6: implementer e88ec0de (guide-check 10 tests, agent tests pass Node 26, guide-check Node 24, docs-check 40). Review (sonnet) 0 C / 1 I / 4 M. T6-I1 and M1, M4 fixed 777436a6 (text only, no re-review; for the lead to read). M2, M3 deferred. Task 6 complete.
 
 - Task 7: implementer a1232e1e (workbench-archive 66 tests, test:ui pass, project guide test Node 26 and 24, lint:deps ok, dependents typecheck ok). INSTALL: main 121M (branch archive without the three type packages), branch 147M, install 3.6 s of INSTALL_MS 120000 (a third = 40000). Licenses Apache-2.0 (typescript), MIT (types, csstype). Review (sonnet) 0 C / 1 I / 1 M. T7-I1 fixed by the sublead (changeset 1014-08, design row; text and config only). T7-M1 deferred. Task 7 complete. Tasks 1 to 7 done.
+
+Final review (opus, 2026-12-02) of b2b2c9d7: 0 C / 0 I / 5 M. Receipt b2b2c9d7-d45273c95371 valid. Each `test:ui` passed (workbench-app by spec file). Test guide steps 1 to 11 gave their results.
+
+Ruling: (lead, 2026-12-02) F-M1 (folder path with a trailing "/") and F-M2 (step 11 asserts TS<n>, not TS2322) go to one follow-up issue for #1015, the first direct caller of `checkCode`. F-M3: the finisher checks the boxes of tasks.md. F-M4: no change; the Wishem packages use single-line doc comments, and no lint rule forbids them. F-M5: comment on Bug #1089 (ports 4180 to 4195). No fix wave.
