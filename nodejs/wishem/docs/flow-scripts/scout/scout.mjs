@@ -12,7 +12,7 @@ const SNAP_ROOT = path.join(SCOUT_ROOT, 'snap')
 const TOLERANCE = 3
 const MAX_TEXT = 200
 const MAX_SHOWN = 8
-const EXCLUDED = ['node_modules', '.git', 'dist', 'pnpm-lock.yaml']
+const EXCLUDED = ['node_modules', '.git', 'dist', '.superpowers', 'pnpm-lock.yaml']
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 1) + '\n')
@@ -76,7 +76,7 @@ export const formatPlaces = (groups) =>
     .map((g) => {
       const head = `## ${g.id} ${g.question}`
       if (g.clusters.length === 0) return `${head}\nnot found. last command: ${g.notFound ?? 'none'}\n`
-      return `${head}\n${g.clusters.map((c) => `${c.file}:${c.from}\n${c.lines.map((l) => `  ${l}`).join('\n')}`).join('\n')}\n`
+      return `${head}\n${g.clusters.map((c) => `${c.file}:${c.from}-${c.to}\n${[...c.lines, ...(c.to - c.from + 1 > c.lines.length ? ['...'] : [])].map((l) => `  ${l}`).join('\n')}`).join('\n')}\n`
     })
     .join('\n')
 
@@ -97,6 +97,30 @@ const loadRun = (run) => {
   return readJson(file)
 }
 
+/** Resolves a commit name to its 40-character sha. Throws when it names no commit. */
+const resolveCommit = (name, repo) => {
+  if (name.startsWith('-')) throw new Error(`bad --commit ${name}`)
+  let sha
+  try {
+    sha = execFileSync('git', ['rev-parse', '--verify', `${name}^{commit}`], {
+      cwd: repo,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    throw new Error(`--commit ${name} is no commit of ${repo}`)
+  }
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`--commit ${name} gives no 40-character sha`)
+  return sha
+}
+
+/** Returns the snapshot folder of a commit. Throws when it is missing. */
+const snapshotDir = (snapRoot, commit) => {
+  const dir = path.join(snapRoot, short(commit))
+  if (!fs.existsSync(dir)) throw new Error(`missing snapshot ${dir}: run prepare first`)
+  return dir
+}
+
 /** Makes the snapshot of a commit with `git archive`, in two steps, when it is not there. */
 const snapshot = (commit, snapRoot, repo) => {
   const dir = path.join(snapRoot, short(commit))
@@ -114,9 +138,10 @@ const snapshot = (commit, snapRoot, repo) => {
 }
 
 /** Makes the snapshot and writes `run.json` and the batch files of the terms agent and the judges. */
-export const prepareRun = (run, { commit, snapRoot = SNAP_ROOT, repo = REPO } = {}) => {
-  if (!commit) throw new Error('missing --commit <sha>')
+export const prepareRun = (run, { commit: name, snapRoot = SNAP_ROOT, repo = REPO } = {}) => {
+  if (!name) throw new Error('missing --commit <sha>')
   const questions = loadQuestions(run)
+  const commit = resolveCommit(name, repo)
   const snap = snapshot(commit, snapRoot, repo)
   const batchQuestions = questions.map((q) => ({
     id: q.id,
@@ -145,12 +170,7 @@ export const prepareRun = (run, { commit, snapRoot = SNAP_ROOT, repo = REPO } = 
   }
   writeJson(file('batch-judge-map.json'), {
     batch: 'map',
-    files: {
-      hits: file('hits-map.txt'),
-      answers: file('answers-map.json'),
-      mapScript: path.join(HERE, 'map.mjs'),
-      historyRepo: repo,
-    },
+    files: { hits: file('hits-map.txt'), answers: file('answers-map.json') },
     questions: batchQuestions,
   })
   return { snapshot: snap, questions: batchQuestions.length }
@@ -184,7 +204,7 @@ const searchTerm = (dir, term, rg) => {
         [
           '-rnIi',
           isRegex ? '-E' : '-F',
-          ...EXCLUDED.map((e) => (e.includes('.') ? `--exclude=${e}` : `--exclude-dir=${e}`)),
+          ...EXCLUDED.map((e) => (e === 'pnpm-lock.yaml' ? `--exclude=${e}` : `--exclude-dir=${e}`)),
           '-e',
           text,
           '.',
@@ -293,18 +313,20 @@ export const searchRun = (run, { snapRoot = SNAP_ROOT, repo = REPO } = {}) => {
   const termsFile = path.join(run, 'terms.json')
   if (!fs.existsSync(termsFile)) throw new Error(`missing ${termsFile}: the terms agent writes it`)
   const terms = readJson(termsFile)
+  for (const [id, list] of Object.entries(terms))
+    if (!Array.isArray(list) || list.some((t) => typeof t !== 'string' || t === ''))
+      throw new Error(`bad ${termsFile}: ${id} needs a list of strings`)
   const rg = hasRg()
   const mapParts = []
   const mapLines = []
   for (const q of questions) {
-    const qCommit = q.commit ?? commit
-    const snap = path.join(snapRoot, short(qCommit))
+    const snap = snapshotDir(snapRoot, commit)
     const qTerms = terms[q.id] ?? []
-    const header = `## ${q.id} ${short(qCommit)}\n`
+    const header = `## ${q.id} ${short(commit)}\n`
     const plain = header + renderHits(snap, qTerms, [], rg)
     fs.writeFileSync(path.join(run, `hits-${q.id}.txt`), plain + '\n')
-    fs.writeFileSync(path.join(run, `index-${q.id}.txt`), renderIndex(q.id, qCommit, plain, qTerms))
-    const lines = mapLinesOf(q, qTerms, snap, qCommit, repo)
+    fs.writeFileSync(path.join(run, `index-${q.id}.txt`), renderIndex(q.id, commit, plain, qTerms))
+    const lines = mapLinesOf(q, qTerms, snap, commit, repo)
     mapLines.push(...lines.map((l) => `${q.id} ${l}`))
     mapParts.push(header + renderHits(snap, qTerms, lines, rg))
   }
@@ -332,7 +354,7 @@ export const mergeRun = (run, { snapRoot = SNAP_ROOT } = {}) => {
   const counts = { places: 0, dropped: 0, notFound: 0 }
   const groups = []
   for (const q of questions) {
-    const snap = path.join(snapRoot, short(q.commit ?? commit))
+    const snap = snapshotDir(snapRoot, commit)
     const answers = [...readAnswers(path.join(run, `answers-4-${q.id}.json`)), ...mapAnswers].filter(
       (a) => a?.id === q.id,
     )
@@ -349,6 +371,7 @@ export const mergeRun = (run, { snapRoot = SNAP_ROOT } = {}) => {
     const clusters = cluster(good).map((c) => ({
       file: c.file,
       from: c.from,
+      to: c.to,
       lines: linesOf(snap, c.file)
         .slice(c.from - 1, Math.min(c.to, c.from + MAX_SHOWN - 1))
         .map((l) => l.trim().slice(0, MAX_TEXT)),

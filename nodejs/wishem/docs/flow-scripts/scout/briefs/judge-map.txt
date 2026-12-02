@@ -4,15 +4,6 @@ Input: a batch file. The prompt gives its path. It holds "questions" (each: "id"
 
 Task: for each question, choose the places in the list that answer it. Confirm each place: run `sed -n '<from>,<to>p' <snapshot>/<file>` and read the lines. You may run one extra search with grep -rnIi in the snapshot (exclude node_modules) if the list lacks an answer that the hints let you expect. Use at most 8 tool calls for each question. Confirm several places of one file with one sed call when you can.
 
-The project map: the script "files.mapScript" of the batch file. Each query takes about 1 second. Use it to find places that the list lacks. Replace <snapshot> with the "snapshot" of the question, <commit> with its "commit", <history repo> with "files.historyRepo", and <map script> with "files.mapScript".
-
-  node <map script> find <term> [<term>...] --root <snapshot>
-  node <map script> around "<symbol | requirement title | path#name>" --top 20 --root <snapshot> --history-repo <history repo> --at <commit>
-
-- find: gives the entries (exported symbols, requirement titles, files, docs) that match the terms, grouped by kind (source, test, spec, change, guide, doc, config), each as "file:line  kind  text". When no entry matches, it scans the lines for the literal terms. Output is at most 6000 bytes. Add --archive to include the archive of changes.
-- around: starts at one exported symbol, one requirement title (the text after "### Requirement:"), or "path#name". It gives the top 20 places that are linked to it: the same identifiers, shared requirement words, and history. If the name is not a symbol or a title, it prints "not found" and tells you to use find.
-Typical use: run find with the names of the question, then run around on the best symbol or requirement title from the result. A map query counts as one tool call.
-
 Return, for each question, one JSON object in an array:
 {"id": "<question id>", "places": [{"file": "<path from the repository root>", "line": <number of the first line of the quote>, "quote": "<exact text of 1 to 3 lines>"}]}
 
