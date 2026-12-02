@@ -556,6 +556,72 @@ describe('the storage subsystem for files', () => {
       }
     })
 
+    it('writes a component type that comes back to the file of its ID', async () => {
+      await place(path.join(definitionsFolder(), 'other.json'), second)
+      await eventually(() => store().definitions.length === 2)
+      expect((await client.submit(inputs.removeComponentType({ componentType: CT2 }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 1)
+      expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 2)
+      expect(await definitionNames()).toEqual([`${CT}.json`, `${CT2}.json`].sort())
+    })
+
+    it('reports no lost change after the removal of a component type', async () => {
+      await place(definitionFile(CT2), second)
+      await eventually(() => store().definitions.length === 2)
+      expect((await client.submit(inputs.removeComponentType({ componentType: CT2 }))).ok).toBe(true)
+      await eventually(async () => (await definitionNames()).length === 1)
+      await storage.close()
+      expect(lines.filter((line) => line.includes('does not hold the last changes'))).toEqual([])
+    })
+
+    it('makes the definitions folder for a new component type', async () => {
+      await rm(definitionsFolder(), { recursive: true })
+      await pause(200)
+      expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
+      await eventually(() =>
+        readDefinition(CT2).then(
+          () => true,
+          () => false,
+        ),
+      )
+      expect(await readDefinition(CT2)).toEqual(second)
+    })
+
+    it('lists only the JSON files when a write comes before the first read', async () => {
+      const other = await mkdtemp(path.join(tmpdir(), 'wishem-storage-'))
+      await mkdir(path.join(other, 'definitions'))
+      const original = JSON.stringify(definition('AppBar'))
+      await writeFile(path.join(other, 'definitions', `${CT}.json`), original)
+      await writeFile(path.join(other, 'definitions', 'a-copy.txt'), original)
+      await writeFile(path.join(other, 'state.json'), JSON.stringify(state('Wishem')))
+      const read = validateModel((await actualRead(other)).data)
+      if (!read.ok) {
+        throw new Error('the fixture is not correct')
+      }
+      const otherHub = createHub({ subsystems: [createStore({ model: read.model })] })
+      const otherStorage = attachModelFolderStorage({
+        folder: other,
+        hub: otherHub,
+        first: read.model,
+        log: () => undefined,
+      })
+      otherHub.start()
+      try {
+        const peer = otherHub.attach({ id: 'peer', kind: 'input' })
+        const changed = { ...read.model, definitions: [definition('Changed')] } as Model
+        expect((await peer.submit(inputs.replaceModel(changed))).ok).toBe(true)
+        await eventually(async () =>
+          (await readFile(path.join(other, 'definitions', `${CT}.json`), 'utf8')).includes('Changed'),
+        )
+        expect(await readFile(path.join(other, 'definitions', 'a-copy.txt'), 'utf8')).toBe(original)
+      } finally {
+        await otherStorage.close()
+        otherHub.stop()
+        await rm(other, { recursive: true, force: true })
+      }
+    })
+
     it('writes only the file of the component type for a new field', async () => {
       await actualFs.rename(definitionFile(), path.join(definitionsFolder(), 'color.json'))
       await place(path.join(definitionsFolder(), 'other.json'), second)
