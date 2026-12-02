@@ -192,6 +192,28 @@ const hub = createHub({
 normalizeMediaType('Image/PNG; x=1') // 'image/png'
 ```
 
+## The code part
+
+The code part is a model subsystem. Its part is a frozen flat map from the path of a code file to its text. A path is `scripts/<file>` or `views/<file>`, with no sub-folder. The part uses no Node.js API.
+
+`createCode({ id, files? })` makes the subsystem. It throws a `ModelError` when a first file is not correct. The one input is `<id>/set-files`, with `{ files }`: a map from paths to a text, or to `null` for a removal. `codeInputs(id).setFiles(files)` makes it, and `setFilesType(id)` gives the type.
+
+- The input applies all entries as one change. Each other file stays the same.
+- An input that changes no file gives the same part object.
+- A refused input changes no file. The reason is `invalid`, and each problem has the path of its file.
+- The input refuses a payload with no file, a path that is not a code path, a value that is not a text or `null`, a text that is not well-formed Unicode or holds U+0000, a file of more than `CODE_LIMITS.fileBytes` (262144) bytes in UTF-8, and a result of more than `CODE_LIMITS.totalBytes` (4194304) bytes or `CODE_LIMITS.files` (1000) files.
+- A rewind and a replay of the record give the part of the position.
+
+`isCodeFileName(role, name)` is the one rule of the name of a code file. A name has at most 128 characters, starts with no dot and no white space, and holds no path separator, no control character, and none of `: * ? " < > |`. The extension is `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, or `.json` in `scripts`, and `.ts`, `.tsx`, `.mts`, `.js`, `.jsx`, `.mjs`, `.json`, `.css`, or `.svg` in `views`. A name that ends with `.script.gen.ts`, `.view.gen.ts`, `.test.ts`, or `.test.tsx` is not a code file name. `isCodePath(path)` checks a whole path.
+
+```ts
+const hub = createHub({ subsystems: [createCode({ id: 'code', files: { 'scripts/Color.ts': 'export {}' } })] })
+await form.submit(codeInputs('code').setFiles({ 'scripts/Count.ts': 'export {}', 'views/Count.css': '.a {}' }))
+await form.submit(codeInputs('code').setFiles({ 'scripts/Color.ts': null }))
+const refused = await form.submit(codeInputs('code').setFiles({ 'scripts/lib/x.ts': 'x' }))
+// { ok: false, reason: 'invalid', problems: [{ message: '...', path: ['payload', 'files', 'scripts/lib/x.ts'] }] }
+```
+
 ## API
 
 - `validateModel(data, options?)`: checks data against the rules of the model, with the option `targets`. Returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`.
@@ -199,6 +221,7 @@ normalizeMediaType('Image/PNG; x=1') // 'image/png'
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
 - `createByteIndex(options)`, `byteIndexInputs(id)`, `normalizeMediaType(text)`, and `bytesProblems(model, index, indexId)`: the byte index. See "The byte index".
+- `createCode(options)`, `codeInputs(id)`, `setFilesType(id)`, `isCodeFileName(role, name)`, `isCodePath(path)`, and `CODE_LIMITS`: the code part. See "The code part".
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
 - `isBytesHash(value)`: tells whether a value is a content hash.

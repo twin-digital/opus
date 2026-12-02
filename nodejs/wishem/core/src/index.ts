@@ -60,3 +60,5 @@ export type {
 } from './store.js'
 export { fieldName, isPropName, mappedProps, newPropMap, propNames } from './prop-names.js'
 export type { MapProblem, NameProblem, PropMap, PropNames } from './prop-names.js'
+export { CODE_LIMITS, codeInputs, createCode, isCodeFileName, isCodePath, setFilesType } from './code.js'
+export type { CodeInputs, CodePart, CodeRole, SetFilesPayload } from './code.js'
