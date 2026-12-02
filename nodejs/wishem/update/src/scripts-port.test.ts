@@ -591,3 +591,107 @@ describe('attachScripts: the pause of a fault', () => {
     expect(sent).toEqual([UPDATE_START])
   })
 })
+
+/**
+ * A hub with a fixed state. `emit` gives an applied input to the listener of the port.
+ * `sent` holds the type of each input that the port submits.
+ */
+const eventHub = (state: Record<string, unknown>, result: () => Promise<SubmitResult>) => {
+  const sent: string[] = []
+  const counts = { unsubscribed: 0, closed: 0 }
+  let listener: ((event: unknown) => void) | undefined
+  const port = {
+    read: () => state,
+    submit: (input: { type: string }) => {
+      sent.push(input.type)
+      return result()
+    },
+    subscribe: (next: (event: unknown) => void) => {
+      listener = next
+      return () => {
+        counts.unsubscribed += 1
+      }
+    },
+    close: () => {
+      counts.closed += 1
+    },
+  }
+  const hub = { status: 'running', seq: 3, read: () => state, attach: () => port } as unknown as Hub
+  const emit = (source: string, type: string, payload: unknown = null) => {
+    listener?.({ type: 'applied', input: { seq: 1, source, type, payload } })
+  }
+  return { hub, sent, counts, emit }
+}
+
+const pending = () => new Promise<SubmitResult>(() => undefined)
+
+describe('attachScripts: the checks and the flags of the port', () => {
+  it('throws when the hub has no update subsystem', () => {
+    const hub = createHub({ subsystems: [createTime()] })
+    hub.start()
+    expect(() => attachScripts(hub)).toThrow('The hub has no subsystem "update".')
+  })
+
+  it('gives the refusal of update/start as a fault with no entity and no component', async () => {
+    const faults: ScriptFault[] = []
+    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, () =>
+      Promise.resolve(refusal('invalid', [{ message: 'a' }])),
+    )
+    attachScripts(hub, { onFault: (fault) => faults.push(fault) })
+    await flush()
+    expect(faults).toEqual([
+      { script: UPDATE_ID, event: UPDATE_START, entity: '', component: '', message: 'a', seq: 3 },
+    ])
+  })
+
+  it('calls the next listener when a listener throws', async () => {
+    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, () =>
+      Promise.resolve(refusal('invalid', [{ message: 'a' }])),
+    )
+    const messages: string[] = []
+    const port = attachScripts(hub, {
+      onFault: () => {
+        throw new Error('listener')
+      },
+    })
+    port.onFault((fault) => messages.push(fault.message))
+    await flush()
+    expect(messages).toEqual(['a'])
+  })
+
+  it('sends no second update/start after a rewind while the first one has no applied input', async () => {
+    const { hub, sent, emit } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, () =>
+      Promise.resolve({ ok: true } as unknown as SubmitResult),
+    )
+    attachScripts(hub)
+    await flush()
+    emit('other', 'hub/rewind')
+    expect(sent).toEqual([UPDATE_START])
+  })
+
+  it('keeps the pause flag when a different source pauses the time', () => {
+    const fault = { script: 'Thing', event: 'start', entity: '', component: '', message: 'm', seq: 1 }
+    const state = { [UPDATE_ID]: { begun: true, fault }, [TIME_ID]: { running: true } }
+    const { hub, sent, emit } = eventHub(state, pending)
+    attachScripts(hub)
+    emit('other', 'x')
+    emit('other', 'time/set-running', { running: false })
+    expect(sent.filter((type) => type === 'time/set-running')).toHaveLength(1)
+  })
+
+  it('removes its listener and closes its port on close', () => {
+    const { hub, counts } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, pending)
+    attachScripts(hub).close()
+    expect(counts).toEqual({ unsubscribed: 1, closed: 1 })
+  })
+
+  it('names the missing library in the refusal of a reload', async () => {
+    const { hub } = eventHub({ [UPDATE_ID]: { begun: false, fault: null } }, pending)
+    const port = attachScripts(hub)
+    expect(await port.reload({ scripts: [], digests: {}, digest: 'd' })).toEqual({
+      ok: false,
+      reason: 'invalid',
+      problems: [{ message: 'The scripts port has no library.' }],
+    })
+  })
+})
