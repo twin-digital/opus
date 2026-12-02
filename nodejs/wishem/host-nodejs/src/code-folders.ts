@@ -6,18 +6,26 @@ import { CODE_LIMITS, isCodeFileName } from '@thrashplay/wishem-core'
 import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
 
 export interface CodeFolders {
-  /** Absolute paths. */
+  /**
+   * Absolute paths.
+   */
   readonly scripts?: string
   readonly views?: string
-  /** The folders that the storage reads and never changes. Default: none. */
+  /**
+   * The folders that the storage reads and never changes. Default: none.
+   */
   readonly readOnly?: readonly CodeRole[]
 }
 
 export interface CodeRead {
   readonly files: CodePart
-  /** The path and the reason of each file that is not state. */
+  /**
+   * The path and the reason of each file that is not state.
+   */
   readonly held: ReadonlyMap<string, string>
-  /** The role and the reason. `code` is the code of the error, for example `EACCES`. */
+  /**
+   * The role and the reason. `code` is the code of the error, for example `EACCES`.
+   */
   readonly unreadable: ReadonlyMap<CodeRole, { readonly reason: string; readonly code?: string }>
 }
 
@@ -60,7 +68,9 @@ const decode = (bytes: Buffer): FileRead => {
   }
 }
 
-/** The flags of the open: no link, no wait for a FIFO. Both are 0 on Windows. */
+/**
+ * The flags of the open: no link, no wait for a FIFO. Both are 0 on Windows.
+ */
 const openFlags = () =>
   fs.constants.O_RDONLY |
   ((fs.constants.O_NOFOLLOW as number | undefined) ?? 0) |
@@ -71,7 +81,9 @@ interface Opened {
   readonly size: number
 }
 
-/** Looks at a file and opens it. A result that is not an open file is final. */
+/**
+ * Looks at a file and opens it. A result that is not an open file is final.
+ */
 const inspect = (file: string): Opened | FileRead => {
   let fd: number | undefined
   try {
@@ -101,19 +113,27 @@ const inspect = (file: string): Opened | FileRead => {
   }
 }
 
-/** Reads at most `cap + 1` bytes. `more` is true when the file has more than `cap` bytes. */
-const readHandle = (fd: number, cap: number): { bytes: Buffer; more: boolean } | FileRead => {
+/**
+ * Reads at most `cap` bytes and closes the handle. `more` is true when the file has more than `cap` bytes.
+ * `counter.bytes` gets each byte that is read, also when the read fails.
+ */
+const readHandle = (
+  fd: number,
+  cap: number,
+  counter: { bytes: number } = { bytes: 0 },
+): { bytes: Buffer; more: boolean } | FileRead => {
   try {
-    const buffer = Buffer.alloc(cap + 1)
+    const buffer = Buffer.alloc(cap)
     let length = 0
-    while (length < buffer.length) {
-      const count = fs.readSync(fd, buffer, length, buffer.length - length, null)
+    while (length < cap) {
+      const count = fs.readSync(fd, buffer, length, cap - length, null)
       if (count === 0) {
         break
       }
       length += count
+      counter.bytes += count
     }
-    return { bytes: buffer.subarray(0, Math.min(length, cap)), more: length > cap }
+    return { bytes: buffer.subarray(0, length), more: length === cap && fs.fstatSync(fd).size > cap }
   } catch (error) {
     return failure(error)
   } finally {
@@ -154,7 +174,9 @@ const compareNames = (a: Candidate, b: Candidate) =>
   : a.path > b.path ? 1
   : 0
 
-/** The order of the limits: the paths of the last sync with their size, the other paths of it, the other paths. */
+/**
+ * The order of the limits: the paths of the last sync with their size, the other paths of it, the other paths.
+ */
 const orderCandidates = (candidates: Candidate[], synced: CodePart): Candidate[] => {
   const group = (candidate: Candidate) => {
     const text = synced[candidate.path] as string | undefined
@@ -194,7 +216,12 @@ export const readCodeFolders = async (folders: CodeFolders, synced: CodePart = {
         }
         let size: number | undefined
         if (key in synced) {
-          size = fs.lstatSync(file, { throwIfNoEntry: false })?.size
+          try {
+            size = fs.lstatSync(file, { throwIfNoEntry: false })?.size
+          } catch (error) {
+            held.set(key, error instanceof Error ? error.message : String(error))
+            continue
+          }
         }
         candidates.push({ path: key, file, size })
       }
@@ -222,7 +249,9 @@ export const readCodeFolders = async (folders: CodeFolders, synced: CodePart = {
       held.set(candidate.path, count >= CODE_LIMITS.files ? TOO_MANY_FILES : TOO_MANY_BYTES)
       continue
     }
-    const read = readHandle(opened.fd, Math.min(CODE_LIMITS.fileBytes, remaining))
+    const counter = { bytes: 0 }
+    const read = readHandle(opened.fd, Math.min(CODE_LIMITS.fileBytes, remaining), counter)
+    total += counter.bytes
     if ('kind' in read) {
       held.set(
         candidate.path,
@@ -239,7 +268,6 @@ export const readCodeFolders = async (folders: CodeFolders, synced: CodePart = {
     const decoded = decode(read.bytes)
     if (decoded.kind === 'text') {
       files[candidate.path] = decoded.text
-      total += read.bytes.length
       count += 1
     } else if (decoded.kind === 'reason') {
       held.set(candidate.path, decoded.reason)

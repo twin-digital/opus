@@ -37,7 +37,9 @@ const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code
 const toError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
 const lookup = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false })
 
-/** Gives a hex number that no `.tmp` and no `.wishem-old` of the name has. */
+/**
+ * Gives a hex number that no `.tmp` and no `.wishem-old` of the name has.
+ */
 const freeHex = (folder: string, name: string): string => {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const hex = randomBytes(4).toString('hex')
@@ -112,7 +114,7 @@ export const prepareChange = async (change: {
 
   if (text !== null) {
     const mode = fs.statSync(target, { throwIfNoEntry: false })?.mode
-    const handle = await fs.promises.open(tmp, 'wx')
+    const handle = await fs.promises.open(tmp, 'wx', mode === undefined ? 0o666 : mode & 0o7777)
     try {
       await handle.writeFile(text, 'utf8')
       if (mode !== undefined) {
@@ -237,9 +239,13 @@ export const makeReplacedFolder = (modelFolder: string): string => {
 }
 
 export interface KeptFile {
-  /** The place of the file: in a replaced folder, or the moved name when it stays. Absent: no file is left to keep. */
+  /**
+   * The place of the file: in a replaced folder, or the moved name when it stays. Absent: no file is left to keep.
+   */
   place?: string
-  /** `EXDEV`: the moved file waits for its copy. */
+  /**
+   * `EXDEV`: the moved file waits for its copy.
+   */
   crossDevice: boolean
   error?: Error
 }

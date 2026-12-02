@@ -151,6 +151,24 @@ describe('readCodeFolders', () => {
     expect(bytes).toBeLessThanOrEqual(4194304)
   })
 
+  it('reads at most 4194304 bytes in all, also of files that are not UTF-8 or have U+0000', async () => {
+    for (let index = 0; index < 20; index += 1) {
+      const name = `f${String(index).padStart(2, '0')}.ts`
+      write(scripts, name, index % 2 === 0 ? Buffer.alloc(262144, 0xff) : Buffer.alloc(262144, 0))
+    }
+    let bytes = 0
+    const original = fs.readSync
+    vi.spyOn(fs, 'readSync').mockImplementation((...args: Parameters<typeof fs.readSync>) => {
+      const count = (original as (...a: unknown[]) => number)(...args)
+      bytes += count
+      return count
+    })
+    const read = await readCodeFolders({ scripts })
+    expect(bytes).toBeLessThanOrEqual(4194304)
+    expect(read.files).toEqual({})
+    expect(read.held.size).toBe(20)
+  })
+
   it('holds the 1001st file, counting both roles', async () => {
     for (let index = 0; index < 600; index += 1) {
       write(scripts, `s${String(index).padStart(4, '0')}.ts`, 'a')
@@ -213,6 +231,22 @@ describe('readCodeFolders', () => {
     fs.chmodSync(path.join(scripts, 'Locked.ts'), 0o000)
     const read = await readCodeFolders({ scripts })
     expect(read.held.get('scripts/Locked.ts')).toContain('EACCES')
+  })
+
+  it.skipIf(!posix)('holds a synced file whose lstat fails, and keeps the other files and the role', async () => {
+    write(scripts, 'Bad.ts', 'bad')
+    write(scripts, 'Good.ts', 'good')
+    const original = fs.lstatSync
+    vi.spyOn(fs, 'lstatSync').mockImplementation(((file: fs.PathLike, ...rest: unknown[]) => {
+      if (String(file).endsWith('Bad.ts')) {
+        throw Object.assign(new Error('EACCES: mocked lstat'), { code: 'EACCES' })
+      }
+      return (original as (...a: unknown[]) => unknown)(file, ...rest)
+    }) as typeof fs.lstatSync)
+    const read = await readCodeFolders({ scripts }, { 'scripts/Bad.ts': 'bad', 'scripts/Good.ts': 'good' })
+    expect(read.unreadable.size).toBe(0)
+    expect(read.files).toEqual({ 'scripts/Good.ts': 'good' })
+    expect(read.held.get('scripts/Bad.ts')).toBe('EACCES: mocked lstat')
   })
 
   it('holds a file that does not exist after the listing', async () => {
@@ -304,12 +338,25 @@ describe('readCodeFileSync', () => {
     'does not block on a FIFO that replaces the file between the lstat and the open',
     () => {
       const here = path.dirname(fileURLToPath(import.meta.url))
-      const dist = path.join(here, '..', 'dist', 'code-folders.js')
+      const source = path.join(here, 'code-folders.ts')
       const file = path.join(root, 'Pipe.ts')
       const script = `
         import fs from 'node:fs'
         import { spawnSync } from 'node:child_process'
-        const { readCodeFileSync } = await import(${JSON.stringify(dist)})
+        import { registerHooks } from 'node:module'
+        registerHooks({
+          resolve: (specifier, context, next) => {
+            try {
+              return next(specifier, context)
+            } catch (error) {
+              if (error.code === 'ERR_MODULE_NOT_FOUND' && /^\\.{1,2}\\/.+\\.js$/.test(specifier)) {
+                return next(specifier.replace(/\\.js$/, '.ts'), context)
+              }
+              throw error
+            }
+          },
+        })
+        const { readCodeFileSync } = await import(${JSON.stringify(source)})
         const file = ${JSON.stringify(file)}
         fs.writeFileSync(file, 'color')
         const original = fs.lstatSync
@@ -321,7 +368,7 @@ describe('readCodeFileSync', () => {
         }
         console.log(JSON.stringify(readCodeFileSync(file)))
       `
-      const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      const run = spawnSync(process.execPath, ['--conditions=source', '--input-type=module', '-e', script], {
         encoding: 'utf8',
         timeout: 30_000,
         killSignal: 'SIGKILL',

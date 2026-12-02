@@ -23,14 +23,18 @@ const ACTIONS: Action[] = ['inplace', 'rename', 'rmnew', 'handle', 'remove', 'li
 const KINDS: Action[] = ['link', 'fifo', 'dir']
 
 interface Expected {
-  /** The text at the path, or `absent`, `link`, `fifo`, `dir`. */
+  /**
+   * The text at the path, or `absent`, `link`, `fifo`, `dir`.
+   */
   path: string
   moved?: string
   result: 'done' | 'edit' | 'failed'
   error?: string
 }
 
-/** Tells whether the path has no file at the moment of the point. */
+/**
+ * Tells whether the path has no file at the moment of the point.
+ */
 const emptyAt = (op: Op, point: Point): boolean => {
   if (op === 'new') {
     return point === 'start'
@@ -130,7 +134,9 @@ describe('races of prepareChange', () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  /** Acts as a person, with synchronous calls. Gives the code of the error of the call, if any. */
+  /**
+   * Acts as a person, with synchronous calls. Gives the code of the error of the call, if any.
+   */
   const act = (action: Action, text: string, fd: number | undefined): string | undefined => {
     const exists = fs.lstatSync(target, { throwIfNoEntry: false }) !== undefined
     let error: string | undefined
@@ -208,7 +214,7 @@ describe('races of prepareChange', () => {
 
   const run = async (op: Op, point: Point, action: Action, text: string, hardLinks: boolean): Promise<Run> => {
     if (op !== 'new') {
-      fs.writeFileSync(target, op === 'removal' ? S : S)
+      fs.writeFileSync(target, S)
     }
     const fd = action === 'handle' && op !== 'new' ? fs.openSync(target, 'r+') : undefined
     let error: string | undefined
@@ -252,15 +258,14 @@ describe('races of prepareChange', () => {
 
   const cells = OPS.flatMap((op) =>
     POINTS.flatMap((point) => ACTIONS.map((action) => ({ op, point, action, name: `${op} / ${point} / ${action}` }))),
-  ).filter(({ action }) => posix || !['fifo'].includes(action))
+  )
+    .filter(({ action }) => posix || !['fifo'].includes(action))
+    .filter(({ op, point, action }) => expectation(op, point, action, 'person text') !== undefined)
 
   describe('with hard links', () => {
     it.each(cells)('$name', async ({ op, point, action }) => {
       const P = `person text ${op}/${point}/${action}`
-      const expected = expectation(op, point, action, P)
-      if (expected === undefined) {
-        return
-      }
+      const expected = expectation(op, point, action, P) as Expected
       const observed = await run(op, point, action, P, true)
       expect({ path: observed.path, moved: observed.moved, result: observed.result, error: observed.error }).toEqual({
         path: expected.path,
@@ -276,20 +281,18 @@ describe('races of prepareChange', () => {
   describe('with no hard links', () => {
     it.each(cells)('$name loses no save', async ({ op, point, action }) => {
       const P = `person text ${op}/${point}/${action}`
-      if (expectation(op, point, action, P) === undefined) {
-        return
-      }
       const observed = await run(op, point, action, P, false)
       expect(observed.stray).toEqual([])
       expect(read(outside)).toBe(OUTSIDE)
       if (observed.error === undefined && ['inplace', 'rename', 'rmnew', 'handle'].includes(action)) {
         expect([observed.path, observed.moved]).toContain(P)
       }
-      if (
-        op === 'write' &&
-        !(point === 'start' && action === 'remove') &&
-        ['remove', 'link', 'fifo', 'dir'].includes(action)
-      ) {
+      // a write through the handle changes the moved file itself
+      const keepsS =
+        ['remove', 'link', 'fifo', 'dir'].includes(action) ?
+          !(point === 'start' && action === 'remove')
+        : action !== 'handle' && point !== 'start'
+      if (op === 'write' && keepsS) {
         expect([observed.path, observed.moved]).toContain(S)
       }
     })
@@ -320,7 +323,7 @@ describe('races of prepareChange', () => {
     expect(read(result.moved as string)).toBe('first save')
   })
 
-  it('loses no save that comes directly before a rename of a put back', async () => {
+  it('puts a regular file back by a link, so no rename can lose a save before it', async () => {
     fs.writeFileSync(target, S)
     const original = fs.renameSync
     const state = { saved: false }
@@ -345,9 +348,7 @@ describe('races of prepareChange', () => {
     const result = prepared.commit()
     const texts = [read(target), result.moved === undefined ? undefined : read(result.moved)]
     expect(texts).toContain('save at the start')
-    if (state.saved) {
-      expect(texts).toContain('save before the rename')
-    }
+    expect(state.saved).toBe(false)
   })
 
   it('gives ENOENT to an open with r+ while the path has no file, and writes the text of the part', async () => {

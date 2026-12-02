@@ -29,7 +29,9 @@ const errno = (code: string) => Object.assign(new Error(`${code}: mocked`), { co
 
 type FsName = 'renameSync' | 'linkSync' | 'unlinkSync' | 'openSync' | 'copyFileSync' | 'mkdirSync' | 'lstatSync'
 
-/** Makes a call of `fs` fail when `when` is true, and passes the other calls on. */
+/**
+ * Makes a call of `fs` fail when `when` is true, and passes the other calls on.
+ */
 const failOn = (name: FsName, when: (args: unknown[]) => boolean, code: string) => {
   const original = fs[name] as (...args: unknown[]) => unknown
   return vi.spyOn(fs, name as 'renameSync').mockImplementation((...args: unknown[]) => {
@@ -103,6 +105,15 @@ describe('replace-file', () => {
       const result = prepared.commit() as unknown
       expect(result).not.toBeInstanceOf(Promise)
       expect((result as { result: string }).result).toBe('done')
+    })
+
+    it.skipIf(!posix)('opens the temporary file with the mode of the old file', async () => {
+      fs.writeFileSync(target, S)
+      fs.chmodSync(target, 0o600)
+      const open = vi.spyOn(fs.promises, 'open')
+      await prepareChange({ target, text: N, expected: S, hardLinks: true })
+      expect(open).toHaveBeenCalledTimes(1)
+      expect(open.mock.calls[0][2]).toBe(0o600)
     })
 
     it.skipIf(!posix)('gives the new file the mode of the old file', async () => {
