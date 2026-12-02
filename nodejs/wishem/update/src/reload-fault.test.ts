@@ -67,6 +67,7 @@ const harness = async (first: ScriptSet, initial: Model = model()) => {
   return {
     input,
     update,
+    store: () => hub.read().store as Model,
     reload,
     tick: () => input.submit(timeInputs.advance(50)),
     resume: () => input.submit(timeInputs.setRunning(true)),
@@ -111,6 +112,26 @@ const faulted = async (seen: string[], extra: Handlers = {}, initial: Model = mo
 }
 
 describe('a reload while a fault is held', () => {
+  it('holds the names of the corrected scripts in sorted order', async () => {
+    const first = { ...watching('v2', []), digest: 'v2', digests: { Color: 'Color:v1', Other: 'Other:v2' } }
+    const { reload, update } = await faulted([])
+    await reload(first)
+    await reload(watching('v3', []))
+    expect(update().missed?.corrected).toEqual(['Color', 'Other'])
+  })
+
+  it('runs a later handler of one component against the model that the earlier handler wrote', async () => {
+    const RED = '#ff0000'
+    const { set, reload, resume, next, store } = await faulted([], {
+      reload: () => ({ color: BLACK }),
+      changed: () => ({ color: RED }),
+    })
+    await set(A, RED)
+    await reload(next())
+    await resume()
+    expect(store().entities[0]?.components.map((c) => c.fields[COLOR])).toEqual([RED, BLACK])
+  })
+
   it('sets the code, keeps the fault, runs no handler, and holds the names of the changed scripts', async () => {
     const seen: string[] = []
     const { reload, next, update } = await faulted(seen)
