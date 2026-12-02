@@ -32,12 +32,12 @@ type FsName = 'renameSync' | 'linkSync' | 'unlinkSync' | 'openSync' | 'copyFileS
 /** Makes a call of `fs` fail when `when` is true, and passes the other calls on. */
 const failOn = (name: FsName, when: (args: unknown[]) => boolean, code: string) => {
   const original = fs[name] as (...args: unknown[]) => unknown
-  return vi.spyOn(fs, name as 'renameSync').mockImplementation(((...args: unknown[]) => {
+  return vi.spyOn(fs, name as 'renameSync').mockImplementation((...args: unknown[]) => {
     if (when(args)) {
       throw errno(code)
     }
     return original(...args)
-  }) as never)
+  })
 }
 
 describe('replace-file', () => {
@@ -142,14 +142,17 @@ describe('replace-file', () => {
       const steps: [CommitStep, string][] = []
       const onStep = (step: CommitStep, file: string) => steps.push([step, file])
       fs.writeFileSync(target, S)
-      await (await prepareChange({ target, text: N, expected: S, hardLinks: true, onStep })).commit()
+      const write = await prepareChange({ target, text: N, expected: S, hardLinks: true, onStep })
+      write.commit()
       expect(steps).toEqual((['start', 'moved', 'compared', 'placed', 'done'] as const).map((step) => [step, target]))
       steps.length = 0
       fs.rmSync(target)
-      await (await prepareChange({ target, text: N, expected: undefined, hardLinks: true, onStep })).commit()
+      const created = await prepareChange({ target, text: N, expected: undefined, hardLinks: true, onStep })
+      created.commit()
       expect(steps.map(([step]) => step)).toEqual(['start', 'placed', 'done'])
       steps.length = 0
-      await (await prepareChange({ target, text: null, expected: N, hardLinks: true, onStep })).commit()
+      const removal = await prepareChange({ target, text: null, expected: N, hardLinks: true, onStep })
+      removal.commit()
       expect(steps.map(([step]) => step)).toEqual(['start', 'moved', 'compared', 'placed', 'done'])
     })
 
@@ -375,7 +378,7 @@ describe('replace-file', () => {
     it('takes a different hex number when the folder exists', () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date('2026-12-01T10:15:30.123Z'))
-      random.queue.push('aabb', 'ccdd')
+      random.queue.push('aabb')
       const first = makeReplacedFolder(root)
       fs.writeFileSync(path.join(first, 'keep.txt'), 'KEEP')
       random.queue.push('aabb', 'ccdd')
@@ -491,7 +494,7 @@ describe('replace-file', () => {
       fs.writeFileSync(target, 'target')
       fs.writeFileSync(moved, S)
       const original = fs.lstatSync
-      vi.spyOn(fs, 'lstatSync').mockImplementation(((file: fs.PathLike, ...rest: unknown[]) => {
+      vi.spyOn(fs, 'lstatSync').mockImplementation((file: fs.PathLike, ...rest: unknown[]) => {
         const result = (original as (...a: unknown[]) => fs.BigIntStats)(file, ...rest)
         const options = rest[0] as { bigint?: boolean } | undefined
         if (options?.bigint === true && String(file) === moved) {
@@ -503,7 +506,7 @@ describe('replace-file', () => {
           result.ino = 2n ** 63n + 2n
         }
         return result
-      }) as never)
+      })
       const kept = keepMoved(move())
       expect(read(kept.place as string)).toBe(S)
       expect(read(target)).toBe('target')

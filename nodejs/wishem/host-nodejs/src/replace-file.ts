@@ -260,7 +260,7 @@ const keep = (move: MoveToKeep, copy: boolean): KeptFile => {
     return { crossDevice: false }
   }
   const at = fs.lstatSync(target, { bigint: true, throwIfNoEntry: false })
-  if (at !== undefined && at.dev === info.dev && at.ino === info.ino) {
+  if (at?.dev === info.dev && at.ino === info.ino) {
     try {
       fs.unlinkSync(moved)
     } catch (error) {

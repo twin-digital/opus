@@ -140,11 +140,11 @@ describe('readCodeFolders', () => {
     }
     let bytes = 0
     const original = fs.readSync
-    vi.spyOn(fs, 'readSync').mockImplementation(((...args: Parameters<typeof fs.readSync>) => {
+    vi.spyOn(fs, 'readSync').mockImplementation((...args: Parameters<typeof fs.readSync>) => {
       const count = (original as (...a: unknown[]) => number)(...args)
       bytes += count
       return count
-    }) as typeof fs.readSync)
+    })
     const read = await readCodeFolders({ scripts })
     expect(Object.keys(read.files)).toHaveLength(16)
     expect(read.held.get('scripts/f16.ts')).toBe('the code has more than 4194304 bytes')

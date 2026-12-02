@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { prepareChange } from './replace-file.js'
 import type { CommitStep } from './replace-file.js'
@@ -126,6 +126,7 @@ describe('races of prepareChange', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     fs.rmSync(root, { recursive: true, force: true })
   })
 
@@ -317,6 +318,36 @@ describe('races of prepareChange', () => {
     expect(result.result).toBe('edit')
     expect(read(target)).toBe('second save')
     expect(read(result.moved as string)).toBe('first save')
+  })
+
+  it('loses no save that comes directly before a rename of a put back', async () => {
+    fs.writeFileSync(target, S)
+    const original = fs.renameSync
+    const state = { saved: false }
+    vi.spyOn(fs, 'renameSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+      if (String(from).endsWith('.wishem-old') && !state.saved) {
+        state.saved = true
+        fs.writeFileSync(target, 'save before the rename')
+      }
+      original(from, to)
+    })
+    const prepared = await prepareChange({
+      target,
+      text: N,
+      expected: S,
+      hardLinks: true,
+      onStep: (step) => {
+        if (step === 'start') {
+          fs.writeFileSync(target, 'save at the start')
+        }
+      },
+    })
+    const result = prepared.commit()
+    const texts = [read(target), result.moved === undefined ? undefined : read(result.moved)]
+    expect(texts).toContain('save at the start')
+    if (state.saved) {
+      expect(texts).toContain('save before the rename')
+    }
   })
 
   it('gives ENOENT to an open with r+ while the path has no file, and writes the text of the part', async () => {
