@@ -766,6 +766,85 @@ describe('the storage subsystem for files', () => {
       expectCorrectAndQuiet()
     })
 
+    describe('with more than one step before or after state.json', () => {
+      const CTX = 'ct_a1b2c3d4-0001-4a1b-8c2d-3e4f5a6b7c01'
+      const CTY = 'ct_a1b2c3d4-0002-4a1b-8c2d-3e4f5a6b7c02'
+      const FX = 'fld_a1b2c3d4-0003-4a1b-8c2d-3e4f5a6b7c03'
+      const FY = 'fld_a1b2c3d4-0004-4a1b-8c2d-3e4f5a6b7c04'
+      const FY2 = 'fld_a1b2c3d4-0005-4a1b-8c2d-3e4f5a6b7c05'
+      const fileOf = (id: string) => `definitions/${id}.json`
+      const needs = (id: string, label: string, field: string, requires: string) => ({
+        id,
+        label,
+        fields: [{ id: field, label: 'link', type: 'asset' as const, requires }],
+      })
+      const plain = (id: string, label: string, fields: string[]) => ({
+        id,
+        label,
+        fields: fields.map((field) => ({ id: field, label: field.slice(-2), type: 'string' as const })),
+      })
+      const appBar = () => definition('AppBar')
+      const bare = () => ({ ...appBar(), fields: [] })
+      const bareEntity = () => ({ id: E, enabled: true, components: [comp(E, CT)] })
+
+      /** Writes the first model and clears the record of the order. */
+      const setUp = async (model: object, steps: number) => {
+        recordOrder()
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(steps)
+        order.length = 0
+        folders.length = 0
+        recordOrder()
+      }
+
+      it('writes a new component type before a new component type that requires it', async () => {
+        recordOrder()
+        const model = {
+          definitions: [appBar(), needs(CTX, 'Needs', FX, CTY), plain(CTY, 'Target', [FY])],
+          entities: store().entities,
+          assets: [],
+        }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(2)
+        expect(order).toEqual([fileOf(CTY), fileOf(CTX)])
+        expectCorrectAndQuiet()
+      })
+
+      it('keeps the given order of new component types that require each other', async () => {
+        recordOrder()
+        const model = {
+          definitions: [appBar(), needs(CTX, 'First', FX, CTY), needs(CTY, 'Second', FY, CTX)],
+          entities: store().entities,
+          assets: [],
+        }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(2)
+        expect(order).toEqual([fileOf(CTX), fileOf(CTY)])
+        expect(folders.at(-1)?.ok).toBe(true)
+      })
+
+      it('writes state.json before the late steps, so that an asset that is removed does not block a step', async () => {
+        const holder = { id: A1, enabled: true, components: [comp(A1, CT, { [FLD]: 'y' })] }
+        await setUp({ definitions: [appBar(), flicker], entities: store().entities, assets: [holder] }, 2)
+        const model = { definitions: [bare()], entities: [bareEntity()], assets: [] }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(3)
+        expect(order).toEqual(['state.json', fileOf(CT), `rm ${fileOf(CTF)}`])
+        expectCorrectAndQuiet()
+      })
+
+      it('removes a component type before the type that it requires', async () => {
+        const target = plain(CTX, 'Target', [FX])
+        const user = needs(CTY, 'Needs', FY, CTX)
+        await setUp({ definitions: [appBar(), target, user], entities: store().entities, assets: [] }, 2)
+        const model = { definitions: [appBar()], entities: store().entities, assets: [] }
+        expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
+        await finish(2)
+        expect(order).toEqual([`rm ${fileOf(CTY)}`, `rm ${fileOf(CTX)}`])
+        expectCorrectAndQuiet()
+      })
+    })
+
     it('writes the assets in the same step as the entities', async () => {
       await place(definitionFile(CTB), {
         id: CTB,
