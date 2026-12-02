@@ -354,6 +354,14 @@ describe('attachConstructManager', () => {
   it('throws when an ID is in use and keeps no port', () => {
     setup()
     expect(() => attachConstructManager({ hub })).toThrow(/in use/)
+    const other = createHub({
+      subsystems: [createStore(), createStore({ id: 'product', model }), createConstructList()],
+    })
+    other.start()
+    other.attach({ id: CONSTRUCT_MANAGER_READER_ID, kind: 'output' })
+    expect(() => attachConstructManager({ hub: other })).toThrow(/in use/)
+    expect(() => other.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })).not.toThrow()
+    other.stop()
   })
 
   it('closes the input port when the reader port is in use', () => {
@@ -2103,11 +2111,15 @@ describe('attachConstructManager', () => {
   })
 
   it('keeps the same construct for two starts with no stop', async () => {
-    setup()
+    const failures = { remaining: 0 }
+    setup({ failures })
     await start()
     const before = construct('play')
+    failures.remaining = 1
     await tester.submit(constructInputs.start('play'))
     await settle()
+    // A second launch would use the failure
+    expect(failures.remaining).toBe(1)
     expect(construct('play')).toBe(before)
     expect(lines.filter((line) => line.startsWith('wishem: construct play runs, '))).toHaveLength(1)
   })

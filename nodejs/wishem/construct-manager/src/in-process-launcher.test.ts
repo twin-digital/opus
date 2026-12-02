@@ -71,4 +71,16 @@ describe('inProcessLauncher', () => {
       expect.objectContaining({ library: expect.anything() as unknown, startWatch: expect.any(Function) as unknown }),
     )
   })
+
+  it('gives readBytes to the construct, and none when the option is absent', async () => {
+    stubs.started.mockReset()
+    stubs.attach.mockReset().mockImplementation(() => makePort())
+    stubs.close.mockReset().mockResolvedValue(undefined)
+    const readBytes = vi.fn(() => Promise.resolve(undefined))
+    await inProcessLauncher({ readBytes })(start)
+    await inProcessLauncher()(start)
+    const [withBytes, withoutBytes] = stubs.started.mock.calls.map(([options]) => options as Record<string, unknown>)
+    expect(withBytes?.readBytes).toBe(readBytes)
+    expect(withoutBytes).not.toHaveProperty('readBytes')
+  })
 })
