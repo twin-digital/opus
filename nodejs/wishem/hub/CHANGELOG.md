@@ -1,5 +1,15 @@
 # @thrashplay/wishem-hub
 
+## 0.2.0
+
+### Minor Changes
+
+- 277a081: A remote port has `bytesUrl(hash)`, which gives the URL of the bytes of a content hash. `openLink` takes the option `url`, and `connectLink` gives the address of its link to the ports.
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+
 ## 0.1.0
 
 ### Minor Changes

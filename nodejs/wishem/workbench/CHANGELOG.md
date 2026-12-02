@@ -1,5 +1,55 @@
 # @thrashplay/wishem-workbench
 
+## 0.2.0
+
+### Minor Changes
+
+- 08fa274: The workbench runs the scripts of its own folder in a workbench script process, with the script `AppBar`, the option `--scripts`, and a callout for a script fault.
+
+### Patch Changes
+
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- 8542ec9: The generated script types of the workbench hold `Refs`.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [fa5d657]
+- Updated dependencies [5a47b17]
+- Updated dependencies [87d7979]
+- Updated dependencies [2bd1f3f]
+- Updated dependencies [26b8939]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1203318]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [08fa274]
+  - @thrashplay/wishem-scripts@0.2.0
+  - @thrashplay/wishem-command@0.2.0
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

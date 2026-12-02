@@ -1,5 +1,15 @@
 # @thrashplay/farwatch
 
+## 0.1.6
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [dc1fdb5]
+  - @thrashplay/fw-chronicler@0.1.6
+  - @thrashplay/fw-core@0.0.3
+  - @thrashplay/fw-simulation@0.1.2
+
 ## 0.1.5
 
 ### Patch Changes

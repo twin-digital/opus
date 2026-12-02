@@ -1,5 +1,71 @@
 # @thrashplay/wishem-command
 
+## 0.2.0
+
+### Minor Changes
+
+- 277a081: `wishem start` serves the bytes of the product at `/bytes/<hash>` on the port of each running product construct.
+
+### Patch Changes
+
+- 44d040b: The packages use the new versions of `renderer-react`, `renderer-pixi`, and `sample-product`, which draw the images of assets.
+- 77e0aa0: Read a model or the props of a model with a `component` field.
+- 8542ec9: A product construct of `wishem start` runs a script that reads and writes through a reference.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- 1a942a6: `wishem start` and the workbench keep the bytes and the asset files of a model folder.
+- Updated dependencies [b563af8]
+- Updated dependencies [5a47b17]
+- Updated dependencies [2bd1f3f]
+- Updated dependencies [26b8939]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1203318]
+- Updated dependencies [6bc16d9]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+  - @thrashplay/wishem-product-build@0.2.0
+  - @thrashplay/wishem-construct-manager@0.2.0
+  - @thrashplay/wishem-host-nodejs@0.2.0
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

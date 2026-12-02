@@ -1,5 +1,13 @@
 # @twin-digital/mc-dev-server
 
+## 0.2.4
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [dc1fdb5]
+  - @twin-digital/mc-dev-kit@0.4.1
+
 ## 0.2.3
 
 ### Patch Changes
