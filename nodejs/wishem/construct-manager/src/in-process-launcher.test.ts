@@ -80,7 +80,7 @@ describe('inProcessLauncher', () => {
     await inProcessLauncher({ readBytes })(start)
     await inProcessLauncher()(start)
     const [withBytes, withoutBytes] = stubs.started.mock.calls.map(([options]) => options as Record<string, unknown>)
-    expect(withBytes?.readBytes).toBe(readBytes)
+    expect(withBytes.readBytes).toBe(readBytes)
     expect(withoutBytes).not.toHaveProperty('readBytes')
   })
 })
