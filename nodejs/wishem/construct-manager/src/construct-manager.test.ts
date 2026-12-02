@@ -754,12 +754,11 @@ describe('attachConstructManager', () => {
       color.fields = rest
     }
     await tester.submit({ type: 'product/replace-model', payload: { model: edited } })
-    await eventually(() =>
-      construct('play')
-        .hub.record()
-        .some((input) => input.type === 'store/clear-field'),
-    )
+    await settle()
     const record = construct('play').hub.record()
+    const fromManager = record.filter((input) => input.source === CONSTRUCT_MANAGER_ID)
+    expect(fromManager.map((input) => input.type)).toEqual(['store/clear-field'])
+    expect(fromManager[0]?.payload).toEqual({ component: COLOR_COMPONENT, field: COLOR_FIELD })
     expect(record.some((input) => input.type === 'store/replace-model')).toBe(false)
   })
 
@@ -1435,6 +1434,10 @@ describe('attachConstructManager', () => {
       const record = construct('play').hub.record()
       const fromManager = record.filter((input) => input.source === CONSTRUCT_MANAGER_ID).map((input) => input.type)
       expect(fromManager).toEqual(['store/add-entity'])
+      const addInput = record.find(
+        (input) => input.type === 'store/add-entity' && input.source === CONSTRUCT_MANAGER_ID,
+      )
+      expect(JSON.stringify(addInput?.payload)).toContain(`"${TARGET_FIELD}":"${COLOR_COMPONENT}"`)
       expect(record.some((input) => input.type === 'store/replace-model')).toBe(false)
     })
   })
