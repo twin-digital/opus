@@ -28,7 +28,7 @@ describe('readScriptDigests with a file that is gone before the read', () => {
     folder = mkdtempSync(join(tmpdir(), 'wishem-scripts-vanish-'))
     writeFileSync(join(folder, 'Count.script.json'), JSON.stringify({ componentType: 'ct_Count', props: {} }))
     writeFileSync(join(folder, 'Count.ts'), 'export default {}\n')
-    writeFileSync(join(folder, 'Count.ts.tmp'), 'half')
+    writeFileSync(join(folder, 'colors.ts'), 'export {}\n')
   })
 
   afterEach(() => {
@@ -37,9 +37,9 @@ describe('readScriptDigests with a file that is gone before the read', () => {
   })
 
   it('gives the same digests as a folder without that helper file', async () => {
-    gone.file = 'Count.ts.tmp'
+    gone.file = 'colors.ts'
     const result = await readScriptDigests(folder)
-    rmSync(join(folder, 'Count.ts.tmp'))
+    rmSync(join(folder, 'colors.ts'))
     gone.file = ''
     expect(result).toEqual(await readScriptDigests(folder))
   })

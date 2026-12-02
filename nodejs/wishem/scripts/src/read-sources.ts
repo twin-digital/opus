@@ -2,6 +2,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { isCodeFileName } from '@thrashplay/wishem-core'
 import { errorText } from './error-text.js'
 import { inScript } from './script-errors.js'
 import { SIDECAR_SUFFIX } from './suffixes.js'
@@ -49,7 +50,7 @@ export const readScriptSources = async (
   } catch (error) {
     throw new ScriptError(`${folder}: the folder of the scripts cannot be read: ${errorText(error)}`)
   }
-  const sidecars = names.filter((name) => name.endsWith(SIDECAR_SUFFIX)).sort()
+  const sidecars = names.filter((name) => name.endsWith(SIDECAR_SUFFIX) && isCodeFileName('scripts', name)).sort()
   const sources: ScriptSource[] = []
   for (const file of sidecars) {
     const name = file.slice(0, -SIDECAR_SUFFIX.length)

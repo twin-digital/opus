@@ -81,6 +81,12 @@ describe('the loader of the scripts of a folder', () => {
     expect(scripts.map(({ name }) => name)).toEqual(['Count'])
   })
 
+  it('loads no script for a sidecar with a name that is not a code file name', async () => {
+    script('Count', COUNTER, COUNT_FIELD, 'count')
+    write('.Flicker.script.json', JSON.stringify({ componentType: COLOR, props: {} }))
+    expect((await loadScripts(folder)).map(({ name }) => name)).toEqual(['Count'])
+  })
+
   it('loads a value of a helper file with a .ts path', async () => {
     sidecar('Color', COLOR, { color: COLOR_FIELD })
     write('colors.ts', "export const COLORS: string[] = ['#1d4ed8', '#b91c1c']\n")

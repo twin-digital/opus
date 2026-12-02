@@ -13,7 +13,7 @@ A script is two files in one folder:
 
 A sidecar with no code file is an error. A `.ts` file with no sidecar, a file that ends with `.script.gen.ts`, and a file that ends with `.test.ts` are not scripts. A component type has one script or none.
 
-A helper file is a file of the folder that is not a code file, a sidecar, a generated file (`.script.gen.ts`), or a test file (`.test.ts`). For example, `colors.ts` and `table.json` are helper files. A code file imports a helper file of the folder. A file in a sub-folder is not a helper file: a change of it changes no digest, so it needs a Stop and a Run.
+A code file name follows the rule `isCodeFileName('scripts', name)` of `@thrashplay/wishem-core`. A helper file is a regular file of the folder with a code file name that is not the code file or the sidecar of a script. For example, `colors.ts`, `colors.gen.ts`, and `table.json` are helper files. A generated file (`.script.gen.ts`), a test file (`.test.ts`), a swap or backup file of an editor (`Count.ts~`, `.Count.ts.swp`, `4913`), and each other file with no code file name are not helper files and have no effect. A code file imports a helper file of the folder. A file in a sub-folder is not a helper file: a change of it changes no digest, so it needs a Stop and a Run.
 
 ## The sidecar
 
@@ -141,7 +141,7 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 
 ### Digests and loads
 
-`loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing.
+`loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing. `digestScriptFiles(files)` (a map from file names to texts or bytes) and `codeDigests(part)` (the `scripts/` entries of a code part) give the same digests for the same code files.
 
 `changedScripts(previous, next)` (root entry) gives the names of the scripts of `next` that are new or whose digest differs from `previous`, and the names of the scripts of `previous` that `next` lacks, in the order of the names. A set with no digests (`digests` is `{}`) has each script changed.
 
@@ -162,7 +162,7 @@ changedScripts(first, second) // ['Count']
 `watchScripts(folder, { onChange, onError, quietMs })` watches one folder with `fs.watch`. It does not watch a sub-folder. It returns `{ close() }`.
 
 - `onChange(files)` runs one time for each burst of events, after `quietMs` (default 50) with no event. `files` holds the names of the files of the burst, with no repeat.
-- The watch reports a code file, a sidecar, and a helper file. It ignores a file that ends with `.script.gen.ts` or `.test.ts`.
+- The watch reports a code file, a sidecar, and a helper file. It ignores a file with a name that is not a code file name.
 - `onError(error)` runs one time when the watch fails or the folder is removed. The message names the folder. The watch then closes.
 
 The watch reports a name. It does not read a file. Use `readScriptDigests` to find out what changed.
