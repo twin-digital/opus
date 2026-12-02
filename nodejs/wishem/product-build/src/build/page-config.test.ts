@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -70,6 +71,7 @@ describe('pageConfig', () => {
     expect(code).not.toContain('G.view.json')
     expect(code).not.toContain('.test.')
     expect(code).toContain('collectViews')
+    expect(code).toContain("from '@thrashplay/wishem-renderer-react'")
   })
 
   it('gives the tables of sidecars and views in the order of the names, with the keys of collectViews', async () => {
@@ -125,5 +127,18 @@ describe('pageConfig', () => {
 
     expect(config.build?.sourcemap).toBe(false)
     expect(config.build?.outDir).toBe(join(folder, 'out'))
+  })
+
+  it('ignores the Vite config files and the preload polyfill', () => {
+    const config = pageConfig(folder, join(folder, 'out'))
+
+    expect(config.configFile).toBe(false)
+    expect(config.build?.modulePreload).toEqual({ polyfill: false })
+  })
+
+  it('takes the page folder with the page file as the root', () => {
+    const config = pageConfig(folder, join(folder, 'out'))
+
+    expect(existsSync(join(config.root ?? '/missing', 'index.html'))).toBe(true)
   })
 })
