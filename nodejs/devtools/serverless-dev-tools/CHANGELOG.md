@@ -1,5 +1,11 @@
 # @twin-digital/serverless-dev-tools
 
+## 0.1.5
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+
 ## 0.1.4
 
 ### Patch Changes

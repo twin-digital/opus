@@ -1,5 +1,33 @@
 # @thrashplay/wishem-core
 
+## 0.2.0
+
+### Minor Changes
+
+- 77e0aa0: Add the field type `component`. Its value is the ID of a component.
+- 77e0aa0: Breaking: `requires` of a `component` field is a list of the fields that the target must have. `FieldDefinition.requires` is `Id | FieldRequirement[]`.
+- 77e0aa0: A reference that is not valid is a warning of the validation, not an error.
+- 77e0aa0: Add the option `targets` of `validateModel`. It checks a reference against other models.
+- 77e0aa0: Add `coversMediaType`.
+- 77e0aa0: Add `meetsRequirement`.
+- 77e0aa0: Add `findComponent`.
+- 77e0aa0: Add `checkComponentReference`.
+- 77e0aa0: Add `componentTargets`.
+- 77e0aa0: Add `describeRequirementItem`.
+- 1a942a6: Add the byte index: a model subsystem with one entry for each content hash, and its input `add`.
+- 1a942a6: Add `normalizeMediaType`. It gives the media type of a text in lowercase with no parameters.
+- 1a942a6: Add `bytesProblems`. It gives the problems of each `bytes` value whose hash has no entry, or whose media type its field does not accept.
+- 1a942a6: Add the option `byteIndex` of `createStore`. The store refuses a hash that the byte index does not have.
+
+### Patch Changes
+
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- 44d040b: `assetComponent` takes an object that holds the list of assets.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [277a081]
+- Updated dependencies [dc1fdb5]
+  - @thrashplay/wishem-hub@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

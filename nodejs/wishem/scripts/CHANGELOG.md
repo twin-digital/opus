@@ -1,5 +1,45 @@
 # @thrashplay/wishem-scripts
 
+## 0.2.0
+
+### Minor Changes
+
+- fa5d657: The entry `script-types` exports `scriptSidecarTypes`, which makes the generated types of one sidecar in memory. `generateScriptTypes` calls it.
+- 77e0aa0: The generated script types give a `component` field as a string.
+- 8542ec9: The context of a handler reads the target of a reference with `ref(name)`.
+- 8542ec9: A handler returns `through` to write the props of a target.
+- 8542ec9: **Breaking:** a script prop map cannot hold the reserved name `through`.
+- 8542ec9: The generator writes the type `Refs` of the targets of the `component` props.
+- 1a942a6: A handler reads the entry of the bytes of a hash with `context.bytes(hash)`.
+- 08fa274: A script can have a handler with a custom name. The inputs `update/send` and `update/resume` run the handler and clear a held fault.
+
+### Patch Changes
+
+- 5a47b17: A handler that returns a promise is a fault of the script with the message "The handler gives a promise." A later rejection of a native promise that a handler returns does not end the process. A `Proxy` with a `getPrototypeOf` trap or a `defineProperty` trap is an exception (issue #1037). A native promise whose `constructor` cannot be replaced and is not the built-in `Promise`, or that has a null prototype, is also an exception.
+- 87d7979: After a rewind to before `update/start`, the scripts port sends `update/reload` before `update/start`, so `start` runs with the current code. A reload while a fault is held gives the names of `missed.changed` by the prop map of the new code. The keys of a handler result must be own names of the prop map. A handler result is an object of any class. An array, a `Map`, a `Date`, an `Error`, a `RegExp`, and a function are faults.
+- 2bd1f3f: The READMEs say that a workbench script has no network, that a product construct process gets `--allow-net`, and that the `wishem` launcher needs Node.js 26 or later.
+- 26b8939: A process that runs scripts continues after an asynchronous error of a script: a rejection that nobody handles, an event `error` with no listener, or a callback that throws. The process prints one line for each script and load: `the script <name> has an asynchronous error: <message>`. The error gives no fault, no input, and no change of the state. An error that no script made ends the process with exit code 1 and its text on the standard error (issue #1037).
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- 1203318: A helper file that is gone before the scan reads it no longer fails the scan of the scripts folder. The reload tests of the script host wait for their own events.
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

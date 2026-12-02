@@ -1,5 +1,46 @@
 # @thrashplay/wishem-host-nodejs
 
+## 0.2.0
+
+### Minor Changes
+
+- 277a081: A construct of `startConstruct` serves the bytes of its stores at `GET /bytes/<hash>` on the port of its link. New exports: `createBytesHandler`, `withBytes`, and the types `BytesSource` and `RequestHandler`.
+- 277a081: New exports `createModelBytesReader` and `readVerified`. They read the bytes of a hash from the asset files of a model folder (from the map, and from the option `files` of `readModelBytes`) and from a folder of byte files, and they check the hash.
+- 77e0aa0: The warnings of the workbench model use the product model.
+- 77e0aa0: Add the option `targets` of `attachModelFolderStorage`.
+- 8542ec9: The options `wrapProduct` and `onStorageIdle` of `startConstruct`.
+- 1a942a6: The storage subsystem keeps the bytes of each hash in the hidden store `.wishem/blobs/`.
+- 1a942a6: The storage subsystem keeps the current bytes of each asset as a readable file in `assets/`.
+- 1a942a6: A rewind writes the asset file of each changed value again from the hidden store.
+- 1a942a6: The storage subsystem watches the asset files. It sends a new hash when a person saves one.
+- 1a942a6: `startConstruct` gives each store a byte index from `assets/` and the hidden store. It refuses a start with a hash that has no bytes.
+- 1a942a6: Add `Construct.bytes`. It gives `put` and `read` of the bytes of each store.
+- 08fa274: `startConstruct` can wrap the store, serves the link after `onStart`, and stops the start when `onStart` fails.
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+  - @thrashplay/wishem-hub@0.2.0
+  - @thrashplay/wishem-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

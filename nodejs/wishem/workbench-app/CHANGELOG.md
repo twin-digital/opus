@@ -1,5 +1,124 @@
 # @thrashplay/wishem-workbench-app
 
+## 0.2.0
+
+### Minor Changes
+
+- fa5d657: The tool server serves the tools `checkScript` and `checkView`, which check code with the code checker and write nothing. `ToolServerOptions.checker` and `WorkbenchOptions.checker` give the checker, and the tool server closes it.
+- fa5d657: The tool server of the workbench gets the workbench scripts folder, so `readScript`, `query`, and the checks work on the workbench scripts. The default views folder gets an import root, so `AppBar` checks with its own imports.
+- 277a081: The address of the workbench page serves `/bytes/<hash>` and `/constructs/<id>/bytes/<hash>`.
+- f69e50f: Show a select of the assets in the row of an `asset` field. The select lists each asset that has a component of the type `requires`. A selection sends one `set-field` input with the ID of the asset.
+- f69e50f: Add the components of the assets section: the asset list and the thumbnail of an image, with their specimens in the style guide.
+- f69e50f: Add the import route `POST /import` to the page server of the workbench. It keeps the bytes of a PNG file in the byte store of the product.
+- f69e50f: Import PNG files into the product. The designer drops files on the page or selects them with the button `Import PNG`, and the assets section shows one result for each file.
+- 77e0aa0: The select `Model` shows the workbench model in the product panel.
+- 77e0aa0: The product panel edits a `component` field with a select of the components that meet its requirement.
+- 77e0aa0: The product panel shows a reference that is not valid in an error state.
+- 8542ec9: A workbench script writes through a reference into the product store.
+- 08fa274: The workbench runs the scripts of its own folder in a workbench script process, with the script `AppBar`, the option `--scripts`, and a callout for a script fault.
+
+### Patch Changes
+
+- 6bc6152: Read a sidecar that arrives during the start of the workbench. The start also watches the views folder before the first generator run.
+- 2bd1f3f: The READMEs say that a workbench script has no network, that a product construct process gets `--allow-net`, and that the `wishem` launcher needs Node.js 26 or later.
+- 44d040b: The packages use the new versions of `renderer-react`, `renderer-pixi`, and `sample-product`, which draw the images of assets.
+- 8542ec9: The run bar tells the designer to repair the reference for a fault of a write through a reference.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- 1a942a6: `wishem start` and the workbench keep the bytes and the asset files of a model folder.
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [fa5d657]
+- Updated dependencies [5a47b17]
+- Updated dependencies [87d7979]
+- Updated dependencies [2bd1f3f]
+- Updated dependencies [26b8939]
+- Updated dependencies [9c0ee53]
+- Updated dependencies [e2f93ed]
+- Updated dependencies [e2f93ed]
+- Updated dependencies [e2f93ed]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [277a081]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [44d040b]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [77e0aa0]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [8542ec9]
+- Updated dependencies [dc1fdb5]
+- Updated dependencies [1203318]
+- Updated dependencies [f4f732a]
+- Updated dependencies [6bc16d9]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [1a942a6]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+- Updated dependencies [e11fc3b]
+- Updated dependencies [08fa274]
+- Updated dependencies [08fa274]
+  - @thrashplay/wishem-scripts@0.2.0
+  - @thrashplay/wishem-renderer-react@0.2.0
+  - @thrashplay/wishem-agent@0.2.0
+  - @thrashplay/wishem-update@0.2.0
+  - @thrashplay/wishem-construct-manager@0.2.0
+  - @thrashplay/wishem-hub@0.2.0
+  - @thrashplay/wishem-host-nodejs@0.2.0
+  - @thrashplay/wishem-clock@0.1.1
+  - @thrashplay/wishem-core@0.2.0
+  - @thrashplay/wishem-workbench@0.2.0
+  - @twin-digital/vite-config@0.2.2
+
 ## 0.1.0
 
 ### Minor Changes

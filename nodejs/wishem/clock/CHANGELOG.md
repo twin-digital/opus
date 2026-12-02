@@ -1,5 +1,15 @@
 # @thrashplay/wishem-clock
 
+## 0.1.1
+
+### Patch Changes
+
+- 277a081: Update the dependencies on `hub`, `host-nodejs`, `construct-manager`, and `product-build`, which serve bytes.
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [277a081]
+- Updated dependencies [dc1fdb5]
+  - @thrashplay/wishem-hub@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,15 @@
 # @twin-digital/bookify-render-api
 
+## 0.1.13
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- dc1fdb5: Run the Lambda function on the `nodejs26.x` runtime.
+- Updated dependencies [dc1fdb5]
+  - @twin-digital/bookify@0.4.6
+  - @twin-digital/observability-lib@0.0.7
+
 ## 0.1.12
 
 ### Patch Changes

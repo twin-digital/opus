@@ -1,5 +1,13 @@
 # @twin-digital/lock-link
 
+## 0.1.3
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [dc1fdb5]
+  - @twin-digital/observability-lib@0.0.7
+
 ## 0.1.2
 
 ### Patch Changes

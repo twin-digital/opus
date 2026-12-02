@@ -1,5 +1,13 @@
 # @twin-digital/repo-kit
 
+## 0.4.3
+
+### Patch Changes
+
+- dc1fdb5: Require Node.js 26 (`engines.node` is `26.x`).
+- Updated dependencies [dc1fdb5]
+  - @twin-digital/json-patch-x@0.3.2
+
 ## 0.4.2
 
 ### Patch Changes
