@@ -9,7 +9,7 @@ The scout finds the places in the repository that answer "where" questions about
 1. Choose the run name: `<issue>-<role>`, for example `1015-plan`. The run folder is `/workspace/.agent/wishem/scout/<run name>`. Make the folder.
 2. Find the commit and the subject. The commit is the commit that the planner or reviewer works on (for a reviewer, the head). The subject is the issue number, or the pull request number when the work has a pull request. The question writer reads the text of the issue, or the text and the diff of the pull request, itself. It does not search or read the code. It needs no other input file.
 3. Run `node nodejs/wishem/docs/flow-scripts/scout/scout.mjs briefs <run name> --commit <sha> --subject <subject>`. The output has one prompt for each agent. Each line starts with a tag such as `[haiku] judge Q1:`. The tag gives the model and the name. The prompt is the text after the tag. Use the prompt exactly.
-4. Run the pace check and the dispatch check once (see [the rules](#the-rules)). Then start the question writer (sonnet) with its prompt. It writes `questions.json` in the run folder. Its prompt names that file.
+4. Run the pace check and the dispatch check once (see [the rules](#the-rules)). Then start the question writer (sonnet) with its prompt. It writes `questions.json` in the run folder. Its brief `briefs/questions.txt` names that file.
 5. Run `scout.mjs prepare <run name> --commit <sha>`. It makes the snapshot and the batch files.
 6. Start the terms agent (haiku) with its prompt. It writes `terms.json`.
 7. Run `scout.mjs search <run name>`.
@@ -20,8 +20,8 @@ The scout finds the places in the repository that answer "where" questions about
 
 ## The rules
 
-- A scout agent is read only. It has no worktree isolation. It writes only the files that its prompt or its batch file names, in its run folder `/workspace/.agent/wishem/scout/<run name>/`. This is an exception to the rule "Write no file to a place that other agents share" (see [subagents](subagents.md)).
-- The judges of one scout count as one dispatch and take one slot. The owner decided this on 2026-12-02. The whole scout is one dispatch and takes one slot: the question writer, the terms agent, and the judges. Run `usage-report.mjs status` and `dispatch-check.mjs --delegation --total <n>` once, before the question writer. Start all judges in one turn.
+- A scout agent is read only. It has no worktree isolation. It writes only the files that its prompt, its brief, or its batch file names, in its run folder `/workspace/.agent/wishem/scout/<run name>/`. This is an exception to the rule "Write no file to a place that other agents share" (see [subagents](subagents.md)).
+- The whole scout is one dispatch and takes one slot: the question writer, the terms agent, and the judges. The owner decided on 2026-12-02 that the judges take one slot, and the lead agent extended it to the whole scout on the same day. Run `usage-report.mjs status` and `dispatch-check.mjs --delegation --total <n>` once, before the question writer. Start all judges in one turn.
 - A HOLD of the pace check or a `DISPATCH no` stops the scout. The planner or the reviewer then starts without places.
 - When `merge` reports `places=0`, or a step of the scout fails, start the planner or the reviewer without places. Record the reason in the lead sheet.
 - A scout does not replace the work of the planner or the reviewer. The list is a help to find places (see [briefs-and-reviews](briefs-and-reviews.md#what-each-brief-of-a-planner-and-of-a-reviewer-holds)).

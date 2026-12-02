@@ -44,7 +44,7 @@ These rules apply to each agent, and also to a subagent that has only a brief.
 - Run them only for the packages that you changed, with a turbo filter.
 - Do no background work: no command in the background, no monitor, and no wait for a later event. Run a long job in the foreground, in parts that each end in less than 150 seconds. The sublead is the one exception: it ends its turn while a child works. See `docs/flow/sublead.md`.
 - Start no subagent. The sublead is the one exception. Its children start no subagent.
-- Write no file to a place that other agents share, such as the scratchpad of the session or `/tmp`. Write your scripts and your results in `.superpowers/` of your own worktree. Give a report file the extension `.txt`. A scout agent is the exception: it writes only the files that its prompt names, in its run folder `/workspace/.agent/wishem/scout/<run>/` (see `docs/flow/scout.md`).
+- Write no file to a place that other agents share, such as the scratchpad of the session or `/tmp`. Write your scripts and your results in `.superpowers/` of your own worktree. Give a report file the extension `.txt`. A scout agent is the exception: it writes only the files that its prompt, its brief, or its batch file names, in its run folder `/workspace/.agent/wishem/scout/<run>/` (see `docs/flow/scout.md`).
 - For a break-test, follow `docs/break-test-rules.md`.
 - Do not run the pre-commit hook or the pre-push hook. Commit and push with `--no-verify`.
 - Each new package is private. Do not publish to npm.

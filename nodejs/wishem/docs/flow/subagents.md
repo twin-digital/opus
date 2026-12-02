@@ -10,7 +10,7 @@ Read this file before you start a subagent, once for each session and again afte
 - An agent with worktree isolation that makes no tracked change loses its worktree and each ignored file in it, also its report. Such an agent writes its results and its report to its own folder `/workspace/.agent/wishem/reports/<name>/`, not to `.superpowers/`. The brief gives the folder. Each isolated agent writes to its own folder only.
 - A subagent cannot see its token count. A brief gives each limit of work in tool calls (for example 60) or in mutants, never in tokens. A brief for a break-test is for one file part of about 60 mutants. A subagent stops only the processes that it started, by PID. It uses no `pkill` and no `killall`.
 - The scout agents are the exception to [the one-agent limit of the throttle](../autonomous-flow.md#limits-on-agents). The judges of one scout start in one turn (see [scout](scout.md)).
-- A scout agent writes only the files that its prompt or its batch file names, in its run folder `/workspace/.agent/wishem/scout/<run name>/`. This is the exception to the rule above (see [scout](scout.md)).
+- A scout agent writes only the files that its prompt, its brief, or its batch file names, in its run folder `/workspace/.agent/wishem/scout/<run name>/`. This is the exception to the rule above (see [scout](scout.md)).
 - Two changes that each add a package both change `pnpm-lock.yaml` and the package list of the root `README.md`. After the first one is merged, update the branch of the second one, and make the two files again if they have a conflict.
 
 ### Work at the same time
