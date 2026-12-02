@@ -14,21 +14,21 @@ The scout finds the places in the repository that answer "where" questions about
 6. Start the terms agent (haiku) with its prompt. It writes `terms.json`.
 7. Run `scout.mjs search <run name>`.
 8. Run `scout.mjs briefs <run name>` again. The output now has one judge prompt for each question and one for the map.
-9. Run the pace check and the dispatch check once (see [the dispatch](#the-dispatch)). Then start all judges (haiku) in one turn: one for each question and one map judge.
+9. Run the pace check and the dispatch check once (see [the rules](#the-rules)). Then start all judges (haiku) in one turn: one for each question and one map judge.
 10. Run `scout.mjs merge <run name>`. It writes `places.txt` and prints the counts.
 11. Give the path of `places.txt` in the brief of the planner or the reviewer (see [briefs-and-reviews](briefs-and-reviews.md#what-each-brief-of-a-planner-and-of-a-reviewer-holds)).
 
 ## The rules
 
 - A scout agent is read only. It has no worktree isolation. It writes only the files that its batch file names.
-- The judges of one scout count as one dispatch. Run `usage-report.mjs status` and `dispatch-check.mjs --delegation --total <n>` once, before the judges. Start all judges in one turn.
+- The judges of one scout count as one dispatch and take one slot. The owner decided this on 2026-12-02. Run `usage-report.mjs status` and `dispatch-check.mjs --delegation --total <n>` once, before the judges. Start all judges in one turn.
 - A HOLD of the pace check or a `DISPATCH no` stops the scout. The planner or the reviewer then starts without places.
 - When `merge` reports `places=0`, or a step of the scout fails, start the planner or the reviewer without places. Record the reason in the lead sheet.
 - A scout does not replace the work of the planner or the reviewer. The list is a help to find places (see [briefs-and-reviews](briefs-and-reviews.md#what-each-brief-of-a-planner-and-of-a-reviewer-holds)).
 
 ## The cost
 
-For the first 5 scouts, record the weighted tokens of the scout agents. Take them from the transcripts of the agents (see [tokens](tokens.md#tools)). Write them in a comment on #1082: the run name, the number of questions, the places, and the tokens.
+For the first 5 scouts, record the weighted tokens of each scout agent: the question writer, the terms agent, and the judges. Take them from the transcripts of the agents (see [tokens](tokens.md#tools)). Write them in a comment on #1082: the run name, the number of questions, the places, and the tokens of each agent. The live test did not measure the question writer, so the owner decided on 2026-12-02 to count it from the first use.
 
 ## Reason
 
