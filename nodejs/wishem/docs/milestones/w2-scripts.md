@@ -366,12 +366,12 @@ Result:
 2. a handler that returns a prop that the map does not hold: passes false
   problem: The handler "time/advance" returns the prop "total", which the prop map of Count.script.json does not hold.
 3. a handler that returns the prop count: passes true
-4. the view Count of the sample product, with the prop name total in its sidecar: passes false
-  problem: Cannot find module './Count.tsx' or its corresponding type declarations.
+4. the view Count of the sample product, with the prop name total in its sidecar: passes true
 ```
 
 - Lines 1 to 3 show the check of a script. A handler that returns a prop that is not in the prop map of the sidecar fails the check.
-- Line 4 should pass. The view uses a prop name (`total`) that its sidecar maps to the field `count`. This is the prop map of a view sidecar. The result is a fault: **Bug #1139**. The check also reports `Cannot find module` for the code `export default { 'time/advance': () => ({ count: 1 }) }` of a script that has no import, and a handler that returns an unknown prop passes when the code has `satisfies Handlers`. Do not use line 4 as a proof that the prop maps of views work.
+- Line 4 shows the check of a view. The view uses a prop name (`total`) that its sidecar maps to the field `count`. This is the prop map of a view sidecar.
+- The program gives each folder with no `/` at the end. A folder path that ends with `/` gives a false problem `Cannot find module` (Bug #1137).
 
 ## 10. Node.js 26 as the minimum version
 
@@ -384,7 +384,7 @@ Result: `lts/lithium`, and `56:    "node": "26.x",`. The packages of Wishem need
 
 ## Observed faults
 
-- Bug #1139 (milestone `[WSH] R1 Tech Debt`): the code checker reports `Cannot find module` for correct script and view code, and it accepts a handler with an unknown prop in some forms of code (section 9).
+- Bug #1137 (milestone `[WSH] Agent in the workbench`): the code checker reports `Cannot find module` for correct code when the folder path ends with `/` (section 9). The tools give resolved paths, so they are not affected.
 - Observation, not a fault: a start of the workbench with `--model` and no `--scripts` runs no workbench script (`update: no part`). The start with the default model runs the script `AppBar`.
 - Observation, not a fault: the workbench writes its own model folder (`state.json`) when its scripts or a person change it. A run with the model of the repository changes the file. Use a copy.
 

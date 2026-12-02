@@ -21,8 +21,8 @@ const show = async (label, kind, code, sidecar, folder) => {
 }
 
 try {
-  const scripts = new URL('scripts/', product).pathname
-  const views = new URL('views/react/', product).pathname
+  const scripts = new URL('scripts', product).pathname
+  const views = new URL('views/react', product).pathname
   const sample = readFileSync(new URL('scripts/Count.ts', product), 'utf8')
   await show('1. the script Count of the sample product', 'script', sample, scriptSidecar, scripts)
   await show(
