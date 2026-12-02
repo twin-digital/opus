@@ -50,6 +50,6 @@ describe('ModelError', () => {
     })
     const [first, second] = error.problems.map((problem) => error.message.indexOf(problem.message))
     expect(first).toBeGreaterThanOrEqual(0)
-    expect(second).toBeGreaterThan(first ?? 0)
+    expect(second).toBeGreaterThan(first)
   })
 })
