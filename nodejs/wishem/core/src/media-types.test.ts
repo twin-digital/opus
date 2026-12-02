@@ -50,6 +50,10 @@ describe('isMediaTypePattern', () => {
     },
   )
 
+  it.each(['a/b', '3/4', 'audio/3gpp', 'image/x!y', 'a/b+c'])('accepts the short or special name %s', (value) => {
+    expect(isMediaTypePattern(value)).toBe(true)
+  })
+
   it.each(['image', '*/png', 'Image/PNG', 'image/', '/png', 'image/png/x', 'image/p ng', '', 'image/*+xml', '*'])(
     'refuses %j',
     (value) => {

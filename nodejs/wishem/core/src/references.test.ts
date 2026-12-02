@@ -142,6 +142,11 @@ describe('meetsRequirement', () => {
     expect(meetsRequirement(any, [IMAGE_BYTES])).toEqual({ ok: true, props: { image: IMAGE_FIELD } })
   })
 
+  it('does not meet an item with accept when the field has no accept', () => {
+    const open = { ...sprite, fields: [{ id: IMAGE_FIELD, label: 'image', type: 'bytes' as const }] }
+    expect(meetsRequirement(open, [IMAGE_BYTES])).toEqual({ ok: false, unmet: IMAGE_BYTES })
+  })
+
   it('meets an item of the type bytes with no accept', () => {
     expect(meetsRequirement(sprite, [{ name: 'image', type: 'bytes' }])).toEqual({
       ok: true,
