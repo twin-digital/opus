@@ -5,11 +5,15 @@ import { deepFreeze } from './equality.js'
 
 export type CodeRole = 'scripts' | 'views'
 
-/** The text of each code file, by `scripts/<file>` or `views/<file>`. */
+/**
+ * The text of each code file, by `scripts/<file>` or `views/<file>`.
+ */
 export type CodePart = Readonly<Record<string, string>>
 
 export interface SetFilesPayload {
-  /** `null`: the file is removed. */
+  /**
+   * `null`: the file is removed.
+   */
   readonly files: Readonly<Record<string, string | null>>
 }
 
@@ -27,25 +31,33 @@ const EXCLUDED_SUFFIXES = ['.script.gen.ts', '.view.gen.ts', '.test.ts', '.test.
 const NAME = /^(?![.\s])[^/\\\p{Cc}:*?"<>|]{1,128}$/u
 const PATH = /^(scripts|views)\/([^/]*)$/
 
-/** The one rule of the name of a code file in a role. */
+/**
+ * The one rule of the name of a code file in a role.
+ */
 export const isCodeFileName = (role: CodeRole, name: string): boolean =>
   NAME.test(name) &&
   EXTENSIONS[role].some((extension) => name.endsWith(extension)) &&
   !EXCLUDED_SUFFIXES.some((suffix) => name.endsWith(suffix))
 
-/** Tells whether a path is `scripts/<file>` or `views/<file>` with a code file name. */
+/**
+ * Tells whether a path is `scripts/<file>` or `views/<file>` with a code file name.
+ */
 export const isCodePath = (path: string): boolean => {
   const match = PATH.exec(path)
   return match !== null && isCodeFileName(match[1] as CodeRole, match[2])
 }
 
-/** For example `code/set-files`. */
+/**
+ * For example `code/set-files`.
+ */
 export const setFilesType = (id: string): string => `${id}/set-files`
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The UTF-8 length of a text, from its code units. */
+/**
+ * The UTF-8 length of a text, from its code units.
+ */
 const utf8Length = (text: string): number => {
   let bytes = 0
   for (let index = 0; index < text.length; index += 1) {
@@ -74,7 +86,9 @@ interface Total {
   readonly count: number
 }
 
-/** The total of each part, by the part object. */
+/**
+ * The total of each part, by the part object.
+ */
 const totals = new WeakMap<object, Total>()
 
 const totalOf = (part: CodePart): Total => {
@@ -94,7 +108,9 @@ const totalOf = (part: CodePart): Total => {
 
 const describe = (value: unknown): string => (typeof value === 'string' ? `"${value}"` : JSON.stringify(value))
 
-/** The problems of one entry. Gives the byte length of a correct text, `null` for a removal. */
+/**
+ * The problems of one entry. Gives the byte length of a correct text, `null` for a removal.
+ */
 const entryProblems = (
   path: string,
   value: unknown,
@@ -134,7 +150,9 @@ const limitProblems = (bytes: number, count: number): string[] => {
   return problems
 }
 
-/** The first files of a part. Throws a `ModelError` when a file is not correct. */
+/**
+ * The first files of a part. Throws a `ModelError` when a file is not correct.
+ */
 const firstPart = (files: CodePart): CodePart => {
   const messages: { message: string; path: (string | number)[] }[] = []
   let bytes = 0
@@ -153,7 +171,9 @@ const firstPart = (files: CodePart): CodePart => {
   return part
 }
 
-/** Throws a `ModelError` when a first file is not correct. */
+/**
+ * Throws a `ModelError` when a first file is not correct.
+ */
 export const createCode = (options: { id: string; files?: CodePart }): ModelSubsystem<CodePart> => {
   const { id } = options
   const type = setFilesType(id)
@@ -238,7 +258,9 @@ export const createCode = (options: { id: string; files?: CodePart }): ModelSubs
   }
 }
 
-/** The functions that make the inputs of a code part. */
+/**
+ * The functions that make the inputs of a code part.
+ */
 export const codeInputs = (id: string): CodeInputs => ({
   setFiles: (files) => ({ type: setFilesType(id), payload: { files } }),
 })

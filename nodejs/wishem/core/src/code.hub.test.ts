@@ -5,11 +5,14 @@ import { codeInputs, createCode } from './code.js'
 import type { CodePart } from './code.js'
 
 const FIRST = 'scripts/Color.ts'
+const SECOND = 'scripts/Count.ts'
 
-/** The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint. */
+/**
+ * The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint.
+ */
 const start = (record?: HubRecord) => {
   const hub = createHub({
-    subsystems: [createCode({ id: 'code', files: { [FIRST]: 'zero' } })],
+    subsystems: [createCode({ id: 'code', files: { [FIRST]: 'zero', [SECOND]: 'kept' } })],
     checkpointInterval: 50,
     recordLimit: 100,
     ...(record === undefined ? {} : { record }),
@@ -23,7 +26,7 @@ const applyThree = async (form: ReturnType<typeof start>['form']) => {
   const inputs = codeInputs('code')
   await form.submit(inputs.setFiles({ [FIRST]: 'one' }))
   await form.submit(inputs.setFiles({ [FIRST]: 'two' }))
-  await form.submit(inputs.setFiles({ [FIRST]: null }))
+  await form.submit(inputs.setFiles({ [FIRST]: null, [SECOND]: null }))
 }
 
 const recordOf = (hub: ReturnType<typeof start>['hub']) =>
@@ -37,20 +40,20 @@ describe('the code part in a hub', () => {
   ])('returns to the position %i with a rewind', async (position, text) => {
     const { form, part } = start()
     await applyThree(form)
-    expect(part()[FIRST]).toBeUndefined()
+    expect(part()).toEqual({})
     expect(await form.submit(hubInputs.rewind(position))).toMatchObject({ ok: true })
-    expect(part()).toEqual({ [FIRST]: text })
+    expect(part()).toEqual({ [FIRST]: text, [SECOND]: 'kept' })
   })
 
   it('holds the part of each earlier position after the rewinds', async () => {
     const { form, part } = start()
     await applyThree(form)
     await form.submit(hubInputs.rewind(2))
-    expect(part()[FIRST]).toBe('two')
+    expect(part()).toEqual({ [FIRST]: 'two', [SECOND]: 'kept' })
     await form.submit(hubInputs.rewind(1))
-    expect(part()[FIRST]).toBe('one')
+    expect(part()).toEqual({ [FIRST]: 'one', [SECOND]: 'kept' })
     await form.submit(hubInputs.rewind(0))
-    expect(part()[FIRST]).toBe('zero')
+    expect(part()).toEqual({ [FIRST]: 'zero', [SECOND]: 'kept' })
   })
 
   it('gives the same part in a second hub that replays the record as JSON', async () => {
@@ -69,7 +72,7 @@ describe('the code part in a hub', () => {
     await applyThree(first.form)
     const second = start(recordOf(first.hub))
     expect(await second.form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
-    expect(second.part()).toEqual({ [FIRST]: 'one' })
+    expect(second.part()).toEqual({ [FIRST]: 'one', [SECOND]: 'kept' })
   })
 })
 
