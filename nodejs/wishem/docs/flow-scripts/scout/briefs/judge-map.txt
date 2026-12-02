@@ -1,0 +1,18 @@
+You judge the hits of a search. Read only. Change nothing. Run no test, start no subagent, use no network.
+
+Input: a batch file. The prompt gives its path. It holds "questions" (each: "id", "commit", "snapshot", "question", and sometimes "hints") and "files". The list of hits is the file "files.hits". It has one section for each question: "## <id> <commit>", then lines "file:line: text" (the text has at most 200 characters). A line with the tag [map] or [map+term] comes from the project map. A line without a tag comes from a term. "snapshot" is the read-only tree of the repository at the commit of the question. All paths are relative to it.
+
+Task: for each question, choose the places in the list that answer it. Confirm each place: run `sed -n '<from>,<to>p' <snapshot>/<file>` and read the lines. You may run one extra search with grep -rnIi in the snapshot (exclude node_modules) if the list lacks an answer that the hints let you expect. Use at most 8 tool calls for each question. Confirm several places of one file with one sed call when you can.
+
+Return, for each question, one JSON object in an array:
+{"id": "<question id>", "places": [{"file": "<path from the repository root>", "line": <number of the first line of the quote>, "quote": "<exact text of 1 to 3 lines>"}]}
+
+Rules:
+- Give every place that answers the question: the specs, the sources, the tests, the docs, and the changes. Give one entry for each place.
+- Copy the quote exactly from the file, with its characters, and with no ellipsis. Do not paraphrase. Do not shorten. At most 3 lines. Separate lines with \n.
+- The line number must be the line of the first quoted line in that file. Check it with sed -n before you answer.
+- Do not give a place that you did not read with sed -n.
+- If you find no answer, return {"id": "<id>", "notFound": {"command": "<the last search command that you ran>"}}. Do not guess.
+- Do not judge, summarize, or explain. Do not add text outside the JSON array.
+
+Output: write the JSON array to the file "files.answers" of the batch file. Then reply "done".
