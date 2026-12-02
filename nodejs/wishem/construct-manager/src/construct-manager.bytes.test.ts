@@ -190,6 +190,45 @@ describe('attachConstructManager with a byte index', () => {
     await eventually(() => lines.includes('wishem: construct play: the bytes were refused: Refused by the test.'))
   })
 
+  it('sends no bytes/add after a step back that the construct refuses', async () => {
+    const refusal: SubmitResult = {
+      ok: false,
+      reason: 'invalid',
+      problems: [{ message: 'Refused by the test.', path: [] }],
+    }
+    const gate = { refuse: false }
+    const adds: Input[] = []
+    const inner = inProcessLauncher({ scripts: sampleScripts })
+    attach(
+      { [H1]: RING },
+      {
+        launch: async (request, hooks) => {
+          const launched = await inner(request, hooks)
+          const submit = (input: Input) => {
+            if (input.type === 'bytes/add') {
+              adds.push(input)
+            }
+            return gate.refuse && (input.type === 'bytes/add' || input.type === 'hub/rewind') ?
+                Promise.resolve(refusal)
+              : launched.input.submit(input)
+          }
+          return { ...launched, input: { ...launched.input, submit } }
+        },
+      },
+    )
+    await start()
+    await send({ type: 'time/advance', payload: { ms: 50 } })
+    gate.refuse = true
+    await tester.submit(addBytes(H2))
+    await eventually(() => adds.length === 1)
+    const result = await tester.submit(constructInputs.rewind({ construct: 'play', ticks: 1 }))
+    expect(result.ok).toBe(true)
+    const seq = result.ok ? result.seq : -1
+    await eventually(() => entry('play')?.lastSend?.seq === seq)
+    expect(entry('play')?.lastSend?.result).toMatchObject({ ok: false })
+    expect(adds).toHaveLength(1)
+  })
+
   it('starts play with the entries of product-bytes', async () => {
     attach()
     await start()
