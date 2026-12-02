@@ -187,6 +187,13 @@ describe('validateModel', () => {
       expect(problems[0]?.message).toContain('fld_')
     })
 
+    it('names the prefix of a field for a component type that has a field ID', () => {
+      const problems = errors(model([appBar({ id: FLD })], []))
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'id'])
+      expect(problems[0]?.message).toContain('the prefix "fld_"')
+      expect(problems[0]?.message).toContain('the prefix "ct_"')
+    })
+
     it('names an ID of the wrong form', () => {
       const problems = errors(model([appBar({ id: 'app-bar' })], []))
       expect(problems[0]?.message).toContain('app-bar')
@@ -1401,6 +1408,17 @@ describe('validateModel: bytes and asset fields', () => {
       expect(problems[0]?.message).toBe(
         `Field "image" of Component type "Picture" requires the component type "${missing}", which is not defined`,
       )
+    })
+
+    it('names the requires problems in the order of the definitions', () => {
+      const first = 'ct_00000000-0000-4000-8000-000000000001'
+      const second = 'ct_00000000-0000-4000-8000-000000000002'
+      const other = { ...pictureType({ requires: second }), id: CT3, label: 'Photo' }
+      const problems = errors(data([pictureType({ requires: first }), other], [], []))
+      expect(problems.map((problem) => problem.path)).toEqual([
+        ['definitions', 0, 'fields', 0, 'requires'],
+        ['definitions', 1, 'fields', 0, 'requires'],
+      ])
     })
 
     it('accepts requires for a component type that the definitions list later', () => {
