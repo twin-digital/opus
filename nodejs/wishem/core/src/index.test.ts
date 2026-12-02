@@ -117,4 +117,14 @@ describe('isEqual', () => {
       api.isEqual({ definitions: [], entities: [one, entity([])] }, { definitions: [], entities: [entity([]), one] }),
     ).toBe(false)
   })
+
+  it('tells null from an empty record', () => {
+    expect(api.isEqual(null, {})).toBe(false)
+    expect(api.isEqual([null], [{}])).toBe(false)
+    expect(api.isEqual({ a: null }, { a: {} })).toBe(false)
+  })
+
+  it('tells a list from a record with the same keys', () => {
+    expect(api.isEqual(['a'], { 0: 'a' })).toBe(false)
+  })
 })
