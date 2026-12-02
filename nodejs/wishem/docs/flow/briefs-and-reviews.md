@@ -51,6 +51,16 @@ The owner adopted these rules on 2026-11-30. The reasons are in [tokens](tokens.
 
 - A plan gets one review and one fix round. After that, a small text fix of the plan is permitted (sonnet), and the task reviews of the apply find the rest. The retrospective reports each gap of a plan that a task review or a final review found, and the cost of the implementers. If the plans get worse or the implementers cost more, the lead agent proposes a change of this rule.
 
+## Fix rounds
+
+A fix brief holds these items:
+
+- The class of each finding (for example "a wait with no own limit", "a read of a caught value"), not only the place. The fixer finds each instance of the class in the full diff of the change, and lists the places that it checked.
+- The stopping rule of the class: the cases that the fix must cover, named in the first brief (for example "each hostile value of an input"). Do not leave the cases open for the next review.
+- The text of each spec and guide that the fix must follow. A fixer makes no decision where a spec says nothing. It reports the gap.
+- At most about 12 findings for one fixer. Above this, the lead agent starts two fixers from the start.
+- The report of the fixer holds `git show --stat HEAD` and, for each new test, the failing line from a run with the code broken.
+
 ## Follow-up issues
 
 For each other finding, create a follow-up issue:
