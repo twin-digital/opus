@@ -89,11 +89,22 @@ describe('viewSidecarTypes', () => {
     expect(result.text).toBeUndefined()
   })
 
+  it('keeps the warnings and the definition for a react map with a reserved name', () => {
+    const text = json({ kind: 'react', componentType: APP_BAR, props: { wishem: TITLE } })
+    const result = viewSidecarTypes(FILE, text, [appBar('title', 'size')], COMMAND)
+    expect(result.hasDefinition).toBe(true)
+    expect(result.componentType).toBe(APP_BAR)
+    expect(result.kind).toBe('react')
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toContain(`the field ${OTHER} ("size")`)
+  })
+
   it('gives an error for a label that gives a reserved name', () => {
     const result = viewSidecarTypes(FILE, json({ kind: 'react', componentType: APP_BAR }), [appBar('wishem')], COMMAND)
     expect(result.errors).toEqual([
       `${FILE}: the label of the field ${TITLE} of the component type ${APP_BAR} gives the reserved name "wishem"`,
     ])
+    expect(result.hasDefinition).toBe(true)
   })
 
   it('gives an error for two labels with one name', () => {
@@ -104,7 +115,9 @@ describe('viewSidecarTypes', () => {
       COMMAND,
     )
     expect(result.errors).toHaveLength(1)
-    expect(result.errors[0]).toContain('give the same name')
+    expect(result.errors[0]).toContain(
+      `the fields ${TITLE} and ${OTHER} of the component type ${APP_BAR} give the same name`,
+    )
   })
 
   it('gives a warning for a field that is not defined', () => {
