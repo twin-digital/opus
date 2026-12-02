@@ -9,6 +9,7 @@ The folder [`flow`](flow/) holds the rules for events. Read the file for an even
 - [subagents](flow/subagents.md): you start a subagent, or choose the next work
 - [briefs-and-reviews](flow/briefs-and-reviews.md): you write a brief, plan a change, start a review, or create a follow-up issue
 - [scripts](flow/scripts.md): you use a flow script that this file does not show
+- [scout](flow/scout.md): you start a planner of a change, a plan reviewer, or a final reviewer
 - [sublead](flow/sublead.md): you start a sublead, or you take the task loop of a change back after a sublead ends
 - [limits](flow/limits.md): you change the number of slots, or the resource log shows memory above 80 % or throttling above 20 % for ten minutes
 - [tokens](flow/tokens.md): you run `token-log.mjs`, `usage-report.mjs`, `compact-stats.mjs`, or `compact-log.mjs`
