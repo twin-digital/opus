@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { writeFakeGodot } from './fixture-build.js'
 import { makeRunBuild } from './run-build.js'
 import type { RunBuild } from './run-build.js'
-import { cleanupRuns, isFree, freePort, linkOf, runProduct, until } from './run-process.js'
+import { cleanupRuns, isFree, freePort, linkOf, runProduct, SEND_AT_EXIT, until } from './run-process.js'
 
 const BUILD_MS = 15_000
 const TEST_MS = 20_000
@@ -31,6 +31,21 @@ afterAll(async () => {
 afterEach(cleanupRuns)
 
 describe('run.mjs of a real build: the Godot application', () => {
+  it('starts no Godot application when the stop comes before the listening message', { timeout: TEST_MS }, async () => {
+    const script = await writeFakeGodot(tools, 'wait')
+    const started = runProduct(build.folder, ['--godot', script], { preload: SEND_AT_EXIT })
+    await until(
+      () => started.output().includes('held listening'),
+      () => started.output(),
+    )
+
+    started.child.kill('SIGTERM')
+
+    expect(await started.exit).toBe(0)
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    expect(started.output()).not.toContain('Godot runs in the process')
+  })
+
   it(
     'runs Godot with the arguments after --, shows its lines, and ends with exit code 0 when Godot ends',
     { timeout: TEST_MS },

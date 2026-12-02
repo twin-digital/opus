@@ -1,10 +1,21 @@
 // @vitest-environment node
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanupRuns, freePort, groupAlive, isFree, pidAlive, runProduct, until } from './run-process.js'
+import {
+  argsOf,
+  cleanupRuns,
+  copyBuild,
+  freePort,
+  groupAlive,
+  isFree,
+  pidAlive,
+  runProduct,
+  until,
+} from './run-process.js'
 
 const TEST_MS = 15_000
 
@@ -26,6 +37,27 @@ const folderWith = async (code: string): Promise<string> => {
 const HOLD = "console.log('ready'); setInterval(() => undefined, 1000)"
 
 describe('the helpers of the tests of run.mjs', () => {
+  it('gives the arguments of a process from ps, one item for each argument', { timeout: TEST_MS }, () => {
+    const child = spawn(process.execPath, ['-e', 'setInterval(Object,1000)', 'one', 'two'], { stdio: 'ignore' })
+    try {
+      expect(argsOf(child.pid ?? 0)).toEqual([process.execPath, '-e', 'setInterval(Object,1000)', 'one', 'two'])
+    } finally {
+      child.kill('SIGKILL')
+    }
+  })
+
+  it('copies a build to a folder with its name, and cleanupRuns removes the copy', { timeout: TEST_MS }, async () => {
+    const folder = await folderWith('the code')
+    const copy = await copyBuild(folder)
+
+    expect(basename(copy)).toBe(basename(folder))
+    expect(await readFile(join(copy, 'run.mjs'), 'utf8')).toBe('the code')
+
+    await cleanupRuns()
+
+    await expect(access(copy)).rejects.toThrow()
+  })
+
   it('until throws with the state when the check stays false', { timeout: TEST_MS }, async () => {
     await expect(
       until(

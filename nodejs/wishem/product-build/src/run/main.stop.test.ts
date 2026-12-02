@@ -147,15 +147,15 @@ describe('run.mjs of a real build: the stop', () => {
     },
   )
 
-  it(
-    'ends with exit code 0 when the signal of run.mjs arrives after the construct process died from SIGINT',
+  it.each(['SIGINT', 'SIGTERM'] as const)(
+    'ends with exit code 0 when the signal of run.mjs arrives after the construct process died from %s',
     { timeout: TEST_MS },
-    async () => {
+    async (signal) => {
       const port = await freePort()
       const started = runProduct(build.folder, ['--port', String(port)], { preload: HOLD_EARLY })
       const pid = await earlyConstruct(started)
 
-      process.kill(pid, 'SIGINT')
+      process.kill(pid, signal)
       await until(
         () => !pidAlive(pid),
         () => started.output(),
