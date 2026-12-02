@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import * as index from './index.js'
+
+describe('the entry of the package', () => {
+  it('exports exactly these runtime names', () => {
+    const expected = [
+      'BYTES_ID',
+      'DEFAULT_PORT',
+      'LINK_PATH',
+      'PRODUCT_BYTES_ID',
+      'PRODUCT_FILES_ID',
+      'PRODUCT_FILES_WRITER_ID',
+      'PRODUCT_ID',
+      'createBytesHandler',
+      'readModelFolder',
+      'serveHub',
+      'startConstruct',
+      'withBytes',
+      'withSource',
+    ]
+    expect(Object.keys(index).sort()).toEqual(expected.sort())
+  })
+
+  it('exports a function for each function name', () => {
+    for (const name of [
+      'createBytesHandler',
+      'readModelFolder',
+      'serveHub',
+      'startConstruct',
+      'withBytes',
+      'withSource',
+    ]) {
+      expect(typeof (index as Record<string, unknown>)[name]).toBe('function')
+    }
+  })
+})
