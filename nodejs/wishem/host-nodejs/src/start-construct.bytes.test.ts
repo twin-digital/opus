@@ -404,6 +404,41 @@ describe('startConstruct gives each store a byte index', () => {
       expect(await readdir(p('assets'))).toEqual(['ring.png'])
     })
 
+    it('keeps the asset file of the model folder in the hidden store before it returns', async () => {
+      await mkdir(path.join(base, 'assets'))
+      await writeFile(path.join(base, 'assets', 'ring.png'), RING)
+      await writeFile(path.join(base, 'definitions', `${CT_IMG}.json`), JSON.stringify(imageType))
+      await writeFile(path.join(base, 'state.json'), JSON.stringify({ entities: [], assets: [asset(A1, RING_HASH)] }))
+
+      await start({ product: undefined })
+
+      expect(new Uint8Array(await readFile(path.join(base, '.wishem', 'blobs', RING_HASH)))).toEqual(RING)
+    })
+
+    it('prints the warning of a map that is not valid, for the product with its prefix', async () => {
+      await makeProduct([[A1, RING_HASH]])
+      await put('asset-files.json', '{"files": 3}')
+      await put('assets/ring.png', RING)
+
+      await start()
+
+      expect(lines.filter((line) => line.includes('the map of the asset files is not valid'))).toEqual([
+        `wishem: warning in ${path.resolve(product, 'asset-files.json')}: the map of the asset files is not valid, so it is ignored`,
+      ])
+    })
+
+    it('prints the warning of a map that is not valid, for the model folder', async () => {
+      await mkdir(path.join(base, 'assets'))
+      await writeFile(path.join(base, 'assets', 'ring.png'), RING)
+      await writeFile(path.join(base, 'definitions', `${CT_IMG}.json`), JSON.stringify(imageType))
+      await writeFile(path.join(base, 'state.json'), JSON.stringify({ entities: [], assets: [asset(A1, RING_HASH)] }))
+      await writeFile(path.join(base, 'asset-files.json'), '{"files": 3}')
+
+      await start({ product: undefined })
+
+      expect(lines.filter((line) => line.includes('the map of the asset files is not valid'))).toHaveLength(1)
+    })
+
     it('shares one file between two values with the same hash', async () => {
       await makeProduct([
         [A1, RING_HASH],
@@ -561,6 +596,18 @@ describe('startConstruct gives each store a byte index', () => {
       expect(await bytesOf(fresh)).toEqual(RING2)
       expect(old.status).toBe(200)
       expect(await bytesOf(old)).toEqual(RING)
+    })
+
+    it('serves the bytes while onStart is set', async () => {
+      await makeProduct([[A1, RING_HASH]])
+      await put('assets/ring.png', RING)
+      const started = await start({ onStart: () => undefined })
+      await writeAfter(0)
+
+      const response = await get(started, `/bytes/${RING_HASH}`)
+
+      expect(response.status).toBe(200)
+      expect(await bytesOf(response)).toEqual(RING)
     })
 
     it('answers 404 for a hash with no entry', async () => {
