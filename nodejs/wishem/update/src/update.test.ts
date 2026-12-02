@@ -650,6 +650,15 @@ describe('createUpdate: scripts', () => {
       expect(events).toEqual([{ event: { type: 'changed', props: ['count'] }, count: 8 }])
     })
 
+    it('gives a frozen changed event with a frozen list of props', async () => {
+      const { events, scripts } = watch()
+      const { input } = await begin(scripts, counters([E1, [[C1, 1]]]))
+      await input.submit(storeInputs().setField({ component: C1, field: COUNT, value: 8 }))
+      const event = (events[0] as { event: { props: readonly string[] } }).event
+      expect(Object.isFrozen(event)).toBe(true)
+      expect(Object.isFrozen(event.props)).toBe(true)
+    })
+
     it('runs no changed for the same value', async () => {
       const { events, scripts } = watch()
       const { input } = await begin(scripts, counters([E1, [[C1, 1]]]))
@@ -883,6 +892,14 @@ describe('createUpdate: update/send and update/resume with a held fault', () => 
     expect((await input.submit({ type: 'update/resume' })).ok).toBe(true)
     expect((hub.read()[UPDATE_ID] as UpdatePart).fault).toBeNull()
     expect((hub.read()[UPDATE_ID] as UpdatePart).missed).toBeNull()
+  })
+
+  it('keeps the fault for time/set-running with no running: true', () => {
+    const [update] = createUpdate({ store: createStore({ model: model() }), scripts: [faulty] })
+    const fault = { script: 'Counter', event: 'boom', entity: E1, component: C1, message: 'boom', seq: 1 }
+    const held: UpdatePart = { ...update.initial, begun: true, fault }
+    const input = { seq: 8, source: 'src', type: 'time/set-running', payload: {} }
+    expect(update.apply(held, input, timeContext)).toBe(held)
   })
 
   it('sends no disable at the resume for a component that was disabled before a fault of update/send', async () => {
