@@ -89,4 +89,5 @@ A brief of a planner holds each item. A brief of a task reviewer and of a final 
 - The margin rule, the hold point, and the restored values for the automated tests of the test guide (see "The steps that a person does"). A brief of an implementer holds them, and a brief of a reviewer holds the check of them.
 - The outline, the size limit, and the task extracts (see [The size of a plan](#the-size-of-a-plan)).
 - Send independent reads in one turn. Start the reads of a task with `read-pack.mjs` and `read-many.mjs` (see [The scripts](scripts.md#the-scripts)).
+- When the scout ran (see [scout](scout.md)), the brief gives the path of `places.txt`. The planner or the reviewer uses it to find places. It still searches when a place that it needs is not in the list. The places are not findings and not requirements. It reads each diff and each requirement that it judges itself.
 - A planner does not drop or reduce a feature that the owner named in the issue or in a decision. When the full feature costs much work, the planner plans it in more tasks, or asks the owner. Reason: the owner overruled #650, which left out the arrows of the package view.

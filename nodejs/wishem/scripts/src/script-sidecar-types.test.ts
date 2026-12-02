@@ -142,7 +142,18 @@ describe('scriptSidecarTypes', () => {
       COMMAND,
     )
     expect(result.errors).toHaveLength(1)
-    expect(result.errors[0]).toContain('give the same name')
+    expect(result.errors[0]).toContain(
+      `the fields ${COUNT_FIELD} and ${OTHER_FIELD} of the component type ${COUNTER} give the same name`,
+    )
     expect(result.text).toBeUndefined()
+  })
+
+  it('gives an error for a label that gives a name with a digit first', () => {
+    const result = scriptSidecarTypes(FILE, JSON.stringify({ componentType: COUNTER }), [counter('1st')], COMMAND)
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toContain(
+      `the label of the field ${COUNT_FIELD} of the component type ${COUNTER} gives the name "`,
+    )
+    expect(result.errors[0]).toMatch(/", which starts with a digit$/)
   })
 })
