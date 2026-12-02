@@ -338,3 +338,26 @@ export const keepMoved = (move: MoveToKeep): KeptFile => keep(move, false)
  * The copy after `EXDEV`, with the same rules.
  */
 export const copyMoved: typeof keepMoved = (move) => keep(move, true)
+
+/**
+ * Tells whether the folder gives hard links. It makes an empty file `.wishem.<8 hex>.tmp`, links it, and unlinks both.
+ * `undefined`: not known, because the file cannot be made.
+ */
+export const hasHardLinks = (folder: string): Promise<boolean | undefined> => {
+  const first = path.join(folder, `.wishem.${randomBytes(4).toString('hex')}.tmp`)
+  const second = path.join(folder, `.wishem.${randomBytes(4).toString('hex')}.tmp`)
+  try {
+    fs.closeSync(fs.openSync(first, 'wx'))
+  } catch {
+    return Promise.resolve(undefined)
+  }
+  try {
+    fs.linkSync(first, second)
+    return Promise.resolve(true)
+  } catch {
+    return Promise.resolve(false)
+  } finally {
+    fs.rmSync(first, { force: true })
+    fs.rmSync(second, { force: true })
+  }
+}
