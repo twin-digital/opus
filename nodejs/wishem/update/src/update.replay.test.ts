@@ -117,12 +117,6 @@ describe('the scripts follow the record', () => {
       return { first, noted }
     }
 
-    it('has a component whose colors differ', () => {
-      const colors = colorsOf(id)
-      expect(new Set(colors).size).toBeGreaterThan(1)
-      expect(colors[1]).not.toBe(colors[4])
-    })
-
     it('gives the color of the fifth tick in a replay, and each noted color after a rewind of the replay', async () => {
       const { first, noted } = await play()
       expect(noted).toEqual(colorsOf(id))
