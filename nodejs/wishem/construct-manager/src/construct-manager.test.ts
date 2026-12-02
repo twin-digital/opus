@@ -4,7 +4,7 @@ import { TIME_ID, type ClockTimer, type TimePart } from '@thrashplay/wishem-cloc
 import { createStore, type Asset, type Entity, type Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub, hubInputs, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
-import type { Hub, HubEvent, Input, Port, RemoteLink } from '@thrashplay/wishem-hub'
+import type { Hub, HubEvent, Input, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import {
@@ -1637,6 +1637,113 @@ describe('attachConstructManager', () => {
       expect(entry('play')?.message).toBeUndefined()
     })
 
+    /** The types that the construct recorded after the record length `from`. */
+    const typesFrom = (from: number) =>
+      construct('play')
+        .hub.record()
+        .slice(from)
+        .map((recorded) => recorded.type)
+
+    /** A launcher whose construct refuses each input for which `refuses` gives true. */
+    const refusing =
+      (refuses: (input: Input) => boolean): ProductConstructLauncher =>
+      async (request, hooks) => {
+        const launched = await inProcessLauncher({ scripts: sampleScripts, timer: clock.timer, now: clock.now })(
+          request,
+          hooks,
+        )
+        const refusal: SubmitResult = {
+          ok: false,
+          reason: 'invalid',
+          problems: [{ message: 'Refused by the test.', path: [] }],
+        }
+        const submit = (input: Input) => (refuses(input) ? Promise.resolve(refusal) : launched.input.submit(input))
+        return { ...launched, input: { ...launched.input, submit } }
+      }
+
+    const refusalLines = () => lines.filter((line) => line.includes('the change of the product was refused'))
+
+    /** The construct loses the sample entity, so it refuses the change of the color. */
+    const refuseColor = async () => {
+      await send({ type: 'store/remove-entity', payload: { entity: SAMPLE_ENTITY } })
+      await tester.submit(setColor('#b91c1c'))
+      await eventually(() => entry('play')?.message !== undefined)
+    }
+
+    it('uses the model at the start for the next change after a hub/rewind to before the first change', async () => {
+      setup()
+      await start()
+      const original = colorOf(construct('play').hub) as string
+      const target = construct('play').hub.seq
+      await tester.submit(setColor('#b91c1c'))
+      await eventually(() => colorOf(construct('play').hub) === '#b91c1c')
+      await send({ type: 'hub/rewind', payload: { seq: target } })
+      expect(colorOf(construct('play').hub)).toBe(original)
+      const from = construct('play').hub.record().length
+      await tester.submit(setColor(original))
+      await settle()
+      expect(typesFrom(from)).not.toContain('store/set-field')
+    })
+
+    it('uses the model at the start for the next tick after a hub/rewind to before the first change', async () => {
+      setup()
+      await start()
+      const target = construct('play').hub.seq
+      await tester.submit(setColor('#b91c1c'))
+      await eventually(() => colorOf(construct('play').hub) === '#b91c1c')
+      await send({ type: 'hub/rewind', payload: { seq: target } })
+      clock.fire(50)
+      await eventually(() => timeOf(construct('play').hub).ticks === 1)
+      const from = construct('play').hub.record().length
+      await back(1)
+      expect(typesFrom(from)).not.toContain('store/set-field')
+    })
+
+    it('keeps the model that the construct manager gave after a send that the construct accepts', async () => {
+      setup()
+      await start()
+      await refuseColor()
+      await send({ type: 'store/replace-model', payload: { model } })
+      const from = construct('play').hub.record().length
+      await tester.submit(addEntity(counter(SECOND, 1000)))
+      await eventually(() => idsOf(construct('play').hub).length === 2)
+      expect(typesFrom(from)).not.toContain('store/set-field')
+    })
+
+    it('keeps the model that the construct manager gave after a hub/rewind that the construct refuses', async () => {
+      const gate = { refuse: false }
+      setup({ launch: refusing((input) => gate.refuse && input.type === 'hub/rewind') })
+      await start()
+      await refuseColor()
+      await send({ type: 'store/replace-model', payload: { model } })
+      gate.refuse = true
+      await send({ type: 'hub/rewind', payload: { seq: construct('play').hub.seq } })
+      expect(entry('play')?.lastSend?.result).toMatchObject({ ok: false })
+      const from = construct('play').hub.record().length
+      await tester.submit(addEntity(counter(SECOND, 1000)))
+      await eventually(() => idsOf(construct('play').hub).length === 2)
+      expect(typesFrom(from)).not.toContain('store/set-field')
+    })
+
+    it('records the last accepted input of a change that has a later refused input', async () => {
+      setup()
+      await start()
+      await send({ type: 'store/remove-entity', payload: { entity: SAMPLE_ENTITY } })
+      const next = structuredClone(model)
+      componentOfType(next.entities.find((e) => e.id === SAMPLE_ENTITY) as Entity, COLOR_TYPE).fields[COLOR_FIELD] =
+        '#b91c1c'
+      next.entities.push(counter(SECOND, 1000))
+      await tester.submit(replaceModel(next))
+      await eventually(() => idsOf(construct('play').hub).length === 1)
+      await eventually(() => refusalLines().length === 1)
+      await send({ type: 'hub/rewind', payload: { seq: construct('play').hub.seq } })
+      const later = structuredClone(next)
+      later.entities.push(counter(THIRD, 5))
+      await tester.submit(replaceModel(later))
+      await eventually(() => idsOf(construct('play').hub).length === 2)
+      expect(refusalLines()).toHaveLength(1)
+    })
+
     it('keeps a change that the construct holds when a hub/rewind targets a seq between a tick and a later tick', async () => {
       setup()
       await runPaused(3)
@@ -1799,6 +1906,23 @@ describe('attachConstructManager', () => {
       await back(1)
       fault.armed = false
       expect(entry('play')?.lastSend?.result).toEqual({ ok: false, reason: 'error', message: 'boom' })
+    })
+
+    it('logs the refusal of the pause of a step back', async () => {
+      const gate = { refuse: false }
+      setup({
+        launch: refusing(
+          (input) =>
+            gate.refuse && input.type === 'time/set-running' && !(input.payload as { running: boolean }).running,
+        ),
+      })
+      await start()
+      for (let i = 0; i < 3; i++) {
+        clock.fire(50)
+      }
+      gate.refuse = true
+      await back(1)
+      expect(lines).toContain('wishem: construct play: a change after the step back was refused: Refused by the test.')
     })
 
     it('adds an entity after a step back, with the count before the last tick and the new entity last', async () => {
@@ -2008,6 +2132,17 @@ describe('attachConstructManager', () => {
     await eventually(() => hub.seq > seq && hub.record().at(-1)?.type === 'constructs/report')
     await settle()
     expect(entry('play')).toMatchObject({ want: 'stopped', status: 'stopped' })
+  })
+
+  it('reports the time state after a hub/rewind that the input port of the construct gets', async () => {
+    setup()
+    await start()
+    const direct = construct('play').input
+    const target = construct('play').hub.seq
+    expect((await direct.submit({ type: 'time/set-running', payload: { running: false } })).ok).toBe(true)
+    await eventually(() => entry('play')?.time === 'paused')
+    expect((await direct.submit(hubInputs.rewind(target))).ok).toBe(true)
+    await eventually(() => entry('play')?.time === 'running')
   })
 
   it('stops a construct that a stop reaches while the start runs', async () => {
