@@ -162,6 +162,7 @@ describe('a rewind in the turn of a refused or rejected load', () => {
       await controls.submit(hubInputs.rewind(before))
       await rejected
     })
+    expect(own).toMatchObject({ version: 3, begun: true })
     expect(same).toEqual(own)
   })
 })
