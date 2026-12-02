@@ -127,6 +127,12 @@ describe('script errors in a process', () => {
       },
     )
 
+    it('ends the text on the standard error with one newline', { timeout: TEST_MS }, async () => {
+      const result = await run('own-rejection')
+      expect(result.stderr.endsWith('\n')).toBe(true)
+      expect(result.stderr.endsWith('\n\n')).toBe(false)
+    })
+
     it('ends the process with code 1 for a reason with hostile traps', { timeout: TEST_MS }, async () => {
       const result = await run('own-hostile')
       expect(result.code).toBe(1)
