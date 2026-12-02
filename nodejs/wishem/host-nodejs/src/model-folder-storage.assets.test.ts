@@ -515,5 +515,18 @@ describe('the storage subsystem and the asset files', () => {
       expect(second).toEqual(first)
       expect(filesInputs()).toHaveLength(1)
     })
+
+    it('runs the next put after a put that fails', async () => {
+      await start()
+      const stored = storage.bytes
+      if (stored === undefined) {
+        throw new Error('the storage has no bytes API')
+      }
+      await rm(assetPath('.wishem'), { recursive: true, force: true })
+      await writeFile(assetPath('.wishem'), 'x')
+      await expect(stored.put(data)).rejects.toThrow()
+      await rm(assetPath('.wishem'))
+      await expect(stored.put(data)).resolves.toMatchObject({ ok: true })
+    })
   })
 })
