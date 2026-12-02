@@ -190,6 +190,35 @@ export interface Refs {
     ])
   })
 
+  it('gives the added and the removed props of a file that changes', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD, next: NEXT_FIELD })
+    writeFileSync(
+      join(folder, 'Count.script.gen.ts'),
+      'export interface Props {\n  readonly count: number\n  readonly gone: string\n}\n',
+    )
+    const definition: ComponentTypeDefinition = {
+      id: COUNTER,
+      label: 'Counter',
+      fields: [
+        { id: COUNT_FIELD, label: 'count', type: 'number' },
+        { id: NEXT_FIELD, label: 'next', type: 'number' },
+      ],
+    }
+    const result = await run([definition])
+    expect(result.files).toEqual([
+      { file: 'Count.script.gen.ts', status: 'changed', addedProps: ['next'], removedProps: ['gone'] },
+    ])
+  })
+
+  it('reads the props of a file that has no closing brace', async () => {
+    sidecar('Count', COUNTER, { count: COUNT_FIELD })
+    writeFileSync(join(folder, 'Count.script.gen.ts'), 'export interface Props {\n  readonly gone: ')
+    const result = await run([counter()])
+    expect(result.files).toEqual([
+      { file: 'Count.script.gen.ts', status: 'changed', addedProps: ['count'], removedProps: ['gone'] },
+    ])
+  })
+
   it('writes the status current for a file that is current', async () => {
     sidecar('Color', COLOR, { color: COLOR_FIELD })
     await run([color()])

@@ -89,6 +89,10 @@ describe('checkScripts', () => {
     )
   })
 
+  it('fails when the code is null', () => {
+    expect(message([source('Count', { code: null })])).toBe('Count.ts: the default export is not an object of handlers')
+  })
+
   it('fails for a value that is not a function before it checks the name', () => {
     expect(message([source('Count', { code: { default: { Reset_Title: 3 } } })])).toBe(
       'Count.ts: the handler "Reset_Title" is not a function',
