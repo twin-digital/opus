@@ -11,3 +11,4 @@ A test guide is the test plan of one milestone. It lists the new features of the
 | A5 Renderers             | [a5-renderers.md](a5-renderers.md)                       | `a5-renderers/`   |
 | A6 Distribution          | [a6-distribution.md](a6-distribution.md)                 | none              |
 | W1 Workbench components  | [w1-workbench-components.md](w1-workbench-components.md) | none              |
+| W2 Scripts               | [w2-scripts.md](w2-scripts.md)                           | `w2-scripts/`     |
