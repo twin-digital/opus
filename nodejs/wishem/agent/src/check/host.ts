@@ -1,0 +1,386 @@
+import * as fs from 'node:fs'
+import { dirname, join, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+import type { CodeKind } from './problems.js'
+import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
+
+/** The file system that the check reads for the lib folder and the packages. */
+export interface HostFs {
+  readFile(path: string): string | undefined
+  fileExists(path: string): boolean
+  directoryExists(path: string): boolean
+  realpath(path: string): string
+  getDirectories(path: string): string[]
+}
+
+export const nodeFs: HostFs = {
+  readFile: (path) => {
+    try {
+      return fs.readFileSync(path, 'utf8')
+    } catch {
+      return undefined
+    }
+  },
+  fileExists: (path) => {
+    try {
+      return fs.statSync(path).isFile()
+    } catch {
+      return false
+    }
+  },
+  directoryExists: (path) => {
+    try {
+      return fs.statSync(path).isDirectory()
+    } catch {
+      return false
+    }
+  },
+  realpath: (path) => {
+    try {
+      return fs.realpathSync(path)
+    } catch {
+      return path
+    }
+  },
+  getDirectories: (path) => {
+    try {
+      return fs
+        .readdirSync(path, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+    } catch {
+      return []
+    }
+  },
+}
+
+/** The permitted packages of each kind. */
+export const PERMITTED_PACKAGES: Record<CodeKind, readonly string[]> = {
+  script: ['@thrashplay/wishem-scripts'],
+  view: ['react', 'react/jsx-runtime', 'react-dom', '@thrashplay/wishem-renderer-react'],
+}
+
+export const compilerOptions = (kind: CodeKind): ts.CompilerOptions => ({
+  target: ts.ScriptTarget.ESNext,
+  lib: ['lib.esnext.d.ts', ...(kind === 'view' ? ['lib.dom.d.ts', 'lib.dom.iterable.d.ts'] : [])],
+  module: ts.ModuleKind.Preserve,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  strict: true,
+  noEmit: true,
+  skipLibCheck: true,
+  types: [],
+  verbatimModuleSyntax: true,
+  isolatedModules: true,
+  moduleDetection: ts.ModuleDetectionKind.Force,
+  allowImportingTsExtensions: true,
+  resolveJsonModule: true,
+  allowJs: true,
+  ...(kind === 'script' ?
+    { erasableSyntaxOnly: true, exactOptionalPropertyTypes: true }
+  : { jsx: ts.JsxEmit.ReactJSX }),
+})
+
+interface SourceEntry {
+  text: string
+  file: ts.SourceFile
+}
+
+/**
+ * The state that checks of one process share: the reads of the packages and the lib folder, and their source files.
+ * Nothing in it holds a file of the designer.
+ */
+export interface HostSession {
+  readonly fs: HostFs
+  readonly packageFolders: Set<string>
+  readonly sourceFiles: Map<string, SourceEntry>
+  readonly resolutions: Map<string, ts.ResolvedModuleFull | undefined>
+}
+
+const cachedFs = (base: HostFs): HostFs => {
+  const text = new Map<string, string | undefined>()
+  const files = new Map<string, boolean>()
+  const directories = new Map<string, boolean>()
+  const real = new Map<string, string>()
+  const lists = new Map<string, string[]>()
+  const cached = <T>(map: Map<string, T>, key: string, get: () => T): T => {
+    if (!map.has(key)) {
+      map.set(key, get())
+    }
+    return map.get(key) as T
+  }
+  return {
+    readFile: (path) => cached(text, path, () => base.readFile(path)),
+    fileExists: (path) => cached(files, path, () => base.fileExists(path)),
+    directoryExists: (path) => cached(directories, path, () => base.directoryExists(path)),
+    realpath: (path) => cached(real, path, () => base.realpath(path)),
+    getDirectories: (path) => cached(lists, path, () => base.getDirectories(path)),
+  }
+}
+
+export const createHostSession = (base: HostFs = nodeFs): HostSession => ({
+  fs: cachedFs(base),
+  packageFolders: new Set(),
+  sourceFiles: new Map(),
+  resolutions: new Map(),
+})
+
+export interface HostInput {
+  kind: CodeKind
+  root: string
+  folder: string
+  /** The files in memory, by absolute path: the code, the generated file, the probe, the ambient files. */
+  memory: ReadonlyMap<string, string>
+  /** The answers of the parent, by the path below `root` with `/`. */
+  answers: ReadonlyMap<string, string | true | null>
+  session: HostSession
+}
+
+const AGENT_ROOT = fileURLToPath(new URL('../../', import.meta.url))
+
+const isUnder = (path: string, folder: string): boolean => path === folder || path.startsWith(folder + sep)
+
+const EXTENSIONS: readonly (readonly [string, ts.Extension])[] = [
+  ['.d.ts', ts.Extension.Dts],
+  ['.tsx', ts.Extension.Tsx],
+  ['.mts', ts.Extension.Mts],
+  ['.mjs', ts.Extension.Mjs],
+  ['.json', ts.Extension.Json],
+  ['.jsx', ts.Extension.Jsx],
+  ['.js', ts.Extension.Js],
+]
+
+const extensionOf = (path: string): ts.Extension =>
+  EXTENSIONS.find(([ending]) => path.endsWith(ending))?.[1] ?? ts.Extension.Ts
+
+const NO_CHECK = /^\/\/\/?\s*@ts-nocheck\s*$/
+
+/** The range of the `@ts-nocheck` line comment in the header of a text, matched as TypeScript matches it. */
+export const findNoCheck = (text: string): { pos: number; end: number } | undefined =>
+  (ts.getLeadingCommentRanges(text, 0) ?? []).find((range) => NO_CHECK.test(text.slice(range.pos, range.end)))
+
+const blank = (text: string, from: number, to: number): string =>
+  text.slice(0, from) + text.slice(from, to).replaceAll(/[^\r\n]/g, ' ') + text.slice(to)
+
+/**
+ * Replaces each reference directive and `@ts-nocheck` of a text with spaces, so that the program reads no path
+ * because of them. The positions do not change.
+ */
+export const blankDirectives = (fileName: string, text: string): string => {
+  const file = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext, false)
+  let result = text
+  const lineOf = (position: number) => {
+    const start = result.lastIndexOf('\n', position - 1) + 1
+    const end = result.indexOf('\n', position)
+    return [start, end < 0 ? result.length : end] as const
+  }
+  for (const directive of [...file.referencedFiles, ...file.typeReferenceDirectives, ...file.libReferenceDirectives]) {
+    const [from, to] = lineOf(directive.pos)
+    result = blank(result, from, to)
+  }
+  const noCheck = findNoCheck(text)
+  if (noCheck) {
+    result = blank(result, noCheck.pos, noCheck.end)
+  }
+  return result
+}
+
+/** The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages. */
+export const createCheckHost = (input: HostInput): ts.CompilerHost => {
+  const { kind, root, folder, memory, answers, session } = input
+  const options = compilerOptions(kind)
+  const libFolder = dirname(ts.getDefaultLibFilePath(options))
+  const permitted = PERMITTED_PACKAGES[kind]
+  const agentFile = join(AGENT_ROOT, 'src', 'check', '__resolve__.ts')
+  const real = session.fs
+  const resolveHost: ts.ModuleResolutionHost = {
+    fileExists: (path) => real.fileExists(path),
+    readFile: (path) => real.readFile(path),
+    directoryExists: (path) => real.directoryExists(path),
+    realpath: (path) => real.realpath(path),
+    getDirectories: (path) => real.getDirectories(path),
+    useCaseSensitiveFileNames: true,
+    getCurrentDirectory: () => AGENT_ROOT,
+  }
+
+  const below = (path: string): string | undefined => {
+    if (!isUnder(path, root)) {
+      return undefined
+    }
+    return relative(root, path).split(sep).join('/')
+  }
+  const answerOf = (path: string): Answer => {
+    const rel = below(path)
+    return rel === undefined ? undefined : answers.get(rel)
+  }
+  const isAllowed = (path: string): boolean =>
+    isUnder(path, libFolder) || [...session.packageFolders].some((packageFolder) => isUnder(path, packageFolder))
+  const textOf = (path: string): string | undefined => {
+    const inMemory = memory.get(path)
+    if (inMemory !== undefined) {
+      return inMemory
+    }
+    const answer = answerOf(path)
+    if (answer !== undefined) {
+      return typeof answer === 'string' ? answer : undefined
+    }
+    if (isUnder(path, root)) {
+      return undefined
+    }
+    return isAllowed(path) ? real.readFile(path) : undefined
+  }
+  const isOwn = (path: string): boolean => memory.has(path) || isUnder(path, root)
+
+  const registerPackage = (resolvedFileName: string): void => {
+    let current = dirname(resolvedFileName)
+    for (;;) {
+      if (real.fileExists(join(current, 'package.json'))) {
+        session.packageFolders.add(current)
+        return
+      }
+      const parent = dirname(current)
+      if (parent === current) {
+        return
+      }
+      current = parent
+    }
+  }
+  const packageOf = (path: string): string | undefined =>
+    [...session.packageFolders].find((packageFolder) => isUnder(path, packageFolder))
+
+  const resolvePackage = (name: string, containingFile: string): ts.ResolvedModuleFull | undefined => {
+    const key = `${containingFile}|${name}|${kind}`
+    if (!session.resolutions.has(key)) {
+      const { resolvedModule } = ts.resolveModuleName(name, containingFile, options, resolveHost)
+      if (resolvedModule) {
+        registerPackage(resolvedModule.resolvedFileName)
+      }
+      session.resolutions.set(key, resolvedModule)
+    }
+    const resolved = session.resolutions.get(key)
+    if (resolved) {
+      registerPackage(resolved.resolvedFileName)
+    }
+    return resolved
+  }
+
+  const resolveOne = (name: string, containingFile: string): ts.ResolvedModuleFull | undefined => {
+    if (isOwn(containingFile)) {
+      if (isAbsoluteSpecifier(name)) {
+        return undefined
+      }
+      if (isRelativeSpecifier(name)) {
+        const from = below(containingFile)
+        if (from === undefined) {
+          return undefined
+        }
+        const result = resolveRelative(name, from, kind, (path) => {
+          const absolute = join(root, path)
+          return memory.get(absolute) ?? answers.get(path)
+        })
+        if (result.kind !== 'found') {
+          return undefined
+        }
+        const resolvedFileName = join(root, result.path)
+        return {
+          resolvedFileName,
+          extension: extensionOf(resolvedFileName),
+          isExternalLibraryImport: false,
+          resolvedUsingTsExtension: /\.(?:ts|tsx|mts)$/.test(name) && !name.endsWith('.d.ts'),
+        }
+      }
+      if (permitted.includes(name)) {
+        return resolvePackage(name, agentFile)
+      }
+      if (isUnder(containingFile, folder) || memory.has(containingFile)) {
+        return undefined
+      }
+    }
+    if (isAbsoluteSpecifier(name)) {
+      return undefined
+    }
+    const { resolvedModule } = ts.resolveModuleName(name, containingFile, options, resolveHost)
+    if (!resolvedModule) {
+      return undefined
+    }
+    if (isRelativeSpecifier(name)) {
+      const own = packageOf(containingFile)
+      if (own === undefined || !isUnder(resolvedModule.resolvedFileName, own)) {
+        return undefined
+      }
+      return resolvedModule
+    }
+    registerPackage(resolvedModule.resolvedFileName)
+    return resolvedModule
+  }
+
+  const sourceFile = (fileName: string, languageVersionOrOptions: ts.ScriptTarget | ts.CreateSourceFileOptions) => {
+    const text = textOf(fileName)
+    if (text === undefined) {
+      return undefined
+    }
+    const shown = isOwn(fileName) && isCodeLike(fileName) ? blankDirectives(fileName, text) : text
+    const cached = session.sourceFiles.get(fileName)
+    if (cached?.text === shown) {
+      return cached.file
+    }
+    const file = ts.createSourceFile(fileName, shown, languageVersionOrOptions, false)
+    session.sourceFiles.set(fileName, { text: shown, file })
+    return file
+  }
+
+  return {
+    getSourceFile: sourceFile,
+    getDefaultLibFileName: (compilerOptions) => join(libFolder, ts.getDefaultLibFileName(compilerOptions)),
+    getDefaultLibLocation: () => libFolder,
+    writeFile: () => undefined,
+    getCurrentDirectory: () => folder,
+    getCanonicalFileName: (fileName) => fileName,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => '\n',
+    fileExists: (fileName) => {
+      if (memory.has(fileName)) {
+        return true
+      }
+      const answer = answerOf(fileName)
+      if (answer !== undefined) {
+        return typeof answer === 'string'
+      }
+      return !isUnder(fileName, root) && isAllowed(fileName) && real.fileExists(fileName)
+    },
+    readFile: textOf,
+    directoryExists: () => false,
+    getDirectories: () => [],
+    resolveModuleNameLiterals: (literals, containingFile) =>
+      literals.map((literal) => ({ resolvedModule: resolveOne(literal.text, containingFile) })),
+    resolveTypeReferenceDirectiveReferences: (references, containingFile) =>
+      references.map((reference) => {
+        const name = typeof reference === 'string' ? reference : reference.fileName
+        if (isOwn(containingFile)) {
+          return { resolvedTypeReferenceDirective: undefined }
+        }
+        const { resolvedTypeReferenceDirective } = ts.resolveTypeReferenceDirective(
+          name,
+          containingFile,
+          options,
+          resolveHost,
+        )
+        if (resolvedTypeReferenceDirective?.resolvedFileName) {
+          registerPackage(resolvedTypeReferenceDirective.resolvedFileName)
+        }
+        return { resolvedTypeReferenceDirective }
+      }),
+  }
+}
+
+const isCodeLike = (path: string): boolean => /\.(?:ts|tsx|mts|js|mjs|jsx)$/.test(path)
+
+/** The ambient file of a script: `console` and no other global. */
+export const AMBIENT_SCRIPT = `declare const console: {
+  log(...data: unknown[]): void
+  info(...data: unknown[]): void
+  warn(...data: unknown[]): void
+  error(...data: unknown[]): void
+  debug(...data: unknown[]): void
+}
+`

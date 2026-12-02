@@ -86,6 +86,10 @@ Use `--port <number>` and `--hub-port <number>` to select other ports (default 5
 wishem: /home/ana/games is not a Wishem project: workbench/model does not exist. Make one with: wishem new <folder>
 ```
 
+## What the agent checks
+
+The tool server checks the code of a script or of a view for the agent before the agent says that the code is correct. The check writes no file and runs no code of your product. You have nothing to set up and nothing to do for it.
+
 ## What you see
 
 The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product. A new project has none. The run area has the run controls. The stage shows the views of your product.

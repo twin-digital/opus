@@ -1,0 +1,16 @@
+import type { CodeCheck, CodeRequest } from './problems.js'
+
+/** What the parent sends to the code check process, and what the main thread sends to its worker. */
+export type ToProcess =
+  | { kind: 'check'; id: number; request: CodeRequest }
+  | { kind: 'files'; id: number; files: Record<string, string | true | null> }
+
+/** What the worker sends to the main thread. */
+export type FromWorker =
+  | { kind: 'started'; id: number }
+  | { kind: 'need'; id: number; paths: string[] }
+  | { kind: 'result'; id: number; check: CodeCheck }
+  | { kind: 'failed'; id: number; message: string }
+
+/** What the code check process sends to the parent. */
+export type FromProcess = FromWorker | { kind: 'limit'; id: number; reason: 'time' | 'memory' }

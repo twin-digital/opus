@@ -14,6 +14,8 @@ import {
 } from './tools/entities.js'
 import {
   addComponentSchema,
+  checkScriptSchema,
+  checkViewSchema,
   addComponentTypeSchema,
   addEntitySchema,
   addFieldSchema,
@@ -29,6 +31,7 @@ import {
   setEnabledSchema,
   setFieldSchema,
 } from './tools/schemas.js'
+import { checkScript, checkView } from './tools/check-code.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
@@ -74,6 +77,22 @@ const TOOLS = [
     description: 'Reads the code and the sidecar of a view of the workbench or of the product.',
     schema: readViewSchema,
     run: readView,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'checkScript',
+    description:
+      'Checks the code of a script of the workbench or of the product, and writes nothing. Gives passes, the problems (at most 50, with the file, the line, and the code of TypeScript), the number of other problems, the warnings, the prop map, and the generated types. Give the argument sidecar for a script that has no sidecar file.',
+    schema: checkScriptSchema,
+    run: checkScript,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'checkView',
+    description:
+      'Checks the code of a React view of the workbench or of the product, and writes nothing. Gives passes, the problems (at most 50, with the file, the line, and the code of TypeScript), the number of other problems, the warnings, the prop map, and the generated types. Give the argument sidecar for a view that has no sidecar file.',
+    schema: checkViewSchema,
+    run: checkView,
     readOnly: true,
   }),
   defineTool({

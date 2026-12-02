@@ -159,6 +159,14 @@ A new map with a label that gives no usable name is an error, and the generator 
 
 The option `command` is the text in the header of each generated file: `// To write this file again: <command>`. The option `check` changes no file and marks each file that is not current. `viewTypesLines` gives one line for each warning, each error, and each file that is written, changed, removed, or not current.
 
+`viewSidecarTypes(file, text, definitions, command)` makes the generated file of one sidecar in memory. `file` is the name of the sidecar file, and `text` is its text. The generator calls it, so the text is the text that the generator writes. It returns `SidecarTypes` and the `kind` of the sidecar:
+
+- `text`: the text of the generated file. A sidecar of a kind other than `react` has no text. A `react` sidecar with no definition has the text of the empty type.
+- `props`: the prop map. With no `props` in the sidecar, `props` is the map of the labels, and `isNewMap` is `true`. With no definition, `props` has no value.
+- `componentType`: the component type of the sidecar, when the sidecar names one.
+- `hasDefinition`: `false` for an error in the sidecar, or for a component type with no definition. A component type with no definition gives no warning in the result.
+- `errors` and `warnings`: the texts of the generator.
+
 ## Example
 
 ```tsx

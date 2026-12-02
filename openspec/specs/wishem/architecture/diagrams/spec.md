@@ -485,7 +485,7 @@ The component diagram of the workbench process SHALL show the tool server as a c
 #### Scenario: The package dependency view
 
 - **WHEN** a person runs `render.mjs` after the package `agent` is added
-- **THEN** the view shows `agent` in the layer "Hosts, renderers, and products", with arrows to `core`, `hub`, and `scripts`, and an arrow from `workbench-app` to `agent`
+- **THEN** the view shows `agent` in the layer "Hosts, renderers, and products", with arrows to `core`, `hub`, `renderer-react`, and `scripts`, and an arrow from `workbench-app` to `agent`
 
 ### Requirement: The package dependency view leaves out a package for the version only
 
@@ -542,3 +542,17 @@ The description of the component diagram of the workbench process and its table 
 
 - **WHEN** a person compares the labels of the relationships of the container diagram and of the component diagram of the workbench process with `origin/main`
 - **THEN** each label is the same
+
+### Requirement: The diagrams show the code check process
+
+The container diagram and the component diagram of the workbench process SHALL show the code check process outside the boundary of the workbench process, and its relationship to the part that starts it. The container diagram SHALL show that the workbench process reads the workbench scripts folder.
+
+#### Scenario: The code check process in the container diagram
+
+- **WHEN** the tool server starts the code check process for a check of code
+- **THEN** the container diagram shows the code check process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and sends code [child process, IPC]", and a relationship from the workbench process to the workbench scripts folder with the label "Reads [file system]", and the table row of the code check process says that its worker thread checks the code, and that it runs no code of the designer, writes no file, and has no network
+
+#### Scenario: The code check process in the component diagram
+
+- **WHEN** a tool of the tool server checks code
+- **THEN** the component diagram of the workbench process shows a relationship from the tool server to the code check process with the label "Starts, stops, and sends code [child process, IPC]"

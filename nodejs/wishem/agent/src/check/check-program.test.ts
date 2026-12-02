@@ -1,0 +1,282 @@
+import { dirname } from 'node:path'
+import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
+import ts from 'typescript'
+import { describe, expect, it } from 'vitest'
+import { createCheckSession, startCheck } from './check-program.js'
+import { nodeFs, type HostFs } from './host.js'
+import type { CodeCheck, CodeRequest } from './problems.js'
+
+const FOLDER = '/virtual/project/scripts'
+const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+const TIMEOUT = 30_000
+
+const definition = {
+  id: COLOR,
+  label: 'Color',
+  fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }],
+} as ComponentTypeDefinition
+
+const SIDECAR = JSON.stringify({ componentType: COLOR, props: { color: COLOR_FIELD } })
+const HEAD = "import type { Handlers } from './A.script.gen.ts'\n"
+const GOOD = `${HEAD}export default { 'time/advance': () => ({ color: '#fff' }) } satisfies Handlers\n`
+
+type Start = typeof startCheck
+
+const requestOf = (code: string, extra: Partial<CodeRequest> = {}): CodeRequest => ({
+  kind: 'script',
+  name: 'A',
+  code,
+  sidecar: SIDECAR,
+  definitions: [definition],
+  folder: FOLDER,
+  root: FOLDER,
+  others: [],
+  ...extra,
+})
+
+const check = (
+  code: string,
+  files: Record<string, string | true | null> = {},
+  extra: Partial<CodeRequest> = {},
+  start: Start = startCheck,
+): CodeCheck => {
+  const running = start(requestOf(code, extra))
+  for (let round = 0; round < 20; round++) {
+    const needs = running.needs()
+    if (needs.length === 0) {
+      break
+    }
+    running.give(Object.fromEntries(needs.map((path) => [path, path in files ? files[path] : null])))
+  }
+  return running.run()
+}
+
+describe('startCheck', () => {
+  it(
+    'passes the code of a script and gives the types and the props',
+    () => {
+      const result = check(GOOD)
+      expect(result.problems).toEqual([])
+      expect(result.more).toBe(0)
+      expect(result.props).toEqual({ color: COLOR_FIELD })
+      expect(result.types).toContain('export interface Props')
+      expect(result.types).toContain('checkScript')
+    },
+    TIMEOUT,
+  )
+
+  it('asks for the files that the code imports', () => {
+    const running = startCheck(requestOf("import { v } from './h.ts'\nexport default {}"))
+    expect(running.needs()).toEqual(['h.ts'])
+    running.give({ 'h.ts': 'export const v = 1' })
+    expect(running.needs()).toEqual([])
+  })
+
+  it(
+    'finds a wrong type with the file, the line, and the code',
+    () => {
+      const code = `${HEAD}export default {\n  'time/advance': (): { color: number } => ({ color: 1 }),\n} satisfies Handlers\n`
+      const [problem] = check(code).problems
+      expect(problem).toMatchObject({ file: 'A.ts', line: 3, code: 'TS2322' })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives console and no other global of Node.js or the browser',
+    () => {
+      expect(check(`console.log('a')\n${GOOD}`).problems).toEqual([])
+      const unknown = `process.exit(1)\nsetTimeout(() => undefined, 1)\nwindow.alert('a')\n${GOOD}`
+      expect(check(unknown).problems).toHaveLength(3)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'finds syntax that Node.js cannot strip',
+    () => {
+      const result = check(`${GOOD}enum E { A }\n`)
+      expect(result.problems.map((problem) => problem.code)).toContain('TS1294')
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'finds a value import with a js path and accepts a ts path',
+    () => {
+      const files = { 'colors.ts': 'export const COLORS = []' }
+      const refused = check(`import { COLORS } from './colors.js'\nvoid COLORS\n${GOOD}`, files)
+      expect(refused.problems.map((problem) => problem.message)).toContain(
+        'Node.js does not load "./colors.js". Use the path "./colors.ts".',
+      )
+      expect(check(`import { COLORS } from './colors.ts'\nvoid COLORS\n${GOOD}`, files).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives a problem of the sidecar and the syntax problems, and no type problem',
+    () => {
+      const result = check('export default {\nconst x: number = "a"', {}, { sidecar: '{' })
+      expect(result.problems[0]).toEqual({
+        file: 'A.script.json',
+        message: 'A.script.json: the text is not valid JSON',
+      })
+      expect(result.problems.slice(1).every((problem) => problem.file === 'A.ts')).toBe(true)
+      expect(result.types).toBeUndefined()
+      expect(result.props).toBeUndefined()
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives a problem for a component type with no definition, and no types',
+    () => {
+      const result = check(GOOD, {}, { definitions: [] })
+      expect(result.problems).toEqual([
+        { file: 'A.script.json', message: `A.script.json: the component type ${COLOR} has no definition` },
+      ])
+      expect(result.types).toBeUndefined()
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'orders the sidecar, the rules, the syntax, the types, and the default export',
+    () => {
+      const sidecarOnly = check(
+        `import 'node:fs'\nexport default {`,
+        {},
+        { others: [{ name: 'B', componentType: COLOR }] },
+      )
+      expect(sidecarOnly.problems.map((problem) => problem.file)).toEqual(['A.ts', 'A.script.json', 'A.ts'])
+      expect(sidecarOnly.problems[0].message).toContain('node:fs')
+      expect(sidecarOnly.problems[1].message).toContain('same component type')
+      const typed = check(`import 'node:fs'\nconst n: number = 's'\nexport default { start: 3 }\n`)
+      expect(typed.problems.map((problem) => problem.code ?? problem.message.slice(0, 6))).toEqual(['The mo', 'TS2322'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives the default export problem when the code has no other problem',
+    () => {
+      expect(check('export default 3\n').problems).toEqual([
+        { file: 'A.ts', message: 'A.ts: the default export is not an object of handlers', line: 1, column: 1 },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'holds at most 50 problems and counts the others',
+    () => {
+      const lines = Array.from({ length: 60 }, (_, index) => `export const v${String(index)}: number = 's'`)
+      const result = check(`${lines.join('\n')}\nexport default {}\n`)
+      expect(result.problems).toHaveLength(50)
+      expect(result.more).toBe(10)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'holds no absolute path in a message that names a file',
+    () => {
+      const files = { 'h.ts': 'export const v = 1' }
+      const code = `import * as h from './h.ts'\nexport const w: string = h\nexport default {}\n`
+      const messages = check(code, files).problems.map((problem) => problem.message)
+      expect(messages.some((message) => message.includes('import("h")'))).toBe(true)
+      expect(messages.join('\n')).not.toMatch(/\/virtual|\/home|\/workspace/)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses import x = require() of a helper file',
+    () => {
+      const files = { 'h.ts': 'export const v = 1' }
+      const { problems } = check(`import h = require('./h.ts')\nvoid h\nexport default {}\n`, files)
+      expect(problems.map((problem) => problem.code)).toContain('TS1294')
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'reports no problem twice',
+    () => {
+      const result = check(`import x from '../a.ts'\nimport y from '../a.ts'\nexport default {}\n`)
+      expect(new Set(result.problems.map((problem) => JSON.stringify(problem))).size).toBe(result.problems.length)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'does not report a refused import of a helper file as a rule problem',
+    () => {
+      const files = { 'h.ts': "import fs from 'node:fs'\nexport const v = fs" }
+      const result = check(`import { v } from './h.ts'\nvoid v\nexport default {}\n`, files)
+      expect(result.problems.some((problem) => problem.message.includes('cannot be imported'))).toBe(false)
+    },
+    TIMEOUT,
+  )
+})
+
+const spyFs = (): { fs: HostFs; reads: string[] } => {
+  const reads: string[] = []
+  const note = <T>(path: string, value: T): T => (reads.push(path), value)
+  return {
+    reads,
+    fs: {
+      readFile: (path) => note(path, nodeFs.readFile(path)),
+      fileExists: (path) => note(path, nodeFs.fileExists(path)),
+      directoryExists: (path) => note(path, nodeFs.directoryExists(path)),
+      realpath: (path) => note(path, nodeFs.realpath(path)),
+      getDirectories: (path) => note(path, nodeFs.getDirectories(path)),
+    },
+  }
+}
+
+describe('the cache of the check', () => {
+  it(
+    'reads no file of a package in the second and the third check',
+    () => {
+      const { fs, reads } = spyFs()
+      const session = createCheckSession(fs)
+      const code = `import type { Script } from '@thrashplay/wishem-scripts'\n${GOOD}`
+      const first = check(code, {}, {}, session.startCheck)
+      expect(first.problems).toEqual([])
+      expect(reads.length).toBeGreaterThan(0)
+      const after = reads.length
+      expect(check(code, {}, {}, session.startCheck).problems).toEqual([])
+      expect(check(`${code}\n// changed`, {}, {}, session.startCheck).problems).toEqual([])
+      expect(reads.length).toBe(after)
+      expect(
+        reads.every((path) => path.startsWith(dirname(ts.getDefaultLibFilePath({}))) || !path.startsWith(FOLDER)),
+      ).toBe(true)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'finds a helper file that does not exist, appears, changes, and goes',
+    () => {
+      const session = createCheckSession()
+      const code = `import { v } from './h.ts'\nexport const w: number = v\nexport default {}\n`
+      const run = (files: Record<string, string | null>) =>
+        check(code, files, {}, session.startCheck).problems.map((problem) => problem.code ?? problem.message)
+      const missing = run({ 'h.ts': null })
+      const appears = run({ 'h.ts': 'export const v = 1' })
+      const changes = run({ 'h.ts': "export const v = 'a'" })
+      const goes = run({ 'h.ts': null })
+      expect(missing).toEqual(['TS2307'])
+      expect(appears).toEqual([])
+      expect(changes).toEqual(['TS2322'])
+      expect(goes).toEqual(['TS2307'])
+      expect(missing).not.toEqual(appears)
+      expect(appears).not.toEqual(changes)
+      expect(changes).not.toEqual(goes)
+    },
+    TIMEOUT,
+  )
+})
