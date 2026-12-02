@@ -19,6 +19,33 @@ const isAlive = (group: number) => {
   }
 }
 
+const startOwner = async (script: string, options: { detached: boolean }) => {
+  const started = spawn(process.execPath, ['--input-type=module', '-e', script], {
+    detached: options.detached,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  const found = await new Promise<number>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('no group line'))
+    }, HOLD_MS)
+    started.stdout.on('data', (chunk: Buffer) => {
+      const match = /group (\d+)/.exec(chunk.toString())
+      if (match?.[1] !== undefined) {
+        clearTimeout(timer)
+        resolve(Number(match[1]))
+      }
+    })
+  })
+  return { started, found }
+}
+
+const waitDead = async (group: number) => {
+  const deadline = Date.now() + REAP_MS
+  while (isAlive(group) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
 describe('reapWhenParentDies', () => {
   let owner: ChildProcess | undefined
   let group: number | undefined
@@ -67,6 +94,44 @@ describe('reapWhenParentDies', () => {
     while (isAlive(group) && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
+    expect(isAlive(group)).toBe(false)
+  })
+
+  it('kills each member of the process group, not only its leader', { timeout: TEST_MS }, async () => {
+    const script = `
+      import { spawn } from 'node:child_process'
+      import { reapWhenParentDies } from ${JSON.stringify(REAP)}
+      const leader = spawn('bash', ['-c', 'sleep 300 & wait'], { detached: true, stdio: 'ignore' })
+      reapWhenParentDies(leader.pid)
+      console.log('group ' + leader.pid)
+      setInterval(() => undefined, 1000)
+    `
+    const { started, found } = await startOwner(script, { detached: false })
+    owner = started
+    group = found
+
+    started.kill('SIGKILL')
+    await waitDead(group)
+
+    expect(isAlive(group)).toBe(false)
+  })
+
+  it('kills the group also when the whole process group of the owner is killed', { timeout: TEST_MS }, async () => {
+    const script = `
+      import { spawn } from 'node:child_process'
+      import { reapWhenParentDies } from ${JSON.stringify(REAP)}
+      const sleeper = spawn('sleep', ['300'], { detached: true, stdio: 'ignore' })
+      reapWhenParentDies(sleeper.pid)
+      console.log('group ' + sleeper.pid)
+      setInterval(() => undefined, 1000)
+    `
+    const { started, found } = await startOwner(script, { detached: true })
+    owner = started
+    group = found
+
+    process.kill(-(started.pid ?? 0), 'SIGKILL')
+    await waitDead(group)
+
     expect(isAlive(group)).toBe(false)
   })
 })

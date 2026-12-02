@@ -2,6 +2,7 @@
 // Three builds in beforeAll (measured: about 0.2 s each). The beforeAll limit and the limits of the 5 tests add up to
 // 20 + 4 * 20 + 10 = 110 seconds.
 import { readFile, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { COLOR_FIELD, COUNT_FIELD, makeRunBuild } from './run-build.js'
@@ -44,6 +45,46 @@ const fieldOf = (store: unknown, id: string): unknown => {
 }
 
 describe('run.mjs of a real build', () => {
+  it(
+    'prints the link line on the standard output, and a start error on the standard error',
+    { timeout: RUN_MS },
+    async () => {
+      const running = runProduct(plain.folder, ['--port', '0'])
+      let out = ''
+      running.child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
+      await until(
+        () => linkOf(running.output()) !== undefined,
+        () => running.output(),
+      )
+      expect(out).toContain('wishem: link at')
+
+      const holder = createServer()
+      await new Promise<void>((resolve) => holder.listen(0, '127.0.0.1', resolve))
+      const port = (holder.address() as { port: number }).port
+      try {
+        const failing = runProduct(plain.folder, ['--port', String(port)])
+        let failOut = ''
+        let failErr = ''
+        failing.child.stdout?.on('data', (chunk: Buffer) => (failOut += chunk.toString()))
+        failing.child.stderr?.on('data', (chunk: Buffer) => (failErr += chunk.toString()))
+
+        expect(await failing.exit).toBe(1)
+        expect(failErr).toContain(`port ${String(port)} is in use`)
+        expect(failOut).not.toContain('is in use')
+      } finally {
+        await new Promise((resolve) => holder.close(resolve))
+      }
+    },
+  )
+
+  it('ends with exit code 1 and a line when the construct process cannot start', { timeout: FAST_MS }, async () => {
+    const preload = encodeURIComponent("process.execPath = '/nonexistent/node'")
+    const started = runProduct(plain.folder, [], { env: { NODE_OPTIONS: `--import=data:text/javascript,${preload}` } })
+
+    expect(await started.exit).toBe(1)
+    expect(started.output()).toContain('wishem: cannot start the construct process: spawn /nonexistent/node ENOENT')
+  })
+
   it('prints the lines of the product, and a client of the link gets the parts', { timeout: RUN_MS }, async () => {
     const started = runProduct(plain.folder, ['--port', '0'])
     await until(
