@@ -274,7 +274,7 @@ describe('startConstruct with code', { timeout: 60_000 }, () => {
       const missing = path.join(dirs.base, 'no-such-views')
       put(dirs.sScripts, { 'Color.ts': A })
       const started = await start({ code: { store: { scripts: dirs.sScripts, views: missing } } })
-      const own = lines.filter((line) => line.includes(missing) && line.includes('cannot be read'))
+      const own = lines.filter((line) => line.includes(missing))
       expect(own).toHaveLength(1)
       expect(own[0]).toMatch(
         new RegExp(
@@ -283,6 +283,25 @@ describe('startConstruct with code', { timeout: 60_000 }, () => {
       )
       expect(part(started, 'code')?.['scripts/Color.ts']).toBe(A)
     })
+
+    it.skipIf(process.getuid?.() === 0)(
+      'prints one line for a code folder that is not allowed to be read',
+      async () => {
+        const locked = path.join(dirs.base, 'locked-views')
+        fs.mkdirSync(locked)
+        fs.chmodSync(locked, 0o000)
+        try {
+          await start({ code: { store: { scripts: dirs.sScripts, views: locked } } })
+          const own = lines.filter((line) => line.includes(locked))
+          expect(own).toHaveLength(1)
+          expect(own[0]).toMatch(
+            new RegExp(`^wishem: the folder ${locked} cannot be read, so its code is not kept: EACCES`),
+          )
+        } finally {
+          fs.chmodSync(locked, 0o700)
+        }
+      },
+    )
   })
 
   describe('The repair', () => {

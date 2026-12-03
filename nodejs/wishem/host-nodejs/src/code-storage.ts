@@ -301,7 +301,10 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
       })
       watchers.set(role, watcher)
     } catch (error) {
-      log(`wishem: cannot watch ${folder}: ${message(error)}`)
+      // A role that has a line for its folder gives no second line.
+      if (!warned.has(String(folders[role]))) {
+        log(`wishem: cannot watch ${folder}: ${message(error)}`)
+      }
     }
   }
 

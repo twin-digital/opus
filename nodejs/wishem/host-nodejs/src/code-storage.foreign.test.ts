@@ -296,6 +296,17 @@ describe('a rewind does not remove a file that was not state', () => {
     })
   }
 
+  it('prints no line of its own for a views folder that the start reported as unreadable', async () => {
+    await start({ scripts: { 'S.ts': A }, missingViews: true }, false)
+    const rig = state.rig
+    vi.spyOn(fs, 'watch').mockImplementation((folder) => {
+      throw Object.assign(new Error(`ENOENT: no such file or directory, watch '${String(folder)}'`), { code: 'ENOENT' })
+    })
+    rig.storage.watch()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(rig.lines.filter((line) => line.includes(rig.views))).toEqual([])
+  })
+
   it('removes the files of a views folder that did not exist at the start', async () => {
     await start({ scripts: { 'S.ts': A }, missingViews: true })
     const rig = state.rig
