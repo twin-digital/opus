@@ -7,6 +7,7 @@ import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { newProject, newProjectWith, writeLayout } from './new-project.js'
 import { ProjectError } from './project-paths.js'
+import { WORKSPACE_FILES } from './workspace.js'
 
 const failAfterLayout = async (staging: string, root: string) => {
   await writeLayout(staging, root)
@@ -60,15 +61,18 @@ describe('newProject', () => {
       [
         '.gitignore',
         'README.txt',
+        'pnpm-workspace.yaml',
         'product/',
         'product/model/',
         'product/model/definitions/',
         'product/model/state.json',
+        'product/package.json',
         'product/scripts/',
         'product/views/',
         'product/views/react/',
         'workbench/',
         'workbench/model/',
+        'workbench/package.json',
         'workbench/scripts/',
         'workbench/scripts/AppBar.script.gen.ts',
         'workbench/scripts/AppBar.script.json',
@@ -76,7 +80,13 @@ describe('newProject', () => {
       ].sort(),
     )
     expect(await readFile(join(target, 'product', 'model', 'state.json'), 'utf8')).toBe('{ "entities": [] }\n')
-    expect(await readFile(join(target, '.gitignore'), 'utf8')).toBe('.wishem/\nbuild/\n')
+    expect(await readFile(join(target, '.gitignore'), 'utf8')).toBe('.wishem/\nbuild/\nnode_modules/\n')
+    for (const [path, text] of Object.entries(WORKSPACE_FILES)) {
+      expect(await readFile(join(target, path), 'utf8')).toBe(text)
+    }
+    expect(existsSync(join(target, 'package.json'))).toBe(false)
+    expect(existsSync(join(target, 'pnpm-lock.yaml'))).toBe(false)
+    expect(existsSync(join(target, 'node_modules'))).toBe(false)
     expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([])
     expect(await readdir(join(target, 'product', 'views', 'react'))).toEqual([])
     expect(await readdir(join(target, 'product', 'scripts'))).toEqual([])
@@ -209,7 +219,13 @@ describe('writeLayout with files of the code storage', () => {
       const { writeLayout: write } = await import('./new-project.js')
       const staging = join(await temp(), 'staging')
       await write(staging, '/root')
-      expect(await tree(join(staging, 'workbench'))).toEqual(['model/', 'model/state.json', 'scripts/', 'scripts/A.ts'])
+      expect(await tree(join(staging, 'workbench'))).toEqual([
+        'model/',
+        'model/state.json',
+        'package.json',
+        'scripts/',
+        'scripts/A.ts',
+      ])
     } finally {
       vi.doUnmock('@thrashplay/wishem-workbench')
       vi.resetModules()

@@ -269,6 +269,9 @@ await test('the project of the installed workbench', async (t) => {
       for (const path of [
         'README.txt',
         '.gitignore',
+        'pnpm-workspace.yaml',
+        'workbench/package.json',
+        'product/package.json',
         'workbench/model/state.json',
         'product/model/definitions',
         'product/model/state.json',
@@ -277,6 +280,8 @@ await test('the project of the installed workbench', async (t) => {
       ]) {
         assert.ok(existsSync(join(project, path)), `${path} is not in the project`)
       }
+      assert.equal(existsSync(join(project, 'package.json')), false)
+      assert.match(await readFile(join(project, '.gitignore'), 'utf8'), /^node_modules\/$/m)
       const readme = await readFile(join(project, 'README.txt'), 'utf8')
       assert.match(readme, new RegExp(`cd ${project}\\n {2}wishem workbench`))
 

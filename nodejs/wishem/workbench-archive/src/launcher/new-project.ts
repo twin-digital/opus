@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { withoutStorageFiles } from '../archive/copy-rules.js'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
+import { writeWorkspace } from './workspace.js'
 
 /** Quotes a path for a shell. */
 export const quote = (path: string) => (/^[\w./@%+=:,-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`)
@@ -30,7 +31,8 @@ export const writeLayout = async (staging: string, root: string) => {
   await cp(modelFolder, join(staging, 'workbench', 'model'), { recursive: true, filter: withoutStorageFiles })
   await cp(scriptsFolder, join(staging, 'workbench', 'scripts'), { recursive: true, filter: withoutStorageFiles })
   await writeFile(join(staging, 'product', 'model', 'state.json'), '{ "entities": [] }\n')
-  await writeFile(join(staging, '.gitignore'), '.wishem/\nbuild/\n')
+  await writeFile(join(staging, '.gitignore'), '.wishem/\nbuild/\nnode_modules/\n')
+  await writeWorkspace(staging)
   await writeFile(join(staging, 'README.txt'), readme(root, basename(root)))
 }
 
