@@ -17,3 +17,13 @@ T2-M1 | M | A rewind sends one UndoReport and one WishReport per entry | deferre
 T2-M2 | M | No local test time in the implementer report | fixed | Local times in the fixer report and re-review
 T2-M3 | M | The scripted not-settled proof uses a probe call, no event | deferred | Break fails; no adapter event exists; follow-up #1175
 T2-M4 | M | The if (closed) guards in the close path have no own break | deferred | isClosed() guards the same path; follow-up #1175
+T3-I1 | I | The SIGTERM step of the stop has no test | fixed | Marker test; break fails (081ca5d9)
+T3-I2 | I | The reaper test polls every 10 ms | fixed | Hold on the FIFO close, one check
+T3-I3 | I | Seven single-line doc comments | fixed | Made multi-line
+T3-M1 | M | Guard tests use a 500 ms delay in the fake | fixed | Hold fake, later events
+T3-M2 | M | A non-object JSON line before init is skipped | fixed | The spec says it stops the run
+T3-M3 | M | Spec, D9, design-record still list pending as an error | deferred | Ruling A1 supersedes; text for the lead; follow-up #1175
+T3-M4 | M | Defaults and the environment variable scenario untested | fixed | Tests added
+T3-M5 | M | No test needs untilGroupGone after close | deferred | No event exists; accepted survivor; follow-up #1175
+T3-I4 | I | The guard tests assert no change while the fake makes no call | fixed | SIGTERM marker, stream-order lines; re-reviewed clean (ed5df51a)
+T3-M6 | M | expectEnded counts state Z or PF_EXITING, beyond ruling A2 | deferred | Sound; lead to rule on A2; follow-up #1175
