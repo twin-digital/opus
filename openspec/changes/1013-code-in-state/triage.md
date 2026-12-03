@@ -52,3 +52,10 @@ T4-M20 | M | no leftover tmp check in foreign and read-only tests | fixed | chec
 T4-M21 | M | no refused-edit test for the 262144-byte limit of one file | deferred | follow-up #1175: spec silent, reader hold
 T4-I22 | I | taken hand edit removed the path from written | fixed | only a removal clears it; two tests; re-review clean
 T4-I23 | I | test waited for one variant of the line of a held path; flaky | fixed | test takes either line, pins one new line; 8 runs pass; re-review clean
+T4-I24 | I | kill tests flaky: no event proves the last hand write before the rewind | fixed | wait for the full text in the hub; 10 runs pass; re-review clean
+T4-I25 | I | kill-test child ran dist, turbo test does not build first | fixed | storage-child runs src with type stripping; passes with dist moved away; re-review clean
+T4-I26 | I | no test for the stop of input and writer, or for the wait on a running job | fixed | two tests; both fail under their breaks; re-review clean
+T4-M27 | M | read-only stop test checked only the final listing | fixed | spy of fs write calls added; T4-M30 left
+T4-M28 | M | line "the hub refused its text" is not in plan or spec | deferred | follow-up #1175: same as T4-M19
+T4-M29 | M | four GAP choices of 4c are spec-silent | deferred | follow-up #1175: spec silent, lead confirms
+T4-M30 | M | stop spy covers only sync calls, not promises or callbacks | deferred | follow-up #1175: test 4.5 spy covers all call forms over the whole run, also the stop
