@@ -47,18 +47,20 @@ The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/
 
 `bin/wishem.js` checks that Node.js has major version 26 or later, and prints one line with exit code 1 when it has not. The check runs before the launcher modules load. The bin then imports `dist/launcher/cli.js`. The launcher prints four usage lines and ends with exit code 2 for no subcommand and for a subcommand that it does not know.
 
-| Subcommand  | What it does                                                                                                          |
-| ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| `new`       | `newProject` (`src/launcher/new-project.ts`) writes a project with an empty product and the scripts of the workbench. |
-| `workbench` | `runWorkbench` of `workbench-app` runs with the paths that `projectPaths` gives for the project.                      |
-| `start`     | It runs through `@thrashplay/wishem-command/cli`.                                                                     |
-| `build`     | It runs through `@thrashplay/wishem-command/cli`.                                                                     |
+| Subcommand  | What it does                                                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new`       | `newProject` (`src/launcher/new-project.ts`) writes a project with an empty product, the scripts of the workbench, and the workspace files.                                     |
+| `workbench` | `prepareProject` makes the project a workspace and installs its packages. Then `runWorkbench` of `workbench-app` runs with the paths that `projectPaths` gives for the project. |
+| `start`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                               |
+| `build`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                               |
 
 ```
 $ wishem new my-game
 wishem: project at /home/ana/games/my-game
 wishem: start the workbench with: cd my-game && wishem workbench
 $ cd my-game && wishem workbench
+wishem: install the packages with pnpm 11.25.0
+wishem: the packages are installed
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: scripts /home/ana/games/my-game/workbench/scripts
 wishem: product /home/ana/games/my-game/product/model
@@ -69,9 +71,9 @@ wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
-A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits) and the empty folders `product/model/definitions/`, `product/views/react/`, and `product/scripts/`. Its `README.txt` gives the command `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
+A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits) the empty folders `product/model/definitions/`, `product/views/react/`, and `product/scripts/`, and the workspace files (see "The workspace and the install"). Its `README.txt` gives the command `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
 
-A model folder of a project can hold `assets/` (the asset files) and `asset-files.json` (the map of the asset files). The hidden store of the bytes is `.wishem/blobs/` of the model folder. The `.gitignore` of a new project ignores `.wishem/`. The installed workbench holds the image reader (`image-size`) that finds the size of a picture.
+A model folder of a project can hold `assets/` (the asset files) and `asset-files.json` (the map of the asset files). The hidden store of the bytes is `.wishem/blobs/` of the model folder. The `.gitignore` of a new project ignores `.wishem/`, `build/`, and `node_modules/`. The installed workbench holds the image reader (`image-size`) that finds the size of a picture.
 
 The copy of a folder of the workbench holds no file of the code storage: no folder `.wishem/`, no file `.<name>.<8 hex>.wishem-old`, and no file `.<name>.<8 hex>.tmp`. `copyPackage` and `wishem new` leave these files out. `wishem workbench` gives `runWorkbench` the option `writeViews: false`, so the views folder of the installed workbench is only read: a rewind does not write a view of the install, and one line names the folder.
 
@@ -81,8 +83,22 @@ The copy of a folder of the workbench holds no file of the code storage: no fold
 
 ## Tests
 
-- `pnpm test`: the unit tests of the version check, of the refusals of the writer, of `newProject`, of `projectPaths`, of the files of the archive, and of the options of `wishem workbench`.
+- `pnpm test`: the unit tests of the version check, of the refusals of the writer, of `newProject`, of `projectPaths`, of the files of the archive, of the options of `wishem workbench`, of the workspace files, and of the install (`workspace.test.ts`, `pnpm.test.ts`, `workbench.test.ts`: the pinned pnpm runs on the `file:` fixtures with a temporary store and a closed registry port).
 - `pnpm test:ui`: the guide tests in `tests/`. `install.guide.test.ts` writes the archive, installs it with npm in a temporary folder outside the repository, runs `wishem`, and removes the install. `project.guide.test.ts` installs the archive and runs `wishem new` and `wishem workbench` with real processes: the page and its modules, the title that stays after a restart, the tool server (the line with its address, the files `guide/script-api.md` and `prompt/system.md` of `agent`, and the answer 401 to a call with no token), the sample product with its script `Count` in `product/scripts/`, the stop on `SIGTERM`, and the folder that is not a project. `release-assets.guide.test.ts` runs the script `release-assets`, extracts the sample product build, serves it, and installs the archive from a local server at the path of the release URL. `scripts.guide.test.ts` installs the archive, runs `wishem new`, checks the copy of the scripts, starts `wishem workbench` with a script that reads `workbench/model/state.json` of the project, and checks the fault `ERR_ACCESS_DENIED` in the part `update`. `build.guide.test.ts` builds the sample product of a new project, with the script `Count`, with `wishem build --product-scripts product/scripts`, checks the notices, and runs the extracted build. `godot.ui.test.ts` builds with a Godot view and an empty `product/scripts/`. When `docker info` fails, the test skips with a reason, and it fails when the environment variable `CI` is set. `launcher-bin.guide.test.ts` runs the bin as an old Node.js. `cleanup-on-signal.guide.test.ts` checks that a signal removes the temporary folders and kills the processes of the helpers. The tests need the network.
+
+## The workspace and the install
+
+A project is a pnpm workspace with the packages `workbench` and `product`. `WORKSPACE_FILES` (`src/launcher/workspace.ts`) holds the text of `pnpm-workspace.yaml`, `workbench/package.json`, and `product/package.json`. The workspace file has `allowBuilds: {}`, `strictDepBuilds: false`, and `hoistWorkspacePackages: false`. `writeWorkspace` writes the three files with the flag `wx`. `wishem new` calls it.
+
+`wishem workbench` calls `prepareProject` before it starts the workbench:
+
+1. `upgradeProject` writes the missing files of the workspace, in the order `workbench/package.json`, `product/package.json`, `.gitignore` (the line `node_modules/`), `pnpm-workspace.yaml`. It does nothing when `pnpm-workspace.yaml` exists. It prints `wishem: the project is a pnpm workspace now: wrote <paths>`.
+2. `foreignLockfiles` finds `package-lock.json` and `yarn.lock` in the root, `workbench/`, and `product/`. The command prints one warning for each file and changes no file.
+3. `installPackages` (`src/launcher/pnpm.ts`) runs `node <pnpm>/bin/pnpm.mjs install` with `INSTALL_ARGS` in the root of the project. `pnpmBin` finds the pinned `pnpm` package (the exact version in `dependencies`) with `findPackageJSON`, so no `pnpm` on the `PATH` is needed. The options give no install script, no pnpmfile, and a fixed layout of `node_modules`. The install has a limit of 300 seconds.
+
+An install that fails, does not end in time, or does not start prints a warning, and the workbench starts. A `SIGINT` or `SIGTERM` during the install stops pnpm, and the command ends with exit code 0.
+
+Only tests set these variables: `WISHEM_TEST_PNPM` (a file that runs in place of `bin/pnpm.mjs`) and `WISHEM_TEST_INSTALL_LIMIT_MS` (the limit of the install). `tests/fixtures/test-pnpm.mjs` is a test pnpm that prints `test pnpm holds` and waits. The packages in `tests/fixtures/packages/` are `file:` packages: no test calls the npm registry.
 
 ## The release files
 
