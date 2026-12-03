@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -341,6 +341,200 @@ describe('product sources', () => {
       const out = await run(null, join(views(), 'A.tsx'))
 
       expect(out.result).toBeNull()
+    })
+  })
+
+  describe('the guards with links and queries (fake resolve)', () => {
+    const views = () => join(project, 'product', 'views', 'react')
+    const pkgFile = () => join(slot(project, 'noise'), 'index.js')
+    const scriptFile = () => join(sources.scripts, 'Count.ts')
+    const outsideFile = () => join(outside, 'lib.js')
+    let count = 0
+
+    /** Makes a link in a new folder outside the project that leads to `target`. */
+    const linkTo = async (target: string, folder = join(root, 'links')): Promise<string> => {
+      count += 1
+      await mkdir(folder, { recursive: true })
+      const path = join(folder, `l${String(count)}-${target.split('/').at(-1) ?? 'x'}`)
+      await symlink(target, path)
+      return path
+    }
+
+    const imports = async (result: FakeResult | null, source: string, importer: string | undefined) => {
+      const refusals: ImportRefusal[] = []
+      const out = await callResolve(productImportsPlugin(sources, refusals), result, source, importer)
+      return { ...out, refusals }
+    }
+
+    const viewImports = async (result: FakeResult | null, importer: string, viewsFolder = views()) => {
+      const refusals: ImportRefusal[] = []
+      const out = await callResolve(viewImportsPlugin(sources, viewsFolder, refusals), result, 'x', importer)
+      return { ...out, refusals }
+    }
+
+    beforeAll(async () => {
+      await mkdir(views(), { recursive: true })
+      await writeFile(join(views(), 'A.tsx'), '')
+      await writeFile(scriptFile(), '')
+      await writeFile(pkgFile(), '')
+    })
+
+    describe('productImportsPlugin', () => {
+      it('judges an importer by its real path: a link to a file of a package, with a refused result', async () => {
+        const importer = await linkTo(pkgFile())
+
+        const out = await imports({ id: outsideFile() }, './x.js', importer)
+
+        expect(out.result).toBe('error')
+        expect(out.refusals).toEqual([
+          { importer: pkgFile(), specifier: './x.js', packageFolder: slot(project, 'noise') },
+        ])
+      })
+
+      it('judges an importer by its real path: a link to a script judges it as a script', async () => {
+        const importer = await linkTo(scriptFile())
+
+        expect((await imports({ id: outsideFile() }, '../x', importer)).result).toBe('error')
+        expect((await imports({ id: join(sources.scripts, 'o.ts') }, './o.ts', importer)).result).toEqual({
+          id: join(sources.scripts, 'o.ts'),
+        })
+      })
+
+      it('judges no importer that is a link in a package to a file outside the project', async () => {
+        const importer = join(slot(project, 'noise'), 'linked.js')
+        await symlink(outsideFile(), importer)
+
+        const out = await imports({ id: outsideFile() }, './x.js', importer)
+
+        expect(out.resolved).toBe(false)
+        expect(out.result).toBeNull()
+      })
+
+      it('removes the query of the importer before it judges it', async () => {
+        const out = await imports({ id: outsideFile() }, './x.js', `${pkgFile()}?raw`)
+
+        expect(out.result).toBe('error')
+        expect(out.refusals[0]?.importer).toBe(pkgFile())
+      })
+
+      it('refuses a result that is a link in a package to a file outside the project', async () => {
+        const id = join(slot(project, 'noise'), 'escape.js')
+        await symlink(outsideFile(), id)
+
+        expect((await imports({ id }, './escape.js', pkgFile())).result).toBe('error')
+        expect((await imports({ id }, './escape.js', scriptFile())).result).toBe('error')
+      })
+
+      it('refuses a result that is a link in the scripts folder to a file outside the project', async () => {
+        const id = join(sources.scripts, 'escape.ts')
+        await symlink(outsideFile(), id)
+
+        expect((await imports({ id }, './escape.ts', scriptFile())).result).toBe('error')
+      })
+
+      it('refuses a result that is a link to the product model', async () => {
+        const id = await linkTo(join(project, 'product', 'model', 'state.json'))
+
+        expect((await imports({ id }, id, pkgFile())).result).toBe('error')
+        expect((await imports({ id }, id, scriptFile())).result).toBe('error')
+      })
+
+      it('allows a result that is a link outside the project to a file of a package or of the scripts', async () => {
+        const id = await linkTo(pkgFile())
+        const script = await linkTo(join(sources.scripts, 'Count.ts'))
+
+        expect((await imports({ id }, 'noise', scriptFile())).result).toEqual({ id })
+        expect((await imports({ id }, 'noise', pkgFile())).result).toEqual({ id })
+        expect((await imports({ id: script }, './Count.ts', scriptFile())).result).toEqual({ id: script })
+        expect((await imports({ id: script }, './Count.ts', pkgFile())).result).toBe('error')
+      })
+
+      it('refuses a folder that only starts like a folder of a package or of the scripts', async () => {
+        const nearPackage = `${slot(project, 'noise')}-near`
+        const nearScripts = `${sources.scripts}-near`
+
+        expect((await imports({ id: join(nearPackage, 'i.js') }, 'x', pkgFile())).result).toBe('error')
+        expect((await imports({ id: join(nearScripts, 'i.ts') }, 'x', scriptFile())).result).toBe('error')
+        expect((await imports({ id: 'x' }, 'x', `${sources.scripts}-near/i.ts`)).resolved).toBe(false)
+      })
+    })
+
+    describe('viewImportsPlugin', () => {
+      it('judges an importer by its real path: a link to a view', async () => {
+        const importer = await linkTo(join(views(), 'A.tsx'))
+
+        const out = await viewImports({ id: pkgFile() }, importer)
+
+        expect(out.result).toBe('error')
+        expect(out.refusals).toEqual([
+          { importer: join(views(), 'A.tsx'), specifier: 'x', packageFolder: slot(project, 'noise') },
+        ])
+      })
+
+      it('judges no importer that is a link in the views folder to a file outside it', async () => {
+        const importer = join(views(), 'out.tsx')
+        await symlink(outsideFile(), importer)
+
+        const out = await viewImports({ id: pkgFile() }, importer)
+
+        expect(out.resolved).toBe(false)
+        expect(out.result).toBeNull()
+      })
+
+      it('judges a views folder that is a link by its real path', async () => {
+        const folder = await linkTo(views())
+
+        expect((await viewImports({ id: pkgFile() }, join(views(), 'A.tsx'), folder)).result).toBe('error')
+      })
+
+      it('refuses a result that is a link to a file of a package or of product/node_modules', async () => {
+        const inPackage = await linkTo(pkgFile())
+        const modulesFile = join(project, 'product', 'node_modules', 'real', 'index.js')
+        await mkdir(join(modulesFile, '..'), { recursive: true })
+        await writeFile(modulesFile, '')
+        const inModules = await linkTo(modulesFile)
+
+        expect((await viewImports({ id: inPackage }, join(views(), 'A.tsx'))).result).toBe('error')
+        expect((await viewImports({ id: inModules }, join(views(), 'A.tsx'))).result).toBe('error')
+      })
+
+      it('refuses a result with a query and judges an importer with a query', async () => {
+        const importer = `${join(views(), 'A.tsx')}?x`
+
+        const first = await viewImports({ id: `${pkgFile()}?raw` }, importer)
+        const linked = await linkTo(pkgFile())
+
+        expect(first.result).toBe('error')
+        expect(first.refusals[0]?.importer).toBe(join(views(), 'A.tsx'))
+        expect((await viewImports({ id: `${linked}?raw` }, importer)).result).toBe('error')
+        const viewLink = await linkTo(join(views(), 'A.tsx'))
+        expect((await viewImports({ id: pkgFile() }, `${viewLink}?x`)).result).toBe('error')
+        expect(
+          (await viewImports({ id: `${join(project, 'product', 'node_modules', 'r', 'i.js')}?raw` }, importer)).result,
+        ).toBe('error')
+      })
+
+      it('allows a virtual module', async () => {
+        expect((await viewImports({ id: '\0virtual:x' }, join(views(), 'A.tsx'))).result).toEqual({ id: '\0virtual:x' })
+      })
+
+      it('allows a result that is a link to a file that is no package file', async () => {
+        const id = await linkTo(outsideFile())
+
+        expect((await viewImports({ id }, join(views(), 'A.tsx'))).result).toEqual({ id })
+      })
+
+      it('allows a folder that only starts like a folder of a package', async () => {
+        const id = join(`${slot(project, 'noise')}-near`, 'i.js')
+
+        expect((await viewImports({ id }, join(views(), 'A.tsx'))).result).toEqual({ id })
+      })
+
+      it('judges no importer in a folder that only starts like the views folder', async () => {
+        const out = await viewImports({ id: pkgFile() }, join(`${views()}-near`, 'A.tsx'))
+
+        expect(out.resolved).toBe(false)
+      })
     })
   })
 

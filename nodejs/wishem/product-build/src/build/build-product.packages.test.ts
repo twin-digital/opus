@@ -305,6 +305,41 @@ describe('buildProduct with product packages', () => {
     )
 
     it(
+      'stops for a link in the store, which has no side, before it writes a file',
+      async () => {
+        const { folder, scripts } = await project('link-store', [STEP_NOISE])
+        const outside = await outsideFolder()
+        await symlink(outside, join(folder, 'node_modules', '.pnpm', 'out'))
+
+        await expect(buildProduct(options('link-store', scripts))).rejects.toMatchObject({
+          name: 'BuildError',
+          reason: 'packages',
+          lines: [
+            `wishem: the link node_modules/.pnpm/out leads to ${outside}, which is outside the project. A build bundles no file outside the project.`,
+          ],
+        })
+
+        await expectNothingWritten('link-store')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'builds when only a link of the side workbench leads out of the project',
+      async () => {
+        const { folder, scripts } = await project('link-workbench', [STEP_NOISE])
+        const outside = await outsideFolder()
+        await mkdir(join(folder, 'workbench', 'node_modules'), { recursive: true })
+        await symlink(outside, join(folder, 'workbench', 'node_modules', 'out'))
+
+        const built = await buildProduct(options('link-workbench', scripts))
+
+        expect(await exists(join(built.folder, 'construct.mjs'))).toBe(true)
+      },
+      BUILD_MS,
+    )
+
+    it(
       'stops for a package that imports the model as text, with the line of the spec, and writes no archive',
       async () => {
         const specifier = '../../../../../product/model/state.json?raw'

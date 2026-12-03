@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeLayout, NOISE, PNG } from '@thrashplay/wishem-construct-manager/script-packages-support'
@@ -9,6 +9,7 @@ import { productSources } from './product-sources.js'
 import type { ProductSources } from './product-sources.js'
 
 const REPO = '/work/opus/nodejs/wishem'
+const THIS_WISHEM_ROOT = wishemRoot()
 
 describe('findWorkbenchModule', () => {
   it.each(['workbench', 'workbench-app', 'command'])('finds a module of %s', (name) => {
@@ -185,6 +186,108 @@ describe('findProjectModule', () => {
     expect(
       findProjectModule([join(views, 'A.tsx')], found, { views: join(linked, 'product', 'views', 'react') }),
     ).toBeUndefined()
+  })
+
+  describe('exemptions that stay narrow', () => {
+    const near = (folder: string, name: string) => join(`${folder}-near`, name)
+
+    it('finds each file of product/ that is not below the views folder or the scripts folder', () => {
+      const ids = [
+        join(root, 'product', 'views', 'vue', 'B.tsx'),
+        join(root, 'product', 'views', 'X.tsx'),
+        join(root, 'product', 'package.json'),
+        join(root, 'product', 'model', 'state.json'),
+        near(views, 'A.tsx'),
+        near(join(root, 'product', 'scripts'), 'x.ts'),
+      ]
+
+      for (const id of ids) {
+        expect(findProjectModule([id], sources, { views, wishemRoot })).toBe(id)
+      }
+    })
+
+    it('finds a file of the store that is not below a folder of a product package', () => {
+      const other = join(root, 'node_modules', '.pnpm', 'other@1.0.0', 'node_modules', 'other', 'index.js')
+      const near = join(`${join(root, 'node_modules', '.pnpm', 'noise@1.0.0', 'node_modules', 'noise')}-near`, 'i.js')
+
+      expect(findProjectModule([other], sources, { views, wishemRoot })).toBe(other)
+      expect(findProjectModule([near], sources, { views, wishemRoot })).toBe(near)
+    })
+
+    it('allows a file of the scripts folder for both bundles', () => {
+      const id = join(root, 'product', 'scripts', 'Count.ts')
+
+      expect(findProjectModule([id], sources, { views, wishemRoot })).toBeUndefined()
+      expect(findProjectModule([id], sources, { views, wishemRoot, page: true })).toBeUndefined()
+    })
+
+    it('judges an ID by its real path', async () => {
+      const links = await mkdtemp(join(base, 'links-'))
+      const modelFile = join(root, 'product', 'model', 'state.json')
+      await mkdir(join(modelFile, '..'), { recursive: true })
+      await writeFile(modelFile, '{}')
+      await mkdir(join(views, 'sub'), { recursive: true })
+      const toModel = join(links, 'model.json')
+      const toPng = join(links, 'png.js')
+      const toNoise = join(links, 'noise.js')
+      const viewToModel = join(views, 'sub', 'model.json')
+      await symlink(modelFile, toModel)
+      await symlink(png(), toPng)
+      await symlink(noise(), toNoise)
+      await symlink(modelFile, viewToModel)
+
+      expect(findProjectModule([toModel], sources, { views, wishemRoot })).toBe(toModel)
+      expect(findProjectModule([toPng], sources, { views, wishemRoot })).toBe(toPng)
+      expect(findProjectModule([toNoise], sources, { views, wishemRoot })).toBeUndefined()
+      expect(findProjectModule([viewToModel], sources, { views, wishemRoot })).toBe(viewToModel)
+    })
+
+    it('judges a views folder that is a link by its real path', async () => {
+      const links = await mkdtemp(join(base, 'links-'))
+      await mkdir(views, { recursive: true })
+      await writeFile(join(views, 'L.tsx'), '')
+      const viewsLink = join(links, 'views')
+      await symlink(views, viewsLink)
+
+      expect(findProjectModule([join(views, 'L.tsx')], sources, { views: viewsLink, wishemRoot })).toBeUndefined()
+    })
+
+    describe('for the page bundle', () => {
+      it('judges no ID that is not absolute and no absolute file of the project that no guarded folder holds', () => {
+        const ids = ['react/index.js', './x.js', join(root, 'other.js'), join(root, 'package.json')]
+
+        expect(findProjectModule(ids, sources, { views, wishemRoot, page: true })).toBeUndefined()
+      })
+
+      it('refuses a file next to the project and next to Wishem', () => {
+        for (const id of [near(root, 'x.js'), near(wishemRoot, 'x.js')]) {
+          expect(findProjectModule([id], sources, { views, wishemRoot, page: true })).toBe(id)
+        }
+      })
+
+      it('judges an absolute ID by its real path', async () => {
+        const links = await mkdtemp(join(base, 'links-'))
+        const inWishem = join(wishemRoot, 'react.js')
+        await writeFile(inWishem, '')
+        const toWishem = join(links, 'wishem.js')
+        const toOutside = join(wishemRoot, 'escape.js')
+        await symlink(inWishem, toWishem)
+        await symlink(join(outside, 'lib.js'), toOutside)
+        await writeFile(join(outside, 'lib.js'), '')
+
+        expect(findProjectModule([toWishem], sources, { views, wishemRoot, page: true })).toBeUndefined()
+        expect(findProjectModule([toOutside], sources, { views, wishemRoot, page: true })).toBe(toOutside)
+      })
+
+      it('uses the root of this Wishem by default', () => {
+        const inside = join(THIS_WISHEM_ROOT, 'package.json')
+
+        expect(findProjectModule([inside], sources, { views, page: true })).toBeUndefined()
+        expect(findProjectModule([join(outside, 'lib.js')], sources, { views, page: true })).toBe(
+          join(outside, 'lib.js'),
+        )
+      })
+    })
   })
 
   describe('for the page bundle', () => {

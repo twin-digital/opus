@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   ensurePackageFolders,
+  isStorePackageFolder,
   linkWarning,
   outsideLinks,
   packageNameOf,
@@ -555,6 +556,82 @@ describe('the packages of a project', () => {
   })
 })
 
+describe('isStorePackageFolder', () => {
+  let root = ''
+  let other = ''
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-store-')))
+    other = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-store-other-')))
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(other, { recursive: true, force: true })
+  })
+
+  const store = () => join(root, 'node_modules', '.pnpm')
+
+  /** Makes a folder, with a `package.json` when `manifest` is true. */
+  const made = (folder: string, manifest = true): string => {
+    mkdirSync(folder, { recursive: true })
+    if (manifest) {
+      writeFileSync(join(folder, 'package.json'), '{}')
+    }
+    return folder
+  }
+
+  it('is true for a package and for a scoped package in a slot', () => {
+    expect(isStorePackageFolder(root, made(join(store(), 'a@1.0.0', 'node_modules', 'a')))).toBe(true)
+    expect(isStorePackageFolder(root, made(join(store(), '@s+n@1.0.0', 'node_modules', '@s', 'n')))).toBe(true)
+  })
+
+  it('is true for a link to a package of the store and for a root that is a link', () => {
+    const folder = made(join(store(), 'a@1.0.0', 'node_modules', 'a'))
+    link(join(other, 'alias'), folder)
+    link(join(other, 'root'), root)
+
+    expect(isStorePackageFolder(root, join(other, 'alias'))).toBe(true)
+    expect(isStorePackageFolder(join(other, 'root'), folder)).toBe(true)
+  })
+
+  it('is false for a folder with no package.json and for a folder that does not exist', () => {
+    expect(isStorePackageFolder(root, made(join(store(), 'a@1.0.0', 'node_modules', 'a'), false))).toBe(false)
+    expect(isStorePackageFolder(root, join(store(), 'a@1.0.0', 'node_modules', 'gone'))).toBe(false)
+  })
+
+  it('is false for the store, a slot, and the node_modules folder of a slot, also with a package.json', () => {
+    expect(isStorePackageFolder(root, made(store()))).toBe(false)
+    expect(isStorePackageFolder(root, made(join(store(), 'a@1.0.0')))).toBe(false)
+    expect(isStorePackageFolder(root, made(join(store(), 'a@1.0.0', 'node_modules')))).toBe(false)
+  })
+
+  it('is false for a folder of a slot that is not below its node_modules folder', () => {
+    expect(isStorePackageFolder(root, made(join(store(), 'a@1.0.0', 'lib', 'a')))).toBe(false)
+  })
+
+  it('is false for a folder that is below a different folder of the store prefix', () => {
+    expect(
+      isStorePackageFolder(root, made(join(root, 'node_modules', '.pnpm-x', 'a@1.0.0', 'node_modules', 'a'))),
+    ).toBe(false)
+  })
+
+  it('is false for a layout of the same shape outside the store', () => {
+    // The part after the length of the store prefix has the shape of a slot.
+    const pad = 'p'.repeat(Math.max(1, `${store()}/`.length - `${other}/`.length - 1))
+    const folder = made(join(other, pad, 'a@1.0.0', 'node_modules', 'a'))
+
+    expect(isStorePackageFolder(root, folder)).toBe(false)
+    expect(isStorePackageFolder(root, made(join(root, 'product', 'node_modules', 'a')))).toBe(false)
+  })
+
+  it('is false for a link that leads out of the store', () => {
+    link(join(store(), 'a@1.0.0', 'node_modules', 'out'), made(join(other, 'lib')))
+
+    expect(isStorePackageFolder(root, join(store(), 'a@1.0.0', 'node_modules', 'out'))).toBe(false)
+  })
+})
+
 describe('sidePackageFolders and packageFolderOf', () => {
   let root = ''
 
@@ -584,6 +661,21 @@ describe('sidePackageFolders and packageFolderOf', () => {
       makeTestLayout(root, [{ name: '@s/top', side: 'product', imports: ['@s/inner'] }, { name: '@s/inner' }])
 
       expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('@s/top'), folder('@s/inner')]))
+    })
+
+    it('follows the links of the slot of a scoped package to an unscoped package', () => {
+      makeTestLayout(root, [{ name: '@s/top', side: 'product', imports: ['noise'] }, { name: 'noise' }])
+
+      expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('@s/top'), folder('noise')]))
+    })
+
+    it('keeps only links, also for a real folder of a package that is in a slot', () => {
+      makeTestLayout(root, [{ name: 'a', side: 'product' }])
+      const bundled = join(root, 'node_modules', '.pnpm', 'a@1.0.0', 'node_modules', 'bundled')
+      mkdirSync(bundled)
+      writeFileSync(join(bundled, 'package.json'), '{}')
+
+      expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('a')]))
     })
 
     it('gives each folder once for a cycle of links', () => {
