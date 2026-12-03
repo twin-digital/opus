@@ -1,0 +1,33 @@
+{
+  "fixture": "success",
+  "calls": [
+    {
+      "tool": "setField",
+      "arguments": {
+        "target": "product",
+        "component": "c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94",
+        "field": "fld_694d6cb2-97e8-444e-961e-aa76744837fb",
+        "value": "#ff00aa"
+      }
+    },
+    {
+      "tool": "writeScript",
+      "arguments": {
+        "target": "product",
+        "name": "Count",
+        "code": "import type { Handlers } from './Count.script.gen.js'\n\nexport default {\n  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 10 } : undefined),\n} satisfies Handlers\n"
+      }
+    },
+    {
+      "tool": "writeScript",
+      "arguments": {
+        "target": "product",
+        "name": "Hold",
+        "code": "import type { Handlers } from './Hold.script.gen.js'\n\nexport default {\n  'time/advance': () => undefined,\n} satisfies Handlers\n",
+        "sidecar": {
+          "componentType": "ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93"
+        }
+      }
+    }
+  ]
+}

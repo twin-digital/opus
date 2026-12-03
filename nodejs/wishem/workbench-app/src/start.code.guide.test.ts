@@ -32,7 +32,7 @@ import {
 
 const TEST_LIMIT_MS = 140_000
 const EVIL = { type: 'product-code/set-files', payload: { files: { 'scripts/Evil.ts': 'x' } } }
-const PARTS = ['bytes', 'code', 'constructs', 'product', 'product-bytes', 'product-code', 'store', 'update']
+const PARTS = ['agent', 'bytes', 'code', 'constructs', 'product', 'product-bytes', 'product-code', 'store', 'update']
 
 describe('the code in the state: the guide steps 1 to 6', () => {
   let folders: GuideFolders

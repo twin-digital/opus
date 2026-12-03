@@ -19,7 +19,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
 import type { startConstruct } from '@thrashplay/wishem-host-nodejs'
-import { hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
+import { createWishList } from '@thrashplay/wishem-agent'
+import { createHub, hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
 
@@ -374,6 +375,7 @@ describe('the start script of the workbench', () => {
       url: 'http://127.0.0.1:4747',
       linkUrl: 'ws://127.0.0.1:4747/link',
       bytes: {},
+      hub: createHub({ subsystems: [createWishList()] }),
       close: constructClose,
     })
     vite.createServer.mockResolvedValue({
@@ -714,6 +716,7 @@ describe('the start script of the workbench', () => {
             new RegExp(`^wishem: model ${escaped(model)}\\nwishem: product ${escaped(product)}\\n`),
           )
           expect(Object.keys(reader.read()).sort()).toEqual([
+            'agent',
             'bytes',
             'code',
             'constructs',
@@ -878,6 +881,7 @@ describe('the start script of the workbench', () => {
             `wishem: product scripts ${SAMPLE_SCRIPTS}`,
           ])
           expect(Object.keys(reader.read()).sort()).toEqual([
+            'agent',
             'bytes',
             'code',
             'constructs',
@@ -1597,6 +1601,7 @@ describe('the start script of the workbench', () => {
       const workbench = await startPlay(run, socketBase)
       try {
         expect(Object.keys(workbench.reader.read()).sort()).toEqual([
+          'agent',
           'bytes',
           'code',
           'constructs',
@@ -1788,10 +1793,10 @@ describe('the start script of the workbench', () => {
     })
     const workbench = await startWorkbench({ model, views, port: 0, hubPort: 0, log: () => undefined })
 
-    expect(attached).toEqual(['view-types:output'])
+    expect(attached).toEqual(['agent-runner:input', 'agent-runner-reader:output', 'view-types:output'])
     await workbench.close()
 
-    expect(closed).toEqual(['view-types'])
+    expect(closed).toEqual(['view-types', 'agent-runner', 'agent-runner-reader'])
   })
 
   describe('the options cacheDir and serveFolders', () => {

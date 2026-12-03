@@ -7,7 +7,16 @@ import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { startToolServer, type CodeCheckerOptions, type ToolServer } from '@thrashplay/wishem-agent'
+import {
+  attachAgent,
+  createClaudeAdapter,
+  createWishList,
+  startToolServer,
+  type AgentAdapter,
+  type AgentRunner,
+  type CodeCheckerOptions,
+  type ToolServer,
+} from '@thrashplay/wishem-agent'
 import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
@@ -99,6 +108,10 @@ export interface WorkbenchOptions {
   onCodeSync?: (store: 'store' | 'product', sync: CodeSync) => void
   /** For tests: a job of a code storage waits for it one time, after it prepared its writes and before it writes. */
   holdCodeWrite?: (store: 'store' | 'product', paths: readonly string[]) => Promise<void>
+  /** The adapter of the agent subsystem. Default: the Claude adapter. Only a test sets it. */
+  agent?: AgentAdapter
+  /** Replaces `claude`: the program and its first arguments. Only a test sets it. */
+  claudeCommand?: readonly string[]
   /** Default: write to the terminal. */
   log?: (line: string) => void
 }
@@ -554,7 +567,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       code: { store: storeCode, ...(productCode === undefined ? {} : { product: productCode }) },
       ...(options.onCodeSync === undefined ? {} : { onCodeSync: options.onCodeSync }),
       ...(options.holdCodeWrite === undefined ? {} : { holdCodeWrite: options.holdCodeWrite }),
-      subsystems: product === undefined ? undefined : [createConstructList()],
+      subsystems: product === undefined ? [createWishList()] : [createConstructList(), createWishList()],
       ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
       ...(options.onAssetScan === undefined ? {} : { onAssetScan: options.onAssetScan }),
       ...(options.onAssetWrite === undefined ? {} : { onAssetWrite: options.onAssetWrite }),
@@ -648,6 +661,24 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw new StartError('the tool server cannot start')
   }
 
+  let agent: AgentRunner
+  try {
+    agent = attachAgent({
+      hub: construct.hub,
+      tools,
+      adapter:
+        options.agent ??
+        createClaudeAdapter(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
+      log,
+    })
+  } catch (error) {
+    await tools.close().catch(() => undefined)
+    await manager?.close().catch(() => undefined)
+    await construct.close()
+    await closeScripts().catch(() => undefined)
+    throw error
+  }
+
   const allowedFolders =
     productViews === undefined && serveFolders.length === 0 ?
       undefined
@@ -689,6 +720,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   } catch (error) {
     // Each part closes. The start error below is the one to report.
     await server?.close().catch(() => undefined)
+    await agent.close().catch(() => undefined)
     await tools.close().catch(() => undefined)
     await manager?.close().catch(() => undefined)
     await construct.close()
@@ -717,9 +749,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           await keeper?.stop()
         } finally {
           try {
-            await tools.close()
+            await agent.close()
           } finally {
-            await manager?.close()
+            try {
+              await tools.close()
+            } finally {
+              await manager?.close()
+            }
           }
         }
       } finally {
