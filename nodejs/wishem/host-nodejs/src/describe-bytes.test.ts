@@ -96,7 +96,6 @@ describe('describeBytes of an image with a wrong signature', () => {
     ),
   )('does not find %s when the byte %i is wrong', (_name, index, mediaType, data) => {
     const entry = describeBytes(changed(data, index))
-    expect(entry.mediaType).not.toBe(mediaType)
     expect(entry).toEqual({ mediaType: 'application/octet-stream', size: data.length })
   })
 })

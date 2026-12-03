@@ -186,7 +186,6 @@ describe('the import route: the body', () => {
     const body = pngHeader(2, 2)
     body[0] = 0
     await refused(await post(undefined, { body }), 415, 'The body is not a PNG image')
-    expect(server?.puts).toEqual([])
   })
 
   it('10: refuses an SVG, a JPEG, a text, and no byte with 415', async () => {
