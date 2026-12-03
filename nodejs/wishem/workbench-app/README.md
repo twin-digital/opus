@@ -369,6 +369,19 @@ With the part `product` in the joined state of the link, the page shows the prod
 
 The browser tests of the panel are in the Playwright project `product` (`tests/product.spec.ts`). `scripts/e2e-server.ts --product` starts a second workbench on port 4184. It mounts a copy of the sample product from `.e2e-product/` and uses the model folder copy `.e2e-product-model/`. Both folders are git-ignored. It loads no product scripts.
 
+## The wish box
+
+When the port reads the part `agent`, the page shows the region `Wishes` below the main area, across the full width (`WishTool` in `src/tools/WishTool.tsx` gives its props to `WishDock`). The region shows with no product too. `Page` keeps the selection of the product panel (`onSelection` of `ProductTool`: `[]` or `["<source>:<id>"]`, with `source` `product` or `workbench`, and `[]` when the panel goes away) and gives it to the wish tool.
+
+- A wish: Enter in the prompt box sends one `agent/wish` with a new wish ID (`wish-` and a UUID), the text, the place `{ "kind": "wish-box" }`, the selection, and `lastTurns` of the part (at most 6 turns of at most 2000 characters). The box is in its working state from the press until the part shows the wish, so a second Enter sends nothing. When the hub refuses the wish, the box shows `Not sent.` and the problem, and keeps the text.
+- The working state: the box shows `Stop` while any wish of the part has the status `running` or `stopping`, also for a wish of a different page. `Stop` sends `agent/stop` with the wish ID of the running wish, or of the send in flight. Each turn shows the tool names of its reports.
+- Undo: `Undo last wish` sends `agent/undo` with the wish ID of the last entry that has changes and no undo. It is enabled when such an entry exists, no wish runs, and no undo is pending. A refusal with `laterSeqs` opens the undo check, and `Undo all` sends `agent/undo` with that wish ID and `includeLater`. A refusal with no list shows `Not undone.` and the problem. The check closes at `Cancel`, when an undo is done, when a wish starts, and when its wish is not the target.
+- Each text of the agent and of the designer shows as plain text.
+- The dock keeps its maximum height `--dock-max-height` (`min(26rem, 50vh)`). At a page width of 480 px or less, the prompt box has 1 line at least (`useNarrowDock`), so the full box shows at 320 px.
+- The conversation is the part `agent`: a reload of the page shows the same turns, and a new start of the workbench shows none.
+
+The browser tests of the region are in `tests/workbench.spec.ts`, `tests/product.spec.ts` (also at 320 px wide), and `tests/run.guide.spec.ts`.
+
 ## Start the style guide
 
 ```
