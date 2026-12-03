@@ -68,7 +68,7 @@ interface BuildOptions {
 const build = (options: BuildOptions = {}) => {
   const log: string[] = []
   const sets = TEXTS.map((text, index) => setOf(index + 1, text, log))
-  const library = createScriptLibrary(sets[0] as ScriptSet)
+  const library = createScriptLibrary(sets[0])
   sets.slice(1).forEach((set) => library.add(set))
   const hub = createHub({
     subsystems: [
@@ -224,6 +224,19 @@ describe('the scripts port with the digest of the code of the state', () => {
     expect(reloads(world)).toEqual(['update/reload:2', 'update/reload-failed'])
     expect(world.part().version).toBe(2)
     expect(world.part().reloadError?.message).toBe('bad')
+  })
+
+  it('sends no handler of a load that the state never had when a rewind changes the digest', async () => {
+    const world = build()
+    await nextTurn()
+    const before = world.hub.seq
+    await world.edit('b')
+    await world.port.reloaded(4, digestOf('d'), ['Thing'])
+    expect(world.log).toEqual(['v4.reload'])
+    await world.controls.submit(hubInputs.rewind(before))
+    await nextTurn()
+    expect(world.afterRewind()).toEqual([])
+    expect(world.part().version).toBe(1)
   })
 
   it('sends a load for a position between set-files and update/reload', async () => {

@@ -1,0 +1,299 @@
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { codeInputs, createCode, createStore, storeInputs } from '@thrashplay/wishem-core'
+import type { CodePart, Model } from '@thrashplay/wishem-core'
+import { createTime } from '@thrashplay/wishem-clock'
+import { createHub, hubInputs } from '@thrashplay/wishem-hub'
+import type { Hub, Port, RecordedInput } from '@thrashplay/wishem-hub'
+import type { LoadedScript, ScriptSet } from '@thrashplay/wishem-scripts'
+import { codeDigests } from '@thrashplay/wishem-scripts/node'
+import { createScriptLibrary, createUpdate } from '@thrashplay/wishem-update'
+import type { UpdatePart } from '@thrashplay/wishem-update'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { attachScriptHost } from './attach.js'
+import {
+  BAR,
+  C1,
+  E1,
+  RENAMES,
+  SIDECAR,
+  TITLE,
+  collector,
+  makeModel,
+  makeScripts,
+  startWorkbench,
+  writeWhole,
+} from './attach-test-support.js'
+import type { Workbench } from './attach-test-support.js'
+import type { HostScanMessage, ScriptHost, HostScan } from './host.js'
+import { untilNone } from './host-test-support.js'
+
+const WAIT_LIMIT_MS = 10_000
+const TEST_LIMIT_MS = 40_000
+const HOOK_LIMIT_MS = 15_000
+
+type Scan = HostScan & { submitted?: Promise<unknown> }
+
+/** A script with a handler of `changed` that adds `add`, and a handler of `reload` that sets a title of its own. */
+const code = (add: number, title: string): string => `export default {
+  changed: (props) => ({ renames: (props.renames ?? 0) + ${String(add)} }),
+  reload: () => ({ title: '${title}' }),
+}
+`
+
+const filesOf = (text: string): CodePart => ({ 'scripts/AppBar.script.json': SIDECAR, 'scripts/AppBar.ts': text })
+
+describe('a rewind with the part code and a script process', () => {
+  let bench: Workbench | undefined
+  let scripts = ''
+  const folders: string[] = []
+  const scans = collector<Scan>(WAIT_LIMIT_MS)
+
+  afterEach(async () => {
+    if (bench !== undefined) {
+      await bench.construct.close()
+      await bench.host.close()
+      bench = undefined
+    }
+    expect(await untilNone(scripts, 5000)).toEqual([])
+    for (const folder of folders.splice(0)) {
+      await rm(folder, { recursive: true, force: true })
+    }
+    scans.items.splice(0)
+  }, HOOK_LIMIT_MS)
+
+  /** Starts the workbench with the code `first`. The test writes the files of the part at each `applied` event of the code or of a rewind. */
+  const open = async (first: string) => {
+    scripts = await makeScripts(first)
+    const model = await makeModel()
+    folders.push(scripts, model)
+    let writing: Promise<void> = Promise.resolve()
+    const written = new Map(Object.entries(filesOf(first)))
+    const states = new Map<number, UpdatePart>()
+    const started = await startWorkbench({
+      scripts,
+      model,
+      code: filesOf(first),
+      attach: { onScan: scans.push },
+      onHub: (hub) => {
+        const watcher = hub.attach({ id: 'mirror', kind: 'output' })
+        watcher.subscribe((event) => {
+          if (event.type !== 'applied') {
+            return
+          }
+          states.set(event.input.seq, watcher.read().update as UpdatePart)
+          if (event.input.type !== 'code/set-files' && event.input.type !== 'hub/rewind') {
+            return
+          }
+          const part = watcher.read().code as CodePart
+          for (const [path, text] of Object.entries(part)) {
+            if (written.get(path) !== text) {
+              written.set(path, text)
+              writing = writing.then(() => writeWhole(join(scripts, path.slice('scripts/'.length)), text))
+            }
+          }
+        })
+      },
+    })
+    bench = started
+    const { hub } = started.construct
+    const client = hub.attach({ id: 'client', kind: 'input' })
+    /** A hand edit of the file: the state does not have it. */
+    const handEdit = (text: string) => {
+      written.set('scripts/AppBar.ts', text)
+      writing = writing.then(() => writeWhole(join(scripts, 'AppBar.ts'), text))
+      return writing
+    }
+    return { hub, client, states, written: () => writing, handEdit }
+  }
+
+  const part = (client: Port) => client.read().update as UpdatePart
+  const field = (client: Port, id: string) =>
+    (client.read().store as { entities: { components: { fields: Record<string, unknown> }[] }[] }).entities[0]
+      ?.components[0]?.fields[id]
+  const edit = (client: Port, text: string) => client.submit(codeInputs('code').setFiles({ 'scripts/AppBar.ts': text }))
+
+  /** Waits for the scan that comes after the `index` scans before it, and for its submit. */
+  const nextScan = async (index: number, predicate: (scan: Scan) => boolean = () => true) => {
+    const scan = await scans.until((candidate) => scans.items.indexOf(candidate) >= index && predicate(candidate))
+    await scan.submitted
+    return scan
+  }
+
+  it(
+    'runs no handler of a reload for code that a rewind removes',
+    async () => {
+      const { hub, client, written } = await open(code(1, 'r1'))
+      const before = hub.seq
+      await edit(client, code(1, 'from-reload'))
+      await nextScan(0, (scan) => scan.version === 2)
+      expect(field(client, TITLE)).toBe('from-reload')
+      expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
+      await written()
+      await nextScan(1)
+      expect(field(client, TITLE)).toBe('T1')
+      expect(await readFile(join(scripts, 'AppBar.ts'), 'utf8')).toBe(code(1, 'r1'))
+      const reloads = hub.record().filter((input: RecordedInput) => input.type === 'update/reload')
+      expect(reloads.map((input) => (input.payload as { version: number }).version)).toEqual([2, 3])
+      expect(part(client).version).toBe(3)
+    },
+    TEST_LIMIT_MS,
+  )
+
+  it(
+    'runs no handler of a load of a hand edit that the state did not have, after a rewind',
+    async () => {
+      const { hub, client, written, handEdit } = await open(code(1, 'r1'))
+      const before = hub.seq
+      await handEdit(code(5, 'r-hand'))
+      await nextScan(0, (scan) => scan.version === 2)
+      expect(field(client, TITLE)).toBe('r-hand')
+      expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
+      await written()
+      await nextScan(1)
+      expect(field(client, TITLE)).toBe('T1')
+      expect(await readFile(join(scripts, 'AppBar.ts'), 'utf8')).toBe(code(1, 'r1'))
+      expect(part(client).digest).toBe(codeDigests(filesOf(code(1, 'r1'))).digest)
+    },
+    TEST_LIMIT_MS,
+  )
+
+  it(
+    'follows a position with a script that has an error, and runs no handler of a reload after the rewinds',
+    async () => {
+      const { hub, client, written } = await open(code(1, 'r1'))
+      const start = hub.seq
+      await edit(client, code(30, 'r30'))
+      await nextScan(0, (scan) => scan.version === 2)
+      expect(field(client, TITLE)).toBe('r30')
+      const bad = `${code(30, 'r30')}}\n`
+      await edit(client, bad)
+      const failed = await nextScan(1, (scan) => scan.error !== undefined)
+      const atBad = hub.seq
+      expect(failed.error).toBeDefined()
+
+      await client.submit(hubInputs.rewind(start))
+      await written()
+      await nextScan(2, (scan) => scan.error === undefined)
+      expect(field(client, TITLE)).toBe('T1')
+
+      await client.submit(hubInputs.rewind(atBad))
+      await written()
+      await nextScan(3, (scan) => scan.error !== undefined)
+      expect(await readFile(join(scripts, 'AppBar.ts'), 'utf8')).toBe(bad)
+      expect(part(client).reloadError).not.toBeNull()
+      expect(part(client).version).toBe(2)
+      expect(field(client, TITLE)).toBe('r30')
+
+      const renames = (field(client, RENAMES) as number | undefined) ?? 0
+      await client.submit(storeInputs().setField({ component: C1, field: TITLE, value: 'T9' }))
+      expect(field(client, RENAMES)).toBe(renames + 30)
+    },
+    TEST_LIMIT_MS,
+  )
+
+  it(
+    'sends no update/reload and keeps the answers for a rewind after the script process is killed',
+    async () => {
+      const { hub, client, states, written } = await open(code(1, 'r1'))
+      const before = hub.seq
+      await edit(client, code(1, 'from-reload'))
+      await nextScan(0, (scan) => scan.version === 2)
+      const down = new Promise<string>((resolve) => bench?.host.onDown(resolve))
+      process.kill((bench as Workbench).host.pid, 'SIGKILL')
+      await down
+      const rewound = await client.submit(hubInputs.rewind(before))
+      expect(rewound.ok).toBe(true)
+      await written()
+      const after = hub.record().filter((input) => input.seq > (rewound.ok ? rewound.seq - 1 : 0))
+      expect(after.map((input) => input.type)).toEqual(['hub/rewind'])
+      expect(part(client)).toEqual(states.get(before))
+      expect(await readFile(join(scripts, 'AppBar.ts'), 'utf8')).toBe(code(1, 'r1'))
+    },
+    TEST_LIMIT_MS,
+  )
+})
+
+describe('a rewind during the load of the undone code (fake host)', () => {
+  const model: Model = {
+    assets: [],
+    definitions: [
+      {
+        id: BAR,
+        label: 'AppBar',
+        fields: [
+          { id: TITLE, label: 'title', type: 'string' },
+          { id: RENAMES, label: 'renames', type: 'number' },
+        ],
+      },
+    ],
+    entities: [
+      { id: E1, enabled: true, components: [{ id: C1, type: BAR, enabled: true, fields: { [TITLE]: 'T1' } }] },
+    ],
+  }
+
+  const setOf = (title: string, text: string): ScriptSet => {
+    const script: LoadedScript = {
+      name: 'AppBar',
+      componentType: BAR,
+      props: { title: TITLE },
+      handlers: { reload: () => ({ title }) },
+    }
+    const digest = codeDigests(filesOf(text)).digest
+    return { scripts: [script], digests: { AppBar: digest }, digest }
+  }
+
+  it('sends no update/reload and answers the scan with success', async () => {
+    const first = setOf('r1', 'a')
+    const second = setOf('from-reload', 'b')
+    const library = createScriptLibrary(first)
+    library.add(second)
+    const hub: Hub = createHub({
+      subsystems: [
+        createTime(),
+        ...createUpdate({ store: createStore({ model }), library }),
+        createCode({ id: 'code', files: filesOf('a') }),
+      ],
+      checkpointInterval: 1000,
+    })
+    const client = hub.attach({ id: 'client', kind: 'input' })
+    hub.start()
+    const scanListeners = new Set<(scan: HostScanMessage) => void>()
+    const scanned = vi.fn()
+    const noop = () => () => undefined
+    const host = {
+      onScan: (listener: (scan: HostScanMessage) => void) => {
+        scanListeners.add(listener)
+        return () => scanListeners.delete(listener)
+      },
+      onWatchLine: noop,
+      onDown: noop,
+      onRefused: noop,
+      scanned,
+    } as unknown as ScriptHost
+    const attached = await attachScriptHost(hub, host, {
+      onLine: () => undefined,
+      codeDigest: () => codeDigests(hub.read().code as CodePart).digest,
+    })
+    try {
+      const before = hub.seq
+      await client.submit(codeInputs('code').setFiles({ 'scripts/AppBar.ts': 'b' }))
+      expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
+      // The hold point: the scan of the undone code comes after the applied rewind.
+      for (const listener of scanListeners) {
+        listener({ scan: 7, version: 2, digest: second.digest, changed: ['AppBar'] })
+      }
+      await vi.waitFor(() => {
+        expect(scanned).toHaveBeenCalledTimes(1)
+      })
+      expect(scanned).toHaveBeenCalledWith(7, { ok: true, version: 2, changed: ['AppBar'] })
+      expect(hub.record().filter((input) => input.type === 'update/reload')).toEqual([])
+      expect((hub.read().update as UpdatePart).version).toBe(1)
+      expect(((hub.read().store as Model).entities[0]?.components[0]?.fields as Record<string, unknown>)[TITLE]).toBe(
+        'T1',
+      )
+    } finally {
+      attached.close()
+    }
+  })
+})
