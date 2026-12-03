@@ -4,6 +4,7 @@ import path from 'node:path'
 import { hubInputs } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { OnCommitStep } from './replace-file.js'
 import type { Rig, RigOptions } from './test/code.js'
 import { makeRig, mockWatch } from './test/code.js'
 
@@ -349,6 +350,276 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
     await rig.send({ 'scripts/Third.ts': A })
     await rig.until(() => fs.existsSync(target('Third.ts')))
     expect(rig.lines.slice(lines).filter((line) => line.includes('A.ts'))).toEqual([])
+  })
+
+  describe('each result of step 6', () => {
+    const enametoolong = () => Object.assign(new Error('ENAMETOOLONG: name too long, rename'), { code: 'ENAMETOOLONG' })
+    /** A real wait for the file system calls of jobs that a wrong code would run. */
+    const idle = () =>
+      new Promise<void>((resolve) => {
+        real(resolve, 250)
+      })
+    const eacces = () => Object.assign(new Error('EACCES: permission denied, link'), { code: 'EACCES' })
+
+    /** Fails the placing of a temporary file at `A.ts` the first `times` calls. */
+    const failPlace = (times: number) => {
+      const actual = fs.linkSync.bind(fs)
+      const state = { left: times, calls: 0 }
+      vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+        if (String(from).endsWith('.tmp') && String(to) === target('A.ts')) {
+          state.calls += 1
+          if (state.left > 0) {
+            state.left -= 1
+            throw eacces()
+          }
+        }
+        actual(from, to)
+      })
+      return state
+    }
+
+    const rows: {
+      result: string
+      arrange?: () => void
+      commitStep?: () => OnCommitStep
+      jobsEnd: boolean
+      lines: number
+      starts: number
+      text: string
+    }[] = [
+      { result: 'done', jobsEnd: false, lines: 0, starts: 1, text: B },
+      {
+        result: 'edit',
+        commitStep: () => {
+          let first = true
+          return (step, file) => {
+            if (step === 'compared' && first) {
+              first = false
+              fs.writeFileSync(file, 'later save\n')
+            }
+          }
+        },
+        jobsEnd: false,
+        lines: 0,
+        starts: 1,
+        text: 'later save\n',
+      },
+      { result: 'failed', arrange: () => failPlace(1), jobsEnd: true, lines: 1, starts: 1, text: A },
+      {
+        result: 'blocked',
+        arrange: () => {
+          const actual = fs.renameSync.bind(fs)
+          vi.spyOn(fs, 'renameSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+            if (String(to).endsWith('.wishem-old')) {
+              throw enametoolong()
+            }
+            actual(from, to)
+          })
+        },
+        jobsEnd: false,
+        lines: 1,
+        starts: 1,
+        text: A,
+      },
+    ]
+
+    it.each(rows)('ends the job and tries again only at a change: $result', async (row) => {
+      const starts: string[] = []
+      const extra = row.commitStep?.()
+      await start({
+        scripts: { 'A.ts': A },
+        onCommitStep: (step, file) => {
+          if (step === 'start') {
+            starts.push(file)
+          }
+          extra?.(step, file)
+        },
+      })
+      row.arrange?.()
+      await rig.send({ 'scripts/A.ts': B })
+      await rig.waitSyncs(2)
+      await idle()
+      await vi.advanceTimersByTimeAsync(5000)
+      await idle()
+      const count = rig.syncs.length
+      await vi.advanceTimersByTimeAsync(5000)
+      await idle()
+      if (row.jobsEnd) {
+        expect(rig.syncs).toHaveLength(count)
+      }
+      expect(starts.filter((file) => file === target('A.ts'))).toHaveLength(row.starts)
+      expect(rig.lines.filter((line) => line.startsWith(`wishem: cannot write ${target('A.ts')}`))).toHaveLength(
+        row.lines,
+      )
+      expect(read('A.ts')).toBe(row.text)
+    })
+
+    it('does not write again after a failed write, prints one line, and does not start the quiet timer', async () => {
+      await start({ scripts: { 'A.ts': A } })
+      const place = failPlace(1)
+      await rig.send({ 'scripts/A.ts': B })
+      await rig.waitSyncs(2)
+      expect(rig.syncs[1].written).toEqual([])
+      expect(vi.getTimerCount()).toBe(0)
+      await idle()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await idle()
+      expect(place.calls).toBe(1)
+      expect(rig.syncs).toHaveLength(2)
+      expect(rig.lines.filter((line) => line.startsWith('wishem: cannot write '))).toHaveLength(1)
+    })
+
+    it('tries again after a failed write at a change of the part', async () => {
+      await start({ scripts: { 'A.ts': A } })
+      const place = failPlace(1)
+      await rig.send({ 'scripts/A.ts': B })
+      await rig.waitSyncs(2)
+      await rig.send({ 'scripts/A.ts': 'next\n' })
+      await rig.until(() => read('A.ts') === 'next\n')
+      expect(place.calls).toBe(2)
+    })
+
+    it('tries again after a failed write at an event of the folder', async () => {
+      await start({ scripts: { 'A.ts': A } })
+      const place = failPlace(1)
+      await rig.send({ 'scripts/A.ts': B })
+      await rig.waitSyncs(2)
+      mock.fire(rig.scripts, 'A.ts')
+      await vi.advanceTimersByTimeAsync(50)
+      await rig.until(() => read('A.ts') === B)
+      expect(place.calls).toBe(2)
+    })
+
+    it('puts the moved file of a write in the replaced folder when the write fails and a save took its place', async () => {
+      let seen: string[] = []
+      let failed = false
+      await start({
+        scripts: { 'A.ts': A },
+        onSync: () => {
+          seen = rig.replaced()
+        },
+        onCommitStep: (step, file) => {
+          if (step === 'moved' && !failed) {
+            fs.writeFileSync(file, 'saved\n')
+          }
+        },
+      })
+      const actual = fs.linkSync.bind(fs)
+      vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+        if (!failed && String(from).endsWith('.tmp')) {
+          failed = true
+          throw eacces()
+        }
+        actual(from, to)
+      })
+      await rig.send({ 'scripts/A.ts': B })
+      await rig.until(() => failed && rig.syncs.length >= 2)
+      expect(seen).toEqual([`scripts/A.ts=${A}`])
+      expect(read('A.ts')).toBe('saved\n')
+      expect(rig.lines.filter((line) => line.startsWith('wishem: cannot write '))).toHaveLength(1)
+    })
+
+    it('puts the moved file of a removal in the replaced folder when the write of its pair fails and a save took its place', async () => {
+      let armed = true
+      let seen: string[] = []
+      await start({
+        scripts: { 'color.ts': A },
+        onSync: () => {
+          seen = rig.replaced()
+        },
+        onCommitStep: (step, file) => {
+          if (step === 'start' && armed && file === target('Color.ts')) {
+            armed = false
+            fs.writeFileSync(target('color.ts'), 'saved\n')
+          }
+        },
+      })
+      const actual = fs.linkSync.bind(fs)
+      let linked = false
+      vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+        if (!linked && String(to) === target('Color.ts')) {
+          linked = true
+          throw eacces()
+        }
+        actual(from, to)
+      })
+      await rig.send({ 'scripts/color.ts': null, 'scripts/Color.ts': B })
+      await rig.until(() => linked && rig.syncs.length >= 2)
+      expect(seen).toEqual([`scripts/color.ts=${A}`])
+      expect(read('color.ts')).toBe('saved\n')
+      expect(fs.readdirSync(rig.scripts).filter((name) => name.endsWith('.wishem-old'))).toEqual([])
+    })
+  })
+
+  describe('a mock of fs with no case', () => {
+    /** The folder has one name for names that differ only in case. */
+    const plain = (file: fs.PathLike) => path.basename(String(file)).replace(/\.[0-9a-f]{8}\./, '.')
+    const noCase = (log: string[], failLink: () => boolean) => {
+      const link = fs.linkSync.bind(fs)
+      const rename = fs.renameSync.bind(fs)
+      const taken = (to: string) =>
+        fs.readdirSync(path.dirname(to)).some((name) => name.toLowerCase() === path.basename(to).toLowerCase())
+      vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+        log.push(`link ${plain(from)} ${plain(to)}`)
+        if (String(from).endsWith('.tmp') && failLink()) {
+          throw Object.assign(new Error('EACCES: permission denied, link'), { code: 'EACCES' })
+        }
+        if (taken(String(to))) {
+          throw Object.assign(new Error('EEXIST: file already exists, link'), { code: 'EEXIST' })
+        }
+        link(from, to)
+      })
+      vi.spyOn(fs, 'renameSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+        log.push(`rename ${plain(from)} ${plain(to)}`)
+        rename(from, to)
+      })
+    }
+
+    const arrange = async (log: string[], fail: boolean) => {
+      const tmpBefore: boolean[] = []
+      await start({
+        scripts: { 'color.ts': A },
+        onCommitStep: (step, file) => {
+          if (step === 'start' && path.basename(file) === 'color.ts') {
+            tmpBefore.push(fs.readdirSync(rig.scripts).some((name) => /^\.Color\.ts\..*\.tmp$/.test(name)))
+          }
+        },
+      })
+      let failing = fail
+      noCase(log, () => failing)
+      return {
+        tmpBefore,
+        stop: () => {
+          failing = false
+        },
+      }
+    }
+
+    it('has the temporary file before the removal and the removal directly before the write', async () => {
+      const log: string[] = []
+      const { tmpBefore } = await arrange(log, false)
+      await rig.send({ 'scripts/color.ts': null, 'scripts/Color.ts': B })
+      await rig.waitSyncs(2)
+      expect(tmpBefore).toEqual([true])
+      expect(log.slice(0, 2)).toEqual(['rename color.ts .color.ts.wishem-old', 'link .Color.ts.tmp Color.ts'])
+      expect(fs.readdirSync(rig.scripts)).toEqual(['Color.ts'])
+      expect(read('Color.ts')).toBe(B)
+    })
+
+    it('puts the old file back with its S when the write fails', async () => {
+      const log: string[] = []
+      const { stop } = await arrange(log, true)
+      await rig.send({ 'scripts/color.ts': null, 'scripts/Color.ts': B })
+      await rig.waitSyncs(2)
+      expect(fs.readdirSync(rig.scripts)).toEqual(['color.ts'])
+      expect(read('color.ts')).toBe(A)
+      expect(rig.replaced()).toEqual([])
+      stop()
+      await rig.send({ 'scripts/Other.ts': A })
+      await rig.until(() => fs.existsSync(target('Color.ts')))
+      // S of color.ts was A, so the file before it is kept
+      expect(rig.replaced()).toEqual([`scripts/color.ts=${A}`])
+    })
   })
 
   it('has the moved file of a removal in the replaced folder when onSync runs', async () => {

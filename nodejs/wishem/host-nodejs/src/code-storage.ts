@@ -808,6 +808,7 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
     }
     // Pass 2.
     let removal: { item: Item; moved: string | undefined } | undefined
+    let failedEnd = false
     for (const [index, item] of items.entries()) {
       if (!sameIdentity(item.role)) {
         discardFrom(index)
@@ -815,11 +816,13 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         break
       }
       let result: CommitResult
-      out.committed = true
       try {
         result = (item.prepared as PreparedChange).commit()
       } catch (error) {
         result = { result: 'failed', error: toError(error) }
+      }
+      if (result.result !== 'failed') {
+        out.committed = true
       }
       if (result.moved !== undefined) {
         moves.push({ item, moved: result.moved, result: result.result })
@@ -860,7 +863,7 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
             `wishem: cannot put back ${pair.item.target}: no way to put it back worked. The file is ${pair.moved}`,
           )
         }
-        if (index2 >= 0) {
+        if (index2 >= 0 && back !== 'later') {
           moves.splice(index2, 1)
         }
       } else if (removal !== undefined) {
@@ -876,6 +879,7 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
           out.next = 'again'
         } else {
           out.lines.push(`wishem: cannot write ${item.target}: ${message(error)}`)
+          failedEnd = true
         }
       } else {
         const isNew = item.expected === undefined && item.text !== null
@@ -910,7 +914,7 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
       out.removed.push(removal.item.path)
       out.done.push(removal.item)
     }
-    if (out.next === 'end' && out.committed) {
+    if (out.next === 'end' && out.committed && !failedEnd) {
       out.next = 'again'
     }
     // Keep the moved files in the replaced folder.

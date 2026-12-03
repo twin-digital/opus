@@ -32,6 +32,7 @@ export interface RigOptions {
   quietMs?: number
   holdWrite?: (paths: readonly string[]) => Promise<void>
   onCommitStep?: OnCommitStep
+  onSync?: (sync: CodeSync) => void
   /**
    * Default `true`.
    */
@@ -125,6 +126,7 @@ export const makeRig = async (options: RigOptions = {}): Promise<Rig> => {
         log: (line) => lines.push(line),
         onSync: (sync) => {
           syncs.push(sync)
+          options.onSync?.(sync)
           for (const notify of [...watchers]) {
             notify()
           }

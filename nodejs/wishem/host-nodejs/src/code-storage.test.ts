@@ -16,6 +16,8 @@ import { makeRig, WAIT_MS } from './test/code.js'
 
 const QUIET = 1000
 const TEST_MS = 60_000
+// The reader process has no event for a read, so the commit waits this long at `placed`.
+const PAUSE_MS = 100
 const A = 'export const a = 1\n'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const READER = path.join(here, 'fixtures', 'read-loop-child.mjs')
@@ -146,6 +148,7 @@ describe('code storage with a real watch', () => {
       const model = path.join(first.root, 'model2')
       fs.mkdirSync(model)
       let ended = 0
+      let sawSecond: () => void = () => undefined
       const second = attachCodeStorage({
         hub,
         id: 'code',
@@ -155,6 +158,9 @@ describe('code storage with a real watch', () => {
         log: (line) => lines.push(line),
         onSync: () => {
           ended += 1
+          if ((hub.read().code as Record<string, string>)['scripts/Color.ts'] === 'by first\n') {
+            sawSecond()
+          }
         },
         quietMs: QUIET,
       })
@@ -163,13 +169,18 @@ describe('code storage with a real watch', () => {
         second.watch()
         await first.send({ 'scripts/Color.ts': 'by first\n' })
         await first.until(() => fs.readFileSync(path.join(first.scripts, 'Color.ts'), 'utf8') === 'by first\n')
-        const deadline = Date.now() + WAIT_MS
-        while ((hub.read().code as Record<string, string>)['scripts/Color.ts'] !== 'by first\n') {
-          if (Date.now() > deadline) {
-            throw new Error('the second storage sent no input in 15 s')
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            reject(new Error('the second storage sent no input in 15 s'))
+          }, WAIT_MS)
+          sawSecond = () => {
+            clearTimeout(timer)
+            resolve()
           }
-          await new Promise((resolve) => setTimeout(resolve, 100))
-        }
+          if ((hub.read().code as Record<string, string>)['scripts/Color.ts'] === 'by first\n') {
+            sawSecond()
+          }
+        })
         expect(hub.record().filter((input) => input.type === 'code/set-files')).toHaveLength(1)
         expect(first.sent()).toHaveLength(0)
         expect(ended).toBeGreaterThan(0)
@@ -259,7 +270,7 @@ describe('code storage with a real watch', () => {
           scripts: { 'Old.ts': A, 'Old.script.json': '{}' },
           onCommitStep: (step) => {
             if (step === 'placed') {
-              Atomics.wait(pause, 0, 0, 100)
+              Atomics.wait(pause, 0, 0, PAUSE_MS)
             }
           },
         })
