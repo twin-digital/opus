@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'scripts', 'stop-during-export.ts')
 // The fixture reaches its hold point in less than 1 s.
-const HOLD_MS = 15_000
-const EXIT_MS = 15_000
+const HOLD_MS = 4_000
+const EXIT_MS = 4_000
 const TEST_MS = 40_000
 
 describe('exportGodotPack after a stop signal', () => {
@@ -33,6 +33,14 @@ describe('exportGodotPack after a stop signal', () => {
       stageDir = undefined
     }
   })
+
+  /** Waits until the output matches the pattern. */
+  const until = async (state: { text: string }, pattern: RegExp) => {
+    for (let i = 0; i < 100 && !pattern.test(state.text); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    expect(state.text).toMatch(pattern)
+  }
 
   /** Starts the fixture and waits for its hold point. */
   const startExport = async (mode?: string) => {
@@ -78,6 +86,7 @@ describe('exportGodotPack after a stop signal', () => {
       expect((await ended).by).toBe(signal)
       expect(existsSync(stage)).toBe(false)
       expect(state.text).toMatch(/^docker rm --force wishem-godot-pack-[0-9a-f]{8}$/m)
+      expect(state.text.match(/^docker rm /gm)).toHaveLength(1)
     },
   )
 
@@ -94,6 +103,22 @@ describe('exportGodotPack after a stop signal', () => {
       expect(state.text.match(new RegExp(`^caller ${signal}$`, 'gm'))).toHaveLength(1)
       expect(existsSync(stage)).toBe(false)
       expect(state.text).toMatch(/^docker rm --force wishem-godot-pack-[0-9a-f]{8}$/m)
+    },
+  )
+
+  it(
+    'removes the container one time when a caller listener keeps the process alive for two signals',
+    { timeout: TEST_MS },
+    async () => {
+      const { started, state, ended } = await startExport('caller')
+
+      started.kill('SIGINT')
+      await until(state, /^caller SIGINT$/m)
+      started.kill('SIGTERM')
+      await until(state, /^caller SIGTERM$/m)
+
+      expect(await ended).toEqual({ code: 7, by: null })
+      expect(state.text.match(/^docker rm /gm)).toHaveLength(1)
     },
   )
 
