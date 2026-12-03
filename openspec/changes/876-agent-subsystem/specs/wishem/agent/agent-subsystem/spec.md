@@ -20,9 +20,23 @@ For each accepted `agent/wish`, the agent subsystem SHALL open a wish session of
 - **WHEN** a wish ends with any status
 - **THEN** the token of its session gets `401` from the tool server
 
+### Requirement: A wish ID of the record is refused
+
+When an input of the record already has the wish ID as its source, the agent subsystem SHALL open no session and SHALL report `failed` with `The wish ID "<id>" is in use.`
+
+#### Scenario: A wish ID that a rewind removed
+
+- **WHEN** a wish made a change, a rewind removed its entry, and a client sends `agent/wish` with the same wish ID
+- **THEN** no session opens, and the entry has the status `failed` and the text `The wish ID "<id>" is in use.`
+
 ### Requirement: A stop keeps the changes of the wish
 
-When the status of the running wish becomes `stopping`, the agent subsystem SHALL close the wish session first, then stop the adapter, and SHALL report the status `stopped` with the number of changes. A change that the hub accepted before the close SHALL stay.
+When the status of the running wish becomes `stopping`, the agent subsystem SHALL close the wish session first, then stop the adapter, and SHALL report the status `stopped` with the number of changes. A change that the hub accepted before the close SHALL stay. A wish that ends with a result before it sees the stop SHALL keep that result.
+
+#### Scenario: A stop that comes after the end
+
+- **WHEN** the adapter resolves with a reply, and the status of the wish is `stopping` when the end report comes
+- **THEN** the entry has the status `done` and the reply
 
 #### Scenario: A stop after one write
 
@@ -47,51 +61,97 @@ When the adapter gives a problem, the agent subsystem SHALL report the status `f
 - **WHEN** the adapter gives the problem `not-installed`
 - **THEN** the entry has the status `failed` and the text `The Claude command is not installed, so the agent cannot work. Install Claude Code, log in with "claude auth login", and send the wish again.`
 
+### Requirement: An undo uses only live inputs
+
+A live input is an input that the current position holds. An input that an accepted `hub/rewind` removed SHALL NOT be live, and the undo SHALL NOT count it.
+
+#### Scenario: A second undo
+
+- **WHEN** two wishes made changes, and a client sends `agent/undo` two times with no hand change between them
+- **THEN** the first undo removes the changes of the second wish, the second undo is `done` with no refusal, and it removes the changes of the first wish
+
+#### Scenario: A hand edit that an earlier undo removed
+
+- **WHEN** two wishes made changes, a person edited a file after the second wish, the undo of the second wish removed the hand edit with `includeLater`, and a client sends `agent/undo` for the first wish
+- **THEN** the undo is `done` with no refusal, and the list names neither the hand edit nor the inputs of the second wish
+
+#### Scenario: A page rewind over a hand edit
+
+- **WHEN** a wish wrote `Count.ts`, a person edited it, the page rewinds to before the hand edit, and a client sends `agent/undo`
+- **THEN** the undo is `done` with no refusal, and the removed hand edit is not listed
+
 ### Requirement: One undo removes each change of one wish
 
-For a pending undo, the agent subsystem SHALL send one `hub/rewind` to the `seq` before the first input whose source is the wish, and SHALL report the result: `done` with the `seq` of the rewind, or `refused` with a problem. After the rewind, the entry of the wish SHALL keep its end status and SHALL hold the `seq` of the rewind as `undone`.
+For a pending undo, the agent subsystem SHALL send one `hub/rewind` to the `seq` before the first live input whose source is the wish, and SHALL then send one report that sets the undo result (`done` with the `seq` of the rewind) and the entry of the wish. The entry SHALL keep its end status, its tools, its changes, and its reply, and SHALL hold the `seq` of the rewind as `undone`.
 
 #### Scenario: An undo of a wish
 
 - **WHEN** a wish wrote `Count.ts`, added the script `Hold`, and set a field, and a client sends `agent/undo`
-- **THEN** `Count.ts` has its first bytes, `Hold.ts` and `Hold.script.json` do not exist, the field has its first value, the undo is `done`, and the entry is undone
+- **THEN** `Count.ts` has its first bytes, `Hold.ts` and `Hold.script.json` do not exist, the field has its first value, the undo is `done`, and the entry has its end status and `undone`
 
-#### Scenario: A second undo
+### Requirement: A later change is a live input of a person with a target
 
-- **WHEN** two wishes made changes, and a client sends `agent/undo` two times
-- **THEN** the first undo removes the changes of the second wish, and the second undo removes the changes of the first wish
+A later change is a live input after the first live input of the wish, with another source, whose type starts with `store/`, `product/`, `code/`, `product-code/`, or `bytes/`, or is `constructs/start`. Each item SHALL name its target: `workbench: <path>` for `code/`, `product: <path>` for `product-code/`, `the model of the workbench`, `the model of the product`, `the asset bytes`, and `the product constructs`. An item that is not a path shows once.
 
-### Requirement: An undo does not remove a later change of a person with no sign
+#### Scenario: The targets
 
-An input after the target of the undo that the wish did not send, and whose type starts with `store/`, `product/`, `code/`, or `product-code/`, is a later change. With later changes and no `includeLater`, the undo SHALL be `refused` with a problem that names the code paths and the models, and SHALL send no rewind. With `includeLater`, the undo SHALL go on and SHALL name them in its result.
+- **WHEN** a wish wrote `Count.ts`, and a person then edits the product script `Count.ts`, changes the model of the product, and adds an asset
+- **THEN** the later changes are `product: scripts/Count.ts`, `the model of the product`, and `the asset bytes`
+
+### Requirement: An undo with later changes is refused with a list
+
+With later changes and an empty `includeLater`, the undo SHALL be `refused` with a problem that names the items, SHALL hold the `seq` of each later change, and SHALL send no rewind. The text is `The undo also removes <n> later change(s) that the wish did not make: <list>. Send the undo with includeLater to remove it (them).` (`change` and `it` for one; `changes` and `them` for more; the items joined with `, `).
 
 #### Scenario: A hand edit after the wish
 
 - **WHEN** a wish wrote `Count.ts`, a person then edits `Count.ts`, and a client sends `agent/undo`
-- **THEN** the undo is `refused` with `The undo also removes 1 later change that the wish did not make: scripts/Count.ts. Send the undo with includeLater to remove it. A copy of each code file stays in .wishem/replaced/.`, and no file changes
+- **THEN** the undo is `refused` with `The undo also removes 1 later change that the wish did not make: workbench: scripts/Count.ts. Send the undo with includeLater to remove it. A copy of each code file stays in .wishem/replaced/.`, the undo holds the `seq` of the hand edit, and no file changes
+
+### Requirement: The refusal says what keeps a copy
+
+When the list holds a path, the text of the refusal SHALL end with ` A copy of each code file stays in .wishem/replaced/.` When the list holds a model or the asset bytes, it SHALL end with ` The model changes get no copy.`
+
+#### Scenario: A model change after the wish
+
+- **WHEN** a wish wrote `Count.ts`, a person then changes the model of the product, and a client sends `agent/undo`
+- **THEN** the refusal names `the model of the product` and ends with `The model changes get no copy.`
+
+### Requirement: The includeLater list confirms the later changes
+
+With `includeLater` equal to the `seq` numbers of the later changes, the undo SHALL go on and SHALL name the items in its result. With an `includeLater` that differs, the undo SHALL be `refused` again with the new list and the text `The later changes are not the changes of your list: <list>. Send the undo again with includeLater of the new list.`
 
 #### Scenario: The same undo with includeLater
 
-- **WHEN** a client then sends `agent/undo` with `includeLater: true`
-- **THEN** the undo is `done`, its `later` names `scripts/Count.ts`, `Count.ts` has its first bytes, and `.wishem/replaced/` holds the hand edit
+- **WHEN** a client then sends `agent/undo` with `includeLater` equal to the `seq` of the hand edit
+- **THEN** the undo is `done`, its `later` names `workbench: scripts/Count.ts`, `Count.ts` has its first bytes, and `.wishem/replaced/` holds the hand edit
+
+#### Scenario: A hand edit between the refusal and the confirmation
+
+- **WHEN** an undo is refused for one hand edit, a person makes a second hand edit, and a client sends `agent/undo` with `includeLater` of the first `seq`
+- **THEN** the undo is `refused` again, the list names both hand edits, and no file changes
 
 ### Requirement: An undo that the record cannot do is refused
 
-When the record no longer holds the first input of the wish, or the hub rejects the rewind, the undo SHALL be `refused` with `The record no longer holds the start of the wish, so the wish cannot be undone.` or with the problems of the hub.
+When `WishEntry.seq` is not after the start of the record, or no live input has the wish as its source, or the hub rejects the rewind, the undo SHALL be `refused` with `The record no longer holds the start of the wish, so the wish cannot be undone.` or with the problems of the hub.
 
 #### Scenario: A record that lost the start
 
-- **WHEN** the start of the record is after the first input of the wish, and a client sends `agent/undo`
+- **WHEN** the start of the record is at or after the `seq` of the `agent/wish` input, and a client sends `agent/undo`
 - **THEN** the undo is `refused` with that text, and no rewind is sent
 
 ### Requirement: A rewind stops the running wish and keeps the part true
 
-At each accepted `hub/rewind`, the agent subsystem SHALL stop a running wish with the problem `The wish stopped because the workbench went back to an earlier point.`, and SHALL then report the true status of each entry whose status in the part differs from the status that the subsystem knows.
+At each accepted `hub/rewind`, the agent subsystem SHALL stop a running wish with the problem `The wish stopped because the workbench went back to an earlier point.`, and SHALL then report, in one input, the true state of each entry and of the undo whose state in the part differs from the state that the subsystem knows. It SHALL forget a wish whose entry the part lacks.
 
 #### Scenario: A rewind from the page during a wish
 
 - **WHEN** a wish runs, and a link client sends `hub/rewind` to a position after its `agent/wish`
 - **THEN** the session closes, the adapter stops, and the entry has the status `stopped` and that problem
+
+#### Scenario: A rewind to before a wish
+
+- **WHEN** a wish ended with `done`, and a link client rewinds to a position before its `agent/wish`
+- **THEN** the part has no entry of the wish, the agent subsystem reports nothing for it, and a later `agent/wish` with a new wish ID runs
 
 #### Scenario: A rewind to a position where an earlier wish ran
 

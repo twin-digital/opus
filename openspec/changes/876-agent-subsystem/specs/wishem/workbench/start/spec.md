@@ -4,7 +4,7 @@
 
 ### Requirement: The start script runs the wish list and the agent subsystem
 
-The workbench construct SHALL have the model subsystem `agent`, also with no product. After the tool server starts, the `start` script SHALL start the agent subsystem with the tool server and the Claude adapter, or with the adapter of the option `agent`, which only a test sets. The stop of the command SHALL stop the agent subsystem before the tool server.
+The workbench construct SHALL have the model subsystem `agent`, also with no product. After the tool server starts, the `start` script SHALL start the agent subsystem with the tool server and the Claude adapter, or with the adapter of the option `agent`, which only a test sets. The stop of the command SHALL stop the agent subsystem before the tool server. A failure of the start after the agent subsystem attached SHALL close it.
 
 #### Scenario: A wish through the link
 
@@ -15,6 +15,11 @@ The workbench construct SHALL have the model subsystem `agent`, also with no pro
 
 - **WHEN** a wish runs, and the person sends an interrupt signal to the command
 - **THEN** the command stops with exit code 0, and no process of the agent is left
+
+#### Scenario: A failed start after the agent attached
+
+- **WHEN** the start fails after the agent subsystem attached
+- **THEN** the agent subsystem closes, and no process of the agent is left
 
 #### Scenario: The Claude command is not installed
 

@@ -8,21 +8,40 @@ Defines the adapter that runs a wish with the Claude command (`claude -p`): the 
 
 ### Requirement: The Claude adapter starts claude -p with only the tools of Wishem
 
-The adapter SHALL start `claude -p` with the stream output, the system prompt file of the agent, the tool server as the only MCP server under the name `wishem`, no built-in tool, only `mcp__wishem__*` permitted, the permission mode `dontAsk`, and no saved session. Its working folder SHALL be a new empty folder, which the adapter removes at the end.
+The adapter SHALL start `claude -p` with the stream output, the system prompt file of the agent, the tool server as the only MCP server under the name `wishem`, no built-in tool, only `mcp__wishem__*` permitted, the permission mode `dontAsk`, no saved session, no settings file of the user, a project, or a local source (`--restricted`), and no skill or command. Its working folder SHALL be a new empty folder, which the adapter removes at the end.
 
 #### Scenario: The arguments
 
 - **WHEN** a wish starts with the Claude adapter
-- **THEN** the arguments hold `-p`, `--output-format stream-json`, `--verbose`, `--no-session-persistence`, `--system-prompt-file <SYSTEM_PROMPT_FILE>`, `--mcp-config <json>`, `--strict-mcp-config`, `--tools ""`, `--allowedTools mcp__wishem__*`, and `--permission-mode dontAsk`
+- **THEN** the arguments hold `-p`, `--output-format stream-json`, `--verbose`, `--no-session-persistence`, `--system-prompt-file <SYSTEM_PROMPT_FILE>`, `--mcp-config <path of mcp.json>`, `--strict-mcp-config`, `--tools ""`, `--allowedTools mcp__wishem__*`, `--permission-mode dontAsk`, `--restricted`, and `--disable-slash-commands`
 
-### Requirement: The token and the wish are not in the arguments
+### Requirement: The token is in a private file
 
-The MCP configuration SHALL give the header `Authorization: Bearer ${WISHEM_TOOL_TOKEN}`, and the environment of the child process SHALL hold `WISHEM_TOOL_TOKEN`. The text of the wish, the selection, and the turns SHALL go to the standard input. No argument SHALL hold the token or a text of the designer.
+The adapter SHALL write the MCP configuration, with the header `Authorization: Bearer <token>`, to the file `mcp.json` (mode 0600) in a new folder from `mkdtemp` (mode 0700), and SHALL remove the folder when the wish ends, also at a stop and at a failure. No argument, no environment variable of the child process, and no log line SHALL hold the token.
 
 #### Scenario: A look at the process
 
+- **WHEN** a person reads the arguments and the environment of the child process during a wish
+- **THEN** they hold no token, the file has mode 0600 in a folder of mode 0700, and a tool call of the child process with the token of the file reaches the tool server
+
+#### Scenario: The folder after the run
+
+- **WHEN** a wish ends, is stopped, or fails
+- **THEN** the folder of `mcp.json` and the working folder do not exist
+
+### Requirement: The wish is on the standard input
+
+The text of the wish, the selection, and the turns SHALL go to the standard input. No argument SHALL hold a text of the designer. The adapter SHALL ignore an `error` event of the standard input of the child process.
+
+#### Scenario: The arguments
+
 - **WHEN** a person reads the arguments of the child process during a wish
-- **THEN** the arguments hold no token and no text of the wish, and a tool call of the child process reaches the tool server with the token of the session
+- **THEN** they hold no text of the wish
+
+#### Scenario: A child that ends before it reads
+
+- **WHEN** the child process exits before it reads the standard input
+- **THEN** the workbench process keeps running, and the result comes from the exit and the stream
 
 ### Requirement: The adapter reads the stream
 
@@ -33,37 +52,102 @@ The adapter SHALL read one JSON object on each line of the standard output. It S
 - **WHEN** the child process writes the fixture `success.ndjson`
 - **THEN** the events are the tools `query` and `writeScript`, and the reply is the `result` text of the fixture
 
-### Requirement: The adapter refuses a run with more tools
+### Requirement: The first line of the stream is the init message
 
-When the `system` `init` message names a tool that does not start with `mcp__wishem__` and is not `EndConversation`, the adapter SHALL stop the process before a turn, and SHALL give the problem `tools-not-allowed` with `The Claude command gave the agent the tools <names>, which are not tools of Wishem, so the wish did not start.`
+The first JSON line SHALL be the `system` `init` message. A `result` with `is_error` true before it SHALL give its problem. Each other JSON line before it SHALL stop the run with `failed` and `The Claude command sent no init message, so the wish did not start.`
+
+#### Scenario: A line before init
+
+- **WHEN** the first JSON line is an `assistant` message
+- **THEN** the run stops with `failed` and `The Claude command sent no init message, so the wish did not start.`
+
+### Requirement: The init message names only the server wishem and its tools
+
+In the `init` message, `mcp_servers` SHALL hold only `wishem` with the status `connected`, and `tools` SHALL hold only names that start with `mcp__wishem__`. Else the adapter SHALL stop the process as at a stop, before a turn when it can. The problem is `no-tool-server` when `wishem` has another status, and `tools-not-allowed` for another server or tool.
 
 #### Scenario: A shell tool
 
 - **WHEN** the `init` message names `Bash` and `mcp__wishem__query`
-- **THEN** the problem text names `Bash`, no tool runs, and no process is left
+- **THEN** the problem is `tools-not-allowed` and its text names `Bash`, no tool runs, and no process is left
 
-### Requirement: The three problems of the Claude command have exact texts
+#### Scenario: Another server
 
-The adapter SHALL give `not-installed` when the command cannot start (`ENOENT`), `not-logged-in` for the error `authentication_failed` or a result text of a login, and `usage-limit` for the error `rate_limit` or `billing_error`, or a `rate_limit_event` with the status `rejected`. Each SHALL have its exact text from design.md "Problems".
+- **WHEN** the `init` message names the server `claude_ai_Gmail`
+- **THEN** the problem is `tools-not-allowed` and its text names `claude_ai_Gmail`
+
+#### Scenario: A server that does not connect
+
+- **WHEN** the `init` message gives `wishem` the status `needs-auth`, `disabled`, `pending`, or `failed`
+- **THEN** the problem is `no-tool-server`
+
+### Requirement: A tool call of another name stops the run
+
+A `tool_use` of an `assistant` message whose name does not start with `mcp__wishem__` SHALL stop the run at once with `tools-not-allowed`.
+
+#### Scenario: A tool call of another name
+
+- **WHEN** the stream has a valid `init` message and then a `tool_use` named `Bash`
+- **THEN** the run stops at once with `tools-not-allowed`, and no change is made
+
+### Requirement: A missing command gives not-installed
+
+The adapter SHALL give `not-installed` when the command cannot start (`ENOENT`), with `The Claude command is not installed, so the agent cannot work. Install Claude Code, log in with "claude auth login", and send the wish again.`
+
+#### Scenario: Not installed
+
+- **WHEN** the command of the adapter does not exist
+- **THEN** the problem is `not-installed` with that text
+
+### Requirement: A missing login gives not-logged-in
+
+The adapter SHALL give `not-logged-in` for the error `authentication_failed`, or a result text with `Not logged in`, `Login expired`, or `Invalid API key`, with `The Claude command is not logged in. Run "claude auth login" in a terminal, and send the wish again.`
 
 #### Scenario: Not logged in
 
 - **WHEN** the child process writes the fixture `not-logged-in.ndjson`
 - **THEN** the problem is `not-logged-in` with `The Claude command is not logged in. Run "claude auth login" in a terminal, and send the wish again.`
 
+### Requirement: A limit gives usage-limit
+
+The adapter SHALL give `usage-limit` for the error `rate_limit` or `billing_error`, a `rate_limit_event` with the status `rejected`, or a result text with `usage limit`, `rate limit`, or `Credit balance`. A number `resetsAt` below 10^12 is in seconds. The text names the reset time, or says that the limit resets, or for `errorCode` `credits_required` says that no credits are left.
+
 #### Scenario: A usage limit
 
 - **WHEN** the child process writes the fixture `usage-limit.ndjson`, whose `rate_limit_event` has `resetsAt` 1796306400
 - **THEN** the problem is `usage-limit` with `The Claude command reached a usage limit. Send the wish again after the limit resets at 2026-12-03T14:00:00Z.`
 
-#### Scenario: Not installed
+#### Scenario: A limit with no time
 
-- **WHEN** the command of the adapter does not exist
-- **THEN** the problem is `not-installed`
+- **WHEN** the `rate_limit_event` has no `resetsAt`
+- **THEN** the problem is `usage-limit` with `The Claude command reached a usage limit. Send the wish again when the limit resets.`
+
+#### Scenario: No credits
+
+- **WHEN** the `rate_limit_event` has `errorCode` `credits_required`
+- **THEN** the problem is `usage-limit` with `The Claude command has no credits left. Add credits, and send the wish again.`
+
+#### Scenario: A text with the word limit
+
+- **WHEN** the `result` text is `Context limit reached`
+- **THEN** the problem is `failed`, not `usage-limit`
+
+### Requirement: A guard stop has exact texts
+
+The adapter SHALL give `tools-not-allowed` with `The Claude command gave the agent the tools <names joined with ", ">, which are not tools of Wishem, so the wish did not start.` (the names are tools and servers), and `no-tool-server` with `The agent could not connect to the tool server of the workbench, so the wish did not start.`
+
+#### Scenario: The texts
+
+- **WHEN** the guard stops a run for the tool `Bash`, and another run for the status `needs-auth` of `wishem`
+- **THEN** the problems have the texts of this requirement
 
 ### Requirement: Other failures give the text of the command
 
-When the process ends with no reply and no known problem, the adapter SHALL give the problem `failed` with `The Claude command failed: <text>.`, where the text is the first line of the `result` or `errors` of the result message, or else the last line of the error output, or else the exit code, with at most 300 characters.
+When the process ends with no reply and no known problem, or the error is `oauth_org_not_allowed`, the adapter SHALL give the problem `failed` with `The Claude command failed: <text>.`, where the text is the first line of the `result` or `errors` of the result message, or else the last line of the error output, or else `exit code <n>`, with at most 300 characters.
+
+#### Scenario: An organization that is not allowed
+
+- **WHEN** an `assistant` message has the error `oauth_org_not_allowed`
+- **THEN** the problem is `failed`
 
 #### Scenario: An exit with no result
 
@@ -72,23 +156,33 @@ When the process ends with no reply and no known problem, the adapter SHALL give
 
 ### Requirement: A stop ends each process of the adapter
 
-At a stop, the adapter SHALL send `SIGTERM` to the process group of the child process, and `SIGKILL` after 5 seconds. A reaper SHALL kill the process group when the workbench process ends. After a stop, no process of the group SHALL stay.
+At a stop, the adapter SHALL send `SIGTERM` to the process group of the child process, and `SIGKILL` after 5 seconds. When the leader ends, the adapter SHALL send `SIGKILL` to the group and ignore `ESRCH`. The adapter SHALL resolve after the `close` event of the child process. A reaper SHALL watch the process group, not only the leader, and SHALL kill it when the workbench process ends. After the `close` event, the group SHALL be gone: `process.kill(-pgid, 0)` SHALL give `ESRCH`.
 
 #### Scenario: A stop during a tool call
 
 - **WHEN** the child process and its own child wait, and the wish is stopped
-- **THEN** both processes end, and the adapter resolves with no reply
+- **THEN** both processes end, the adapter resolves with no reply after the `close` event, and `process.kill(-pgid, 0)` gives `ESRCH`
+
+#### Scenario: A leader that ends before its child
+
+- **WHEN** the leader ends and its child holds the standard output
+- **THEN** the group gets `SIGKILL`, the pipe closes, and the adapter resolves
 
 #### Scenario: The workbench process is killed
 
 - **WHEN** the workbench process gets `SIGKILL` during a wish
-- **THEN** the reaper kills the process group of the Claude command within 3 seconds
+- **THEN** the reaper kills the process group of the Claude command within 15 seconds (the reaper checks every 500 ms)
 
 ### Requirement: A test can replace the Claude command
 
-The option `command` of the adapter, and the environment variable `WISHEM_TEST_CLAUDE_COMMAND` (a JSON list) of the start script, SHALL replace the command `claude`. Only a test sets them. No test SHALL start the real Claude command.
+The option `command` of the adapter SHALL replace the command `claude`. Only test code sets it. No environment variable of the installed workbench SHALL replace the command. No test SHALL start the real Claude command.
 
 #### Scenario: The fake command
 
-- **WHEN** a test sets the command to `node tests/fake-claude.mjs`
+- **WHEN** a test sets the option `command` to `node tests/fake-claude.mjs`
 - **THEN** the adapter starts the fake command with the same arguments and environment as `claude`
+
+#### Scenario: An environment variable
+
+- **WHEN** a variable of the environment names a command, and the installed workbench starts a wish
+- **THEN** the adapter starts `claude`
