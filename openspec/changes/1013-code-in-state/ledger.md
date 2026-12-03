@@ -14,3 +14,5 @@ The IDs of findings of Tasks 3a and 3b use the prefix `T3-` and share one number
 | 4b   | done, re-review clean, T4-I13 escalated | c7ebaa99 | I12, I14, I22, M15-M17, M20 fixed; M18, M19, M21 deferred; I13 escalated (spec says one line for a FIFO, code prints two; lines list has both). Node.js 24 and 26. Reports `.superpowers/t4b-*.txt`. Next: 4c; IDs T4- continue at 23.                         |
 
 Lead decision (2026-12-03), T4-I5: D5 step 2 already says that step 5 gets no path of a folder that is only read. The break "`readOnly` is ignored in step 5" is a plan fault and is removed from 4.1 and 4.5. Step 5 has no guard of its own; Task 4b removes the guard of 4a if one exists. T4-M6: 4.1 now says "no `null`", as the spec does.
+
+Lead decision (2026-12-03), T4-I13: the spec wins ("one line that names the file"). A path that a job holds and that already got a line in that job (for example "not kept" for a FIFO) gets no "is not written" line in the same job. The next sublead fixes this first (a fixer with a failing test that pins one line, and a re-review), then runs 4c.
