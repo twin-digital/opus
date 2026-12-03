@@ -41,8 +41,8 @@ Read: design.md D3 (`byteIndexes`), D7, "The result of query"; spec `wishem/agen
 Files: `nodejs/wishem/agent/src/tools/query.ts`, `query.test.ts`, `src/mcp.ts` (description of `query`), `prompt/system.md`, `README.md`
 Interfaces: consumes `ToolContext.byteIndexes` (Task 2)
 
-- [ ] 4.1 Add `assets` with `uses`, the filter on both lists, the count of both lists, and `bytes` on each `bytes` value (`null` with no entry). Verify with tests for each scenario of the four requirements, also a `bytes` field on an entity and an asset that names a different asset.
-- [ ] 4.2 Update the description of `query` in `mcp.ts`, the `query` line of `prompt/system.md` ("the component types, the entities, and the assets"), and the `query` paragraph of `agent/README.md` (`assets`, `uses`, `bytes`). Run test, lint, and typecheck of `agent`; all pass.
+- [x] 4.1 Add `assets` with `uses`, the filter on both lists, the count of both lists, and `bytes` on each `bytes` value (`null` with no entry). Verify with tests for each scenario of the four requirements, also a `bytes` field on an entity and an asset that names a different asset.
+- [x] 4.2 Update the description of `query` in `mcp.ts`, the `query` line of `prompt/system.md` ("the component types, the entities, and the assets"), and the `query` paragraph of `agent/README.md` (`assets`, `uses`, `bytes`). Run test, lint, and typecheck of `agent`; all pass.
 
 ## Task 5: The guide topic assets and the texts of the agent
 

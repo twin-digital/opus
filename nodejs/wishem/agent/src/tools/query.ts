@@ -1,5 +1,5 @@
 import { validateModel } from '@thrashplay/wishem-core'
-import type { Model } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, ComponentOwner, Model } from '@thrashplay/wishem-core'
 import { FolderError, readTargetFolders } from './folders.js'
 import type { FolderContents } from './folders.js'
 import type { QueryArgs } from './schemas.js'
@@ -58,10 +58,18 @@ export const query: Tool<QueryArgs> = async (context, args) => {
   const referenceLines = referenceWarnings(context, args.target, model, componentType)
 
   const definitions = new Map(model.definitions.map((definition) => [definition.id, definition]))
+  const byteIndex = (context.port.read()[context.byteIndexes[args.target]] ?? {}) as ByteIndexPart
   const counts = new Map<string, number>()
-  for (const entity of model.entities) {
-    for (const component of entity.components) {
+  const uses = new Map<string, number>()
+  for (const owner of [...model.entities, ...model.assets]) {
+    for (const component of owner.components) {
       counts.set(component.type, (counts.get(component.type) ?? 0) + 1)
+      for (const field of definitions.get(component.type)?.fields ?? []) {
+        const value = component.fields[field.id]
+        if (field.type === 'asset' && typeof value === 'string') {
+          uses.set(value, (uses.get(value) ?? 0) + 1)
+        }
+      }
     }
   }
 
@@ -86,29 +94,53 @@ export const query: Tool<QueryArgs> = async (context, args) => {
       components: counts.get(definition.id) ?? 0,
     }))
 
-  const entities = model.entities
-    .map((entity) => ({
-      id: entity.id,
-      enabled: entity.enabled,
-      components: entity.components
-        .filter((component) => componentType === undefined || component.type === componentType)
-        .map((component) => {
-          const definition = definitions.get(component.type)
-          return {
-            id: component.id,
-            type: component.type,
-            typeLabel: definition?.label ?? component.type,
-            enabled: component.enabled,
-            fields: (definition?.fields ?? [])
-              .filter((field) => field.id in component.fields)
-              .map((field) => ({ id: field.id, label: field.label, value: component.fields[field.id] })),
-          }
-        }),
-    }))
-    .filter((entity) => componentType === undefined || entity.components.length > 0)
+  const owners = (list: readonly ComponentOwner[]) =>
+    list
+      .map((owner) => ({
+        id: owner.id,
+        enabled: owner.enabled,
+        components: owner.components
+          .filter((component) => componentType === undefined || component.type === componentType)
+          .map((component) => {
+            const definition = definitions.get(component.type)
+            return {
+              id: component.id,
+              type: component.type,
+              typeLabel: definition?.label ?? component.type,
+              enabled: component.enabled,
+              fields: (definition?.fields ?? [])
+                .filter((field) => field.id in component.fields)
+                .map((field) => {
+                  const value = component.fields[field.id]
+                  const entry = typeof value === 'string' ? (byteIndex[value] ?? null) : null
+                  return {
+                    id: field.id,
+                    label: field.label,
+                    value,
+                    ...(field.type === 'bytes' ? { bytes: entry } : {}),
+                  }
+                }),
+            }
+          }),
+      }))
+      .filter((owner) => componentType === undefined || owner.components.length > 0)
+
+  const entities = owners(model.entities)
+  const assets = owners(model.assets).map((asset) => ({
+    id: asset.id,
+    enabled: asset.enabled,
+    uses: uses.get(asset.id) ?? 0,
+    components: asset.components,
+  }))
 
   return {
     ok: true,
-    value: { target: args.target, componentTypes, entities, warnings: [...folders.warnings, ...referenceLines] },
+    value: {
+      target: args.target,
+      componentTypes,
+      entities,
+      assets,
+      warnings: [...folders.warnings, ...referenceLines],
+    },
   }
 }

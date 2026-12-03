@@ -65,7 +65,7 @@ const TOOLS = [
   defineTool({
     name: 'query',
     description:
-      'Reads the model of the workbench or of the product: the component types with their fields, scripts, and views, and the entities with their field values. The argument componentType limits the result to one component type. The warnings name each component reference that is not valid.',
+      'Reads the model of the workbench or of the product: the component types with their fields, scripts, and views, the entities, and the assets with their field values. Each asset has uses, the number of asset fields that name it. Each value of a bytes field has bytes, the entry of the byte index or null. The argument componentType limits the result to one component type. The warnings name each component reference that is not valid.',
     schema: querySchema,
     run: query,
     readOnly: true,
