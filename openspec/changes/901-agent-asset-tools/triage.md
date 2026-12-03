@@ -8,3 +8,6 @@ T3-I1 | I | addAsset and removeAsset come before putImage, spec order differs | 
 T3-M1 | M | README ID prefix line lacks a_ | fixed | line corrected
 T3-M2 | M | README setEnabled paragraph lacks a_ | fixed | paragraph corrected
 T4-M1 | M | query gives bytes null for a non-string bytes value | deferred | follow-up #1175
+T5-M1 | M | README topic row has no test | deferred | follow-up #1175
+T5-M2 | M | implementer claim that call-tools.guide.test needs Docker is wrong | rejected | claim only, no code fault; test passes after build (1 test)
+T5-M3 | M | Zod check of json block cannot catch values over D5 limits | deferred | follow-up #1175; spec asks the schema check only
