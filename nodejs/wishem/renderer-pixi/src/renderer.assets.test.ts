@@ -120,6 +120,10 @@ interface SetupOptions {
   body?: (seen: { hash: unknown; status: string }[]) => Body
   bytesUrl?: ((hash: string) => string) | 'none'
   /**
+   * The byte index that `read()` gives.
+   */
+  bytes?: Record<string, unknown>
+  /**
    * Gives true for the calls of `create` (counted from 0) that throw.
    */
   failCreate?: (call: number) => boolean
@@ -140,7 +144,7 @@ const setup = (options: SetupOptions) => {
     }
   })
   const port: PortReader = {
-    read: () => screen.read(),
+    read: () => ({ ...screen.read(), ...(options.bytes ? { bytes: options.bytes } : {}) }),
     subscribe: (listener) => screen.subscribe(listener),
     ...(options.bytesUrl === 'none' ? {} : { bytesUrl: options.bytesUrl ?? ((hash: string) => `u/${hash}`) }),
   }
@@ -351,6 +355,28 @@ describe('a PixiJS view gets tools for assets', { timeout: TEST_MS }, () => {
     expect(t.loads).toEqual([])
   })
 
+  it('calls bytesUrl with the port as this', () => {
+    const t = setup({
+      entities: [pic(1, H1)],
+      bytesUrl: function (this: unknown, hash: string) {
+        if (typeof (this as Partial<PortReader> | undefined)?.read !== 'function') {
+          throw new Error('bytesUrl lost the port')
+        }
+        return `u/${hash}`
+      },
+    })
+
+    expect(t.errors).toEqual([])
+    expect(t.loads.map((load) => load.url)).toEqual([`u/${H1}`])
+  })
+
+  it('gives failed and sends no request for a hash that the byte index of the port shows as too large', () => {
+    const t = setup({ entities: [pic(1, H1)], bytes: { [H1]: { size: 33_554_433 } } })
+
+    expect(t.seen.map((item) => item.status)).toEqual(['failed'])
+    expect(t.loads).toEqual([])
+  })
+
   it('gives failed and one error, and sends no request, for a port with no bytesUrl', () => {
     const t = setup({ entities: [pic(1, H1)], bytesUrl: 'none' })
 
@@ -440,6 +466,31 @@ describe('the renderer keeps one texture for each hash in use', { timeout: TEST_
     expect(sprite.texture).not.toBe(Texture.EMPTY)
     expect(unloads1()).toBe(1)
     expect(texture1.destroyed).toBe(false)
+  })
+
+  it('keeps a ready hash that is no longer asked while another hash of the same update loads', async () => {
+    const t = setup({
+      entities: [pic(1, H3), pic(2, H1)],
+      body: () => (sprite, props, _viewport, tools) => {
+        const first = tools.texture(props.hash)
+        if (props.image !== undefined) {
+          tools.texture(props.image)
+        }
+        if (first.status === 'ready') {
+          sprite.texture = first.texture
+        }
+      },
+    })
+    await t.finish(H3)
+    await t.finish(H1)
+    const texture3 = t.sprites()[0].texture
+    const unloads3 = t.unloads(texture3)
+    await t.set(1, H1, F_IMAGE)
+
+    await t.set(1, H2)
+
+    expect(t.loadOf(H2).url).toBe(`u/${H2}`)
+    expect(unloads3()).toBe(0)
   })
 
   it('aborts the load of H2 and sends no new request when the hash changes back to H1', async () => {
