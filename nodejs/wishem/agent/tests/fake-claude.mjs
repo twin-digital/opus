@@ -4,6 +4,8 @@
 //   calls: [{ tool, arguments }] that the fake calls through the MCP file of `--mcp-config`
 //   hold: print the lines before the result, then wait for a signal and make no call
 //   sigtermMarker: path of a file that the fake writes in its SIGTERM handler before it ends with code 0
+//   printLines: print only the first n lines of the fixture before the hold
+//   afterSigterm: lines (strings) that the SIGTERM handler prints before it ends
 //   wait: print `fake: waiting` and wait for a signal
 //   child: start a child process in the group (it holds the standard output and the error output) and wait until it is ready
 //   fifo: path of a FIFO that the fake and the child hold open for writing; the child writes one byte to it
@@ -64,10 +66,12 @@ if (script.fifo !== undefined) {
   openSync(script.fifo, 'w')
 }
 
-if (script.sigtermMarker !== undefined) {
+if (script.sigtermMarker !== undefined || script.afterSigterm !== undefined) {
   process.on('SIGTERM', () => {
-    writeFileSync(script.sigtermMarker, 'SIGTERM')
-    process.exit(0)
+    if (script.sigtermMarker !== undefined) {
+      writeFileSync(script.sigtermMarker, 'SIGTERM')
+    }
+    process.stdout.write((script.afterSigterm ?? []).map((line) => `${line}\n`).join(''), () => process.exit(0))
   })
 }
 
@@ -112,7 +116,7 @@ if (script.exitBeforeStdin) {
         .split('\n')
         .filter((line) => line !== '')
   const isResult = (line) => line.startsWith('{"type":"result"')
-  for (const line of lines.filter((item) => !isResult(item))) {
+  for (const line of lines.filter((item) => !isResult(item)).slice(0, script.printLines)) {
     process.stdout.write(`${line}\n`)
   }
 

@@ -437,25 +437,40 @@ describe('createClaudeAdapter: the problems', () => {
   )
 })
 
+const LATE_TOOL = JSON.stringify({
+  type: 'assistant',
+  message: { role: 'assistant', content: [{ type: 'tool_use', id: 't9', name: 'mcp__wishem__query', input: {} }] },
+})
+const LATE_RESULT = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'late reply' })
+
 describe('createClaudeAdapter: the guard', () => {
+  // The positive control is the test "gives the reply and the tool events ..." (an unguarded call reaches the hub).
   it.each([
-    ['tools-not-allowed', 'tools-not-allowed', 'Bash'],
-    ['other-server', 'tools-not-allowed', 'claude_ai_Gmail'],
-    ['no-tool-server-needs-auth', 'no-tool-server', undefined],
-    ['no-tool-server-disabled', 'no-tool-server', undefined],
-    ['no-init', 'failed', undefined],
-    ['tool-use-bash', 'tools-not-allowed', 'Bash'],
+    ['tools-not-allowed', 'tools-not-allowed', 'Bash', 1],
+    ['other-server', 'tools-not-allowed', 'claude_ai_Gmail', 1],
+    ['no-tool-server-needs-auth', 'no-tool-server', undefined, 1],
+    ['no-tool-server-disabled', 'no-tool-server', undefined, 1],
+    ['no-init', 'failed', undefined, 1],
+    ['tool-use-bash', 'tools-not-allowed', 'Bash', 2],
   ])(
-    'stops the fixture %s before a change, with %s',
-    async (name, code, named) => {
-      const run = await startRun({ ...(await baseScript('guarded')), fixture: name })
+    'stops the fixture %s at its guarded line, with %s, and the later lines have no effect',
+    async (name, code, named, printLines) => {
+      const marker = join(files, `sigterm-${name}`)
+      // The fake prints up to the guarded line, holds, and prints a tool line and a result only after SIGTERM.
+      const run = await startRun({
+        ...(await baseScript('guarded')),
+        fixture: name,
+        printLines,
+        sigtermMarker: marker,
+        afterSigterm: [LATE_TOOL, LATE_RESULT],
+      })
       const outcome = await within(run.done, WAIT)
       expect(outcome).toMatchObject({ ok: false, problem: { code } })
       if (named !== undefined && !outcome.ok && 'problem' in outcome) {
         expect(outcome.problem.message).toContain(named)
       }
-      expect(inputs()).toEqual([])
-      expect(run.record().calls).toEqual([])
+      expect(existsSync(marker)).toBe(true)
+      expect(run.events).toEqual([])
       expect(groupExists(run.record().pid)).toBe(false)
       expect(claudeFolders()).toEqual([])
     },
