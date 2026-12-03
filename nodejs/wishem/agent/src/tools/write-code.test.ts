@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { codeInputs, createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
@@ -501,6 +502,39 @@ describe('writeScript', () => {
       },
       TEST_TIMEOUT,
     )
+
+    describe.each([
+      ['a broken link', (path: string) => symlink(join(path, '..', 'missing-target'), path)],
+      ['a folder', (path: string) => mkdir(path)],
+      [
+        'a FIFO',
+        (path: string) => {
+          execFileSync('mkfifo', [path])
+          return Promise.resolve()
+        },
+      ],
+    ])('an entry of the disk that is %s', (_kind, make) => {
+      it(
+        'is refused with the text of a foreign path, and sends no input',
+        async () => {
+          const folder = await tempDir()
+          await make(join(folder, 'Hold.ts'))
+          const r = await rig({ folders: { product: { scripts: folder, views: VIEWS } } })
+          const result = await writeScript(r.context, {
+            target: 'product',
+            name: 'Hold',
+            code: HOLD,
+            sidecar: { componentType: SPRITE },
+          })
+          expect(errorText(result)).toBe(
+            'The file scripts/Hold.ts of the product is not in the state (for example a link, or a file that is not text or is too large), so the script Hold was not written. Remove or rename the file, and write the script again.',
+          )
+          expect(r.hub.record()).toEqual([])
+          expect(await readdir(folder)).toEqual(['Hold.ts'])
+        },
+        TEST_TIMEOUT,
+      )
+    })
 
     it(
       'refuses a regular file on the disk that is not in the state',

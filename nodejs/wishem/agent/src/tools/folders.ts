@@ -1,4 +1,4 @@
-import { readFile, readdir, realpath, stat } from 'node:fs/promises'
+import { lstat, readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { isPropName } from '@thrashplay/wishem-core'
 import type { Id, PropMap } from '@thrashplay/wishem-core'
@@ -119,6 +119,19 @@ export const codeFileExists = async (folder: string, file: string): Promise<bool
     return (await stat(real)).isFile()
   } catch {
     return false
+  }
+}
+
+/**
+ * True when `lstat` finds any entry at `file` in `folder`: a file, a link (also a broken link), a folder, a FIFO, or
+ * a socket. It follows no link and reads no text.
+ */
+export const codeEntryExists = async (folder: string, file: string): Promise<boolean> => {
+  try {
+    await lstat(join(folder, file))
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ENOENT'
   }
 }
 

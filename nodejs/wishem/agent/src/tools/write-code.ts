@@ -5,7 +5,7 @@ import { checkSizes, CodeCheckError } from '../check/checker.js'
 import type { CodeCheck, CodeKind, CodeProblem } from '../check/checker.js'
 import { SESSION_CLOSED, submit } from './change.js'
 import { argumentSidecar, checkSidecar, codeTexts, parseSidecarObject } from './code-state.js'
-import { codeFileExists, FolderError, isCodeName } from './folders.js'
+import { codeEntryExists, FolderError, isCodeName } from './folders.js'
 import type { WriteScriptArgs, WriteViewArgs } from './schemas.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
 import type { Tool, ToolContext, ToolResult } from './types.js'
@@ -120,15 +120,7 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
     if (Object.hasOwn(texts, file)) {
       continue
     }
-    let exists: boolean
-    try {
-      exists = await codeFileExists(folder, file)
-    } catch (error) {
-      if (!(error instanceof FolderError)) {
-        throw error
-      }
-      exists = true
-    }
+    const exists = await codeEntryExists(folder, file)
     if (exists) {
       return refusal(
         `The file ${role}/${file} of the ${target} is not in the state (for example a link, or a file that is not text or is too large), so the ${kind.kind} ${name} was not written. Remove or rename the file, and write the ${kind.kind} again.`,
