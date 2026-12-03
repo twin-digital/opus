@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -20,6 +20,12 @@
 // and the product is the sample product with the fixture `tests/fixtures/import/product` (a type `Sound`, a `Sprite`,
 // and the asset of `RING`) in `.e2e-import-product/`. The scripts and the views of the sample product are copied to
 // `.e2e-import-scripts/` and `.e2e-import-views/`, as for `--bytes`. Port 4195.
+// With `--agent-ring`, the workbench mounts a copy of the sample product in a new folder `.e2e-agent-ring-product-<id>/`, and its
+// model is in `.e2e-agent-ring-model/`. The scripts and the views of the sample product are copied to
+// `.e2e-agent-ring-scripts/` and `.e2e-agent-ring-views/`, as for `--bytes`. After the start, the server sends the calls of
+// `tests/fixtures/asset-calls.json` through a client of the tool server, in its own process. The path `/__agent-ring-seqs`
+// waits for the last call and answers the `seq` of calls 4 and 10, the hashes of calls 2 and 9, and the product folder.
+// Port 4196.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -30,10 +36,12 @@
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
 // model is in `.e2e-stage-model/`.
 import type { Plugin } from 'vite'
-import { cp } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+import { cp, mkdtemp } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
+import { callThroughClient, parseCalls } from './call-tools.ts'
 
 const { values } = parseArgs({
   options: {
@@ -46,6 +54,7 @@ const { values } = parseArgs({
     'stage-send': { type: 'boolean' },
     bytes: { type: 'boolean' },
     import: { type: 'boolean' },
+    'agent-ring': { type: 'boolean' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -54,16 +63,19 @@ const withStageSend = values['stage-send'] === true
 const withRefsWrite = values['refs-write'] === true
 const withBytes = values.bytes === true
 const withImport = values.import === true
+const withAgentRing = values['agent-ring'] === true
 const withRun = values.run === true || withStageSend || withRefsWrite
-const withProductCode = withRun || withBytes || withImport
+const withProductCode = withRun || withBytes || withImport || withAgentRing
 const withList = values.list === true
 const withRefs = values.refs === true
 const withScripts = values.scripts === true
-const withProduct = values.product === true || withRun || withList || withRefs || withBytes || withImport
+const withProduct =
+  values.product === true || withRun || withList || withRefs || withBytes || withImport || withAgentRing
 
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
+  : withAgentRing ? 4196
   : withImport ? 4195
   : withBytes ? 4194
   : withStageSend ? 4191
@@ -78,6 +90,7 @@ const root = resolve(import.meta.dirname, '..')
 const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
+  : withAgentRing ? '.e2e-agent-ring-model'
   : withImport ? '.e2e-import-model'
   : withBytes ? '.e2e-bytes-model'
   : withStageSend ? '.e2e-stage-model'
@@ -89,20 +102,25 @@ const copy = resolve(
   : withProduct ? '.e2e-product-model'
   : '.e2e-model',
 )
-const productCopy = resolve(
-  root,
-  withList ? '.e2e-list-product'
-  : withRefs ? '.e2e-refs-product'
-  : withRefsWrite ? '.e2e-refs-write-product'
-  : withImport ? '.e2e-import-product'
-  : withBytes ? '.e2e-bytes-product'
-  : withStageSend ? '.e2e-stage-product'
-  : withRun ? '.e2e-run-product'
-  : '.e2e-product',
-)
+// A new folder for each start: the rewinds of the test leave asset files.
+const productCopy =
+  withAgentRing ?
+    await mkdtemp(resolve(root, '.e2e-agent-ring-product-'))
+  : resolve(
+      root,
+      withList ? '.e2e-list-product'
+      : withRefs ? '.e2e-refs-product'
+      : withRefsWrite ? '.e2e-refs-write-product'
+      : withImport ? '.e2e-import-product'
+      : withBytes ? '.e2e-bytes-product'
+      : withStageSend ? '.e2e-stage-product'
+      : withRun ? '.e2e-run-product'
+      : '.e2e-product',
+    )
 const viewsCopy = resolve(
   root,
   withStageSend ? '.e2e-stage-views'
+  : withAgentRing ? '.e2e-agent-ring-views'
   : withRefsWrite ? '.e2e-refs-write-views'
   : withImport ? '.e2e-import-views'
   : withBytes ? '.e2e-bytes-views'
@@ -111,6 +129,7 @@ const viewsCopy = resolve(
 const scriptsCopy = resolve(
   root,
   withStageSend ? '.e2e-stage-scripts'
+  : withAgentRing ? '.e2e-agent-ring-scripts'
   : withRefsWrite ? '.e2e-refs-write-product-scripts'
   : withImport ? '.e2e-import-scripts'
   : withBytes ? '.e2e-bytes-scripts'
@@ -203,6 +222,39 @@ const countBytes: Plugin = {
   },
 }
 
+// Answers the result of the calls of `--agent-ring` when the last call is done.
+const agentRing: { done: Promise<unknown>; resolve: (value: unknown) => void; reject: (error: unknown) => void } = {
+  done: Promise.resolve(),
+  resolve: () => undefined,
+  reject: () => undefined,
+}
+agentRing.done = new Promise((resolvePromise, rejectPromise) => {
+  agentRing.resolve = resolvePromise
+  agentRing.reject = rejectPromise
+})
+agentRing.done.catch(() => undefined)
+const agentRingRoute: Plugin = {
+  name: 'e2e-agent-ring-seqs',
+  configureServer: (server) => {
+    server.middlewares.use((request, response, next) => {
+      if ((request.url ?? '').split('?')[0] !== '/__agent-ring-seqs') {
+        next()
+        return
+      }
+      agentRing.done.then(
+        (value) => {
+          response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          response.end(JSON.stringify(value))
+        },
+        (error: unknown) => {
+          response.writeHead(500, { 'Content-Type': 'text/plain' })
+          response.end(error instanceof Error ? error.message : String(error))
+        },
+      )
+    })
+  },
+}
+
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
@@ -215,6 +267,7 @@ const workbench = await startWorkbench({
   hubPort: 0,
   viewTypes: false,
   ...(withBytes ? { plugins: [countBytes] } : {}),
+  ...(withAgentRing ? { plugins: [agentRingRoute] } : {}),
 })
 
 state.run = () => {
@@ -225,4 +278,30 @@ state.run = () => {
 }
 if (state.requested) {
   state.run()
+}
+
+if (withAgentRing) {
+  const file = resolve(root, 'tests', 'fixtures', 'asset-calls.json')
+  const lines: string[] = []
+  callThroughClient(workbench, parseCalls(readFileSync(file, 'utf8'), file), (line) => lines.push(line)).then(
+    (code) => {
+      const value = (call: number, name: string) => {
+        const line = lines.find((entry) => entry.startsWith(`wishem: call ${String(call)} `)) ?? ''
+        const result = JSON.parse(line.slice(line.indexOf(' ok ') + 4) || 'null') as Record<string, unknown> | null
+        return result?.[name]
+      }
+      if (code !== 0 || lines.some((line) => /^wishem: call (?:1|2|3|4|5|9|10) \w+: error/.test(line))) {
+        agentRing.reject(new Error(lines.join('\n')))
+        return
+      }
+      agentRing.resolve({
+        s4: value(4, 'seq'),
+        s10: value(10, 'seq'),
+        png: value(2, 'hash'),
+        svg: value(9, 'hash'),
+        product: productCopy,
+      })
+    },
+    agentRing.reject,
+  )
 }

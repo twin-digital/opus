@@ -22,3 +22,7 @@
 .e2e-import-product/
 .e2e-import-scripts/
 .e2e-import-views/
+.e2e-agent-ring-model/
+.e2e-agent-ring-product-*/
+.e2e-agent-ring-scripts/
+.e2e-agent-ring-views/
