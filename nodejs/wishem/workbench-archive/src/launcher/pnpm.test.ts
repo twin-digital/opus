@@ -124,6 +124,7 @@ describe('pnpmBin', () => {
       dependencies: Record<string, string>
     }
     expect(own.dependencies.pnpm).toBe(pnpmBin().version)
+    expect(own.dependencies.pnpm).toMatch(/^\d+\.\d+\.\d+$/)
   })
 })
 

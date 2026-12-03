@@ -33,7 +33,10 @@ interface FixturePackage {
 const writeJson = (file: string, value: unknown) => writeFile(file, JSON.stringify(value))
 
 /** A launcher package and the Wishem packages that it depends on, in a temporary folder. */
-const fixture = async (packages: FixturePackage[]) => {
+const fixture = async (
+  packages: FixturePackage[],
+  launcher: { dependencies?: Record<string, string>; resolved?: Record<string, string> } = {},
+) => {
   const base = await temp()
   const root = join(base, 'launcher')
   await mkdir(join(root, 'bin'), { recursive: true })
@@ -45,9 +48,16 @@ const fixture = async (packages: FixturePackage[]) => {
   await writeJson(join(root, 'package.json'), {
     name: '@thrashplay/wishem',
     version: '0.0.0',
-    dependencies: Object.fromEntries(packages.map((entry) => [entry.name, 'workspace:*'])),
+    dependencies: {
+      ...Object.fromEntries(packages.map((entry) => [entry.name, 'workspace:*'])),
+      ...launcher.dependencies,
+    },
   })
   await mkdir(join(root, 'node_modules', '@thrashplay'), { recursive: true })
+  for (const [name, version] of Object.entries(launcher.resolved ?? {})) {
+    await mkdir(join(root, 'node_modules', name), { recursive: true })
+    await writeJson(join(root, 'node_modules', name, 'package.json'), { name, version })
+  }
   for (const entry of packages) {
     const folder = join(base, entry.name.replace('/', '__'))
     await mkdir(join(folder, 'src'), { recursive: true })
@@ -196,6 +206,22 @@ describe('writeWorkbenchArchive start of the closure', () => {
     expect(manifest.dependencies).not.toHaveProperty('@thrashplay/wishem-b')
     expect(existsSync(join(top, 'node_modules', '@thrashplay', 'wishem-a'))).toBe(true)
     expect(existsSync(join(top, 'node_modules', '@thrashplay', 'wishem-b'))).toBe(false)
+  })
+})
+
+describe('writeWorkbenchArchive pnpm', () => {
+  it.each(['11.25.0', '^11.0.0'])('pins pnpm to the installed version for the range %s', async (range) => {
+    const { root, out, names } = await fixture([{ name: '@thrashplay/wishem-a' }], {
+      dependencies: { pnpm: range },
+      resolved: { pnpm: '11.25.0' },
+    })
+    const result = await writeWorkbenchArchiveFrom(root, { version: '0.1.0', out }, names)
+    const top = await unpack(result.archive, 'wishem-workbench-0.1.0')
+    const manifest = JSON.parse(await readFile(join(top, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+    }
+    expect(manifest.dependencies.pnpm).toBe('11.25.0')
+    expect(result.dependencies.pnpm).toBe('11.25.0')
   })
 })
 

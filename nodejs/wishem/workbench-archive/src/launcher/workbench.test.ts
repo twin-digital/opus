@@ -1,7 +1,14 @@
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer, type Server } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nodeVersionProblem } from './node-version.js'
 import { USAGE } from './usage.js'
-import { parseWorkbenchArgs, runWorkbenchCommand, workbenchOptions } from './workbench.js'
+import { parseWorkbenchArgs, prepareProject, runWorkbenchCommand, workbenchOptions } from './workbench.js'
+import { WORKSPACE_FILES } from './workspace.js'
 
 const root = '/install/root'
 
@@ -111,5 +118,304 @@ describe('runWorkbenchCommand', () => {
     const { lines, error } = await failure(['/nonexistent-wishem-folder'])
     expect((error as Error).message).toBe('exit 1')
     expect(lines).toHaveLength(1)
+  })
+})
+
+const PACKAGES = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'packages')
+const TEST_PNPM = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'test-pnpm.mjs')
+const BIN = join(import.meta.dirname, '..', '..', 'bin', 'wishem.js')
+const INSTALLED = 'wishem: the packages are installed'
+const STARTS = 'The workbench starts with the packages that node_modules holds.'
+
+/** A real install takes about 2 seconds. Each wait is far longer, and shorter than the test timeout. */
+const TEST_MS = 60_000
+const WAIT_MS = 20_000
+
+const folders: string[] = []
+const servers: Server[] = []
+const groups: number[] = []
+const pids: number[] = []
+
+const kill = (pid: number, signal: NodeJS.Signals) => {
+  try {
+    process.kill(pid, signal)
+  } catch {
+    // The process has ended.
+  }
+}
+
+const isAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const temp = async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'wishem-workbench-unit-'))
+  folders.push(folder)
+  return folder
+}
+
+/** A port on which nothing listens. */
+const closedPort = (): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const server = createServer()
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      const port = typeof address === 'object' && address !== null ? address.port : 0
+      server.close(() => {
+        resolve(port)
+      })
+    })
+    server.on('error', reject)
+  })
+
+describe('the start of the workbench with pnpm', () => {
+  beforeEach(async () => {
+    vi.stubEnv('pnpm_config_store_dir', await temp())
+    vi.stubEnv('pnpm_config_registry', `http://127.0.0.1:${String(await closedPort())}/`)
+  })
+
+  afterEach(async () => {
+    for (const group of groups.splice(0)) {
+      kill(-group, 'SIGKILL')
+    }
+    for (const pid of pids.splice(0)) {
+      kill(pid, 'SIGKILL')
+    }
+    for (const server of servers.splice(0)) {
+      server.close()
+    }
+    vi.unstubAllEnvs()
+    for (const folder of folders.splice(0)) {
+      await rm(folder, { recursive: true, force: true })
+    }
+  })
+
+  /** A project of an earlier version: two model folders and no workspace file. */
+  const earlierProject = async (gitignore?: string) => {
+    const root = await temp()
+    await mkdir(join(root, 'workbench', 'model'), { recursive: true })
+    await mkdir(join(root, 'product', 'model'), { recursive: true })
+    if (gitignore !== undefined) {
+      await writeFile(join(root, '.gitignore'), gitignore)
+    }
+    return root
+  }
+
+  const prepare = async (root: string, signal?: AbortSignal) => {
+    const lines: string[] = []
+    const outcome = await prepareProject(
+      root,
+      (line) => {
+        lines.push(line)
+      },
+      signal,
+    )
+    return { outcome, lines }
+  }
+
+  /** Listens on a Unix socket. The test pnpm tells there that it holds. */
+  const holds = async () => {
+    const path = join(await temp(), 'events.sock')
+    let resolveHold: (pid: number) => void = () => undefined
+    const held = new Promise<number>((resolve) => {
+      resolveHold = resolve
+    })
+    const server = createServer((socket) => {
+      let text = ''
+      socket.on('data', (chunk: Buffer) => {
+        text += chunk.toString()
+      })
+      socket.on('end', () => {
+        const [line, pid] = text.split('\n')
+        if (line === 'test pnpm holds') {
+          pids.push(Number(pid))
+          resolveHold(Number(pid))
+        }
+      })
+    })
+    servers.push(server)
+    await new Promise<void>((resolve) => server.listen(path, resolve))
+    vi.stubEnv('WISHEM_TEST_PNPM', TEST_PNPM)
+    vi.stubEnv('WISHEM_TEST_PNPM_EVENTS', path)
+    return { held }
+  }
+
+  const within = <T>(what: string, promise: Promise<T>, ms: number) =>
+    Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        setTimeout(() => {
+          reject(new Error(`Timeout while waiting for: ${what}`))
+        }, ms).unref()
+      }),
+    ])
+
+  describe('prepareProject', () => {
+    it(
+      'makes an earlier project a workspace, prints one line, and installs',
+      async () => {
+        const root = await earlierProject('build/')
+        const first = await prepare(root)
+        expect(first.outcome).toBe('ready')
+        expect(first.lines).toEqual([
+          'wishem: the project is a pnpm workspace now: wrote pnpm-workspace.yaml, workbench/package.json, product/package.json, .gitignore',
+          'wishem: install the packages with pnpm 11.25.0',
+          INSTALLED,
+        ])
+        expect(await readFile(join(root, 'pnpm-workspace.yaml'), 'utf8')).toBe(WORKSPACE_FILES['pnpm-workspace.yaml'])
+        const second = await prepare(root)
+        expect(second.lines).toEqual(['wishem: install the packages with pnpm 11.25.0', INSTALLED])
+      },
+      TEST_MS,
+    )
+
+    it(
+      'installs a package of the product and prints the two lines of the install',
+      async () => {
+        const root = await earlierProject()
+        await writeFile(
+          join(root, 'product', 'package.json'),
+          JSON.stringify({ name: 'product', dependencies: { noise: `file:${join(PACKAGES, 'noise')}` } }),
+        )
+        const { lines } = await prepare(root)
+        expect(lines.slice(-2)).toEqual(['wishem: install the packages with pnpm 11.25.0', INSTALLED])
+        expect(existsSync(join(root, 'product', 'node_modules', 'noise', 'index.js'))).toBe(true)
+        expect(await readFile(join(root, 'pnpm-lock.yaml'), 'utf8')).toContain('noise')
+      },
+      TEST_MS,
+    )
+
+    it(
+      'warns about each lockfile of a different package manager, at each start, and changes none',
+      async () => {
+        const root = await earlierProject()
+        await writeFile(join(root, 'yarn.lock'), 'y')
+        await writeFile(join(root, 'product', 'package-lock.json'), '{}')
+        const warning = (path: string) =>
+          `wishem: warning: the project has ${path}. Wishem installs the packages with pnpm and does not read this file.`
+        for (let count = 0; count < 2; count++) {
+          const { lines } = await prepare(root)
+          expect(lines.filter((line) => line.includes('warning'))).toEqual([
+            warning('yarn.lock'),
+            warning('product/package-lock.json'),
+          ])
+          expect(lines.at(-1)).toBe(INSTALLED)
+        }
+        expect(await readFile(join(root, 'yarn.lock'), 'utf8')).toBe('y')
+        expect(await readFile(join(root, 'product', 'package-lock.json'), 'utf8')).toBe('{}')
+      },
+      TEST_MS,
+    )
+
+    it(
+      'prints the lines of pnpm and the warning for a failed install, and still gives ready',
+      async () => {
+        const root = await earlierProject()
+        await writeFile(
+          join(root, 'product', 'package.json'),
+          JSON.stringify({ name: 'product', dependencies: { 'is-odd': '1.0.0' } }),
+        )
+        const started = Date.now()
+        const { outcome, lines } = await prepare(root)
+        expect(outcome).toBe('ready')
+        expect(Date.now() - started).toBeLessThan(WAIT_MS)
+        expect(
+          lines.some((line) => line.startsWith('wishem: pnpm: ') && line.includes('ERR_PNPM_META_FETCH_FAIL')),
+        ).toBe(true)
+        expect(lines.at(-1)).toBe(`wishem: warning: the install of the packages failed (exit code 1). ${STARTS}`)
+      },
+      TEST_MS,
+    )
+
+    it(
+      'stops the install at the limit of WISHEM_TEST_INSTALL_LIMIT_MS and gives ready',
+      async () => {
+        const { held } = await holds()
+        vi.stubEnv('WISHEM_TEST_INSTALL_LIMIT_MS', '2000')
+        const root = await earlierProject()
+        const { outcome, lines } = await within('the limit', prepare(root), WAIT_MS)
+        const pid = await within('the hold point', held, WAIT_MS)
+        expect(outcome).toBe('ready')
+        expect(lines.at(-1)).toBe(`wishem: warning: the install of the packages did not end in 2 seconds. ${STARTS}`)
+        expect(isAlive(pid)).toBe(false)
+      },
+      TEST_MS,
+    )
+
+    it(
+      'gives signal and stops pnpm when the signal aborts at the hold point',
+      async () => {
+        const { held } = await holds()
+        const root = await earlierProject()
+        const controller = new AbortController()
+        const done = prepare(root, controller.signal)
+        const pid = await within('the hold point', held, WAIT_MS)
+        controller.abort()
+        const { outcome } = await within('the end of the install', done, WAIT_MS)
+        expect(outcome).toBe('signal')
+        expect(isAlive(pid)).toBe(false)
+      },
+      TEST_MS,
+    )
+  })
+
+  describe.skipIf(nodeVersionProblem(process.versions.node) !== undefined)('wishem workbench as a process', () => {
+    /** Starts `wishem workbench` in its own process group. */
+    const startWorkbench = (root: string) => {
+      const lines: string[] = []
+      const child = spawn(process.execPath, [BIN, 'workbench', root, '--port', '0', '--hub-port', '0'], {
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: {
+          PATH: process.env.PATH ?? '',
+          HOME: process.env.HOME ?? tmpdir(),
+          pnpm_config_store_dir: process.env.pnpm_config_store_dir ?? '',
+          pnpm_config_registry: process.env.pnpm_config_registry ?? '',
+          WISHEM_TEST_PNPM: TEST_PNPM,
+          WISHEM_TEST_PNPM_EVENTS: process.env.WISHEM_TEST_PNPM_EVENTS ?? '',
+        },
+      })
+      if (child.pid !== undefined) {
+        groups.push(child.pid)
+      }
+      for (const stream of [child.stdout, child.stderr]) {
+        stream.on('data', (chunk: Buffer) => {
+          lines.push(
+            ...chunk
+              .toString()
+              .split('\n')
+              .filter((line) => line !== ''),
+          )
+        })
+      }
+      const exit = new Promise<number | null>((resolve) => {
+        child.on('close', resolve)
+      })
+      return { child, lines, exit }
+    }
+
+    it.each(['SIGTERM', 'SIGINT'] as const)(
+      'ends with exit code 0 and leaves no process for %s at the hold point of the install',
+      async (signal) => {
+        const { held } = await holds()
+        const root = await earlierProject('build/')
+        const workbench = startWorkbench(root)
+        const pid = await within('the hold point', held, WAIT_MS)
+        expect(isAlive(pid)).toBe(true)
+        workbench.child.kill(signal)
+        expect(await within('the end of the command', workbench.exit, WAIT_MS)).toBe(0)
+        expect(isAlive(pid)).toBe(false)
+        expect(workbench.lines).toEqual([
+          'wishem: the project is a pnpm workspace now: wrote pnpm-workspace.yaml, workbench/package.json, product/package.json, .gitignore',
+          'wishem: install the packages with pnpm 11.25.0',
+        ])
+      },
+      TEST_MS,
+    )
   })
 })

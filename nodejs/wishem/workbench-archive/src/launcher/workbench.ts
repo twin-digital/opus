@@ -1,7 +1,9 @@
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
+import { installPackages } from './pnpm.js'
 import { USAGE } from './usage.js'
+import { foreignLockfiles, upgradeProject } from './workspace.js'
 
 /** The options of `runWorkbench` that the launcher sets. */
 export interface ProjectWorkbenchOptions {
@@ -101,6 +103,38 @@ const loadStart = () => loadStartWith((specifier) => import(specifier))
 
 const INSTALL_ROOT = resolve(import.meta.dirname, '..', '..')
 
+/** The limit of an install in milliseconds, from the variable that only tests set. */
+const testInstallLimit = (): number | undefined => {
+  const value = Number(process.env.WISHEM_TEST_INSTALL_LIMIT_MS)
+  return Number.isFinite(value) && value > 0 ? value : undefined
+}
+
+/**
+ * Makes the project a workspace, warns about the lockfiles of a different package manager, and installs the packages.
+ * Gives `signal` when the signal stopped the install, and `ready` in each other case, also for a failed install.
+ */
+export const prepareProject = async (
+  root: string,
+  log: (line: string) => void,
+  signal?: AbortSignal,
+): Promise<'ready' | 'signal'> => {
+  const written = await upgradeProject(root)
+  if (written.length > 0) {
+    log(`wishem: the project is a pnpm workspace now: wrote ${written.join(', ')}`)
+  }
+  for (const path of foreignLockfiles(root)) {
+    log(`wishem: warning: the project has ${path}. Wishem installs the packages with pnpm and does not read this file.`)
+  }
+  const limitMs = testInstallLimit()
+  const result = await installPackages({
+    root,
+    log,
+    ...(signal === undefined ? {} : { signal }),
+    ...(limitMs === undefined ? {} : { limitMs }),
+  })
+  return !result.ok && result.reason === 'signal' ? 'signal' : 'ready'
+}
+
 /** Runs `wishem workbench`. Ends the process with exit code 2 and the usage for bad arguments and 1 for a folder that is not a project. */
 export const runWorkbenchCommand = async (args: readonly string[]): Promise<void> => {
   let project: ProjectPaths
@@ -115,6 +149,28 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
       console.error(USAGE)
     }
     process.exit(error instanceof ProjectError ? 1 : 2)
+  }
+  const controller = new AbortController()
+  const stop = () => {
+    controller.abort()
+  }
+  process.on('SIGINT', stop)
+  process.on('SIGTERM', stop)
+  let outcome: 'ready' | 'signal'
+  try {
+    outcome = await prepareProject(
+      project.root,
+      (line) => {
+        console.log(line)
+      },
+      controller.signal,
+    )
+  } finally {
+    process.off('SIGINT', stop)
+    process.off('SIGTERM', stop)
+  }
+  if (outcome === 'signal') {
+    process.exit(0)
   }
   const { runWorkbench } = await loadStart()
   await runWorkbench(workbenchOptions(project, ports, INSTALL_ROOT))

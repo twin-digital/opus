@@ -1,7 +1,7 @@
 // Helpers of the guide tests: real processes in their own process groups, and temporary folders.
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -104,11 +104,20 @@ export const start = (
   }
 }
 
-/** The environment of a designer: no `NODE_PATH`, no `NODE_OPTIONS`, and no variable of the repository. */
-export const launcherEnv = (): Record<string, string> => ({
-  PATH: process.env.PATH ?? '',
-  HOME: process.env.HOME ?? tmpdir(),
-})
+/**
+ * The environment of a designer: no `NODE_PATH`, no `NODE_OPTIONS`, and no variable of the repository.
+ * The store of pnpm is a new temporary folder, and the registry is a port on which nothing listens, so no test calls the npm registry.
+ */
+export const launcherEnv = (): Record<string, string> => {
+  const store = mkdtempSync(join(tmpdir(), 'wishem-archive-store-'))
+  folders.push(store)
+  return {
+    PATH: process.env.PATH ?? '',
+    HOME: process.env.HOME ?? tmpdir(),
+    pnpm_config_store_dir: store,
+    pnpm_config_registry: 'http://127.0.0.1:9/',
+  }
+}
 
 /** Kills each process group of the test, and removes each folder that `tempFolder` made. */
 export const cleanup = async () => {
