@@ -1,4 +1,6 @@
+import { isBuiltin } from 'node:module'
 import { posix } from 'node:path'
+import { packageNameOf, type ScriptPackages } from '@thrashplay/wishem-scripts/node'
 import ts from 'typescript'
 import { isAssetPath } from './assets.js'
 import { findNoCheck, PERMITTED_PACKAGES } from './host.js'
@@ -18,6 +20,8 @@ export interface RulesInput {
   /** The component type of the checked sidecar. No value: the sidecar gives none. */
   componentType?: string
   others: readonly { name: string; componentType: string }[]
+  /** The packages of the side of a script in a project. No value: the code has no packages. */
+  packages?: ScriptPackages
 }
 
 export interface RulesResult {
@@ -146,6 +150,7 @@ const relativeSpecifier = (from: string, path: string): string => {
 /** The rules of D6 for the checked code. Each problem has a position and no TypeScript code. */
 export const checkRules = (input: RulesInput): RulesResult => {
   const { kind, fileName, text, lookup, sidecarFile, componentType, others } = input
+  const packages = kind === 'script' ? input.packages : undefined
   const file = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext, false)
   const at = (position: number, message: string): CodeProblem => {
     const { line, character } = file.getLineAndCharacterOfPosition(position)
@@ -161,9 +166,12 @@ export const checkRules = (input: RulesInput): RulesResult => {
   const assetProblems: CodeProblem[] = []
   const directiveProblems: CodeProblem[] = []
 
+  const sideFile = packages ? `${packages.side}/package.json` : ''
   const allowed =
     kind === 'script' ?
-      'A script imports only files of its folder and types of @thrashplay/wishem-scripts.'
+      packages ?
+        `A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of ${sideFile}.`
+      : 'A script imports only files of its folder and types of @thrashplay/wishem-scripts.'
     : 'A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.'
 
   for (const site of sitesOf(file)) {
@@ -186,11 +194,33 @@ export const checkRules = (input: RulesInput): RulesResult => {
           loadProblems.push(at(position, message))
         }
       }
-    } else if (!permitted.includes(specifier)) {
-      packageProblems.push(at(position, `The module "${specifier}" cannot be imported. ${allowed}`))
+    } else if (permitted.includes(specifier)) {
+      if (site.isValue && TYPE_PACKAGES.includes(specifier)) {
+        valueProblems.push(at(position, `Import only types of "${specifier}": use import type.`))
+      }
+    } else {
+      const name = packageNameOf(specifier)
+      const isModule = isBuiltin(specifier) || isBuiltin(name)
+      if (packages && !isModule && packages.dependencies.includes(name)) {
+        continue
+      }
+      if (packages && !isModule && packages.devDependencies.includes(name)) {
+        if (site.isValue) {
+          valueProblems.push(
+            at(
+              position,
+              `Import only types of "${name}": it is in devDependencies of ${sideFile}. Move it to dependencies to import a value.`,
+            ),
+          )
+        }
+        continue
+      }
+      const message =
+        packages && !isModule && packages.other.includes(name) ?
+          `The package "${name}" belongs to the ${packages.otherSide}. A ${packages.side} script imports only the packages of ${sideFile}.`
+        : `The module "${specifier}" cannot be imported. ${allowed}`
+      packageProblems.push(at(position, message))
       drop()
-    } else if (site.isValue && TYPE_PACKAGES.includes(specifier)) {
-      valueProblems.push(at(position, `Import only types of "${specifier}": use import type.`))
     }
   }
 
