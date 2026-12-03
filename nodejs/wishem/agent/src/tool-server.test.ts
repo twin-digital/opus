@@ -47,7 +47,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the twenty-two tools, with their annotations', async () => {
+  it('names the twenty-three tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -74,11 +74,12 @@ describe('tools/list', () => {
         'putImage',
         'addAsset',
         'removeAsset',
+        'reply',
       ]
       expect(tools.map((tool) => tool.name)).toEqual(names)
       expect(TOOL_NAMES).toEqual(names)
       for (const tool of tools) {
-        const reads = names.indexOf(tool.name) < 6
+        const reads = names.indexOf(tool.name) < 6 || tool.name === 'reply'
         const removes = tool.name.startsWith('remove')
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)

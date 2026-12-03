@@ -1,6 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Hub, Port } from '@thrashplay/wishem-hub'
+import { answerProblem } from './tools/reply.js'
+import type { AnswerContext } from './tools/reply.js'
 import { isWishId } from './wish-id.js'
+import { liveInputs } from './runner/undo.js'
+import type { WishAnswer } from './wishes/answer.js'
 
 export class WishSessionError extends Error {
   constructor(message: string) {
@@ -16,6 +20,11 @@ export interface WishSession {
   readonly url: string
   /** The bearer token. Give it only to the client of this wish. */
   readonly token: string
+  /**
+   * The answer of the agent. `undefined` when the agent made no reply, when the wish made a change after the reply,
+   * or when the live inputs of the wish no longer pass the check of the reply.
+   */
+  answer(): WishAnswer | undefined
   /** Gives the same promise on each call. */
   close(): Promise<void>
 }
@@ -25,6 +34,8 @@ export interface OpenSession {
   readonly wish: string
   readonly port: Port
   readonly isOpen: () => boolean
+  /** Keeps the answer. `mark` is the last `seq` of the record at the reply. */
+  readonly setAnswer: (answer: WishAnswer, mark: number) => void
 }
 
 const digest = (token: string): Buffer => createHash('sha256').update(token).digest()
@@ -38,7 +49,11 @@ export interface SessionRegistry {
   closeAll(): Promise<void>
 }
 
-export const createSessionRegistry = (hub: Hub, url: () => string): SessionRegistry => {
+export const createSessionRegistry = (
+  hub: Hub,
+  url: () => string,
+  targets: Pick<AnswerContext, 'stores' | 'codeParts'>,
+): SessionRegistry => {
   interface Entry {
     session: OpenSession
     digest: Buffer
@@ -62,6 +77,7 @@ export const createSessionRegistry = (hub: Hub, url: () => string): SessionRegis
     const port = hub.attach({ id: wish, kind: 'input' })
     const token = randomBytes(32).toString('base64url')
     let isOpen = true
+    let kept: { answer: WishAnswer; mark: number } | undefined
     const shutdown = () => {
       if (isOpen) {
         isOpen = false
@@ -69,12 +85,28 @@ export const createSessionRegistry = (hub: Hub, url: () => string): SessionRegis
         port.close()
       }
     }
-    entries.set(wish, { session: { wish, port, isOpen: () => isOpen }, digest: digest(token), shutdown })
+    const setAnswer = (answer: WishAnswer, mark: number) => {
+      kept = { answer, mark }
+    }
+    entries.set(wish, { session: { wish, port, isOpen: () => isOpen, setAnswer }, digest: digest(token), shutdown })
     const closed = Promise.resolve()
     return {
       wish,
       token,
       url: url(),
+      answer: () => {
+        if (kept === undefined) {
+          return undefined
+        }
+        const { answer, mark } = kept
+        const live = liveInputs(hub.record())
+        if (live.some((input) => input.source === wish && input.seq > mark)) {
+          return undefined
+        }
+        return answerProblem({ wish, record: () => hub.record(), ...targets }, answer) === undefined ? answer : (
+            undefined
+          )
+      },
       close: () => {
         shutdown()
         return closed

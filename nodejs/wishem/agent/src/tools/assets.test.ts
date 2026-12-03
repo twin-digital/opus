@@ -71,6 +71,7 @@ const productOf = (f: Fixture) => f.hub.read().product as Model
 const wishContext = (f: Fixture): ToolContext => ({
   ...toolContext(f.hub),
   port: f.hub.attach({ id: WISH, kind: 'input' }),
+  wish: WISH,
 })
 
 describe('addAsset', () => {

@@ -358,6 +358,27 @@ Error results:
 
 `putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
 
+## The tool reply
+
+`reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`.
+
+```json
+{
+  "text": "The color fill flickers.",
+  "changes": [{ "target": "product", "text": "The script Color picks a warm color two times a second." }],
+  "assumptions": ["Two times a second."]
+}
+```
+
+The tool checks the targets against the live inputs of the wish (`liveInputs`, with the source of the wish). An input of the store or of the code part of a target is a change of that target. The tag of `product` is `game`, and the tag of `workbench` is `workbench`. The tool gives the first problem as an error result:
+
+- `The reply tags a change "<tag>", but the wish made no change of the target <target>.`
+- `The wish changed the target <target>, but the reply tags no change "<tag>".`
+
+A call on a closed session gives `The wish session is closed.` and keeps no answer.
+
+`WishSession.answer()` gives the answer of the last successful call. It gives `undefined` when the session has no answer, when the wish made a change after the call, or when the live inputs of the wish no longer pass the check (for example after a rewind that removes a tagged change). A later call replaces the answer. The answer of a session does not depend on the answer of another session.
+
 ## Use in the workbench
 
 The `start` script of `@thrashplay/wishem-workbench-app` starts the tool server in the workbench process (`startToolServer({ hub, folders, bytes, port })`). It gives the hub of the workbench construct, the byte storage of each store (`bytes`), and the folders of the views and of the product scripts:
