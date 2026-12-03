@@ -10,8 +10,13 @@ export const NOT_RUNNING = 'The workbench is stopping, so the change was not mad
 const problemLine = ({ message, path }: InputProblem): string =>
   path === undefined ? `- ${message}` : `- ${message} (at ${path.join('.')})`
 
+export interface SubmitOptions {
+  /** Runs after the hold and the check of the session, before the input. An error result sends no input. */
+  readonly verify?: () => ToolResult | undefined
+}
+
 /**
- * Sends one input of the target store through the port of the session.
+ * Sends one input through the port of the session. `build` gets the inputs of the store of the target.
  * `extra` holds the IDs that the result gives. `warnings` runs after the hub accepts the input.
  */
 export const submit = async (
@@ -21,6 +26,7 @@ export const submit = async (
   build: (inputs: StoreInputs) => Input,
   extra: Readonly<Record<string, unknown>> = {},
   warnings?: () => Promise<string[]>,
+  options: SubmitOptions = {},
 ): Promise<ToolResult> => {
   const resolved = resolveTarget(context, target)
   if (!resolved.ok) {
@@ -29,6 +35,10 @@ export const submit = async (
   await context.holdBeforeSubmit?.(tool)
   if (!context.isOpen()) {
     return { ok: false, text: SESSION_CLOSED }
+  }
+  const refused = options.verify?.()
+  if (refused !== undefined) {
+    return refused
   }
   const result = await context.port.submit(build(storeInputs(context.stores[target])))
   if (result.ok) {

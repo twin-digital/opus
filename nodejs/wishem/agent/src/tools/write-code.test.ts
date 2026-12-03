@@ -1,0 +1,818 @@
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { codeInputs, createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
+import type { CodePart, CodeRole, Model } from '@thrashplay/wishem-core'
+import { createHub } from '@thrashplay/wishem-hub'
+import type { Hub } from '@thrashplay/wishem-hub'
+import { afterEach, describe, expect, it } from 'vitest'
+import { CodeCheckError, createCodeChecker } from '../check/checker.js'
+import type { CodeChecker } from '../check/checker.js'
+import { UNION } from '../check/limit-cases.js'
+import { MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
+import { SESSION_CLOSED } from './change.js'
+import { FolderError } from './folders.js'
+import type { ToolContext, ToolResult } from './types.js'
+import { writeScript, writeView } from './write-code.js'
+
+const TEST_TIMEOUT = 60_000
+const HOLD_LIMIT_MS = 20_000
+// The check waits 5 s for its limit; 18 times 5.5 s is below 120 s.
+const LIMIT_TEST_TIMEOUT = 120_000
+
+/** A wait with its own limit, below the timeout of the test. */
+const within = <T>(promise: Promise<T>, ms: number): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('timeout: the call did not reach the hold'))
+    }, ms)
+    promise.then(resolve, reject).finally(() => {
+      clearTimeout(timer)
+    })
+  })
+const SCRIPTS = wishemPath('sample-product/scripts')
+const VIEWS = wishemPath('sample-product/views/react')
+const WB_VIEWS = wishemPath('workbench-app/src/views')
+const WB_SCRIPTS = wishemPath('workbench/scripts')
+const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
+const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+const SPRITE = 'ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93'
+const IMAGE_FIELD = 'fld_f2d89e57-4d4d-40a1-83b6-872b605cb182'
+
+const COUNT_TEN =
+  "import type { Handlers } from './Count.script.gen.js'\n\nexport default {\n  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 10 } : undefined),\n} satisfies Handlers\n"
+const COLOR_WRONG =
+  "import type { Handlers } from './Color.script.gen.js'\nexport default { 'time/advance': () => ({ color: 1 }) } satisfies Handlers\n"
+const HOLD =
+  "import type { Handlers } from './Hold.script.gen.js'\n\nexport default {\n  'time/advance': () => undefined,\n} satisfies Handlers\n"
+const PULSE =
+  "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\n\ninterface Props {\n  count: number | undefined\n  wishem: ViewTools\n}\n\nconst Pulse = ({ count }: Props) => (count === undefined ? null : <p>Pulse {count}</p>)\n\nexport default Pulse\n"
+const COUNT_VIEW_WRONG =
+  "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\nimport type { Values } from './Count.view.gen.ts'\n\nconst Count = ({ wishem }: { count: number | undefined; wishem: ViewTools<Values> }) => (\n  <button onClick={() => void wishem.setField('count', 'ten')} />\n)\n\nexport default Count\n"
+
+const hubs: Hub[] = []
+const checkers: CodeChecker[] = []
+const dirs: string[] = []
+
+afterEach(async () => {
+  for (const hub of hubs.splice(0)) {
+    if (hub.status === 'running') {
+      hub.stop()
+    }
+  }
+  for (const checker of checkers.splice(0)) {
+    await checker.close()
+  }
+  for (const dir of dirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+const load = async (folder: string, role: CodeRole): Promise<Record<string, string>> => {
+  const files: Record<string, string> = {}
+  for (const name of (await readdir(folder)).sort()) {
+    if (isCodeFileName(role, name)) {
+      files[`${role}/${name}`] = await readFile(join(folder, name), 'utf8')
+    }
+  }
+  return files
+}
+
+const tempDir = async (): Promise<string> => {
+  const dir = await mkdtemp(join(tmpdir(), 'wishem-write-code-'))
+  dirs.push(dir)
+  return dir
+}
+
+interface Setup {
+  /** Replaces or removes (null) files of the part `product-code`. */
+  productFiles?: Record<string, string | null>
+  folders?: ToolContext['folders']
+  checker?: CodeChecker
+  noProduct?: boolean
+  isOpen?: () => boolean
+  holdBeforeSubmit?: (tool: string) => Promise<void>
+}
+
+interface Rig {
+  hub: Hub
+  context: ToolContext
+  productCode: () => CodePart
+}
+
+const rig = async (setup: Setup = {}): Promise<Rig> => {
+  const product = await load(SCRIPTS, 'scripts')
+  Object.assign(product, await load(VIEWS, 'views'))
+  for (const [path, text] of Object.entries(setup.productFiles ?? {})) {
+    if (text === null) {
+      Reflect.deleteProperty(product, path)
+    } else {
+      product[path] = text
+    }
+  }
+  const workbench = { ...(await load(WB_SCRIPTS, 'scripts')), ...(await load(WB_VIEWS, 'views')) }
+  const productModel: Model = await sampleProductModel()
+  const hub = createHub({
+    subsystems: [
+      createStore({ model: MODEL }),
+      ...(setup.noProduct === true ? [] : [createStore({ id: 'product', model: productModel })]),
+      createCode({ id: 'code', files: workbench }),
+      createCode({ id: 'product-code', files: product }),
+    ],
+  })
+  hub.start()
+  hubs.push(hub)
+  let checker = setup.checker
+  if (checker === undefined) {
+    checker = createCodeChecker()
+    checkers.push(checker)
+  }
+  const base = toolContext(
+    hub,
+    setup.folders ?? {
+      workbench: { views: WB_VIEWS, scripts: WB_SCRIPTS },
+      product: { views: VIEWS, scripts: SCRIPTS },
+    },
+    checker,
+  )
+  const context: ToolContext = {
+    ...base,
+    ...(setup.isOpen === undefined ? {} : { isOpen: setup.isOpen }),
+    ...(setup.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: setup.holdBeforeSubmit }),
+  }
+  return { hub, context, productCode: () => hub.read()['product-code'] as CodePart }
+}
+
+/** A checker that records its calls and uses the real checker. */
+const recording = () => {
+  const real = createCodeChecker()
+  checkers.push(real)
+  const calls: Parameters<CodeChecker['checkCode']>[] = []
+  const checker: CodeChecker = {
+    checkCode: (...args) => {
+      calls.push(args)
+      return real.checkCode(...args)
+    },
+    close: () => real.close(),
+  }
+  return { checker, calls }
+}
+
+const failing = (error: Error): CodeChecker => ({
+  checkCode: () => Promise.reject(error),
+  close: () => Promise.resolve(),
+})
+
+const errorText = (result: ToolResult): string => {
+  expect(result.ok).toBe(false)
+  return result.ok ? '' : result.text
+}
+
+const WISH_SOURCE = /^wish-[0-9a-f-]{36}$/
+
+const wishInputs = (r: Rig) => r.hub.record().filter((input) => WISH_SOURCE.test(input.source))
+
+const NO_SET_FILES = (r: Rig) => r.hub.record().filter((input) => input.type.endsWith('/set-files'))
+
+describe('writeScript', () => {
+  it(
+    'writes the code of a script of the product as one input of the wish, with only the changed file',
+    async () => {
+      const r = await rig()
+      const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+      expect(result).toMatchObject({
+        ok: true,
+        value: { ok: true, files: ['scripts/Count.ts'], props: { count: COUNT_FIELD }, warnings: [] },
+      })
+      const seq = (result as unknown as { value: { seq: number } }).value.seq
+      const inputs = r.hub.record()
+      expect(inputs).toHaveLength(1)
+      expect(inputs[0]).toMatchObject({
+        type: 'product-code/set-files',
+        seq,
+        payload: { files: { 'scripts/Count.ts': COUNT_TEN } },
+      })
+      expect(inputs[0]?.source).toMatch(WISH_SOURCE)
+      expect(Object.keys((inputs[0]?.payload as { files: object }).files)).toEqual(['scripts/Count.ts'])
+      expect(r.productCode()['scripts/Count.ts']).toBe(COUNT_TEN)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the text of the sidecar of the state when the call has no sidecar',
+    async () => {
+      const r = await rig()
+      const before = r.productCode()['scripts/Count.script.json']
+      await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+      expect(r.productCode()['scripts/Count.script.json']).toBe(before)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'writes the code and the sidecar of a new script in one input, with the keys in the order componentType, props',
+    async () => {
+      const r = await rig()
+      const result = await writeScript(r.context, {
+        target: 'product',
+        name: 'Hold',
+        code: HOLD,
+        sidecar: { componentType: SPRITE },
+      })
+      expect(result).toMatchObject({
+        ok: true,
+        value: { files: ['scripts/Hold.ts', 'scripts/Hold.script.json'], props: { image: IMAGE_FIELD } },
+      })
+      expect(r.hub.record()).toHaveLength(1)
+      expect(r.productCode()['scripts/Hold.script.json']).toBe(
+        `{\n  "componentType": "${SPRITE}",\n  "props": {\n    "image": "${IMAGE_FIELD}"\n  }\n}\n`,
+      )
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives ok and unchanged, and sends no input, for the code and the sidecar of the state',
+    async () => {
+      const r = await rig()
+      const code = r.productCode()['scripts/Count.ts'] ?? ''
+      const plain = await writeScript(r.context, { target: 'product', name: 'Count', code })
+      const given = await writeScript(r.context, {
+        target: 'product',
+        name: 'Count',
+        code,
+        sidecar: { componentType: COUNTER, props: { count: COUNT_FIELD } },
+      })
+      for (const result of [plain, given]) {
+        expect(result).toMatchObject({ ok: true, value: { ok: true, unchanged: true, props: { count: COUNT_FIELD } } })
+      }
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the text of the check problems, and the value, and sends no input, for a wrong type',
+    async () => {
+      const r = await rig()
+      const result = await writeScript(r.context, { target: 'product', name: 'Color', code: COLOR_WRONG })
+      expect(result.ok).toBe(false)
+      const text = errorText(result)
+      expect(text.split('\n')[0]).toBe('The check found problems, so the script Color was not written.')
+      expect(text).toMatch(/^- Color\.ts:2:\d+ TS2322: /m)
+      expect(result.ok ? undefined : result.value).toMatchObject({ ok: false, passes: false, more: 0, warnings: [] })
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'ends at the limit of the check with its text, and sends no input',
+    async () => {
+      const checker = createCodeChecker({ timeoutMs: 5000 })
+      checkers.push(checker)
+      const r = await rig({ checker })
+      const result = await writeScript(r.context, { target: 'product', name: 'Color', code: UNION })
+      expect(errorText(result)).toMatch(/^The check did not end in 5 seconds, so it was stopped\./)
+      expect(r.hub.record()).toEqual([])
+    },
+    LIMIT_TEST_TIMEOUT,
+  )
+
+  it('gives the message of a CodeCheckError of the check, and sends no input', async () => {
+    const r = await rig({ checker: failing(new CodeCheckError('failed', 'The check failed: x')) })
+    expect(errorText(await writeScript(r.context, { target: 'product', name: 'Color', code: HOLD }))).toBe(
+      'The check failed: x',
+    )
+    expect(r.hub.record()).toEqual([])
+  })
+
+  it('gives the message of a FolderError of the check, and sends no input', async () => {
+    const r = await rig({ checker: failing(new FolderError('The file a.ts is not a regular file.')) })
+    expect(errorText(await writeScript(r.context, { target: 'product', name: 'Color', code: HOLD }))).toBe(
+      'The file a.ts is not a regular file.',
+    )
+    expect(r.hub.record()).toEqual([])
+  })
+
+  it(
+    'gives the error of a script with no sidecar, with no check',
+    async () => {
+      const { checker, calls } = recording()
+      const r = await rig({ checker })
+      const result = await writeScript(r.context, { target: 'product', name: 'Flicker', code: HOLD })
+      expect(errorText(result)).toBe(
+        'The script Flicker has no sidecar. Give the argument sidecar with the ID of its component type.',
+      )
+      expect(calls).toEqual([])
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  describe('the check', () => {
+    it(
+      'gets the texts of the role of the part and the sidecar text of the state when the call has no sidecar',
+      async () => {
+        const { checker, calls } = recording()
+        const r = await rig({ checker, productFiles: { 'scripts/Color.ts': '// edited in the state\n' } })
+        await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+        expect(calls).toHaveLength(1)
+        const [kind, name, code, sidecar, , files] = calls[0] ?? []
+        expect([kind, name, code]).toEqual(['script', 'Count', COUNT_TEN])
+        expect(sidecar).toBe(r.productCode()['scripts/Count.script.json'])
+        expect(files.folder).toBe(SCRIPTS)
+        expect(files.texts).toMatchObject({
+          'Color.ts': '// edited in the state\n',
+          'Count.ts': expect.any(String) as string,
+          'Count.script.json': expect.any(String) as string,
+        })
+        expect(Object.keys(files.texts ?? {}).every((file) => !file.includes('/'))).toBe(true)
+        expect(Object.keys(files.texts ?? {}).some((file) => file.endsWith('.tsx'))).toBe(false)
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'gets the keys of the sidecar of the state, with no props of the state, for a call with a sidecar',
+      async () => {
+        const { checker, calls } = recording()
+        const stateSidecar = JSON.stringify({
+          wish: { id: 'w_1' },
+          componentType: COUNTER,
+          props: { old: COUNT_FIELD },
+        })
+        const r = await rig({ checker, productFiles: { 'scripts/Count.script.json': stateSidecar } })
+        await writeScript(r.context, {
+          target: 'product',
+          name: 'Count',
+          code: COUNT_TEN,
+          sidecar: { componentType: COUNTER },
+        })
+        const given = JSON.parse(calls[0][3]) as Record<string, unknown>
+        expect(given).toEqual({ wish: { id: 'w_1' }, componentType: COUNTER })
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'gets the props of the call, and the other keys of the state',
+      async () => {
+        const { checker, calls } = recording()
+        const stateSidecar = JSON.stringify({ wish: { id: 'w_1' }, componentType: COUNTER })
+        const r = await rig({ checker, productFiles: { 'scripts/Count.script.json': stateSidecar } })
+        await writeScript(r.context, {
+          target: 'product',
+          name: 'Count',
+          code: COUNT_TEN,
+          sidecar: { componentType: COUNTER, props: { count: COUNT_FIELD } },
+        })
+        expect(JSON.parse((calls[0]?.[3] as string | undefined) ?? '')).toEqual({
+          wish: { id: 'w_1' },
+          componentType: COUNTER,
+          props: { count: COUNT_FIELD },
+        })
+      },
+      TEST_TIMEOUT,
+    )
+  })
+
+  describe('the sidecar that is written', () => {
+    it(
+      'adds the prop map of the check, and keeps the other keys, when the sidecar of the state has no props',
+      async () => {
+        const stateSidecar = JSON.stringify({ wish: { id: 'w_1' }, componentType: COUNTER })
+        const r = await rig({ productFiles: { 'scripts/Count.script.json': stateSidecar } })
+        const result = await writeScript(r.context, {
+          target: 'product',
+          name: 'Count',
+          code: COUNT_TEN,
+          sidecar: { componentType: COUNTER },
+        })
+        expect(result).toMatchObject({ ok: true, value: { props: { count: COUNT_FIELD } } })
+        expect(r.productCode()['scripts/Count.script.json']).toBe(
+          `{\n  "componentType": "${COUNTER}",\n  "props": {\n    "count": "${COUNT_FIELD}"\n  },\n  "wish": {\n    "id": "w_1"\n  }\n}\n`,
+        )
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'adds the prop map of the check when the call has no sidecar and the state has no props',
+      async () => {
+        const stateSidecar = JSON.stringify({ componentType: COUNTER })
+        const r = await rig({ productFiles: { 'scripts/Count.script.json': stateSidecar } })
+        await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+        expect(JSON.parse(r.productCode()['scripts/Count.script.json'] ?? '')).toEqual({
+          componentType: COUNTER,
+          props: { count: COUNT_FIELD },
+        })
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'keeps the text of the sidecar of the state when the written sidecar is equal in value',
+      async () => {
+        const stateSidecar = `{ "wish": 1,\n "props": { "count": "${COUNT_FIELD}" }, "componentType": "${COUNTER}" }`
+        const r = await rig({ productFiles: { 'scripts/Count.script.json': stateSidecar } })
+        const result = await writeScript(r.context, {
+          target: 'product',
+          name: 'Count',
+          code: COUNT_TEN,
+          sidecar: { componentType: COUNTER, props: { count: COUNT_FIELD } },
+        })
+        expect(result).toMatchObject({ ok: true, value: { files: ['scripts/Count.ts'] } })
+        expect(r.productCode()['scripts/Count.script.json']).toBe(stateSidecar)
+        expect(Object.keys((r.hub.record()[0]?.payload as { files: object }).files)).toEqual(['scripts/Count.ts'])
+      },
+      TEST_TIMEOUT,
+    )
+  })
+
+  describe('a refusal before the input', () => {
+    it('refuses a name that is not correct, with the text of readScript', async () => {
+      const r = await rig()
+      expect(errorText(await writeScript(r.context, { target: 'product', name: '../x', code: HOLD }))).toBe(
+        'The name "../x" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.',
+      )
+      expect(r.hub.record()).toEqual([])
+    })
+
+    it('refuses the target product when there is no product', async () => {
+      const r = await rig({ noProduct: true })
+      expect(errorText(await writeScript(r.context, { target: 'product', name: 'Count', code: HOLD }))).toBe(
+        'The workbench has no product.',
+      )
+    })
+
+    it('refuses a target with no scripts folder', async () => {
+      const r = await rig({ folders: { product: { views: VIEWS } } })
+      expect(errorText(await writeScript(r.context, { target: 'product', name: 'Count', code: HOLD }))).toBe(
+        'The product has no scripts folder.',
+      )
+    })
+
+    it('refuses a folder that is only read', async () => {
+      const r = await rig({
+        folders: { workbench: { views: WB_VIEWS, scripts: WB_SCRIPTS, readOnly: ['scripts'] } },
+      })
+      expect(errorText(await writeScript(r.context, { target: 'workbench', name: 'AppBar', code: HOLD }))).toMatch(
+        /^The scripts folder of the workbench is only read.*so the script AppBar was not written\.$/,
+      )
+      expect(r.hub.record()).toEqual([])
+    })
+
+    it('refuses a name that differs only in case from a name of the state', async () => {
+      const r = await rig()
+      const result = await writeScript(r.context, {
+        target: 'product',
+        name: 'count',
+        code: HOLD,
+        sidecar: { componentType: COUNTER },
+      })
+      expect(errorText(result)).toBe(
+        'The name count differs only in case from the script Count. Use the name Count, or a different name.',
+      )
+      expect(r.hub.record()).toEqual([])
+    })
+
+    it(
+      'refuses a file on the disk that is a link, and changes no file',
+      async () => {
+        const folder = await tempDir()
+        const outside = await tempDir()
+        await writeFile(join(outside, 'target.ts'), 'export {}\n')
+        await symlink(join(outside, 'target.ts'), join(folder, 'Leak.ts'))
+        const r = await rig({ folders: { product: { scripts: folder, views: VIEWS } } })
+        const result = await writeScript(r.context, {
+          target: 'product',
+          name: 'Leak',
+          code: HOLD,
+          sidecar: { componentType: SPRITE },
+        })
+        expect(errorText(result)).toBe(
+          'The file scripts/Leak.ts of the product is not in the state (for example a link, or a file that is not text or is too large), so the script Leak was not written. Remove or rename the file, and write the script again.',
+        )
+        expect(r.hub.record()).toEqual([])
+        expect(await readFile(join(outside, 'target.ts'), 'utf8')).toBe('export {}\n')
+        expect(await readdir(folder)).toEqual(['Leak.ts'])
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'refuses a regular file on the disk that is not in the state',
+      async () => {
+        const folder = await tempDir()
+        await writeFile(join(folder, 'Stray.script.json'), '{}\n')
+        const r = await rig({ folders: { product: { scripts: folder, views: VIEWS } } })
+        const result = await writeScript(r.context, {
+          target: 'product',
+          name: 'Stray',
+          code: HOLD,
+          sidecar: { componentType: SPRITE },
+        })
+        expect(errorText(result)).toMatch(/^The file scripts\/Stray\.script\.json of the product is not in the state/)
+        expect(r.hub.record()).toEqual([])
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'refuses a helper file, which has no sidecar',
+      async () => {
+        const r = await rig({ productFiles: { 'scripts/Util.ts': 'export const x = 1\n' } })
+        const result = await writeScript(r.context, {
+          target: 'product',
+          name: 'Util',
+          code: HOLD,
+          sidecar: { componentType: SPRITE },
+        })
+        expect(errorText(result)).toBe(
+          'The file Util.ts is a helper file (it has no sidecar), so the script Util was not written.',
+        )
+        expect(r.hub.record()).toEqual([])
+      },
+      TEST_TIMEOUT,
+    )
+  })
+
+  describe('the result of the hub', () => {
+    it(
+      'gives the text of the store, with the problem of the limit of the files, and does not change the part',
+      async () => {
+        const filler: Record<string, string> = {}
+        const base = Object.keys(await load(SCRIPTS, 'scripts')).length + Object.keys(await load(VIEWS, 'views')).length
+        for (let index = 0; index < 999 - base; index += 1) {
+          filler[`scripts/F${String(index)}.js`] = ''
+        }
+        const r = await rig({ productFiles: filler })
+        const before = r.productCode()
+        const result = await writeScript(r.context, {
+          target: 'product',
+          name: 'Hold',
+          code: HOLD,
+          sidecar: { componentType: SPRITE },
+        })
+        expect(errorText(result)).toMatch(/^The store refused the change\.\n- .*1000/)
+        expect(r.productCode()).toBe(before)
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'gives The wish session is closed. for a close before the input, and sends no input',
+      async () => {
+        let open = true
+        let reached: () => void = () => undefined
+        const holding = new Promise<void>((resolve) => {
+          reached = resolve
+        })
+        let release: () => void = () => undefined
+        const released = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        const r = await rig({
+          isOpen: () => open,
+          holdBeforeSubmit: async () => {
+            reached()
+            await released
+          },
+        })
+        const call = writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+        await within(holding, HOLD_LIMIT_MS)
+        open = false
+        release()
+        expect(errorText(await call)).toBe(SESSION_CLOSED)
+        expect(NO_SET_FILES(r)).toEqual([])
+      },
+      TEST_TIMEOUT,
+    )
+  })
+
+  describe('a hand edit during the check', () => {
+    const held = async (path: string, edit: string, setup: Setup = {}) => {
+      let reached: () => void = () => undefined
+      const holding = new Promise<void>((resolve) => {
+        reached = resolve
+      })
+      let release: () => void = () => undefined
+      const released = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const r = await rig({
+        ...setup,
+        holdBeforeSubmit: async () => {
+          reached()
+          await released
+        },
+      })
+      const call = writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+      await within(holding, HOLD_LIMIT_MS)
+      const person = r.hub.attach({ id: 'person', kind: 'input' })
+      const accepted = await person.submit(codeInputs('product-code').setFiles({ [path]: edit }))
+      expect(accepted.ok).toBe(true)
+      release()
+      return { r, result: await call }
+    }
+
+    it(
+      'refuses the write, sends no input of the wish, and keeps the hand edit of the code file',
+      async () => {
+        const { r, result } = await held('scripts/Count.ts', '// by hand\n')
+        expect(errorText(result)).toBe(
+          'The script Count changed while the check ran, so it was not written. Read it again, and keep each hand edit.',
+        )
+        expect(wishInputs(r)).toEqual([])
+        expect(r.productCode()['scripts/Count.ts']).toBe('// by hand\n')
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'refuses the write for a hand edit of the sidecar',
+      async () => {
+        const edit = JSON.stringify({ componentType: COUNTER, props: { count: COUNT_FIELD }, note: 1 })
+        const { r, result } = await held('scripts/Count.script.json', edit)
+        expect(errorText(result)).toMatch(/^The script Count changed while the check ran/)
+        expect(wishInputs(r)).toEqual([])
+        expect(r.productCode()['scripts/Count.script.json']).toBe(edit)
+      },
+      TEST_TIMEOUT,
+    )
+  })
+})
+
+describe('writeView', () => {
+  it(
+    'writes the code and the sidecar of a new view of the product in one input, with the kind first',
+    async () => {
+      const views = await tempDir()
+      const r = await rig({
+        productFiles: { 'views/Count.tsx': null, 'views/Count.view.json': null },
+        folders: { product: { views, scripts: SCRIPTS } },
+      })
+      const result = await writeView(r.context, {
+        target: 'product',
+        name: 'Pulse',
+        code: PULSE,
+        sidecar: { componentType: COUNTER },
+      })
+      expect(result).toMatchObject({
+        ok: true,
+        value: { files: ['views/Pulse.tsx', 'views/Pulse.view.json'], props: { count: COUNT_FIELD } },
+      })
+      expect(r.hub.record()).toHaveLength(1)
+      expect(r.hub.record()[0]).toMatchObject({ type: 'product-code/set-files' })
+      expect(r.hub.record()[0]?.source).toMatch(WISH_SOURCE)
+      expect(r.productCode()['views/Pulse.view.json']).toBe(
+        `{\n  "kind": "react",\n  "componentType": "${COUNTER}",\n  "props": {\n    "count": "${COUNT_FIELD}"\n  }\n}\n`,
+      )
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives ok and unchanged, and keeps the text of Count.view.json, for the view of the state',
+    async () => {
+      const r = await rig()
+      const code = r.productCode()['views/Count.tsx'] ?? ''
+      const before = r.productCode()['views/Count.view.json']
+      const result = await writeView(r.context, {
+        target: 'product',
+        name: 'Count',
+        code,
+        sidecar: { componentType: COUNTER, props: { count: COUNT_FIELD } },
+      })
+      expect(result).toMatchObject({ ok: true, value: { ok: true, unchanged: true } })
+      expect(r.hub.record()).toEqual([])
+      expect(r.productCode()['views/Count.view.json']).toBe(before)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the sidecar text of a view with a sidecar that is equal in value, with a new code',
+    async () => {
+      const r = await rig()
+      const before = r.productCode()['views/Count.view.json']
+      const code = PULSE.replaceAll('Pulse', 'Count').replace('Count {count}', 'Total {count}')
+      const result = await writeView(r.context, {
+        target: 'product',
+        name: 'Count',
+        code,
+        sidecar: { componentType: COUNTER, props: { count: COUNT_FIELD } },
+      })
+      expect(result).toMatchObject({ ok: true, value: { files: ['views/Count.tsx'] } })
+      expect(r.productCode()['views/Count.view.json']).toBe(before)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the check problems for a view that does not pass, and changes no file',
+    async () => {
+      const r = await rig()
+      const before = r.productCode()
+      const result = await writeView(r.context, { target: 'product', name: 'Count', code: COUNT_VIEW_WRONG })
+      expect(errorText(result).split('\n')[0]).toBe('The check found problems, so the view Count was not written.')
+      expect(r.hub.record()).toEqual([])
+      expect(r.productCode()).toBe(before)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'checks with the folder of the views, and the texts of the views of the part',
+    async () => {
+      const { checker, calls } = recording()
+      const r = await rig({ checker })
+      await writeView(r.context, { target: 'product', name: 'Pulse', code: PULSE, sidecar: { componentType: COUNTER } })
+      const [kind, , , sidecar, , files] = calls[0] ?? []
+      expect(kind).toBe('view')
+      expect(JSON.parse(sidecar)).toEqual({ kind: 'react', componentType: COUNTER })
+      expect(files.folder).toBe(VIEWS)
+      expect(Object.keys(files.texts ?? {})).toContain('Count.tsx')
+      expect(Object.keys(files.texts ?? {})).not.toContain('Color.ts')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses the views folder of the workbench when it is only read, with the text of the installed workbench',
+    async () => {
+      const r = await rig({ folders: { workbench: { views: WB_VIEWS, scripts: WB_SCRIPTS, readOnly: ['views'] } } })
+      const before = await readFile(join(WB_VIEWS, 'AppBar.tsx'), 'utf8')
+      const result = await writeView(r.context, { target: 'workbench', name: 'AppBar', code: PULSE })
+      expect(errorText(result)).toBe(
+        'The views folder of the workbench is only read (the views of the installed workbench), so the view AppBar was not written.',
+      )
+      expect(r.hub.record()).toEqual([])
+      expect(await readFile(join(WB_VIEWS, 'AppBar.tsx'), 'utf8')).toBe(before)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it('refuses a helper file of a view, which has no sidecar', async () => {
+    const r = await rig({ productFiles: { 'views/Util.tsx': 'export const x = 1\n' } })
+    const result = await writeView(r.context, {
+      target: 'product',
+      name: 'Util',
+      code: PULSE,
+      sidecar: { componentType: COUNTER },
+    })
+    expect(errorText(result)).toBe(
+      'The file Util.tsx is a helper file (it has no sidecar), so the view Util was not written.',
+    )
+    expect(r.hub.record()).toEqual([])
+  })
+
+  it('refuses a name that differs only in case from a view of the state', async () => {
+    const r = await rig()
+    const result = await writeView(r.context, {
+      target: 'product',
+      name: 'count',
+      code: PULSE,
+      sidecar: { componentType: COUNTER },
+    })
+    expect(errorText(result)).toBe(
+      'The name count differs only in case from the view Count. Use the name Count, or a different name.',
+    )
+  })
+
+  it(
+    'refuses the write for a hand edit of the code file during the check, and sends no input of the wish',
+    async () => {
+      let reached: () => void = () => undefined
+      const holding = new Promise<void>((resolve) => {
+        reached = resolve
+      })
+      let release: () => void = () => undefined
+      const released = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const r = await rig({
+        holdBeforeSubmit: async () => {
+          reached()
+          await released
+        },
+      })
+      const call = writeView(r.context, {
+        target: 'product',
+        name: 'Count',
+        code: PULSE.replaceAll('Pulse', 'Count').replace('Count {count}', 'Total {count}'),
+      })
+      await within(holding, HOLD_LIMIT_MS)
+      const person = r.hub.attach({ id: 'person', kind: 'input' })
+      await person.submit(codeInputs('product-code').setFiles({ 'views/Count.tsx': '// by hand\n' }))
+      release()
+      expect(errorText(await call)).toBe(
+        'The view Count changed while the check ran, so it was not written. Read it again, and keep each hand edit.',
+      )
+      expect(wishInputs(r)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+})

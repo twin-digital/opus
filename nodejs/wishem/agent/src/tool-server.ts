@@ -24,6 +24,8 @@ export interface ToolServerOptions {
   bytes?: Readonly<Partial<Record<Target, ByteWriter>>>
   /** The part of the byte index of each target. Default: `{ workbench: 'bytes', product: 'product-bytes' }`. */
   byteIndexes?: Readonly<Record<Target, string>>
+  /** The code part of each target. Default: `{ workbench: 'code', product: 'product-code' }`. */
+  codeParts?: Readonly<Record<Target, string>>
   /** Default 0: the system selects a port. */
   port?: number
   /** Default: `guide/` of the package. */
@@ -45,11 +47,13 @@ export interface ToolServer {
 
 const DEFAULT_STORES = { workbench: 'store', product: 'product' } as const
 const DEFAULT_BYTE_INDEXES = { workbench: 'bytes', product: 'product-bytes' } as const
+const DEFAULT_CODE_PARTS = { workbench: 'code', product: 'product-code' } as const
 
 /** Rejects when the server cannot listen. */
 export const startToolServer = async (options: ToolServerOptions): Promise<ToolServer> => {
   const stores = options.stores ?? DEFAULT_STORES
   const byteIndexes = options.byteIndexes ?? DEFAULT_BYTE_INDEXES
+  const codeParts = options.codeParts ?? DEFAULT_CODE_PARTS
   const guideFolder = options.guideFolder ?? GUIDE_FOLDER
   let url = ''
   const checker = createCodeChecker(options.checker)
@@ -68,9 +72,11 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         folders: options.folders,
         bytes: options.bytes ?? {},
         byteIndexes,
+        codeParts,
         guideFolder,
         checker,
         isOpen: session.isOpen,
+        record: () => options.hub.record(),
         ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),
       })
     },

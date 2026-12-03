@@ -16,9 +16,11 @@ const context = (): ToolContext => ({
   folders: {},
   bytes: {},
   byteIndexes: { workbench: 'bytes', product: 'product-bytes' },
+  codeParts: { workbench: 'code', product: 'product-code' },
   guideFolder: folder,
   checker: undefined as never,
   isOpen: () => true,
+  record: () => [],
 })
 
 beforeEach(async () => {

@@ -34,12 +34,15 @@ import {
   removeFieldSchema,
   setEnabledSchema,
   setFieldSchema,
+  writeScriptSchema,
+  writeViewSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
 import { putImage } from './tools/image-tool.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
+import { writeScript, writeView } from './tools/write-code.js'
 
 interface ToolDefinition<S extends z.ZodObject> {
   readonly name: string
@@ -99,6 +102,22 @@ const TOOLS = [
     schema: checkViewSchema,
     run: checkView,
     readOnly: true,
+  }),
+  defineTool({
+    name: 'writeScript',
+    description:
+      'Writes the code of a script of the workbench or of the product, after the same check as checkScript. The code must pass the check, or nothing is written. Gives seq, the files that changed, props, and the warnings, or unchanged when the state already has the code. Give the argument sidecar for a script that has no sidecar file. A write changes the code and the sidecar in one input, and a person can rewind it.',
+    schema: writeScriptSchema,
+    run: writeScript,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'writeView',
+    description:
+      'Writes the code of a React view of the workbench or of the product, after the same check as checkView. The code must pass the check, or nothing is written. Gives seq, the files that changed, props, the warnings, and for a view of the workbench the generated types, or unchanged when the state already has the code. Give the argument sidecar for a view that has no sidecar file. A write changes the code and the sidecar in one input, and a person can rewind it.',
+    schema: writeViewSchema,
+    run: writeView,
+    idempotent: true,
   }),
   defineTool({
     name: 'addComponentType',

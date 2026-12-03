@@ -131,6 +131,55 @@ A name matches `^[A-Za-z][A-Za-z0-9]*$`. A tool reads no file out of its folder,
 
 `checkScript` and `checkView` check code with the code checker. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). With no `sidecar`, the tool reads `<name>.script.json` or `<name>.view.json` of the folder. The tool gives `passes`, `problems`, `more`, `warnings`, and, when the sidecar gives types, `props` and `types`. A sidecar with no `props` gets the prop map of the labels. A check writes no file. Each check tool has `readOnlyHint: true`.
 
+## The write tools
+
+`writeScript` and `writeView` write code to the state. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). A write checks the code first, with the same check and the same files of the state as `checkScript` and `checkView`. Code that does not pass the check is not written.
+
+A write is one `set-files` input of the code part of the target, with the wish ID as the source. The option `codeParts` of `startToolServer` names the code part of each target. The default is `{ workbench: 'code', product: 'product-code' }`. The input holds only the files whose text changes: `scripts/<name>.ts` and `scripts/<name>.script.json`, or `views/<name>.tsx` and `views/<name>.view.json`. The tool does not wait for the storage to write the files.
+
+The sidecar of a write always has a prop map:
+
+- With the argument `sidecar`, the tool writes `componentType` and `props`, and keeps each other key of the sidecar of the state. With no `props`, the map is the prop map of the check. A view sidecar has `kind: "react"`.
+- With no argument `sidecar`, the tool uses the sidecar of the state, and adds the prop map of the check when it has none.
+- A sidecar that is equal in value to the sidecar of the state keeps its text.
+
+The result of a write is `{ ok, seq, files, props, warnings }`, with `types` for a view of the workbench. When the state already has the code and the sidecar, the result is `{ ok, unchanged: true, props, warnings }` and the tool sends no input.
+
+A write sends no input, and gives an error result, in these cases:
+
+- The check finds problems. The text starts with `The check found problems, so the script <name> was not written.` and has one line for each problem: `- <file>:<line>:<column> <code>: <message>`. The value holds `passes: false`, `problems`, `more`, and `warnings`.
+- The name is not correct, the target has no product or no folder, or the folder is only read. The option `folders` of `startToolServer` marks a folder as only read with `readOnly: ['views']` or `readOnly: ['scripts']`.
+- The name differs only in case from a name of the state.
+- The disk has a file at the path of the write that the state does not have (for example a link).
+- The state has the code file of the name and no sidecar of that name (a helper file).
+- The session closes before the input.
+- A hand edit changes the code file or the sidecar during the check: `The script <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
+
+Each write tool has `destructiveHint: false` and `idempotentHint: true`. A second call with the same arguments sends no input.
+
+Example of a write:
+
+```json
+{
+  "tool": "writeScript",
+  "arguments": {
+    "target": "product",
+    "name": "Count",
+    "code": "import type { Handlers } from './Count.script.gen.js'\n\nexport default {\n  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 10 } : undefined),\n} satisfies Handlers\n"
+  }
+}
+```
+
+```json
+{
+  "ok": true,
+  "seq": 9,
+  "files": ["scripts/Count.ts"],
+  "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" },
+  "warnings": []
+}
+```
+
 ## The change tools
 
 Each change tool has the argument `target`: `workbench` or `product`. The tool checks the target first. The target `product` with no product gives the error `The workbench has no product.` and sends no input.

@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { createStore } from '@thrashplay/wishem-core'
-import type { Model } from '@thrashplay/wishem-core'
+import { createCode, createStore } from '@thrashplay/wishem-core'
+import type { CodePart, Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { createCodeChecker } from './check/checker.js'
@@ -50,9 +50,11 @@ export const toolContext = (
   folders,
   bytes: {},
   byteIndexes: { workbench: 'bytes', product: 'product-bytes' },
+  codeParts: { workbench: 'code', product: 'product-code' },
   guideFolder: '',
   checker,
   isOpen: () => true,
+  record: () => hub.record(),
 })
 
 export interface Fixture {
@@ -62,16 +64,22 @@ export interface Fixture {
   stop(): Promise<void>
 }
 
-/** A hub with a store, a tool server on port 0, and a guide folder of `mkdtemp`. */
+/** A hub with a store, code parts, a tool server on port 0, and a guide folder of `mkdtemp`. */
 export const startFixture = async (
-  options: Partial<ToolServerOptions> & { model?: Model; product?: Model } = {},
+  options: Partial<ToolServerOptions> & {
+    model?: Model
+    product?: Model
+    /** The files of each code part, by the ID of the part. */
+    code?: Readonly<Record<string, CodePart>>
+  } = {},
 ): Promise<Fixture> => {
-  const { model = MODEL, product, ...serverOptions } = options
+  const { model = MODEL, product, code = {}, ...serverOptions } = options
   const guideFolder = await mkdtemp(join(tmpdir(), 'wishem-agent-'))
   await writeFile(join(guideFolder, 'model-contract.md'), '# Model contract\n\nThe model has entities.\n')
   const stores = [
     createStore({ model }),
     ...(product === undefined ? [] : [createStore({ id: 'product', model: product })]),
+    ...Object.entries(code).map(([id, files]) => createCode({ id, files })),
   ]
   const hub = createHub({ subsystems: stores })
   hub.start()
