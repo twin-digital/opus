@@ -122,6 +122,8 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
   // The paths whose file was on the disk while it was not state, and the roles that could not be listed at the start.
   const foreign = new Set<string>()
   const foreignRoles = new Set<CodeRole>()
+  // The paths that the storage wrote: they are state, so a rewind removes them.
+  const written = new Set<string>()
   const unremoved = new Set<string>()
   const startPart = hub.read()[id] as CodePart
   for (const [key, reason] of options.first.held) {
@@ -556,6 +558,7 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
           lines.push(`wishem: ${absolute(key)} was edited by hand at the same time, so the edit stays`)
         }
         setSynced(key, disk ?? undefined)
+        written.delete(key)
       }
       for (const role of folderLines) {
         lines.push(`wishem: the folder ${rootOf(role) as string} is only read, so the state follows its files`)
@@ -587,7 +590,10 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         }
         continue
       }
-      if ((fresh[key] as string | undefined) === undefined && (foreign.has(key) || foreignRoles.has(role))) {
+      if (
+        (fresh[key] as string | undefined) === undefined &&
+        (foreign.has(key) || (foreignRoles.has(role) && !written.has(key)))
+      ) {
         report.held.push(key)
         if (!unremoved.has(key)) {
           unremoved.add(key)
@@ -888,6 +894,10 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
           removal = undefined
         }
         setSynced(item.path, item.text ?? undefined)
+        if (item.text !== null) {
+          foreign.delete(item.path)
+          written.add(item.path)
+        }
         out.done.push(item)
         ;(item.text === null ? out.removed : out.written).push(item.path)
         continue

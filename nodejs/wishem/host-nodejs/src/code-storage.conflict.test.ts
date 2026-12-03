@@ -528,6 +528,9 @@ describe('a second process saves at the time of each write', () => {
         const onDisk = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === entry.text
         return !onDisk && !recorded.has(entry.text) && !replaced.includes(entry.text)
       })
+    // Most saves worked, and at least one save met a write of the storage.
+    expect(results.filter((entry) => entry.ok).length).toBeGreaterThan(ROUNDS / 2)
+    expect(rig.lines.filter((line) => line.includes('was edited by hand at the same time')).length).toBeGreaterThan(0)
     expect(results).toHaveLength(ROUNDS)
     expect(lost).toEqual([])
   }, 100_000)

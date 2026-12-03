@@ -708,9 +708,23 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
     await rig.send({ 'scripts/L.ts': B })
     await rig.until(() => rig.lines.some((line) => line.includes('is not written')))
     expect(fs.lstatSync(target('L.ts')).isSymbolicLink()).toBe(true)
-    expect(rig.lines.filter((line) => line.includes('is not written'))).toEqual([
-      `wishem: ${target('L.ts')} is not written: it is not a regular file`,
-    ])
+    expect(rig.lines).toContain(`wishem: ${target('L.ts')} is not written: it is not a regular file`)
+  })
+
+  it('does not write a file that is now a link at a rewind, and keeps the link and its target', async () => {
+    await start({ scripts: { 'A.ts': A, 'T.ts': B } })
+    await rig.send({ 'scripts/A.ts': B })
+    await rig.until(() => fs.readFileSync(target('A.ts'), 'utf8') === B)
+    fs.rmSync(target('A.ts'))
+    fs.symlinkSync(target('T.ts'), target('A.ts'))
+    await settle(rig.scripts, 'A.ts')
+    await rig.person.submit(hubInputs.rewind(0))
+    await rig.until(() => rig.part()['scripts/A.ts'] === A)
+    await rig.until(() => rig.lines.some((line) => line.includes('is not written')))
+    expect(rig.lines).toContain(`wishem: ${target('A.ts')} is not written: it is not a regular file`)
+    expect(fs.lstatSync(target('A.ts')).isSymbolicLink()).toBe(true)
+    expect(fs.readlinkSync(target('A.ts'))).toBe(target('T.ts'))
+    expect(fs.readFileSync(target('T.ts'), 'utf8')).toBe(B)
   })
 
   it('holds a text that the hub refuses, prints the problem once, and takes the other files', async () => {

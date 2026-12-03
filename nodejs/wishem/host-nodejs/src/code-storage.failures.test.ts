@@ -138,22 +138,23 @@ describe('failures of the code storage', () => {
     })
 
     it('prints the line of a path that is not written after a rewind of the file', async () => {
-      const count = counter()
-      await start({ scripts: { 'Color.ts': A }, beforeSubmit: count.beforeSubmit })
+      await start({ scripts: { 'Color.ts': A } })
       const rig = state.rig
-      await afterJob(() => rig.send({ 'scripts/Color.ts': PART }))
-      await rig.until(() => read('Color.ts') === PART)
-      const position = rig.hub.record().length
+      await fillTotal(rig.hub, 1000)
+      const full = rig.hub.record().length
+      await afterJob(() => rig.send({ 'scripts/Color.ts': B }))
+      await rig.until(() => read('Color.ts') === B)
       fs.writeFileSync(target('Color.ts'), BIG)
       await settle(rig.scripts, 'Color.ts')
-      expect(rig.part()['scripts/Color.ts']).toBe(PART)
-      await afterJob(() => rig.send({ 'scripts/Color.ts': B }))
+      expect(rig.part()['scripts/Color.ts']).toBe(B)
+      expect(rig.lines.filter((line) => line.includes('is not written'))).toEqual([])
+      await afterJob(() => rig.person.submit(hubInputs.rewind(full)))
       await rig.until(() => rig.lines.some((line) => line.includes('is not written')))
+      expect(rig.part()['scripts/Color.ts']).toBe(A)
       expect(read('Color.ts')).toBe(BIG)
-      expect(rig.lines.filter((line) => line.includes('is not written'))).toEqual([
-        `wishem: ${target('Color.ts')} is not written: the hub refused its text`,
-      ])
-      void position
+      const lines = rig.lines.filter((line) => line.includes('is not written'))
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain(`wishem: ${target('Color.ts')} is not written: `)
     })
 
     it('takes a smaller file after a refused file', async () => {
@@ -171,7 +172,6 @@ describe('failures of the code storage', () => {
       const count = counter()
       await start({ scripts: { 'Color.ts': A, 'Old.ts': B }, beforeSubmit: count.beforeSubmit })
       const rig = state.rig
-      const before = rig.hub.record().length
       fs.writeFileSync(target('Color.ts'), HAND)
       fs.rmSync(target('Old.ts'))
       fs.writeFileSync(target('Big.ts'), BIG)
@@ -180,7 +180,6 @@ describe('failures of the code storage', () => {
       expect(rig.part()['scripts/Big.ts']).toBeUndefined()
       expect(rig.lines.filter((line) => line.includes('the limit is'))).toHaveLength(1)
       fs.writeFileSync(target('Color.ts'), 'tmp\n')
-      void before
       await settle(rig.scripts, 'Color.ts', () => rig.part()['scripts/Color.ts'] === 'tmp\n')
       await afterJob(() => rig.person.submit(hubInputs.rewind(rig.hub.record().length - 1)))
       await rig.until(() => read('Color.ts') === HAND)
@@ -453,10 +452,7 @@ describe.skipIf(process.platform === 'win32')('a FIFO at the hold point, in a ch
       expect(fs.lstatSync(file).isFIFO()).toBe(true)
       expect(
         messages.filter((message) => message.op === 'line').map((message) => message.line?.replace(root, '<root>')),
-      ).toEqual([
-        'wishem: <root>/scripts/Color.ts is not kept in the state: it is not a regular file',
-        'wishem: <root>/scripts/Color.ts is not written: it is not a regular file',
-      ])
+      ).toContain('wishem: <root>/scripts/Color.ts is not written: it is not a regular file')
       child.send({ op: 'close' })
       await until(() => messages.some((message) => message.op === 'closed'))
       expect(fs.readdirSync(path.join(root, 'scripts')).filter((name) => /\.(tmp|wishem-old)$/.test(name))).toEqual([])

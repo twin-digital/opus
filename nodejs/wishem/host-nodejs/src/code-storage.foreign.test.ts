@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { hubInputs } from '@thrashplay/wishem-hub'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { fillTotal, useControlled } from './test/code.js'
 
@@ -33,6 +33,16 @@ describe('a rewind does not remove a file that was not state', () => {
   const file = (name: string, folder = state.rig.scripts) => path.join(folder, name)
   const keptLine = (name: string) => `wishem: ${file(name)} is not removed: it was not state at that position`
   const keptLines = () => state.rig.lines.filter((line) => line.includes('is not removed'))
+
+  // Runs before the hook of `useControlled`, so the rig is open.
+  afterEach(() => {
+    for (const folder of [state.rig.scripts, state.rig.views]) {
+      if (fs.existsSync(folder) && fs.lstatSync(folder).isDirectory()) {
+        expect(fs.readdirSync(folder).filter((name) => /^\..*\.(tmp|wishem-old)$/.test(name))).toEqual([])
+      }
+    }
+    hooks.readdir = undefined
+  })
 
   /**
    * `F.ts` is not state at the start. The test makes it a small file, rewinds to the first position, and then rewinds
@@ -218,6 +228,51 @@ describe('a rewind does not remove a file that was not state', () => {
     await vi.advanceTimersByTimeAsync(100)
     expect(fs.readFileSync(file('F.ts'), 'utf8')).toBe(SMALL)
     expect(keptLines()).toEqual([keptLine('F.ts')])
+  })
+
+  it('removes a file that the storage wrote, after a rewind to a position before the file was state', async () => {
+    await start({
+      scripts: { 'O.ts': A },
+      prepare: ({ scripts }) => {
+        fs.writeFileSync(path.join(scripts, 'F.ts'), 'x'.repeat(BIG + 1))
+      },
+    })
+    const rig = state.rig
+    fs.rmSync(file('F.ts'))
+    fs.writeFileSync(file('F.ts'), SMALL)
+    await settle(rig.scripts, 'F.ts', () => rig.part()['scripts/F.ts'] === SMALL)
+    fs.rmSync(file('F.ts'))
+    await settle(rig.scripts, 'F.ts', () => !('scripts/F.ts' in rig.part()))
+    const without = rig.hub.record().length
+    await afterJob(() => rig.send({ 'scripts/F.ts': MORE }))
+    await rig.until(() => fs.existsSync(file('F.ts')) && fs.readFileSync(file('F.ts'), 'utf8') === MORE)
+    await afterJob(() => rig.person.submit(hubInputs.rewind(without)))
+    await rig.until(() => !fs.existsSync(file('F.ts')))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(rig.part()['scripts/F.ts']).toBeUndefined()
+    expect(keptLines()).toEqual([])
+  })
+
+  it('removes a file that the storage wrote in a role that could not be listed at the start', async () => {
+    hooks.readdir = (folder) => {
+      if (folder.endsWith('scripts')) {
+        throw Object.assign(new Error('EACCES: cannot list'), { code: 'EACCES' })
+      }
+    }
+    await start({ scripts: { 'A.ts': A } }, false)
+    hooks.readdir = undefined
+    const rig = state.rig
+    rig.storage.watch()
+    await rig.until(() => 'scripts/A.ts' in rig.part())
+    const before = rig.hub.record().length
+    await afterJob(() => rig.send({ 'scripts/N.ts': MORE }))
+    await rig.until(() => fs.existsSync(file('N.ts')))
+    await afterJob(() => rig.person.submit(hubInputs.rewind(before)))
+    await rig.until(() => !fs.existsSync(file('N.ts')))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(fs.readdirSync(rig.scripts)).toEqual(['A.ts'])
+    expect(rig.part()['scripts/N.ts']).toBeUndefined()
+    expect(keptLines()).toEqual([])
   })
 
   for (const code of ['EACCES', 'EMFILE']) {

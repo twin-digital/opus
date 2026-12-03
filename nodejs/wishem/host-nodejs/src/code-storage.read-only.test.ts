@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { hubInputs } from '@thrashplay/wishem-hub'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Rig } from './test/code.js'
 import { useControlled } from './test/code.js'
@@ -11,27 +11,42 @@ const A = 'export const a = 1\n'
 const B = 'export const b = 2\n'
 const C = 'export const c = 3\n'
 
+/** Each call of `fs` that makes, moves, links, changes, or removes an entry. */
 const CHANGING = [
-  'writeFileSync',
-  'appendFileSync',
-  'writeSync',
-  'renameSync',
-  'linkSync',
-  'symlinkSync',
-  'unlinkSync',
-  'rmSync',
-  'rmdirSync',
-  'mkdirSync',
-  'chmodSync',
-  'chownSync',
-  'utimesSync',
-  'futimesSync',
-  'truncateSync',
-  'ftruncateSync',
-  'copyFileSync',
-  'cpSync',
-  'mkdtempSync',
+  'writeFile',
+  'appendFile',
+  'rename',
+  'link',
+  'symlink',
+  'unlink',
+  'rm',
+  'rmdir',
+  'mkdir',
+  'chmod',
+  'chown',
+  'lchown',
+  'lchmod',
+  'utimes',
+  'lutimes',
+  'truncate',
+  'copyFile',
+  'cp',
+  'mkdtemp',
 ] as const
+const CHANGING_SYNC = [
+  ...CHANGING.map((name) => `${name}Sync`),
+  'writeSync',
+  'futimesSync',
+  'ftruncateSync',
+  'fchmodSync',
+  'fchownSync',
+]
+
+const WRITE_MASK =
+  fs.constants.O_WRONLY | fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_APPEND
+
+const writesOf = (flags: unknown) =>
+  typeof flags === 'string' ? flags !== 'r' : (((flags as number | undefined) ?? 0) & WRITE_MASK) !== 0
 
 /** The calls of the person are not calls of the storage. */
 const byHand = Object.assign(
@@ -50,6 +65,14 @@ describe('a folder that is only read', () => {
   const { state, start, settle, afterJob } = useControlled()
   const viewPath = (name: string) => path.join(state.rig.views, name)
 
+  // Runs before the hook of `useControlled`, so the rig is open. The views folder keeps the files of the person.
+  afterEach(() => {
+    const left = (folder: string) =>
+      fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => /^\..*\.(tmp|wishem-old)$/.test(name)) : []
+    expect(left(state.rig.scripts)).toEqual([])
+    expect(left(state.rig.views).filter((name) => !name.startsWith('.AppBar.tsx.1a2b3c4d.'))).toEqual([])
+  })
+
   /** The names, the bytes, the inode numbers, and the modification times of the folder. */
   const snapshot = () =>
     fs
@@ -60,7 +83,7 @@ describe('a folder that is only read', () => {
         return `${name}:${fs.readFileSync(viewPath(name), 'utf8')}:${String(info.ino)}:${String(info.mtimeNs)}`
       })
 
-  /** Records each call of `fs` that changes an entry of the folder. */
+  /** Records each call of `fs`, `fs.promises`, and the callback functions that changes an entry of the folder. */
   const spy = () => {
     const calls: string[] = []
     const inside = (value: unknown) =>
@@ -68,31 +91,33 @@ describe('a folder that is only read', () => {
       typeof value === 'string' &&
       (state.rig as Rig | undefined) !== undefined &&
       value.startsWith(state.rig.views)
-    for (const name of CHANGING) {
-      const actual = fs[name] as (...args: unknown[]) => unknown
+    const wrap = (owner: Record<string, unknown>, name: string, label: string, opens = false) => {
+      if (typeof owner[name] !== 'function') {
+        return
+      }
+      const actual = owner[name] as (...args: unknown[]) => unknown
       ;(
-        vi.spyOn(fs, name as 'writeFileSync') as { mockImplementation: (fn: (...args: unknown[]) => unknown) => void }
-      ).mockImplementation((...args: unknown[]) => {
-        if (args.slice(0, 2).some(inside)) {
-          calls.push(`${name} ${String(args[0])}`)
+        vi.spyOn(owner as Record<string, () => unknown>, name) as {
+          mockImplementation: (fn: (...args: unknown[]) => unknown) => void
         }
-        return actual(...args)
+      ).mockImplementation(function (this: unknown, ...args: unknown[]) {
+        const hit = opens ? inside(String(args[0])) && writesOf(args[1]) : args.slice(0, 2).some(inside)
+        if (hit) {
+          calls.push(`${label} ${String(args[0])}`)
+        }
+        return actual.apply(this, args)
       })
     }
-    const open = fs.openSync.bind(fs)
-    vi.spyOn(fs, 'openSync').mockImplementation((target: fs.PathLike, flags: number | string, ...rest: unknown[]) => {
-      const mask =
-        fs.constants.O_WRONLY |
-        fs.constants.O_RDWR |
-        fs.constants.O_CREAT |
-        fs.constants.O_TRUNC |
-        fs.constants.O_APPEND
-      const writes = typeof flags === 'string' ? flags !== 'r' : ((flags as number | undefined) ?? 0) & mask
-      if (inside(String(target)) && writes) {
-        calls.push(`openSync ${String(target)}`)
-      }
-      return (open as (...args: unknown[]) => number)(target, flags, ...rest)
-    })
+    for (const name of CHANGING_SYNC) {
+      wrap(fs, name, name)
+    }
+    for (const name of CHANGING) {
+      wrap(fs, name, `fs.${name}`)
+      wrap(fs.promises, name, `fs.promises.${name}`)
+    }
+    wrap(fs, 'openSync', 'openSync', true)
+    wrap(fs, 'open', 'fs.open', true)
+    wrap(fs.promises, 'open', 'fs.promises.open', true)
     return calls
   }
 
