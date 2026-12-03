@@ -10,7 +10,7 @@ import { GUIDE_FOLDER } from './guide.js'
 import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
 import type { WishSession } from './sessions.js'
-import type { Target, TargetFolders } from './tools/types.js'
+import type { ByteWriter, Target, TargetFolders } from './tools/types.js'
 
 export { WishSessionError } from './sessions.js'
 export type { WishSession } from './sessions.js'
@@ -20,6 +20,10 @@ export interface ToolServerOptions {
   /** The store of each target. Default: `{ workbench: 'store', product: 'product' }`. */
   stores?: Readonly<Record<Target, string>>
   folders: Readonly<Partial<Record<Target, TargetFolders>>>
+  /** The byte storage of each target. A target with no entry has no byte storage. */
+  bytes?: Readonly<Partial<Record<Target, ByteWriter>>>
+  /** The part of the byte index of each target. Default: `{ workbench: 'bytes', product: 'product-bytes' }`. */
+  byteIndexes?: Readonly<Record<Target, string>>
   /** Default 0: the system selects a port. */
   port?: number
   /** Default: `guide/` of the package. */
@@ -40,10 +44,12 @@ export interface ToolServer {
 }
 
 const DEFAULT_STORES = { workbench: 'store', product: 'product' } as const
+const DEFAULT_BYTE_INDEXES = { workbench: 'bytes', product: 'product-bytes' } as const
 
 /** Rejects when the server cannot listen. */
 export const startToolServer = async (options: ToolServerOptions): Promise<ToolServer> => {
   const stores = options.stores ?? DEFAULT_STORES
+  const byteIndexes = options.byteIndexes ?? DEFAULT_BYTE_INDEXES
   const guideFolder = options.guideFolder ?? GUIDE_FOLDER
   let url = ''
   const checker = createCodeChecker(options.checker)
@@ -60,6 +66,8 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         port: session.port,
         stores,
         folders: options.folders,
+        bytes: options.bytes ?? {},
+        byteIndexes,
         guideFolder,
         checker,
         isOpen: session.isOpen,

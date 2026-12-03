@@ -14,6 +14,8 @@ const context = (): ToolContext => ({
   port: undefined as never,
   stores: { workbench: 'store', product: 'product' },
   folders: {},
+  bytes: {},
+  byteIndexes: { workbench: 'bytes', product: 'product-bytes' },
   guideFolder: folder,
   checker: undefined as never,
   isOpen: () => true,

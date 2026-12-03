@@ -1,0 +1,138 @@
+[
+  {
+    "tool": "guide",
+    "arguments": {
+      "topic": "assets"
+    }
+  },
+  {
+    "tool": "putImage",
+    "arguments": {
+      "target": "product",
+      "name": "iron-ring",
+      "pixels": {
+        "palette": {
+          ".": "transparent",
+          "a": "#8a8f98",
+          "b": "#5b6068"
+        },
+        "rows": [
+          ".......bb.......",
+          "....bbbbbbbb....",
+          "...bbbaaaabbb...",
+          "..bbaaaaaaaabb..",
+          ".bbaaabbbbaaabb.",
+          ".bbaab....baabb.",
+          ".baab......baab.",
+          "bbaab......baabb",
+          "bbaab......baabb",
+          ".baab......baab.",
+          ".bbaab....baabb.",
+          ".bbaaabbbbaaabb.",
+          "..bbaaaaaaaabb..",
+          "...bbbaaaabbb...",
+          "....bbbbbbbb....",
+          ".......bb......."
+        ],
+        "scale": 4
+      }
+    }
+  },
+  {
+    "tool": "addAsset",
+    "arguments": {
+      "target": "product",
+      "components": [
+        {
+          "type": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2",
+          "fields": {
+            "fld_88820135-b958-4773-8066-73a2691fafa5": "$2.hash"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addEntity",
+    "arguments": {
+      "target": "product",
+      "components": [
+        {
+          "type": "ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93",
+          "fields": {
+            "fld_f2d89e57-4d4d-40a1-83b6-872b605cb182": "$3.asset"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "tool": "query",
+    "arguments": {
+      "target": "product",
+      "componentType": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    }
+  },
+  {
+    "tool": "putImage",
+    "arguments": {
+      "target": "product",
+      "pixels": {
+        "palette": {
+          ".": "transparent",
+          "a": "#8a8f98",
+          "b": "#5b6068"
+        },
+        "rows": [
+          ".......bb.......",
+          "....bbbbbbbb....",
+          "zz.bbbaaaabbb...",
+          "..bbaaaaaaaabb..",
+          ".bbaaabbbbaaabb.",
+          ".bbaab....baabb.",
+          ".baab......baab.",
+          "bbaab......baabb",
+          "bbaab......baabb",
+          ".baab......baab.",
+          ".bbaab....baabb.",
+          ".bbaaabbbbaaabb.",
+          "..bbaaaaaaaabb..",
+          "...bbbaaaabbb...",
+          "....bbbbbbbb....",
+          ".......bb......."
+        ],
+        "scale": 4
+      }
+    }
+  },
+  {
+    "tool": "putImage",
+    "arguments": {
+      "target": "product",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\"><circle cx=\"32\" cy=\"32\" r=\"24\" fill=\"none\" stroke=\"#8a8f98\" stroke-width=\"8\"/><script>alert(1)</script></svg>"
+    }
+  },
+  {
+    "tool": "removeAsset",
+    "arguments": {
+      "target": "product",
+      "asset": "$3.asset"
+    }
+  },
+  {
+    "tool": "putImage",
+    "arguments": {
+      "target": "product",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\"><circle cx=\"32\" cy=\"32\" r=\"24\" fill=\"none\" stroke=\"#8a8f98\" stroke-width=\"8\"/></svg>"
+    }
+  },
+  {
+    "tool": "setField",
+    "arguments": {
+      "target": "product",
+      "component": "$3.components.0",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5",
+      "value": "$9.hash"
+    }
+  }
+]

@@ -160,7 +160,7 @@ describe('setEnabled', () => {
     expect(productOf(f).entities[0]?.components[1]?.enabled).toBe(false)
   })
 
-  it.each([COUNTER, 'a_00000000-0000-4000-8000-000000000000'])('refuses %s and names the argument id', async (id) => {
+  it.each([COUNTER, COUNT_FIELD])('refuses %s and names the argument id', async (id) => {
     const f = await start()
     const result = await setEnabled(toolContext(f.hub), { target: 'product', id, enabled: true })
     expect(result.ok).toBe(false)

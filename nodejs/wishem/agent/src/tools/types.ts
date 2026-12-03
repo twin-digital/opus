@@ -1,4 +1,5 @@
-import type { Port } from '@thrashplay/wishem-hub'
+import type { ByteEntry } from '@thrashplay/wishem-core'
+import type { InputProblem, Port } from '@thrashplay/wishem-hub'
 import type { CodeChecker } from '../check/checker.js'
 
 export type Target = 'workbench' | 'product'
@@ -12,6 +13,22 @@ export interface TargetFolders {
   viewsImportRoot?: string
 }
 
+export interface PutBytesOptions {
+  mediaType?: string
+  name?: string
+}
+
+export type PutBytesResult =
+  { ok: true; hash: string; entry: ByteEntry } | { ok: false; reason: string; problems: readonly InputProblem[] }
+
+/**
+ * Keeps bytes in the byte storage of a target and gives their hash.
+ * `StoredBytes` of `host-nodejs` meets this type.
+ */
+export interface ByteWriter {
+  put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
+}
+
 export type ToolResult =
   | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly text?: string }
   | { readonly ok: false; readonly text: string; readonly value?: Readonly<Record<string, unknown>> }
@@ -20,6 +37,10 @@ export interface ToolContext {
   readonly port: Port
   readonly stores: Readonly<Record<Target, string>>
   readonly folders: Readonly<Partial<Record<Target, TargetFolders>>>
+  /** The byte storage of each target that has one. */
+  readonly bytes: Readonly<Partial<Record<Target, ByteWriter>>>
+  /** The part of the byte index of each target. */
+  readonly byteIndexes: Readonly<Record<Target, string>>
   readonly guideFolder: string
   readonly checker: CodeChecker
   readonly isOpen: () => boolean

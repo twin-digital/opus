@@ -82,10 +82,11 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has six topics:
+The guide has seven topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
+| `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
 | `renderers`             | The React, PixiJS, and Godot renderers and their views.                   |
 | `script-api`            | A script, its handlers, its context, the events, and a fault.             |
@@ -120,7 +121,7 @@ The file `prompt/system.md` is the system prompt of the agent. `SYSTEM_PROMPT_FI
 
 Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` gives the views folder and the scripts folder of each target. The target `product` with no product gives the error `The workbench has no product.`
 
-- `query` gives `componentTypes` and `entities` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The argument `componentType` limits the result to one component type. The result has no asset. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. A sidecar that does not parse is not in the result, and `warnings` names its file. After the lines of the sidecars, `warnings` has one line for each component reference of the target that is not valid, with the text of the warning of the validation. The target `workbench` is checked with the product as a target model, and the target `product` with no other model. The argument `componentType` limits these lines to the components of that type.
+- `query` gives `componentTypes`, `entities`, and `assets` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The number of components counts the entities and the assets. Each asset has `uses`: the number of `asset` field values of the entities and of the other assets that name it. Each value of a `bytes` field has `bytes`: the entry of the byte index of the target (`mediaType`, `size`, and `width` and `height` of an image with a size), or `null` when the byte index has no entry. The argument `componentType` limits the entities, the assets, and their components to that component type. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. A sidecar that does not parse is not in the result, and `warnings` names its file. After the lines of the sidecars, `warnings` has one line for each component reference of the target that is not valid, with the text of the warning of the validation. The target `workbench` is checked with the product as a target model, and the target `product` with no other model. The argument `componentType` limits these lines to the components of that type.
 - `readScript` gives `name`, `code` (`<name>.ts`), and `sidecar` (`<name>.script.json`) of a script.
 - `readView` gives `name`, `code` (`<name>.tsx`), and `sidecar` (`<name>.view.json`) of a view.
 
@@ -134,7 +135,7 @@ A name matches `^[A-Za-z][A-Za-z0-9]*$`. A tool reads no file out of its folder,
 
 Each change tool has the argument `target`: `workbench` or `product`. The tool checks the target first. The target `product` with no product gives the error `The workbench has no product.` and sends no input.
 
-Each call sends at most one input to the hub, through the port of the wish session. The source of the input is the wish ID. The tool makes each new ID (`ct_`, `fld_`, `e_`, `c_`). The caller never gives a new ID.
+Each call sends at most one input to the hub, through the port of the wish session. The source of the input is the wish ID. The tool makes each new ID (`ct_`, `fld_`, `e_`, `a_`, `c_`). The caller never gives a new ID.
 
 | Tool                  | Arguments                                                          | Result                                             |
 | --------------------- | ------------------------------------------------------------------ | -------------------------------------------------- |
@@ -144,15 +145,17 @@ Each call sends at most one input to the hub, through the port of the wish sessi
 | `removeField`         | `componentType`, `field`                                           | `warnings?`                                        |
 | `addEntity`           | `components?`, `enabled?`, `index?`                                | `entity`, `components` (the IDs in their order)    |
 | `removeEntity`        | `entity`                                                           |                                                    |
-| `addComponent`        | `entity`, `type`, `fields?`, `enabled?`, `index?`                  | `component`                                        |
+| `addComponent`        | `entity?`, `asset?`, `type`, `fields?`, `enabled?`, `index?`       | `component`                                        |
 | `removeComponent`     | `component`                                                        |                                                    |
 | `setField`            | `component`, `field`, `value`                                      |                                                    |
 | `clearField`          | `component`, `field`                                               |                                                    |
-| `setEnabled`          | `id` (`e_` or `c_`), `enabled`                                     |                                                    |
+| `setEnabled`          | `id` (`e_`, `a_`, or `c_`), `enabled`                              |                                                    |
+| `addAsset`            | `components?`, `enabled?`, `index?`                                | `asset`, `components` (the IDs in their order)     |
+| `removeAsset`         | `asset`                                                            |                                                    |
 
 A field is `{ label, type, accept?, requires? }`. `type` is one of the eight field types. `accept` is for `bytes` only. `requires` is the ID of a component type for an `asset` field, and a list of `{ name, type, accept? }` for a `component` field (`accept` of an item is one media type). A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values.
 
-`setEnabled` sends `set-entity-enabled` for an ID that starts with `e_`, and `set-component-enabled` for an ID that starts with `c_`. Another ID gives an error that names the argument `id`.
+`setEnabled` sends `set-entity-enabled` for an ID that starts with `e_`, `set-asset-enabled` for an ID that starts with `a_`, and `set-component-enabled` for an ID that starts with `c_`. Another ID gives an error that names the argument `id`.
 
 Each result that the hub accepts is `{ "ok": true, "seq": <n>, ...the new IDs }`. After `removeComponentType` and `removeField`, `warnings` has one line for each script or view sidecar of the target that names the removed component type (`The script Color names the removed component type.`) or maps a prop to the removed field (`The view Count maps the prop count to the removed field.`). A removal changes no sidecar.
 
@@ -166,9 +169,25 @@ Other error results:
 
 Each removal has `destructiveHint: true`.
 
+## The tool putImage
+
+`putImage` keeps an image in the byte storage of the target and gives its hash. It has the arguments `target`, `name?`, and exactly one of `pixels` and `svg`. `pixels` is `{ palette, rows, scale? }`: `palette` maps one character to a color, `rows` is a list of strings, and `scale` repeats each pixel (1 to 16). `pixels` gives a PNG. `svg` is SVG text, which the tool checks against an allow list. `name` is the name of the asset file of the first asset that uses the image.
+
+The tool calls `put` of the `ByteWriter` of the target, which is the option `bytes` of `startToolServer`. `putImage` sends no input of the wish. The result is `{ ok, hash, mediaType, size, width?, height? }`. The option `byteIndexes` names the part of the byte index of each target. The default is `{ workbench: 'bytes', product: 'product-bytes' }`.
+
+Error results:
+
+- `The <target> has no byte storage.` when the option `bytes` has no entry for the target.
+- `The call needs exactly one of the arguments "pixels" and "svg".`
+- A text that names the argument (and for a pixel, its row and column) for an image that is not correct.
+- `The byte storage could not keep the image: <message>` when `put` throws.
+- `The wish session is closed.` when the session closes before `put`.
+
+`putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
+
 ## Use in the workbench
 
-The `start` script of `@thrashplay/wishem-workbench-app` starts the tool server in the workbench process (`startToolServer({ hub, folders, port })`). It gives the hub of the workbench construct, and the folders of the views and of the product scripts:
+The `start` script of `@thrashplay/wishem-workbench-app` starts the tool server in the workbench process (`startToolServer({ hub, folders, bytes, port })`). It gives the hub of the workbench construct, the byte storage of each store (`bytes`), and the folders of the views and of the product scripts:
 
 - `workbench`: the folder `--views`.
 - `product` (only with `--product`): the folders `--product-views` and `--product-scripts`.

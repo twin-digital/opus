@@ -1,8 +1,8 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createStore } from '@thrashplay/wishem-core'
-import type { Model } from '@thrashplay/wishem-core'
+import { createByteIndex, createStore } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -64,6 +64,14 @@ interface QueryValue {
     components: number
   }[]
   entities: { components: { type: string; fields: unknown[] }[] }[]
+  assets: AssetValue[]
+}
+
+interface AssetValue {
+  id: string
+  enabled: boolean
+  uses: number
+  components: { type: string; typeLabel: string; fields: Record<string, unknown>[] }[]
 }
 
 const value = async (context: ToolContext, args: Parameters<typeof query>[1]) => {
@@ -135,6 +143,7 @@ describe('query for the product', () => {
           ],
         },
       ],
+      assets: [],
       warnings: [],
     })
   })
@@ -144,6 +153,7 @@ describe('query for the product', () => {
     expect(result.componentTypes.map((type) => type.label)).toEqual(['Color'])
     expect(result.entities).toHaveLength(1)
     expect(result.entities[0].components.map((component) => component.type)).toEqual([COLOR])
+    expect(result.assets).toEqual([])
   })
 
   it('gives an error result that names a component type that does not exist', async () => {
@@ -232,12 +242,205 @@ describe('the keys of a field and the assets', () => {
     })
     expect(result.componentTypes[1].fields[0]).toMatchObject({ type: 'asset', requires: IMAGE })
   })
+})
 
-  it('gives no asset and counts only the components of the entities', async () => {
-    const result = await value(contextOf(imageModel), { target: 'product' })
-    expect(result).not.toHaveProperty('assets')
+describe('the assets', () => {
+  const SPRITE = 'ct_0a1b2c3d-1111-4222-8333-44445555666a'
+  const SPRITE_IMAGE = 'fld_0a1b2c3d-1111-4222-8333-44445555666b'
+  const NOTE = 'ct_0a1b2c3d-1111-4222-8333-44445555666c'
+  const RING = 'a_0a1b2c3d-1111-4222-8333-444455556670'
+  const COIN = 'a_0a1b2c3d-1111-4222-8333-444455556671'
+  const OTHER_HASH = `sha256-${'b'.repeat(64)}`
+  const ENTRY = { mediaType: 'image/png', size: 302, width: 64, height: 64 }
+  const SVG_ENTRY = { mediaType: 'image/svg+xml', size: 9 }
+
+  const definitions: Model['definitions'] = [
+    { id: IMAGE, label: 'Image', fields: [{ id: BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+    { id: SPRITE, label: 'Sprite', fields: [{ id: SPRITE_IMAGE, label: 'image', type: 'asset', requires: IMAGE }] },
+    { id: NOTE, label: 'Note', fields: [] },
+  ]
+
+  const imageComponent = (suffix: string, hash: string) => ({
+    id: `c_0a1b2c3d-1111-4222-8333-4444555567${suffix}`,
+    type: IMAGE,
+    enabled: true,
+    fields: { [BYTES_FIELD]: hash },
+  })
+  const spriteComponent = (suffix: string, asset: string) => ({
+    id: `c_0a1b2c3d-1111-4222-8333-4444555567${suffix}`,
+    type: SPRITE,
+    enabled: true,
+    fields: { [SPRITE_IMAGE]: asset },
+  })
+  const noteComponent = (suffix: string) => ({
+    id: `c_0a1b2c3d-1111-4222-8333-4444555567${suffix}`,
+    type: NOTE,
+    enabled: true,
+    fields: {},
+  })
+  const entity = (components: Model['entities'][number]['components']) => ({
+    id: 'e_0a1b2c3d-1111-4222-8333-444455556680',
+    enabled: true,
+    components,
+  })
+
+  const model = (overrides: Partial<Model> = {}): Model => ({
+    assets: [{ id: RING, enabled: true, components: [imageComponent('20', HASH)] }],
+    definitions,
+    entities: [],
+    ...overrides,
+  })
+
+  /** A context whose hub holds the model as the product, the workbench as `store`, and the byte indexes. */
+  const indexed = (product: Model, indexes: Record<string, ByteIndexPart>, workbench: Model = MODEL): ToolContext => {
+    const hub = createHub({
+      subsystems: [
+        createStore({ model: workbench }),
+        createStore({ id: 'product', model: product }),
+        ...Object.entries(indexes).map(([id, entries]) => createByteIndex({ id, entries })),
+      ],
+    })
+    hub.start()
+    hubs.push(hub)
+    return toolContext(hub)
+  }
+
+  const firstField = (result: QueryValue) => result.assets[0].components[0].fields[0]
+
+  it('gives each asset with its components and counts the components of the assets', async () => {
+    const result = await value(contextOf(model()), { target: 'product' })
     expect(result.entities).toEqual([])
-    expect(result.componentTypes[0].components).toBe(0)
+    expect(result.assets).toHaveLength(1)
+    expect(result.assets[0]).toMatchObject({
+      id: RING,
+      enabled: true,
+      components: [{ type: IMAGE, typeLabel: 'Image' }],
+    })
+    expect(result.componentTypes[0].components).toBe(1)
+  })
+
+  it('counts the components of the entities and of the assets', async () => {
+    const context = contextOf(model({ entities: [entity([imageComponent('21', HASH)])] }))
+    const result = await value(context, { target: 'product' })
+    expect(result.componentTypes[0].components).toBe(2)
+  })
+
+  it('limits the entities, the assets, and the count to the component type', async () => {
+    const context = contextOf(
+      model({
+        assets: [
+          { id: RING, enabled: true, components: [imageComponent('20', HASH), noteComponent('22')] },
+          { id: COIN, enabled: true, components: [noteComponent('23')] },
+        ],
+        entities: [entity([noteComponent('24')])],
+      }),
+    )
+    const result = await value(context, { target: 'product', componentType: IMAGE })
+    expect(result.componentTypes.map((type) => type.label)).toEqual(['Image'])
+    expect(result.componentTypes[0].components).toBe(1)
+    expect(result.entities).toEqual([])
+    expect(result.assets.map((asset) => asset.id)).toEqual([RING])
+    expect(result.assets[0].components.map((component) => component.type)).toEqual([IMAGE])
+  })
+
+  it('counts the uses of an asset by the entities and by the other assets', async () => {
+    const context = contextOf(
+      model({
+        assets: [
+          { id: RING, enabled: true, components: [imageComponent('20', HASH)] },
+          { id: COIN, enabled: true, components: [imageComponent('28', OTHER_HASH), spriteComponent('25', RING)] },
+        ],
+        entities: [entity([spriteComponent('26', RING), spriteComponent('27', COIN)])],
+      }),
+    )
+    const result = await value(context, { target: 'product' })
+    expect(result.assets.map(({ id, uses }) => ({ id, uses }))).toEqual([
+      { id: RING, uses: 2 },
+      { id: COIN, uses: 1 },
+    ])
+  })
+
+  it('gives uses 0 for an asset that no field names', async () => {
+    const result = await value(contextOf(model()), { target: 'product' })
+    expect(result.assets[0].uses).toBe(0)
+  })
+
+  it('counts the uses when the filter hides the components that use the asset', async () => {
+    const context = contextOf(model({ entities: [entity([spriteComponent('26', RING)])] }))
+    const result = await value(context, { target: 'product', componentType: IMAGE })
+    expect(result.assets[0].uses).toBe(1)
+  })
+
+  it('gives the entry of a hash on a bytes field of an asset', async () => {
+    const result = await value(indexed(model(), { 'product-bytes': { [HASH]: ENTRY } }), { target: 'product' })
+    expect(firstField(result)).toEqual({ id: BYTES_FIELD, label: 'bytes', value: HASH, bytes: ENTRY })
+  })
+
+  it('gives null for a hash with no entry', async () => {
+    const result = await value(indexed(model(), { 'product-bytes': { [OTHER_HASH]: ENTRY } }), { target: 'product' })
+    expect(firstField(result)).toMatchObject({ value: HASH, bytes: null })
+  })
+
+  it('gives null when the target has no byte index', async () => {
+    const result = await value(indexed(model(), {}), { target: 'product' })
+    expect(firstField(result)).toMatchObject({ value: HASH, bytes: null })
+  })
+
+  it('gives the entry on a bytes field of an entity', async () => {
+    const context = indexed(model({ assets: [], entities: [entity([imageComponent('21', HASH)])] }), {
+      'product-bytes': { [HASH]: ENTRY },
+    })
+    const result = await value(context, { target: 'product' })
+    expect(result.entities[0].components[0].fields[0]).toMatchObject({ value: HASH, bytes: ENTRY })
+  })
+
+  it('gives each field the entry of its own hash, and no key bytes on an asset field', async () => {
+    const context = indexed(
+      model({
+        assets: [
+          { id: RING, enabled: true, components: [imageComponent('20', HASH)] },
+          { id: COIN, enabled: true, components: [imageComponent('28', OTHER_HASH), spriteComponent('29', RING)] },
+        ],
+      }),
+      { 'product-bytes': { [HASH]: ENTRY, [OTHER_HASH]: SVG_ENTRY } },
+    )
+    const [ring, coin] = (await value(context, { target: 'product' })).assets
+    expect(ring.components[0].fields[0]).toMatchObject({ bytes: ENTRY })
+    expect(coin.components[0].fields[0]).toMatchObject({ value: OTHER_HASH, bytes: SVG_ENTRY })
+    expect(coin.components[1].fields[0]).toEqual({ id: SPRITE_IMAGE, label: 'image', value: RING })
+  })
+
+  it('gives no key bytes for a field of a different type', async () => {
+    const result = await value(contextOf(await sampleProductModel()), { target: 'product' })
+    const field = result.entities[0].components[1].fields[0]
+    expect(field).toEqual({ id: COLOR_FIELD, label: 'color', value: '#1d4ed8' })
+    expect(field).not.toHaveProperty('bytes')
+  })
+
+  it('reads the part of the byte index of the product, not of the workbench', async () => {
+    const context = indexed(model(), {
+      bytes: { [HASH]: { mediaType: 'image/gif', size: 1 } },
+      'product-bytes': { [HASH]: ENTRY },
+    })
+    const result = await value(context, { target: 'product' })
+    expect(firstField(result)).toMatchObject({ bytes: ENTRY })
+  })
+
+  it('reads the part of the byte index of the workbench for the target workbench', async () => {
+    const context = indexed(
+      MODEL,
+      { bytes: { [HASH]: ENTRY }, 'product-bytes': { [HASH]: { mediaType: 'image/gif', size: 1 } } },
+      model(),
+    )
+    const result = await value(context, { target: 'workbench' })
+    expect(firstField(result)).toMatchObject({ bytes: ENTRY })
+  })
+
+  it('reads the part that byteIndexes names', async () => {
+    const base = indexed(model(), { custom: { [HASH]: ENTRY } })
+    const context = { ...base, byteIndexes: { workbench: 'bytes', product: 'custom' } }
+    const result = await value(context, { target: 'product' })
+    expect(firstField(result)).toMatchObject({ bytes: ENTRY })
   })
 })
 
