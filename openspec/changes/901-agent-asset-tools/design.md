@@ -7,7 +7,7 @@ See `proposal.md` for the reason. The brief #894 gives the decisions of the owne
 - The store has the inputs `add-asset`, `remove-asset`, `set-asset-enabled`, and `add-component` with `asset` (#895, #906). `remove-component`, `set-field`, `clear-field`, and `set-component-enabled` find a component of an asset. The tools `removeComponent`, `setField`, `clearField`, and `setEnabled` (with `c_`) thus work on an asset now.
 - A store with a byte index refuses a hash with no entry. `StoredBytes.put(data, { mediaType, name })` of `host-nodejs` writes the hidden store and sends `bytes/add` through the port of the storage subsystem (`model-folder-storage.ts`). `startConstruct` gives `Construct.bytes.store` and `Construct.bytes.product`. The tool server gets only `hub`, `stores`, and `folders` (`workbench-app/scripts/start.ts`).
 - The byte index part of `store` is `bytes`, of `product` is `product-bytes`.
-- `describeBytes` finds an SVG only when its `<svg` tag is in the first 1000 bytes. PixiJS draws no SVG (`SvgImageError`). React draws SVG with `<img>`. The Godot renderer (#899) is planned for PNG.
+- `describeBytes` finds an SVG only when the whole `<svg …>` start tag ends in the first 1000 bytes; else it gives `application/octet-stream`. PixiJS draws no SVG (`SvgImageError`). React draws SVG with `<img>`. The Godot renderer (#899) is planned for PNG.
 - `agent` depends on `core`, `hub`, `renderer-react`, `scripts`, and not on `host-nodejs`.
 
 ## Goals / Non-Goals
@@ -20,11 +20,11 @@ See `proposal.md` for the reason. The brief #894 gives the decisions of the owne
 
 ### D1. Question 3: both forms, and `pixels` is the form of a sprite
 
-`putImage` takes exactly one of `pixels` and `svg`. `pixels` gives a PNG, which React, PixiJS, and Godot draw. `svg` gives an SVG, which only React draws. The topic `assets` tells the agent to use `pixels` for a sprite, and `svg` only for an image that only a React view draws. Reason: a sprite must appear in each renderer, and a grid of pixels is the text form of pixel art. SVG costs little (a check and a `put`), and it gives smooth shapes to a React view.
+`putImage` takes exactly one of `pixels` and `svg`. `pixels` gives a PNG, which React, PixiJS, and Godot draw. `svg` gives an SVG, which only React draws. The topic `assets` tells the agent to use `pixels` for a sprite, and `svg` only for an image that only a React view draws. SVG gives smooth shapes to a React view.
 
 ### D2. `putImage` is a separate tool and sends no input of the wish
 
-`putImage` calls `put` of the byte storage of the target and gives the hash. The agent then sends the hash with `addAsset` or `setField`. `put` sends `bytes/add` through the port of the storage subsystem, as an import does. The change of the model is one input of the wish, so one undo removes it. A rewind keeps the byte index entry (spec "A rewind keeps the store and its byte index together"). Unused bytes stay in the hidden store until #902. `putImage` checks `isOpen()` and the target before `put`.
+`putImage` calls `put` of the byte storage of the target and gives the hash. The agent then sends the hash with `addAsset` or `setField`. `put` sends `bytes/add` through the port of the storage subsystem, as an import does. The change of the model is one input of the wish, so one undo removes it. A rewind keeps the byte index entry (spec "A rewind keeps the store and its byte index together"). Unused bytes stay in the hidden store until #902. `putImage` checks `isOpen()`, the target, and the image before `put`, so a refused image puts no bytes. `TOOLS` gets `putImage`, `addAsset`, and `removeAsset` after `setEnabled` (the read tools keep indexes 0 to 5). `putImage` is not read-only, not destructive, and idempotent (equal bytes give one hash). `addAsset` is not read-only, not destructive, and not idempotent. `removeAsset` is destructive.
 
 ### D3. The byte storage is an option of the tool server
 
@@ -36,18 +36,22 @@ See `proposal.md` for the reason. The brief #894 gives the decisions of the owne
 
 ### D5. The limits of putImage
 
-| Item              | Limit                                                                                                                                                             |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `palette`         | 1 to 64 keys. Each key is one code point that is not white space.                                                                                                 |
-| a color           | `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` (any case), or `transparent`                                                                                              |
-| `rows`            | 1 to 128 rows, each 1 to 128 code points, all of one length                                                                                                       |
-| `scale`           | an integer from 1 to 16, default 1; each side of the PNG is at most 1024                                                                                          |
-| `svg`             | 1 to 262144 bytes of UTF-8                                                                                                                                        |
-| the form of `svg` | white space, an optional `<?xml …?>`, then `<svg` in the first 1000 bytes; the tag has `xmlns="http://www.w3.org/2000/svg"` and `viewBox` or `width` and `height` |
-| refused in `svg`  | `<script`, `<!DOCTYPE`, an attribute that matches `on[a-z]+=`, and `javascript:` (any case)                                                                       |
-| `name`            | 1 to 64 code points, no control character                                                                                                                         |
+- `palette`: 1 to 64 keys. Each key is one code point that is not white space.
+- A color: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` (any case), or `transparent`.
+- `rows`: 1 to 128 rows, each 1 to 128 code points, all of one length.
+- `scale`: an integer from 1 to 16, default 1; each side of the PNG is at most 1024.
+- `svg`: 1 to 262144 bytes of UTF-8. White space, an optional `<?xml …?>`, then `<svg`. The whole start tag ends in the first 1000 bytes. It has `xmlns="http://www.w3.org/2000/svg"` and `viewBox` or `width` and `height`. Only the allow list below is allowed.
+- `name`: 1 to 64 code points, no control character.
 
-After `put`, a result entry for `svg` whose media type is not `image/svg+xml` is an error result: `The bytes are not an SVG image that the byte index knows.` Reason for the refusals: a person can open the asset file in a web browser.
+`checkSvg` parses the text with a namespace-aware rule and refuses text that is not well formed. It checks each element by its resolved namespace and local name: the namespace is the SVG namespace, and the local name is in the list (so `x:script` fails). It decodes each character reference in an attribute value before it checks the value.
+
+- Elements: `svg`, `g`, `defs`, `title`, `desc`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern`, `use`, `symbol`, `text`, `tspan`. Not allowed: `script`, `style`, `foreignObject`, `image`, `a`, and each animation element.
+- Attributes: `id`, `x`, `y`, `width`, `height`, `viewBox`, `preserveAspectRatio`, `d`, `cx`, `cy`, `r`, `rx`, `ry`, `x1`, `y1`, `x2`, `y2`, `points`, `transform`, `offset`, `opacity`, `fill`, `fill-opacity`, `fill-rule`, `clip-rule`, `clip-path`, `mask`, `stroke`, `stroke-width`, `stroke-opacity`, `stroke-linecap`, `stroke-linejoin`, `stroke-dasharray`, `stroke-dashoffset`, `stop-color`, `stop-opacity`, `gradientUnits`, `gradientTransform`, `patternUnits`, `font-family`, `font-size`, `font-weight`, `text-anchor`, `dx`, `dy`, `version`, `xmlns`, `xmlns:xlink`, `href`, `xlink:href`. An event attribute, `style`, and each other name are refused.
+- `href` and `xlink:href` hold only `#<id>`. A `url(` in a value holds only `url(#<id>)`. `@import` is refused.
+- Refused constructs: a DOCTYPE, an entity declaration, a CDATA section, a processing instruction other than the XML declaration at the start, and a named reference other than `amp`, `lt`, `gt`, `quot`, `apos`.
+- Each refusal names `svg` and the item.
+
+Reason: a person can open the asset file in a web browser, where each refused item can run a script or load an outside resource. `putImage` checks the image before `put`. When `put` still gives a media type other than `image/svg+xml` for `svg`, the result is an error: `The bytes are not an SVG image that the byte index knows.`
 
 ### D6. The asset tools
 
@@ -183,14 +187,14 @@ sequenceDiagram
 
 ## Failure Modes
 
-| Failure                                              | Behavior                                                            | Recovery                                                                                                                |
-| ---------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `putImage` ok, then `addAsset` refused or never sent | The hidden store and the byte index keep the hash; no asset         | `put` is idempotent (same bytes, same hash, at most one `add`); the agent corrects the call. #902 removes unused bytes. |
-| `put` refused by the hub (`not-running`)             | Error result with the reason; the blob can stay in the hidden store | Retry after the workbench runs                                                                                          |
-| `put` throws (disk full, no byte index)              | Error result `The byte storage could not keep the image: <message>` | None needed; no input was sent                                                                                          |
-| Session closed before `put`                          | `The wish session is closed.`; no `put`                             | None                                                                                                                    |
-| Two calls with equal bytes at one time               | `put` runs in order (its queue); one `add`                          | Idempotent                                                                                                              |
-| SVG that `describeBytes` does not find               | Error result of D5; the blob stays                                  | The agent corrects the SVG                                                                                              |
+| Failure                                              | Behavior                                                            | Recovery                                                                      |
+| ---------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `putImage` ok, then `addAsset` refused or never sent | Store and index keep the hash; no asset                             | The agent corrects the call (`put` is idempotent). #902 removes unused bytes. |
+| `put` refused by the hub (`not-running`)             | Error result with the reason                                        | Retry after the workbench runs                                                |
+| `put` throws (disk full, no byte index)              | Error result `The byte storage could not keep the image: <message>` | None needed; no input was sent                                                |
+| Session closed before `put`                          | `The wish session is closed.`; no `put`                             | None                                                                          |
+| Two calls with equal bytes at one time               | `put` runs in order (its queue); one `add`                          | Idempotent                                                                    |
+| SVG that `describeBytes` does not find               | Error result; index keeps an `octet-stream` entry                   | The agent corrects the SVG                                                    |
 
 ## Examples
 
@@ -216,37 +220,39 @@ No breaking change to a published package. The architecture document (`docs/arch
 ## Open work and issues of the same files
 
 - #1013 (draft PR #1059): changes `host-nodejs/src/start-construct.ts` and `nodejs/wishem/CLAUDE.md`, and nothing in `agent` or `workbench-app/scripts/start.ts`. This change reads `Construct.bytes` and changes the `agent` line of `CLAUDE.md`; the change that merges second merges `main` and keeps both texts.
-- #1065 (blocked by #1013): `model-folder-storage.ts`. This change does not touch it.
-- Bugs: #1183 (a test of the asset watch of `host-nodejs` fails at times): the tests of this change wait for the asset file with their own limit and do not use `writeAfter`. #1062 (PR #1182, a PNG with a wrong first byte): the encoder writes the correct signature; after #1182 merges, the PNG of `putImage` still gets `image/png`. #1007 (a component field in the UI) and #1137 (the code check and a slash) touch other files. This change fixes none of them.
 
 ## The test guide
 
 Each expected result is the result after the change, because the tools do not exist on `main`. Setup:
 
 ```bash
+export PATH=/home/sean/.nvm/versions/node/v26.13.1/bin:$PATH
 G=$(mktemp -d); W=nodejs/wishem
+pnpm build --filter "@thrashplay/wishem-*"
 cp -r $W/sample-product/model "$G/product"
+cp -r $W/workbench/model "$G/model"
 REWIND=$W/docs/milestones/a2-time/rewind-client.mjs
 ```
 
-1. `cd $W/workbench-app && node scripts/call-tools.ts --product "$G/product" --product-views ../sample-product/views/react --product-scripts ../sample-product/scripts --calls tests/fixtures/asset-calls.json`. The calls: (1) `guide` `assets`; (2) `putImage` with the ring grid of 16 by 16 of the fixture, `scale: 4`, `name: "iron-ring"`; (3) `addAsset` with `Image` and `bytes` `"$2.hash"`; (4) `addEntity` with `Sprite` and `image` `"$3.asset"`; (5) `query` with `componentType` `Image`; (6) `putImage` with a grid whose row 3 holds `z`; (7) `putImage` with SVG that holds `<script>`; (8) `removeAsset` `"$3.asset"`; (9) `putImage` with the SVG ring of the spec, `name: "iron-ring-svg"`; (10) `setField` of `"$3.components.0"` `bytes` with `"$9.hash"`. Expected: calls 1–5, 9, 10 are `ok`; call 2 gives `"width":64,"height":64,"mediaType":"image/png"`; call 5 gives the asset with `"uses":1` and the entry of the hash; calls 6 and 7 are errors that name row 3, column 1 and the script; call 8 is `error: The store refused the change.` with the problem that names the entity. Note the `seq` of call 4 (`S4`) and of call 10 (`S10`), and the line `wishem: link at <url>`.
-2. `ls "$G/product/assets"` prints `iron-ring.png`; `file` of it says `PNG image data, 64 x 64, 8-bit/color RGBA`. `state.json` holds one asset.
+1. `cd $W/workbench-app && node scripts/call-tools.ts --model "$G/model" --product "$G/product" --product-views ../sample-product/views/react --product-scripts ../sample-product/scripts --calls tests/fixtures/asset-calls.json`. The calls: (1) `guide` `assets`; (2) `putImage` with the ring grid of 16 by 16 of the fixture, `scale: 4`, `name: "iron-ring"`; (3) `addAsset` with `Image` and `bytes` `"$2.hash"`; (4) `addEntity` with `Sprite` and `image` `"$3.asset"`; (5) `query` with `componentType` `Image`; (6) `putImage` with a grid whose row 3 holds `z`; (7) `putImage` with SVG that holds `<script>`; (8) `removeAsset` `"$3.asset"`; (9) `putImage` with the SVG ring of the spec, (10) `setField` of `"$3.components.0"` `bytes` with `"$9.hash"`. Expected: calls 1–5, 9, 10 are `ok`; call 2 gives `"width":64,"height":64,"mediaType":"image/png"`; call 5 gives the asset with `"uses":1` and the entry of the hash; calls 6 and 7 are errors that name row 3, column 1 and the script; call 8 is `error: The store refused the change.` with the problem that names the entity. Note the `seq` of call 4 (`S4`) and of call 10 (`S10`), and the line `wishem: link at <url>`.
+2. `ls "$G/product/assets"` prints `iron-ring.svg` (the new version keeps the name of the file and gets the media type of the SVG, so no `iron-ring.png` exists), and the file holds the SVG text. `state.json` holds one asset with the SVG hash.
 3. Open the page, press Run, then Pause. The stage draws the SVG ring (call 10).
-4. `node $REWIND --url <url> --seq <S10-1>`. Expected: `"ok":true`, the stage draws the PNG ring, and `state.json` holds the hash of call 2. The restored value (PNG hash) differs from the current one (SVG hash).
+4. `node $REWIND --url <url> --seq <S10-1>`. Expected: `"ok":true`, the stage draws the PNG ring, `assets/iron-ring.png` holds the PNG again, `iron-ring.svg` does not exist, and `state.json` holds the hash of call 2. The restored value (PNG hash) differs from the current one (SVG hash).
 5. `node $REWIND --url <url> --seq <S4-1>`. Expected: the entity of the sprite is gone, the stage draws no ring, and the asset stays.
 6. Stop with Ctrl+C. Expected: exit code 0.
-7. Manual, with a real model (needs the wish box of #877): in the wish box type "make me an iron ring sprite". Expected: the agent calls `guide` `assets`, `putImage` with `pixels`, `addAsset`, and `addEntity` (or `addComponent`) with a `Sprite`; the ring appears on the stage; one undo removes the last change. An automated test cannot call a model, so this step stays manual. When #877 is not on `main`, the final reviewer reports the step as not doable.
+
+The step with a real model is in the test guide of #877.
 
 Automated tests (Task 6), with Node.js 26 like each test of real processes:
 
-- `workbench-app/src/start.asset-tools.guide.test.ts`: steps 1, 2, 4, 5, and 6 at the tool server level, with `startWorkbench` (ports 0, a `mkdtemp` copy), an MCP `Client` of a wish session, the real hub, and the real byte storage. It also checks that each change input has the wish ID as its source and that `putImage` sends none. The expected time of each step is below 1 second; each wait has a limit of 5 seconds; the start has 15 seconds and the close 10 seconds; the test timeout is 90 seconds, above the sum (about 75 seconds). The rewinds restore values that differ from the current ones (step 4: PNG hash after SVG hash; step 5: no entity after one entity). `afterEach` closes the workbench and removes the folder on a pass and on a failure.
-- `workbench-app/tests/agent-ring.guide.spec.ts` (Playwright): step 3 and 4 on the stage, with the helpers of `tests/bytes-support.ts` and its limits (`WAIT_MS` 10 seconds for each wait, test limit above the sum).
+- `workbench-app/src/start.asset-tools.guide.test.ts`: steps 1, 2, 4, 5, and 6 at the tool server level, with `startWorkbench` (ports 0, a `mkdtemp` copy), an MCP `Client` of a wish session, the real hub, and the real byte storage; it starts `call-tools.ts` as a child process for the exit check of step 6 (SIGINT, limit 10 seconds, `afterEach` kills the process group). It also checks that each change input has the wish ID as its source and that `putImage` sends none. The expected time of each step is below 1 second; each wait has a limit of 5 seconds; the start has 15 seconds and the close 10 seconds; the test timeout is 90 seconds, above the sum (about 75 seconds). The rewinds restore values that differ from the current ones (step 4: PNG hash after SVG hash; step 5: no entity after one entity). `afterEach` closes the workbench and removes the folder on a pass and on a failure.
+- `workbench-app/tests/agent-ring.guide.spec.ts` (Playwright): step 3 and 4 on the stage. The server `scripts/e2e-server.ts --agent-ring` (port 4196, folders `.e2e-agent-ring-*`) runs `tests/fixtures/asset-calls.json` with `callThroughClient` in its own process after the start, and writes the `seq` values to the route `/__agent-ring-seqs`. The test reads them and sends the rewinds through the link. It uses the helpers of `tests/bytes-support.ts` and its limits (`WAIT_MS` 10 seconds for each wait, test limit above the sum).
 
 ## Risks / Trade-offs
 
 - [The agent writes SVG for a sprite in a PixiJS product] → the topic `assets` and the description of `putImage` give the rule of D1.
 - [A grid of 128 by 128 is a large argument] → the limit keeps a call below about 17 KB of rows.
-- [The deny list of SVG is not a sanitizer] → the bytes server sends `Content-Security-Policy: sandbox`, and `<img>` runs no script; the list protects only a person who opens the file.
+- [The allow list of SVG is a narrow filter, not a sanitizer] → the bytes server sends `Content-Security-Policy: sandbox`, and `<img>` runs no script; the list protects a person who opens the file and a product that ships it.
 
 ## Migration Plan
 

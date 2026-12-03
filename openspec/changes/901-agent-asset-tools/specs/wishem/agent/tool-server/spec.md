@@ -1,5 +1,29 @@
 ## MODIFIED Requirements
 
+### Requirement: The tool server is an MCP endpoint on the loopback address
+
+The workbench process SHALL serve the tool server with the MCP transport Streamable HTTP at the path `/mcp`. The tool server SHALL listen only on `127.0.0.1`, on a port that the system selects. It SHALL accept a client of the MCP revision 2026-07-28 and a client of a 2025 revision.
+
+#### Scenario: The address
+
+- **WHEN** the workbench starts
+- **THEN** the tool server listens on `127.0.0.1` and on no other address, and its address has the form `http://127.0.0.1:<port>/mcp`
+
+#### Scenario: A connection from a different computer
+
+- **WHEN** the tool server runs, and a program connects to its port on a network address of the computer that is not the loopback address
+- **THEN** the connection is refused
+
+#### Scenario: The list of the tools
+
+- **WHEN** a client with the token of an open wish session sends `tools/list`
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, and `removeAsset` in that order, and no other tool
+
+#### Scenario: A client of a 2025 revision
+
+- **WHEN** a client starts with the `initialize` request of the revision 2025-06-18, with the token of an open wish session, and then calls `guide`
+- **THEN** the tool server gives the result of `initialize` and the result of `guide`
+
 ### Requirement: The tool server makes the IDs of new things
 
 The tools `addComponentType`, `addField`, `addEntity`, `addAsset`, and `addComponent` SHALL make each new ID with the prefix of its kind and a new UUID in lowercase, and SHALL give the IDs in the result. A change tool SHALL NOT take a new ID from the client.
@@ -154,7 +178,7 @@ The tool `putImage` with `pixels` SHALL make a PNG with 8-bit RGBA from a `palet
 
 ### Requirement: The tool putImage keeps an SVG image
 
-The tool `putImage` with `svg` SHALL keep the UTF-8 bytes of the text in the byte storage of the target with the media type `image/svg+xml`. The text SHALL start with an `<svg` start tag, after white space and an optional XML declaration, in its first 1000 bytes. The tag SHALL have the SVG namespace, and `viewBox` or both `width` and `height`.
+The tool `putImage` with `svg` SHALL keep the UTF-8 bytes of the text in the byte storage of the target with the media type `image/svg+xml`. The text SHALL start with an `<svg` start tag, after white space and an optional XML declaration. The whole start tag, up to its `>`, SHALL end in the first 1000 bytes, so that the byte index finds `image/svg+xml` for the same bytes. The tag SHALL have the SVG namespace, and `viewBox` or both `width` and `height`.
 
 #### Scenario: An SVG ring
 
@@ -175,6 +199,26 @@ The tool `putImage` SHALL give an error result and SHALL keep no bytes for argum
 - **WHEN** a client calls `putImage` with SVG text that holds a `<script>` element
 - **THEN** the result is an error result that names `svg` and the script, and the byte index has no new entry
 
+#### Scenario: A script that a browser runs
+
+- **WHEN** a client calls `putImage` with SVG text that holds one of: a prefixed element `<x:script xmlns:x="http://www.w3.org/2000/svg">`; an attribute `onload ="…"` with white space before `=`; `href="&#106;avascript:…"`; a `foreignObject` that holds an `iframe` with `srcdoc`; an `animate` that sets `href`
+- **THEN** each call gives an error result that names `svg` and the item, and the byte index has no new entry
+
+#### Scenario: An external load
+
+- **WHEN** a client calls `putImage` with SVG text that holds an `image` element, a `use` whose `href` does not start with `#`, a `style` element, or a `url(` whose argument does not start with `#`
+- **THEN** the result is an error result that names `svg` and the item
+
+#### Scenario: A start tag that ends after byte 1000
+
+- **WHEN** a client calls `putImage` with SVG text whose `<svg` start tag ends at byte 1001
+- **THEN** the result is an error result that names `svg` and the limit, and the byte index has no new entry
+
+#### Scenario: A start tag that ends at byte 1000
+
+- **WHEN** a client calls `putImage` with SVG text whose `<svg` start tag ends at byte 1000
+- **THEN** the result is `ok` with `mediaType: "image/svg+xml"`
+
 #### Scenario: Both forms
 
 - **WHEN** a client calls `putImage` with `pixels` and `svg`
@@ -182,7 +226,7 @@ The tool `putImage` SHALL give an error result and SHALL keep no bytes for argum
 
 ### Requirement: putImage writes through the byte storage of the target and sends no input of the wish
 
-The tool server SHALL take the byte storage of each target as an option. `putImage` SHALL send no input of the store of the target. When the target has no byte storage, or the wish session is closed, `putImage` SHALL give an error result and SHALL keep no bytes. The name SHALL be the name of the asset file when the hash gets its first asset file.
+The tool server SHALL take the byte storage of each target as an option. `putImage` SHALL send no input of the store of the target. When the target has no byte storage, or the wish session is closed, `putImage` SHALL give an error result and SHALL keep no bytes. The name SHALL be the name of a new asset file of a value that had no asset file. A new version of a value SHALL keep the name of its file.
 
 #### Scenario: A target with no byte storage
 
@@ -193,6 +237,11 @@ The tool server SHALL take the byte storage of each target as an option. `putIma
 
 - **WHEN** a client calls `putImage` with `name: "iron-ring"` and `pixels`, and then `addAsset` with an `Image` component that holds the hash
 - **THEN** the product model folder holds `assets/iron-ring.png` with the bytes of the hash
+
+#### Scenario: A new version keeps the name
+
+- **WHEN** a client calls `putImage` with `name: "iron-ring"` and `pixels`, then `addAsset` with the hash, then `putImage` with `name: "other"` and `svg`, then `setField` with the SVG hash
+- **THEN** the product model folder holds `assets/iron-ring.svg` with the SVG text, and holds no `assets/iron-ring.png` and no `assets/other.svg`
 
 #### Scenario: No input of the wish
 

@@ -14,7 +14,7 @@ The model, the store, and the byte storage have assets (#895, #896, #906), but t
 - `query` gives the assets, the number of uses of each asset, and the byte index entry of each `bytes` field value. The number of components of a component type also counts the components of the assets.
 - The tool server takes the byte storage of each target as an option. The `start` script of the workbench gives it.
 - A new guide topic `assets`: the collection, the field types `bytes` and `asset`, the three layers (bytes, asset, use), the two image forms, and an example. The topic `model-contract`, the system prompt, and the README name the new tools.
-- The test guide makes an iron ring sprite with the tool calls of the agent, and shows the ring on the stage. The step with a real model in the wish box needs #877.
+- The test guide makes an iron ring sprite with the tool calls of the agent, and shows the ring on the stage. The step with a real model is in the test guide of #877.
 
 ## Capabilities
 
