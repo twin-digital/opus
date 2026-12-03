@@ -111,6 +111,8 @@ The file `asset-files.json` ties each asset file to the asset, the component, an
 
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 
+The agent makes an image with the tool `putImage`. The tool takes a grid of pixels (`pixels`), which gives a PNG, or SVG text (`svg`). It keeps the bytes and gives the hash. The agent then adds the asset with `addAsset`, and an entity or an asset uses it. A sprite uses `pixels`, because PixiJS and Godot draw no SVG image. The topic `assets` of the guide tells the agent this rule. (**Proposed**)
+
 ### How an image comes into a product
 
 An image comes into a product in three ways. (**Proposed**)

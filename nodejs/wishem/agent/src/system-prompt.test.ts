@@ -65,4 +65,8 @@ describe('the system prompt', () => {
     expect(prompt).toMatch(/"workbench"/)
     expect(prompt).toMatch(/assumption/)
   })
+
+  it('tells the agent to read the topic assets before it makes an asset', async () => {
+    expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
+  })
 })

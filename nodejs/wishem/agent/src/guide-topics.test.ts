@@ -5,9 +5,10 @@ import { SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
+import { addAssetSchema, addEntitySchema, putImageSchema } from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
 
-const TOPICS = ['model-contract', 'renderers', 'script-api', 'sidecars', 'view-api', 'workbench-and-product']
+const TOPICS = ['assets', 'model-contract', 'renderers', 'script-api', 'sidecars', 'view-api', 'workbench-and-product']
 
 const texts = new Map<string, string>()
 
@@ -20,7 +21,7 @@ beforeAll(async () => {
 const text = (topic: string): string => texts.get(topic) ?? ''
 
 describe('the first guide topics', () => {
-  it('are the six topics of the specification, in their order', async () => {
+  it('are the seven topics of the specification, in their order', async () => {
     const topics = await listGuideTopics()
     expect(topics.map((topic) => topic.name)).toEqual(TOPICS)
   })
@@ -81,6 +82,8 @@ describe('script-api', () => {
       'setField',
       'clearField',
       'setEnabled',
+      'addAsset',
+      'removeAsset',
     ]) {
       expect(TOOL_NAMES).toContain(tool)
       expect(body, tool).toContain(`\`${tool}\``)
@@ -129,6 +132,78 @@ describe('model-contract', () => {
     const body = text('model-contract')
     expect(body).toMatch(/not live/)
     expect(body).toMatch(/no script gets an event/i)
+  })
+})
+
+describe('script-api: assets', () => {
+  it('says that addAsset, removeAsset, and a change of an asset component send no event', () => {
+    expect(text('script-api')).toMatch(
+      /`addAsset`, `removeAsset`, and a change of a component of an asset: no event, because an asset is not live/,
+    )
+  })
+})
+
+describe('model-contract: addComponent', () => {
+  it('does not say that addComponent adds a component only to an entity', () => {
+    expect(text('model-contract')).not.toMatch(/addComponent` adds a component only to an entity/)
+    expect(text('model-contract')).toMatch(/`addComponent`[^.]*entity or to an asset/)
+  })
+})
+
+describe('assets', () => {
+  it('names the collection, the field types, the layers, and the two forms', () => {
+    const body = text('assets')
+    for (const word of [
+      '`assets`',
+      '`bytes`',
+      '`asset`',
+      '`putImage`',
+      '`pixels`',
+      '`svg`',
+      '`palette`',
+      '`rows`',
+      '`scale`',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+    expect(body).toMatch(/bytes hold only the data/i)
+    expect(body).toMatch(/asset holds the settings of each use/i)
+    expect(body).toMatch(/hash/)
+    expect(body).toMatch(/ID of an asset/)
+    expect(body).toMatch(/PixiJS and Godot draw no SVG/)
+    expect(body).toMatch(/sprite[^.]*`pixels`/)
+  })
+
+  it('has a json example with putImage, addAsset, and addEntity in that order', () => {
+    const block = blocksOf(text('assets')).find((candidate) => candidate.language === 'json')
+    expect(block).toBeDefined()
+    const calls = JSON.parse(block?.text ?? '[]') as { tool: string; arguments: unknown }[]
+    expect(calls.map((call) => call.tool)).toEqual(['putImage', 'addAsset', 'addEntity'])
+  })
+
+  it('has calls that pass the schema of each tool once the placeholders have fitting values', () => {
+    const block = blocksOf(text('assets')).find((candidate) => candidate.language === 'json')
+    const calls = JSON.parse(block?.text ?? '[]') as { tool: string; arguments: unknown }[]
+    const schemas = { putImage: putImageSchema, addAsset: addAssetSchema, addEntity: addEntitySchema }
+    const fill = (value: unknown): unknown => {
+      if (typeof value === 'string' && /^<.*>$/.test(value)) {
+        return value.includes('hash') ? `sha256-${'0'.repeat(64)}` : `x_${'1'.repeat(8)}`
+      }
+      if (Array.isArray(value)) {
+        return value.map(fill)
+      }
+      if (value !== null && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item)]))
+      }
+      return value
+    }
+    expect(calls.length).toBe(3)
+    for (const call of calls) {
+      const schema = schemas[call.tool as keyof typeof schemas]
+      expect(schema, call.tool).toBeDefined()
+      const result = schema.safeParse(fill(call.arguments))
+      expect(result.success, `${call.tool}: ${JSON.stringify(result.error?.issues)}`).toBe(true)
+    }
   })
 })
 

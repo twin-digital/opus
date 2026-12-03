@@ -50,9 +50,9 @@ Read: design.md D1, D5, D8, "Blueprint changes", "Open work and issues of the sa
 Files: `nodejs/wishem/agent/guide/assets.md` (new), `guide/model-contract.md`, `prompt/system.md`, `README.md`, `src/guide-topics.test.ts`, `src/guide.test.ts`, `src/guide-examples.test.ts` (if a new check is needed), `nodejs/wishem/CLAUDE.md` (the `agent` line), `nodejs/wishem/docs/concepts.md`
 Interfaces: consumes the tool names and schemas of Tasks 2 to 4
 
-- [ ] 5.1 Write `guide/assets.md` (D8), in ASD-STE100. Verify with a test that its `json` block is valid JSON, names `putImage`, `addAsset`, and `addEntity` in that order, and that each call passes the Zod schema of its tool when the placeholder strings are replaced by fitting values.
-- [ ] 5.2 Update `model-contract.md`, the rule in `prompt/system.md`, the topic row in `README.md`, the topic lists of the tests and of the error text, one line in the topic `script-api` ("addAsset, removeAsset, and a change of a component of an asset: no event, because an asset is not live") and the two tools in the change-tool list of `src/guide-topics.test.ts`, the `agent` line of `CLAUDE.md`, and "Assets" in `docs/concepts.md`. Verify with the tests of the guide spec scenarios.
-- [ ] 5.3 Run test, lint, and typecheck of `agent`; all pass.
+- [x] 5.1 Write `guide/assets.md` (D8), in ASD-STE100. Verify with a test that its `json` block is valid JSON, names `putImage`, `addAsset`, and `addEntity` in that order, and that each call passes the Zod schema of its tool when the placeholder strings are replaced by fitting values.
+- [x] 5.2 Update `model-contract.md`, the rule in `prompt/system.md`, the topic row in `README.md`, the topic lists of the tests and of the error text, one line in the topic `script-api` ("addAsset, removeAsset, and a change of a component of an asset: no event, because an asset is not live") and the two tools in the change-tool list of `src/guide-topics.test.ts`, the `agent` line of `CLAUDE.md`, and "Assets" in `docs/concepts.md`. Verify with the tests of the guide spec scenarios.
+- [x] 5.3 Run test, lint, and typecheck of `agent`; all pass.
 
 ## Task 6: The automated test guide
 

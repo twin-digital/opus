@@ -82,10 +82,11 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has six topics:
+The guide has seven topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
+| `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
 | `renderers`             | The React, PixiJS, and Godot renderers and their views.                   |
 | `script-api`            | A script, its handlers, its context, the events, and a fault.             |
