@@ -40,7 +40,7 @@ describe('the test guide: the inputs for a component of an asset in the command'
   })
 
   afterEach(async () => {
-    let problems: string[] = []
+    let problems: Awaited<ReturnType<typeof endRuns>>
     try {
       problems = await endRuns(runs)
     } finally {
