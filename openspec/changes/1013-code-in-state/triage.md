@@ -76,3 +76,16 @@ T7-M1 | M | second digest compare in loadPart cannot fail | deferred | follow-up
 T7-M2 | M | changeset joins two changes in one file | deferred | follow-up #1175: task asks for one file, lead confirms
 T7-M3 | M | update README has no entry for createVersionLibrary | deferred | follow-up #1175: task and spec silent
 T7-M4 | M | child timer not cleared on spawn error; 3 children can need 90 s | deferred | follow-up #1175: no failure seen, no process left
+T8-I1 | I | step 8 rewind sent before the line of the link; flaky | fixed | waits for the line; 10 runs pass; re-review clean
+T8-I2 | I | command test started with --product only; half could not fail | fixed | both options; fails under break; re-review clean
+T8-I3 | I | scenario hand edit of a different file had no workbench test | fixed | test by a rewind (a client cannot send set-files); fails under break; also A restart test; re-review clean
+T8-I4 | I | spec says constructs/start runs restored code; manager needs stop then start | fixed | lead edit of the spec text to Run = stop then start, as construct-manager README says; plan text for the lead
+T8-M1 | M | step 12 did not check Count.tsx first bytes | fixed | check added
+T8-M2 | M | sum of waits of step 12 above the subtest limit | fixed | 130 s of 140 s
+T8-M3 | M | id-in-use reason and no set-files in record not checked | fixed | checks added
+T8-M4 | M | storage compare has a failing test only in host-nodejs | deferred | follow-up #1175: no hold reaches the window at workbench level
+T8-M5 | M | command no-code-part test is a guard | deferred | follow-up #1175: nothing in command adds a code part
+T8-M6 | M | scenario A restart had no workbench test | fixed | test added; fails under break
+T8-M7 | M | untilNoProcess polls every 100 ms | deferred | follow-up #1175: waits for grandchildren found by ps, no handle exists
+T8-M8 | M | GAPs of 8 are spec-silent (check order, e2e views copy, differences ignores .wishem, step 10 in process) | deferred | follow-up #1175: spec silent, lead confirms
+T8-M9 | M | README paragraphs broke two lists | fixed | paragraphs moved, no text removed

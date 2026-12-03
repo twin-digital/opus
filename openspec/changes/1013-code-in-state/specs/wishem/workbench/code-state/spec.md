@@ -84,7 +84,7 @@ After a rewind that changes product scripts, each running product construct SHAL
 #### Scenario: A rewind that starts a product construct
 
 - **WHEN** the start of `play` failed with the edited code, and a client rewinds to a position where `play` ran
-- **THEN** `play` can start before the files are written and fail with the edited code, the files are restored, and a `constructs/start` by a person then runs the restored code
+- **THEN** `play` can start before the files are written and fail with the edited code, the files are restored, and a person then presses Run (`constructs/stop`, then `constructs/start`, as for each failed construct) and `play` runs the restored code
 
 #### Scenario: A view that a rewind removes
 

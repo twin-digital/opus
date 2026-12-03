@@ -31,3 +31,5 @@ Sublead 3 (2026-12-03):
 | 6 | done, re-review clean | see ship | I1-I4 fixed; M1, M2 deferred. Lead check: rule 3 sends only `loaded`, right. Node.js 24 and 26. Reports `.superpowers/t6-*.txt`. IDs `T7-` next. |
 
 | 7 | done, review clean (4 Minor) | see ship | M1-M4 deferred. Node.js 24 and 26. Child tests run dist: build update and construct-manager first. Reports `.superpowers/t7-*.txt`. IDs `T8-` next. |
+
+| 8 | done, re-review clean | see ship | I1-I4, M1-M3, M6, M9 fixed; M4, M5, M7, M8 deferred. T8-I4: lead edited the spec text of "A rewind that starts a product construct" (Run = stop then start). project.guide needs Node.js 26 (fails at install on 24). IDs `T9-` next. |
