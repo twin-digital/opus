@@ -390,12 +390,14 @@ describe('the packages of the side of a script', () => {
     expect(projectMessages("import { noise } from 'noise'", product)).toEqual([])
     expect(projectMessages("import type { Noise } from 'noise'", product)).toEqual([])
     expect(projectMessages("import { a } from 'noise/sub'", product)).toEqual([])
-    expect(projectMessages("import { a } from 'noise'", packagesOf('product', { dependencies: ['@s/noise'] }))).toEqual([
-      "The module \"noise\" cannot be imported. A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.",
-    ])
-    expect(projectMessages("import { a } from '@s/noise/sub'", packagesOf('product', { dependencies: ['@s/noise'] }))).toEqual(
-      [],
+    expect(projectMessages("import { a } from 'noise'", packagesOf('product', { dependencies: ['@s/noise'] }))).toEqual(
+      [
+        'The module "noise" cannot be imported. A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.',
+      ],
     )
+    expect(
+      projectMessages("import { a } from '@s/noise/sub'", packagesOf('product', { dependencies: ['@s/noise'] })),
+    ).toEqual([])
   })
 
   it('accepts a type import of a package of devDependencies', () => {
@@ -461,7 +463,11 @@ describe('the name of a Node.js module', () => {
     'A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.'
 
   it.each(['node:fs', 'fs', 'fs/promises', 'node:fs/promises', 'http'])('is never a package: %s', (name) => {
-    const packages = packagesOf('product', { dependencies: [name, 'fs', 'http'], devDependencies: [name], other: [name] })
+    const packages = packagesOf('product', {
+      dependencies: [name, 'fs', 'http'],
+      devDependencies: [name],
+      other: [name],
+    })
     expect(projectMessages(`import x from '${name}'`, packages)).toEqual([
       `The module "${name}" cannot be imported. ${allowed}`,
     ])

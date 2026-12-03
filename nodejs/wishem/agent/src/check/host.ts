@@ -366,7 +366,11 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
       if (answer !== undefined) {
         return typeof answer === 'string'
       }
-      return (!isUnder(fileName, root) || packageOf(fileName) !== undefined) && isAllowed(fileName) && real.fileExists(fileName)
+      return (
+        (!isUnder(fileName, root) || packageOf(fileName) !== undefined) &&
+        isAllowed(fileName) &&
+        real.fileExists(fileName)
+      )
     },
     readFile: textOf,
     directoryExists: () => false,
