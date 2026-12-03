@@ -10,3 +10,4 @@ The IDs of findings of Tasks 3a and 3b use the prefix `T3-` and share one number
 | 2    | done, re-review clean | 6cfe28e0 | I1, I2, M1, M2 fixed; M3 deferred (spec gap). Reports in `.superpowers/t2-*.txt`. Node.js 26 only (no real processes). |
 | 3a   | done, re-review clean | 81458549 | I1, M1 to M7 fixed; M8 to M11 deferred (spec silent). Node.js 24 and 26. Reports in `.superpowers/t3a-*.txt`.          |
 | 3b   | done, re-review clean | ab9d77ee | I2, M16 to M20 fixed; M12 to M15, M21, M22 deferred. Node.js 24 and 26. Reports in `.superpowers/t3b-*.txt`.           |
+| 4a   | done, re-review clean | 9372fb21 | I1-I4, M7, M8, I9, I10 fixed; M6 deferred; I5 escalated (plan fault: break "readOnly ignored in step 5" cannot fail). Reader is a worker thread (onCommitStep is sync). Node.js 24 and 26. Reports `.superpowers/t4a-*.txt`. Next: 4b; IDs T4- continue at 12. |

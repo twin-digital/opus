@@ -30,3 +30,13 @@ T3-M19 | M | kill test asserted at most one line | fixed | exact line counts
 T3-M20 | M | cleanup in finally of hasHardLinks could throw | fixed | cleanup in a try; mock test
 T3-M21 | M | M17 test waits 300 ms for a time | deferred | follow-up #1175: cannot give a false pass; await the slow scenario end
 T3-M22 | M | M17 test waits for the hanging child with no own limit | deferred | follow-up #1175: afterEach kills it, no process left
+T4-I1 | I | a failed write restarted the job in a loop | fixed | failed ends the job; table of results; re-review clean
+T4-I2 | I | no test for failed after a removal | fixed | two tests; fail under the move-after-done break
+T4-I3 | I | no test or break for gone as aside | fixed | break run; 2 tests fail
+T4-I4 | I | no mock of a file system with no case | fixed | two tests with the mock
+T4-I5 | I | break readOnly ignored in step 5 cannot fail (dead guard) | escalated | step 2 break fixed; guard in step 5 is unreachable by design; plan fault for the lead
+T4-M6 | M | plan says no input when a person moves a moved file back with new text | deferred | follow-up #1175: spec says only no null; code fits spec; plan text to change
+T4-M7 | M | poll loop and delay as wait in real-watch tests | fixed | onSync event and a counter hold
+T4-M8 | M | failed commit restarted the quiet timer | fixed | same fix as T4-I1
+T4-I9 | I | 250 ms real wait could give a false pass | fixed | barrier and timer count; re-review clean
+T4-I10 | I | Atomics.wait delay as hold point at placed | fixed | hold until N reads of a worker thread; limit 10 s
