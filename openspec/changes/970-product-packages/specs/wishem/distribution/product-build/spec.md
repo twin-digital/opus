@@ -101,7 +101,12 @@ In a project, the bundle of `construct.mjs` SHALL resolve an import of a product
 
 ### Requirement: The lines of a refused import
 
-For a refused import of a file of a product package, the command SHALL print `wishem: the package <name> <version> imports <specifier>, which is not a file of a product package`. For a refused import of a product script, it SHALL print `wishem: the product script <file> imports <specifier>, which is not a file of the product scripts folder or of a product package`. It SHALL then write no archive and end with exit code 1.
+For a refused import of a file of a product package, the command SHALL print `wishem: the package <name> <version> imports <specifier>, which is not a file of a product package`. For a refused import of a product script, it SHALL print `wishem: the product script <file> imports <specifier>, which is not a file of the product scripts folder or of a product package`. Each such line SHALL be printable (see the scenarios). It SHALL then write no archive and end with exit code 1.
+
+#### Scenario: A name with control characters and a package with no version
+
+- **WHEN** a refused import has a package `name`, a `version`, or a specifier with an ESC sequence or another control character, or the package has no string `version`
+- **THEN** the line has no ESC sequence, each other control character is written as `\u{<hex>}`, and a missing version gives `(no version)` (the base name of the folder when `name` is no string)
 
 #### Scenario: The line of a package
 
@@ -110,7 +115,7 @@ For a refused import of a file of a product package, the command SHALL print `wi
 
 ### Requirement: The page bundle holds no product package
 
-In a project, a view that imports a module of a product package SHALL stop the build with `wishem: the view <file> imports the package <name>; a view cannot use a product package`, where `<file>` is the path of the view below the views folder. The module check of the page bundle SHALL also refuse an absolute module outside the project and outside Wishem. A view that uses a product package is out of scope of this change.
+In a project, a view that imports a module of a product package SHALL stop the build with `wishem: the view <file> imports the package <name>; a view cannot use a product package`, where `<file>` is the path of the view below the views folder. `<file>` and `<name>` follow the same rule of control characters. The module check of the page bundle SHALL also refuse an absolute module outside the project and outside Wishem. A view that uses a product package is out of scope of this change.
 
 #### Scenario: A view imports a package that reads a file outside the project
 

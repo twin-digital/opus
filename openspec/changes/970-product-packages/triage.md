@@ -30,6 +30,11 @@ T3-M4 | M | no test that the reaper kills after the parent dies | deferred | fol
 T4-I1 | I | hostile-stack test cannot fail on a layout with no package | fixed | layout with a package; break shown in 3a7853d8
 T4-M1 | M | Wishem-frame it.each tests run on an empty side | fixed | removed; layout tests cover it
 T4-M2 | M | single-line doc comments, semicolon sentence | fixed | multi-line, two sentences
-T5-M1 | M | step 3 timeout 120 s below the sum of its waits | deferred | follow-up: waits end on events, 6 s real run
+T5-M1 | M | step 3 timeout 120 s below the sum of its waits | fixed | RUN_NODE_MS sums the waits of one Node.js version (final round, H6)
 T5-M2 | M | step 3 count rule accepts a step of 4 | deferred | follow-up: clock step is 50 ms
 T5-M3 | M | step 2 absence check of png-fixture-code cannot fail | deferred | follow-up: no product script imports png
+F-I1 | I | no test fails when the resolve guard allows a module of Wishem | fixed | tests for script and package importers; break B1w shown; class sweep of 57 breaks (final round, H1)
+F-M1 | M | isStorePackageFolder keeps a store outside the project behind a link | fixed | doc comment of isStorePackageFolder and sidePackageFolders names the precondition (H2); lead notes it in #1199
+F-M2 | M | wishemRoot of the page check is wider than Wishem | deferred | Bug in [WSH] R1 Tech Debt (H3); the finisher makes the issue
+F-M3 | M | refused-import lines print name, version, and specifier as they are | fixed | printable() exported and used at each line, (no version) fallback, tests (H4)
+F-M4 | M | scenario of the loop alive is under the wrong requirement | fixed | moved under "The construct process checks the load of the scripts" (H5)

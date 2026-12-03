@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { basename, delimiter, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { Readable } from 'node:stream'
 import { makeLayout, PNG } from '@thrashplay/wishem-construct-manager/script-packages-support'
@@ -17,6 +17,7 @@ import {
   productSources,
   refusalLine,
   viewImportsPlugin,
+  viewRefusalLine,
   type ImportRefusal,
   type ProductSources,
 } from './product-sources.js'
@@ -178,6 +179,57 @@ describe('product sources', () => {
       ).toBe('wishem: the package noise 1.0.0 imports ../x?raw, which is not a file of a product package')
     })
 
+    /** Makes a package folder with a package.json that holds `manifest`. */
+    const packageWith = async (manifest: unknown): Promise<string> => {
+      const folder = await mkdtemp(join(root, 'manifest-'))
+      await writeFile(join(folder, 'package.json'), JSON.stringify(manifest))
+      return folder
+    }
+
+    it('removes control and escape characters from the name, the version, and the specifier of a package', async () => {
+      const folder = await packageWith({ name: 'bad\u001b[31mname\u001b]0;title\u0007', version: '1.0\n2' })
+      const line = refusalLine(
+        { importer: join(folder, 'index.js'), specifier: 'x\u001b[2Jy\nz', packageFolder: folder },
+        sources,
+      )
+
+      expect(line).toBe(
+        'wishem: the package badname 1.0\\u{a}2 imports xy\\u{a}z, which is not a file of a product package',
+      )
+    })
+
+    it('gives (no version) for a package with no version', async () => {
+      const folder = await packageWith({ name: 'leak' })
+
+      expect(refusalLine({ importer: join(folder, 'index.js'), specifier: 'x', packageFolder: folder }, sources)).toBe(
+        'wishem: the package leak (no version) imports x, which is not a file of a product package',
+      )
+    })
+
+    it('gives the base name of the folder and (no version) for a package with no string name and no string version', async () => {
+      const folder = await packageWith({ name: 7, version: 1 })
+      const line = refusalLine({ importer: join(folder, 'index.js'), specifier: 'x', packageFolder: folder }, sources)
+
+      expect(line).toBe(
+        `wishem: the package ${basename(folder)} (no version) imports x, which is not a file of a product package`,
+      )
+    })
+
+    it('removes control and escape characters from the file and the specifier of a script', () => {
+      const line = refusalLine(
+        {
+          importer: join(sources.scripts, 'a\u001b[31m\tb.ts'),
+          specifier: '../x\u0007\u001b[2J',
+          packageFolder: undefined,
+        },
+        sources,
+      )
+
+      expect(line).toBe(
+        'wishem: the product script a\\u{9}b.ts imports ../x\\u{7}, which is not a file of the product scripts folder or of a product package',
+      )
+    })
+
     it('names the script below the scripts folder for an import of a script', () => {
       expect(
         refusalLine(
@@ -191,6 +243,33 @@ describe('product sources', () => {
       ).toBe(
         'wishem: the product script sub/Count.ts imports ../model/state.json, which is not a file of the product scripts folder or of a product package',
       )
+    })
+  })
+
+  describe('viewRefusalLine', () => {
+    const views = () => join(project, 'product', 'views', 'react')
+
+    it('names the view and the package', () => {
+      const leak = slot(project, 'noise')
+
+      expect(
+        viewRefusalLine({ importer: join(views(), 'A.tsx'), specifier: 'noise', packageFolder: leak }, views()),
+      ).toBe('wishem: the view A.tsx imports the package noise; a view cannot use a product package')
+    })
+
+    it('removes control and escape characters from the file, the specifier, and the name', async () => {
+      const folder = await mkdtemp(join(root, 'manifest-'))
+      await writeFile(join(folder, 'package.json'), JSON.stringify({ name: 'p\u001b[31mq\n' }))
+
+      expect(
+        viewRefusalLine(
+          { importer: join(views(), 'A\u001b[31m\t.tsx'), specifier: 'x\u001b[2J\n', packageFolder: undefined },
+          views(),
+        ),
+      ).toBe('wishem: the view A\\u{9}.tsx imports the package x\\u{a}; a view cannot use a product package')
+      expect(
+        viewRefusalLine({ importer: join(views(), 'A.tsx'), specifier: 'x', packageFolder: folder }, views()),
+      ).toBe('wishem: the view A.tsx imports the package pq\\u{a}; a view cannot use a product package')
     })
   })
 
@@ -215,6 +294,7 @@ describe('product sources', () => {
       const out = await run({ id: '/elsewhere/x.js' }, './x.js', undefined)
 
       expect(out.resolved).toBe(false)
+      expect(out.result).toBeNull()
     })
 
     it('refuses a specifier with a query, also when the result has none', async () => {
@@ -279,6 +359,31 @@ describe('product sources', () => {
       expect(out.result).toBe('error')
     })
 
+    describe('a module of Wishem', () => {
+      const wishemModules = [
+        resolve(import.meta.dirname, '..', '..', '..', 'host-nodejs', 'src', 'index.ts'),
+        '/x/node_modules/@thrashplay/wishem-host-nodejs/dist/index.js',
+      ]
+
+      it.each(wishemModules)('refuses %s for a script, with one refusal', async (id) => {
+        const out = await run({ id }, '@thrashplay/wishem-host-nodejs', inScript())
+
+        expect(out.result).toBe('error')
+        expect(out.refusals).toEqual([
+          { importer: inScript(), specifier: '@thrashplay/wishem-host-nodejs', packageFolder: undefined },
+        ])
+      })
+
+      it.each(wishemModules)('refuses %s for a package, with one refusal', async (id) => {
+        const out = await run({ id }, '@thrashplay/wishem-host-nodejs', inPackage())
+
+        expect(out.result).toBe('error')
+        expect(out.refusals).toEqual([
+          { importer: inPackage(), specifier: '@thrashplay/wishem-host-nodejs', packageFolder: slot(project, 'noise') },
+        ])
+      })
+    })
+
     it('allows a file of the scripts folder for a script', async () => {
       const id = join(sources.scripts, 'other.ts')
       const out = await run({ id }, './other.ts', inScript())
@@ -336,6 +441,13 @@ describe('product sources', () => {
 
     it('judges no import of a file that is not a view', async () => {
       const out = await run({ id: join(slot(project, 'noise'), 'index.js') }, join(sources.scripts, 'Count.ts'))
+
+      expect(out.resolved).toBe(false)
+      expect(out.result).toBeNull()
+    })
+
+    it('judges no import with no importer', async () => {
+      const out = await run({ id: join(slot(project, 'noise'), 'index.js') }, undefined)
 
       expect(out.resolved).toBe(false)
       expect(out.result).toBeNull()

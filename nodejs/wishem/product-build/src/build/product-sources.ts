@@ -1,8 +1,10 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
-import { basename, join, relative, sep } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { packageFolderOf, scriptPackages, sidePackageFolders } from '@thrashplay/wishem-scripts/node'
 import type { Plugin } from 'vite'
+import { folderName } from './notices.js'
+import { printable } from './package-line.js'
 
 /** The folders that a product build can bundle, as real paths. */
 export interface ProductSources {
@@ -57,35 +59,40 @@ export const productSources = (scriptsFolder: string): ProductSources | undefine
   }
 }
 
-const readManifest = (folder: string): { name?: string; version?: string } => {
+const readManifest = (folder: string): { name?: unknown; version?: unknown } => {
   try {
-    return JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as { name?: string; version?: string }
+    return JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as { name?: unknown; version?: unknown }
   } catch {
     return {}
   }
 }
 
-/** The name of the package in a folder, else the base of the folder. */
-const packageName = (folder: string): string => readManifest(folder).name ?? basename(folder)
+/** The name of the package in a folder, else the base name of the folder. */
+const packageName = (folder: string): string => {
+  const { name } = readManifest(folder)
+  return typeof name === 'string' ? name : folderName(folder)
+}
+
+/** The version of the package in a folder, else `(no version)`. */
+const packageVersion = (folder: string): string => {
+  const { version } = readManifest(folder)
+  return typeof version === 'string' ? version : '(no version)'
+}
 
 /** The line of the spec for a refused import. */
 export const refusalLine = (refusal: ImportRefusal, sources: ProductSources): string => {
   if (refusal.packageFolder !== undefined) {
-    const { name, version } = readManifest(refusal.packageFolder)
-    const label =
-      version === undefined ?
-        packageName(refusal.packageFolder)
-      : `${name ?? packageName(refusal.packageFolder)} ${version}`
-    return `wishem: the package ${label} imports ${refusal.specifier}, which is not a file of a product package`
+    const label = `${printable(packageName(refusal.packageFolder))} ${printable(packageVersion(refusal.packageFolder))}`
+    return `wishem: the package ${label} imports ${printable(refusal.specifier)}, which is not a file of a product package`
   }
-  const file = relative(sources.scripts, real(refusal.importer)).split(sep).join('/')
-  return `wishem: the product script ${file} imports ${refusal.specifier}, which is not a file of the product scripts folder or of a product package`
+  const file = printable(relative(sources.scripts, real(refusal.importer)).split(sep).join('/'))
+  return `wishem: the product script ${file} imports ${printable(refusal.specifier)}, which is not a file of the product scripts folder or of a product package`
 }
 
 /** The line of the spec for a view that imports a product package. */
 export const viewRefusalLine = (refusal: ImportRefusal, views: string): string => {
-  const file = relative(real(views), real(refusal.importer)).split(sep).join('/')
-  const name = refusal.packageFolder === undefined ? refusal.specifier : packageName(refusal.packageFolder)
+  const file = printable(relative(real(views), real(refusal.importer)).split(sep).join('/'))
+  const name = printable(refusal.packageFolder === undefined ? refusal.specifier : packageName(refusal.packageFolder))
   return `wishem: the view ${file} imports the package ${name}; a view cannot use a product package`
 }
 

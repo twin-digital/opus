@@ -28,7 +28,7 @@ const real = (path: string): string => {
 /**
  * Removes each ESC sequence, and writes each other control character as `\u{<hex>}`.
  */
-const printable = (text: string): string =>
+export const printable = (text: string): string =>
   text
     .replace(ESCAPE_SEQUENCE, '')
     .replace(CONTROL, (character) => `\\u{${(character.codePointAt(0) ?? 0).toString(16)}}`)

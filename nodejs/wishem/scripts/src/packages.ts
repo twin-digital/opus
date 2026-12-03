@@ -250,7 +250,11 @@ export const ensurePackageFolders = (root: string): void => {
   }
 }
 
-/** Tells if `folder` is a package folder of the virtual store: strictly below `<root>/node_modules/.pnpm/<slot>/node_modules/`, with a `package.json`. */
+/**
+ * Tells if `folder` is a package folder of the virtual store: strictly below `<root>/node_modules/.pnpm/<slot>/node_modules/`, with a `package.json`.
+ * The store is the real path of `<root>/node_modules/.pnpm`. When `<root>/node_modules` or `node_modules/.pnpm` is a link, the store can be outside the project.
+ * `outsideLinks` lists such a link and stops a build first, and `packageReadPaths` gives no read path for it. A caller calls `outsideLinks` before it uses this function.
+ */
 export const isStorePackageFolder = (root: string, folder: string): boolean => {
   try {
     const real = realpathSync(folder)
@@ -295,6 +299,7 @@ const linkedFolders = (modules: string): string[] => {
  * The real folders of the packages that the scripts of a side can reach: the packages that `<side>/node_modules` links,
  * and the packages that each of them links in its slot, again for each folder that is added.
  * A folder is a package only when it is a package folder of the virtual store. A link out of the store is not followed.
+ * A link at `<root>/node_modules` or `node_modules/.pnpm` is refused by `outsideLinks` first. Call `outsideLinks` before this function.
  */
 export const sidePackageFolders = (root: string, side: ScriptSide): ReadonlySet<string> => {
   const folders = new Set<string>()

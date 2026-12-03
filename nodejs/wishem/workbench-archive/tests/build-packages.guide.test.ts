@@ -23,7 +23,9 @@ const EXTRACT_MS = 10_000
 // The timeout of a step is the sum of its waits plus 20 percent.
 const INSTALL_STEP_MS = INSTALL_MS * 1.2
 const BUILD_STEP_MS = BUILD_MS * 1.2
-const RUN_STEP_MS = (EXTRACT_MS + 2 * (START_MS + TICK_MS + STOP_MS)) * 1.2
+// Waits of a Node.js version: two for a start line, three for a tick, two for a stop.
+const RUN_NODE_MS = 2 * START_MS + 3 * TICK_MS + 2 * STOP_MS
+const RUN_STEP_MS = (EXTRACT_MS + 2 * RUN_NODE_MS) * 1.2
 const LINK_STEP_MS = (INSTALL_MS + BUILD_MS) * 1.2
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
