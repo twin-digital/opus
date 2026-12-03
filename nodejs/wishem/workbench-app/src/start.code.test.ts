@@ -213,7 +213,7 @@ describe('the code parts of the workbench construct', { timeout: TEST_LIMIT_MS }
       const hub = await hubOf()
       expect(Object.keys(hub.read())).toContain('code')
       expect(Object.keys(hub.read())).not.toContain('product-code')
-      expect(Object.keys(await partOf('code')).some((path) => path.startsWith('scripts/'))).toBe(true)
+      expect(Object.keys((await partOf('code')) ?? {}).some((path) => path.startsWith('scripts/'))).toBe(true)
     })
 
     it('holds no script in code with --no-scripts', async () => {

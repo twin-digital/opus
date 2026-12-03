@@ -84,7 +84,7 @@ const watchLink = async () => {
           clearTimeout(timer)
           listeners.delete(check)
           cursor = applied.length
-          resolve(found as RecordedInput[])
+          resolve(found)
         }
       }
       listeners.add(check)

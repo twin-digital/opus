@@ -283,8 +283,8 @@ export const drive = async (guide: Guide): Promise<Driven> => {
     play,
     renamesOf,
     status: () =>
-      (workbench.output.read().constructs as { constructs: Record<string, { status: string }> }).constructs.play
-        ?.status,
+      (workbench.output.read().constructs as { constructs: Record<string, { status: string } | undefined> }).constructs
+        .play?.status,
     advance: async () => {
       const before = countOf(play)
       const sent = await workbench.input.submit(

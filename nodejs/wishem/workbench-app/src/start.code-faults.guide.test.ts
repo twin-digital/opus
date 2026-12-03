@@ -107,7 +107,7 @@ describe('the code in the state: the guide steps 7, 8, and 10', () => {
     await until(() => hasRate(workbench.output.read().product), 'the field in the product')
     const sidecarText = JSON.stringify({ ...JSON.parse(firstSidecar), props: { count: 'x', rate: RATE } }).replace(
       '"x"',
-      `"${JSON.parse(firstSidecar).props.count as string}"`,
+      `"${(JSON.parse(firstSidecar) as { props: { count: string } }).props.count}"`,
     )
     save(sidecar, sidecarText)
     const edited = firstCount
@@ -122,7 +122,7 @@ describe('the code in the state: the guide steps 7, 8, and 10', () => {
     )
     const syncsBefore = started.syncs.length
     const playReloads = () =>
-      lines.filter((line) => /^wishem: construct play: the scripts are loaded again/.test(line)).length
+      lines.filter((line) => line.startsWith('wishem: construct play: the scripts are loaded again')).length
     const reloadsBefore = playReloads()
 
     expect(await workbench.input.submit(rewindInput(M))).toMatchObject({ ok: true })

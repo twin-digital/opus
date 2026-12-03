@@ -124,7 +124,7 @@ describe('the code in the state: the guide steps 1 to 6', () => {
         [started.pageLink, 'wish-session-1'],
       ] as const) {
         const client = await started.connect(address, id)
-        const refused = await client.input.submit(EVIL as never)
+        const refused = await client.input.submit(EVIL)
         expect(refused).toMatchObject({ ok: false, reason: 'not-permitted' })
         client.close()
       }
@@ -275,5 +275,6 @@ describe('the code in the state: the guide steps 1 to 6', () => {
   )
 
   const entryStatus = (client: Client) =>
-    (client.output.read().constructs as { constructs: Record<string, { status: string }> }).constructs.play?.status
+    (client.output.read().constructs as { constructs: Record<string, { status: string } | undefined> }).constructs.play
+      ?.status
 })

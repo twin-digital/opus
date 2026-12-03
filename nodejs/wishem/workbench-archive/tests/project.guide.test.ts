@@ -714,7 +714,7 @@ await test('the project of the installed workbench', async (t) => {
         // The rewind to the mark: the folder stays as it is, one line, and the part has the edit again.
         const lines = proc.lines.length
         const result = await within('the rewind', reader.submit(hub.hubInputs.rewind(marked.seq)), VIEW_MS)
-        assert.equal((result as { ok: boolean }).ok, true)
+        assert.equal(result.ok, true)
         await waitFor(
           'the line of the folder that is only read',
           () =>
