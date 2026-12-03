@@ -7,3 +7,4 @@ T2-M2 | M | label box ends 1.35 px from a line | deferred | follow-up #1175
 T3-I1 | I | addAsset and removeAsset come before putImage, spec order differs | fixed | order changed; re-review clean (407e0650)
 T3-M1 | M | README ID prefix line lacks a_ | fixed | line corrected
 T3-M2 | M | README setEnabled paragraph lacks a_ | fixed | paragraph corrected
+T4-M1 | M | query gives bytes null for a non-string bytes value | deferred | follow-up #1175
