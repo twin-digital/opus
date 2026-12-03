@@ -76,6 +76,7 @@ const reportOf = (entry: WishEntry): WishReport => ({
   tools: entry.tools,
   changes: entry.changes,
   ...(entry.reply === undefined ? {} : { reply: entry.reply }),
+  ...(entry.answer === undefined ? {} : { answer: entry.answer }),
   ...(entry.problem === undefined ? {} : { problem: entry.problem }),
   ...(entry.undone === undefined ? {} : { undone: entry.undone }),
 })
@@ -98,6 +99,7 @@ const wishKey = (report: WishReport): string =>
     report.tools,
     report.changes,
     report.reply ?? null,
+    report.answer ?? null,
     report.problem ? [report.problem.code, report.problem.message] : null,
     report.undone ?? null,
   ])
@@ -281,6 +283,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
     }
     ending = true
     clearTimeout(timer)
+    const answer = session.answer()
     await session.close()
     await reports
     run = undefined
@@ -317,6 +320,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       tools: used,
       changes,
       ...(reply === undefined ? {} : { reply }),
+      ...(answer === undefined ? {} : { answer }),
       ...(problem === undefined ? {} : { problem }),
     })
     const count = changesText(changes)

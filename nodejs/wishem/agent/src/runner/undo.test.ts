@@ -19,7 +19,8 @@ import {
 } from '../test-support.js'
 import type { AgentFixture, AgentFixtureOptions } from '../test-support.js'
 import { agentInputs } from '../wishes/wish-list.js'
-import { LOST_START, planUndo } from './undo.js'
+import { copyNotes } from '../wishes/undo-notes.js'
+import { LOST_START, planUndo, refusalText } from './undo.js'
 import type { UndoEntry } from '../wishes/wish-list.js'
 
 const TEST_TIMEOUT = 120_000
@@ -496,6 +497,19 @@ describe('an undo that the record cannot do', () => {
     },
     TEST_TIMEOUT,
   )
+})
+
+describe('refusalText', () => {
+  it.each([
+    [['product: scripts/Count.ts']],
+    [['the model of the product']],
+    [['workbench: scripts/A.ts', 'the model of the workbench']],
+    [['the product constructs']],
+  ])('ends with the notes of copyNotes for %j', (items) => {
+    const notes = copyNotes(items)
+    const text = refusalText(2, items)
+    expect(text.endsWith('to remove them.' + notes.map((note) => ` ${note}`).join(''))).toBe(true)
+  })
 })
 
 describe('planUndo', () => {

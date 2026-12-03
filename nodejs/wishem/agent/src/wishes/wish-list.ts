@@ -1,6 +1,9 @@
 import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { Input, InputProblem, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
+import { isWishAnswer } from './answer.js'
+import type { WishAnswer } from './answer.js'
 import { AGENT_ID, AGENT_RUNNER_ID, isWishId } from './ids.js'
+import { TURN_COUNT, TURN_TEXT_LIMIT } from './turns.js'
 
 export type WishPlace =
   { kind: 'wish-box' } | { kind: 'component-type'; target: 'workbench' | 'product'; componentType: string }
@@ -10,6 +13,10 @@ export interface WishTurn {
   reply: string
 }
 
+/**
+ * The payload of `agent/wish`. At most 100 selected IDs of 200 characters each, and at most 6 turns of
+ * 2000 characters in the wish and in the reply.
+ */
 export interface WishPayload {
   wish: string
   text: string
@@ -47,6 +54,7 @@ export interface WishEntry {
   tools: readonly string[]
   changes: number
   reply?: string
+  answer?: WishAnswer
   problem?: AgentProblem
   /**
    * The `seq` of the undo.
@@ -81,6 +89,7 @@ export interface WishReport {
   tools: readonly string[]
   changes: number
   reply?: string
+  answer?: WishAnswer
   problem?: AgentProblem
   undone?: number
 }
@@ -101,7 +110,7 @@ export interface UndoReport {
 const MAX_WISHES = 100
 const MAX_TEXT = 20000
 const MAX_SELECTION = 100
-const MAX_TURNS = 20
+const MAX_ID = 200
 const MAX_INCLUDE_LATER = 100
 
 const STATUSES: readonly string[] = ['running', 'stopping', 'done', 'stopped', 'failed']
@@ -138,6 +147,10 @@ const isNonNegativeInteger = (value: unknown): value is number =>
 const isIntegers = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'number' && Number.isInteger(item))
 
+const isTurns = (value: unknown): value is WishTurn[] =>
+  Array.isArray(value) &&
+  value.every((turn) => isFields(turn) && typeof turn.wish === 'string' && typeof turn.reply === 'string')
+
 const isRunning = (entry: WishEntry): boolean => entry.status === 'running' || entry.status === 'stopping'
 
 const parsePlace = (value: unknown): WishPlace | undefined => {
@@ -152,7 +165,8 @@ const parsePlace = (value: unknown): WishPlace | undefined => {
     value.kind === 'component-type' &&
     (target === 'workbench' || target === 'product') &&
     typeof componentType === 'string' &&
-    componentType !== ''
+    componentType !== '' &&
+    componentType.length <= MAX_ID
   ) {
     return { kind: 'component-type', target, componentType }
   }
@@ -181,7 +195,7 @@ const parseWishReport = (value: unknown): WishReport | undefined => {
   if (!isFields(value) || value.kind !== 'wish' || typeof value.wish !== 'string') {
     return undefined
   }
-  const { status, tools, changes, reply, undone } = value
+  const { status, tools, changes, reply, undone, answer } = value
   const problem = parseProblem(value.problem)
   if (
     typeof status !== 'string' ||
@@ -190,6 +204,7 @@ const parseWishReport = (value: unknown): WishReport | undefined => {
     !isNonNegativeInteger(changes) ||
     (reply !== undefined && typeof reply !== 'string') ||
     problem === false ||
+    (answer !== undefined && !isWishAnswer(answer)) ||
     (undone !== undefined && !isNonNegativeInteger(undone))
   ) {
     return undefined
@@ -201,6 +216,7 @@ const parseWishReport = (value: unknown): WishReport | undefined => {
     tools: [...tools],
     changes,
     ...(reply === undefined ? {} : { reply }),
+    ...(answer === undefined ? {} : { answer: structuredClone(answer) }),
     ...(problem === undefined ? {} : { problem }),
     ...(undone === undefined ? {} : { undone }),
   }
@@ -275,16 +291,17 @@ const applyWish = (part: AgentPart, input: RecordedInput): AgentPart => {
       add('The selection is not correct.', 'selection')
     } else if (selection.length > MAX_SELECTION) {
       add(`More than ${MAX_SELECTION} IDs are selected.`, 'selection')
+    } else if (selection.some((item) => item.length > MAX_ID)) {
+      add(`A selected ID has more than ${MAX_ID} characters.`, 'selection')
     }
   }
   if (turns !== undefined) {
-    const valid =
-      Array.isArray(turns) &&
-      turns.every((turn) => isFields(turn) && typeof turn.wish === 'string' && typeof turn.reply === 'string')
-    if (!valid) {
+    if (!isTurns(turns)) {
       add('The turns are not correct.', 'turns')
-    } else if (turns.length > MAX_TURNS) {
-      add(`More than ${MAX_TURNS} turns are given.`, 'turns')
+    } else if (turns.length > TURN_COUNT) {
+      add(`More than ${TURN_COUNT} turns are given.`, 'turns')
+    } else if (turns.some((turn) => turn.wish.length > TURN_TEXT_LIMIT || turn.reply.length > TURN_TEXT_LIMIT)) {
+      add(`A turn has a text of more than ${TURN_TEXT_LIMIT} characters.`, 'turns')
     }
   }
   if (problems.length > 0 || typeof wish !== 'string' || typeof text !== 'string' || place === undefined) {
@@ -314,7 +331,10 @@ const applyStop = (part: AgentPart, input: RecordedInput): AgentPart => {
 }
 
 const applyUndo = (part: AgentPart, input: RecordedInput): AgentPart => {
-  const { includeLater = [] } = fieldsOf(input.payload)
+  const { includeLater = [], wish } = fieldsOf(input.payload)
+  if (wish !== undefined && typeof wish !== 'string') {
+    return refuse(`The wish ID is not correct. ${BAD_WISH_ID_FORM}`, ['payload', 'wish'])
+  }
   if (!isIntegers(includeLater) || includeLater.length > MAX_INCLUDE_LATER) {
     return refuse('The includeLater list is not correct.', ['payload', 'includeLater'])
   }
@@ -327,6 +347,9 @@ const applyUndo = (part: AgentPart, input: RecordedInput): AgentPart => {
   const target = part.wishes.findLast((entry) => entry.changes >= 1 && entry.undone === undefined)
   if (target === undefined) {
     return refuse('No wish of this run has a change to undo.')
+  }
+  if (wish !== undefined && wish !== target.wish) {
+    return refuse(`The wish ${wish} is not the last wish that has changes.`, ['payload', 'wish'])
   }
   return { ...part, undo: { seq: input.seq, wish: target.wish, includeLater: [...includeLater], status: 'pending' } }
 }
@@ -402,9 +425,12 @@ export const agentInputs = {
   /**
    * The input `agent/undo`.
    */
-  undo: (options: { includeLater?: readonly number[] } = {}): Input => ({
+  undo: (options: { wish?: string; includeLater?: readonly number[] } = {}): Input => ({
     type: 'agent/undo',
-    payload: { includeLater: options.includeLater ?? [] },
+    payload: {
+      ...(options.wish === undefined ? {} : { wish: options.wish }),
+      includeLater: options.includeLater ?? [],
+    },
   }),
   /**
    * The input `agent/report`. Only the source `agent-runner` can send it.

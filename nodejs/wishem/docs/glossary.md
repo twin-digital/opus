@@ -276,6 +276,8 @@ Terms in each group are in alphabetical order.
 
 ## Tools
 
+**Answer (of a wish)** (**Proposed**): The structured reply that the agent gives with the tool `reply`: a text, the changes (each with the target `product` or `workbench` and a text), and the assumptions. The entry of the wish holds it. The last turns of a new wish use it.
+
 **Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
 
 **Tool**: A part of the designer's view of the product: a screen view, an inspector, a table, an overlay. A tool of the page reads the joined state and sends inputs through the ports of the page. (**Proposed**) This is not a tool of the agent, and it is not a view.
