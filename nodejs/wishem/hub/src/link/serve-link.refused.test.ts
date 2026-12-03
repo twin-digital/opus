@@ -134,7 +134,7 @@ describe('refusedInputs', () => {
     expect(hub.record()).toHaveLength(0)
   })
 
-  it('gives no input to the hub after hub.stop()', async () => {
+  it('gives no input to the hub on a link that hub.stop() closed', async () => {
     const hub = makeHub()
     const link = await joined(hub, REFUSED, keyboard)
     hub.stop()

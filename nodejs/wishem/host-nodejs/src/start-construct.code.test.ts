@@ -262,10 +262,26 @@ describe('startConstruct with code', { timeout: 60_000 }, () => {
       const store = lines.filter((line) => line.includes(path.join(dirs.sScripts, 'Link.ts')))
       const product = lines.filter((line) => line.includes(path.join(dirs.pScripts, 'Link.ts')))
       expect(store).toHaveLength(1)
-      expect(store[0]).toMatch(/^wishem: /)
-      expect(store[0]).not.toContain('product: ')
-      expect(product).toHaveLength(1)
-      expect(product[0]).toMatch(/^wishem: product: /)
+      expect(store).toEqual([
+        `wishem: ${path.join(dirs.sScripts, 'Link.ts')} is not kept in the state: it is not a regular file`,
+      ])
+      expect(product).toEqual([
+        `wishem: product: ${path.join(dirs.pScripts, 'Link.ts')} is not kept in the state: it is not a regular file`,
+      ])
+    })
+
+    it('prints one line for a code folder that cannot be read, and keeps the other folder', async () => {
+      const missing = path.join(dirs.base, 'no-such-views')
+      put(dirs.sScripts, { 'Color.ts': A })
+      const started = await start({ code: { store: { scripts: dirs.sScripts, views: missing } } })
+      const own = lines.filter((line) => line.includes(missing) && line.includes('cannot be read'))
+      expect(own).toHaveLength(1)
+      expect(own[0]).toMatch(
+        new RegExp(
+          `^wishem: the folder ${missing} cannot be read, so its code is not kept: ENOENT: no such file or directory`,
+        ),
+      )
+      expect(part(started, 'code')?.['scripts/Color.ts']).toBe(A)
     })
   })
 

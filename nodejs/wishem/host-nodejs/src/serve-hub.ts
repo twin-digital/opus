@@ -13,11 +13,11 @@ export interface ServeHubOptions {
    * Gets each request that does not open a WebSocket. Default: status 404 with a JSON error.
    * When the handler throws or rejects, the server answers status 500, or ends the response if the headers are sent.
    */
+  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
   /**
    * The input types that a client of the link cannot send. Default: none.
    */
   refusedInputs?: readonly string[]
-  handleRequest?: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
 }
 
 export interface HubServer {
