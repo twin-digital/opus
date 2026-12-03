@@ -68,7 +68,9 @@ const lastLine = (text: string): string | undefined =>
     .findLast((line) => line.trim() !== '')
     ?.trim()
 
-/** The names that the `init` message gives and that the guard refuses: tools first, then servers. */
+/**
+ * The names that the `init` message gives and that the guard refuses: tools first, then servers.
+ */
 const refusedNames = (init: Json): string[] | undefined => {
   const { tools, mcp_servers: servers } = init
   if (!Array.isArray(tools) || !Array.isArray(servers)) {
@@ -166,7 +168,7 @@ export const createClaudeStream = (): ClaudeStream => {
       return []
     }
     if (!isObject(parsed)) {
-      return []
+      return initSeen ? [] : stop({ code: 'failed', message: NO_INIT })
     }
     const type = parsed.type
     if (!initSeen) {

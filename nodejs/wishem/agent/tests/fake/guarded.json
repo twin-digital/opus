@@ -1,1 +1,1 @@
-{ "fixture": "success", "calls": [{ "tool": "addEntity", "arguments": { "target": "workbench" } }], "callDelayMs": 500 }
+{ "fixture": "success", "hold": true }

@@ -2,15 +2,16 @@
 //   record: path of the file that receives what the fake saw
 //   fixture: name of a file of tests/claude-stream (without `.ndjson`) to print
 //   calls: [{ tool, arguments }] that the fake calls through the MCP file of `--mcp-config`
-//   callDelayMs: wait before the calls
+//   hold: print the lines before the result, then wait for a signal and make no call
+//   sigtermMarker: path of a file that the fake writes in its SIGTERM handler before it ends with code 0
 //   wait: print `fake: waiting` and wait for a signal
 //   child: start a child process in the group (it holds the standard output and the error output) and wait until it is ready
-//   fifo: path of a FIFO that the child opens and writes one byte to
+//   fifo: path of a FIFO that the fake and the child hold open for writing; the child writes one byte to it
 //   ignoreSigterm: the fake and its child ignore SIGTERM
 //   exitBeforeStdin: end before it reads the standard input
 //   stderr, exitCode: text for the error output and the exit code
 import { spawn } from 'node:child_process'
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
@@ -59,6 +60,17 @@ const save = () => {
 }
 save()
 
+if (script.fifo !== undefined) {
+  openSync(script.fifo, 'w')
+}
+
+if (script.sigtermMarker !== undefined) {
+  process.on('SIGTERM', () => {
+    writeFileSync(script.sigtermMarker, 'SIGTERM')
+    process.exit(0)
+  })
+}
+
 if (script.ignoreSigterm) {
   process.on('SIGTERM', () => undefined)
 }
@@ -104,8 +116,13 @@ if (script.exitBeforeStdin) {
     process.stdout.write(`${line}\n`)
   }
 
+  if (script.hold) {
+    process.stderr.write('fake: waiting\n')
+    setInterval(() => undefined, 1000)
+    await new Promise(() => undefined)
+  }
+
   if (script.calls?.length > 0) {
-    await new Promise((resolve) => setTimeout(resolve, script.callDelayMs ?? 0))
     const { url, headers } = JSON.parse(mcpConfig).mcpServers.wishem
     const client = new Client({ name: 'fake-claude', version: '0.0.0' })
     await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }))

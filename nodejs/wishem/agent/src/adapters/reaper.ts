@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
 
-/** Runs in the reaper. Kills the group when the parent is gone, and ends when the group is gone. */
+/**
+ * Runs in the reaper. Kills the group when the parent is gone, and ends when the group is gone.
+ */
 const REAPER_CODE = `
 const [parent, group] = process.argv.slice(1).map(Number)
 const alive = (pid) => {

@@ -117,7 +117,12 @@ const makeRequest = (wish: string, tools: { url: string; token: string }, text: 
 
 const startRun = async (
   script: Script,
-  options: { stopMs?: number; text?: string; command?: readonly string[]; aborted?: boolean } = {},
+  options: {
+    stopMs?: number
+    text?: string
+    command?: readonly string[] | 'default'
+    aborted?: boolean
+  } = {},
 ): Promise<Run> => {
   counter += 1
   const wish = newWishId()
@@ -134,7 +139,7 @@ const startRun = async (
   }
   const events: AdapterEvent[] = []
   const adapter = createClaudeAdapter({
-    command: options.command ?? [process.execPath, FAKE],
+    ...(options.command === 'default' ? {} : { command: options.command ?? [process.execPath, FAKE] }),
     ...(options.stopMs === undefined ? {} : { stopMs: options.stopMs }),
   })
   return {
@@ -150,7 +155,9 @@ const startRun = async (
 
 const inputs = () => fixture.hub.record().map((input) => [input.source, input.type])
 
-/** Gives a promise for the first byte of a FIFO and one for the close of each writer. */
+/**
+ * Gives a promise for the first byte of a FIFO and one for the close of each writer.
+ */
 const openFifo = (name: string): { path: string; ready: Promise<void>; ended: Promise<void> } => {
   const path = join(files, name)
   execFileSync('mkfifo', [path])
@@ -169,24 +176,29 @@ const openFifo = (name: string): { path: string; ready: Promise<void>; ended: Pr
   return { path, ready, ended }
 }
 
-const procStat = (pid: number): { state: string; pgrp: number } | undefined => {
+// A process with PF_EXITING closed its files and is ending: it counts as ended.
+const PF_EXITING = 0x4
+
+const procStat = (pid: number): { state: string; pgrp: number; exiting: boolean } | undefined => {
   try {
     const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
     const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
-    return { state: rest[0] ?? '', pgrp: Number(rest[2]) }
+    return { state: rest[0] ?? '', pgrp: Number(rest[2]), exiting: (Number(rest[6]) & PF_EXITING) !== 0 }
   } catch {
     return undefined
   }
 }
 
-/** The processes of a group that are not zombies. */
+/**
+ * The processes of a group that are not zombies and not exiting.
+ */
 const liveMembers = (pgid: number): number[] =>
   readdirSync('/proc')
     .filter((name) => /^\d+$/.test(name))
     .map(Number)
     .filter((pid) => {
       const stat = procStat(pid)
-      return stat?.pgrp === pgid && stat.state !== 'Z'
+      return stat?.pgrp === pgid && stat.state !== 'Z' && !stat.exiting
     })
 
 const groupExists = (pgid: number): boolean => {
@@ -198,14 +210,16 @@ const groupExists = (pgid: number): boolean => {
   }
 }
 
-/** A zombie counts as ended. */
+/**
+ * A zombie or an exiting process counts as ended.
+ */
 const expectEnded = (pgid: number): void => {
   expect(groupExists(pgid) ? liveMembers(pgid) : []).toEqual([])
 }
 
 const isAlive = (pid: number): boolean => {
   const stat = procStat(pid)
-  return stat !== undefined && stat.state !== 'Z'
+  return stat !== undefined && stat.state !== 'Z' && !stat.exiting
 }
 
 describe('createClaudeAdapter: the command', () => {
@@ -500,6 +514,26 @@ describe('createClaudeAdapter: a stop', () => {
   )
 
   it(
+    'sends SIGTERM to the command first: its handler runs and it ends before the SIGKILL of stopMs',
+    async () => {
+      const fifo = openFifo('child.fifo')
+      const marker = join(files, 'sigterm-marker')
+      const run = await startRun(
+        { ...(await baseScript('wait-with-child')), fifo: fifo.path, sigtermMarker: marker },
+        { stopMs: 600_000 },
+      )
+      await within(fifo.ready, WAIT)
+      const record = run.record()
+      run.controller.abort()
+      expect(await within(run.done, WAIT)).toEqual({ ok: false, stopped: true })
+      await within(fifo.ended, WAIT)
+      expect(readFileSync(marker, 'utf8')).toBe('SIGTERM')
+      expect(isAlive(record.childPid ?? 0)).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'does not start the command when the signal is aborted before the run',
     async () => {
       const run = await startRun(await baseScript('call-and-reply'), { aborted: true })
@@ -522,6 +556,74 @@ describe('createClaudeAdapter: a stop', () => {
       expect(groupExists(record.pid)).toBe(false)
       expect(isAlive(record.childPid ?? 0)).toBe(false)
       expect(claudeFolders()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('createClaudeAdapter: the default command and stop time', () => {
+  const DECOY_VARIABLES = [
+    'WISHEM_CLAUDE_COMMAND',
+    'WISHEM_CLAUDE',
+    'CLAUDE_COMMAND',
+    'CLAUDE_BIN',
+    'CLAUDE_PATH',
+    'CLAUDE_CODE_EXECPATH',
+  ]
+
+  it(
+    'starts claude from the PATH and no variable of the environment replaces the command',
+    async () => {
+      const bin = join(work, 'bin')
+      await mkdir(bin)
+      const wrapper = join(bin, 'claude')
+      await writeFile(wrapper, `#!/bin/sh\nexec '${process.execPath}' '${FAKE}' "$@"\n`, { mode: 0o755 })
+      const decoy = join(bin, 'decoy')
+      const decoyMark = join(work, 'decoy-ran')
+      await writeFile(decoy, `#!/bin/sh\necho ran > '${decoyMark}'\n`, { mode: 0o755 })
+      const oldPath = process.env.PATH
+      process.env.PATH = `${bin}:${oldPath ?? ''}`
+      for (const name of DECOY_VARIABLES) {
+        process.env[name] = decoy
+      }
+      try {
+        const run = await startRun(await baseScript('call-and-reply'), { command: 'default' })
+        expect(await within(run.done, WAIT)).toMatchObject({ ok: true })
+        expect(run.record().argv[0]).toBe('-p')
+        expect(existsSync(decoyMark)).toBe(false)
+      } finally {
+        process.env.PATH = oldPath
+        for (const name of DECOY_VARIABLES) {
+          Reflect.deleteProperty(process.env, name)
+        }
+      }
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'waits 5000 ms between SIGTERM and SIGKILL when the option stopMs is not set',
+    async () => {
+      const delays: number[] = []
+      const real = globalThis.setTimeout
+      const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((handler: () => void, delay?: number) => {
+        delays.push(delay ?? 0)
+        return real(handler, delay)
+      }) as typeof setTimeout)
+      try {
+        const fifo = openFifo('child.fifo')
+        const marker = join(files, 'sigterm-marker')
+        const run = await startRun(
+          { ...(await baseScript('wait-with-child')), fifo: fifo.path, sigtermMarker: marker },
+          {},
+        )
+        await within(fifo.ready, WAIT)
+        run.controller.abort()
+        await within(run.done, WAIT)
+        expect(delays).toContain(5000)
+      } finally {
+        spy.mockRestore()
+      }
     },
     TEST_TIMEOUT,
   )
@@ -562,10 +664,6 @@ describe('createClaudeAdapter: the reaper', () => {
       harness.kill('SIGKILL')
       await within(harnessEnded, WAIT)
       await within(fifo.ended, 15_000)
-      // The exit of a killed process ends after its pipes close, so the check can need a few more turns.
-      for (let turn = 0; turn < 200 && groupExists(pid) && liveMembers(pid).length > 0; turn += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 10))
-      }
       expectEnded(pid)
       expect(isAlive(childPid ?? 0)).toBe(false)
     },

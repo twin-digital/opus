@@ -12,9 +12,13 @@ import type { AgentAdapter, WishRequest } from './types.js'
  * The options of the Claude adapter. Only test code sets `command`.
  */
 export interface ClaudeAdapterOptions {
-  /** Replaces `claude`: the program and its first arguments. */
+  /**
+   * Replaces `claude`: the program and its first arguments.
+   */
   command?: readonly string[]
-  /** The time between `SIGTERM` and `SIGKILL` at a stop. Default 5000. */
+  /**
+   * The time between `SIGTERM` and `SIGKILL` at a stop. Default 5000.
+   */
   stopMs?: number
 }
 

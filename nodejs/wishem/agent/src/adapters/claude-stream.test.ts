@@ -213,6 +213,13 @@ describe('createClaudeStream: a line before init', () => {
     expect(play(['{"type":"mystery"}']).result).toEqual({ ok: false, problem: { code: 'failed', message: NO_INIT } })
   })
 
+  it.each(['5', 'null', '[]', '"text"', 'true'])('stops a JSON line that is not an object: %s', (text) => {
+    const { steps, result: outcome } = play([text])
+    const expected = { code: 'failed', message: NO_INIT }
+    expect(steps).toEqual([{ type: 'stop', problem: expected }])
+    expect(outcome).toEqual({ ok: false, problem: expected })
+  })
+
   it('skips a line that is not JSON and gives its problem for a result with is_error true', () => {
     expect(play(['not json', result('Not logged in')]).result).toEqual({
       ok: false,
