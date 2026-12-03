@@ -236,7 +236,12 @@ describe('the own packages of the host', () => {
     writeFileSync(join(outer, 'node_modules', 'zsecret', 'package.json'), '{"name":"zsecret","types":"index.d.ts"}')
     writeFileSync(join(outer, 'node_modules', 'zsecret', 'index.d.ts'), "export declare const key: 'outer-secret'\n")
     const { program, reads, session } = run(root, 'noise')
-    expect(program.getSourceFiles().map((source) => source.fileName).filter((name) => name.includes('zsecret'))).toEqual([])
+    expect(
+      program
+        .getSourceFiles()
+        .map((source) => source.fileName)
+        .filter((name) => name.includes('zsecret')),
+    ).toEqual([])
     expect([...session.packageFolders].filter((folder) => folder.includes('zsecret'))).toEqual([])
     expect(reads.filter((path) => path.endsWith('zsecret/index.d.ts'))).toEqual([])
   })
@@ -250,7 +255,12 @@ describe('the own packages of the host', () => {
     mkdirSync(hidden, { recursive: true })
     symlinkSync(join(slotModules(root, 'png@1.0.0'), 'png'), join(hidden, 'png'), 'dir')
     const { program, session } = run(root, 'noise')
-    expect(program.getSourceFiles().map((source) => source.fileName).filter((name) => name.includes('png'))).toEqual([])
+    expect(
+      program
+        .getSourceFiles()
+        .map((source) => source.fileName)
+        .filter((name) => name.includes('png')),
+    ).toEqual([])
     expect([...session.packageFolders].filter((folder) => folder.includes('png'))).toEqual([])
   })
 
@@ -270,9 +280,12 @@ describe('the own packages of the host', () => {
     installPackage(root, 'product', 'fs', 'typed', "export declare const secret: 'fs-package'\n")
     for (const specifier of ['fs', 'node:fs']) {
       const { program, session } = run(root, specifier)
-      expect(program.getSourceFiles().map((source) => source.fileName).filter((name) => name.includes('/fs@'))).toEqual(
-        [],
-      )
+      expect(
+        program
+          .getSourceFiles()
+          .map((source) => source.fileName)
+          .filter((name) => name.includes('/fs@')),
+      ).toEqual([])
       expect([...session.packageFolders].filter((folder) => folder.includes('/fs@'))).toEqual([])
     }
   })

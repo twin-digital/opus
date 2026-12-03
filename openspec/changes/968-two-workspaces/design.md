@@ -62,9 +62,9 @@ The workbench does not read `.npmrc`. pnpm reads it and gets the environment of 
 
 `scriptProcessOptions` adds `packageReadPaths(packages)`: the real paths of `<side>/node_modules` and `<root>/node_modules/.pnpm`, two flags for any number of packages. Node.js finds a bare import in `<side>/node_modules` only, so a product script resolves only the packages of `product/`. This covers the product construct process, the check process, and the workbench script process.
 
-The link check: `outsideLinks(root)` lists each link in `<side>/node_modules` (and `@scope` folders), in `.pnpm/node_modules`, and in `.pnpm/*/node_modules` whose real path is not below the real path of `<root>/node_modules/.pnpm`. `packageReadPaths` gives no path for a side with a link of its own or a link in `.pnpm`. `linkWarning` makes the line of the spec for the launcher, which prints each one after the install.
+The link check: `outsideLinks(root)` lists a link at `<root>/node_modules` (for both sides, no walk below it), and each link in `<side>/node_modules` (and `@scope` folders), in `.pnpm/node_modules`, and in `.pnpm/*/node_modules` whose real path is not below the real path of `<root>/node_modules/.pnpm`. `packageReadPaths` gives no path for a side with a link of its own or a link in `.pnpm`. `linkWarning` makes the line of the spec for the launcher, which prints each one after the install.
 
-A read path that does not exist at the start of a script process stays refused. pnpm makes neither `.pnpm` nor `<side>/node_modules` for a project with no package, so after the install `ensurePackageFolders(root)` makes the missing folders. A package that a later install adds is then readable with no restart (#969 restarts for an install while the workbench runs).
+A read path that does not exist at the start of a script process stays refused. pnpm makes neither `.pnpm` nor `<side>/node_modules` for a project with no package, so after the install `ensurePackageFolders(root)` makes the missing folders. It makes no folder through a link, and no `.pnpm` below a link at `<root>/node_modules`. A package that a later install adds is then readable with no restart (#969 restarts for an install while the workbench runs).
 
 ### D7: The check against the side
 

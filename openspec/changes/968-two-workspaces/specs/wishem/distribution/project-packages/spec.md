@@ -44,12 +44,16 @@ Each install of the workbench SHALL have the options `--ignore-scripts`, `--igno
 
 ### Requirement: The layout of node_modules does not depend on a setting
 
-Each install of the workbench SHALL have the options `--config.node-linker=isolated`, `--config.enable-global-virtual-store=false`, `--config.virtual-store-dir=node_modules/.pnpm`, `--config.modules-dir=node_modules`, `--config.public-hoist-pattern=` (empty), `--config.shamefully-hoist=false`, `--config.hoist-workspace-packages=false`, and `--config.hoist=false`. A setting of the user or of the environment SHALL NOT change where pnpm links a package. pnpm SHALL make no `node_modules/.pnpm/node_modules` folder, so a package can import only the packages that its own `package.json` declares.
+Each install of the workbench SHALL have the options `--config.node-linker=isolated`, `--config.enable-global-virtual-store=false`, `--config.virtual-store-dir=node_modules/.pnpm`, `--config.modules-dir=node_modules`, `--config.public-hoist-pattern=` (empty), `--config.shamefully-hoist=false`, `--config.hoist-workspace-packages=false`, and `--config.hoist=false`. A setting of the user or of the environment SHALL NOT change where pnpm links a package.
 
 #### Scenario: A setting of the user that moves the packages
 
 - **WHEN** the workbench process has `pnpm_config_enable_global_virtual_store=true` and `pnpm_config_node_linker=hoisted`, and the designer starts the workbench of a project with the package `noise`
 - **THEN** the link `product/node_modules/noise` leads to a folder below `node_modules/.pnpm` of the project
+
+### Requirement: A package imports only the packages that it declares
+
+pnpm SHALL make no `node_modules/.pnpm/node_modules` folder, so a package can import only the packages that its own `package.json` declares.
 
 #### Scenario: The workspace packages are not linked
 
@@ -166,14 +170,9 @@ A product script SHALL import a package only from `product/node_modules`, and a 
 - **WHEN** a workbench script imports `png` of `workbench/package.json` and writes a value of it to a field
 - **THEN** the workbench script process runs the script, and the field holds the value
 
-#### Scenario: A script reads a package of the other side by its path
-
-- **WHEN** a product script reads a file of the folder of `png` in `node_modules/.pnpm`, and imports `png` by name
-- **THEN** the read gives the file, and the import fails with `ERR_MODULE_NOT_FOUND`
-
 ### Requirement: A process that loads the scripts of a project reads the packages of its side
 
-A scripts folder `<root>/<side>/scripts` SHALL be in a project when `<side>` is `product` or `workbench`, `<root>` holds `pnpm-workspace.yaml`, and `<root>/<side>` holds `package.json`. For such a folder, `scriptProcessOptions` SHALL add one `--allow-fs-read` for each real path of `<root>/<side>/node_modules` and `<root>/node_modules/.pnpm` that exists, except as "A link out of the project gives no package" says. For each other folder, it SHALL add none. The folder `node_modules/.pnpm` holds the packages of both sides, so a script of one side can read a file of a package of the other side by its path. This is a known limit: the packages are code from the registry, not data of the user, and no read path leads to the model.
+A scripts folder `<root>/<side>/scripts` SHALL be in a project when `<side>` is `product` or `workbench`, `<root>` holds `pnpm-workspace.yaml`, and `<root>/<side>` holds `package.json`. For such a folder, `scriptProcessOptions` SHALL add one `--allow-fs-read` for each real path of `<root>/<side>/node_modules` and `<root>/node_modules/.pnpm` that exists, except as "A link out of the project gives no package" says. For each other folder, it SHALL add none.
 
 #### Scenario: The read paths of a product construct process
 
@@ -184,6 +183,15 @@ A scripts folder `<root>/<side>/scripts` SHALL be in a project when `<side>` is 
 
 - **WHEN** `scriptProcessOptions` makes the options for `nodejs/wishem/workbench/scripts` of the checkout
 - **THEN** the options have no read path of a `node_modules` folder of `workbench`
+
+### Requirement: A script can read a package of the other side by its path
+
+The folder `node_modules/.pnpm` holds the packages of both sides, so a script of one side SHALL be able to read a file of a package of the other side by its path. This is a known limit: the packages are code from the registry, not data of the user, and no read path leads to the model.
+
+#### Scenario: A script reads a package of the other side by its path
+
+- **WHEN** a product script reads a file of the folder of `png` in `node_modules/.pnpm`, and imports `png` by name
+- **THEN** the read gives the file, and the import fails with `ERR_MODULE_NOT_FOUND`
 
 ### Requirement: No read path leads to the model
 
@@ -221,6 +229,15 @@ For each link in `<side>/node_modules` (also in `@scope` folders), in `<root>/no
 
 - **WHEN** `product/package.json` has the dependency `"x": "link:<folder outside the project>"`
 - **THEN** `process.execArgv` of `play` holds no package read path, and the workbench scripts still import the packages of `workbench/`
+
+### Requirement: A link at node_modules of the root gives no package
+
+A link at `<root>/node_modules` SHALL give no package read path for both sides, and the start SHALL make no folder in its target. The start SHALL warn about it as about a link in `.pnpm`, with the last sentence `The scripts of the project import no package.`
+
+#### Scenario: A link at node_modules of the root
+
+- **WHEN** `<root>/node_modules` is a link to a folder outside the project
+- **THEN** `process.execArgv` of `play` holds no package read path, the start makes no folder in the target, and the terminal shows the warning for `node_modules` with `The scripts of the project import no package.`
 
 ### Requirement: The start warns about a link out of the project
 

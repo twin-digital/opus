@@ -33,7 +33,7 @@ A script SHALL import only files of its folder, types of `@thrashplay/wishem-scr
 
 ### Requirement: A script of a project reaches the packages of its side
 
-The packages of the side of a script SHALL be the names in `dependencies` and `devDependencies` of its `package.json`, for a scripts folder in a project (`wishem/distribution/project-packages`). Other scripts have no such packages. A script SHALL import only types of a package of `devDependencies`. For a package of its side, the check SHALL read only the files that TypeScript resolves from `<side>/node_modules`. For a package in `<root>/node_modules/.pnpm`, the check SHALL resolve a bare import only to a package that the folder of that package in `.pnpm` links, and only to a real path below `.pnpm` of the project. Otherwise the import has no resolution (`TS2307`), and the check reads no file of the target.
+The packages of the side of a script SHALL be the names in `dependencies` and `devDependencies` of its `package.json`, for a scripts folder in a project (`wishem/distribution/project-packages`). Other scripts have no such packages. A script SHALL import only types of a package of `devDependencies`. For a package of its side, the check SHALL read only the files that TypeScript resolves from `<side>/node_modules`.
 
 #### Scenario: A package of the side of the script
 
@@ -64,6 +64,10 @@ The packages of the side of a script SHALL be the names in `dependencies` and `d
 
 - **WHEN** `product/package.json` has `noise` and `product/node_modules/noise` does not exist
 - **THEN** the result holds the problem `TS2307` of TypeScript for `noise`
+
+### Requirement: A package of the side imports only the packages that it links
+
+For a package in `<root>/node_modules/.pnpm`, the check SHALL resolve a bare import only to a package that the folder of that package in `.pnpm` links, and only to a real path below `.pnpm` of the project. Otherwise the import has no resolution (`TS2307`), and the check SHALL read no file of the target.
 
 #### Scenario: A package outside the project that a package imports
 

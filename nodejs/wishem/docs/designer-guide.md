@@ -334,7 +334,7 @@ A script of a side reads the packages in `<side>/node_modules/` and in `node_mod
 wishem: warning: the link product/node_modules/x leads to /home/ana/outside, which is outside the project. The scripts of product/ import no package.
 ```
 
-For a link in `node_modules/.pnpm`, the last sentence is `The scripts of the project import no package.`
+For a link in `node_modules/.pnpm`, and for a link at `node_modules` itself, the last sentence is `The scripts of the project import no package.`
 
 ### Packages and a build
 

@@ -23,3 +23,13 @@ T4-M3 | M | link warning section does not show the ERR_ACCESS_DENIED stop | defe
 T4-M4 | M | PACKAGES_MS declared and unused in the guide test | fixed | constant removed, lint ok
 T4-M5 | M | guide test fails under Node.js 24 and leaves a temp folder | deferred | follow-up #1175; the workbench needs Node.js 26, the other guide tests share this
 Note T4: the spec form of the allowBuilds key works only as a path relative to the project root; step 8 of the guide test uses it.
+F-I1 | I | pnpm hidden hoist lets a product package import a workbench package | fixed | `--config.hoist=false` in INSTALL_ARGS; spec, design D2, and designer guide updated; tests: list, no hoist folder, load fails with ERR_MODULE_NOT_FOUND
+F-I2 | I | check host resolves a bare import of a package outside the project and outside the slot | fixed | withinSlot in host.ts; tests with a package above the root and a package of the other side
+F-I3 | I | both sides read node_modules/.pnpm, so a script reads a package of the other side by path | fixed | documented limit (lead ruling): design-record Security, spec scenario, designer guide; the lead files the follow-up for per-side package folders
+F-I4 | I | subpath refusal and host real-path check are in no spec requirement | fixed | requirement "A package specifier does not leave its package" and D7 updated
+F-M1 | M | a link at node_modules of the root is not seen | fixed | outsideLinks lists it for both sides; ensurePackageFolders makes no folder through it; unit tests
+F-M2 | M | no test fails without leadsToModel and isBuiltin guards | fixed | one unit test for each guard; break of each guard fails its test
+F-M3 | M | step 8 text names INIT_CWD and a path below the root | fixed | text of design.md and spec use WISHEM_RAN_FILE and a path relative to the root
+F-M4 | M | timeouts of steps 3, 6, 8, 9 are less than the sum of their waits | fixed | timeouts 230, 145, 145, 145 seconds; design numbers updated
+F-M5 | M | PR body is a placeholder | deferred | follow-up: the finisher writes the PR body (lead ruling)
+F-M6 | M | no comment on #1175 for the deferred Minor findings | deferred | follow-up: the lead comments on #1175 (lead ruling)

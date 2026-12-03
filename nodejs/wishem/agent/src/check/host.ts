@@ -296,6 +296,10 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
     return resolved
   }
 
+  /** The path of a resolution before TypeScript follows a link (`originalPath` is not in the public types). */
+  const linkedPath = (resolved: ts.ResolvedModuleFull): string =>
+    (resolved as { originalPath?: string }).originalPath ?? resolved.resolvedFileName
+
   /** A package in the virtual store imports only packages that its own slot links, below the project. */
   const withinSlot = (containingFile: string, resolved: ts.ResolvedModuleFull): boolean => {
     if (packages === undefined) {
@@ -309,7 +313,7 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
     const slot = relative(store, from).split(sep)[0] ?? ''
     return (
       isUnder(store, real.realpath(packages.root)) &&
-      isUnder(resolved.originalPath ?? resolved.resolvedFileName, join(store, slot, 'node_modules')) &&
+      isUnder(linkedPath(resolved), join(store, slot, 'node_modules')) &&
       isUnder(real.realpath(resolved.resolvedFileName), store)
     )
   }
