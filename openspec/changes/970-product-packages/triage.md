@@ -30,3 +30,6 @@ T3-M4 | M | no test that the reaper kills after the parent dies | deferred | fol
 T4-I1 | I | hostile-stack test cannot fail on a layout with no package | fixed | layout with a package; break shown in 3a7853d8
 T4-M1 | M | Wishem-frame it.each tests run on an empty side | fixed | removed; layout tests cover it
 T4-M2 | M | single-line doc comments, semicolon sentence | fixed | multi-line, two sentences
+T5-M1 | M | step 3 timeout 120 s below the sum of its waits | deferred | follow-up: waits end on events, 6 s real run
+T5-M2 | M | step 3 count rule accepts a step of 4 | deferred | follow-up: clock step is 50 ms
+T5-M3 | M | step 2 absence check of png-fixture-code cannot fail | deferred | follow-up: no product script imports png
