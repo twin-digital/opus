@@ -76,6 +76,7 @@ describe('ProductTool', () => {
     output: Pick<Port, 'read' | 'subscribe'>,
     input: InputPort | undefined,
     stage: StageState = STAGE_OFF,
+    onSelection?: (selection: readonly string[]) => void,
   ) => {
     act(() => {
       root.render(
@@ -83,6 +84,7 @@ describe('ProductTool', () => {
           port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
           input={input}
           stage={stage}
+          onSelection={onSelection}
         />,
       )
     })
@@ -971,6 +973,63 @@ describe('ProductTool', () => {
       expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b', 'Generatore_6a7b8c9d'])
       expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
       expect(container.textContent).toContain('Select an entity to change it.')
+    })
+
+    describe('the selection that the tool reports', () => {
+      const calls = () => {
+        const onSelection = vi.fn<(selection: readonly string[]) => void>()
+        return { onSelection, last: () => onSelection.mock.calls.at(-1)?.[0] }
+      }
+
+      it('reports an empty selection at the start', () => {
+        const { output, input } = setupWorkbench()
+        const { onSelection, last } = calls()
+        draw(output, input, STAGE_OFF, onSelection)
+        expect(last()).toEqual([])
+      })
+
+      it('reports the product entity after a select', () => {
+        const { output, input } = setupWorkbench()
+        const { onSelection, last } = calls()
+        draw(output, input, STAGE_OFF, onSelection)
+        select(1)
+        expect(last()).toEqual([`product:${SECOND_ENTITY}`])
+      })
+
+      it('reports the workbench entity after a change of the model and a select', () => {
+        const { output, input } = setupWorkbench()
+        const { onSelection, last } = calls()
+        draw(output, input, STAGE_OFF, onSelection)
+        select(1)
+        chooseModel('Workbench')
+        expect(last()).toEqual([])
+        select(0)
+        expect(last()).toEqual([`workbench:${GENERATOR_ENTITY}`])
+      })
+
+      it('reports an empty selection after the removal of the selected entity', async () => {
+        const { output, input } = setupWorkbench()
+        const { onSelection, last } = calls()
+        draw(output, input, STAGE_OFF, onSelection)
+        select(1)
+        expect(last()).toEqual([`product:${SECOND_ENTITY}`])
+        await act(async () => {
+          await input.submit(storeInputs('product').removeEntity(SECOND_ENTITY))
+        })
+        expect(last()).toEqual([])
+      })
+
+      it('reports an empty selection when the tool unmounts with an entity selected', () => {
+        const { output, input } = setupWorkbench()
+        const { onSelection, last } = calls()
+        draw(output, input, STAGE_OFF, onSelection)
+        select(0)
+        expect(last()).toEqual([`product:${SAMPLE_ENTITY}`])
+        act(() => {
+          root.render(null)
+        })
+        expect(last()).toEqual([])
+      })
     })
 
     it('shows the entities of the part product again and no selection after Product', () => {

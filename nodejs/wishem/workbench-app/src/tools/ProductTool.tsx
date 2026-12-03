@@ -1,6 +1,6 @@
 import type { Id, Model } from '@thrashplay/wishem-core'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
-import { useCallback, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
@@ -28,13 +28,17 @@ export interface ProductToolProps {
   input: InputPort | undefined
   /** The stage link of `play`, which the page opens. */
   stage: StageState
+  /**
+   * Gets `[]` or `["<source>:<id>"]` on each change of the selected entity, and `[]` when the tool unmounts.
+   */
+  onSelection?: (selection: readonly string[]) => void
 }
 
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
   outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
 
 /** Draws nothing when the port reads no part `product`. */
-export const ProductTool = ({ port, input, stage }: ProductToolProps): ReactNode => {
+export const ProductTool = ({ port, input, stage, onSelection }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
   const rawFault = useScriptFault(stage)
@@ -57,6 +61,21 @@ export const ProductTool = ({ port, input, stage }: ProductToolProps): ReactNode
   if (selected !== undefined && !exists) {
     setSelected(undefined)
   }
+
+  const selectionKey = selected !== undefined && exists ? `${source}:${selected}` : ''
+  const report = useRef(onSelection)
+  report.current = onSelection
+
+  useEffect(() => {
+    report.current?.(selectionKey === '' ? [] : [selectionKey])
+  }, [selectionKey])
+
+  useEffect(
+    () => () => {
+      report.current?.([])
+    },
+    [],
+  )
 
   // After the removal of the selected entity, the focus goes to the list.
   useLayoutEffect(() => {
