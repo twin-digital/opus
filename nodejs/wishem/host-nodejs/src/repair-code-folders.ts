@@ -109,9 +109,13 @@ export const repairCodeFolders = (options: {
         continue
       }
       const file = path.join(directory, entry)
-      const info = lookup(file)
-      if (info !== undefined) {
-        moved.push({ file, name, ctime: info.ctimeNs })
+      try {
+        const info = lookup(file)
+        if (info !== undefined) {
+          moved.push({ file, name, ctime: info.ctimeNs })
+        }
+      } catch (error) {
+        log(`wishem: cannot put back ${path.join(directory, name)}: ${message(error)}. The file is ${file}`)
       }
     }
     moved.sort((a, b) =>

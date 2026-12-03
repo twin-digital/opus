@@ -357,7 +357,12 @@ export const hasHardLinks = (folder: string): Promise<boolean | undefined> => {
   } catch {
     return Promise.resolve(false)
   } finally {
-    fs.rmSync(first, { force: true })
-    fs.rmSync(second, { force: true })
+    for (const file of [first, second]) {
+      try {
+        fs.rmSync(file, { force: true })
+      } catch {
+        // the result stays
+      }
+    }
   }
 }

@@ -12,6 +12,7 @@ import type { CommitResult, PreparedChange } from './replace-file.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const CHILD = path.join(here, 'fixtures', 'save-child.mjs')
+const EXIT_CHILD = path.join(here, 'fixtures', 'exit-child.mjs')
 const ROUNDS = 600
 const PERIOD = 2_000_000n
 
@@ -46,14 +47,18 @@ describe('replace-file with a second process', () => {
   /**
    * Starts a child of `save-child.mjs` and waits for its `ready` message (limit 40 s).
    */
-  const start = (options: object) =>
+  const start = (options: object, program = CHILD) =>
     new Promise<ChildProcess>((resolve, reject) => {
-      const child = fork(CHILD, [JSON.stringify(options)], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
+      const child = fork(program, [JSON.stringify(options)], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
       children.add(child)
       const timer = setTimeout(() => {
         reject(new Error('the child gave no ready message in 40 s'))
       }, 40_000)
       child.on('error', reject)
+      child.once('disconnect', () => {
+        clearTimeout(timer)
+        reject(new Error('the child ended before its ready message'))
+      })
       child.once('message', (message: { op: string }) => {
         clearTimeout(timer)
         if (message.op === 'ready') {
@@ -75,10 +80,22 @@ describe('replace-file with a second process', () => {
           resolve(message as T)
         }
       })
-      child.once('exit', () => {
+      child.once('disconnect', () => {
         clearTimeout(timer)
+        reject(new Error('the child ended before its done message'))
       })
     })
+
+  it('rejects at once when a child ends before its ready message', async () => {
+    await expect(start({ exitAt: 'before-ready' }, EXIT_CHILD)).rejects.toThrow('before its ready message')
+  }, 10_000)
+
+  it('rejects at once when a child ends before its done message', async () => {
+    const child = await start({ exitAt: 'before-done' }, EXIT_CHILD)
+    const result = done(child)
+    child.send({ op: 'start' })
+    await expect(result).rejects.toThrow('before its done message')
+  }, 10_000)
 
   const spinUntil = (ns: bigint) => {
     while (process.hrtime.bigint() < ns) {

@@ -49,6 +49,18 @@ describe('hasHardLinks', () => {
     },
   )
 
+  it.each([true, false])('keeps the result when the removal of a file throws (link works: %s)', async (links) => {
+    if (!links) {
+      vi.spyOn(fs, 'linkSync').mockImplementation(() => {
+        throw errno('EPERM')
+      })
+    }
+    vi.spyOn(fs, 'rmSync').mockImplementation(() => {
+      throw errno('EACCES')
+    })
+    await expect(hasHardLinks(folder)).resolves.toBe(links)
+  })
+
   it('gives undefined when the file cannot be made, and when the folder does not exist', async () => {
     const open = vi.spyOn(fs, 'openSync').mockImplementation(() => {
       throw errno('EACCES')
@@ -244,19 +256,19 @@ describe('repairCodeFolders', () => {
   })
 
   it('keeps a moved file whose inode number equals the one of the path only as a number', async () => {
-    fs.writeFileSync(movedName('Color.ts', '1a2b3c4d'), S)
+    const movedFile = movedName('Color.ts', '1a2b3c4d')
+    fs.writeFileSync(movedFile, S)
     fs.writeFileSync(color(), T3)
     const original = fs.lstatSync
+    const inode = (file: string) => (file === movedFile ? 2n ** 63n + 1n : 2n ** 63n + 2n)
+    expect(Number(inode(movedFile))).toBe(Number(inode(color())))
     vi.spyOn(fs, 'lstatSync').mockImplementation((file: fs.PathLike, ...rest: unknown[]) => {
-      const result = (original as (...args: unknown[]) => unknown)(file, ...rest) as fs.BigIntStats | undefined
-      const options = rest[0] as { bigint?: boolean } | undefined
-      if (result !== undefined && options?.bigint === true) {
-        if (String(file) === movedName('Color.ts', '1a2b3c4d')) {
-          result.ino = 2n ** 63n + 1n
-        }
-        if (String(file) === color()) {
-          result.ino = 2n ** 63n + 2n
-        }
+      const result = (original as (...args: unknown[]) => unknown)(file, ...rest) as
+        fs.BigIntStats | fs.Stats | undefined
+      const wide = (rest[0] as { bigint?: boolean } | undefined)?.bigint === true
+      if (result !== undefined && [movedFile, color()].includes(String(file))) {
+        // a number read of the stats gives the same inode for both files
+        Object.assign(result, { ino: wide ? inode(String(file)) : Number(inode(String(file))) })
       }
       return result
     })
@@ -312,6 +324,112 @@ describe('repairCodeFolders', () => {
     expect(read(color())).toBe(S)
     expect(fs.readdirSync(scripts)).toEqual(['Color.ts'])
     expect(lines).toHaveLength(1)
+  })
+
+  describe('hostile input', () => {
+    const moved = () => movedName('Color.ts', '1a2b3c4d')
+    const failOn = (match: (file: string) => boolean, replacement: () => unknown) => {
+      const original = fs.lstatSync
+      vi.spyOn(fs, 'lstatSync').mockImplementation(((file: fs.PathLike, ...rest: unknown[]) =>
+        match(String(file)) ? replacement() : (
+          (original as (...args: unknown[]) => unknown)(file, ...rest)
+        )) as typeof fs.lstatSync)
+    }
+    const viewsPutBack = () => {
+      fs.writeFileSync(path.join(views, '.AppBar.tsx.1a2b3c4d.wishem-old'), S)
+    }
+
+    it.skipIf(!posix || process.getuid?.() === 0)(
+      'gives one line, does not throw, and repairs the other folder for a folder with no search permission',
+      async () => {
+        fs.writeFileSync(moved(), S)
+        viewsPutBack()
+        fs.chmodSync(scripts, 0o444)
+        try {
+          await expect(repair()).resolves.toBeUndefined()
+        } finally {
+          fs.chmodSync(scripts, 0o755)
+        }
+        expect(lines).toHaveLength(2)
+        expect(lines.filter((line) => line.startsWith(`wishem: cannot put back ${color()}:`))).toHaveLength(1)
+        expect(read(path.join(views, 'AppBar.tsx'))).toBe(S)
+      },
+    )
+
+    it('gives one line for the lstat of a listed file that throws, and repairs the other folder', async () => {
+      fs.writeFileSync(moved(), S)
+      viewsPutBack()
+      failOn(
+        (file) => file === moved(),
+        () => {
+          throw errno('EACCES')
+        },
+      )
+      await expect(repair()).resolves.toBeUndefined()
+      expect(lines).toHaveLength(2)
+      expect(lines.filter((line) => line.startsWith(`wishem: cannot put back ${color()}:`))).toHaveLength(1)
+      expect(read(path.join(views, 'AppBar.tsx'))).toBe(S)
+    })
+
+    it('gives no line for a listed file that is gone, and repairs the other folder', async () => {
+      fs.writeFileSync(moved(), S)
+      viewsPutBack()
+      failOn(
+        (file) => file === moved(),
+        () => undefined,
+      )
+      await repair()
+      expect(lines).toEqual([`wishem: ${path.join(views, 'AppBar.tsx')} was put back: a write of it did not end`])
+    })
+
+    it('gives no line for a code folder that is a file', async () => {
+      const file = path.join(root, 'scripts-file')
+      fs.writeFileSync(file, 'a file')
+      viewsPutBack()
+      await expect(
+        repairCodeFolders({ folders: { scripts: file, views }, modelFolder: model, log }),
+      ).resolves.toBeUndefined()
+      expect(lines).toHaveLength(1)
+    })
+
+    it('gives one line for the lstat of the path of a temporary file that throws', async () => {
+      fs.writeFileSync(color(), S)
+      fs.writeFileSync(path.join(scripts, '.Color.ts.1a2b3c4d.tmp'), S)
+      viewsPutBack()
+      failOn(
+        (file) => file === color(),
+        () => {
+          throw errno('EACCES')
+        },
+      )
+      await expect(repair()).resolves.toBeUndefined()
+      expect(lines).toHaveLength(2)
+      expect(lines.filter((line) => line.startsWith('wishem: cannot remove'))).toHaveLength(1)
+      expect(read(path.join(views, 'AppBar.tsx'))).toBe(S)
+    })
+
+    it('gives one line for an unlink that throws, and repairs the other folder', async () => {
+      fs.writeFileSync(color(), S)
+      fs.linkSync(color(), moved())
+      viewsPutBack()
+      vi.spyOn(fs, 'unlinkSync').mockImplementationOnce(() => {
+        throw errno('EACCES')
+      })
+      await expect(repair()).resolves.toBeUndefined()
+      expect(lines).toHaveLength(2)
+      expect(read(path.join(views, 'AppBar.tsx'))).toBe(S)
+    })
+
+    it('does not throw when the removal of the empty replaced folder throws', async () => {
+      fs.writeFileSync(path.join(model, '.wishem'), 'a file')
+      fs.writeFileSync(moved(), S)
+      fs.writeFileSync(color(), T3)
+      vi.spyOn(fs, 'rmdirSync').mockImplementation(() => {
+        throw errno('EACCES')
+      })
+      await expect(repair()).resolves.toBeUndefined()
+      expect(lines).toHaveLength(1)
+    })
   })
 
   it('makes no file in a folder with no moved file', async () => {
@@ -418,17 +536,60 @@ describe('repair after a kill', () => {
   }
 
   /**
-   * Runs the children, at most 10 at one time.
+   * Runs the scenarios with `run`, at most `limit` at one time. After one rejection no scenario starts, and each child
+   * that still runs is killed.
    */
-  const runAll = async (list: Scenario[]) => {
+  const runAll = async (list: Scenario[], limit = 10, run: (scenario: Scenario) => Promise<unknown> = runChild) => {
     const queue = [...list]
+    let failed = false
     const worker = async () => {
-      for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-        await runChild(next)
+      for (let next = queue.shift(); next !== undefined && !failed; next = queue.shift()) {
+        try {
+          await run(next)
+        } catch (error) {
+          failed = true
+          throw error
+        }
       }
     }
-    await Promise.all(Array.from({ length: 10 }, worker))
+    try {
+      await Promise.all(Array.from({ length: limit }, worker))
+    } finally {
+      for (const child of children) {
+        child.kill('SIGKILL')
+      }
+    }
   }
+
+  it('starts no child after a rejection and kills each running child', async () => {
+    const started: string[] = []
+    let hanging: ChildProcess | undefined
+    const run = (scenario: Scenario) => {
+      started.push(scenario.killAt)
+      if (scenario.killAt === 'hang') {
+        hanging = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+        children.add(hanging)
+        return new Promise<void>((resolve) => setTimeout(resolve, 100))
+      }
+      return Promise.reject(new Error('child failed'))
+    }
+    const list = ['hang', 'bad', 'a', 'b', 'c'].map((killAt) => ({ op: 'write' as const, killAt, save: false }))
+    await expect(runAll(list, 2, run)).rejects.toThrow('child failed')
+    await sleep(300) // the slow scenario ends and its worker could start the next one
+    expect(started).toEqual(['hang', 'bad'])
+    const child = hanging
+    expect(child).toBeDefined()
+    const signal = await new Promise<string | null>((resolve) => {
+      if (child?.signalCode !== null && child?.signalCode !== undefined) {
+        resolve(child.signalCode)
+      } else {
+        child?.once('exit', (_code, sig) => {
+          resolve(sig)
+        })
+      }
+    })
+    expect(signal).toBe('SIGKILL')
+  }, 15_000)
 
   it('leaves the whole text, and no moved file, after a kill at each step, with and with no save', async () => {
     expect(scenarios.length).toBeLessThanOrEqual(40)
@@ -491,8 +652,10 @@ describe('repair after a kill', () => {
           fail('the text before the write is lost')
         }
       }
-      if (lines.length > 1) {
-        fail(`${String(lines.length)} lines`)
+      // a moved file gives one line; no moved file, or a back link, gives none
+      const wantLines = ['start', 'kept'].includes(scenario.killAt) || scenario.killAt === 'back-linked' ? 0 : 1
+      if (lines.length !== wantLines) {
+        fail(`${String(lines.length)} lines, not ${String(wantLines)}`)
       }
       const before = fs.readdirSync(path.join(folder, 'scripts')).sort()
       lines.length = 0
