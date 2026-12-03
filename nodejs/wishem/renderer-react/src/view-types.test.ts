@@ -356,6 +356,13 @@ describe('generateViewTypes', () => {
     expect(result.files.map((file) => file.status)).toEqual(['not-current', 'current'])
   })
 
+  it('reads the names of a generated file that has no end of Props', async () => {
+    sidecar('AppBar')
+    writeFileSync(generated('AppBar'), 'export interface Props {\n  readonly title: string | undefined\n')
+    const result = await run([appBar('title')])
+    expect(result.files).toContainEqual(entry('AppBar.view.gen.ts', 'changed'))
+  })
+
   it('writes nothing on a second run, and keeps the file time', async () => {
     sidecar('AppBar')
     await run([appBar('title')])
@@ -541,9 +548,7 @@ describe('generateViewTypes', () => {
       sidecar('AppBar', { kind: 'react', componentType: APP_BAR, props })
       const before = text('AppBar')
       const result = await run([appBar('title')])
-      expect(result.errors).toHaveLength(1)
-      expect(result.errors[0]).toContain('AppBar.view.json')
-      expect(result.errors[0]).toContain('"props"')
+      expect(result.errors).toEqual(['AppBar.view.json: the entry "props" is not a map from names to field IDs'])
       expect(result.files).toEqual([])
       expect(existsSync(generated('AppBar'))).toBe(false)
       expect(text('AppBar')).toBe(before)
@@ -660,10 +665,9 @@ describe('generateViewTypes', () => {
       const before = text('AppBar')
       const bad = definition(APP_BAR, 'AppBar', [FIELD_A, 'Max health'], [FIELD_B, 'max-health'])
       const result = await run([bad])
-      expect(result.errors).toHaveLength(1)
-      for (const part of ['AppBar.view.json', APP_BAR, FIELD_A, FIELD_B, 'maxHealth']) {
-        expect(result.errors[0]).toContain(part)
-      }
+      expect(result.errors).toEqual([
+        `AppBar.view.json: the fields ${FIELD_A} and ${FIELD_B} of the component type ${APP_BAR} give the same name "maxHealth"`,
+      ])
       expect(result.files).toEqual([])
       expectNothingWritten('AppBar', before)
     })
@@ -710,10 +714,9 @@ describe('generateViewTypes', () => {
       bare('AppBar')
       const before = text('AppBar')
       const result = await run([definition(APP_BAR, 'AppBar', [FIELD_A, '--'])])
-      expect(result.errors).toHaveLength(1)
-      for (const part of ['AppBar.view.json', APP_BAR, FIELD_A]) {
-        expect(result.errors[0]).toContain(part)
-      }
+      expect(result.errors).toEqual([
+        `AppBar.view.json: the label of the field ${FIELD_A} of the component type ${APP_BAR} gives an empty name`,
+      ])
       expectNothingWritten('AppBar', before)
     })
 
@@ -806,6 +809,14 @@ describe('generateViewTypes', () => {
     expect(result.errors[0]).toContain('Dir.view.json: the file cannot be read')
   })
 
+  it('keeps the generated file of a sidecar that cannot be read', async () => {
+    mkdirSync(join(views, 'Dir.view.json'))
+    writeFileSync(generated('Dir'), 'old text')
+    const result = await run([appBar('title')])
+    expect(readFileSync(generated('Dir'), 'utf8')).toBe('old text')
+    expect(result.files).toEqual([])
+  })
+
   it('keeps the generated file of a sidecar that is not valid JSON', async () => {
     sidecar('AppBar')
     await run([appBar('title')])
@@ -849,8 +860,7 @@ describe('generateViewTypes', () => {
   it('gives an error for a sidecar with no componentType', async () => {
     sidecar('AppBar', { kind: 'react' })
     const result = await run([appBar('title')])
-    expect(result.errors).toHaveLength(1)
-    expect(result.errors[0]).toContain('AppBar.view.json')
+    expect(result.errors).toEqual(['AppBar.view.json: the sidecar needs a "kind" and a "componentType" that are text'])
   })
 
   describe('with check', () => {
@@ -952,6 +962,15 @@ describe('viewTypesLines', () => {
       }),
     )
     expect(lines).toEqual(['wishem: changed A.view.gen.ts: added heading, removed title'])
+  })
+
+  it('gives the removed props of a changed file in a list with commas', () => {
+    const lines = viewTypesLines(
+      result({
+        files: [{ file: 'A.view.gen.ts', status: 'changed', addedProps: [], removedProps: ['title', 'icon'] }],
+      }),
+    )
+    expect(lines).toEqual(['wishem: changed A.view.gen.ts: removed title, icon'])
   })
 
   it('gives one line for a removed file, with no list of props', () => {
