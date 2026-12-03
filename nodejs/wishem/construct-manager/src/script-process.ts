@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { findPackageJSON } from 'node:module'
 import { basename, dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { packageReadPaths, scriptPackages } from '@thrashplay/wishem-scripts/node'
 
 /** The fork options of a process that loads the scripts of a folder. */
 export interface ScriptProcessOptions {
@@ -95,6 +96,7 @@ const packageFolders = (packageJson: string | undefined): string[] => {
 /**
  * Makes the fork options of a process that loads the scripts of `folder` with the permission model.
  * The read paths come from the real folders of the packages at each call.
+ * A scripts folder of a project (`<root>/product/scripts` or `<root>/workbench/scripts`) adds the package read paths of its side.
  */
 export const scriptProcessOptions = (
   folder: string | undefined,
@@ -104,6 +106,10 @@ export const scriptProcessOptions = (
   const paths = new Set(packageFolders(context.packageJson))
   if (folder !== undefined) {
     paths.add(realPathOf(folder))
+    const packages = scriptPackages(folder)
+    if (packages !== undefined) {
+      packageReadPaths(packages).forEach((path) => paths.add(path))
+    }
   }
   const execArgv = ['--permission', ...[...paths].map((path) => `--allow-fs-read=${path}`)]
   if (context.link && major >= 25) {
