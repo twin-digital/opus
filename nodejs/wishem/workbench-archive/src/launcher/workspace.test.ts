@@ -115,7 +115,11 @@ describe('upgradeProject', () => {
 
   it('writes no .gitignore when the project has none', async () => {
     const root = await earlierProject()
-    expect(await upgradeProject(root)).toEqual(['pnpm-workspace.yaml', 'workbench/package.json', 'product/package.json'])
+    expect(await upgradeProject(root)).toEqual([
+      'pnpm-workspace.yaml',
+      'workbench/package.json',
+      'product/package.json',
+    ])
     expect(existsSync(join(root, '.gitignore'))).toBe(false)
   })
 
@@ -135,7 +139,11 @@ describe('upgradeProject', () => {
     'does not change a .gitignore that has the line %s',
     async (line) => {
       const root = await earlierProject(`build/\n${line}\n`)
-      expect(await upgradeProject(root)).toEqual(['pnpm-workspace.yaml', 'workbench/package.json', 'product/package.json'])
+      expect(await upgradeProject(root)).toEqual([
+        'pnpm-workspace.yaml',
+        'workbench/package.json',
+        'product/package.json',
+      ])
       expect(await read(root, '.gitignore')).toBe(`build/\n${line}\n`)
     },
   )
