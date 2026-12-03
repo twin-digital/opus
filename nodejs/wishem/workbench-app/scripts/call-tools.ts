@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { newWishId } from '@thrashplay/wishem-agent'
+import { resolveArguments, UnresolvedReference, type Results } from '../src/test/call-references.ts'
 import { OPTION_SPEC, optionsFromValues, runWorkbench, type Workbench } from './start.ts'
 
 export interface ToolCall {
@@ -57,64 +58,6 @@ export const formatLine = (n: number, tool: string, result: CallResult): string 
     `wishem: call ${String(n)} ${tool}: error: ${result.text.replace(/\s*\n\s*/g, ' ')}`
   : `wishem: call ${String(n)} ${tool}: ok ${JSON.stringify(result.structured ?? null)}`
 
-class UnresolvedReference extends Error {}
-
-const REFERENCE = /^\$(\d+)\.([^.]+(?:\.[^.]+)*)$/
-
-type Results = Map<number, unknown>
-
-const resolveReference = (reference: string, current: number, results: Results): unknown => {
-  const match = REFERENCE.exec(reference)
-  if (match === null) {
-    return reference
-  }
-  const m = Number(match[1])
-  const fail = (why: string) =>
-    new UnresolvedReference(`The reference "${reference}" does not resolve: call ${String(m)} ${why}.`)
-  if (m >= current || !results.has(m)) {
-    throw fail('has no result')
-  }
-  let value: unknown = results.get(m)
-  for (const name of match[2].split('.')) {
-    if (Array.isArray(value) && /^\d+$/.test(name) && Number(name) < value.length) {
-      value = value[Number(name)]
-    } else if (typeof value === 'object' && value !== null && !Array.isArray(value) && Object.hasOwn(value, name)) {
-      value = (value as Record<string, unknown>)[name]
-    } else {
-      throw fail(`has no field "${name}"`)
-    }
-  }
-  return value
-}
-
-const resolveString = (text: string, current: number, results: Results): unknown => {
-  if (text.startsWith('$$')) {
-    return text.slice(1)
-  }
-  return resolveReference(text, current, results)
-}
-
-const resolveValue = (value: unknown, current: number, results: Results): unknown => {
-  if (typeof value === 'string') {
-    return resolveString(value, current, results)
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => resolveValue(item, current, results))
-  }
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => {
-        const resolved = resolveString(key, current, results)
-        return [
-          typeof resolved === 'string' ? resolved : JSON.stringify(resolved),
-          resolveValue(item, current, results),
-        ]
-      }),
-    )
-  }
-  return value
-}
-
 /**
  * Sends each call in order and logs one line for each result. A reference that does not resolve gives an
  * error line and no call. Returns after the last call.
@@ -125,7 +68,7 @@ export const runCalls = async (calls: readonly ToolCall[], send: Send, log: (lin
     const n = index + 1
     let args: Record<string, unknown>
     try {
-      args = resolveValue(call.arguments, n, results) as Record<string, unknown>
+      args = resolveArguments(call.arguments, n, results)
     } catch (error) {
       if (!(error instanceof UnresolvedReference)) {
         throw error
