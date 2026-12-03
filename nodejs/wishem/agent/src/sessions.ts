@@ -34,7 +34,9 @@ export interface OpenSession {
   readonly wish: string
   readonly port: Port
   readonly isOpen: () => boolean
-  /** Keeps the answer. `mark` is the last `seq` of the record at the reply. */
+  /**
+   * Keeps the answer. `mark` is the last `seq` of the record at the reply.
+   */
   readonly setAnswer: (answer: WishAnswer, mark: number) => void
 }
 

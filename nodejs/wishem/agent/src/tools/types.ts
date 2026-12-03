@@ -38,7 +38,9 @@ export type ToolResult =
 
 export interface ToolContext {
   readonly port: Port
-  /** The wish ID: the source of each input of the session. */
+  /**
+   * The wish ID: the source of each input of the session.
+   */
   readonly wish: string
   readonly stores: Readonly<Record<Target, string>>
   readonly folders: Readonly<Partial<Record<Target, TargetFolders>>>
@@ -53,7 +55,9 @@ export interface ToolContext {
   readonly isOpen: () => boolean
   /** `hub.record()` of the tool server. */
   readonly record: () => readonly RecordedInput[]
-  /** Keeps the answer of the agent in the wish session. */
+  /**
+   * Keeps the answer of the agent in the wish session.
+   */
   readonly setAnswer: (answer: WishAnswer) => void
   readonly holdBeforeSubmit?: (tool: string) => Promise<void>
 }

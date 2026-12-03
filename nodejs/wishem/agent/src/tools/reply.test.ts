@@ -2,8 +2,9 @@ import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { connect, sampleProductModel, SET_COUNT, startFixture, toolContext } from '../test-support.js'
 import type { Connection, Fixture } from '../test-support.js'
-import { ANSWER_LIMITS, isWishAnswer, TAG_OF } from '../wishes/answer.js'
+import { isWishAnswer, TAG_OF } from '../wishes/answer.js'
 import type { WishAnswer } from '../wishes/answer.js'
+import { createSessionRegistry } from '../sessions.js'
 import { SESSION_CLOSED } from './change.js'
 import { addComponentType } from './definitions.js'
 import { setField } from './entities.js'
@@ -34,7 +35,11 @@ const answerOf = (changes: WishAnswer['changes'] = [PRODUCT_CHANGE]): WishAnswer
   assumptions: ['Ten at each tick.'],
 })
 
-/** A context whose `setAnswer` keeps the answers in a list. */
+/**
+
+ * A context whose `setAnswer` keeps the answers in a list.
+
+ */
 const withAnswers = (hub: Fixture['hub']): { context: ToolContext; answers: WishAnswer[] } => {
   const answers: WishAnswer[] = []
   const context: ToolContext = {
@@ -48,6 +53,51 @@ const withAnswers = (hub: Fixture['hub']): { context: ToolContext; answers: Wish
 
 const send = (context: ToolContext, answer: WishAnswer) =>
   reply(context, { text: answer.text, changes: [...answer.changes], assumptions: [...answer.assumptions] })
+
+const repeat = (length: number) => 'a'.repeat(length)
+const EMPTY_ANSWER = { text: 'a', changes: [], assumptions: [] }
+const TAGGED_ANSWER = { text: 'a', changes: [{ target: 'product', text: 'a' }], assumptions: [] }
+
+interface LimitCase {
+  name: string
+  limit: number
+  over: number
+  build: (size: number) => Record<string, unknown>
+}
+
+/**
+ * Each limit of an answer, with the value written out here and not read from `ANSWER_LIMITS`.
+ */
+const LIMIT_CASES: readonly LimitCase[] = [
+  { name: 'the text', limit: 4000, over: 4001, build: (size) => ({ ...TAGGED_ANSWER, text: repeat(size) }) },
+  {
+    name: 'the number of changes',
+    limit: 50,
+    over: 51,
+    build: (size) => ({
+      ...TAGGED_ANSWER,
+      changes: Array.from({ length: size }, () => ({ target: 'product', text: 'a' })),
+    }),
+  },
+  {
+    name: 'a change text',
+    limit: 500,
+    over: 501,
+    build: (size) => ({ ...TAGGED_ANSWER, changes: [{ target: 'product', text: repeat(size) }] }),
+  },
+  {
+    name: 'the number of assumptions',
+    limit: 20,
+    over: 21,
+    build: (size) => ({ ...TAGGED_ANSWER, assumptions: Array.from({ length: size }, () => 'a') }),
+  },
+  {
+    name: 'an assumption text',
+    limit: 500,
+    over: 501,
+    build: (size) => ({ ...TAGGED_ANSWER, assumptions: [repeat(size)] }),
+  },
+]
 
 const setCount = (context: ToolContext) => setField(context, SET_COUNT.arguments as never)
 const addType = (context: ToolContext) => addComponentType(context, { target: 'workbench', label: 'Extra', fields: [] })
@@ -145,41 +195,21 @@ describe('reply', () => {
 })
 
 describe('replySchema', () => {
-  const ok = { text: 'a', changes: [], assumptions: [] }
-  const repeat = (length: number) => 'a'.repeat(length)
   const accepts = (value: unknown) => replySchema.safeParse(value).success
 
-  it('accepts each value at its limit', () => {
-    expect(
-      accepts({
-        text: repeat(ANSWER_LIMITS.text),
-        changes: Array.from({ length: ANSWER_LIMITS.changes }, () => ({
-          target: 'product',
-          text: repeat(ANSWER_LIMITS.changeText),
-        })),
-        assumptions: Array.from({ length: ANSWER_LIMITS.assumptions }, () => repeat(ANSWER_LIMITS.assumptionText)),
-      }),
-    ).toBe(true)
-  })
-
   it.each([
-    ['an empty text', { ...ok, text: '' }],
-    ['a text over the limit', { ...ok, text: repeat(ANSWER_LIMITS.text + 1) }],
-    [
-      'too many changes',
-      { ...ok, changes: Array.from({ length: ANSWER_LIMITS.changes + 1 }, () => ({ target: 'product', text: 'a' })) },
-    ],
-    ['an empty change text', { ...ok, changes: [{ target: 'product', text: '' }] }],
-    [
-      'a change text over the limit',
-      { ...ok, changes: [{ target: 'product', text: repeat(ANSWER_LIMITS.changeText + 1) }] },
-    ],
-    ['a target that is not known', { ...ok, changes: [{ target: 'game', text: 'a' }] }],
-    ['21 assumptions', { ...ok, assumptions: Array.from({ length: ANSWER_LIMITS.assumptions + 1 }, () => 'a') }],
-    ['an empty assumption', { ...ok, assumptions: [''] }],
-    ['an assumption over the limit', { ...ok, assumptions: [repeat(ANSWER_LIMITS.assumptionText + 1)] }],
+    ['an empty text', { ...EMPTY_ANSWER, text: '' }],
+    ['an empty change text', { ...EMPTY_ANSWER, changes: [{ target: 'product', text: '' }] }],
+    ['a target that is not known', { ...EMPTY_ANSWER, changes: [{ target: 'game', text: 'a' }] }],
+    ['an empty assumption', { ...EMPTY_ANSWER, assumptions: [''] }],
   ])('refuses %s', (_name, value) => {
     expect(accepts(value)).toBe(false)
+  })
+
+  it.each(LIMIT_CASES)('accepts $name at $limit and refuses it at $over', ({ name, limit, over, build }) => {
+    expect(name).toBeTruthy()
+    expect(accepts(build(limit))).toBe(true)
+    expect(accepts(build(over))).toBe(false)
   })
 })
 
@@ -191,6 +221,11 @@ describe('isWishAnswer', () => {
     expect(isWishAnswer({ ...answerOf(), assumptions: [1] })).toBe(false)
     expect(isWishAnswer(null)).toBe(false)
     expect(isWishAnswer('text')).toBe(false)
+  })
+
+  it.each(LIMIT_CASES)('accepts $name at $limit and refuses it at $over', ({ limit, over, build }) => {
+    expect(isWishAnswer(build(limit))).toBe(true)
+    expect(isWishAnswer(build(over))).toBe(false)
   })
 })
 
@@ -263,6 +298,62 @@ describe('the answer of the session', () => {
     const { session, connection } = await open(f, WISH_A)
     const result = await call(connection, 'reply', { text: '', changes: [], assumptions: [] })
     expect(result.isError).toBe(true)
+    expect(session.answer()).toBeUndefined()
+  })
+})
+
+describe('the limits of the arguments of the tool reply', () => {
+  const WISH = 'wish-5d1b3f40-8c6e-4a9d-9f27-4b3c1e8a6d95'
+
+  it.each(LIMIT_CASES)('accepts $name at $limit and refuses it at $over', async ({ limit, over, build }) => {
+    const f = await start()
+    const session = f.server.openSession(WISH)
+    const connection = await connect(session)
+    connections.push(connection)
+    await connection.client.callTool({ name: 'setField', arguments: SET_COUNT.arguments })
+    const atLimit = await connection.client.callTool({ name: 'reply', arguments: build(limit) })
+    expect(atLimit.isError).toBeFalsy()
+    expect(session.answer()).toEqual(build(limit))
+    const overLimit = await connection.client.callTool({ name: 'reply', arguments: build(over) })
+    expect(overLimit.isError).toBe(true)
+  })
+})
+
+describe('a reply after a real session closed', () => {
+  const WISH = 'wish-6e2c4a51-9d7f-4bae-8a38-5c4d2f9b7ea6'
+
+  it('gives the closed text and keeps no answer', async () => {
+    const f = await start()
+    const session = f.server.openSession(WISH)
+    const connection = await connect(session)
+    connections.push(connection)
+    await session.close()
+    const result = await connection.client
+      .callTool({ name: 'reply', arguments: EMPTY_ANSWER })
+      .catch((error: unknown) => error)
+    expect(result).toBeInstanceOf(Error)
+    expect(session.answer()).toBeUndefined()
+  })
+
+  it('gives SESSION_CLOSED from the open state of the registry session', async () => {
+    const f = await start()
+    const registry = createSessionRegistry(f.hub, () => f.server.url, {
+      stores: { workbench: 'store', product: 'product' },
+      codeParts: { workbench: 'code', product: 'product-code' },
+    })
+    const session = registry.open(WISH)
+    const open = registry.get(WISH)
+    expect(open).toBeDefined()
+    const context: ToolContext = {
+      ...toolContext(f.hub),
+      wish: WISH,
+      isOpen: () => open?.isOpen() ?? false,
+      setAnswer: (answer) => {
+        open?.setAnswer(answer, f.hub.record().at(-1)?.seq ?? 0)
+      },
+    }
+    await session.close()
+    expect(await reply(context, EMPTY_ANSWER)).toEqual({ ok: false, text: SESSION_CLOSED })
     expect(session.answer()).toBeUndefined()
   })
 })
