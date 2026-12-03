@@ -1,10 +1,14 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 
 import { hubInputs } from '@thrashplay/wishem-hub'
+import type { Hub } from '@thrashplay/wishem-hub'
 import { describe, expect, it, vi } from 'vitest'
 
+import { readCodeFolders } from './code-folders.js'
+import { attachCodeStorage } from './code-storage.js'
 import { fillTotal, useControlled } from './test/code.js'
 
 const A = 'export const a = 1\n'
@@ -143,13 +147,107 @@ describe('the stop of the code storage', () => {
     expect(stopLines()).toEqual([stopLine('Color.ts')])
   })
 
+  describe('the subsystems and the running job', () => {
+    it('closes the input and the writer of the storage', async () => {
+      await start({ scripts: { 'Color.ts': A }, attach: false }, false)
+      const { hub, folders, model } = state.rig
+      const closed: string[] = []
+      const spied = {
+        ...hub,
+        attach: (options: Parameters<Hub['attach']>[0]) => {
+          const port = hub.attach(options)
+          const close = port.close.bind(port)
+          port.close = () => {
+            closed.push(options.id)
+            close()
+          }
+          return port
+        },
+      }
+      const first = await readCodeFolders(folders)
+      const storage = attachCodeStorage({
+        hub: spied,
+        id: 'code',
+        folders,
+        modelFolder: model,
+        first,
+        log: () => undefined,
+      })
+      expect(closed).toEqual([])
+      await storage.close()
+      expect(closed.sort()).toEqual(['code-files', 'code-files-writer'])
+    })
+
+    it('does not end close() or start the last job before the running job ends', async () => {
+      let released = false
+      let overlap = false
+      let calls = 0
+      let release: () => void = () => undefined
+      let reach: () => void = () => undefined
+      const reached = new Promise<void>((resolve) => {
+        reach = resolve
+      })
+      await start({
+        scripts: { 'Color.ts': A },
+        holdWrite: () => {
+          calls += 1
+          if (calls > 1) {
+            overlap ||= !released
+            return Promise.resolve()
+          }
+          return new Promise<void>((resolve) => {
+            release = () => {
+              released = true
+              resolve()
+            }
+            reach()
+          })
+        },
+      })
+      await hand('Color.ts', HAND)
+      await state.rig.person.submit(hubInputs.rewind(0))
+      await reached
+      let ended = false
+      const closing = state.rig.storage.close().then(() => {
+        ended = true
+      })
+      // A job that overlaps reaches holdWrite within this time: 20 times its usual time.
+      await pause(200)
+      expect(overlap).toBe(false)
+      expect(ended).toBe(false)
+      release()
+      await closing
+      expect(overlap).toBe(false)
+      expect(text('Color.ts')).toBe(A)
+    })
+  })
+
   describe('a folder that is only read', () => {
     it('writes nothing at the stop and prints one line', async () => {
       await start({ views: { 'AppBar.tsx': A }, readOnly: ['views'] })
       fs.writeFileSync(file('AppBar.tsx', state.rig.views), HAND)
       await settle(state.rig.views, 'AppBar.tsx', () => state.rig.part()['views/AppBar.tsx'] === HAND)
       await state.rig.person.submit(hubInputs.rewind(0))
+      const changes: string[] = []
+      for (const name of [
+        'writeFileSync',
+        'linkSync',
+        'renameSync',
+        'copyFileSync',
+        'unlinkSync',
+        'rmSync',
+        'mkdirSync',
+      ] as const) {
+        const real = fs[name] as (...args: unknown[]) => unknown
+        vi.spyOn(fs, name).mockImplementation((...args: unknown[]) => {
+          if (args.some((arg) => typeof arg === 'string' && arg.startsWith(state.rig.views))) {
+            changes.push(`${name} ${String(args[0])}`)
+          }
+          return real(...args)
+        })
+      }
       await state.rig.storage.close()
+      expect(changes).toEqual([])
       expect(text('AppBar.tsx', state.rig.views)).toBe(HAND)
       expect(stopLines()).toEqual([stopLine('AppBar.tsx', state.rig.views)])
       expect(fs.readdirSync(state.rig.views)).toEqual(['AppBar.tsx'])

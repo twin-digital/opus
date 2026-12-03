@@ -408,7 +408,7 @@ describe.skipIf(process.platform === 'win32')('a FIFO at the hold point, in a ch
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'storage-child-'))
     roots.push(root)
     const child = fork(STORAGE_CHILD, [JSON.stringify({ root, hold: true, files: { 'Color.ts': A } })], {
-      execArgv: [],
+      execArgv: ['--conditions=source'],
       stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     })
     children.add(child)

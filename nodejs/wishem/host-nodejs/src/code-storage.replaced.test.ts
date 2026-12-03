@@ -216,7 +216,8 @@ describe('the files that the storage replaces', () => {
       expect(fs.readFileSync(file('Color.ts'), 'utf8')).toBe(C)
       expect(folders()).toHaveLength(2)
       expect(state.rig.replaced().sort()).toEqual([`scripts/Color.ts=${A}`, `scripts/Color.ts=${HAND}`].sort())
-      expect(fs.readFileSync(path.join(base(), folders()[0], 'scripts', 'Color.ts'), 'utf8')).toBe(HAND)
+      const texts = folders().map((name) => fs.readFileSync(path.join(base(), name, 'scripts', 'Color.ts'), 'utf8'))
+      expect(texts.sort()).toEqual([A, HAND].sort())
     })
 
     it('uses a new folder after a restart of step 6 and keeps each text', async () => {
@@ -271,13 +272,13 @@ describe('the files that the storage replaces', () => {
     })
 
     it('keeps a replaced file that a person made in the folder of the job, and uses a new folder', async () => {
-      let made = false
+      let made = ''
       await start({
         scripts: { 'Color.ts': A },
         onCommitStep: (step, target) => {
-          if (step === 'done' && !made && target.endsWith('Color.ts')) {
-            made = true
+          if (step === 'done' && made === '' && target.endsWith('Color.ts')) {
             const [folder] = folders()
+            made = folder
             fs.mkdirSync(path.join(base(), folder, 'scripts'), { recursive: true })
             fs.writeFileSync(path.join(base(), folder, 'scripts', 'Color.ts'), PERSON)
           }
@@ -286,9 +287,10 @@ describe('the files that the storage replaces', () => {
       await state.rig.send({ 'scripts/Color.ts': B })
       await state.rig.until(() => wrote('Color.ts').length > 0)
       expect(folders()).toHaveLength(2)
-      expect(fs.readFileSync(path.join(base(), folders()[0], 'scripts', 'Color.ts'), 'utf8')).toBe(PERSON)
+      expect(fs.readFileSync(path.join(base(), made, 'scripts', 'Color.ts'), 'utf8')).toBe(PERSON)
       expect(state.rig.replaced().sort()).toEqual([`scripts/Color.ts=${A}`, `scripts/Color.ts=${PERSON}`].sort())
-      expect(wrote('Color.ts')[0]).toContain(path.join(base(), folders()[1], 'scripts', 'Color.ts'))
+      const [other] = folders().filter((name) => name !== made)
+      expect(wrote('Color.ts')[0]).toContain(path.join(base(), other, 'scripts', 'Color.ts'))
     })
 
     it('copies after EXDEV with a second write of the path before the copy, and keeps each text', async () => {
@@ -671,12 +673,12 @@ describe.skipIf(process.platform === 'win32')('a kill in a rewind of three files
       const root = fs.mkdtempSync(path.join(os.tmpdir(), 'storage-kill-'))
       roots.push(root)
       const child = fork(STORAGE_CHILD, [JSON.stringify({ root, files: OLD, quietMs: 100, ...stop })], {
-        execArgv: [],
+        execArgv: ['--conditions=source'],
         stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
       })
       children.add(child)
       const killer = setTimeout(() => child.kill('SIGKILL'), KILL_MS)
-      const messages: { op: string; sync?: { taken: string[] } }[] = []
+      const messages: { op: string; code?: Record<string, string> }[] = []
       const waiters: (() => void)[] = []
       const watcher = fs.watch(root, (_event, name) => {
         if (name === 'frozen') {
@@ -718,10 +720,13 @@ describe.skipIf(process.platform === 'win32')('a kill in a rewind of three files
         for (const [name, text] of Object.entries(HANDS)) {
           fs.writeFileSync(path.join(scripts, name), text)
         }
-        await until(
-          () =>
-            messages.filter((message) => message.op === 'sync').flatMap((message) => message.sync?.taken ?? [])
-              .length >= 3,
+        // The hub holds the full text of each hand edit: no later job takes a hand edit.
+        await until(() =>
+          messages.some(
+            (message) =>
+              message.op === 'sync' &&
+              Object.entries(HANDS).every(([name, text]) => message.code?.[`scripts/${name}`] === text),
+          ),
         )
         child.send({ op: 'rewind', seq: 0 })
         await until(() => messages.some((message) => message.op === 'frozen'))

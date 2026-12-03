@@ -1,12 +1,25 @@
-// A child program of the tests. It runs a code storage of `dist/` with a real watch and reports to its parent.
+// A child program of the tests. It runs a code storage of `src/` with a real watch and reports to its parent. Start it with `--conditions=source`.
 import fs from 'node:fs'
+import { registerHooks } from 'node:module'
 import path from 'node:path'
 
-import { codeInputs, createCode } from '@thrashplay/wishem-core'
-import { createHub, hubInputs } from '@thrashplay/wishem-hub'
-
-import { readCodeFolders } from '../../dist/code-folders.js'
-import { attachCodeStorage } from '../../dist/code-storage.js'
+// A `.js` import of a file in `src/` resolves to its `.ts` file.
+registerHooks({
+  resolve: (specifier, context, next) => {
+    try {
+      return next(specifier, context)
+    } catch (error) {
+      if (error.code === 'ERR_MODULE_NOT_FOUND' && /^\.{1,2}\/.+\.js$/.test(specifier)) {
+        return next(specifier.replace(/\.js$/, '.ts'), context)
+      }
+      throw error
+    }
+  },
+})
+const { codeInputs, createCode } = await import('@thrashplay/wishem-core')
+const { createHub, hubInputs } = await import('@thrashplay/wishem-hub')
+const { readCodeFolders } = await import('../code-folders.ts')
+const { attachCodeStorage } = await import('../code-storage.ts')
 
 const options = JSON.parse(process.argv[2])
 const scripts = path.join(options.root, 'scripts')
@@ -48,7 +61,7 @@ const storage = attachCodeStorage({
           freeze()
         }
       },
-  onSync: (sync) => process.send({ op: 'sync', sync }),
+  onSync: (sync) => process.send({ op: 'sync', sync, code: hub.read().code }),
   holdWrite:
     options.hold ?
       (paths) =>
