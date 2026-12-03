@@ -291,6 +291,68 @@ describe('WishDock', () => {
   })
 })
 
+describe('WishDock plain text', () => {
+  const view = useRender()
+  const HTML = '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="#">link</a>'
+  const tags = () => Array.from(view.container.querySelectorAll('*')).map((element) => element.tagName)
+  const drawWith = (props: Partial<WishDockProps>) => {
+    view.draw(<WishDock {...base()} {...props} />)
+  }
+  const sameTags = (make: (value: string) => Partial<WishDockProps>) => {
+    drawWith(make('PLAIN'))
+    const plain = tags()
+    drawWith(make(HTML))
+    expect(tags()).toEqual(plain)
+    expect(view.container.textContent).toContain(HTML)
+    expect(Object.hasOwn(window, 'injected')).toBe(false)
+  }
+
+  it('shows the texts of a turn as text', () => {
+    sameTags((value) => ({
+      turns: [
+        turn(1, {
+          wish: value,
+          reply: undefined,
+          changes: 1,
+          answer: { text: value, changes: [{ target: 'product', text: value }], assumptions: [value] },
+        }),
+      ],
+    }))
+  })
+
+  it('shows the reply of a turn as text', () => {
+    sameTags((value) => ({ turns: [turn(1, { reply: value })] }))
+  })
+
+  it('shows the problem of a turn as text', () => {
+    sameTags((value) => ({ turns: [turn(1, { status: 'failed', problem: value })] }))
+  })
+
+  it('shows `sendLine` as text', () => {
+    sameTags((value) => ({ sendLine: value }))
+  })
+
+  it('shows `undoLine` as text', () => {
+    sameTags((value) => ({ undoLine: value }))
+  })
+
+  it('shows `disabledReason` as text', () => {
+    sameTags((value) => ({ disabledReason: value }))
+  })
+
+  it('shows a draft as the value of the text field', () => {
+    drawWith({ draft: 'PLAIN', boxKey: 1 })
+    const plain = tags()
+    drawWith({ draft: HTML, boxKey: 2 })
+    expect(tags()).toEqual(plain)
+    expect((view.container.querySelector('textarea') as HTMLTextAreaElement).value).toBe(HTML)
+  })
+
+  it('shows the items of the undo check as text', () => {
+    sameTags((value) => ({ check: { items: [value], onUndoAll: noop, onCancel: noop } }))
+  })
+})
+
 describe('the source of the wish box', () => {
   const src = join(import.meta.dirname, '..')
   const files = [
@@ -307,6 +369,13 @@ describe('the source of the wish box', () => {
     'insertAdjacentHTML',
     'createContextualFragment',
     'DOMParser',
+    '__html',
+    'document.write',
+    'new Function',
+    'eval(',
+    'Reflect.set',
+    'setAttribute',
+    'srcdoc',
   ]
 
   it('reads at least the four files of the components and the specimens', () => {
@@ -316,5 +385,14 @@ describe('the source of the wish box', () => {
   it.each(files)('%s makes no HTML from a text', (file) => {
     const source = readFileSync(join(src, file), 'utf8')
     expect(forbidden.filter((word) => source.includes(word))).toEqual([])
+  })
+
+  it.each(files)('%s has no computed or aliased name of a property that sets HTML', (file) => {
+    const source = readFileSync(join(src, file), 'utf8')
+    // A literal with `HTML` and no space, a joined name, and a property set by a helper.
+    expect(source.match(/['"`][^'"`\s]*HTML[^'"`\s]*['"`]/g) ?? []).toEqual([])
+    expect(source.match(/\[\s*['"`][^\]]*['"`]\s*\+/g) ?? []).toEqual([])
+    expect(source.match(/\.current\s*\.\s*(inner|outer)/g) ?? []).toEqual([])
+    expect(source.match(/Object\.assign|Reflect\./g) ?? []).toEqual([])
   })
 })

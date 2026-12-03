@@ -110,4 +110,30 @@ describe('UndoCheck', () => {
     expect(document.activeElement).toBe(other)
     other.remove()
   })
+
+  describe('plain text', () => {
+    const HTML = '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="#">link</a>'
+    const tags = () => Array.from(view.container.querySelectorAll('*')).map((element) => element.tagName)
+
+    it('shows an item with HTML as text and adds no element', () => {
+      draw({ items: ['PLAIN'] })
+      const plain = tags()
+      draw({ items: [HTML] })
+      expect(tags()).toEqual(plain)
+      expect(items()).toEqual([HTML])
+      expect(text()).toContain(HTML)
+      expect(Object.hasOwn(window, 'injected')).toBe(false)
+    })
+
+    it('shows each note as text with no element inside it', () => {
+      draw({ items: ['product: scripts/Count.ts', HTML, 'the model of the product'] })
+      const notes = Array.from(view.container.querySelectorAll('p'))
+      expect(notes.length).toBeGreaterThan(0)
+      for (const note of notes) {
+        expect(note.children).toHaveLength(0)
+        expect(text()).toContain(note.textContent)
+      }
+      expect(view.container.querySelectorAll('img, script, a')).toHaveLength(0)
+    })
+  })
 })
