@@ -16,3 +16,5 @@ The IDs of findings of Tasks 3a and 3b use the prefix `T3-` and share one number
 Lead decision (2026-12-03), T4-I5: D5 step 2 already says that step 5 gets no path of a folder that is only read. The break "`readOnly` is ignored in step 5" is a plan fault and is removed from 4.1 and 4.5. Step 5 has no guard of its own; Task 4b removes the guard of 4a if one exists. T4-M6: 4.1 now says "no `null`", as the spec does.
 
 Lead decision (2026-12-03), T4-I13: the spec wins ("one line that names the file"). A path that a job holds and that already got a line in that job (for example "not kept" for a FIFO) gets no "is not written" line in the same job. The next sublead fixes this first (a fixer with a failing test that pins one line, and a re-review), then runs 4c.
+
+Sublead 2 (2026-12-03): T4-I13 fixed (15cfb3cf), T4-I23 fixed (098ba138), re-review clean (`.superpowers/t4-i13-rereview.txt`, `t4-i23-rereview.txt`). IDs T4- continue at 24 for 4c.

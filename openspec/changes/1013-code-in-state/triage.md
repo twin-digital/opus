@@ -41,7 +41,7 @@ T4-M8 | M | failed commit restarted the quiet timer | fixed | same fix as T4-I1
 T4-I9 | I | 250 ms real wait could give a false pass | fixed | barrier and timer count; re-review clean
 T4-I10 | I | Atomics.wait delay as hold point at placed | fixed | hold until N reads of a worker thread; limit 10 s
 T4-I12 | I | foreign never cleared; a file the storage wrote stays after a rewind | fixed | written set; two tests; re-review clean
-T4-I13 | I | FIFO spec says one line, storage prints two and test pinned both | escalated | spec and the lines list of tasks.md disagree; lead chooses; tests no longer pin the count
+T4-I13 | I | FIFO spec says one line, storage prints two and test pinned both | fixed | spec wins; a job prints one line per held path; test pins one; re-review clean
 T4-I14 | I | no test of a rewind to a file that is now a link | fixed | test added; asserts the line, not the count
 T4-M15 | M | test used send, not a rewind, and had dead void lines | fixed | real rewind; dead lines removed
 T4-M16 | M | read-only spy did not see fs.promises or callbacks | fixed | spy covers both; fails under a promises open break
@@ -51,3 +51,4 @@ T4-M19 | M | line "the hub refused its text" is not in the plan | deferred | fol
 T4-M20 | M | no leftover tmp check in foreign and read-only tests | fixed | check added after each test
 T4-M21 | M | no refused-edit test for the 262144-byte limit of one file | deferred | follow-up #1175: spec silent, reader hold
 T4-I22 | I | taken hand edit removed the path from written | fixed | only a removal clears it; two tests; re-review clean
+T4-I23 | I | test waited for one variant of the line of a held path; flaky | fixed | test takes either line, pins one new line; 8 runs pass; re-review clean
