@@ -201,6 +201,10 @@ const ATTRIBUTE = new RegExp(`^\\s+(${QNAME})\\s*=\\s*("[^"]*"|'[^']*')`)
 const ID_REFERENCE = /^#[A-Za-z0-9_.:-]+$/
 const URL_REFERENCE = /url\(\s*#[A-Za-z0-9_.:-]+\s*\)/gi
 
+const NOT_XML_CHARACTER =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/
+
 class SvgRefusal extends Error {}
 
 const fail = (message: string): never => {
@@ -215,7 +219,10 @@ const isXmlCharacter = (code: number) =>
   (code >= 0xe000 && code <= 0xfffd && code !== 0xfffe) ||
   (code >= 0x10000 && code <= 0x10ffff)
 
-/** Decodes the character references of a text. Only the five named references and number references are allowed. */
+/**
+ * Decodes the character references of a text.
+ * Only the five named references and number references are allowed.
+ */
 const decodeReferences = (text: string, where: string): string =>
   text.replace(/&([^;&\s<]*);?/g, (whole, name: string) => {
     if (!whole.endsWith(';')) {
@@ -245,6 +252,12 @@ const checkValue = (name: string, value: string) => {
     }
     return
   }
+  if (value.includes('\\')) {
+    fail(`${quoted} has a backslash, which is not allowed. It holds ${JSON.stringify(value)}.`)
+  }
+  if (value.includes('/*')) {
+    fail(`${quoted} has "/*", which is not allowed. It holds ${JSON.stringify(value)}.`)
+  }
   if (/@import/i.test(value)) {
     fail(`${quoted} has "@import", which is not allowed.`)
   }
@@ -261,6 +274,10 @@ interface Scope {
 const checkSvgText = (svg: string): void => {
   if (svg.length < 1 || Buffer.byteLength(svg) > MAX_SVG_BYTES) {
     fail(`the text must have 1 to ${String(MAX_SVG_BYTES)} bytes of UTF-8.`)
+  }
+
+  if (NOT_XML_CHARACTER.test(svg)) {
+    fail('the text has a character that XML 1.0 does not allow.')
   }
 
   let position = 0

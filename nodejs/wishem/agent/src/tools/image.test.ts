@@ -486,6 +486,34 @@ describe('checkSvg', () => {
       }
     })
 
+    it('refuses a backslash in an attribute value', () => {
+      for (const value of ['\\75rl(http://e)', 'url(\\68ttp://e)', 'a\\b', '&#92;75rl(http://e)', '&#x5c;']) {
+        for (const attribute of ['fill', 'stroke', 'font-family', 'clip-path']) {
+          refusedSvg(withBody(`<rect ${attribute}="${value}"/>`))
+        }
+      }
+    })
+
+    it('refuses a CSS comment marker in an attribute value', () => {
+      for (const value of ['u/**/rl(http://e)', 'url(/*x*/http://e)', 'a/*', '/*']) {
+        refusedSvg(withBody(`<rect fill="${value}"/>`))
+      }
+    })
+
+    it('refuses url( with an outside argument in upper, lower, and mixed case and with white space', () => {
+      for (const value of [
+        'URL(http://e)',
+        'Url(http://e)',
+        'uRl(http://e)',
+        'url(\t\thttp://e)',
+        'URL( \n http://e)',
+        'url(#a) UrL (http://e)',
+      ]) {
+        refusedSvg(withBody(`<rect fill="${value}"/>`))
+      }
+      accepted(withBody('<rect fill="URL(#a)" stroke="Url(\t#a\n)"/>'))
+    })
+
     it('refuses @import in a value', () => {
       refusedSvg(withBody('<rect fill="@import"/>'))
     })
@@ -504,6 +532,28 @@ describe('checkSvg', () => {
 
     it('refuses a CDATA section', () => {
       refusedSvg(withBody('<text><![CDATA[a]]></text>'))
+    })
+
+    it('refuses a character that XML 1.0 does not allow', () => {
+      const groups: Record<string, string[]> = {
+        'U+0000 to U+0008': ['\u0000', '\u0001', '\u0008'],
+        'U+000B and U+000C': ['\u000b', '\u000c'],
+        'U+000E to U+001F': ['\u000e', '\u001f'],
+        'U+FFFE and U+FFFF': ['\ufffe', '\uffff'],
+        'a lone surrogate': ['\ud800', '\udbff', '\udc00', '\udfff', 'a\ud83d', '\ude00a'],
+      }
+      for (const [group, characters] of Object.entries(groups)) {
+        for (const character of characters) {
+          const where = `${group} U+${(character.codePointAt(0) ?? 0).toString(16)}`
+          expect(refusedSvg(withBody(`<text>a${character}b</text>`)), where).toContain('XML')
+          expect(checkSvg(withBody(`<text id="a${character}b"/>`)).ok, where).toBe(false)
+          expect(checkSvg(withBody(`<!--${character}-->`)).ok, where).toBe(false)
+        }
+      }
+    })
+
+    it('accepts tab, line feed, carriage return, and a pair of surrogates in text', () => {
+      accepted(withBody('<text>a\tb\nc\rd \u{1f600} \ue000</text>'))
     })
 
     it('refuses a processing instruction', () => {
