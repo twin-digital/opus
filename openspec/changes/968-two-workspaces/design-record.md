@@ -55,6 +55,8 @@ Facts from the code of pnpm 11.25.0 (`dist/pnpm.mjs`): `minimum-release-age` has
 
 No install script runs (D3), and no pnpmfile of the project runs (`--ignore-pnpmfile`). The read paths grow by two folders of package code; no read path leads to the root, a model folder, or the home folder, also through a link (D1, D2, D6). The check process already reads with `--allow-fs-read=*`; it reads package files only through `registerPackage`. The rules refuse a bare specifier whose subpath has a `..`, `.`, empty, or drive segment, or a backslash. The host resolves an own package only when its real path is inside the real folder of that package in `<side>/node_modules`. The host registers a package folder only when its path has a `node_modules` segment. `--config.hoist=false` makes pnpm keep no hidden hoist folder, so a package with an undeclared dependency does not load on either side. pnpm gets the environment of the workbench (it needs the tokens of `.npmrc` and the proxy); the script processes still get none.
 
+Known limit: both sides read `node_modules/.pnpm` by path at run time, so a script reads a file of a package of the other side, and `lock.yaml`, with `fs`. A bare import of such a package still fails. The reason: the packages are code from the registry, not data of the user, and `product/model` and `workbench/` stay unreadable. A follow-up gives each side its own package folders.
+
 ## The names and the fields of the workspace files
 
 Fixed names (`workbench`, `product`) keep the lockfile the same for each project and are always valid package names. `type: "module"` keeps the scripts ES modules. No root `package.json` and no `packageManager` field, so a person can run a different pnpm on the project (#967 **Agreed**).

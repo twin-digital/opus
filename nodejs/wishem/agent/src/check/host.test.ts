@@ -264,6 +264,19 @@ describe('the own packages of the host', () => {
     expect(program.getSourceFiles().some((source) => source.fileName.endsWith('png/index.d.ts'))).toBe(true)
   })
 
+  it('resolves no package that has the name of a Node.js module', () => {
+    const root = makeProject({ product: { dependencies: ['fs'] } })
+    roots.push(root)
+    installPackage(root, 'product', 'fs', 'typed', "export declare const secret: 'fs-package'\n")
+    for (const specifier of ['fs', 'node:fs']) {
+      const { program, session } = run(root, specifier)
+      expect(program.getSourceFiles().map((source) => source.fileName).filter((name) => name.includes('/fs@'))).toEqual(
+        [],
+      )
+      expect([...session.packageFolders].filter((folder) => folder.includes('/fs@'))).toEqual([])
+    }
+  })
+
   it('registers a package folder only when its path has a node_modules segment', () => {
     const root = setup()
     const model = join(root, 'product', 'model')

@@ -33,7 +33,7 @@ A script SHALL import only files of its folder, types of `@thrashplay/wishem-scr
 
 ### Requirement: A script of a project reaches the packages of its side
 
-The packages of the side of a script SHALL be the names in `dependencies` and `devDependencies` of its `package.json`, for a scripts folder in a project (`wishem/distribution/project-packages`). Other scripts have no such packages. A script SHALL import only types of a package of `devDependencies`. For a package of its side, the check SHALL read only the files that TypeScript resolves from `<side>/node_modules`.
+The packages of the side of a script SHALL be the names in `dependencies` and `devDependencies` of its `package.json`, for a scripts folder in a project (`wishem/distribution/project-packages`). Other scripts have no such packages. A script SHALL import only types of a package of `devDependencies`. For a package of its side, the check SHALL read only the files that TypeScript resolves from `<side>/node_modules`. For a package in `<root>/node_modules/.pnpm`, the check SHALL resolve a bare import only to a package that the folder of that package in `.pnpm` links, and only to a real path below `.pnpm` of the project. Otherwise the import has no resolution (`TS2307`), and the check reads no file of the target.
 
 #### Scenario: A package of the side of the script
 
@@ -64,6 +64,35 @@ The packages of the side of a script SHALL be the names in `dependencies` and `d
 
 - **WHEN** `product/package.json` has `noise` and `product/node_modules/noise` does not exist
 - **THEN** the result holds the problem `TS2307` of TypeScript for `noise`
+
+#### Scenario: A package outside the project that a package imports
+
+- **WHEN** the installed package `noise` of `product/package.json` has types that import `zsecret`, and a folder `node_modules/zsecret` above the project has types
+- **THEN** the check reads no file of `zsecret`, and no source file of the program is in it
+
+#### Scenario: A package of the other side that a package reaches without a link
+
+- **WHEN** the types of `noise` import `png`, which only `workbench/package.json` declares, and a link `node_modules/.pnpm/node_modules/png` leads to `png`
+- **THEN** the check reads no file of `png`
+
+#### Scenario: A package that a package declares
+
+- **WHEN** the types of `noise` import `png`, and `noise` declares `png`, so the folder of `noise` in `.pnpm` links it
+- **THEN** the check resolves `png`
+
+### Requirement: A package specifier does not leave its package
+
+A bare specifier whose subpath has an empty, `.`, `..`, or drive-letter segment, or has a backslash, SHALL be a problem of the check (the module problem), and the check SHALL drop the statement. The check SHALL resolve a package of the side only when its real path is inside the real folder of that package in `<side>/node_modules`.
+
+#### Scenario: A subpath that leaves the package
+
+- **WHEN** a product script imports `noise/../../../workbench/node_modules/png/index`
+- **THEN** the result holds the module problem for that specifier, and the check reads no file of `png`
+
+#### Scenario: A link in a package to a folder outside it
+
+- **WHEN** the installed package `noise` has a link to a folder outside the package, and a product script imports a file through that link
+- **THEN** the result holds the problem `TS2307`, and the check reads no file of that folder
 
 ### Requirement: A name of a Node.js module is never a package
 

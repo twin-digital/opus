@@ -138,7 +138,7 @@ const linkTarget = (path: string): string | undefined => {
 }
 
 /**
- * Lists each link that gives no package: a link at `<side>/node_modules` or at `node_modules/.pnpm` (at any target, also inside the project),
+ * Lists each link that gives no package: a link at `<side>/node_modules`, `<root>/node_modules`, or `node_modules/.pnpm` (at any target, also inside the project),
  * and each link below them whose real path is not below the real path of `node_modules/.pnpm`.
  * The walk goes through the real folders at any depth. It follows no link, and it does not walk below a link at a package folder.
  */
@@ -189,7 +189,13 @@ export const outsideLinks = (root: string): PackageLink[] => {
   for (const side of SIDES) {
     visit(join(root, side, 'node_modules'), side)
   }
-  visit(pnpmPath, undefined)
+  const rootModules = join(root, 'node_modules')
+  const rootTarget = linkTarget(rootModules)
+  if (rootTarget === undefined) {
+    visit(pnpmPath, undefined)
+  } else {
+    add(rootModules, rootTarget, undefined)
+  }
   return links
 }
 
@@ -225,14 +231,18 @@ export const packageReadPaths = (packages: ScriptPackages, links?: readonly Pack
   return paths.some((path) => leadsToModel(path, root)) ? [] : paths
 }
 
-/** Makes `<root>/product/node_modules`, `<root>/workbench/node_modules`, and `<root>/node_modules/.pnpm` when they do not exist. A link is left as it is. */
+/**
+ * Makes `<root>/product/node_modules`, `<root>/workbench/node_modules`, and `<root>/node_modules/.pnpm` when they do not exist.
+ * A link is left as it is, and no folder is made below a link at `<root>/node_modules`.
+ */
 export const ensurePackageFolders = (root: string): void => {
+  const rootModulesIsLink = isLink(join(root, 'node_modules'))
   for (const folder of [
     join(root, 'product', 'node_modules'),
     join(root, 'workbench', 'node_modules'),
     pnpmFolder(root),
   ]) {
-    if (!isLink(folder)) {
+    if (!isLink(folder) && !(rootModulesIsLink && folder === pnpmFolder(root))) {
       mkdirSync(folder, { recursive: true })
     }
   }

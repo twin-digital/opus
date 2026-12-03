@@ -166,9 +166,14 @@ A product script SHALL import a package only from `product/node_modules`, and a 
 - **WHEN** a workbench script imports `png` of `workbench/package.json` and writes a value of it to a field
 - **THEN** the workbench script process runs the script, and the field holds the value
 
+#### Scenario: A script reads a package of the other side by its path
+
+- **WHEN** a product script reads a file of the folder of `png` in `node_modules/.pnpm`, and imports `png` by name
+- **THEN** the read gives the file, and the import fails with `ERR_MODULE_NOT_FOUND`
+
 ### Requirement: A process that loads the scripts of a project reads the packages of its side
 
-A scripts folder `<root>/<side>/scripts` SHALL be in a project when `<side>` is `product` or `workbench`, `<root>` holds `pnpm-workspace.yaml`, and `<root>/<side>` holds `package.json`. For such a folder, `scriptProcessOptions` SHALL add one `--allow-fs-read` for each real path of `<root>/<side>/node_modules` and `<root>/node_modules/.pnpm` that exists, except as "A link out of the project gives no package" says. For each other folder, it SHALL add none.
+A scripts folder `<root>/<side>/scripts` SHALL be in a project when `<side>` is `product` or `workbench`, `<root>` holds `pnpm-workspace.yaml`, and `<root>/<side>` holds `package.json`. For such a folder, `scriptProcessOptions` SHALL add one `--allow-fs-read` for each real path of `<root>/<side>/node_modules` and `<root>/node_modules/.pnpm` that exists, except as "A link out of the project gives no package" says. For each other folder, it SHALL add none. The folder `node_modules/.pnpm` holds the packages of both sides, so a script of one side can read a file of a package of the other side by its path. This is a known limit: the packages are code from the registry, not data of the user, and no read path leads to the model.
 
 #### Scenario: The read paths of a product construct process
 

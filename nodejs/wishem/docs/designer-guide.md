@@ -328,7 +328,7 @@ wishem: warning: the project has product/package-lock.json. Wishem installs the 
 
 ### A link out of the project
 
-A script of a side reads the packages in `<side>/node_modules/` and in `node_modules/.pnpm/`. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
+A script of a side reads the packages in `<side>/node_modules/` and in `node_modules/.pnpm/`. `node_modules/.pnpm/` holds the packages of both sides, so a script can read a file of a package of the other side by its path. The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
 
 ```
 wishem: warning: the link product/node_modules/x leads to /home/ana/outside, which is outside the project. The scripts of product/ import no package.

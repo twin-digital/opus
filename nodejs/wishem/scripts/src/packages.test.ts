@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -186,6 +187,14 @@ describe('the packages of a project', () => {
       expect(existsSync(join(root, 'node_modules/.pnpm'))).toBe(true)
     })
 
+    it('makes no folder through a link at node_modules of the root', () => {
+      project()
+      symlinkSync(outside, join(root, 'node_modules'))
+      ensurePackageFolders(root)
+      expect(readdirSync(outside)).toEqual([])
+      expect(existsSync(join(root, 'product/node_modules'))).toBe(true)
+    })
+
     it('changes nothing when they exist', () => {
       file('product/node_modules/keep.txt', 'x')
       file('node_modules/.pnpm/lock.yaml', 'y')
@@ -350,6 +359,21 @@ describe('the packages of a project', () => {
       ])
     })
 
+    it('lists node_modules of the root when it is a link, for both sides', () => {
+      project()
+      symlinkSync(outside, join(root, 'node_modules'))
+      expect(outsideLinks(root).map((entry) => [entry.path, entry.side, entry.target])).toEqual([
+        ['node_modules', undefined, outside],
+      ])
+    })
+
+    it('lists node_modules of the root when it is a link into the project', () => {
+      project()
+      mkdirSync(join(root, 'product/model'), { recursive: true })
+      symlinkSync(join(root, 'product/model'), join(root, 'node_modules'))
+      expect(outsideLinks(root).map((entry) => entry.path)).toEqual(['node_modules'])
+    })
+
     it('lists .pnpm when it is a link out of the project', () => {
       project()
       mkdirSync(join(root, 'node_modules'), { recursive: true })
@@ -491,6 +515,27 @@ describe('the packages of a project', () => {
         expect(packageReadPaths(packagesOf('product'))).toEqual([])
         rmSync(join(root, 'product/node_modules'))
       }
+    })
+
+    it('gives none for both sides when node_modules of the root is a link', () => {
+      project()
+      mkdirSync(join(root, 'product/model/.pnpm'), { recursive: true })
+      symlinkSync(join(root, 'product/model'), join(root, 'node_modules'))
+      expect(packageReadPaths(packagesOf('product'))).toEqual([])
+      expect(packageReadPaths(packagesOf('workbench'))).toEqual([])
+    })
+
+    it('gives none when node_modules of a side is a real folder below the model through a linked side', () => {
+      file('pnpm-workspace.yaml', 'packages:\n  - workbench\n  - product\n')
+      manifest('product', [])
+      manifest('workbench', [])
+      file('product/model/node_modules/keep.txt', 'x')
+      file('product/model/scripts/keep.txt', 'x')
+      rmSync(join(root, 'workbench'), { recursive: true })
+      symlinkSync(join(root, 'product/model'), join(root, 'workbench'))
+      file('product/model/package.json', '{}')
+      expect(outsideLinks(root)).toEqual([])
+      expect(packageReadPaths(packagesOf('workbench'))).toEqual([])
     })
 
     it('gives none when .pnpm is a link to the model, the root, a parent of the root, or the workbench', () => {
