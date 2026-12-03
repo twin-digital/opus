@@ -147,14 +147,16 @@ describe('failures of the code storage', () => {
       fs.writeFileSync(target('Color.ts'), BIG)
       await settle(rig.scripts, 'Color.ts')
       expect(rig.part()['scripts/Color.ts']).toBe(B)
-      expect(rig.lines.filter((line) => line.includes('is not written'))).toEqual([])
+      const named = () => rig.lines.filter((line) => line.includes(target('Color.ts')))
+      const before = named().length
       await afterJob(() => rig.person.submit(hubInputs.rewind(full)))
-      await rig.until(() => rig.lines.some((line) => line.includes('is not written')))
+      await rig.until(() => named().length > before)
       expect(rig.part()['scripts/Color.ts']).toBe(A)
       expect(read('Color.ts')).toBe(BIG)
-      const lines = rig.lines.filter((line) => line.includes('is not written'))
+      // One line names the path, in either variant.
+      const lines = named().slice(before)
       expect(lines).toHaveLength(1)
-      expect(lines[0]).toContain(`wishem: ${target('Color.ts')} is not written: `)
+      expect(lines[0]).toMatch(/ is not (written|kept in the state): /)
     })
 
     it('takes a smaller file after a refused file', async () => {

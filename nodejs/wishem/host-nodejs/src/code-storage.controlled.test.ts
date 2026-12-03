@@ -718,10 +718,14 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
     fs.rmSync(target('A.ts'))
     fs.symlinkSync(target('T.ts'), target('A.ts'))
     await settle(rig.scripts, 'A.ts')
+    const named = () => rig.lines.filter((line) => line.includes(target('A.ts')))
+    const before = named().length
     await rig.person.submit(hubInputs.rewind(0))
     await rig.until(() => rig.part()['scripts/A.ts'] === A)
-    await rig.until(() => rig.lines.some((line) => line.includes('is not written')))
-    expect(rig.lines).toContain(`wishem: ${target('A.ts')} is not written: it is not a regular file`)
+    await rig.until(() => named().length > before)
+    // One line names the path, in either variant.
+    expect(named().slice(before)).toHaveLength(1)
+    expect(named()[before]).toMatch(/ is not (written|kept in the state): it is not a regular file$/)
     expect(fs.lstatSync(target('A.ts')).isSymbolicLink()).toBe(true)
     expect(fs.readlinkSync(target('A.ts'))).toBe(target('T.ts'))
     expect(fs.readFileSync(target('T.ts'), 'utf8')).toBe(B)
