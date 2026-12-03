@@ -9,7 +9,7 @@ import {
   type WishStatus,
 } from '@thrashplay/wishem-agent/wishes'
 import { createStore } from '@thrashplay/wishem-core'
-import { createHub, LinkClosedError, type Hub, type Port } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, LinkClosedError, type Hub, type Port } from '@thrashplay/wishem-hub'
 import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -248,6 +248,22 @@ describe('WishTool', () => {
       const wish = part(s).wishes[0]?.wish ?? ''
       await report(s, wish, 'done', { reply: 'ok' })
       expect(area().value).toBe('')
+    })
+  })
+
+  describe('a rewind of the part', () => {
+    it('is ready after the entry of a sent wish leaves the part', async () => {
+      const s = setup()
+      draw(s)
+      const before = s.hub.seq
+      type('a wish')
+      await enter()
+      const wish = part(s).wishes[0]?.wish ?? ''
+      await report(s, wish, 'done', { reply: 'ok' })
+      await submit(s.runner, hubInputs.rewind(before))
+      expect(part(s).wishes).toHaveLength(0)
+      expect(button('Stop')).toBeUndefined()
+      expect(area().disabled).toBe(false)
     })
   })
 

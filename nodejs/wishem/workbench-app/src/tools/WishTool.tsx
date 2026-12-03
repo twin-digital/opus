@@ -41,22 +41,27 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
   const [undoSending, setUndoSending] = useState(false)
   const [undoLine, setUndoLine] = useState<string>()
   const [ownUndo, setOwnUndo] = useState<number>()
-  const [handled, setHandled] = useState<number>()
   const [check, setCheck] = useState<Check>()
   const [box, setBox] = useState({ key: 0, draft: '' })
   const busy = useRef({ send: false, undo: false })
 
   const running = part.wishes.find(isRunning)
-  const inFlight = sending !== undefined && !part.wishes.some((entry) => entry.wish === sending) ? sending : undefined
+  const sentInPart = sending !== undefined && part.wishes.some((entry) => entry.wish === sending)
+  const inFlight = sending !== undefined && !sentInPart ? sending : undefined
   const working = inFlight !== undefined || running !== undefined
   const target = part.wishes.findLast((entry) => entry.changes >= 1 && entry.undone === undefined)
   const undoPending = part.undo?.status === 'pending'
   const canUndo = target !== undefined && !working && !undoSending && !undoPending
 
+  // The send ends when the part holds its entry.
+  if (sentInPart) {
+    setSending(undefined)
+  }
+
   // The result of an undo of this page: open the check, show the problem, or close the check.
   const result = part.undo !== undefined && part.undo.seq === ownUndo ? part.undo : undefined
-  if (result !== undefined && result.status !== 'pending' && result.seq !== handled) {
-    setHandled(result.seq)
+  if (result !== undefined && result.status !== 'pending') {
+    setOwnUndo(undefined)
     if (result.status === 'done') {
       setCheck(undefined)
       setUndoLine(undefined)

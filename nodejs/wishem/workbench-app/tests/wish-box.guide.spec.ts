@@ -162,8 +162,6 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   await expect.poll(() => read(folders.scripts, 'Count.ts'), { timeout: WAIT_MS }).toBe(countFirst)
   await expect(stageColor(page)).toHaveAttribute('aria-label', `Color ${COLOR_FIRST}`)
   expect(existsSync(join(folders.scripts, 'Hold.ts'))).toBe(false)
-  // The second undo rewinds the turn of `wait`. The reload gives the page a new state of its sends (see the report).
-  await page.reload()
   await expect(turns(page)).toHaveCount(1)
 
   // Step 5: hand edits after a wish, the undo check, and Undo all.
