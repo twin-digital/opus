@@ -233,6 +233,25 @@ describe.each([
     expect(last?.wishem.bytesUrl).toBe(first?.wishem.bytesUrl)
   })
 
+  it('gives a new bytesUrl for a new port that reads the same state', async () => {
+    const seen: Seen[] = []
+    const table = views(seen)
+    world = await make(ADDRESS_1)
+    const { output } = world
+    act(() => {
+      root.render(<Renderer port={output} views={table} />)
+    })
+    const other: PortReader = {
+      read: () => output.read(),
+      subscribe: (listener) => output.subscribe(listener),
+      bytesUrl: (hash) => `other:${hash}`,
+    }
+    act(() => {
+      root.render(<Renderer port={other} views={table} />)
+    })
+    expect(container.textContent).toBe(`${H1}|other:${H1}`)
+  })
+
   it('gives a new bytesUrl for a new port', async () => {
     const seen: Seen[] = []
     await start(seen)

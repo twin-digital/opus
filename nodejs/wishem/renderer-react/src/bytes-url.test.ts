@@ -40,6 +40,18 @@ describe('bytesUrlOf', () => {
     }
   })
 
+  it('calls bytesUrl as a method of the port', () => {
+    const port = {
+      read: () => ({}),
+      subscribe: () => () => undefined,
+      prefix: 'http://p/',
+      bytesUrl(this: { prefix: string }, hash: string) {
+        return this.prefix + hash
+      },
+    } as unknown as PortReader
+    expect(bytesUrlOf(port)(H1)).toBe(`http://p/${H1}`)
+  })
+
   it('gives no value and makes no call for a value that is not a hash', () => {
     const { port, calls } = portWith((hash) => `http://x/${hash}`)
     const url = bytesUrlOf(port)

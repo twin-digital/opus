@@ -933,8 +933,10 @@ describe('Renderer', () => {
       const seen: ViewTools[] = []
       const { hub, input, output } = startWorld(baseModel())
       const views = tableOf(SEEN_VIEW_SOURCE(seen))
-      render(output, views, input)
-      render(output, tableOf(SEEN_VIEW_SOURCE(seen)), input)
+      const submit = vi.fn(input.submit.bind(input))
+      render(output, views, { submit })
+      render(output, tableOf(SEEN_VIEW_SOURCE(seen)), { submit })
+      expect(submit).not.toHaveBeenCalled()
       expect(hub.record()).toEqual([])
     })
 
@@ -1549,6 +1551,31 @@ describe('Renderer', () => {
         })
         const inner = Array.from(container.querySelectorAll(`.deck > [data-wishem-entity]`))
         expect(inner.map((node) => node.getAttribute('data-wishem-entity'))).toEqual([E3, E1])
+      })
+
+      it('gives the array of a field of another type as it is', () => {
+        const base = deckModel([E1, E3])
+        const typed: Model = {
+          ...base,
+          definitions: base.definitions.map((definition) =>
+            definition.id === CT_DECK ?
+              { ...definition, fields: [{ id: FLD_CARDS, label: 'cards', type: 'string' as const }] }
+            : definition,
+          ),
+        }
+        const port = { read: () => ({ store: typed }), subscribe: () => () => undefined } as unknown as PortReader
+        const seen: unknown[] = []
+        draw(
+          port,
+          tableOf(sourceA, {
+            ...deckSource,
+            view: (props: ViewProps) => {
+              seen.push(props.cards)
+              return null
+            },
+          }),
+        )
+        expect(seen).toEqual([[E1, E3]])
       })
 
       it('gives an empty list for an empty value', () => {
