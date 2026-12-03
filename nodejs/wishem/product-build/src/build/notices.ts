@@ -1,5 +1,5 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { BuildError } from './build-error.js'
 import { cleanModuleId } from './module-check.js'
 
@@ -31,21 +31,29 @@ interface Notice {
   license: string
 }
 
+/** The base name of a package folder, with two segments for a scope. */
+const folderName = (folder: string): string => {
+  const scope = basename(dirname(folder))
+  return scope.startsWith('@') ? `${scope}/${basename(folder)}` : basename(folder)
+}
+
 const readNotice = async (folder: string): Promise<Notice | undefined> => {
   const manifest = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')) as {
-    name: string
-    version: string
+    name?: unknown
+    version?: unknown
   }
-  if (manifest.name.startsWith(WISHEM_PREFIX)) {
+  const name = typeof manifest.name === 'string' ? manifest.name : folderName(folder)
+  const version = typeof manifest.version === 'string' ? manifest.version : '(no version)'
+  if (name.startsWith(WISHEM_PREFIX)) {
     return undefined
   }
-  const files = (await readdir(folder)).sort().filter((name) => LICENSE_FILE.test(name))
+  const files = (await readdir(folder)).sort().filter((file) => LICENSE_FILE.test(file))
   if (files.length === 0) {
-    throw new BuildError('notice', `wishem: the package ${manifest.name} ${manifest.version} has no licence file`)
+    throw new BuildError('notice', `wishem: the package ${name} ${version} has no licence file`)
   }
   return {
-    name: manifest.name,
-    version: manifest.version,
+    name,
+    version,
     license: (await Promise.all(files.map(async (file) => (await readFile(join(folder, file), 'utf8')).trim()))).join(
       '\n\n',
     ),

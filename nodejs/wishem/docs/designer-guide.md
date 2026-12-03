@@ -338,15 +338,19 @@ For a link in `node_modules/.pnpm`, and for a link at `node_modules` itself, the
 
 ### Packages and a build
 
-`wishem build` stops for a product whose `product/package.json` has `dependencies`. A build holds no package until issue #970. The command writes no file, prints the line below, and ends with exit code 1. Remove the dependencies to build. `devDependencies` do not stop the build.
+`wishem build` bundles the packages that your product scripts import into `construct.mjs`. A package of `devDependencies` is not a product package, and a package that no script imports is not in the build. The build holds what the workbench runs: the command installs no package. Start the workbench one time, so that it installs the packages, then build.
+
+When a package of `dependencies` of `product/package.json` is not installed by the workbench, the command writes no file, prints one line for each such package, and ends with exit code 1:
 
 ```
-wishem: the build of a product with packages is not possible yet: product/package.json has dependencies. Packages in a build come with issue #970. Remove the dependencies to build.
+wishem: the package late of product/package.json is not installed. Start the workbench to install the packages, then build again.
 ```
+
+A real folder in `product/node_modules/` (for example, from a different package manager) is not an installed package. Start the workbench to install it again.
 
 ## Build your product
 
-`wishem build` writes a folder and an archive that you can give to a player. A product with packages does not build yet (see "Packages"). Run it in the project:
+`wishem build` writes a folder and an archive that you can give to a player. A product with packages builds when the workbench installed its packages (see "Packages and a build"). Run it in the project:
 
 ```bash
 wishem build --product product/model --product-scripts ./product/scripts \
@@ -362,7 +366,7 @@ wishem: build at /home/ana/games/my-game/build/my-game
 wishem: archive at /home/ana/games/my-game/build/my-game.tar.gz
 ```
 
-The build holds `run.mjs`, `construct.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build and holds their licences.
+The build holds `run.mjs`, `construct.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build, with the product packages that the scripts import, and holds their licences. The build holds no `node_modules` folder, and it runs with Node.js 24 and no install.
 
 If the folder of the views holds no React view, the command prints `wishem: the folder <path> holds no React view`, writes no file, and ends with exit code 1. A new project has no view, so add a view first.
 

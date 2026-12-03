@@ -2,10 +2,12 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import type { Readable } from 'node:stream'
-import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { makeLayout, NOISE } from '@thrashplay/wishem-construct-manager/script-packages-support'
+import type { LayoutPackage } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { DOCKER_REQUIRED_MESSAGE } from '@thrashplay/wishem-renderer-godot'
 import { extract } from 'tar'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
@@ -643,8 +645,8 @@ describe('buildProduct', () => {
   })
 
   describe('a product with packages', () => {
-    const PACKAGES_LINE =
-      'wishem: the build of a product with packages is not possible yet: product/package.json has dependencies. Packages in a build come with issue #970. Remove the dependencies to build.'
+    const NOT_INSTALLED = (name: string) =>
+      `wishem: the package ${name} of product/package.json is not installed. Start the workbench to install the packages, then build again.`
 
     /** Makes `<root>/<name>/product/scripts` with the sample scripts and a `package.json` with `manifest`. */
     const projectScripts = async (name: string, manifest: object, workspace = true) => {
@@ -659,25 +661,86 @@ describe('buildProduct', () => {
       return folder
     }
 
+    /** Makes a hand-made layout with `packages` and the sample scripts, and gives the scripts folder. */
+    const installedScripts = async (name: string, packages: readonly LayoutPackage[]) => {
+      const project = join(root, name)
+      await mkdir(project)
+      await makeLayout(project, packages)
+      const folder = join(project, 'product', 'scripts')
+      await cp(SCRIPTS, folder, { recursive: true })
+      return { project, folder }
+    }
+
+    const expectNoFile = async (options: BuildProductOptions) => {
+      expect(await exists(options.out)).toBe(false)
+      expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+    }
+
     it(
-      'stops with the line of the spec, before a check of the scripts and before a file',
+      'stops with the line of a package that is not installed, before a check of the scripts and before a file',
       async () => {
-        const folder = await projectScripts('with-packages', { dependencies: { noise: '1.0.0' } })
+        const folder = await projectScripts('with-packages', { dependencies: { late: '1.0.0', later: '1.0.0' } })
         await writeFile(join(folder, 'Count.ts'), 'throw new Error("the scripts are not loaded")\n')
         const options = base('with-packages-out', { productScripts: folder })
 
         const error = await refused(options)
 
-        expect(error.reason).toBe('product-scripts')
-        expect(error.lines).toEqual([PACKAGES_LINE])
-        expect(await exists(options.out)).toBe(false)
-        expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+        expect(error.reason).toBe('packages')
+        expect(error.lines).toEqual([NOT_INSTALLED('late'), NOT_INSTALLED('later')])
+        await expectNoFile(options)
       },
       BUILD_MS,
     )
 
     it(
-      'builds a product with only devDependencies',
+      'stops for a real folder in product/node_modules',
+      async () => {
+        const { project, folder } = await installedScripts('real-folder', [
+          NOISE,
+          { name: 'second', side: 'product', code: '' },
+        ])
+        await rm(join(project, 'product', 'node_modules', 'noise'))
+        await mkdir(join(project, 'product', 'node_modules', 'noise'))
+        await writeFile(join(project, 'product', 'node_modules', 'noise', 'package.json'), '{"name":"noise"}')
+        const options = base('real-folder-out', { productScripts: folder })
+
+        const error = await refused(options)
+
+        expect(error.reason).toBe('packages')
+        expect(error.lines).toEqual([NOT_INSTALLED('noise')])
+        await expectNoFile(options)
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'stops for a link to the folder .pnpm itself, and for a link to a folder that does not exist',
+      async () => {
+        const { project, folder } = await installedScripts('pnpm-link', [
+          NOISE,
+          { name: 'second', side: 'product', code: '' },
+        ])
+        const modules = join(project, 'product', 'node_modules')
+        await rm(join(modules, 'noise'))
+        await symlink(join('..', '..', 'node_modules', '.pnpm'), join(modules, 'noise'))
+        await rm(join(modules, 'second'))
+        await symlink(
+          join('..', '..', 'node_modules', '.pnpm', 'second@1.0.0', 'node_modules', 'gone'),
+          join(modules, 'second'),
+        )
+        const options = base('pnpm-link-out', { productScripts: folder })
+
+        const error = await refused(options)
+
+        expect(error.reason).toBe('packages')
+        expect(error.lines).toEqual([NOT_INSTALLED('noise'), NOT_INSTALLED('second')])
+        await expectNoFile(options)
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'builds a product with only devDependencies that are not installed',
       async () => {
         const folder = await projectScripts('dev-packages', { devDependencies: { noise: '1.0.0' } })
 
