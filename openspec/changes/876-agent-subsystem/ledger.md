@@ -5,6 +5,6 @@ Branch: 876-agent-subsystem. Base head 2fb957d0. origin/main had no new commit a
 | Task | State       | Commit | Notes |
 | ---- | ----------- | ------ | ----- |
 | 1    | done (0C 0I 3M) | see log | pushed |
-| 2    | not started | -      |       |
+| 2    | done (0C 5I fixed 4M) | 7f73de4f | re-review clean; T2-review, T2-rereview |
 | 3    | later run   | -      |       |
 | 4    | later run   | -      |       |
