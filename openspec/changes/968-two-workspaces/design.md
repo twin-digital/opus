@@ -2,21 +2,21 @@
 
 ## Context
 
-See `proposal.md` for the reason. The facts that shape the approach (each one from a real run of pnpm 11.25.0 on Node.js 26.13.1, see `design-record.md` "Probes"):
+See `proposal.md` for the reason. Each fact below comes from a real run of pnpm 11.25.0 on Node.js 26.13.1 (`design-record.md` "Probes"):
 
-- pnpm 11 ignores `onlyBuiltDependencies`. Its allowlist is the map `allowBuilds`. `strictDepBuilds` is `true` by default, so an install of a package with an install script fails (`ERR_PNPM_IGNORED_BUILDS`). With `strictDepBuilds: false`, pnpm writes the entry `<package>: set this to true or false` into `pnpm-workspace.yaml`. With `--ignore-scripts`, it runs no script and writes nothing.
-- Each option of an install (spec "The options of an install") answers one probe of `design-record.md`: `packageManager`, `CI=true`, an unreachable registry, and a different store.
-- `product/node_modules/<name>` is a link into `node_modules/.pnpm/<id>/node_modules/<name>`. Under `--permission`, a read path of `product/node_modules` alone gives `ERR_ACCESS_DENIED`, because Node.js loads the real path. With the slot folder also, the import works.
+- pnpm 11 reads `allowBuilds`, not `onlyBuiltDependencies`. With `--ignore-scripts`, an install runs no script.
+- `product/node_modules/<name>` is a link into `node_modules/.pnpm/<id>/node_modules/<name>`. Under `--permission`, Node.js loads the real path, so the import needs the read paths of `<side>/node_modules` and `node_modules/.pnpm`.
+- A link in a read path gives read access to its target, so the layout is pinned (D2), workspace packages are not linked into `.pnpm` (D1), and each link is checked (D6).
 
 ## Goals / Non-Goals
 
-**Non-Goals:** the inputs `packages/add` and `packages/remove`, the Packages panel, and an install after a hand edit while the workbench runs (#969); the product build and its bundle (#970); the tools of the agent and the guide topic **packages** (#971); the packages of a view (a view keeps its list of `react`, `react-dom`, and the renderer).
+**Non-Goals:** the inputs `packages/add` and `packages/remove`, the Packages panel, and an install while the workbench runs (#969); the bundle of a build (#970); the agent tools and the guide topic **packages** (#971); the packages of a view.
 
 ## Decisions
 
 ### D1: The workspace files
 
-`wishem new` writes these files. The start of an earlier project writes the same files (spec "The start makes an earlier project a workspace").
+`wishem new` and the start of an earlier project (spec "The start makes an earlier project a workspace") write these files.
 
 ```yaml
 # pnpm-workspace.yaml
@@ -25,43 +25,52 @@ packages:
   - product
 allowBuilds: {}
 strictDepBuilds: false
+hoistWorkspacePackages: false
 ```
 
 ```json
 { "name": "product", "private": true, "type": "module", "dependencies": {}, "devDependencies": {} }
 ```
 
-`workbench/package.json` is the same with the name `workbench`. Reasons for the names, for no root `package.json`, and for no `packageManager` field: `design-record.md`. The writes use the flag `wx`, so no file that exists is replaced.
+`workbench/package.json` is the same with the name `workbench`. `hoistWorkspacePackages: false` stops pnpm from linking `product/` and `workbench/` into `.pnpm/node_modules` (a script could read the project through it). Writes use the flag `wx`. The upgrade adds `node_modules/` to `.gitignore`: it starts with a newline when the file does not end with one, and it adds nothing when a line is `node_modules`, `node_modules/`, `/node_modules`, or `/node_modules/`.
 
 ### D2: The pinned pnpm and the start install
 
-`workbench-archive` depends on `"pnpm": "11.25.0"` (the version of the repository). `pnpmBin()` finds `pnpm/package.json` with `import.meta.resolve('pnpm/package.json')`, gives `bin/pnpm.mjs` next to it, and the version of that file. `runWorkbenchCommand` does, in this order, after `projectPaths` and before `loadStart`: the upgrade (D1), the lockfile warnings, and `installPackages`. The arguments are `install` and the options of the spec "The options of an install". The process gets `spawn(process.execPath, [bin, ...args], { cwd: root, env: process.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })`. `installPackages` keeps the last 20 lines that are not empty. It stops pnpm on the limit (300 seconds) or on a signal: `SIGTERM` to the process group, and `SIGKILL` after 5 seconds.
+`workbench-archive` depends on `"pnpm": "11.25.0"`. The package exports only `.`, so `pnpmBin()` uses `findPackageJSON('pnpm', import.meta.url)` of `node:module` (as `construct-manager/src/script-process.ts` does), `bin/pnpm.mjs` next to it, and `version` of that file. An `undefined` result gives the warning `pnpm did not start`.
 
-Test hooks, which only tests set: `WISHEM_TEST_PNPM` (a file that runs in place of `bin/pnpm.mjs`; the test file prints `test pnpm holds` and waits) and `WISHEM_TEST_INSTALL_LIMIT_MS`.
+`INSTALL_ARGS` has the options of the spec "The options of an install". The layout options pin where pnpm links packages, so no user setting (`.npmrc`, global config, `pnpm_config_*`) moves a package out of the read paths of D6. `--ignore-pnpmfile` stops the code of a `.pnpmfile` of the project.
+
+`runWorkbenchCommand` does, after `projectPaths` and before `loadStart`: the upgrade, the lockfile warnings, `installPackages`, then `ensurePackageFolders` and the link warnings (D6). pnpm starts with `spawn(process.execPath, [bin, ...args], { cwd: root, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] })`, not detached: it starts no child, and it stays in the group of the workbench, which the tests end. `installPackages` keeps the last 20 lines that are not empty. On the limit (300 seconds) or a signal, it sends `SIGTERM` to pnpm and `SIGKILL` after 5 seconds.
+
+Test hooks (only tests set them): `WISHEM_TEST_PNPM` (a file that runs in place of `bin/pnpm.mjs`) and `WISHEM_TEST_INSTALL_LIMIT_MS`. `test-pnpm.mjs` prints `test pnpm holds` and waits; it ends when `process.ppid` changes (checked each 500 ms) and after 60 seconds.
 
 ### D3: No install script
 
-Two parts: `allowBuilds: {}` with `strictDepBuilds: false` in the file (so a person's own pnpm also runs no script and does not fail), and `--ignore-scripts` on each install of the workbench (so a hand-set `true` does not run a script, and pnpm writes no undecided entry). `--ignore-scripts` also stops the lifecycle scripts of `workbench/package.json` and `product/package.json`.
+`--ignore-scripts` on each install stops each install script and each lifecycle script of the two `package.json` files. `allowBuilds: {}` with `strictDepBuilds: false` keeps a person's own pnpm from failing. With `--ignore-scripts`, pnpm writes no undecided entry for a registry package (the key is the name). For a `file:` package the key is `name@file:<path>`, and pnpm writes an undecided entry at the second install; a test sets that key.
 
 ### D4: The store of pnpm (question 1 of #967)
 
-Decision: the store of the user, the default of pnpm. Wishem sets no `storeDir`. The reasons and the rejected store in `.wishem/` are in `design-record.md`.
+The store of the user. Wishem sets no `storeDir` (`design-record.md`).
 
 ### D5: The network (question 2 of #967)
 
-Decision: the workbench does not read `.npmrc`. pnpm reads the `.npmrc` of the user and of the project (the registry, the scopes, the tokens, the proxy), and the workbench gives pnpm its own environment, so `HTTPS_PROXY` and `pnpm_config_*` also work. With no network: `--prefer-offline` uses the metadata and the packages of the store; a package that is not in the store fails in about 2 seconds (`ERR_PNPM_META_FETCH_FAIL`); the workbench prints the warning and starts. `minimumReleaseAge`: see `design-record.md`.
+The workbench does not read `.npmrc`. pnpm reads it and gets the environment of the workbench. With no network, `--prefer-offline` uses the store, and a missing package fails in about 2 seconds; the workbench prints the warning and starts.
 
 ### D6: The side of a scripts folder and the read paths
 
-One rule in `@thrashplay/wishem-scripts/node` (`scriptPackages`): a scripts folder `<root>/<side>/scripts` is in a project when `<side>` is `product` or `workbench`, `<root>/pnpm-workspace.yaml` exists, and `<root>/<side>/package.json` exists. The rule needs the workspace file, so the folders `nodejs/wishem/workbench/scripts` of the checkout are not in a project. A `package.json` that is not valid JSON gives empty lists.
+`scriptPackages` (in `@thrashplay/wishem-scripts/node`): a scripts folder `<root>/<side>/scripts` is in a project when `<side>` is `product` or `workbench`, `<root>/pnpm-workspace.yaml` exists, and `<root>/<side>/package.json` exists. A `package.json` that is not valid JSON gives empty lists.
 
-`scriptProcessOptions` adds `packageReadPaths(packages)`: the real paths of `<side>/node_modules` and `<root>/node_modules/.pnpm`. Node.js finds a bare import from the scripts folder in `<side>/node_modules`; it never looks in `.pnpm`. So a product script resolves only the packages of `product/` (#967 **Agreed**), and the read paths stay two flags for any number of packages. The cost and the rejected walk of each link are in `design-record.md`. This covers the product construct process, the check process, and the workbench script process, because each one calls `scriptProcessOptions` with its scripts folder.
+`scriptProcessOptions` adds `packageReadPaths(packages)`: the real paths of `<side>/node_modules` and `<root>/node_modules/.pnpm`, two flags for any number of packages. Node.js finds a bare import in `<side>/node_modules` only, so a product script resolves only the packages of `product/`. This covers the product construct process, the check process, and the workbench script process.
+
+The link check: `outsideLinks(root)` lists each link in `<side>/node_modules` (and `@scope` folders), in `.pnpm/node_modules`, and in `.pnpm/*/node_modules` whose real path is not below the real path of `<root>/node_modules/.pnpm`. `packageReadPaths` gives no path for a side with a link of its own or a link in `.pnpm`. `linkWarning` makes the line of the spec for the launcher, which prints each one after the install.
+
+A read path that does not exist at the start of a script process stays refused. pnpm makes neither `.pnpm` nor `<side>/node_modules` for a project with no package, so after the install `ensurePackageFolders(root)` makes the missing folders. A package that a later install adds is then readable with no restart (#969 restarts for an install while the workbench runs).
 
 ### D7: The check against the side
 
-`checkRules` gets `packages?: ScriptPackages` for a script. For a bare specifier, the package name is the first segment (two for `@scope/name`). The order: the permitted Wishem types; a package of the own `dependencies` (permitted); of the own `devDependencies` (a type import only); of the other side; else the module problem. The texts are in the spec `wishem/agent/code-check`. `createCheckHost` resolves a permitted own package with `resolvePackage(name, <side>/scripts/__resolve__.ts)`, so TypeScript walks `<side>/node_modules` and `@types`. `registerPackage` adds the real package folder, as for `@thrashplay/wishem-scripts`. A missing package stays `TS2307` of TypeScript (it is not in a dropped span).
+`checkRules` gets `packages?: ScriptPackages`. For a bare specifier, the package name is the first segment (two for `@scope/name`). The order: the permitted Wishem types; a specifier that `isBuiltin()` of `node:module` accepts (the module problem, so `fs` in `dependencies` gives no pass); a package of the own `dependencies`; of the own `devDependencies` (type import only); of the other side; else the module problem. `createCheckHost` resolves an own package with `resolvePackage(name, <side>/scripts/__resolve__.ts)`, and `registerPackage` adds its real folder. A missing package stays `TS2307`; a package with no types stays `TS7016`.
 
-The check session keeps reads and resolutions for the life of the check process. `startCheck` computes `packagesStamp` (`mtimeMs` and size of `<root>/node_modules/.pnpm/lock.yaml`, which pnpm writes at each install). When the stamp differs from the last one, the session makes a new `HostSession` and drops the old programs.
+`startCheck` computes `packagesStamp` (`mtimeMs` and size of `<root>/node_modules/.pnpm/lock.yaml`). When it differs from the last one, the session makes a new `HostSession`.
 
 ## Interfaces
 
@@ -70,31 +79,35 @@ The check session keeps reads and resolutions for the life of the check process.
 ```ts
 export type ScriptSide = 'product' | 'workbench'
 export interface ScriptPackages {
-  /** The root of the workspace. */
   root: string
   side: ScriptSide
-  /** `<root>/<side>`. */
   folder: string
   dependencies: readonly string[]
   devDependencies: readonly string[]
   otherSide: ScriptSide
-  /** The names of `dependencies` and `devDependencies` of the other side. */
   other: readonly string[]
 }
+export interface PackageLink {
+  path: string
+  target: string
+  side: ScriptSide | undefined
+}
 export const scriptPackages: (scriptsFolder: string) => ScriptPackages | undefined
+export const outsideLinks: (root: string) => PackageLink[]
+export const linkWarning: (link: PackageLink) => string
 export const packageReadPaths: (packages: ScriptPackages) => string[]
+export const ensurePackageFolders: (root: string) => void
 export const packagesStamp: (packages: ScriptPackages) => string | undefined
 export const packageNameOf: (specifier: string) => string
 ```
 
-`@thrashplay/wishem` (`workbench-archive`), `src/launcher/workspace.ts` and `src/launcher/pnpm.ts`:
+`@thrashplay/wishem` (`workbench-archive`), `src/launcher/workspace.ts` and `pnpm.ts`:
 
 ```ts
 export const WORKSPACE_FILES: Readonly<
   Record<'pnpm-workspace.yaml' | 'workbench/package.json' | 'product/package.json', string>
 >
 export const writeWorkspace: (folder: string) => Promise<void>
-/** The written or changed paths below the root. Empty when the root has `pnpm-workspace.yaml`. */
 export const upgradeProject: (root: string) => Promise<string[]>
 export const foreignLockfiles: (root: string) => string[]
 export const INSTALL_ARGS: readonly string[]
@@ -110,47 +123,52 @@ export type InstallResult =
   | { ok: false; reason: 'exit'; code: number | null }
   | { ok: false; reason: 'limit' | 'signal' }
   | { ok: false; reason: 'spawn'; message: string }
-/** Prints the lines of the spec. Never rejects. */
 export const installPackages: (options: InstallOptions) => Promise<InstallResult>
 ```
 
-`@thrashplay/wishem-agent`: `RulesInput` and `HostInput` get `packages?: ScriptPackages`. `CodeRequest` does not change.
-
-```mermaid
-classDiagram
-  class ScriptPackages { root; side; folder; dependencies; devDependencies; otherSide; other }
-  class ScriptProcessOptions { execArgv; env }
-  class RulesInput { kind; fileName; packages? }
-  ScriptPackages <.. ScriptProcessOptions : packageReadPaths
-  ScriptPackages <.. RulesInput : side rules
-```
+`@thrashplay/wishem-agent`: `RulesInput` and `HostInput` get `packages?: ScriptPackages`.
 
 ## Sequence
 
 ```mermaid
 sequenceDiagram
   participant D as Designer
-  participant L as wishem workbench (workbench process)
+  participant L as wishem workbench
   participant P as pnpm process
   participant R as npm registry
-  participant S as runWorkbench
   D->>L: wishem workbench
-  L->>L: upgradeProject, foreignLockfiles (print lines)
+  L->>L: upgradeProject, foreignLockfiles
   L->>P: spawn node pnpm.mjs install --ignore-scripts ...
   P->>R: metadata and tarballs not in the store (HTTPS)
-  alt exit 0
-    P-->>L: exit 0 -> "the packages are installed"
-  else exit 1 (no network)
-    P-->>L: ERR_PNPM_META_FETCH_FAIL -> pnpm lines + warning
-  else 300 s or SIGTERM
-    L->>P: SIGTERM to the group, SIGKILL after 5 s
-  end
-  L->>S: runWorkbench (script processes read <side>/node_modules and .pnpm)
+  P-->>L: exit 0 (installed), exit 1 (pnpm lines and warning)
+  L->>P: SIGTERM on 300 s or a signal, SIGKILL after 5 s
+  L->>L: ensurePackageFolders, link warnings
+  L->>L: runWorkbench (script processes read the packages of their side)
+```
+
+## Context diagram
+
+The whole level. New: the relationship of Wishem to the npm registry.
+
+```mermaid
+flowchart LR
+  designer([Designer])
+  enduser([End user])
+  wishem[Wishem]
+  github[GitHub releases - external]
+  registry[npm registry - external]
+  designer -->|Starts the workbench - terminal| wishem
+  designer -->|Edits the model files - text editor, image editor| wishem
+  designer -->|Looks at the page - web browser| wishem
+  enduser -->|Runs a product build - terminal, web browser, Godot| wishem
+  designer -->|Downloads the workbench archive - npm, HTTPS| github
+  designer -->|Gets the third-party packages - npm, HTTPS| registry
+  wishem -->|Gets the packages of a project - pnpm, HTTPS - new| registry
 ```
 
 ## Container diagram
 
-The whole level after the change. New: "pnpm process", "Project packages", and each relationship marked `new`. The others stay as `render.mjs` has them.
+The whole level. New: "pnpm process", "Project packages", and each relationship marked `new`.
 
 ```mermaid
 flowchart LR
@@ -180,16 +198,16 @@ flowchart LR
 
 ## Failure Modes
 
-| Failure                              | Result                                                                                                        | Recovery      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------- |
-| No network, package not in the store | Exit 1 in about 2 s; warning; start                                                                           | Next start    |
-| Registry hangs                       | 300 s limit; pnpm stopped; warning; start                                                                     | Next start    |
-| Two workbenches on one project       | The second install can fail; warning; start                                                                   | Restart       |
-| Stop during the upgrade              | `pnpm-workspace.yaml` is written last, so the next start upgrades again and skips the files that exist (`wx`) | Next start    |
-| Invalid `package.json`               | pnpm fails (warning); `scriptPackages` gives empty lists                                                      | Fix the file  |
-| `pnpm` package missing               | `pnpm did not start` warning                                                                                  | Install again |
+| Failure                              | Result                                                                                  | Recovery      |
+| ------------------------------------ | --------------------------------------------------------------------------------------- | ------------- |
+| No network, package not in the store | Exit 1 in about 2 s; warning; start                                                     | Next start    |
+| Registry hangs                       | 300 s limit; pnpm stopped; warning; start                                               | Next start    |
+| Stop during the upgrade              | `pnpm-workspace.yaml` is written last; the next start upgrades again (`wx` skips files) | Next start    |
+| Invalid `package.json`               | pnpm fails (warning); empty lists                                                       | Fix the file  |
+| `pnpm` package missing               | `pnpm did not start` warning                                                            | Install again |
+| A link leaves the project            | Link warning; no package read path for the side; the import fails                       | Remove it     |
 
-The install and the upgrade are idempotent. The upgrade writes the two `package.json` files, `.gitignore`, and then `pnpm-workspace.yaml`; the printed order is the order of the spec.
+The install and the upgrade are idempotent. The upgrade writes the two `package.json` files, `.gitignore`, and then `pnpm-workspace.yaml`.
 
 ## Examples
 
@@ -198,6 +216,8 @@ $ wishem workbench
 wishem: the project is a pnpm workspace now: wrote pnpm-workspace.yaml, workbench/package.json, product/package.json, .gitignore
 wishem: warning: the project has product/package-lock.json. Wishem installs the packages with pnpm and does not read this file.
 wishem: install the packages with pnpm 11.25.0
+wishem: pnpm: Scope: all 2 workspace projects
+wishem: pnpm: [WARN] GET http://127.0.0.1:9/is-odd error (unknown). Will retry in 1 second. 1 retries left.
 wishem: pnpm: [ERR_PNPM_META_FETCH_FAIL] GET http://127.0.0.1:9/is-odd: fetch failed
 wishem: pnpm: This error happened while installing a direct dependency of /home/ana/my-game/product
 wishem: warning: the install of the packages failed (exit code 1). The workbench starts with the packages that node_modules holds.
@@ -206,43 +226,44 @@ wishem: model /home/ana/my-game/workbench/model
 wishem: workbench at http://localhost:5173/
 ```
 
-`checkScript` of a product script with `import { bonus } from 'png'` gives the problem `The package "png" belongs to the workbench. A product script imports only the packages of product/package.json.` (line 1, column 23).
+`checkScript` of a product script with `import { bonus } from 'png'` gives the problem `The package "png" belongs to the workbench. A product script imports only the packages of product/package.json.` (line 1, column 23). `wishem build --product-scripts product/scripts` with `dependencies` in `product/package.json` prints the error of the spec "A build of a product with packages stops".
 
 ## Package Impact
 
-| Package                                    | Published | Bump  | Why                                                                                 |
-| ------------------------------------------ | --------- | ----- | ----------------------------------------------------------------------------------- |
-| `@thrashplay/wishem` (`workbench-archive`) | private   | minor | `pnpm` dependency, workspace files, upgrade, warning, start install                 |
-| `@thrashplay/wishem-scripts`               | private   | minor | `scriptPackages` and its helpers in the entry `node`                                |
-| `@thrashplay/wishem-construct-manager`     | private   | minor | read paths of the side                                                              |
-| `@thrashplay/wishem-agent`                 | private   | minor | check against the side; `guide/script-api.md`                                       |
-| `@thrashplay/wishem-workbench-app`         | private   | patch | its script processes read the side (no code change)                                 |
-| `@thrashplay/wishem-command`               | private   | patch | same, for `wishem start --product-scripts`                                          |
-| `@thrashplay/wishem-product-build`         | private   | patch | `checkProductScripts` of a build loads a script with a package (the bundle is #970) |
+| Package                                    | Published | Bump  | Why                                                           |
+| ------------------------------------------ | --------- | ----- | ------------------------------------------------------------- |
+| `@thrashplay/wishem` (`workbench-archive`) | private   | minor | `pnpm` dependency, workspace files, upgrade, start install    |
+| `@thrashplay/wishem-scripts`               | private   | minor | `scriptPackages`, the link check, helpers in the entry `node` |
+| `@thrashplay/wishem-construct-manager`     | private   | minor | read paths of the side                                        |
+| `@thrashplay/wishem-agent`                 | private   | minor | check against the side; `guide/script-api.md`                 |
+| `@thrashplay/wishem-workbench-app`         | private   | patch | its script processes read the side (no code change)           |
+| `@thrashplay/wishem-command`               | private   | patch | same, for `wishem start --product-scripts`                    |
+| `@thrashplay/wishem-product-build`         | private   | patch | `buildProduct` refuses a product with packages until #970     |
 
 No package and no dependency between Wishem packages is added; `render.mjs --check` stays green with no package view change.
 
 ## Tests and the network
 
-No test installs from the npm registry. The fixtures are folders in `workbench-archive/tests/fixtures/packages/` (`noise`, `png`, `with-script`), copied to the temporary folder and named with `file:<absolute path>`. Each test that runs the workbench sets `pnpm_config_store_dir` to a temporary folder and `pnpm_config_registry` to `http://127.0.0.1:<port>/`, where `<port>` is a port that the test opened and closed, so a registry call fails at once on loopback. `launcherEnv()` adds both variables. The one network call is the `npm install --global` of the archive that the guide tests have today; it gets one more package (`pnpm`). Tests with real processes run with Node.js 26 (CI uses `.nvmrc`); locally, put Node.js 26 first in `PATH`. The product build minimum stays Node.js 24: pnpm runs only in the workbench.
+No test installs from the npm registry. The fixtures are folders in `workbench-archive/tests/fixtures/packages/` (`noise`, `png`, `with-script`), named with `file:<absolute path>`. Each test that runs the workbench sets `pnpm_config_store_dir` to a temporary folder and `pnpm_config_registry` to a closed loopback port (`launcherEnv()`). The one network call is the `npm install --global` of the guide tests, with one more package (`pnpm`). Real-process tests run with Node.js 26 and end each process on a pass and on a failure (`afterEach` kills the group; `test-pnpm.mjs` ends alone).
 
 ## The test guide
 
-Each step runs in the installed workbench (`installWorkbench` of `tests/support.ts`), in `tests/packages.guide.test.ts` of `workbench-archive`, one `t.test` for each step. Expected times: an install 0.5 to 1 s (limit 30 s), a failed offline install 1.6 s (limit 30 s), the start as `START_MS` of `project.guide.test.ts`. Each process group is killed in `cleanup`, on a pass and on a failure. All results are the results after the change.
+Each step runs in the installed workbench (`installWorkbench` of `tests/support.ts`), in `tests/packages.guide.test.ts` of `workbench-archive`, one `t.test` for each step. Limits (expected time in brackets, at least 3 times): `new` 15 s (2 s); install 30 s (1 s); `START_MS` 30 s; hold line 15 s (2 s); exit after `SIGTERM` 15 s (3 s); a tick 10 s (1 s); a check 30 s. The `timeout` of each `t.test` is the sum of its waits plus 20 %: steps 1 to 9: 45, 75, 120, 150, 75, 120, 75, 120, 105 seconds. All results are the results after the change.
 
-1. `wishem new my-game`. Result: the two lines of today; `pnpm-workspace.yaml` and the two `package.json` files hold D1; `.gitignore` holds `node_modules/`; no `node_modules/`.
-2. Copy the sample product (definitions, `state.json`, `Count`) into the project. Change `Count.ts` to add `step()` of `noise` (the fixture gives 2). Add `"noise": "file:<work>/packages/noise"` to `product/package.json`. Change `AppBar.ts` to add `bonus` of `png` (the fixture gives 5) in place of 1 to `renames`, and add `png` to `workbench/package.json`. Start `wishem workbench --port 0 --hub-port 0`. Result: `wishem: install the packages with pnpm 11.25.0`, `wishem: the packages are installed`, then the lines of today; `product/node_modules/noise` and `workbench/node_modules/png` exist.
-3. Start `play` through the link. Result: the count of `play` goes up by 2 at each tick.
-4. Set the title of the app bar through the link. Result: `renames` is 5.
-5. Stop. Add `Cross.ts` and its sidecar to `product/scripts/` with `import { bonus } from 'png'`. Start. Result: `wishem: the product scripts are not correct: Cross.ts: the code file cannot be loaded: ... Cannot find package 'png' ...`, exit code 1. Then check `Cross` with the installed agent package (as step 11 of `project.guide.test.ts`). Result: the problem "belongs to the workbench". Remove `Cross`.
-6. Add `product/package-lock.json` and start. Result: the warning line, and the workbench starts. Stop.
-7. Remove `pnpm-workspace.yaml`, `workbench/package.json`, and the line `node_modules/` of `.gitignore`; start. Result: the line of the upgrade that names `pnpm-workspace.yaml`, `workbench/package.json`, and `.gitignore` (not `product/package.json`). A second start has no such line.
-8. Add `"is-odd": "^3.0.1"` to `product/package.json` and start. Result: `wishem: pnpm: [ERR_PNPM_META_FETCH_FAIL] GET http://127.0.0.1:<port>/is-odd: fetch failed`, the warning with `(exit code 1)`, and the address of the page within 30 s. Remove `is-odd`.
-9. Add `with-script` (its `postinstall` writes `ran.txt` into `INIT_CWD`) and `allowBuilds: { with-script: true }`; start. Result: `the packages are installed`, no `ran.txt`, and `pnpm-workspace.yaml` did not change.
-10. Start with `WISHEM_TEST_PNPM` (the test pnpm holds); wait for `test pnpm holds`; send `SIGTERM`. Result: exit code 0, and no process of the group stays. Start again with `WISHEM_TEST_INSTALL_LIMIT_MS=2000`. Result: the warning of the limit with `2 seconds`, and the workbench starts.
+1. `wishem new my-game`. Result: the two lines of today; the three workspace files hold D1; `.gitignore` holds `node_modules/`; no `node_modules/`.
+2. Copy the sample product into the project. Change `Count.ts` to add `step()` of `noise` (2). Add `"noise": "file:<work>/packages/noise"` to `product/package.json`. Change `AppBar.ts` to add `bonus` of `png` (5) in place of 1 to `renames`, and add `png` to `workbench/package.json`. Start `wishem workbench --port 0 --hub-port 0`. Result: `wishem: install the packages with pnpm 11.25.0`, `wishem: the packages are installed`, then the lines of today; `product/node_modules/noise` and `workbench/node_modules/png` exist, and `.pnpm/node_modules` holds no `product` and no `workbench`.
+3. Start `play` through the link, and set the title of the app bar. Result: the count goes up by 2 at each tick, and `renames` is 5.
+4. Stop. Add `Cross.ts` and its sidecar to `product/scripts/` with `import { bonus } from 'png'`. Start. Result: `wishem: the product scripts are not correct: Cross.ts: the code file cannot be loaded: ... Cannot find package 'png' ...`, exit code 1. Check `Cross` with the installed agent package. Result: the problem "belongs to the workbench". Remove `Cross`.
+5. Add `product/package-lock.json` and start. Result: the warning line, and the workbench starts. Stop.
+6. Restore `AppBar.ts` of the sample (no `png`). Remove `pnpm-workspace.yaml`, `workbench/package.json`, and the line `node_modules/` of `.gitignore`; start. Result: the upgrade line that names `pnpm-workspace.yaml`, `workbench/package.json`, and `.gitignore` (not `product/package.json`), and the address of the page. A second start has no upgrade line. Stop.
+7. Add `"is-odd": "^3.0.1"` to `product/package.json` and start. Result: `wishem: pnpm: [ERR_PNPM_META_FETCH_FAIL] GET http://127.0.0.1:<port>/is-odd: fetch failed`, the warning with `(exit code 1)`, and the address of the page. Remove `is-odd`. Stop.
+8. Add `with-script` (its `postinstall` writes `ran.txt` into `INIT_CWD`) and `allowBuilds: { 'with-script@file:<path of the fixture below the root>': true }`; start twice. Result: each start gives `the packages are installed`, no `ran.txt`, and `pnpm-workspace.yaml` does not change.
+9. Start with `WISHEM_TEST_PNPM`; wait for `test pnpm holds`; send `SIGTERM`. Result: exit code 0, and no process of the group stays. Start with `WISHEM_TEST_INSTALL_LIMIT_MS=2000`. Result: the warning of the limit with `2 seconds`, and the workbench starts. Stop.
 
 ## Open work and issues
 
-- #1015 (`1015-write-tools`, apply running) changes `agent/src/tools/check-code.ts`, `agent/src/mcp.ts`, `agent/guide/script-api.md`, `workbench-app/scripts/start.ts`, `designer-guide.md`, `glossary.md`, `docs/architecture/README.md`, `render.mjs`, and `nodejs/wishem/CLAUDE.md`. This change does not touch `check-code.ts`, `mcp.ts`, or `start.ts`. Start Task 3 and Task 4 on a `main` that holds #1015, or merge `main` before them; the conflicts are text. Its delta of `wishem/agent/code-check` changes a different requirement.
-- #911 (deferred, draft #961) plans a script process that reads only a bundle and its scripts folder, and says that a value import of a package fails. That contradicts #967 (**Agreed**). When #911 resumes, it must add `packageReadPaths` to the read paths of each script process and drop that item.
-- Bugs: #1137 (the relative path rules of `agent/src/check/`; Task 3 does not touch them and does not fix it). #943 (a label crosses a group boundary in the container diagram; Tasks 1 and 2 add no such label and do not fix it). #1188 (a SIGTERM test of the workbench scripts; Task 1 adds a signal test with its own hold point and does not change that test).
+- #1015 (`1015-write-tools`) changes `check-code.ts`, `mcp.ts`, `guide/script-api.md`, `start.ts`, `designer-guide.md`, `glossary.md`, `render.mjs`, and `docs/architecture/README.md`. Start Task 3 and Task 4 on a `main` that holds #1015, or merge `main` first. Its delta of `wishem/agent/code-check` changes a different requirement. Its delta of `wishem/agent/guide` and the delta of this change both modify "The guide and the system prompt give the check": the second of the two changes to merge rebases the delta.
+- #911 (deferred) plans a script process that reads only a bundle and its scripts folder, and says that a value import of a package fails. That contradicts #967 (**Agreed**). When #911 resumes, it must add `packageReadPaths` to the read paths of each script process, keep the link check (`outsideLinks`), and drop that item. It scans only the scripts folder today.
+- #969: an install while the workbench runs must restart the script processes. #969 and #971 refuse a range that starts with `link:`, `file:`, or `workspace:`.
+- #970: until it lands, `buildProduct` refuses a product with `dependencies` (spec "A build of a product with packages stops").
+- Bugs #1137, #943, and #1188: this change does not fix them (`design-record.md`).

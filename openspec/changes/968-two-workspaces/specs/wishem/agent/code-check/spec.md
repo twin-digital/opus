@@ -55,10 +55,24 @@ The packages of the side of a script SHALL be the names in `dependencies` and `d
 - **WHEN** `product/package.json` has `noise` in `devDependencies`, and a product script has a value import of `noise`
 - **THEN** the result holds the problem `Import only types of "noise": it is in devDependencies of product/package.json. Move it to dependencies to import a value.`
 
+#### Scenario: A package with no types
+
+- **WHEN** `product/package.json` has the installed package `plain` with only JavaScript files and no `@types/plain`, and a product script imports it
+- **THEN** the result holds the problem `TS7016` of TypeScript for `plain`
+
 #### Scenario: A package that is not installed
 
 - **WHEN** `product/package.json` has `noise` and `product/node_modules/noise` does not exist
 - **THEN** the result holds the problem `TS2307` of TypeScript for `noise`
+
+### Requirement: A name of a Node.js module is never a package
+
+A bare specifier that `isBuiltin()` of `node:module` accepts SHALL be a problem, before the check of the packages of the side, also when a `package.json` of the project has a package with that name.
+
+#### Scenario: A package with the name of a Node.js module
+
+- **WHEN** `product/package.json` has `http` in `dependencies`, and a product script imports `http`
+- **THEN** the result holds a problem that names `http` and what a script can import
 
 ### Requirement: The check uses the packages of the last install
 

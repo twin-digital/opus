@@ -2,7 +2,7 @@
 
 ### Requirement: A project is a pnpm workspace with two packages
 
-A project SHALL be a pnpm workspace with the packages `workbench` and `product`, and with one lockfile, `pnpm-lock.yaml`, at its root. `pnpm-workspace.yaml` SHALL have an empty `allowBuilds` and `strictDepBuilds: false`. Each `package.json` SHALL have the name of its folder, `private: true`, `type: "module"`, and empty `dependencies` and `devDependencies`. The root SHALL hold no `package.json`, and no file SHALL have a `packageManager` field.
+A project SHALL be a pnpm workspace with the packages `workbench` and `product`, and with one lockfile, `pnpm-lock.yaml`, at its root. `pnpm-workspace.yaml` SHALL have an empty `allowBuilds`, `strictDepBuilds: false`, and `hoistWorkspacePackages: false`. Each `package.json` SHALL have the name of its folder, `private: true`, `type: "module"`, and empty `dependencies` and `devDependencies`. The root SHALL hold no `package.json`, and no file SHALL have a `packageManager` field.
 
 #### Scenario: The files of a new project
 
@@ -16,12 +16,7 @@ A project SHALL be a pnpm workspace with the packages `workbench` and `product`,
 
 ### Requirement: The workbench provides a pinned pnpm
 
-`@thrashplay/wishem` SHALL depend on the npm package `pnpm` with an exact version. The workbench SHALL run the file `bin/pnpm.mjs` of that package with `process.execPath`, in the root of the project, with the environment of the workbench process. It SHALL find the package with `import.meta.resolve`, not with `PATH`. The designer SHALL need no other package manager.
-
-#### Scenario: The archive pins pnpm
-
-- **WHEN** the archive writer writes the workbench archive
-- **THEN** the `dependencies` of its `package.json` hold `pnpm` with the version of the checkout, with no range operator
+`@thrashplay/wishem` SHALL depend on the npm package `pnpm` with an exact version. The workbench SHALL run the file `bin/pnpm.mjs` of that package with `process.execPath`, in the root of the project, with the environment of the workbench process. It SHALL find the package from its own module location, not with `PATH`. The designer SHALL need no other package manager.
 
 #### Scenario: No pnpm on the PATH
 
@@ -30,17 +25,36 @@ A project SHALL be a pnpm workspace with the packages `workbench` and `product`,
 
 ### Requirement: The options of an install
 
-Each install of the workbench SHALL have the options `--ignore-scripts`, `--no-frozen-lockfile`, `--prefer-offline`, `--pm-on-fail=ignore`, `--config.confirm-modules-purge=false`, `--fetch-retries=1`, `--fetch-retry-mintimeout=1000`, `--fetch-retry-maxtimeout=1000`, and `--reporter=append-only`.
+Each install of the workbench SHALL have the options `--ignore-scripts`, `--ignore-pnpmfile`, `--no-frozen-lockfile`, `--prefer-offline`, `--pm-on-fail=ignore`, `--config.confirm-modules-purge=false`, `--fetch-retries=1`, `--fetch-retry-mintimeout=1000`, `--fetch-retry-maxtimeout=1000`, and `--reporter=append-only`.
 
 #### Scenario: A packageManager field that names a different pnpm
 
 - **WHEN** a person adds `"packageManager": "pnpm@10.0.0"` to `product/package.json`, and starts the workbench
 - **THEN** the install runs with the pinned pnpm and downloads no pnpm
 
+#### Scenario: A pnpmfile of the project
+
+- **WHEN** the project has a `.pnpmfile.mjs` that writes a marker file, and the designer starts the workbench
+- **THEN** the install ends with exit code 0, and the marker file does not exist
+
 #### Scenario: The variable CI
 
 - **WHEN** the workbench process has `CI=true`, a person added a dependency to `product/package.json`, and the workbench starts
 - **THEN** the install ends with exit code 0, and `pnpm-lock.yaml` names the dependency
+
+### Requirement: The layout of node_modules does not depend on a setting
+
+Each install of the workbench SHALL have the options `--config.node-linker=isolated`, `--config.enable-global-virtual-store=false`, `--config.virtual-store-dir=node_modules/.pnpm`, `--config.modules-dir=node_modules`, `--config.public-hoist-pattern=` (empty), `--config.shamefully-hoist=false`, and `--config.hoist-workspace-packages=false`. A setting of the user or of the environment SHALL NOT change where pnpm links a package.
+
+#### Scenario: A setting of the user that moves the packages
+
+- **WHEN** the workbench process has `pnpm_config_enable_global_virtual_store=true` and `pnpm_config_node_linker=hoisted`, and the designer starts the workbench of a project with the package `noise`
+- **THEN** the link `product/node_modules/noise` leads to a folder below `node_modules/.pnpm` of the project
+
+#### Scenario: The workspace packages are not linked
+
+- **WHEN** the designer starts the workbench of an installed project
+- **THEN** `node_modules/.pnpm/node_modules` holds no `product` and no `workbench`
 
 ### Requirement: The start installs the packages of the project
 
@@ -80,21 +94,35 @@ A `SIGINT` or `SIGTERM` during the install SHALL stop pnpm. The command SHALL en
 
 ### Requirement: No install script runs
 
-An install of the workbench SHALL run no install script of a package and no lifecycle script of `workbench/package.json` or `product/package.json`, also when a person sets an entry of `allowBuilds` to `true`. An install of a package with an install script SHALL end with exit code 0.
+An install of the workbench SHALL run no install script of a package, no lifecycle script of `workbench/package.json` or `product/package.json`, and no code of a pnpmfile of the project, also when a person sets an entry of `allowBuilds` to `true`. An install of a package with an install script SHALL end with exit code 0.
 
 #### Scenario: A package with a postinstall script
 
-- **WHEN** `product/package.json` has a dependency whose `postinstall` script writes a file, `allowBuilds` gives that package `true`, and the designer starts the workbench
-- **THEN** the terminal shows `wishem: the packages are installed`, the file does not exist, and `pnpm-workspace.yaml` did not change
+- **WHEN** `product/package.json` has a dependency whose `postinstall` script writes a file, `allowBuilds` gives that package `true` (for a `file:` package, with the key `<name>@file:<path>`), and the designer starts the workbench two times
+- **THEN** each start shows `wishem: the packages are installed`, the file does not exist, and `pnpm-workspace.yaml` did not change
 
 ### Requirement: The start makes an earlier project a workspace
 
-When the root of a project has no `pnpm-workspace.yaml`, `wishem workbench` SHALL write, before the install, `pnpm-workspace.yaml`, and `workbench/package.json` and `product/package.json` where each one does not exist, with the content of "A project is a pnpm workspace with two packages". It SHALL add the line `node_modules/` to `.gitignore` when `.gitignore` exists and has no such line. It SHALL replace no file.
+When the root of a project has no `pnpm-workspace.yaml`, `wishem workbench` SHALL write, before the install, `pnpm-workspace.yaml`, and `workbench/package.json` and `product/package.json` where each one does not exist, with the content of "A project is a pnpm workspace with two packages". It SHALL replace no file.
 
 #### Scenario: A package.json that the designer wrote
 
 - **WHEN** the project has no `pnpm-workspace.yaml` and has `product/package.json` with a dependency
 - **THEN** that file does not change, and the workbench writes `pnpm-workspace.yaml` and `workbench/package.json`
+
+### Requirement: The upgrade adds node_modules to .gitignore
+
+The upgrade SHALL add the line `node_modules/` to `.gitignore` when `.gitignore` exists and has none of the lines `node_modules`, `node_modules/`, `/node_modules`, and `/node_modules/`. The added text SHALL start with a newline when `.gitignore` does not end with one.
+
+#### Scenario: A .gitignore with no final newline
+
+- **WHEN** the project has no `pnpm-workspace.yaml`, and `.gitignore` is `build/` with no newline at its end
+- **THEN** `.gitignore` is `build/`, a newline, and `node_modules/`
+
+#### Scenario: A .gitignore that has the line
+
+- **WHEN** the project has no `pnpm-workspace.yaml`, and `.gitignore` has the line `/node_modules`
+- **THEN** `.gitignore` does not change
 
 ### Requirement: The upgrade prints one line
 
@@ -135,19 +163,74 @@ A product script SHALL import a package only from `product/node_modules`, and a 
 
 ### Requirement: A process that loads the scripts of a project reads the packages of its side
 
-A scripts folder `<root>/<side>/scripts` SHALL be in a project when `<side>` is `product` or `workbench`, `<root>` holds `pnpm-workspace.yaml`, and `<root>/<side>` holds `package.json`. For such a folder, `scriptProcessOptions` SHALL add one `--allow-fs-read` for each real path of `<root>/<side>/node_modules` and `<root>/node_modules/.pnpm` that exists. For each other folder, it SHALL add none.
+A scripts folder `<root>/<side>/scripts` SHALL be in a project when `<side>` is `product` or `workbench`, `<root>` holds `pnpm-workspace.yaml`, and `<root>/<side>` holds `package.json`. For such a folder, `scriptProcessOptions` SHALL add one `--allow-fs-read` for each real path of `<root>/<side>/node_modules` and `<root>/node_modules/.pnpm` that exists, except as "A link out of the project gives no package" says. For each other folder, it SHALL add none.
 
 #### Scenario: The read paths of a product construct process
 
 - **WHEN** the construct manager starts `play` for a project with installed packages
-- **THEN** `process.execArgv` of `play` holds the two read paths, and no read path is the root of the project, `product/model`, or `workbench/`
+- **THEN** `process.execArgv` of `play` holds the two read paths
+
+#### Scenario: A scripts folder of the checkout
+
+- **WHEN** `scriptProcessOptions` makes the options for `nodejs/wishem/workbench/scripts` of the checkout
+- **THEN** the options have no read path of a `node_modules` folder of `workbench`
+
+### Requirement: No read path leads to the model
+
+No package read path SHALL lead, also through a link, to the root of the project, to `product/model`, or to `workbench/`.
+
+#### Scenario: The read paths of a project
+
+- **WHEN** the construct manager starts `play` for a project with installed packages
+- **THEN** no read path is the root of the project, `product/model`, or `workbench/`
 
 #### Scenario: A script reads the model of its project
 
 - **WHEN** a product script of a project reads `product/model/state.json`
 - **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`
 
-#### Scenario: A scripts folder of the checkout
+#### Scenario: A script reads the model through the virtual store
 
-- **WHEN** `scriptProcessOptions` makes the options for `nodejs/wishem/workbench/scripts` of the checkout
-- **THEN** the options have no read path of a `node_modules` folder of `workbench`
+- **WHEN** a product script of an installed project reads `<root>/node_modules/.pnpm/node_modules/product/model/state.json` or `<root>/node_modules/.pnpm/node_modules/workbench/package.json`
+- **THEN** the handler fails with an error, and the file text is in no result
+
+### Requirement: The start makes the folders of the read paths
+
+After the install, `wishem workbench` SHALL make `<root>/product/node_modules`, `<root>/workbench/node_modules`, and `<root>/node_modules/.pnpm` when they do not exist, before it starts a script process. So a package that a later install adds is readable with no new start of a script process.
+
+#### Scenario: A project with no package
+
+- **WHEN** the designer starts the workbench of a project with empty `dependencies`, and a package is installed after the start
+- **THEN** the three folders exist at the start, and a script that the construct process starts later imports the package
+
+### Requirement: A link out of the project gives no package
+
+For each link in `<side>/node_modules` (also in `@scope` folders), in `<root>/node_modules/.pnpm/node_modules`, and in `<root>/node_modules/.pnpm/*/node_modules` whose real path is not below the real path of `<root>/node_modules/.pnpm`, `scriptProcessOptions` SHALL add no package read path for the side of the link, or for both sides when the link is in `.pnpm`.
+
+#### Scenario: A link in a side
+
+- **WHEN** `product/package.json` has the dependency `"x": "link:<folder outside the project>"`
+- **THEN** `process.execArgv` of `play` holds no package read path, and the workbench scripts still import the packages of `workbench/`
+
+### Requirement: The start warns about a link out of the project
+
+After each install, `wishem workbench` SHALL print, for each link of the previous requirement, `wishem: warning: the link <path> leads to <target>, which is outside the project. The scripts of <side>/ import no package.` where `<path>` is below the root with `/`, `<target>` is the real path, and `<side>/` is `product/` or `workbench/`. For a link in `.pnpm`, the last sentence SHALL be `The scripts of the project import no package.`
+
+#### Scenario: A package with a link to a folder outside the project
+
+- **WHEN** a package of `product/package.json` has a dependency `link:<folder outside the project>`, and the designer starts the workbench
+- **THEN** the terminal shows the warning for the link in `.pnpm` with `The scripts of the project import no package.`, and a script that imports the target of the link fails
+
+#### Scenario: A link in a side (warning)
+
+- **WHEN** `product/package.json` has the dependency `"x": "link:<folder outside the project>"`, and the designer starts the workbench
+- **THEN** the terminal shows the warning with `The scripts of product/ import no package.`
+
+### Requirement: A build of a product with packages stops
+
+`wishem build` of a product whose `product/package.json` has a `dependencies` entry SHALL stop before it writes a file. It SHALL print `wishem: the build of a product with packages is not possible yet: product/package.json has dependencies. Packages in a build come with issue #970. Remove the dependencies to build.` and end with exit code 1. A scripts folder that is not in a project, and a `package.json` with only `devDependencies`, SHALL not stop the build.
+
+#### Scenario: A product with a package
+
+- **WHEN** `product/package.json` has `"noise"` in `dependencies`, and the designer runs `wishem build --product-scripts product/scripts` with the paths of the project
+- **THEN** the terminal shows the line of the requirement, exit code is 1, and the output folder does not exist
