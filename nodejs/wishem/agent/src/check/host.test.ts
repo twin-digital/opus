@@ -224,6 +224,46 @@ describe('the own packages of the host', () => {
     expectRefused(root, 'noise/link_png/index', 'png')
   })
 
+  const slotModules = (root: string, slot: string) => join(root, 'node_modules', '.pnpm', slot, 'node_modules')
+
+  it('refuses a package outside the project that a package of the side imports', () => {
+    const outer = mkdtempSync(join(tmpdir(), 'wishem-outer-'))
+    roots.push(outer)
+    const root = makeProject({ product: { dependencies: ['noise'] } }, outer)
+    roots.push(root)
+    installPackage(root, 'product', 'noise', 'typed', "export { key } from 'zsecret'\n")
+    mkdirSync(join(outer, 'node_modules', 'zsecret'), { recursive: true })
+    writeFileSync(join(outer, 'node_modules', 'zsecret', 'package.json'), '{"name":"zsecret","types":"index.d.ts"}')
+    writeFileSync(join(outer, 'node_modules', 'zsecret', 'index.d.ts'), "export declare const key: 'outer-secret'\n")
+    const { program, reads, session } = run(root, 'noise')
+    expect(program.getSourceFiles().map((source) => source.fileName).filter((name) => name.includes('zsecret'))).toEqual([])
+    expect([...session.packageFolders].filter((folder) => folder.includes('zsecret'))).toEqual([])
+    expect(reads.filter((path) => path.endsWith('zsecret/index.d.ts'))).toEqual([])
+  })
+
+  it('refuses a package of the other side that a package of the side reaches outside its own folder', () => {
+    const root = makeProject({ product: { dependencies: ['noise'] }, workbench: { dependencies: ['png'] } })
+    roots.push(root)
+    installPackage(root, 'product', 'noise', 'typed', "export { secret } from 'png'\n")
+    installPackage(root, 'workbench', 'png', 'typed', "export declare const secret: 'workbench-secret'\n")
+    const hidden = join(root, 'node_modules', '.pnpm', 'node_modules')
+    mkdirSync(hidden, { recursive: true })
+    symlinkSync(join(slotModules(root, 'png@1.0.0'), 'png'), join(hidden, 'png'), 'dir')
+    const { program, session } = run(root, 'noise')
+    expect(program.getSourceFiles().map((source) => source.fileName).filter((name) => name.includes('png'))).toEqual([])
+    expect([...session.packageFolders].filter((folder) => folder.includes('png'))).toEqual([])
+  })
+
+  it('resolves a package that a package of the side declares', () => {
+    const root = makeProject({ product: { dependencies: ['noise'] } })
+    roots.push(root)
+    installPackage(root, 'product', 'noise', 'typed', "export { secret } from 'png'\n")
+    installPackage(root, 'product', 'png', 'typed', "export declare const secret: 'declared'\n")
+    symlinkSync(join(slotModules(root, 'png@1.0.0'), 'png'), join(slotModules(root, 'noise@1.0.0'), 'png'), 'dir')
+    const { program } = run(root, 'noise')
+    expect(program.getSourceFiles().some((source) => source.fileName.endsWith('png/index.d.ts'))).toBe(true)
+  })
+
   it('registers a package folder only when its path has a node_modules segment', () => {
     const root = setup()
     const model = join(root, 'product', 'model')

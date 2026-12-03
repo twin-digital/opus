@@ -1,4 +1,4 @@
-import type { ChildProcess } from 'node:child_process'
+import { spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:net'
@@ -148,6 +148,7 @@ describe('INSTALL_ARGS', () => {
       '--config.public-hoist-pattern=',
       '--config.shamefully-hoist=false',
       '--config.hoist-workspace-packages=false',
+      '--config.hoist=false',
     ])
   })
 })
@@ -190,6 +191,7 @@ describe('installPackages with the pinned pnpm', () => {
     pnpm_config_modules_dir: 'moved_modules',
     pnpm_config_public_hoist_pattern: '*',
     pnpm_config_hoist_workspace_packages: 'true',
+    pnpm_config_hoist: 'true',
   }
 
   const expectPinnedLayout = async (settings: Record<string, string>) => {
@@ -204,9 +206,7 @@ describe('installPackages with the pinned pnpm', () => {
     expect(link.startsWith(`${virtualStore}${sep}`)).toBe(true)
     expect(readdirSync(join(root, 'node_modules'))).not.toContain('noise')
     expect(readdirSync(join(root, 'node_modules'))).not.toContain('png')
-    const hoisted = readdirSync(join(virtualStore, 'node_modules'))
-    expect(hoisted).not.toContain('product')
-    expect(hoisted).not.toContain('workbench')
+    expect(existsSync(join(virtualStore, 'node_modules'))).toBe(false)
     expect(existsSync(join(root, '.moved'))).toBe(false)
     expect(existsSync(join(root, 'moved_modules'))).toBe(false)
     expect(existsSync(join(root, 'product', 'moved_modules'))).toBe(false)
@@ -229,15 +229,33 @@ describe('installPackages with the pinned pnpm', () => {
   )
 
   it(
-    'links no workspace package into node_modules/.pnpm/node_modules',
+    'makes no node_modules/.pnpm/node_modules folder',
     async () => {
       const root = await project({ noise: fixture('noise') })
       const { result } = await install(root)
       expect(result).toEqual({ ok: true })
-      const hoisted = readdirSync(join(root, 'node_modules', '.pnpm', 'node_modules'))
-      expect(hoisted).toContain('noise')
-      expect(hoisted).not.toContain('product')
-      expect(hoisted).not.toContain('workbench')
+      expect(existsSync(join(root, 'node_modules', '.pnpm', 'node_modules'))).toBe(false)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'fails the load of a package that imports a package of the other side',
+    async () => {
+      const root = await project({ reexport: fixture('reexport') })
+      await writeFile(
+        join(root, 'workbench', 'package.json'),
+        manifest({ name: 'workbench', dependencies: { png: fixture('png') } }),
+      )
+      const { result } = await install(root)
+      expect(result).toEqual({ ok: true })
+      const run = spawnSync(process.execPath, ['--input-type=module', '-e', "await import('reexport')"], {
+        cwd: join(root, 'product'),
+        encoding: 'utf8',
+      })
+      expect(run.status).not.toBe(0)
+      expect(run.stderr).toContain('ERR_MODULE_NOT_FOUND')
+      expect(run.stderr).toContain("Cannot find package 'png'")
     },
     TEST_MS,
   )
@@ -253,9 +271,7 @@ describe('installPackages with the pinned pnpm', () => {
       vi.stubEnv('pnpm_config_hoist_workspace_packages', 'true')
       const { result } = await install(root)
       expect(result).toEqual({ ok: true })
-      const hoisted = readdirSync(join(root, 'node_modules', '.pnpm', 'node_modules'))
-      expect(hoisted).not.toContain('product')
-      expect(hoisted).not.toContain('workbench')
+      expect(existsSync(join(root, 'node_modules', '.pnpm', 'node_modules'))).toBe(false)
     },
     TEST_MS,
   )

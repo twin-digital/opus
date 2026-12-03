@@ -259,6 +259,7 @@ Each side has its own packages:
 
 - A product script imports only the packages of `product/package.json`.
 - A workbench script imports only the packages of `workbench/package.json`.
+- A package imports only the packages that its own `package.json` declares. A package with an undeclared dependency does not load.
 
 An import of a package of the other side fails with `Cannot find package '<name>'`. (**Agreed**) A package in `dependencies` is a package that the script can import. A package in `devDependencies` gives only types. The agent checks this before it says that a script is correct, and it names a package of the other side in its problem text.
 

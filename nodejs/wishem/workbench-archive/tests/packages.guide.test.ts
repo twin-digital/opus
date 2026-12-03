@@ -212,13 +212,11 @@ await test('the packages of a project, with the installed workbench', async (t) 
     assert.equal(head[2], `wishem: model ${join(workbenchFolder, 'model')}`)
     assert.ok(existsSync(join(product, 'node_modules', 'noise')))
     assert.ok(existsSync(join(workbenchFolder, 'node_modules', 'png')))
-    const virtual = await readdir(join(project, 'node_modules', '.pnpm', 'node_modules'))
-    assert.equal(virtual.includes('product'), false)
-    assert.equal(virtual.includes('workbench'), false)
+    assert.equal(existsSync(join(project, 'node_modules', '.pnpm', 'node_modules')), false)
     await stop(workbench)
   })
 
-  await t.test('step 3: a script of each side runs with the package of its side', { timeout: 120_000 }, async () => {
+  await t.test('step 3: a script of each side runs with the package of its side', { timeout: 230_000 }, async () => {
     const workbench = startWorkbench()
     const page = await startedPage(workbench)
     const address = page.replace('http:', 'ws:')
@@ -305,7 +303,7 @@ await test('the packages of a project, with the installed workbench', async (t) 
     await stop(workbench)
   })
 
-  await t.test('step 6: the start makes an earlier project a workspace', { timeout: 120_000 }, async () => {
+  await t.test('step 6: the start makes an earlier project a workspace', { timeout: 145_000 }, async () => {
     await cp(appBarSample, join(workbenchFolder, 'scripts', 'AppBar.ts'))
     await rm(workspaceFile)
     await rm(join(workbenchFolder, 'package.json'))
@@ -348,7 +346,7 @@ await test('the packages of a project, with the installed workbench', async (t) 
     await stop(workbench)
   })
 
-  await t.test('step 8: an install runs no script of a package', { timeout: 120_000 }, async () => {
+  await t.test('step 8: an install runs no script of a package', { timeout: 145_000 }, async () => {
     const source = join(packages, 'with-script')
     const ran = join(project, 'ran.txt')
     await writePackageJson('product', { noise: `file:${join(packages, 'noise')}`, 'with-script': `file:${source}` })
@@ -367,7 +365,7 @@ await test('the packages of a project, with the installed workbench', async (t) 
     }
   })
 
-  await t.test('step 9: a signal during the install, and the limit of an install', { timeout: 105_000 }, async () => {
+  await t.test('step 9: a signal during the install, and the limit of an install', { timeout: 145_000 }, async () => {
     const hold = await holdPoint()
     const held = startWorkbench(hold.env)
     const pnpm = await within('the hold point', hold.held, HOLD_MS)

@@ -296,6 +296,24 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
     return resolved
   }
 
+  /** A package in the virtual store imports only packages that its own slot links, below the project. */
+  const withinSlot = (containingFile: string, resolved: ts.ResolvedModuleFull): boolean => {
+    if (packages === undefined) {
+      return true
+    }
+    const store = real.realpath(join(packages.root, 'node_modules', '.pnpm'))
+    const from = real.realpath(containingFile)
+    if (!isUnder(from, store)) {
+      return true
+    }
+    const slot = relative(store, from).split(sep)[0] ?? ''
+    return (
+      isUnder(store, real.realpath(packages.root)) &&
+      isUnder(resolved.originalPath ?? resolved.resolvedFileName, join(store, slot, 'node_modules')) &&
+      isUnder(real.realpath(resolved.resolvedFileName), store)
+    )
+  }
+
   const resolveOne = (name: string, containingFile: string): ts.ResolvedModuleFull | undefined => {
     if (isOwn(containingFile)) {
       if (isAbsoluteSpecifier(name)) {
@@ -344,6 +362,9 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
         return undefined
       }
       return resolvedModule
+    }
+    if (!withinSlot(containingFile, resolvedModule)) {
+      return undefined
     }
     registerPackage(resolvedModule.resolvedFileName)
     return resolvedModule

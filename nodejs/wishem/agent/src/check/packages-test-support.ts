@@ -15,8 +15,9 @@ const write = (path: string, text: string): void => {
 /** A project folder with `pnpm-workspace.yaml` and one `package.json` for each side. */
 export const makeProject = (
   lists: Partial<Record<Side, { dependencies?: string[]; devDependencies?: string[] }>>,
+  parent: string = tmpdir(),
 ): string => {
-  const root = mkdtempSync(join(tmpdir(), 'wishem-check-packages-'))
+  const root = mkdtempSync(join(parent, 'wishem-check-packages-'))
   write(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - product\n  - workbench\n')
   const names = (list: string[] = []) => Object.fromEntries(list.map((name) => [name, '1.0.0']))
   for (const side of ['product', 'workbench'] as const) {

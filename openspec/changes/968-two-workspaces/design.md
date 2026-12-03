@@ -6,7 +6,7 @@ See `proposal.md` for the reason. Each fact below comes from a real run of pnpm 
 
 - pnpm 11 reads `allowBuilds`, not `onlyBuiltDependencies`. With `--ignore-scripts`, an install runs no script.
 - `product/node_modules/<name>` is a link into `node_modules/.pnpm/<id>/node_modules/<name>`. Under `--permission`, Node.js loads the real path, so the import needs the read paths of `<side>/node_modules` and `node_modules/.pnpm`.
-- A link in a read path gives read access to its target, so the layout is pinned (D2), workspace packages are not linked into `.pnpm` (D1), and each link is checked (D6).
+- A link in a read path gives read access to its target, so the layout is pinned (D2), workspace packages are not linked into `.pnpm` (D1), pnpm makes no hidden hoist folder (D2), and each link is checked (D6).
 
 ## Goals / Non-Goals
 
@@ -38,7 +38,7 @@ hoistWorkspacePackages: false
 
 `workbench-archive` depends on `"pnpm": "11.25.0"`. The package exports only `.`, so `pnpmBin()` uses `findPackageJSON('pnpm', import.meta.url)` of `node:module` (as `construct-manager/src/script-process.ts` does), `bin/pnpm.mjs` next to it, and `version` of that file. An `undefined` result gives the warning `pnpm did not start`.
 
-`INSTALL_ARGS` has the options of the spec "The options of an install". The layout options pin where pnpm links packages, so no user setting (`.npmrc`, global config, `pnpm_config_*`) moves a package out of the read paths of D6. `--ignore-pnpmfile` stops the code of a `.pnpmfile` of the project.
+`INSTALL_ARGS` has the options of the spec "The options of an install". The layout options pin where pnpm links packages, so no user setting (`.npmrc`, global config, `pnpm_config_*`) moves a package out of the read paths of D6. `--config.hoist=false` stops the hidden hoist `node_modules/.pnpm/node_modules`: a package imports only the packages that it declares, so a product package cannot reach a workbench package. `--ignore-pnpmfile` stops the code of a `.pnpmfile` of the project.
 
 `runWorkbenchCommand` does, after `projectPaths` and before `loadStart`: the upgrade, the lockfile warnings, `installPackages`, then `ensurePackageFolders` and the link warnings (D6). pnpm starts with `spawn(process.execPath, [bin, ...args], { cwd: root, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] })`, not detached: it starts no child, and it stays in the group of the workbench, which the tests end. `installPackages` keeps the last 20 lines that are not empty. On the limit (300 seconds) or a signal, it sends `SIGTERM` to pnpm and `SIGKILL` after 5 seconds.
 
@@ -248,16 +248,16 @@ No test installs from the npm registry. The fixtures are folders in `workbench-a
 
 ## The test guide
 
-Each step runs in the installed workbench (`installWorkbench` of `tests/support.ts`), in `tests/packages.guide.test.ts` of `workbench-archive`, one `t.test` for each step. Limits (expected time in brackets, at least 3 times): `new` 15 s (2 s); install 30 s (1 s); `START_MS` 30 s; hold line 15 s (2 s); exit after `SIGTERM` 15 s (3 s); a tick 10 s (1 s); a check 30 s. The `timeout` of each `t.test` is the sum of its waits plus 20 %: steps 1 to 9: 45, 75, 120, 150, 75, 120, 75, 120, 105 seconds. All results are the results after the change.
+Each step runs in the installed workbench (`installWorkbench` of `tests/support.ts`), in `tests/packages.guide.test.ts` of `workbench-archive`, one `t.test` for each step. Limits (expected time in brackets, at least 3 times): `new` 15 s (2 s); install 30 s (1 s); `START_MS` 30 s; hold line 15 s (2 s); exit after `SIGTERM` 15 s (3 s); a tick 10 s (1 s); a check 30 s. The `timeout` of each `t.test` is the sum of its waits plus 20 %: steps 1 to 9: 45, 75, 230, 150, 75, 145, 75, 145, 145 seconds. All results are the results after the change.
 
 1. `wishem new my-game`. Result: the two lines of today; the three workspace files hold D1; `.gitignore` holds `node_modules/`; no `node_modules/`.
-2. Copy the sample product into the project. Change `Count.ts` to add `step()` of `noise` (2). Add `"noise": "file:<work>/packages/noise"` to `product/package.json`. Change `AppBar.ts` to add `bonus` of `png` (5) in place of 1 to `renames`, and add `png` to `workbench/package.json`. Start `wishem workbench --port 0 --hub-port 0`. Result: `wishem: install the packages with pnpm 11.25.0`, `wishem: the packages are installed`, then the lines of today; `product/node_modules/noise` and `workbench/node_modules/png` exist, and `.pnpm/node_modules` holds no `product` and no `workbench`.
+2. Copy the sample product into the project. Change `Count.ts` to add `step()` of `noise` (2). Add `"noise": "file:<work>/packages/noise"` to `product/package.json`. Change `AppBar.ts` to add `bonus` of `png` (5) in place of 1 to `renames`, and add `png` to `workbench/package.json`. Start `wishem workbench --port 0 --hub-port 0`. Result: `wishem: install the packages with pnpm 11.25.0`, `wishem: the packages are installed`, then the lines of today; `product/node_modules/noise` and `workbench/node_modules/png` exist, and `.pnpm/node_modules` does not exist.
 3. Start `play` through the link, and set the title of the app bar. Result: the count goes up by 2 at each tick, and `renames` is 5.
 4. Stop. Add `Cross.ts` and its sidecar to `product/scripts/` with `import { bonus } from 'png'`. Start. Result: `wishem: the product scripts are not correct: Cross.ts: the code file cannot be loaded: ... Cannot find package 'png' ...`, exit code 1. Check `Cross` with the installed agent package. Result: the problem "belongs to the workbench". Remove `Cross`.
 5. Add `product/package-lock.json` and start. Result: the warning line, and the workbench starts. Stop.
 6. Restore `AppBar.ts` of the sample (no `png`). Remove `pnpm-workspace.yaml`, `workbench/package.json`, and the line `node_modules/` of `.gitignore`; start. Result: the upgrade line that names `pnpm-workspace.yaml`, `workbench/package.json`, and `.gitignore` (not `product/package.json`), and the address of the page. A second start has no upgrade line. Stop.
 7. Add `"is-odd": "^3.0.1"` to `product/package.json` and start. Result: `wishem: pnpm: [ERR_PNPM_META_FETCH_FAIL] GET http://127.0.0.1:<port>/is-odd: fetch failed`, the warning with `(exit code 1)`, and the address of the page. Remove `is-odd`. Stop.
-8. Add `with-script` (its `postinstall` writes `ran.txt` into `INIT_CWD`) and `allowBuilds: { 'with-script@file:<path of the fixture below the root>': true }`; start twice. Result: each start gives `the packages are installed`, no `ran.txt`, and `pnpm-workspace.yaml` does not change.
+8. Add `with-script` (its `postinstall` writes `ran.txt` to `WISHEM_RAN_FILE`) and `allowBuilds: { 'with-script@file:<path of the fixture relative to the root>': true }`; start twice. Result: each start gives `the packages are installed`, no `ran.txt`, and `pnpm-workspace.yaml` does not change.
 9. Start with `WISHEM_TEST_PNPM`; wait for `test pnpm holds`; send `SIGTERM`. Result: exit code 0, and no process of the group stays. Start with `WISHEM_TEST_INSTALL_LIMIT_MS=2000`. Result: the warning of the limit with `2 seconds`, and the workbench starts. Stop.
 
 ## Open work and issues

@@ -27,6 +27,7 @@ export const INSTALL_ARGS: readonly string[] = [
   '--config.public-hoist-pattern=',
   '--config.shamefully-hoist=false',
   '--config.hoist-workspace-packages=false',
+  '--config.hoist=false',
 ]
 
 const DEFAULT_LIMIT_MS = 300_000

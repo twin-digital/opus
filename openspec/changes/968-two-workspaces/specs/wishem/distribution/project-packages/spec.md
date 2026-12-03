@@ -44,7 +44,7 @@ Each install of the workbench SHALL have the options `--ignore-scripts`, `--igno
 
 ### Requirement: The layout of node_modules does not depend on a setting
 
-Each install of the workbench SHALL have the options `--config.node-linker=isolated`, `--config.enable-global-virtual-store=false`, `--config.virtual-store-dir=node_modules/.pnpm`, `--config.modules-dir=node_modules`, `--config.public-hoist-pattern=` (empty), `--config.shamefully-hoist=false`, and `--config.hoist-workspace-packages=false`. A setting of the user or of the environment SHALL NOT change where pnpm links a package.
+Each install of the workbench SHALL have the options `--config.node-linker=isolated`, `--config.enable-global-virtual-store=false`, `--config.virtual-store-dir=node_modules/.pnpm`, `--config.modules-dir=node_modules`, `--config.public-hoist-pattern=` (empty), `--config.shamefully-hoist=false`, `--config.hoist-workspace-packages=false`, and `--config.hoist=false`. A setting of the user or of the environment SHALL NOT change where pnpm links a package. pnpm SHALL make no `node_modules/.pnpm/node_modules` folder, so a package can import only the packages that its own `package.json` declares.
 
 #### Scenario: A setting of the user that moves the packages
 
@@ -54,7 +54,12 @@ Each install of the workbench SHALL have the options `--config.node-linker=isola
 #### Scenario: The workspace packages are not linked
 
 - **WHEN** the designer starts the workbench of an installed project
-- **THEN** `node_modules/.pnpm/node_modules` holds no `product` and no `workbench`
+- **THEN** `node_modules/.pnpm/node_modules` does not exist
+
+#### Scenario: A package imports a package that it does not declare
+
+- **WHEN** the package `reexport` of `product/package.json` imports `png`, which only `workbench/package.json` declares, and a product script imports `reexport`
+- **THEN** the load fails with `ERR_MODULE_NOT_FOUND` and `Cannot find package 'png'`, and the check of the script reports the module problem
 
 ### Requirement: The start installs the packages of the project
 
@@ -98,7 +103,7 @@ An install of the workbench SHALL run no install script of a package, no lifecyc
 
 #### Scenario: A package with a postinstall script
 
-- **WHEN** `product/package.json` has a dependency whose `postinstall` script writes a file, `allowBuilds` gives that package `true` (for a `file:` package, with the key `<name>@file:<path>`), and the designer starts the workbench two times
+- **WHEN** `product/package.json` has a dependency whose `postinstall` script writes a file, `allowBuilds` gives that package `true` (for a `file:` package, with the key `<name>@file:<path>`, where `<path>` is relative to the project root), and the designer starts the workbench two times
 - **THEN** each start shows `wishem: the packages are installed`, the file does not exist, and `pnpm-workspace.yaml` did not change
 
 ### Requirement: The start makes an earlier project a workspace
