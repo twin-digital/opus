@@ -59,10 +59,10 @@ T4-M27 | M | read-only stop test checked only the final listing | fixed | spy of
 T4-M28 | M | line "the hub refused its text" is not in plan or spec | deferred | follow-up #1175: same as T4-M19
 T4-M29 | M | four GAP choices of 4c are spec-silent | deferred | follow-up #1175: spec silent, lead confirms
 T4-M30 | M | stop spy covers only sync calls, not promises or callbacks | deferred | follow-up #1175: test 4.5 spy covers all call forms over the whole run, also the stop
-T5-I1 | I | no test of "a refused type after hub.stop()" can fail | escalated | plan fault: hub.stop() closes the link first, the check never decides; lead drops the scenario or names a seam
+T5-I1 | I | no test of "a refused type after hub.stop()" can fail | escalated | lead ruling: plan fault; the scenario is dropped from 5.1 (hub.stop() closes the link first); the kept test has an honest name
 T5-I2 | I | doc comment of handleRequest split by refusedInputs | fixed | member moved; no other instance; re-review clean
 T5-M1 | M | failed-start tests do not check attached IDs | deferred | follow-up #1175: spec silent on the IDs
 T5-M2 | M | line tests did not pin reason text; no test of unreadable folder line | fixed | texts pinned; ENOENT and EACCES tests; re-review clean
 T5-M3 | M | order of the code parts and wraps not in the spec | deferred | follow-up #1175: spec silent, lead confirms
 T5-I6 | I | missing code folder at the start printed two lines | fixed | watch line silenced for a role already reported; 3 tests fail under the break; re-review clean
-T5-I7 | I | views folder missing at start and made later is read only at the next event | escalated | spec silent on a retry of the watch; same behavior before the fix; design choice for the lead (a retry of startWatch)
+T5-I7 | I | views folder missing at start and made later is read only at the next event | escalated | lead ruling: no retry of the watch; spec silent, same behavior as before; recorded on follow-up #1175 for the final review
