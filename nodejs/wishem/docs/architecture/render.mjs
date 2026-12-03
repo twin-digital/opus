@@ -2080,7 +2080,7 @@ const WP_LEGEND_Y = WP_CCP_LINE_Y + 56 + CARD_H + 40
 const WP_LANE = {
   client: 392,
   start: 360,
-  tool: 440,
+  tool: 425,
   code: 425,
   manager: 345,
   storage: 535,
@@ -2089,7 +2089,10 @@ const WP_LANE = {
   bridge: 872,
   hostUp: 900,
   startHost: 928,
+  image: 507,
 }
+const WP_IMAGE_END_X = 620
+const WP_IMAGE_BEND_Y = WP_ROW(3) + CARD_H + 16
 const WP_CCP_LANE_X = 12
 const WP_WIDTH = 1040
 const WP_BLOBS_LANE_X = 956
@@ -2099,7 +2102,7 @@ const componentsWorkbenchProcess = {
   name: 'components-workbench-process',
   title: 'Component diagram: the workbench process',
   description:
-    'The workbench process has ten components, and starts the code check process. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. An MCP client outside the process calls the tools of the tool server with a bearer token. The tool server reads the model and sends the changes through a port of the workbench construct, and reads the views, the scripts, the guide, and the system prompt in the files of its store. The page gets page code and bytes, and sends imported files, to the Vite development server over HTTP, and connects to the hub and to each product construct through it. The Vite development server answers POST /import and keeps the imported bytes in the storage subsystems. The Vite development server passes the link and the requests for /bytes/ to the workbench construct, answers /constructs/<id>/bytes/<hash> from the bytes of the product construct and of the workbench construct, and passes the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, and the asset files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link, and gives it bytes. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script. The tool server starts and stops the code check process, outside the boundary, through a child process with an IPC channel, and sends the code of a check to it. The code check process checks the code in a worker thread.',
+    'The workbench process has ten components, and starts the code check process. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. An MCP client outside the process calls the tools of the tool server with a bearer token. The tool server reads the model and sends the changes through a port of the workbench construct, and reads the views, the scripts, the guide, and the system prompt in the files of its store. The tool server keeps the bytes of an image in the storage subsystems. The page gets page code and bytes, and sends imported files, to the Vite development server over HTTP, and connects to the hub and to each product construct through it. The Vite development server answers POST /import and keeps the imported bytes in the storage subsystems. The Vite development server passes the link and the requests for /bytes/ to the workbench construct, answers /constructs/<id>/bytes/<hash> from the bytes of the product construct and of the workbench construct, and passes the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, and the asset files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link, and gives it bytes. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script. The tool server starts and stops the code check process, outside the boundary, through a child process with an IPC channel, and sends the code of a check to it. The code check process checks the code in a worker thread.',
   width: WP_WIDTH,
   height: WP_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -2191,6 +2194,18 @@ const componentsWorkbenchProcess = {
       ],
       'Reads and\nchanges [port]',
       [WP_LANE.tool, WP_ROW(1) + 148],
+    ),
+    rel(
+      'quiet',
+      [
+        right(wTool, WP_ROW(1) + 96),
+        [WP_LANE.image, WP_ROW(1) + 96],
+        [WP_LANE.image, WP_IMAGE_BEND_Y],
+        [WP_IMAGE_END_X, WP_IMAGE_BEND_Y],
+        top(wStorage, WP_IMAGE_END_X),
+      ],
+      'Keeps the bytes\nof an image',
+      [WP_LANE.image, 478],
     ),
 
     // The start script

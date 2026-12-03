@@ -21,6 +21,7 @@ You read and change the project only through the tools of the tool server. You h
 - `setField`: sets the value of a field of a component.
 - `clearField`: removes the value of a field of a component.
 - `setEnabled`: enables or disables an entity or a component.
+- `putImage`: keeps an image from pixels or from SVG text, and gives its hash.
 
 ## Rules
 

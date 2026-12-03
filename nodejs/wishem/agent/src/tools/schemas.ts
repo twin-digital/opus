@@ -195,3 +195,37 @@ export const setEnabledSchema = z.object({
 })
 
 export type SetEnabledArgs = z.infer<typeof setEnabledSchema>
+
+const pixelsSchema = z
+  .object({
+    palette: z
+      .record(z.string(), z.string())
+      .describe(
+        'The colors. Each key is one character. Each value is "#rgb", "#rgba", "#rrggbb", "#rrggbbaa", or "transparent". At most 64 keys.',
+      ),
+    rows: z
+      .array(z.string())
+      .describe(
+        'The rows of the image from the top. Each character is a key of the palette. 1 to 128 rows of equal length.',
+      ),
+    scale: z
+      .number()
+      .optional()
+      .describe('How many times each pixel repeats on each side: an integer from 1 to 16. Default: 1.'),
+  })
+  .describe('An image from a grid of pixels. It gives a PNG. Use it for a sprite.')
+
+export const putImageSchema = z.object({
+  target: targetSchema,
+  name: z
+    .string()
+    .optional()
+    .describe('The name of the asset file of the first asset that uses the image, for example "iron-ring".'),
+  pixels: pixelsSchema.optional(),
+  svg: z
+    .string()
+    .optional()
+    .describe('An image as SVG text, up to 262144 bytes. Only a React view draws it. Give this or pixels, not both.'),
+})
+
+export type PutImageArgs = z.infer<typeof putImageSchema>

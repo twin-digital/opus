@@ -21,6 +21,7 @@ import {
   addFieldSchema,
   clearFieldSchema,
   guideSchema,
+  putImageSchema,
   querySchema,
   readScriptSchema,
   readViewSchema,
@@ -32,6 +33,7 @@ import {
   setFieldSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
+import { putImage } from './tools/image-tool.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
@@ -170,6 +172,14 @@ const TOOLS = [
     description: 'Enables or disables an entity (ID "e_") or a component (ID "c_").',
     schema: setEnabledSchema,
     run: setEnabled,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'putImage',
+    description:
+      'Keeps an image in the byte storage of the workbench or of the product, and gives its hash. Give exactly one of pixels (a palette and rows of characters; gives a PNG; use it for a sprite) and svg (SVG text; only a React view draws it). The tool changes no model. Use the hash in a field of the type bytes, for example with setField.',
+    schema: putImageSchema,
+    run: putImage,
     idempotent: true,
   }),
 ] as const

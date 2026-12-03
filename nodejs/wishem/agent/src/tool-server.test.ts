@@ -45,7 +45,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the seventeen tools, with their annotations', async () => {
+  it('names the eighteen tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -67,6 +67,7 @@ describe('tools/list', () => {
         'setField',
         'clearField',
         'setEnabled',
+        'putImage',
       ]
       expect(tools.map((tool) => tool.name)).toEqual(names)
       expect(TOOL_NAMES).toEqual(names)
@@ -76,9 +77,53 @@ describe('tools/list', () => {
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
         expect(tool.annotations?.idempotentHint === true).toBe(
-          ['setField', 'clearField', 'setEnabled'].includes(tool.name),
+          ['setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
         )
       }
+    } finally {
+      await connection.close()
+    }
+  })
+})
+
+describe('putImage through the transport', () => {
+  it('calls the byte storage of the option, and sends no input of the wish', async () => {
+    await fixture.stop()
+    const puts: string[] = []
+    const entry = { mediaType: 'image/png', size: 1, width: 2, height: 2 }
+    fixture = await startFixture({
+      product: { assets: [], definitions: [], entities: [] },
+      bytes: {
+        product: {
+          put: (_data, options) => {
+            puts.push(options?.name ?? '')
+            return Promise.resolve({ ok: true, hash: `sha256-${'0'.repeat(64)}`, entry })
+          },
+        },
+      },
+    })
+    const before = fixture.hub.record().length
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const pixels = { palette: { a: '#fff' }, rows: ['a'] }
+      const ok = await connection.client.callTool({
+        name: 'putImage',
+        arguments: { target: 'product', name: 'dot', pixels },
+      })
+      expect(ok.isError).not.toBe(true)
+      expect(ok.structuredContent).toEqual({
+        ok: true,
+        hash: `sha256-${'0'.repeat(64)}`,
+        mediaType: 'image/png',
+        size: 1,
+        width: 2,
+        height: 2,
+      })
+      const none = await connection.client.callTool({ name: 'putImage', arguments: { target: 'workbench', pixels } })
+      expect(none.isError).toBe(true)
+      expect(JSON.stringify(none.content)).toContain('The workbench has no byte storage.')
+      expect(puts).toEqual(['dot'])
+      expect(fixture.hub.record()).toHaveLength(before)
     } finally {
       await connection.close()
     }

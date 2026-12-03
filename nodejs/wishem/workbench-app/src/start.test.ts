@@ -373,6 +373,7 @@ describe('the start script of the workbench', () => {
     hostModule.startConstruct.mockResolvedValueOnce({
       url: 'http://127.0.0.1:4747',
       linkUrl: 'ws://127.0.0.1:4747/link',
+      bytes: {},
       close: constructClose,
     })
     vite.createServer.mockResolvedValue({

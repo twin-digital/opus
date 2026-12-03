@@ -166,9 +166,25 @@ Other error results:
 
 Each removal has `destructiveHint: true`.
 
+## The tool putImage
+
+`putImage` keeps an image in the byte storage of the target and gives its hash. It has the arguments `target`, `name?`, and exactly one of `pixels` and `svg`. `pixels` is `{ palette, rows, scale? }`: `palette` maps one character to a color, `rows` is a list of strings, and `scale` repeats each pixel (1 to 16). `pixels` gives a PNG. `svg` is SVG text, which the tool checks against an allow list. `name` is the name of the asset file of the first asset that uses the image.
+
+The tool calls `put` of the `ByteWriter` of the target, which is the option `bytes` of `startToolServer`. `putImage` sends no input of the wish. The result is `{ ok, hash, mediaType, size, width?, height? }`. The option `byteIndexes` names the part of the byte index of each target. The default is `{ workbench: 'bytes', product: 'product-bytes' }`.
+
+Error results:
+
+- `The <target> has no byte storage.` when the option `bytes` has no entry for the target.
+- `The call needs exactly one of the arguments "pixels" and "svg".`
+- A text that names the argument (and for a pixel, its row and column) for an image that is not correct.
+- `The byte storage could not keep the image: <message>` when `put` throws.
+- `The wish session is closed.` when the session closes before `put`.
+
+`putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
+
 ## Use in the workbench
 
-The `start` script of `@thrashplay/wishem-workbench-app` starts the tool server in the workbench process (`startToolServer({ hub, folders, port })`). It gives the hub of the workbench construct, and the folders of the views and of the product scripts:
+The `start` script of `@thrashplay/wishem-workbench-app` starts the tool server in the workbench process (`startToolServer({ hub, folders, bytes, port })`). It gives the hub of the workbench construct, the byte storage of each store (`bytes`), and the folders of the views and of the product scripts:
 
 - `workbench`: the folder `--views`.
 - `product` (only with `--product`): the folders `--product-views` and `--product-scripts`.
