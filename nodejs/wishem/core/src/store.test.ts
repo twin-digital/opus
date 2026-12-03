@@ -2199,11 +2199,35 @@ describe('the inputs of the component types, fields, and components', () => {
 
     it('refuses a component type that only an asset has', () => {
       const { store, part } = start({ definitions: [imageType()], entities: [], assets: [imageAsset()] })
-      const problems = problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: IMAGE }))
-      expect(problems).toEqual([
+      expect(problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: IMAGE }))).toEqual([
         {
-          message: `Component ${K_IMAGE} of Asset ${A1} has the type "${IMAGE}", which is not defined`,
-          path: ['assets', 0, 'components', 0, 'type'],
+          message: `The component type "Image" cannot be removed, because the component "${K_IMAGE}" has that type`,
+          path: ['payload', 'componentType'],
+        },
+      ])
+    })
+
+    it('refuses a component type that an entity and an asset have, the entity first', () => {
+      const K_ASSET_COLOR = 'c_10000000-0000-4000-8000-000000000006'
+      const model: Model = {
+        ...sample(),
+        assets: [
+          {
+            id: A1,
+            enabled: true,
+            components: [{ id: K_ASSET_COLOR, type: COLOR, enabled: true, fields: { [F_COLOR]: '#000000' } }],
+          },
+        ],
+      }
+      const { store, part } = start(model)
+      expect(problemsOf(() => send(store, part, 'store/remove-component-type', { componentType: COLOR }))).toEqual([
+        {
+          message: `The component type "Color" cannot be removed, because the component "${K_COLOR}" has that type`,
+          path: ['payload', 'componentType'],
+        },
+        {
+          message: `The component type "Color" cannot be removed, because the component "${K_ASSET_COLOR}" has that type`,
+          path: ['payload', 'componentType'],
         },
       ])
     })
@@ -2378,17 +2402,29 @@ describe('the inputs of the component types, fields, and components', () => {
       ).toEqual([{ message: `No component type has the ID "${FLICKER}"`, path: ['payload', 'componentType'] }])
     })
 
-    it('refuses a field with a value in an asset', () => {
-      const { store, part } = start({ definitions: [imageType()], entities: [], assets: [imageAsset()] })
-      const problems = problemsOf(() =>
-        send(store, part, 'store/remove-field', { componentType: IMAGE, field: F_BYTES }),
-      )
-      expect(problems).toEqual([
-        {
-          message: `Asset ${A1} has a component of the type "Image" with the key ${F_BYTES}, which is not a field of the type`,
-          path: ['assets', 0, 'components', 0, 'fields', F_BYTES],
-        },
-      ])
+    it('removes the value from a component of an asset and keeps the other owners', () => {
+      const other = { id: 'a_10000000-0000-4000-8000-000000000002', enabled: true, components: [] }
+      const { store, part } = start({
+        definitions: [imageType()],
+        entities: [{ id: E1, enabled: true, components: [] }],
+        assets: [imageAsset(), other],
+      })
+      const next = send(store, part, 'store/remove-field', { componentType: IMAGE, field: F_BYTES })
+      expect(next.definitions[0]?.fields).toEqual([])
+      expect(next.assets[0]?.components[0]?.fields).toEqual({})
+      expect(next.assets[1]).toBe(part.assets[1])
+      expect(next.entities).toBe(part.entities)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('keeps the list of the assets when no asset has a value of the field', () => {
+      const { store, part } = start({
+        definitions: [imageType()],
+        entities: [],
+        assets: [{ id: A1, enabled: true, components: [{ id: K_IMAGE, type: IMAGE, enabled: true, fields: {} }] }],
+      })
+      const next = send(store, part, 'store/remove-field', { componentType: IMAGE, field: F_BYTES })
+      expect(next.assets).toBe(part.assets)
     })
   })
 
@@ -2483,6 +2519,90 @@ describe('the inputs of the component types, fields, and components', () => {
         { message: 'The payload has no "component" object', path: ['payload', 'component'] },
       ])
     })
+
+    describe('with an asset', () => {
+      const K_PIVOT = 'c_10000000-0000-4000-8000-000000000007'
+      const withAsset = (): Model => ({
+        definitions: [imageType(), colorType()],
+        entities: [{ id: E1, enabled: true, components: [] }],
+        assets: [imageAsset(), { id: 'a_10000000-0000-4000-8000-000000000002', enabled: true, components: [] }],
+      })
+      const newImage = () => ({ id: K_NEW, type: IMAGE, fields: {} })
+
+      it('adds a second component at the end with enabled true', () => {
+        const { store, part } = start(withAsset())
+        const next = send(store, part, 'store/add-component', { asset: A1, component: newImage() })
+        expect(next.assets[0]?.components.map((component) => component.id)).toEqual([K_IMAGE, K_NEW])
+        expect(next.assets[0]?.components[1]).toEqual({ ...newImage(), enabled: true })
+        expect(next.assets[1]).toBe(part.assets[1])
+        expect(next.entities).toBe(part.entities)
+        expect(next.definitions).toBe(part.definitions)
+        expect(frozenDeep(next)).toBe(true)
+      })
+
+      it('adds a component at index 0', () => {
+        const { store, part } = start(withAsset())
+        const next = send(store, part, 'store/add-component', { asset: A1, component: newImage(), index: 0 })
+        expect(next.assets[0]?.components.map((component) => component.id)).toEqual([K_NEW, K_IMAGE])
+      })
+
+      it('refuses an index that is not correct', () => {
+        const { store, part } = start(withAsset())
+        expect(
+          problemsOf(() => send(store, part, 'store/add-component', { asset: A1, component: newImage(), index: 2 })),
+        ).toEqual([{ message: 'The index is not an integer from 0 to 1', path: ['payload', 'index'] }])
+      })
+
+      it('refuses an asset that does not exist', () => {
+        const { store, part } = start(withAsset())
+        expect(
+          problemsOf(() => send(store, part, 'store/add-component', { asset: MISSING, component: newImage() })),
+        ).toEqual([{ message: `No asset has the ID "${MISSING}"`, path: ['payload', 'asset'] }])
+      })
+
+      it('refuses an asset that is not a string', () => {
+        const { store, part } = start(withAsset())
+        expect(problemsOf(() => send(store, part, 'store/add-component', { asset: 5, component: newImage() }))).toEqual(
+          [{ message: 'The payload has no string "asset" key', path: ['payload', 'asset'] }],
+        )
+      })
+
+      it('refuses the keys entity and asset together', () => {
+        const { store, part } = start(withAsset())
+        const refused = [
+          {
+            message: 'The payload has the keys "entity" and "asset", and only one of them is allowed',
+            path: ['payload'],
+          },
+        ]
+        expect(
+          problemsOf(() => send(store, part, 'store/add-component', { entity: E1, asset: A1, component: newImage() })),
+        ).toEqual(refused)
+        expect(
+          problemsOf(() => send(store, part, 'store/add-component', { entity: E1, asset: 5, component: newImage() })),
+        ).toEqual(refused)
+      })
+
+      it('refuses a component ID that a component of an entity has', () => {
+        const { store, part } = start({
+          ...withAsset(),
+          entities: [{ id: E1, enabled: true, components: [{ id: K_PIVOT, type: COLOR, enabled: true, fields: {} }] }],
+        })
+        expect(
+          problemsOf(() =>
+            send(store, part, 'store/add-component', { asset: A1, component: { ...newImage(), id: K_PIVOT } }),
+          ),
+        ).toEqual([{ message: `A component has the ID "${K_PIVOT}"`, path: ['payload', 'component', 'id'] }])
+      })
+
+      it('refuses a component type that is not defined', () => {
+        const { store, part } = start(withAsset())
+        const problems = problemsOf(() =>
+          send(store, part, 'store/add-component', { asset: A1, component: { ...newImage(), type: FLICKER } }),
+        )
+        expect(problems[0]?.message).toContain(FLICKER)
+      })
+    })
   })
 
   describe('remove-component', () => {
@@ -2499,7 +2619,7 @@ describe('the inputs of the component types, fields, and components', () => {
     it('refuses a component that does not exist', () => {
       const { store, part } = start(sample())
       expect(problemsOf(() => send(store, part, 'store/remove-component', { component: MISSING_C }))).toEqual([
-        { message: `No entity has a component with the ID "${MISSING_C}"`, path: ['payload', 'component'] },
+        { message: `No component has the ID "${MISSING_C}"`, path: ['payload', 'component'] },
       ])
     })
 
@@ -2508,11 +2628,54 @@ describe('the inputs of the component types, fields, and components', () => {
       expect(frozenDeep(send(store, part, 'store/remove-component', { component: K_COUNT }))).toBe(true)
     })
 
-    it('refuses a component of an asset', () => {
-      const { store, part } = start({ definitions: [imageType()], entities: [], assets: [imageAsset()] })
-      expect(problemsOf(() => send(store, part, 'store/remove-component', { component: K_IMAGE }))).toEqual([
-        { message: `No entity has a component with the ID "${K_IMAGE}"`, path: ['payload', 'component'] },
-      ])
+    describe('with an asset', () => {
+      const K_PIVOT = 'c_10000000-0000-4000-8000-000000000007'
+      const twoComponents = (): Model => ({
+        definitions: [imageType(), colorType()],
+        entities: [{ id: E1, enabled: true, components: [] }],
+        assets: [
+          {
+            id: A1,
+            enabled: true,
+            components: [
+              { id: K_IMAGE, type: IMAGE, enabled: true, fields: { [F_BYTES]: HASH } },
+              { id: K_PIVOT, type: COLOR, enabled: true, fields: {} },
+            ],
+          },
+          { id: 'a_10000000-0000-4000-8000-000000000002', enabled: true, components: [] },
+        ],
+      })
+
+      it('removes a component of an asset and keeps the other owners', () => {
+        const { store, part } = start(twoComponents())
+        const next = send(store, part, 'store/remove-component', { component: K_IMAGE })
+        expect(next.assets[0]?.components.map((component) => component.id)).toEqual([K_PIVOT])
+        expect(next.assets[0]?.components[0]).toBe(part.assets[0]?.components[1])
+        expect(next.assets[1]).toBe(part.assets[1])
+        expect(next.entities).toBe(part.entities)
+        expect(frozenDeep(next)).toBe(true)
+      })
+
+      it('refuses a component that a use requires', () => {
+        const model: Model = {
+          definitions: [imageType(), pictureType()],
+          entities: [
+            {
+              id: E1,
+              enabled: true,
+              components: [{ id: K_COLOR, type: PICTURE, enabled: true, fields: { [F_USE]: A1 } }],
+            },
+          ],
+          assets: [imageAsset()],
+        }
+        const { store, part } = start(model)
+        expect(problemsOf(() => send(store, part, 'store/remove-component', { component: K_IMAGE }))).toEqual([
+          {
+            message: `Entity ${E1} has the field "image" of "Picture", which refers to the asset "${A1}", which has no component of the type "Image"`,
+            path: ['entities', 0, 'components', 0, 'fields', F_USE],
+          },
+        ])
+      })
     })
   })
 
