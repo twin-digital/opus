@@ -45,7 +45,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the eighteen tools, with their annotations', async () => {
+  it('names the twenty tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -62,6 +62,8 @@ describe('tools/list', () => {
         'removeField',
         'addEntity',
         'removeEntity',
+        'addAsset',
+        'removeAsset',
         'addComponent',
         'removeComponent',
         'setField',

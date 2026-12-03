@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
 import { guide } from './tools/guide.js'
+import { addAsset, removeAsset } from './tools/assets.js'
 import { addComponentType, addField, removeComponentType, removeField } from './tools/definitions.js'
 import {
   addComponent,
@@ -13,6 +14,7 @@ import {
   setField,
 } from './tools/entities.js'
 import {
+  addAssetSchema,
   addComponentSchema,
   checkScriptSchema,
   checkViewSchema,
@@ -25,6 +27,7 @@ import {
   querySchema,
   readScriptSchema,
   readViewSchema,
+  removeAssetSchema,
   removeComponentSchema,
   removeComponentTypeSchema,
   removeEntitySchema,
@@ -141,35 +144,50 @@ const TOOLS = [
     destructive: true,
   }),
   defineTool({
+    name: 'addAsset',
+    description: 'Adds an asset, with its components. Gives the ID of the asset and the ID of each component.',
+    schema: addAssetSchema,
+    run: addAsset,
+  }),
+  defineTool({
+    name: 'removeAsset',
+    description: 'Removes an asset with its components. The store refuses it while a field of an entity names it.',
+    schema: removeAssetSchema,
+    run: removeAsset,
+    destructive: true,
+  }),
+  defineTool({
     name: 'addComponent',
-    description: 'Adds a component of a component type to an entity. Gives the ID of the component.',
+    description:
+      'Adds a component of a component type to an entity or to an asset. Give exactly one of entity and asset. Gives the ID of the component.',
     schema: addComponentSchema,
     run: addComponent,
   }),
   defineTool({
     name: 'removeComponent',
-    description: 'Removes a component from its entity or its asset.',
+    description: 'Removes a component of an entity or of an asset.',
     schema: removeComponentSchema,
     run: removeComponent,
     destructive: true,
   }),
   defineTool({
     name: 'setField',
-    description: 'Sets the value of a field of a component.',
+    description: 'Sets the value of a field of a component of an entity or of an asset.',
     schema: setFieldSchema,
     run: setField,
     idempotent: true,
   }),
   defineTool({
     name: 'clearField',
-    description: 'Removes the value of a field of a component.',
+    description: 'Removes the value of a field of a component of an entity or of an asset.',
     schema: clearFieldSchema,
     run: clearField,
     idempotent: true,
   }),
   defineTool({
     name: 'setEnabled',
-    description: 'Enables or disables an entity (ID "e_") or a component (ID "c_").',
+    description:
+      'Enables or disables an entity (ID "e_"), an asset (ID "a_"), or a component (ID "c_") of an entity or of an asset.',
     schema: setEnabledSchema,
     run: setEnabled,
     idempotent: true,

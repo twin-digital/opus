@@ -151,13 +151,27 @@ export const addEntitySchema = z.object({
 
 export type AddEntityArgs = z.infer<typeof addEntitySchema>
 
+export const addAssetSchema = z.object({
+  target: targetSchema,
+  components: z.array(z.object(newComponentShape)).optional().describe('The components, in their order.'),
+  enabled: z.boolean().optional().describe('Default: true.'),
+  index: indexSchema,
+})
+
+export type AddAssetArgs = z.infer<typeof addAssetSchema>
+
+export const removeAssetSchema = z.object({ target: targetSchema, asset: idSchema('the asset') })
+
+export type RemoveAssetArgs = z.infer<typeof removeAssetSchema>
+
 export const removeEntitySchema = z.object({ target: targetSchema, entity: idSchema('the entity') })
 
 export type RemoveEntityArgs = z.infer<typeof removeEntitySchema>
 
 export const addComponentSchema = z.object({
   target: targetSchema,
-  entity: idSchema('the entity'),
+  entity: idSchema('the entity').optional().describe('The ID of the entity. Give this or asset, not both.'),
+  asset: idSchema('the asset').optional().describe('The ID of the asset. Give this or entity, not both.'),
   index: indexSchema,
   ...newComponentShape,
 })
@@ -189,8 +203,8 @@ export const setEnabledSchema = z.object({
   target: targetSchema,
   id: z
     .string()
-    .regex(/^[ec]_/, 'The ID must start with "e_" (an entity) or "c_" (a component).')
-    .describe('The ID of an entity ("e_") or of a component ("c_").'),
+    .regex(/^[eac]_/, 'The ID must start with "e_" (an entity), "a_" (an asset), or "c_" (a component).')
+    .describe('The ID of an entity ("e_"), of an asset ("a_"), or of a component ("c_").'),
   enabled: z.boolean(),
 })
 

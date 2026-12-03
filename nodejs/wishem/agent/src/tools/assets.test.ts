@@ -1,0 +1,244 @@
+import type { Model } from '@thrashplay/wishem-core'
+import { hubInputs } from '@thrashplay/wishem-hub'
+import { afterEach, describe, expect, it } from 'vitest'
+import { startFixture, toolContext } from '../test-support.js'
+import type { Fixture } from '../test-support.js'
+import { addAsset, removeAsset } from './assets.js'
+import { addComponent, clearField, removeComponent, setEnabled, setField } from './entities.js'
+import type { ToolContext, ToolResult } from './types.js'
+
+const IMAGE = 'ct_aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'
+const BYTES = 'fld_aaaaaaaa-2222-4222-8222-aaaaaaaaaaaa'
+const HOLDER = 'ct_bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb'
+const SHEET = 'fld_bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb'
+const H1 = `sha256-${'a'.repeat(64)}`
+const H2 = `sha256-${'b'.repeat(64)}`
+const HOLDER_ENTITY = 'e_cccccccc-1111-4111-8111-cccccccccccc'
+const HOLDER_COMPONENT = 'c_cccccccc-2222-4222-8222-cccccccccccc'
+const USED = 'a_dddddddd-1111-4111-8111-dddddddddddd'
+const USED_COMPONENT = 'c_dddddddd-2222-4222-8222-dddddddddddd'
+const SPARE_COMPONENT = 'c_dddddddd-3333-4333-8333-dddddddddddd'
+const WISH = 'wish-test'
+
+const ID_RULE = (prefix: string) =>
+  new RegExp(`^${prefix}_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
+const model = (): Model => ({
+  assets: [
+    {
+      id: USED,
+      enabled: true,
+      components: [
+        { id: USED_COMPONENT, type: IMAGE, enabled: true, fields: { [BYTES]: H1 } },
+        { id: SPARE_COMPONENT, type: IMAGE, enabled: true, fields: {} },
+      ],
+    },
+  ],
+  definitions: [
+    { id: IMAGE, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+    { id: HOLDER, label: 'Holder', fields: [{ id: SHEET, label: 'sheet', type: 'asset', requires: IMAGE }] },
+  ],
+  entities: [
+    {
+      id: HOLDER_ENTITY,
+      enabled: true,
+      components: [{ id: HOLDER_COMPONENT, type: HOLDER, enabled: true, fields: { [SHEET]: USED } }],
+    },
+  ],
+})
+
+let fixture: Fixture | undefined
+
+afterEach(async () => {
+  await fixture?.stop()
+  fixture = undefined
+})
+
+const start = async (product: Model = model()) => {
+  fixture = await startFixture({ product })
+  return fixture
+}
+
+const values = (result: ToolResult): Record<string, unknown> => {
+  if (!result.ok) {
+    throw new Error(result.text)
+  }
+  return result.value
+}
+
+const productOf = (f: Fixture) => f.hub.read().product as Model
+
+const wishContext = (f: Fixture): ToolContext => ({
+  ...toolContext(f.hub),
+  port: f.hub.attach({ id: WISH, kind: 'input' }),
+})
+
+describe('addAsset', () => {
+  it('sends one add-asset input with the IDs of the result, and the wish ID as source', async () => {
+    const f = await start()
+    const context = wishContext(f)
+    const result = values(
+      await addAsset(context, {
+        target: 'product',
+        components: [
+          { type: IMAGE, fields: { [BYTES]: H2 } },
+          { type: IMAGE, enabled: false },
+        ],
+      }),
+    )
+    const record = f.hub.record()
+    expect(record.map((input) => input.type)).toEqual(['product/add-asset'])
+    expect(record[0]?.source).toBe(WISH)
+    expect(result.asset).toMatch(ID_RULE('a'))
+    const ids = result.components as string[]
+    expect(ids).toHaveLength(2)
+    ids.forEach((id) => {
+      expect(id).toMatch(ID_RULE('c'))
+    })
+    const added = productOf(f).assets.at(-1)
+    expect(added?.id).toBe(result.asset)
+    expect(added?.components.map((component) => component.id)).toEqual(ids)
+    expect(added?.components.map((component) => component.enabled)).toEqual([true, false])
+  })
+
+  it('puts the asset at the index', async () => {
+    const f = await start()
+    const result = values(await addAsset(wishContext(f), { target: 'product', index: 0 }))
+    expect(productOf(f).assets.map((asset) => asset.id)).toEqual([result.asset, USED])
+    expect(result.components).toEqual([])
+  })
+
+  it('gives the problem of the store for a component type that does not exist', async () => {
+    const f = await start()
+    const result = await addAsset(wishContext(f), {
+      target: 'product',
+      components: [{ type: 'ct_00000000-0000-4000-8000-000000000000' }],
+    })
+    expect(result.ok).toBe(false)
+    expect(f.hub.record()).toEqual([])
+  })
+})
+
+describe('removeAsset', () => {
+  it('removes an asset that nothing uses', async () => {
+    const f = await start()
+    const context = wishContext(f)
+    const added = values(await addAsset(context, { target: 'product' }))
+    values(await removeAsset(context, { target: 'product', asset: added.asset as string }))
+    expect(productOf(f).assets.map((asset) => asset.id)).toEqual([USED])
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/add-asset', 'product/remove-asset'])
+  })
+
+  it('refuses an asset that an entity uses, names the entity, and sends no input', async () => {
+    const f = await start()
+    const result = await removeAsset(wishContext(f), { target: 'product', asset: USED })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain(HOLDER_ENTITY)
+    }
+    expect(f.hub.record()).toEqual([])
+    expect(productOf(f).assets).toHaveLength(1)
+  })
+
+  it('gives The workbench has no product. when no product is mounted', async () => {
+    fixture = await startFixture()
+    expect(await removeAsset(toolContext(fixture.hub), { target: 'product', asset: USED })).toEqual({
+      ok: false,
+      text: 'The workbench has no product.',
+    })
+  })
+})
+
+describe('the tools on a component of an asset', () => {
+  it('addComponent adds a component at the end of the components of the asset', async () => {
+    const f = await start()
+    const context = wishContext(f)
+    const result = values(await addComponent(context, { target: 'product', asset: USED, type: IMAGE }))
+    expect(result.component).toMatch(ID_RULE('c'))
+    expect(productOf(f).assets[0]?.components.at(-1)?.id).toBe(result.component)
+    const record = f.hub.record()
+    expect(record.map((input) => input.type)).toEqual(['product/add-component'])
+    expect(record[0]?.source).toBe(WISH)
+  })
+
+  it('addComponent refuses both keys, names them, and sends no input', async () => {
+    const f = await start()
+    const result = await addComponent(wishContext(f), {
+      target: 'product',
+      entity: HOLDER_ENTITY,
+      asset: USED,
+      type: IMAGE,
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain('"entity"')
+      expect(result.text).toContain('"asset"')
+    }
+    expect(f.hub.record()).toEqual([])
+  })
+
+  it('addComponent refuses no key, names both, and sends no input', async () => {
+    const f = await start()
+    const result = await addComponent(wishContext(f), { target: 'product', type: IMAGE })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain('"entity"')
+      expect(result.text).toContain('"asset"')
+    }
+    expect(f.hub.record()).toEqual([])
+  })
+
+  it('setField, clearField, and removeComponent change a component of an asset', async () => {
+    const f = await start()
+    const context = wishContext(f)
+    values(await setField(context, { target: 'product', component: USED_COMPONENT, field: BYTES, value: H2 }))
+    expect(productOf(f).assets[0]?.components[0]?.fields[BYTES]).toBe(H2)
+    values(await clearField(context, { target: 'product', component: USED_COMPONENT, field: BYTES }))
+    expect(productOf(f).assets[0]?.components[0]?.fields).toEqual({})
+    values(await removeComponent(context, { target: 'product', component: USED_COMPONENT }))
+    expect(productOf(f).assets[0]?.components.map((component) => component.id)).toEqual([SPARE_COMPONENT])
+    expect(f.hub.record().map((input) => input.type)).toEqual([
+      'product/set-field',
+      'product/clear-field',
+      'product/remove-component',
+    ])
+    expect(new Set(f.hub.record().map((input) => input.source))).toEqual(new Set([WISH]))
+  })
+
+  it('setEnabled sends set-asset-enabled for an a_ ID', async () => {
+    const f = await start()
+    values(await setEnabled(wishContext(f), { target: 'product', id: USED, enabled: false }))
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/set-asset-enabled'])
+    expect(productOf(f).assets[0]?.enabled).toBe(false)
+  })
+
+  it.each([IMAGE, BYTES])('setEnabled refuses %s, names the argument id, and sends no input', async (id) => {
+    const f = await start()
+    const result = await setEnabled(wishContext(f), { target: 'product', id, enabled: true })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain('"id"')
+    }
+    expect(f.hub.record()).toEqual([])
+  })
+})
+
+describe('the undo of an asset change', () => {
+  it('a rewind to the seq before setField restores the earlier hash and keeps the asset', async () => {
+    const f = await start()
+    const context = wishContext(f)
+    const added = values(
+      await addAsset(context, { target: 'product', components: [{ type: IMAGE, fields: { [BYTES]: H1 } }] }),
+    )
+    const [component] = added.components as [string]
+    const asset = added.asset as string
+    const set = values(await setField(context, { target: 'product', component: component, field: BYTES, value: H2 }))
+    const read = () => productOf(f).assets.find((candidate) => candidate.id === asset)
+    expect(read()?.components[0]?.fields[BYTES]).toBe(H2)
+    const keyboard = f.hub.attach({ id: 'keyboard', kind: 'input' })
+    const rewound = await keyboard.submit(hubInputs.rewind((set.seq as number) - 1))
+    expect(rewound.ok).toBe(true)
+    expect(read()?.components[0]?.fields[BYTES]).toBe(H1)
+    expect(read()?.components[0]?.fields[BYTES]).not.toBe(H2)
+  })
+})

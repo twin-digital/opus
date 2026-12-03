@@ -144,11 +144,13 @@ Each call sends at most one input to the hub, through the port of the wish sessi
 | `removeField`         | `componentType`, `field`                                           | `warnings?`                                        |
 | `addEntity`           | `components?`, `enabled?`, `index?`                                | `entity`, `components` (the IDs in their order)    |
 | `removeEntity`        | `entity`                                                           |                                                    |
-| `addComponent`        | `entity`, `type`, `fields?`, `enabled?`, `index?`                  | `component`                                        |
+| `addAsset`            | `components?`, `enabled?`, `index?`                                | `asset`, `components` (the IDs in their order)     |
+| `removeAsset`         | `asset`                                                            |                                                    |
+| `addComponent`        | `entity?`, `asset?`, `type`, `fields?`, `enabled?`, `index?`       | `component`                                        |
 | `removeComponent`     | `component`                                                        |                                                    |
 | `setField`            | `component`, `field`, `value`                                      |                                                    |
 | `clearField`          | `component`, `field`                                               |                                                    |
-| `setEnabled`          | `id` (`e_` or `c_`), `enabled`                                     |                                                    |
+| `setEnabled`          | `id` (`e_`, `a_`, or `c_`), `enabled`                              |                                                    |
 
 A field is `{ label, type, accept?, requires? }`. `type` is one of the eight field types. `accept` is for `bytes` only. `requires` is the ID of a component type for an `asset` field, and a list of `{ name, type, accept? }` for a `component` field (`accept` of an item is one media type). A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values.
 

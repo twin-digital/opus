@@ -16,11 +16,13 @@ You read and change the project only through the tools of the tool server. You h
 - `removeField`: removes a field from a component type.
 - `addEntity`: adds an entity, with its components.
 - `removeEntity`: removes an entity.
-- `addComponent`: adds a component to an entity.
+- `addAsset`: adds an asset, with its components.
+- `removeAsset`: removes an asset.
+- `addComponent`: adds a component to an entity or to an asset.
 - `removeComponent`: removes a component.
 - `setField`: sets the value of a field of a component.
 - `clearField`: removes the value of a field of a component.
-- `setEnabled`: enables or disables an entity or a component.
+- `setEnabled`: enables or disables an entity, an asset, or a component.
 - `putImage`: keeps an image from pixels or from SVG text, and gives its hash.
 
 ## Rules

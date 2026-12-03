@@ -43,17 +43,23 @@ export const removeEntity: Tool<RemoveEntityArgs> = (context, args) =>
   submit(context, 'removeEntity', args.target, (inputs) => inputs.removeEntity(args.entity))
 
 export const addComponent: Tool<AddComponentArgs> = (context, args) => {
+  const { entity, asset } = args
+  if ((entity === undefined) === (asset === undefined)) {
+    return Promise.resolve({
+      ok: false,
+      text: 'The arguments "entity" and "asset" are not correct: give exactly one of them.',
+    })
+  }
   const component = toComponent(args)
+  const index = args.index === undefined ? {} : { index: args.index }
   return submit(
     context,
     'addComponent',
     args.target,
     (inputs) =>
-      inputs.addComponent({
-        entity: args.entity,
-        component,
-        ...(args.index === undefined ? {} : { index: args.index }),
-      }),
+      inputs.addComponent(
+        entity === undefined ? { asset: asset as string, component, ...index } : { entity, component, ...index },
+      ),
     { component: component.id },
   )
 }
@@ -80,6 +86,9 @@ export const setEnabled: Tool<SetEnabledArgs> = (context, args) => {
   if (id.startsWith('e_')) {
     return submit(context, 'setEnabled', args.target, (inputs) => inputs.setEntityEnabled({ entity: id, enabled }))
   }
+  if (id.startsWith('a_')) {
+    return submit(context, 'setEnabled', args.target, (inputs) => inputs.setAssetEnabled({ asset: id, enabled }))
+  }
   if (id.startsWith('c_')) {
     return submit(context, 'setEnabled', args.target, (inputs) =>
       inputs.setComponentEnabled({ component: id, enabled }),
@@ -87,6 +96,6 @@ export const setEnabled: Tool<SetEnabledArgs> = (context, args) => {
   }
   return Promise.resolve({
     ok: false,
-    text: `The argument "id" is not correct: "${id}" must start with "e_" (an entity) or "c_" (a component).`,
+    text: `The argument "id" is not correct: "${id}" must start with "e_" (an entity), "a_" (an asset), or "c_" (a component).`,
   })
 }
