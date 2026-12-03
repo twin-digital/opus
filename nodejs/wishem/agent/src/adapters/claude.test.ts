@@ -1,0 +1,574 @@
+import { execFileSync, spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { closeSync, createReadStream, existsSync, openSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startFixture, within } from '../test-support.js'
+import type { Fixture } from '../test-support.js'
+import { newWishId } from '../wish-id.js'
+import { createClaudeAdapter } from './claude.js'
+import { wishPrompt } from './prompt.js'
+import type { AdapterEvent, AdapterResult, WishRequest } from './types.js'
+
+const FAKE = fileURLToPath(new URL('../../tests/fake-claude.mjs', import.meta.url))
+const FAKE_SCRIPTS = new URL('../../tests/fake/', import.meta.url)
+const DIST_CLAUDE = pathToFileURL(fileURLToPath(new URL('../../dist/adapters/claude.js', import.meta.url))).href
+
+const WAIT = 30_000
+const TEST_TIMEOUT = 90_000
+
+const NOT_INSTALLED =
+  'The Claude command is not installed, so the agent cannot work. Install Claude Code, log in with "claude auth login", and send the wish again.'
+
+type Script = Record<string, unknown>
+type Outcome = AdapterResult | { ok: false; stopped: true }
+
+interface FakeRecord {
+  argv: string[]
+  pid: number
+  childPid?: number
+  envNames: string[]
+  cwd: string
+  cwdEntries: string[]
+  mcpPath: string
+  mcpMode: string
+  dirMode: string
+  mcpConfig: string
+  stdin: string
+  calls: { tool: string; isError: boolean }[]
+  leaks: { tokenInArgv: boolean; tokenInEnv: boolean; textInArgv: boolean; textInEnv: boolean }
+}
+
+interface Run {
+  wish: string
+  token: string
+  request: WishRequest
+  controller: AbortController
+  events: AdapterEvent[]
+  done: Promise<Outcome>
+  record(): FakeRecord
+}
+
+let fixture: Fixture
+let work: string
+let files: string
+let oldTmpdir: string | undefined
+let counter = 0
+const records: string[] = []
+const harnesses: ChildProcess[] = []
+const fifos: string[] = []
+
+beforeEach(async () => {
+  fixture = await startFixture()
+  work = await mkdtemp(join(tmpdir(), 'wishem-claude-test-'))
+  files = join(work, 'files')
+  await mkdir(files)
+  oldTmpdir = process.env.TMPDIR
+  process.env.TMPDIR = work
+})
+
+afterEach(async () => {
+  process.env.TMPDIR = oldTmpdir
+  if (oldTmpdir === undefined) {
+    delete process.env.TMPDIR
+  }
+  delete process.env.WISHEM_FAKE_CLAUDE
+  for (const fifo of fifos.splice(0)) {
+    // Opening for read and write ends a read that waits for a writer.
+    try {
+      closeSync(openSync(fifo, 'r+'))
+    } catch {
+      // The FIFO is gone.
+    }
+  }
+  for (const harness of harnesses.splice(0)) {
+    harness.kill('SIGKILL')
+  }
+  for (const record of records.splice(0)) {
+    try {
+      const { pid } = JSON.parse(readFileSync(record, 'utf8')) as FakeRecord
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      // The group is gone.
+    }
+  }
+  await fixture.stop()
+  await rm(work, { recursive: true, force: true })
+})
+
+const baseScript = async (name: string): Promise<Script> =>
+  JSON.parse(await readFile(new URL(`${name}.json`, FAKE_SCRIPTS), 'utf8')) as Script
+
+const claudeFolders = (): string[] =>
+  readdirSync(work).filter((name) => name.startsWith('wishem-claude-') && name !== 'files')
+
+const makeRequest = (wish: string, tools: { url: string; token: string }, text: string): WishRequest => ({
+  wish,
+  text,
+  place: { kind: 'component-type', target: 'workbench', componentType: 'AppBar' },
+  selection: ['entity-a', 'entity-b'],
+  turns: [{ wish: 'Earlier wish', reply: 'Earlier reply' }],
+  tools,
+  systemPromptFile: '/prompts/system.md',
+})
+
+const startRun = async (
+  script: Script,
+  options: { stopMs?: number; text?: string; command?: readonly string[]; aborted?: boolean } = {},
+): Promise<Run> => {
+  counter += 1
+  const wish = newWishId()
+  const session = fixture.server.openSession(wish)
+  const record = join(files, `record-${String(counter)}.json`)
+  records.push(record)
+  const scriptFile = join(files, `script-${String(counter)}.json`)
+  await writeFile(scriptFile, JSON.stringify({ ...script, record }))
+  process.env.WISHEM_FAKE_CLAUDE = scriptFile
+  const request = makeRequest(wish, session, options.text ?? 'Make the SECRET-WISH-TEXT bar.')
+  const controller = new AbortController()
+  if (options.aborted === true) {
+    controller.abort()
+  }
+  const events: AdapterEvent[] = []
+  const adapter = createClaudeAdapter({
+    command: options.command ?? [process.execPath, FAKE],
+    ...(options.stopMs === undefined ? {} : { stopMs: options.stopMs }),
+  })
+  return {
+    wish,
+    token: session.token,
+    request,
+    controller,
+    events,
+    done: adapter.run(request, { signal: controller.signal, onEvent: (event) => events.push(event) }),
+    record: () => JSON.parse(readFileSync(record, 'utf8')) as FakeRecord,
+  }
+}
+
+const inputs = () => fixture.hub.record().map((input) => [input.source, input.type])
+
+/** Gives a promise for the first byte of a FIFO and one for the close of each writer. */
+const openFifo = (name: string): { path: string; ready: Promise<void>; ended: Promise<void> } => {
+  const path = join(files, name)
+  execFileSync('mkfifo', [path])
+  fifos.push(path)
+  const stream = createReadStream(path)
+  const ready = new Promise<void>((resolve) =>
+    stream.once('data', () => {
+      resolve()
+    }),
+  )
+  const ended = new Promise<void>((resolve) =>
+    stream.once('close', () => {
+      resolve()
+    }),
+  )
+  return { path, ready, ended }
+}
+
+const procStat = (pid: number): { state: string; pgrp: number } | undefined => {
+  try {
+    const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
+    const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    return { state: rest[0] ?? '', pgrp: Number(rest[2]) }
+  } catch {
+    return undefined
+  }
+}
+
+/** The processes of a group that are not zombies. */
+const liveMembers = (pgid: number): number[] =>
+  readdirSync('/proc')
+    .filter((name) => /^\d+$/.test(name))
+    .map(Number)
+    .filter((pid) => {
+      const stat = procStat(pid)
+      return stat?.pgrp === pgid && stat.state !== 'Z'
+    })
+
+const groupExists = (pgid: number): boolean => {
+  try {
+    process.kill(-pgid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+  }
+}
+
+/** A zombie counts as ended. */
+const expectEnded = (pgid: number): void => {
+  expect(groupExists(pgid) ? liveMembers(pgid) : []).toEqual([])
+}
+
+const isAlive = (pid: number): boolean => {
+  const stat = procStat(pid)
+  return stat !== undefined && stat.state !== 'Z'
+}
+
+describe('createClaudeAdapter: the command', () => {
+  it(
+    'starts the command with the arguments of D8 and no other argument',
+    async () => {
+      const run = await startRun(await baseScript('call-and-reply'))
+      await within(run.done, WAIT)
+      const record = run.record()
+      const [folder] = [record.mcpPath.slice(0, -'/mcp.json'.length)]
+      expect(record.argv).toEqual([
+        '-p',
+        'Do the wish that the input gives.',
+        '--output-format',
+        'stream-json',
+        '--verbose',
+        '--no-session-persistence',
+        '--system-prompt-file',
+        '/prompts/system.md',
+        '--mcp-config',
+        record.mcpPath,
+        '--strict-mcp-config',
+        '--tools',
+        '',
+        '--allowedTools',
+        'mcp__wishem__*',
+        '--permission-mode',
+        'dontAsk',
+        '--restricted',
+        '--disable-slash-commands',
+      ])
+      expect(folder.startsWith(join(work, 'wishem-claude-'))).toBe(true)
+      expect(record.mcpPath).toBe(join(folder, 'mcp.json'))
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'runs in a new empty working folder that is not the folder of mcp.json',
+    async () => {
+      const run = await startRun(await baseScript('call-and-reply'))
+      await within(run.done, WAIT)
+      const record = run.record()
+      expect(record.cwd.startsWith(join(work, 'wishem-claude-'))).toBe(true)
+      expect(record.cwdEntries).toEqual([])
+      expect(record.mcpPath.startsWith(`${record.cwd}/`)).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'puts the prompt on the standard input and neither the token nor the wish text in the arguments or the environment',
+    async () => {
+      const run = await startRun(await baseScript('call-and-reply'))
+      await within(run.done, WAIT)
+      const record = run.record()
+      expect(record.stdin).toBe(wishPrompt(run.request))
+      expect(record.stdin).toContain('SECRET-WISH-TEXT')
+      expect(record.leaks).toEqual({ tokenInArgv: false, tokenInEnv: false, textInArgv: false, textInEnv: false })
+      expect(record.envNames).not.toContain('WISHEM_TOKEN')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'writes mcp.json with mode 0600 in a folder of mode 0700, and the file holds the URL and the bearer token',
+    async () => {
+      const run = await startRun(await baseScript('call-and-reply'))
+      await within(run.done, WAIT)
+      const record = run.record()
+      expect(record.mcpMode).toBe('600')
+      expect(record.dirMode).toBe('700')
+      expect(JSON.parse(record.mcpConfig)).toEqual({
+        mcpServers: {
+          wishem: {
+            type: 'http',
+            url: run.request.tools.url,
+            headers: { Authorization: `Bearer ${run.token}` },
+          },
+        },
+      })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the reply and the tool events of a recorded stream, and a tool call of the command reaches the hub with the wish ID as source',
+    async () => {
+      const run = await startRun(await baseScript('call-and-reply'))
+      const outcome = await within(run.done, WAIT)
+      expect(outcome).toEqual({ ok: true, reply: 'The script Count adds 10 to the count at each tick.' })
+      expect(run.events).toEqual([
+        { type: 'tool', name: 'query' },
+        { type: 'tool', name: 'writeScript' },
+      ])
+      expect(run.record().calls).toEqual([{ tool: 'addEntity', isError: false }])
+      expect(inputs()).toEqual([[run.wish, 'store/add-entity']])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'removes the folder of mcp.json and the working folder after a pass, and the group is gone',
+    async () => {
+      const run = await startRun(await baseScript('call-and-reply'))
+      await within(run.done, WAIT)
+      expect(claudeFolders()).toEqual([])
+      expect(groupExists(run.record().pid)).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'writes the token to no log line, no event, and no result',
+    async () => {
+      const lines: string[] = []
+      const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
+        vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+          lines.push(args.map(String).join(' '))
+        }),
+      )
+      const stdout = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+        lines.push(String(chunk))
+        return true
+      })
+      try {
+        const run = await startRun(await baseScript('call-and-reply'))
+        const outcome = await within(run.done, WAIT)
+        lines.push(JSON.stringify(outcome), JSON.stringify(run.events))
+        expect(lines.join('\n')).not.toContain(run.token)
+      } finally {
+        stdout.mockRestore()
+        for (const spy of spies) {
+          spy.mockRestore()
+        }
+      }
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('createClaudeAdapter: the problems', () => {
+  it.each([
+    ['not-logged-in', 'not-logged-in'],
+    ['usage-limit', 'usage-limit'],
+    ['credits-required', 'usage-limit'],
+    ['context-limit', 'failed'],
+    ['oauth-org', 'failed'],
+    ['failure', 'failed'],
+  ])(
+    'gives the problem of the fixture %s',
+    async (name, code) => {
+      const run = await startRun({ fixture: name })
+      const outcome = await within(run.done, WAIT)
+      expect(outcome).toMatchObject({ ok: false, problem: { code } })
+      expect(claudeFolders()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the exact text of a usage limit',
+    async () => {
+      const run = await startRun({ fixture: 'usage-limit' })
+      expect(await within(run.done, WAIT)).toEqual({
+        ok: false,
+        problem: {
+          code: 'usage-limit',
+          message:
+            'The Claude command reached a usage limit. Send the wish again after the limit resets at 2026-12-03T14:00:00Z.',
+        },
+      })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives not-installed for a command that does not exist, and leaves no folder',
+    async () => {
+      const run = await startRun({}, { command: [join(work, 'no-such-command')] })
+      expect(await within(run.done, WAIT)).toEqual({
+        ok: false,
+        problem: { code: 'not-installed', message: NOT_INSTALLED },
+      })
+      expect(claudeFolders()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives failed with the error output for an exit with no result',
+    async () => {
+      const run = await startRun(await baseScript('boom'))
+      expect(await within(run.done, WAIT)).toEqual({
+        ok: false,
+        problem: { code: 'failed', message: 'The Claude command failed: boom.' },
+      })
+      expect(claudeFolders()).toEqual([])
+      expect(groupExists(run.record().pid)).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the process running when the command ends before it reads the standard input',
+    async () => {
+      const run = await startRun(await baseScript('exit-early'), { text: 'x'.repeat(4_000_000) })
+      expect(await within(run.done, WAIT)).toEqual({
+        ok: false,
+        problem: { code: 'failed', message: 'The Claude command failed: gone.' },
+      })
+      expect(claudeFolders()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('createClaudeAdapter: the guard', () => {
+  it.each([
+    ['tools-not-allowed', 'tools-not-allowed', 'Bash'],
+    ['other-server', 'tools-not-allowed', 'claude_ai_Gmail'],
+    ['no-tool-server-needs-auth', 'no-tool-server', undefined],
+    ['no-tool-server-disabled', 'no-tool-server', undefined],
+    ['no-init', 'failed', undefined],
+    ['tool-use-bash', 'tools-not-allowed', 'Bash'],
+  ])(
+    'stops the fixture %s before a change, with %s',
+    async (name, code, named) => {
+      const run = await startRun({ ...(await baseScript('guarded')), fixture: name })
+      const outcome = await within(run.done, WAIT)
+      expect(outcome).toMatchObject({ ok: false, problem: { code } })
+      if (named !== undefined && !outcome.ok && 'problem' in outcome) {
+        expect(outcome.problem.message).toContain(named)
+      }
+      expect(inputs()).toEqual([])
+      expect(run.record().calls).toEqual([])
+      expect(groupExists(run.record().pid)).toBe(false)
+      expect(claudeFolders()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'accepts the status pending of wishem',
+    async () => {
+      const run = await startRun({ ...(await baseScript('call-and-reply')), fixture: 'no-tool-server-pending' })
+      expect(await within(run.done, WAIT)).toEqual({ ok: true, reply: 'The reply.' })
+      expect(inputs()).toEqual([[run.wish, 'store/add-entity']])
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('createClaudeAdapter: a stop', () => {
+  it(
+    'ends the command and its child at a stop during a wait, removes the folders, and leaves no process',
+    async () => {
+      const fifo = openFifo('child.fifo')
+      const run = await startRun({ ...(await baseScript('wait-with-child')), fifo: fifo.path })
+      await within(fifo.ready, WAIT)
+      const record = run.record()
+      expect(groupExists(record.pid)).toBe(true)
+      expect(isAlive(record.childPid ?? 0)).toBe(true)
+      run.controller.abort()
+      expect(await within(run.done, WAIT)).toEqual({ ok: false, stopped: true })
+      await within(fifo.ended, WAIT)
+      expect(groupExists(record.pid)).toBe(false)
+      expectEnded(record.pid)
+      expect(isAlive(record.childPid ?? 0)).toBe(false)
+      expect(claudeFolders()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'sends SIGKILL to the group after stopMs when the command ignores SIGTERM',
+    async () => {
+      const fifo = openFifo('child.fifo')
+      const run = await startRun(
+        { ...(await baseScript('wait-with-child')), fifo: fifo.path, ignoreSigterm: true },
+        { stopMs: 300 },
+      )
+      await within(fifo.ready, WAIT)
+      const record = run.record()
+      run.controller.abort()
+      expect(await within(run.done, WAIT)).toEqual({ ok: false, stopped: true })
+      await within(fifo.ended, WAIT)
+      expect(groupExists(record.pid)).toBe(false)
+      expect(isAlive(record.childPid ?? 0)).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'does not start the command when the signal is aborted before the run',
+    async () => {
+      const run = await startRun(await baseScript('call-and-reply'), { aborted: true })
+      expect(await within(run.done, WAIT)).toEqual({ ok: false, stopped: true })
+      expect(existsSync(join(files, 'record-' + String(counter) + '.json'))).toBe(false)
+      expect(claudeFolders()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'sends SIGKILL to the group when the leader ends and its child holds the standard output',
+    async () => {
+      const fifo = openFifo('child.fifo')
+      const run = await startRun({ ...(await baseScript('leader-ends-first')), fifo: fifo.path })
+      const outcome = await within(run.done, WAIT)
+      expect(outcome).toEqual({ ok: true, reply: 'The script Count adds 10 to the count at each tick.' })
+      await within(fifo.ended, WAIT)
+      const record = run.record()
+      expect(groupExists(record.pid)).toBe(false)
+      expect(isAlive(record.childPid ?? 0)).toBe(false)
+      expect(claudeFolders()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+const HARNESS = `
+const [url, payload] = process.argv.slice(1)
+const { createClaudeAdapter } = await import(url)
+const request = JSON.parse(payload)
+const adapter = createClaudeAdapter({ command: [process.execPath, request.fake] })
+await adapter.run(request, { signal: new AbortController().signal, onEvent() {} })
+`
+
+describe('createClaudeAdapter: the reaper', () => {
+  it(
+    'kills the process group of the command within 15 seconds when the parent gets SIGKILL',
+    async () => {
+      const fifo = openFifo('child.fifo')
+      const scriptFile = join(files, 'harness-script.json')
+      const record = join(files, 'harness-record.json')
+      records.push(record)
+      await writeFile(scriptFile, JSON.stringify({ ...(await baseScript('wait-with-child')), fifo: fifo.path, record }))
+      const request = { fake: FAKE, ...makeRequest(newWishId(), { url: 'http://127.0.0.1:1/mcp', token: 't' }, 'wish') }
+      const harness = spawn(
+        process.execPath,
+        ['--input-type=module', '-e', HARNESS, DIST_CLAUDE, JSON.stringify(request)],
+        { env: { ...process.env, WISHEM_FAKE_CLAUDE: scriptFile }, stdio: 'ignore' },
+      )
+      harnesses.push(harness)
+      const harnessEnded = new Promise<void>((resolve) =>
+        harness.once('close', () => {
+          resolve()
+        }),
+      )
+      await within(fifo.ready, WAIT)
+      const { pid, childPid } = JSON.parse(readFileSync(record, 'utf8')) as FakeRecord
+      expect(groupExists(pid)).toBe(true)
+      harness.kill('SIGKILL')
+      await within(harnessEnded, WAIT)
+      await within(fifo.ended, 15_000)
+      // The exit of a killed process ends after its pipes close, so the check can need a few more turns.
+      for (let turn = 0; turn < 200 && groupExists(pid) && liveMembers(pid).length > 0; turn += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      expectEnded(pid)
+      expect(isAlive(childPid ?? 0)).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+})

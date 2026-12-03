@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"s1","cwd":"/work","model":"claude-sonnet","permissionMode":"dontAsk","tools":["mcp__wishem__query","mcp__wishem__writeScript"],"mcp_servers":[{"name":"wishem","status":"pending"}]}
+{"type":"result","subtype":"success","is_error":false,"result":"The reply.","session_id":"s1","duration_ms":1200,"num_turns":2}

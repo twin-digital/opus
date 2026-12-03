@@ -103,6 +103,57 @@ An adapter is an `AgentAdapter`: `name` and `run(request, { signal, onEvent })`.
 
 `createScriptedAdapter(script)` (subpath `@thrashplay/wishem-agent/adapters/scripted`) is for tests. The script has `calls` (a tool name and its arguments), the `reply`, and the optional `waitAfter`. The adapter calls each tool in order with the token of the session and reports each call. With `waitAfter: n`, it waits after the call number `n` until the abort and then resolves with no reply. It starts no process.
 
+## The Claude adapter
+
+`createClaudeAdapter(options)` runs a wish with the Claude command (`claude -p`). The option `command` replaces `claude` (the program and its first arguments). Only test code sets it. No environment variable of the installed workbench replaces the command. The option `stopMs` (default 5000) is the time between `SIGTERM` and `SIGKILL` at a stop.
+
+The adapter starts the command in its own process group, in a new empty working folder, with these arguments:
+
+```text
+-p "Do the wish that the input gives." --output-format stream-json --verbose --no-session-persistence
+--system-prompt-file <systemPromptFile> --mcp-config <folder>/mcp.json --strict-mcp-config
+--tools "" --allowedTools mcp__wishem__* --permission-mode dontAsk --restricted --disable-slash-commands
+```
+
+The wish is on the standard input (`wishPrompt`). No argument holds a text of the designer. The adapter ignores an `error` event of the standard input.
+
+### The token file
+
+The adapter writes `mcp.json` (mode 0600) in a new folder from `mkdtemp` (mode 0700). The file names the tool server as the only MCP server, `wishem`, with the header `Authorization: Bearer <token>`. The adapter removes the folder and the working folder when the wish ends, also at a stop and at a failure. The token is never in an argument, in the environment of the command, or in a log line.
+
+### The tools
+
+The command has no built-in tool (`--tools ""`) and one MCP server (`--strict-mcp-config`). Only `mcp__wishem__*` is permitted (`dontAsk`). Each tool call of the agent starts as `mcp__wishem__<name>`, and the adapter reports it as `{ type: 'tool', name }`.
+
+### The guard
+
+The adapter reads one JSON object on each line of the standard output. It skips a line that is not JSON, and a type that it does not know after `init`. The first JSON line must be the `system` message `init`. Else the run stops with `failed`, or with the problem of a `result` with `is_error` true.
+
+The `init` message must list only the server `wishem` (status `connected` or `pending`) and only tools that start with `mcp__wishem__`. Else the adapter stops the command as at a stop. The problem is `tools-not-allowed` for another tool or server, and `no-tool-server` for another status of `wishem`. A `tool_use` of any other name stops the run at once with `tools-not-allowed`.
+
+### The problems
+
+| Code                | Cause                                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `not-installed`     | The command cannot start (`ENOENT`).                                                                                        |
+| `not-logged-in`     | The error `authentication_failed`, or a result text with `Not logged in`, `Login expired`, or `Invalid API key`.            |
+| `usage-limit`       | The error `rate_limit` or `billing_error`, a rejected `rate_limit_event`, or a result text with a limit of usage or credit. |
+| `tools-not-allowed` | The guard found a tool or server that is not of Wishem.                                                                     |
+| `no-tool-server`    | `wishem` has a status that is not `connected` or `pending`.                                                                 |
+| `failed`            | Each other failure: the text is the first line of the result, or the last line of the error output, or the exit code.       |
+
+A `rate_limit_event` with `rejected` names the reset time from `resetsAt` (a number below 10^12 is in seconds). The exact texts are in the spec `wishem/agent/claude-adapter`.
+
+### The processes
+
+A stop sends `SIGTERM` to the process group, and `SIGKILL` after `stopMs`. When the leader ends, the adapter sends `SIGKILL` to the group. The adapter resolves after the `close` event of the command and the removal of the folders. A reaper watches the group, not only the leader, and kills it within about 500 ms after the workbench process ends.
+
+### Isolation and its limits
+
+`--restricted` ignores the settings files of the user, a project, and a local source, so no hook and no allow rule of those files loads. `--disable-slash-commands` disables skills and commands. The working folder is new and empty, so no project setting and no `.mcp.json` loads.
+
+No flag of `claude --help` removes the `CLAUDE.md` and rules files of the home folder, the auto memory, the managed settings, or the plugins. These can still load. A process of the group that starts its own session (`setsid`) leaves the group, and the stop and the reaper do not reach it.
+
 ## The code checker
 
 `createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, and the text of the generated types. The checker needs no tool server and no hub. It writes no file and runs no code of the designer.
