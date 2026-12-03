@@ -23,7 +23,7 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 #### Scenario: The list of the tools
 
 - **WHEN** a client with the token of an open wish session sends `tools/list`
-- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, and `removeAsset` in that order, and no other tool
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, and `removeAsset` in that order, and no other tool
 
 #### Scenario: A client of a 2025 revision
 
@@ -229,7 +229,7 @@ The tool `query` SHALL give one JSON object with `componentTypes` (each with its
 
 ### Requirement: The tools readScript and readView give the code and the sidecar
 
-The tool `readScript` SHALL give the text of `<name>.ts` and of `<name>.script.json` of the scripts folder of its target. The tool `readView` SHALL give the text of `<name>.tsx` and of `<name>.view.json` of the views folder of its target. A name SHALL match `^[A-Za-z][A-Za-z0-9]*$`. The tools SHALL read no file outside these folders.
+The tool `readScript` SHALL give the text of `scripts/<name>.ts` and of `scripts/<name>.script.json` of the code part of its target. The tool `readView` SHALL give the text of `views/<name>.tsx` and of `views/<name>.view.json`. A name SHALL match `^[A-Za-z][A-Za-z0-9]*$`. The tools SHALL read no file of the disk. A target with no such folder SHALL give an error result.
 
 #### Scenario: A script of the product
 
@@ -260,6 +260,11 @@ The tool `readScript` SHALL give the text of `<name>.ts` and of `<name>.script.j
 
 - **WHEN** the workbench runs with no scripts folder, and a client calls `readScript` for the target `workbench`
 - **THEN** the result is an error result with the text `The workbench has no scripts folder.`
+
+#### Scenario: The state and not the disk
+
+- **WHEN** a write of a wish changed `Count.ts` in the part `product-code`, and the file on the disk still has the text before it
+- **THEN** `readScript` for `Count` gives the text of the part
 
 ### Requirement: A closed session sends no more inputs
 
@@ -467,3 +472,41 @@ Each call of `addAsset`, `removeAsset`, `addComponent`, `removeComponent`, `setF
 
 - **WHEN** a client makes the asset `ring` with the PNG hash `H1`, then calls `putImage` with SVG text that gives `H2`, then `setField` of the field `bytes` of `ring` with `H2`, and then a rewind to the sequence number before that `setField`
 - **THEN** the field `bytes` of `ring` holds `H1` again, and the asset `ring` stays
+
+### Requirement: readScript and readView say when the last change was a hand edit
+
+The result of `readScript` and `readView` SHALL hold `changedBy`: `wish` when the last input that changed one of the two files at the position of the hub came from a wish session, `person` when it came from an other source, and `start` when no input in the record changed them (also when the record lost its first inputs). With `person`, `warnings` SHALL hold `The <script|view> <name> has a hand edit (input <seq>). Keep each hand edit that the wish does not change.`
+
+#### Scenario: A hand edit after a write
+
+- **WHEN** a wish writes `Count.ts`, a person then edits `Count.ts` in a text editor, the storage takes the edit as the input 14, and a client calls `readScript` for `Count`
+- **THEN** the result holds the hand edit, `changedBy: "person"`, and the warning `The script Count has a hand edit (input 14). Keep each hand edit that the wish does not change.`
+
+#### Scenario: A rewind past the hand edit
+
+- **WHEN** a client then rewinds to the position after the write and before the hand edit, and calls `readScript` for `Count`
+- **THEN** the result holds the code of the write, `changedBy: "wish"`, and no warning
+
+#### Scenario: Code from the start
+
+- **WHEN** the workbench starts, and no input changes `Color.ts`
+- **THEN** `readScript` for `Color` holds `changedBy: "start"` and no warning
+
+### Requirement: query and the removal warnings use the scripts and the views of the state
+
+The tool `query` SHALL find the scripts and the views of each component type in the sidecars of the code part of its target, not in the files. The warnings of `removeComponentType` and `removeField` SHALL use the same sidecars. A sidecar of the part that does not parse SHALL give the warning `The sidecar <file> is skipped: <reason>`.
+
+#### Scenario: A new script of a wish
+
+- **WHEN** a wish writes the script `Hold` for the component type `Sprite`, and a client calls `query` for the target `product` before the storage writes the files
+- **THEN** the component type `Sprite` in the result holds the script `Hold` with its props
+
+#### Scenario: A sidecar that does not parse
+
+- **WHEN** a person saves `Count.script.json` with the text `{`, the state takes it, and a client calls `query`
+- **THEN** `warnings` holds a line that starts with `The sidecar Count.script.json is skipped:`, and `Counter` has no script
+
+#### Scenario: A removal warning for a view of a wish
+
+- **WHEN** a wish writes the view `Pulse` for `Image` with a sidecar that maps the prop `bytes` to the field `bytes`, and before the storage writes the files a client removes the field `bytes` of `Image`
+- **THEN** the result holds the warning `The view Pulse maps the prop bytes to the removed field.`
