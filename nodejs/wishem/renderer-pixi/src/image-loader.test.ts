@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createImageLoader, SvgImageError } from './image-loader.js'
 
 const URL_1 = 'http://127.0.0.1:4770/bytes/h1'
@@ -135,6 +135,58 @@ describe('createImageLoader', () => {
     expectRequest(fetchFn)
   })
 
+  it('joins the chunks of the body in order', async () => {
+    const { load, fetchFn, decode } = setup()
+    fetchFn.mockResolvedValue(respond(streamOf([Uint8Array.of(1, 2), Uint8Array.of(3, 4)]), png))
+    await load(URL_1, new AbortController().signal)
+    const [blob] = decode.mock.calls[0]
+    expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([1, 2, 3, 4])
+  })
+
+  it('ignores a Content-Length that is not a whole number', async () => {
+    const { load, fetchFn, decoded } = setup()
+    fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), { ...png, 'content-length': '1e3' }))
+    await expect(load(URL_1, new AbortController().signal)).resolves.toBe(decoded)
+  })
+
+  it('uses 33554432 bytes as the default limit of the Content-Length', async () => {
+    const fetchFn = vi.fn<typeof fetch>()
+    const load = createImageLoader({ fetch: fetchFn, createImageBitmap: vi.fn() })
+    fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), { ...png, 'content-length': '33554433' }))
+    await expect(load(URL_1, new AbortController().signal)).rejects.toThrow(/above 33554432 bytes/)
+  })
+
+  it('rejects a decoded side that is not a whole number', async () => {
+    const odd = bitmap(2.5, 2)
+    const { load, fetchFn } = setup({ decode: () => Promise.resolve(asBitmap(odd)) })
+    fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), png))
+    await expect(load(URL_1, new AbortController().signal)).rejects.toThrow(/each side must be/)
+    expect(odd.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('releases the timer and the listener of the signal after a load', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const { load, fetchFn } = setup()
+    fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), png))
+    const controller = new AbortController()
+    await load(URL_1, controller.signal)
+    const requestSignal = fetchFn.mock.calls[0]?.[1]?.signal
+
+    expect(vi.getTimerCount()).toBe(0)
+    controller.abort()
+    expect(requestSignal?.aborted).toBe(false)
+  })
+
+  it('rejects an SVG type with spaces and parameters with a SvgImageError named SvgImageError', async () => {
+    const { load, fetchFn, decode } = setup()
+    fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), { 'content-type': 'image/svg+xml ; charset=utf-8' }))
+    await expect(load(URL_1, new AbortController().signal)).rejects.toMatchObject({ name: 'SvgImageError' })
+    expect(decode).not.toHaveBeenCalled()
+  })
+
   it('rejects an SVG image with a SvgImageError and gives the bytes to no decoder', async () => {
     const { load, fetchFn, decode } = setup()
     const stream = streamOf([bytes(4)])
@@ -226,6 +278,42 @@ describe('createImageLoader', () => {
   })
 
   describe('the time limit', () => {
+    it('ends a request at the limit of the options and not before', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const { load, fetchFn } = setup({ limits: { ms: 30 } })
+      fetchFn.mockReturnValue(new Promise<Response>(() => undefined))
+      let outcome: unknown = 'pending'
+      const result = load(URL_1, new AbortController().signal).catch((error: unknown) => {
+        outcome = error
+      })
+      await vi.advanceTimersByTimeAsync(29)
+      expect(outcome).toBe('pending')
+      await vi.advanceTimersByTimeAsync(1)
+      await result
+      expect(outcome).toEqual(new Error('the load took more than 30 ms'))
+    })
+
+    it('uses 30000 ms as the default limit', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const fetchFn = vi.fn<typeof fetch>(() => new Promise<Response>(() => undefined))
+      const load = createImageLoader({ fetch: fetchFn })
+      let outcome: unknown = 'pending'
+      const result = load(URL_1, new AbortController().signal).catch((error: unknown) => {
+        outcome = error
+      })
+      await vi.advanceTimersByTimeAsync(29_999)
+      expect(outcome).toBe('pending')
+      await vi.advanceTimersByTimeAsync(1)
+      await result
+      expect(outcome).toEqual(new Error('the load took more than 30000 ms'))
+    })
+
     it('ends a request that does not answer', async () => {
       const { load, fetchFn, decode } = setup({ limits: { ms: 30 } })
       const held = deferred<Response>()
@@ -276,6 +364,32 @@ describe('createImageLoader', () => {
   })
 
   describe('an abort', () => {
+    it('after the decode ended but before the check closes the bitmap and keeps the first reason', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const late = bitmap()
+      const held = deferred<ImageBitmap>()
+      const decoding = deferred<undefined>()
+      const { load, fetchFn } = setup({
+        limits: { ms: 30 },
+        decode: () => {
+          decoding.resolve(undefined)
+          return held.promise
+        },
+      })
+      fetchFn.mockResolvedValue(respond(streamOf([bytes(4)]), png))
+      const controller = new AbortController()
+      const outcome = expect(load(URL_1, controller.signal)).rejects.toThrow(/aborted/)
+      await decoding.promise
+      held.resolve(asBitmap(late))
+      controller.abort()
+      vi.advanceTimersByTime(30)
+      await outcome
+      expect(late.close).toHaveBeenCalledTimes(1)
+    })
+
     it('before the start sends no request', async () => {
       const { load, fetchFn } = setup()
       const controller = new AbortController()
