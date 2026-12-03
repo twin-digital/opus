@@ -202,7 +202,7 @@ describe('the loader of the scripts of a folder', () => {
     mkdirSync(join(folder, 'Count.script.json'))
     write('Count.ts', 'export default {}\n')
     expect(await failure(() => readScriptSources(folder))).toMatch(
-      /^Count\.script\.json: the file cannot be read: EISDIR/,
+      /^Count\.script\.json: the file is not state: it is not a regular file/,
     )
   })
 

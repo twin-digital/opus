@@ -93,3 +93,8 @@ T9-I1 | I | start* tests flaky: step 10 and step 7 races | fixed | waits on even
 T9-M1 | M | expect.poll hold points in code.guide.spec.ts | fixed | untilTicks and a web-first assertion; break fails at line 154
 T9-M2 | M | architecture README links two specs that exist only after the archive | deferred | follow-up #1175: the archive sync creates them
 T9-I3 | I | start.scripts.child SIGTERM-hold test failed once under load; cause unknown | escalated | not reproduced in 16 runs; reviewer rated it Minor in the text; lead decides
+F-I1 | I | script code or helper that is a link, above the limit, or not UTF-8 runs but is not in the record | fixed | loader and readScriptDigests share readCodeFile (lstat, CODE_LIMITS, UTF-8, no U+0000); the load fails with a line that names the file; 8 tests, 6 fail before the fix
+F-M1 | M | test of #1188 hides the cause of its failure | fixed | test checks the held line and gives the output in the exit check; #1188 stays open
+F-M2 | M | temporary file of a cut write stays in the code folder | deferred | follow-up #1175
+F-M3 | M | valid code file name can be too long for the moved name | deferred | follow-up #1175
+F-M4 | M | a put back can leave the moved name | deferred | follow-up #1175

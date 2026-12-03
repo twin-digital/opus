@@ -1,8 +1,9 @@
 /// <reference types="node" />
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isCodeFileName } from '@thrashplay/wishem-core'
+import { readCodeFile } from './code-file.js'
 import { errorText } from './error-text.js'
 import { inScript } from './script-errors.js'
 import { SIDECAR_SUFFIX } from './suffixes.js'
@@ -10,11 +11,9 @@ import { ScriptError, type ScriptScope, type ScriptSource } from './types.js'
 import { registerVersionHook } from './version-hook.js'
 
 const readSidecar = async (folder: string, file: string): Promise<unknown> => {
-  let text: string
-  try {
-    text = await readFile(join(folder, file), 'utf8')
-  } catch (error) {
-    throw new ScriptError(`${file}: the file cannot be read: ${errorText(error)}`)
+  const text = await readCodeFile(folder, file)
+  if (text === undefined) {
+    throw new ScriptError(`${file}: the file cannot be read: the file does not exist`)
   }
   try {
     return JSON.parse(text) as unknown
@@ -49,6 +48,10 @@ export const readScriptSources = async (
     names = await readdir(folder)
   } catch (error) {
     throw new ScriptError(`${folder}: the folder of the scripts cannot be read: ${errorText(error)}`)
+  }
+  // Each file that the loader can import follows the rule of the code part.
+  for (const file of names.filter((name) => isCodeFileName('scripts', name)).sort()) {
+    await readCodeFile(folder, file)
   }
   const sidecars = names.filter((name) => name.endsWith(SIDECAR_SUFFIX) && isCodeFileName('scripts', name)).sort()
   const sources: ScriptSource[] = []

@@ -191,13 +191,16 @@ describe('the start script with the workbench scripts, as a process', () => {
         () => started.output(),
         LINE_LIMIT_MS,
       )
+      expect(started.output()).toContain('wishem: the script host start is held')
       expect(started.output()).not.toContain('wishem: workbench scripts run')
 
       started.child.kill('SIGTERM')
 
-      expect(
-        await Promise.race([started.exit, new Promise((resolve) => setTimeout(resolve, EXIT_LIMIT_MS, 'late'))]),
-      ).toBe(0)
+      const code = await Promise.race([
+        started.exit,
+        new Promise((resolve) => setTimeout(resolve, EXIT_LIMIT_MS, 'late')),
+      ])
+      expect({ code, output: started.output() }).toMatchObject({ code: 0 })
       expect(await untilNone(folder, NONE_LIMIT_MS)).toEqual([])
     },
   )

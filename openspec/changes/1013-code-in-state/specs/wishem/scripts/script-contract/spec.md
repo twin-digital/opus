@@ -46,3 +46,12 @@ The package `scripts` SHALL give the digests of a map from file names to texts, 
 
 - **WHEN** the text of one code file of the part changes
 - **THEN** the digest of its script and of the set change, and the digest of a different script does not
+
+### Requirement: A file of a script that is not state fails the load
+
+The loader and the reader of digests SHALL read each code file, sidecar, and helper file by the rule of `wishem/host-nodejs/code-storage`: a regular file, no more than `CODE_LIMITS.fileBytes` bytes, UTF-8 text with no U+0000. When a file does not follow the rule, the load SHALL fail with a line that names the file, and no script of the folder SHALL run.
+
+#### Scenario: A code file or a helper that is not state
+
+- **WHEN** a test makes a code file or a helper file a symbolic link, or a file above the limit, and loads the folder
+- **THEN** the load fails with a line that names that file

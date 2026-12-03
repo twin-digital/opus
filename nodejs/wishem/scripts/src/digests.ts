@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto'
-import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readdir } from 'node:fs/promises'
 import { isCodeFileName, type CodePart } from '@thrashplay/wishem-core'
+import { readCodeFile } from './code-file.js'
 import { errorText } from './error-text.js'
 import { SIDECAR_SUFFIX } from './suffixes.js'
 import { ScriptError } from './types.js'
@@ -68,23 +68,21 @@ export const codeDigests = (part: CodePart): ScriptDigests =>
 export const readScriptDigests = async (folder: string): Promise<ScriptDigests> => {
   let all: string[]
   try {
-    all = (await readdir(folder, { withFileTypes: true })).filter((entry) => entry.isFile()).map(({ name }) => name)
+    all = await readdir(folder)
   } catch (error) {
     throw new ScriptError(`${folder}: the folder of the scripts cannot be read: ${errorText(error)}`)
   }
   const names = codeNames(all)
   const required = new Set(scriptNames(names).flatMap((name) => [`${name}${SIDECAR_SUFFIX}`, `${name}.ts`]))
-  const files: Record<string, Buffer> = {}
+  const files: Record<string, string> = {}
   for (const file of names) {
-    try {
-      files[file] = await readFile(join(folder, file))
-    } catch (error) {
-      // An editor removes its temporary files: a helper file that is gone has no effect.
-      if (!required.has(file) && (error as NodeJS.ErrnoException).code === 'ENOENT') {
-        continue
-      }
-      throw new ScriptError(`${file}: the file cannot be read: ${errorText(error)}`)
+    const text = await readCodeFile(folder, file)
+    if (text !== undefined) {
+      files[file] = text
+    } else if (required.has(file)) {
+      throw new ScriptError(`${file}: the file cannot be read: the file does not exist`)
     }
+    // An editor removes its temporary files: a helper file that is gone has no effect.
   }
   return digestScriptFiles(files)
 }

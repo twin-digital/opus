@@ -266,14 +266,14 @@ describe('the code parts of the workbench construct', { timeout: TEST_LIMIT_MS }
     })
 
     it('names a file that is not state with the path, and the product after "product:"', async () => {
-      symlinkSync('/etc/hostname', join(dirs.scripts, 'Leak.ts'))
-      symlinkSync('/etc/hostname', join(dirs.pScripts, 'Leak.ts'))
-      await run(withProduct({ scripts: dirs.scripts, noScripts: false }))
+      symlinkSync('/etc/hostname', join(dirs.views, 'Leak.ts'))
+      symlinkSync('/etc/hostname', join(dirs.pViews, 'Leak.ts'))
+      await run(withProduct())
       expect(lines).toContain(
-        `wishem: ${join(dirs.scripts, 'Leak.ts')} is not kept in the state: it is not a regular file`,
+        `wishem: ${join(dirs.views, 'Leak.ts')} is not kept in the state: it is not a regular file`,
       )
       expect(lines).toContain(
-        `wishem: product: ${join(dirs.pScripts, 'Leak.ts')} is not kept in the state: it is not a regular file`,
+        `wishem: product: ${join(dirs.pViews, 'Leak.ts')} is not kept in the state: it is not a regular file`,
       )
     })
 
