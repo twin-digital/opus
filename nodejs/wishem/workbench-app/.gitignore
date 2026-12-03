@@ -37,4 +37,9 @@
 .e2e-import-wb-views/
 .e2e-run-wb-views/
 .e2e-agent-ring-wb-views/
+.e2e-write-tools-model/
+.e2e-write-tools-product-*/
+.e2e-write-tools-scripts-*/
+.e2e-write-tools-views-*/
+.e2e-write-tools-wb-views/
 .e2e-code-guide/
