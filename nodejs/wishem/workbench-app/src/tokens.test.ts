@@ -99,6 +99,18 @@ describe('scales', () => {
   })
 })
 
+describe('size', () => {
+  const css = readFileSync(join(srcDir, 'styles', 'tokens.css'), 'utf8')
+
+  it('has the group Size with the token dock-max-height', () => {
+    expect(tokensOf('Size')).toEqual(['dock-max-height'])
+  })
+
+  it('sets dock-max-height to the smaller of 26rem and 50vh', () => {
+    expect(/--dock-max-height:\s*min\(26rem,\s*50vh\);/.test(css)).toBe(true)
+  })
+})
+
 describe('contrast', () => {
   // Derived from tokens.css, so a new text role or fill is covered wherever tokens.ts groups it.
   const names = [...declarations.keys()]

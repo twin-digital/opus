@@ -52,4 +52,20 @@ describe('Callout', () => {
     )
     expect(root()?.querySelector('em')?.textContent).toBe('Text')
   })
+
+  it('lets the content shrink and scroll in a flex column with `fill`', () => {
+    view.draw(
+      <Callout variant='info' fill>
+        Text
+      </Callout>,
+    )
+    expect(root()?.className).toContain('flex min-h-0 flex-col')
+    expect(root()?.lastElementChild?.className).toBe('flex min-h-0 flex-1 flex-col')
+  })
+
+  it('draws no flex column without `fill`', () => {
+    view.draw(<Callout variant='info'>Text</Callout>)
+    expect(root()?.className).not.toContain('flex')
+    expect(root()?.lastElementChild?.className).toBe('')
+  })
 })

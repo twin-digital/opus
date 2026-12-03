@@ -112,7 +112,8 @@ describe('UndoCheck', () => {
   })
 
   describe('plain text', () => {
-    const HTML = '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="#">link</a>'
+    const HTML =
+      '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="#">link</a>'
     const tags = () => Array.from(view.container.querySelectorAll('*')).map((element) => element.tagName)
 
     it('shows an item with HTML as text and adds no element', () => {

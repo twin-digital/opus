@@ -17,8 +17,8 @@ export interface UndoCheckProps {
 
 /**
  * The question before an undo that also removes later changes: the items, the notes of the copies, and the buttons
- * `Cancel` and `Undo all`. The items and the notes scroll when the height is short, and a keyboard can scroll them (the group `Later changes`
- * has `tabIndex` 0). The title and the buttons stay in view. It moves no focus.
+ * `Cancel` and `Undo all`. The items and the notes scroll when the height is short, and a keyboard can scroll them
+ * (the group `Later changes` has `tabIndex` 0). The title and the buttons stay in view. It moves no focus.
  */
 export const UndoCheck = ({ items, busy = false, onUndoAll, onCancel }: UndoCheckProps) => {
   const shown = [...new Set(items)]

@@ -50,6 +50,12 @@ const check = {
   onCancel: noop,
 }
 
+const manyItems = Array.from({ length: 30 }, (_, index) => `product: scripts/Script${String(index + 1)}.ts`)
+const manyTurns = Array.from({ length: 30 }, (_, index) => ({
+  key: `turn-${String(index)}`,
+  ...turn({ wish: `wish ${String(index + 1)}`, reply: `reply ${String(index + 1)}`, changes: 1 }),
+}))
+
 /**
  * The wish turn, the undo check, and the wish dock in each state.
  */
@@ -138,6 +144,17 @@ export const WishBoxSpecimens = () => (
     </Specimen>
     <Specimen label='Wish dock, not connected'>
       <WishDock {...dock({ disabledReason: 'Not connected' })} />
+    </Specimen>
+    <Specimen label='Wish dock, long check'>
+      <WishDock {...dock({ turns: manyTurns, canUndo: true, check: { ...check, items: manyItems } })} />
+    </Specimen>
+    <Specimen label='Wish dock, long check, narrow'>
+      <div className='w-[320px]'>
+        <WishDock {...dock({ turns: manyTurns, canUndo: true, minLines: 1, check: { ...check, items: manyItems } })} />
+      </div>
+    </Specimen>
+    <Specimen label='Wish dock, long conversation'>
+      <WishDock {...dock({ turns: manyTurns, canUndo: true })} />
     </Specimen>
     <Specimen label='Wish dock, narrow'>
       <div className='w-[320px]'>
