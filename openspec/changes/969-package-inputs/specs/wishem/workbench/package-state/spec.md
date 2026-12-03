@@ -26,7 +26,7 @@ After an input changes a `package.json` text of the part, the package storage SH
 #### Scenario: A product script imports the new package
 
 - **WHEN** `play` runs, the add of `noise` ends, and a person then changes `Count.ts` to import `step` of `noise`
-- **THEN** `play` loads the script with no restart, and its count goes up by 2 at each tick
+- **THEN** `play` loads the script with no restart, its process id does not change, and its count goes up by 2 at each tick
 
 ### Requirement: A hand edit of a package file needs an install
 
@@ -49,7 +49,16 @@ The storage SHALL run at most one pnpm process. It SHALL NOT write a package fil
 #### Scenario: Two adds during one install
 
 - **WHEN** an install holds at its hold point, and a client adds `png` and then `noise` to the product
-- **THEN** after the hold ends, one more install runs, the part lockfile has `png` and `noise`, and the status is `installed` once at the end
+- **THEN** after the hold ends, one more install runs, the part lockfile has `png` and `noise`, the status is `installed` once at the end, and `.wishem/replaced/` does not exist
+
+### Requirement: A request during an install makes one more install
+
+An applied `packages/install` during an install SHALL make one more install after that install, with `force` when any request of the queue had it. The report of the running install SHALL NOT remove the request.
+
+#### Scenario: Install during an install
+
+- **WHEN** an install holds at its hold point, and a client sends `packages/install` with `force`
+- **THEN** after the hold ends, one more install runs with `--force`, and the status is `installed` at the end
 
 ### Requirement: A rewind restores the package files and installs again
 
@@ -93,14 +102,24 @@ When pnpm ends with an exit code that is not 0, does not end in 300 seconds, or 
 - **WHEN** a client then removes `missing` from the product
 - **THEN** the status is `installed`
 
-### Requirement: The storage checks each name and range before pnpm runs
+### Requirement: The storage checks each name, range, and workspace file before pnpm runs
 
-Before each install while the workbench runs, the storage SHALL check each entry of the four dependency fields of both `package.json` files with the name and range rules (`manifestProblems`). With a problem, it SHALL start no pnpm and SHALL report `failed` with the message of D4 of the design, which names the file, the name, and the range. The arguments of pnpm SHALL be `install`, the options of an install, and `--force` for a forced install, and no name or range.
+Before each install while the workbench runs, the storage SHALL check each dependency entry of both `package.json` files (`manifestProblems`), that `pnpm-workspace.yaml` holds no line that the workbench did not write, and that the root holds no `package.json`. With a problem, it SHALL start no pnpm and SHALL report `failed` with a message that names the file. The arguments of pnpm SHALL be `install`, the options of an install, and `--force` for a forced install, and no name or range.
 
 #### Scenario: A link range by hand
 
 - **WHEN** a person adds `"x": "link:../outside"` to `product/package.json` and a client sends `packages/install`
 - **THEN** no pnpm process starts, and the status is `failed` with the message that names `x` and `link:../outside`
+
+#### Scenario: An entry in the workspace file
+
+- **WHEN** a person adds `overrides:` with the entry `noise: file:../outside` to `pnpm-workspace.yaml`, and a client sends `packages/install`
+- **THEN** no pnpm process starts, the status is `failed` with a message that names `pnpm-workspace.yaml`, and the file does not change
+
+#### Scenario: A package.json in the root
+
+- **WHEN** a person writes `package.json` in the root of the project, and a client sends `packages/install`
+- **THEN** no pnpm process starts, and the status is `failed` with a message that names `package.json` of the root
 
 #### Scenario: The arguments
 
@@ -116,10 +135,24 @@ An install while the workbench runs SHALL use the pinned pnpm, SHALL run no inst
 - **WHEN** a client adds `with-script` to the product
 - **THEN** the status is `installed`, its `postinstall` writes no file, and `pnpm-workspace.yaml` does not change
 
+#### Scenario: A version younger than 24 hours
+
+- **WHEN** a client adds `fresh` `^1.0.0` to the product, and the local registry gives `fresh` 1.0.0 a publish time of now
+- **THEN** the status is `failed`, a line of the state has `ERR_PNPM_NO_MATURE_MATCHING_VERSION`, `pnpm-workspace.yaml` does not change, and `product/package.json` keeps `fresh`
+
 #### Scenario: The side rule after an add
 
 - **WHEN** a client adds `png` to the workbench, and a person then checks a product script that imports `png`
 - **THEN** the check gives the problem that `png` belongs to the workbench
+
+### Requirement: An install while the workbench runs prints its own warning
+
+For an install while the workbench runs that ends with an exit code that is not 0, the workbench SHALL print each of the last 20 lines of pnpm that are not empty as `wishem: pnpm: <line>`, and then `wishem: warning: the install of the packages failed (exit code <code>). The workbench keeps the packages that node_modules holds.` The limit and the start failure use the same last sentence.
+
+#### Scenario: A failed install while the workbench runs
+
+- **WHEN** a client adds `missing` `^1.0.0` to the product
+- **THEN** the terminal shows a line `wishem: pnpm: ` with `missing`, and then the warning with `(exit code 1)` and the sentence `The workbench keeps the packages that node_modules holds.`
 
 ### Requirement: A link out of the project after an install stops the workbench
 

@@ -45,7 +45,7 @@ The panel SHALL have the fields `Name`, `Range` (first value `latest`), and `Sid
 #### Scenario: A script imports the package
 
 - **WHEN** `scripts/Count.ts` of the product imports `noise`, and a person presses `Remove` on the row of `noise`
-- **THEN** the check shows `scripts/Count.ts` and the text `These scripts import noise. They fail to load after the remove.`, and no input is sent
+- **THEN** the check shows `scripts/Count.ts` and the text `These scripts import noise. They fail to load after Stop and Run, or after a restart of the workbench.`, and no input is sent
 
 #### Scenario: Remove in the check
 
@@ -54,12 +54,17 @@ The panel SHALL have the fields `Name`, `Range` (first value `latest`), and `Sid
 
 ### Requirement: The panel shows the install state
 
-The header SHALL show the badge `Installed`, `Installing` (`pending` and `running`), `Needs install`, or `Install failed`. With `needed`, the panel SHALL show `A package file changed on the disk.` and `Install`, which sends `packages/install`. With `failed`, it SHALL show the callout `The install failed` with the message and the lines in mono. With `restart`, it SHALL show the info callout of the design ("UI").
+The header SHALL show the badge `Installed`, `Installing` (`pending` and `running`), `Needs install`, or `Install failed`. With `needed`, the panel SHALL show `A package file changed on the disk.` and `Install`, which sends `packages/install`. With `failed`, it SHALL show the callout `The install failed` with the message and the lines in mono. With `restart`, it SHALL show the info callout of the design ("UI") until the next install report.
 
 #### Scenario: A changed version
 
 - **WHEN** the part has the status `installed` with `restart` `[{ side: 'product', name: 'noise' }]`
 - **THEN** the panel shows the info callout with `noise`
+
+#### Scenario: The callout after a Stop and Run
+
+- **WHEN** the part has `restart` `[{ side: 'product', name: 'noise' }, { side: 'product', name: 'png' }]`
+- **THEN** the callout names `noise (product)` and `png (product)`, says `Press Stop and Run to load them in the product.`, and has no sentence about the workbench scripts
 
 #### Scenario: Needs install
 
@@ -91,12 +96,17 @@ The panel SHALL be in the scrolling column of the main area, after the product p
 
 ### Requirement: The panel with a keyboard
 
-Each control of the panel SHALL be reachable with Tab in the order: `Reinstall all`, `Install`, each `Remove` of the workbench list, each `Remove` of the product list, `Name`, `Range`, `Side`, `Add package`. Enter in `Name` or `Range` SHALL send the form. When a check opens, the focus SHALL move to its `Cancel`. When it closes, the focus SHALL go back to the `Remove` of its row, or, when the row is gone, to the heading of its list.
+Each control SHALL be reachable with Tab in this order: `Reinstall all`, `Install`, the `<pre>` of a failed install, each row of the two lists (`Remove`, and for an open check `Cancel` and `Remove`), `Name`, `Range`, `Side`, `Add package`. Enter in `Name` or `Range` SHALL send the form. When a check opens, the focus SHALL move to its `Cancel`. When it closes, the focus SHALL go back to the `Remove` of its row, or, when the row is gone, to the heading of its list.
 
 #### Scenario: Remove with a keyboard
 
 - **WHEN** a person moves the focus to `Remove` of `noise` with Tab, presses Enter, and then presses Enter on `Cancel`
 - **THEN** the check opens with the focus on `Cancel`, closes, and the focus is on `Remove` of `noise`
+
+#### Scenario: A failed message with markup
+
+- **WHEN** the part has the status `failed` with a message and lines that hold `<img src=x onerror=alert(1)>` and `<script>`
+- **THEN** the panel shows that text as text, and the page has no `img` and no `script` element from it
 
 #### Scenario: Axe
 

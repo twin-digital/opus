@@ -7,7 +7,7 @@ The components section SHALL show the package list, the add package form, the re
 #### Scenario: The specimens
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Package list", "Package list, empty", "Package list, not installed", "Package list, not valid", "Package list, disabled", "Add package", "Add package, problems", "Add package, sending", "Add package, not added", "Add package, disabled", "Remove check, scripts", "Remove check, no script", "Remove check, removing", "Install status, installing", "Install status, needs install", "Install status, failed", "Install status, restart", "Packages panel", and "Packages panel, narrow"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Package list", "Package list, empty", "Package list, not installed", "Package list, not valid", "Package list, disabled", "Add package", "Add package, problems", "Add package, sending", "Add package, not added", "Add package, disabled", "Remove check, scripts", "Remove check, no script", "Remove check, removing", "Install status, installing", "Install status, needs install", "Install status, failed", "Install status, restart", "Install status, disabled", "Packages panel", "Packages panel, installing", "Packages panel, disabled", and "Packages panel, narrow"
 
 #### Scenario: The screenshot and the axe check
 
