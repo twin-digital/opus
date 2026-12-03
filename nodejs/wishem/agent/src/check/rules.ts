@@ -41,6 +41,20 @@ interface Site {
 
 const TYPE_PACKAGES = ['@thrashplay/wishem-scripts', '@thrashplay/wishem-renderer-react']
 
+/** True when the subpath of a bare specifier can leave its package folder. */
+const leavesPackage = (specifier: string, name: string): boolean => {
+  if (specifier.includes('\\')) {
+    return true
+  }
+  if (specifier === name) {
+    return false
+  }
+  return specifier
+    .slice(name.length + 1)
+    .split('/')
+    .some((segment) => segment === '' || segment === '.' || segment === '..' || /^[a-zA-Z]:$/.test(segment))
+}
+
 const hasJsonType = (attributes: ts.ImportAttributes | undefined): boolean =>
   attributes?.elements.some(
     (element) =>
@@ -201,10 +215,11 @@ export const checkRules = (input: RulesInput): RulesResult => {
     } else {
       const name = packageNameOf(specifier)
       const isModule = isBuiltin(specifier) || isBuiltin(name)
-      if (packages && !isModule && packages.dependencies.includes(name)) {
+      const isLeaving = packages !== undefined && leavesPackage(specifier, name)
+      if (packages && !isModule && !isLeaving && packages.dependencies.includes(name)) {
         continue
       }
-      if (packages && !isModule && packages.devDependencies.includes(name)) {
+      if (packages && !isModule && !isLeaving && packages.devDependencies.includes(name)) {
         if (site.isValue) {
           valueProblems.push(
             at(
@@ -216,7 +231,7 @@ export const checkRules = (input: RulesInput): RulesResult => {
         continue
       }
       const message =
-        packages && !isModule && packages.other.includes(name) ?
+        packages && !isModule && !isLeaving && packages.other.includes(name) ?
           `The package "${name}" belongs to the ${packages.otherSide}. A ${packages.side} script imports only the packages of ${sideFile}.`
         : `The module "${specifier}" cannot be imported. ${allowed}`
       packageProblems.push(at(position, message))

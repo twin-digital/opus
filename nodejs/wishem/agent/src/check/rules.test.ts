@@ -458,6 +458,55 @@ describe('the packages of the side of a script', () => {
   })
 })
 
+describe('a subpath that leaves the package folder', () => {
+  const allowed =
+    'A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.'
+  const packages = packagesOf('product', { dependencies: ['noise', '@s/noise'], other: ['png'] })
+
+  it.each([
+    'noise/../../../workbench/node_modules/png/index',
+    'noise/..',
+    'noise/.',
+    'noise/./x',
+    'noise//x',
+    'noise/',
+    'noise/sub/../x',
+    'noise/..\\x',
+    'noise\\x',
+    '@s/noise/../x',
+    '@s/noise/./x',
+    '@s/noise//x',
+    '@s/noise/',
+    '@s/noise/a\\b',
+  ])('refuses %s with the module problem and drops the statement', (specifier) => {
+    const { problems, dropped } = rulesOf(`import { a } from ${JSON.stringify(specifier)}`, {}, { packages })
+    expect(problems.map((problem) => problem.message)).toEqual([
+      `The module "${specifier}" cannot be imported. ${allowed}`,
+    ])
+    expect(dropped).toHaveLength(1)
+  })
+
+  it('refuses the specifier of a package of devDependencies and of the other side', () => {
+    const lists = packagesOf('product', { devDependencies: ['types-only'], other: ['png'] })
+    expect(projectMessages("import type { T } from 'types-only/../x'", lists)).toHaveLength(1)
+    expect(projectMessages("import { a } from 'png/../x'", lists)).toEqual([
+      `The module "png/../x" cannot be imported. ${allowed}`,
+    ])
+  })
+
+  it('accepts a legal subpath', () => {
+    expect(projectMessages("import { a } from 'noise/sub/file'", packages)).toEqual([])
+    expect(projectMessages("import { a } from '@s/noise/sub/file.js'", packages)).toEqual([])
+  })
+})
+
+describe('the order of the own dependencies and the other side', () => {
+  it('accepts a package of the own dependencies that the other side holds too', () => {
+    const packages = packagesOf('product', { dependencies: ['noise'], other: ['noise', 'png'] })
+    expect(projectMessages("import { a } from 'noise'", packages)).toEqual([])
+  })
+})
+
 describe('the name of a Node.js module', () => {
   const allowed =
     'A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.'

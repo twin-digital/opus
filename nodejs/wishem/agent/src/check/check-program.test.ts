@@ -391,7 +391,7 @@ describe('the packages of the side of a script', () => {
     () => {
       const root = project({ product: { dependencies: ['noise'] }, workbench: { dependencies: ['png'] } })
       installPackage(root, 'product', 'noise')
-      installPackage(root, 'workbench', 'png', 'typed', 'export declare function png(): void\n')
+      installPackage(root, 'workbench', 'png', 'typed', 'export declare function png(seed: number): number\n')
       const paths: string[] = []
       const spy: HostFs = {
         readFile: (path) => (paths.push(path), nodeFs.readFile(path)),
@@ -410,6 +410,27 @@ describe('the packages of the side of a script', () => {
       expect(checkIn(root, importOf('noise'), start).problems).toEqual([])
       expect(paths.some((path) => path.includes(join(root, 'product')))).toBe(true)
       expect(paths.filter((path) => path.includes(join(root, 'workbench')) || path.includes('png'))).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'reads no file of the other side for a specifier that leaves its package',
+    () => {
+      const root = project({ product: { dependencies: ['noise'] }, workbench: { dependencies: ['png'] } })
+      installPackage(root, 'product', 'noise')
+      installPackage(root, 'workbench', 'png', 'typed', "export declare const secret: 'workbench-secret'\n")
+      const reads: string[] = []
+      const spy: HostFs = { ...nodeFs, readFile: (path) => (reads.push(path), nodeFs.readFile(path)) }
+      const session = createCheckSession(spy)
+      const start = session.startCheck.bind(session)
+      const specifier = 'noise/../../../workbench/node_modules/png/index'
+      const code = `import { secret } from '${specifier}'\n${HEAD}secret\nexport default {} satisfies Handlers\n`
+      const { problems } = checkIn(root, code, start)
+      expect(problems.map((problem) => problem.message)).toEqual([
+        `The module "${specifier}" cannot be imported. A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.`,
+      ])
+      expect(reads.filter((path) => path.includes('png'))).toEqual([])
     },
     TIMEOUT,
   )

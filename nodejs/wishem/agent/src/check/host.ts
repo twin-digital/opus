@@ -265,14 +265,29 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
   const packageOf = (path: string): string | undefined =>
     [...session.packageFolders].find((packageFolder) => isUnder(path, packageFolder))
 
-  const resolvePackage = (name: string, containingFile: string): ts.ResolvedModuleFull | undefined => {
+  /** The real folders of the own package `name`: its folder and its `@types` folder in `<side>/node_modules`. */
+  const ownFolders = (name: string): string[] => {
+    if (packages === undefined) {
+      return []
+    }
+    const modules = join(dirname(packages.folder), 'node_modules')
+    const typesName = `@types/${packageNameOf(name).replace(/^@([^/]+)\//, '$1__')}`
+    return [join(modules, packageNameOf(name)), join(modules, typesName)].map((path) => real.realpath(path))
+  }
+
+  const resolvePackage = (
+    name: string,
+    containingFile: string,
+    within?: readonly string[],
+  ): ts.ResolvedModuleFull | undefined => {
     const key = `${containingFile}|${name}|${kind}`
     if (!session.resolutions.has(key)) {
       const { resolvedModule } = ts.resolveModuleName(name, containingFile, options, resolveHost)
-      if (resolvedModule) {
-        registerPackage(resolvedModule.resolvedFileName)
-      }
-      session.resolutions.set(key, resolvedModule)
+      const isInside =
+        resolvedModule !== undefined &&
+        (within === undefined ||
+          within.some((folder) => isUnder(real.realpath(resolvedModule.resolvedFileName), folder)))
+      session.resolutions.set(key, isInside ? resolvedModule : undefined)
     }
     const resolved = session.resolutions.get(key)
     if (resolved) {
@@ -310,7 +325,7 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
         return resolvePackage(name, agentFile)
       }
       if (sideFile !== undefined && isOwnPackage(name)) {
-        return resolvePackage(name, sideFile)
+        return resolvePackage(name, sideFile, ownFolders(name))
       }
       if (isUnder(containingFile, folder) || memory.has(containingFile)) {
         return undefined
