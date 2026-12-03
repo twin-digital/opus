@@ -1,5 +1,6 @@
 import { posix, relative, join, sep } from 'node:path'
 import { viewSidecarTypes } from '@thrashplay/wishem-renderer-react/view-types'
+import { packagesStamp, scriptPackages } from '@thrashplay/wishem-scripts/node'
 import { scriptSidecarTypes } from '@thrashplay/wishem-scripts/script-types'
 import ts from 'typescript'
 import { AMBIENT_VIEW } from './assets.js'
@@ -42,14 +43,24 @@ const normalize = (path: string): string => posix.normalize(path.replaceAll('\\'
 
 /**
  * Makes the checks of one process. The session keeps the source files of the lib folder and the packages, the reads
- * of their files, and the last program of each kind.
+ * of their files, and the last program of each kind. It starts again when the install of a project changes.
  */
 export const createCheckSession = (fs?: HostFs): CheckSession => {
-  const hostSession: HostSession = createHostSession(fs)
+  let hostSession: HostSession = createHostSession(fs)
+  let installKey = ''
   const oldPrograms = new Map<CodeKind, ts.Program>()
 
   const startCheck = (request: CodeRequest): RunningCheck => {
     const { kind, name, code, sidecar, definitions, folder, root, others } = request
+    const packages = kind === 'script' ? scriptPackages(folder) : undefined
+    const stamp = packages ? packagesStamp(packages) : undefined
+    const key = packages ? `${packages.root}|${stamp ?? ''}` : ''
+    if (key !== installKey) {
+      installKey = key
+      hostSession = createHostSession(fs)
+      oldPrograms.clear()
+    }
+    const session = hostSession
     const isView = kind === 'view'
     const extension = isView ? 'tsx' : 'ts'
     const folderRel = relative(root, folder).split(sep).join('/')
@@ -111,12 +122,13 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           sidecarFile,
           componentType: isReact ? types.componentType : undefined,
           others,
+          packages,
         })
         const hasTypes = sidecarProblems.length === 0
         if (hasTypes) {
           memory.set(probePath, isView ? viewProbe(name) : scriptProbe(name))
         }
-        const host = createCheckHost({ kind, root, folder, memory, answers, session: hostSession })
+        const host = createCheckHost({ kind, root, folder, memory, answers, session, packages })
         host.hasInvalidatedResolutions = () => true
         const oldProgram = oldPrograms.get(kind)
         const program = ts.createProgram({

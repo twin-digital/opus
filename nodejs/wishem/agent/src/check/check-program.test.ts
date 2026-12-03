@@ -1,9 +1,11 @@
-import { dirname } from 'node:path'
+import { rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createCheckSession, startCheck } from './check-program.js'
 import { nodeFs, type HostFs } from './host.js'
+import { installPackage, makeProject, touchLock } from './packages-test-support.js'
 import type { CodeCheck, CodeRequest } from './problems.js'
 
 const FOLDER = '/virtual/project/scripts'
@@ -276,6 +278,149 @@ describe('the cache of the check', () => {
       expect(missing).not.toEqual(appears)
       expect(appears).not.toEqual(changes)
       expect(changes).not.toEqual(goes)
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the packages of the side of a script', () => {
+  const roots: string[] = []
+  afterEach(() => {
+    for (const root of roots.splice(0)) {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  const project = (lists: Parameters<typeof makeProject>[0]): string => {
+    const root = makeProject(lists)
+    roots.push(root)
+    return root
+  }
+  const checkIn = (root: string, code: string, start: Start = startCheck): CodeCheck => {
+    const running = start(requestOf(code, { folder: join(root, 'product', 'scripts'), root }))
+    for (let round = 0; round < 20; round++) {
+      const needs = running.needs()
+      if (needs.length === 0) {
+        break
+      }
+      running.give(Object.fromEntries(needs.map((path) => [path, null])))
+    }
+    return running.run()
+  }
+  const importOf = (name: string, call = `${name}(1)`): string =>
+    `import { ${name} } from '${name}'\n${HEAD}${call}\nexport default {} satisfies Handlers\n`
+
+  it(
+    'gives the TypeScript problem of a wrong argument of a package of the side',
+    () => {
+      const root = project({ product: { dependencies: ['noise'] } })
+      installPackage(root, 'product', 'noise')
+      expect(checkIn(root, importOf('noise')).problems).toEqual([])
+      const { problems } = checkIn(root, importOf('noise', "noise('x')"))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]).toMatchObject({ file: 'A.ts', code: 'TS2345' })
+      expect(problems[0].message).not.toContain('Cannot find module')
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'resolves a package that has only @types',
+    () => {
+      const root = project({ product: { dependencies: ['noise', '@types/noise'] } })
+      installPackage(root, 'product', 'noise', 'types-package')
+      expect(checkIn(root, importOf('noise')).problems).toEqual([])
+      expect(checkIn(root, importOf('noise', "noise('x')")).problems[0]).toMatchObject({ code: 'TS2345' })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives TS2307 for a package that is not installed',
+    () => {
+      const root = project({ product: { dependencies: ['noise'] } })
+      const { problems } = checkIn(root, importOf('noise'))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]).toMatchObject({ file: 'A.ts', code: 'TS2307', line: 1 })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives TS7016 for a package with JavaScript only',
+    () => {
+      const root = project({ product: { dependencies: ['plain'] } })
+      installPackage(root, 'product', 'plain', 'plain')
+      const { problems } = checkIn(root, importOf('plain'))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]).toMatchObject({ file: 'A.ts', code: 'TS7016' })
+      expect(problems[0].message).toContain('plain')
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'resolves the package again after an install between two checks of one session',
+    () => {
+      const root = project({ product: { dependencies: ['noise'] } })
+      const session = createCheckSession()
+      const start = session.startCheck.bind(session)
+      expect(checkIn(root, importOf('noise'), start).problems.map((problem) => problem.code)).toEqual(['TS2307'])
+      installPackage(root, 'product', 'noise')
+      touchLock(root, 'lockfileVersion: 9\nimporters: {}\n')
+      expect(checkIn(root, importOf('noise'), start).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'keeps the resolution of one session when no install changes the lock file',
+    () => {
+      const root = project({ product: { dependencies: ['noise'] } })
+      const session = createCheckSession()
+      const start = session.startCheck.bind(session)
+      expect(checkIn(root, importOf('noise'), start).problems).toHaveLength(1)
+      installPackage(root, 'product', 'noise')
+      expect(checkIn(root, importOf('noise'), start).problems).toHaveLength(1)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses a package of the other side and reads no file of that side',
+    () => {
+      const root = project({ product: { dependencies: ['noise'] }, workbench: { dependencies: ['png'] } })
+      installPackage(root, 'product', 'noise')
+      installPackage(root, 'workbench', 'png', 'typed', 'export declare function png(): void\n')
+      const paths: string[] = []
+      const spy: HostFs = {
+        readFile: (path) => (paths.push(path), nodeFs.readFile(path)),
+        fileExists: (path) => (paths.push(path), nodeFs.fileExists(path)),
+        directoryExists: (path) => (paths.push(path), nodeFs.directoryExists(path)),
+        realpath: (path) => (paths.push(path), nodeFs.realpath(path)),
+        getDirectories: (path) => (paths.push(path), nodeFs.getDirectories(path)),
+      }
+      const session = createCheckSession(spy)
+      const start = session.startCheck.bind(session)
+      const { problems } = checkIn(root, importOf('png'), start)
+      expect(problems).toHaveLength(1)
+      expect(problems[0].message).toBe(
+        'The package "png" belongs to the workbench. A product script imports only the packages of product/package.json.',
+      )
+      expect(checkIn(root, importOf('noise'), start).problems).toEqual([])
+      expect(paths.some((path) => path.includes(join(root, 'product')))).toBe(true)
+      expect(paths.filter((path) => path.includes(join(root, 'workbench')) || path.includes('png'))).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives the module problem for fs with fs in dependencies',
+    () => {
+      const root = project({ product: { dependencies: ['fs'] } })
+      installPackage(root, 'product', 'fs')
+      const { problems } = checkIn(root, importOf('fs', "fs('a')"))
+      expect(problems[0].message).toContain('The module "fs" cannot be imported.')
     },
     TIMEOUT,
   )
