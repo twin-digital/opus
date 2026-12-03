@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { cp, mkdir, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
+import { withoutStorageFiles } from '../archive/copy-rules.js'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
 
 /** Quotes a path for a shell. */
@@ -26,8 +27,8 @@ export const writeLayout = async (staging: string, root: string) => {
   await mkdir(join(staging, 'product', 'model', 'definitions'), { recursive: true })
   await mkdir(join(staging, 'product', 'views', 'react'), { recursive: true })
   await mkdir(join(staging, 'product', 'scripts'), { recursive: true })
-  await cp(modelFolder, join(staging, 'workbench', 'model'), { recursive: true })
-  await cp(scriptsFolder, join(staging, 'workbench', 'scripts'), { recursive: true })
+  await cp(modelFolder, join(staging, 'workbench', 'model'), { recursive: true, filter: withoutStorageFiles })
+  await cp(scriptsFolder, join(staging, 'workbench', 'scripts'), { recursive: true, filter: withoutStorageFiles })
   await writeFile(join(staging, 'product', 'model', 'state.json'), '{ "entities": [] }\n')
   await writeFile(join(staging, '.gitignore'), '.wishem/\nbuild/\n')
   await writeFile(join(staging, 'README.txt'), readme(root, basename(root)))

@@ -14,6 +14,8 @@ export interface ProjectWorkbenchOptions {
   port: number
   hubPort: number
   viewTypes: false
+  /** The views of the installed workbench are only read. */
+  writeViews: false
   cacheDir: string
   serveFolders: readonly string[]
 }
@@ -66,6 +68,7 @@ export const workbenchOptions = (
   port: ports.port,
   hubPort: ports.hubPort,
   viewTypes: false,
+  writeViews: false,
   cacheDir: join(project.root, '.wishem', 'vite'),
   serveFolders: [installRoot, project.root],
 })

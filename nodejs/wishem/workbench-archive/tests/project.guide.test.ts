@@ -1,6 +1,6 @@
 // Steps 4 to 9, 13, and 14 of the test guide of the change 544-distribute-workbench, and step 11 of the change 1014-check-script-view, with the installed workbench.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -34,6 +34,8 @@ const POLL_MS = 15_000
 const BYTES_MS = 30_000
 // Measured: a request for bytes, less than 0.1 s.
 const BYTES_REQUEST_MS = 5_000
+// Measured: each step of the rewind of a view of the installed workbench, less than 0.5 s.
+const VIEW_MS = 30_000
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
 const WORKBENCH_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
@@ -60,6 +62,7 @@ interface Link {
   close(): void
 }
 interface Hub {
+  hubInputs: { rewind(seq: number): unknown }
   openLink(channel: unknown, ports: { id: string; kind: string }[]): Promise<Link>
   webSocketChannel(socket: WebSocket): Promise<unknown>
 }
@@ -425,9 +428,11 @@ await test('the project of the installed workbench', async (t) => {
       const reader = port(link)
       assert.deepEqual(Object.keys(reader.read()).sort(), [
         'bytes',
+        'code',
         'constructs',
         'product',
         'product-bytes',
+        'product-code',
         'store',
         'update',
       ])
@@ -641,6 +646,109 @@ await test('the project of the installed workbench', async (t) => {
       link.close()
       await stop(proc)
       await rm(join(model, 'assets'), { recursive: true, force: true })
+    },
+  )
+
+  await t.test(
+    'step 12: a rewind does not write the views of the installed workbench',
+    { timeout: 120_000 },
+    async (sub) => {
+      const views = join(root, 'node_modules', '@thrashplay', 'wishem-workbench-app', 'src', 'views')
+      const file = join(views, 'AppBar.tsx')
+      const first = readFileSync(file, 'utf8')
+      const edit = `${first}\n// edited by hand\n`
+      assert.notEqual(edit, first)
+      /** The name, the bytes, the inode number, and the modification time of each entry of the folder. */
+      const listing = () =>
+        readdirSync(views)
+          .sort()
+          .map((name) => {
+            const info = statSync(join(views, name), { bigint: true })
+            return `${name}:${readFileSync(join(views, name), 'utf8')}:${String(info.size)}:${String(info.ino)}:${String(info.mtimeNs)}`
+          })
+      const viewOf = (reader: Port) => (reader.read().code as Record<string, string>)['views/AppBar.tsx']
+      const proc = startWorkbench(project)
+      sub.after(() => {
+        proc.kill('SIGKILL')
+      })
+      let second: Proc | undefined
+      sub.after(() => {
+        second?.kill('SIGKILL')
+      })
+      try {
+        const { ws } = await addressesOf(proc)
+        const link = await connect(`${ws}link`)
+        const reader = port(link)
+        assert.equal(viewOf(reader), first)
+        const before = listing()
+        const store = reader.read().store as {
+          entities: { components: { fields: Record<string, unknown> }[] }[]
+        }
+        const title = store.entities[0].components[0].fields[TITLE_FIELD]
+        const marked = (await within(
+          'the mark',
+          reader.submit(
+            storeInputs().setField({
+              component: WORKBENCH_COMPONENT,
+              field: TITLE_FIELD,
+              value: title,
+            }),
+          ),
+          VIEW_MS,
+        )) as { ok: boolean; seq: number }
+        assert.equal(marked.ok, true)
+
+        // The edit in place: the part has it, and the folder has the same entries and the same inode numbers.
+        writeFileSync(file, edit)
+        await within(
+          'the edit in the part code',
+          partWhen(reader, () => viewOf(reader) === edit, 'no edit in the part', VIEW_MS),
+          VIEW_MS + 5_000,
+        )
+        const edited = listing()
+        assert.deepEqual(
+          edited.map((entry) => entry.split(':')[0]),
+          before.map((entry) => entry.split(':')[0]),
+        )
+
+        // The rewind to the mark: the folder stays as it is, one line, and the part has the edit again.
+        const lines = proc.lines.length
+        const result = await within('the rewind', reader.submit(hub.hubInputs.rewind(marked.seq)), VIEW_MS)
+        assert.equal((result as { ok: boolean }).ok, true)
+        await waitFor(
+          'the line of the folder that is only read',
+          () =>
+            proc.lines
+              .slice(lines)
+              .find(
+                (line) =>
+                  line.startsWith('wishem: the folder ') &&
+                  line.endsWith(' is only read, so the state follows its files') &&
+                  line.includes('wishem-workbench-app'),
+              ),
+          VIEW_MS,
+        )
+        await within(
+          'the edit in the part code after the rewind',
+          partWhen(reader, () => viewOf(reader) === edit, 'no edit in the part', VIEW_MS),
+          VIEW_MS + 5_000,
+        )
+        assert.deepEqual(listing(), edited)
+        assert.equal(readFileSync(file, 'utf8'), edit)
+        link.close()
+        await stop(proc)
+
+        // A new start reads the edit.
+        second = startWorkbench(project)
+        const again = await addressesOf(second)
+        const link2 = await connect(`${again.ws}link`)
+        assert.equal(viewOf(port(link2)), edit)
+        link2.close()
+        await stop(second)
+        second = undefined
+      } finally {
+        writeFileSync(file, first)
+      }
     },
   )
 

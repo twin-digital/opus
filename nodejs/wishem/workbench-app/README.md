@@ -41,6 +41,9 @@ pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sam
 The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both take a `WorkbenchOptions` object. The options match the options of the command line (`scripts` and `noScripts` for `--scripts` and `--no-scripts`), and also have more options that the command line does not have.
 
 - `runWorkbench` starts the workbench and keeps it until `SIGINT` or `SIGTERM`. It puts the signal handlers in place before the start. It ends the process: exit code 0 after a stop, and exit code 1 after a start that failed. The `start` script calls it after it reads the arguments.
+
+The workbench construct holds the code of its folders. The script keeps the part `code` for the scripts folder and the views folder of the workbench. With `--product` and a product scripts folder or a product views folder, it also keeps the part `product-code`. With `--no-scripts`, `code` holds no script. A rewind restores the files of both parts. Before the start, the script repairs the code folders of both targets: a write that a kill cut is put back before the check of the product scripts and before the start of the script process. The option `writeViews: false` makes the views folder of the workbench only read: a rewind writes no view file, and the part follows the disk. `wishem workbench` sets this option. The options `onCodeSync` and `holdCodeWrite` are for tests.
+
 - `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, and `close()`. It does not end the process.
 - `callTimeoutMs`, `startTimeoutMs`, and `holdScriptsStart` are limits and a hold point for tests of the workbench scripts. The defaults are 5000, 20000, and no hold.
 - `cacheDir` is the cache folder of the page server. It goes to the option `cacheDir` of Vite. The default is the default of Vite, `node_modules/.vite` of the package. Set it when the folder of the package is read-only.
@@ -398,6 +401,8 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 ## Browser tests of the workbench page
 
 `playwright.config.ts` has fifteen projects:
+
+Each server of `scripts/e2e-server.ts` gives the workbench its own copy of `src/views/` with no test file, in `.e2e-<mode>-wb-views/`. So a rewind in a browser test never writes a file of `src/views/`, and no page test shows a rewind of a view of the workbench. The test guide of the code in the state is in `src/start.code.guide.test.ts`, `src/start.code-faults.guide.test.ts`, and `src/start.code-child.guide.test.ts`. They use the folder `.e2e-code-guide/`.
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench at `127.0.0.1:4180`.
