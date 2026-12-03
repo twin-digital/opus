@@ -12,3 +12,6 @@ T3-M4 | M | over-long doc comment line in UndoCheck | fixed | wrapped
 T3-I3 | I | no test fails when shrink-0 is removed | fixed | unit test on class, jsdom has no layout; re-review ok
 T3-M5 | M | send button only checked inside the dock frame | fixed | checked in the viewport too
 T4-M1 | M | no undo loading state between accept and result | fixed | undoBusy covers own pending undo; test added
+T5-I1 | I | sending never cleared; box stuck working after rewind | fixed | cleared once part holds entry; ownUndo cleared; reload removed; re-review ok
+T5-M2 | M | test guide step 4 omits dropped wait turn | fixed | design.md step 4 text added by sublead
+T5-M3 | M | style-guide spec run in parts not shown complete | fixed | 183 plus 11 equals 194 tests, all pass
