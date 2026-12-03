@@ -179,9 +179,11 @@ describe('the test guide: run, pause, step, and step back through the page serve
     const workbench = await connect('link')
     expect(Object.keys(workbench.port.read()).sort()).toEqual([
       'bytes',
+      'code',
       'constructs',
       'product',
       'product-bytes',
+      'product-code',
       'store',
     ])
     expect(await upgradeStatus(new URL('constructs/play/link', page))).toBe(404)
