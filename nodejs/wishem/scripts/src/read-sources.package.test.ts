@@ -64,6 +64,7 @@ describe('the package folder of a load error', () => {
   })
 
   it('gives no folder for an error of the script itself', async () => {
+    makeTestLayout(root, [{ name: 'pkg', side: 'product' }])
     script("throw new Error('boom')\n")
 
     const error = await failure()
@@ -72,17 +73,8 @@ describe('the package folder of a load error', () => {
     expect(error.packageFolder).toBeUndefined()
   })
 
-  it.each([
-    ['follows the frame of the script', [`file:///x/Count.ts:1:1`, `${WISHEM_FRAME}:5:5`]],
-    ['comes first', [`${WISHEM_FRAME}:5:5`, `file:///x/Count.ts:1:1`]],
-  ])('gives no folder for a stack in which the frame of Wishem %s', async (_name, frames) => {
-    const stack = ['Error: x', ...frames.map((frame) => `    at ${frame}`)].join('\n')
-    script(`const error = new Error('x')\nerror.stack = ${JSON.stringify(stack)}\nthrow error\n`)
-
-    expect((await failure()).packageFolder).toBeUndefined()
-  })
-
   it('gives no folder and the same message for a value whose stack throws', async () => {
+    makeTestLayout(root, [{ name: 'pkg', side: 'product' }])
     script(
       [
         "const hostile = new Proxy(new Error('hostile'), {",

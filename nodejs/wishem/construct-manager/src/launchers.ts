@@ -524,7 +524,7 @@ export const inProcessLauncher =
 
 /**
  * Loads the product scripts of `folder` in a short child process, and gives each output line of the child to `onLine`.
- * Never rejects. The reason `scripts` is an error of the loader; it has `packageFolder` when the loader names the package of the failed code. The reason `load` is a check that did not end, or a child that failed.
+ * Never rejects. The reason `scripts` is an error of the loader. It has `packageFolder` when the loader names the package of the failed code. The reason `load` is a check that did not end, or a child that failed.
  */
 export const checkProductScripts = async (
   folder: string,

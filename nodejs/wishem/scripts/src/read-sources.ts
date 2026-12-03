@@ -26,7 +26,9 @@ const readSidecar = async (folder: string, file: string): Promise<unknown> => {
 
 const MODULES_PATH = /[^\s()'"]*\/node_modules\/[^\s()'"]*/g
 
-/** The paths with a `node_modules` segment in a text, in order. A `file://` URL gives a path. */
+/**
+ * The paths with a `node_modules` segment in a text, in order. A `file://` URL gives a path.
+ */
 const modulePaths = (text: string): string[] =>
   [...text.matchAll(MODULES_PATH)].flatMap(([match]) => {
     try {
