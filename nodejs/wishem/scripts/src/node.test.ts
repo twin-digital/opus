@@ -81,6 +81,12 @@ describe('the loader of the scripts of a folder', () => {
     expect(scripts.map(({ name }) => name)).toEqual(['Count'])
   })
 
+  it('loads no script for a sidecar with a name that is not a code file name', async () => {
+    script('Count', COUNTER, COUNT_FIELD, 'count')
+    write('.Flicker.script.json', JSON.stringify({ componentType: COLOR, props: {} }))
+    expect((await loadScripts(folder)).map(({ name }) => name)).toEqual(['Count'])
+  })
+
   it('loads a value of a helper file with a .ts path', async () => {
     sidecar('Color', COLOR, { color: COLOR_FIELD })
     write('colors.ts', "export const COLORS: string[] = ['#1d4ed8', '#b91c1c']\n")
@@ -196,7 +202,7 @@ describe('the loader of the scripts of a folder', () => {
     mkdirSync(join(folder, 'Count.script.json'))
     write('Count.ts', 'export default {}\n')
     expect(await failure(() => readScriptSources(folder))).toMatch(
-      /^Count\.script\.json: the file cannot be read: EISDIR/,
+      /^Count\.script\.json: the file is not state: it is not a regular file/,
     )
   })
 

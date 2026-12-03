@@ -264,6 +264,7 @@ Use it as the option `onStart` of `startConstruct`, with `wrapStore: (store) => 
 
 - Each `scan` message of the script process becomes `port.reloaded(version, digest, changed)` or `port.reloadFailed(message)`. `attachScriptHost` answers it with `host.scanned`. `onScan` of the options gets the scan, with the promise `submitted` of its input, before the input is applied. A scan that arrives while the start is held is submitted after `update/start`.
 - A rewind sends `update/reload` for the last load, because the port of the workbench has no library.
+- The option `codeDigest` of `attachScriptHost` goes to `attachScripts`. It gives the digest of the scripts of the part `code`, for example `() => codeDigests(hub.read().code).digest`. With it, a rewind runs no `reload` handler of the undone code, and a scan of undone code gets success with no input (see `attachScripts` in `update`).
 - Each line has the prefix `wishem: `. The lines are the fault of a script (one line for each fault), the write of a handler (`the script <name> set <label> of <component ID> (input <seq>, <type>)`, and `cleared` in place of `set` for a cleared field; no line after `hub/rewind`), the lines of the watch, and the failure of the host (`the workbench scripts stopped: <message>. Restart the workbench to run scripts again.`).
 - When the host goes down, the port closes, so no input and no fault line follows the failure.
 
@@ -330,4 +331,22 @@ const watch = await watchProductScripts(folder, port, set, {
   onScan: (scan) => console.log(scan.changed),
 })
 watch.close()
+```
+
+## The replay of a record with code
+
+`recordedLibrary({ record, code?, part })` (entry `node`) makes the `ScriptLibrary` for the replay of `record` in a process that has no scripts folder. `code` is the record of the workbench that holds the code. The default is `record`. `part` is the code part: `code` for a record of the workbench, and `product-code` for the record of a product construct.
+
+- `codeVersions(record, part)` gives each different code part of a record, in the order of the sequence numbers. It covers the part of the start, each `set-files` of the part, and the target of each `hub/rewind`.
+- For each version that the record needs (the part `update` of its start and each `update/reload`), the function takes the first code with the digest of that version. It writes the `scripts/` files of that code to a new temporary folder, loads them with `loadScriptSet`, compares the digest again, and removes the folder.
+- A version with no code, or with code that does not load (an import of `./lib/x.ts` or of a package that the process does not have), has no set. The function does not reject. The replay gives the error `The version <n> of the scripts is not loaded in this process.`.
+- The library gets the version 1 as an empty set with the digest `""` when no code is found for it. The replay then gives the error that the version 1 is not the version of the record.
+
+The function runs the code of the designer in the process that calls it. Never call it in the workbench process.
+
+```ts
+import { recordedLibrary } from '@thrashplay/wishem-construct-manager/node'
+
+// Give `library` to `createUpdate({ store, library })` of the hub that replays `productRecord`.
+const library = await recordedLibrary({ record: productRecord, code: workbenchRecord, part: 'product-code' })
 ```

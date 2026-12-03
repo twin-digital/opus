@@ -17,8 +17,16 @@ const RUNTIME_FILES: Readonly<Record<string, readonly string[]>> = {
 
 const TEST_FILE = /\.test\.(?:d\.)?[cm]?[jt]sx?(?:\.map)?$/
 
-/** Excludes the test files and the folder `tests/` of a copied folder. */
-const withoutTests = (source: string) => !TEST_FILE.test(source) && basename(source) !== 'tests'
+/** A moved file or a temporary file of the code storage: `.<name>.<8 hex>.wishem-old` or `.<name>.<8 hex>.tmp`. */
+const STORAGE_FILE = /^\..+\.[0-9a-f]{8}\.(?:wishem-old|tmp)$/
+
+/** Excludes the folder `.wishem/` and the files of the code storage from a copied folder. */
+export const withoutStorageFiles = (source: string) =>
+  basename(source) !== '.wishem' && !STORAGE_FILE.test(basename(source))
+
+/** Excludes the test files and the folder `tests/` of a copied folder, and the files of the code storage. */
+const withoutTests = (source: string) =>
+  !TEST_FILE.test(source) && basename(source) !== 'tests' && withoutStorageFiles(source)
 
 const copyIfExists = async (from: string, to: string) => {
   if (existsSync(from)) {

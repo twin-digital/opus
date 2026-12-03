@@ -31,6 +31,7 @@ await server.close() // stops the hub, closes each link, releases the port
 - The server listens only on `127.0.0.1`. Use port 0 to let the system select a port. There is no default port.
 - The server obeys the rules of [The link](#the-link): the path `/link`, the `Origin` check, and status 404 for each other request.
 - The option `handleRequest(request, response)` gets each HTTP request that does not open a WebSocket. The default answers with status 404 and a JSON error. A WebSocket at a path other than `/link` still gets status 404, and the handler gets no request. When the handler throws or rejects, the server answers status 500 with a JSON error, or ends the response if the handler sent the headers. The link keeps running.
+- The option `refusedInputs` lists input types that a client of the link cannot send. A `submit` with such a type gets the rejection `not-permitted`, and the hub gets no input.
 - `serveHub` does not start the hub. Start it after `serveHub` resolves.
 - If the listen fails (for example, `EADDRINUSE`), `serveHub` rejects with the error and holds no socket.
 - `close()` stops the hub when it runs. It gives the same promise on each call.
@@ -101,6 +102,17 @@ const construct = await startConstruct({
 
 The storage subsystem of `attachModelFolderStorage` takes the option `onIdle` for tests. It is called each time the queue of reads and writes becomes empty: after a write, and after the read that follows it. It is not called while a job runs.
 
+## The code folders
+
+The option `code` of `startConstruct` is `{ store?, product? }`. Each target has `CodeFolders`: absolute paths `scripts` and `views`, and `readOnly`, a list of roles that the storage reads and never changes.
+
+- `code.store` makes the part `code`, with the model folder as its model folder. `code.product` makes the part `product-code`, with the product folder as its model folder. A target with no `scripts` and no `views` makes no part. `code.product` with no option `product` rejects the start.
+- `startConstruct` calls `repairCodeFolders` for each target before it reads the folders. It prints one line for each file that is not state. A line of the product starts with `wishem: product: `.
+- Each target has a code storage (`attachCodeStorage`) that attaches the IDs `code-files` and `code-files-writer`, or `product-code-files` and `product-code-files-writer`. The storages attach before the link serves. Their watch starts after `onStart`, and `close()` closes them.
+- The link refuses `code/set-files` and `product-code/set-files` for each client (`refusedInputs`). A `hub/rewind` through the link is permitted, and restores the files. Each file that a write replaces goes to `.wishem/replaced/` of the model folder of its target.
+- The options `onCodeSync(store, sync)` and `holdCodeWrite(store, paths)` are for tests. `store` is `store` or `product`.
+- The package exports `CODE_ID` (`code`), `PRODUCT_CODE_ID` (`product-code`), `repairCodeFolders`, and the types `CodeFolders` and `CodeSync`.
+
 ## The product folder
 
 The product folder has the same form as the model folder. The construct mounts it as a second store with the ID `product`. The joined state has the parts `bytes`, `store`, `product-bytes`, and `product`. The input types of the product start with `product/`, for example `product/set-field`.
@@ -114,7 +126,7 @@ The product folder has the same form as the model folder. The construct mounts i
 
 ## The hidden store and the entry of bytes
 
-The hidden store keeps the bytes of each content hash of a model folder in `.wishem/blobs/<hash>`. It is a local cache: no file that the start needs is in `.wishem/`. A write uses a temporary file and a rename, so that a reader never gets part of a file. A hash that has a file is not written again. The store never changes or removes a file.
+The hidden store keeps the bytes of each content hash of a model folder in `.wishem/blobs/<hash>`. It is a local cache: no file that the start needs is in `.wishem/blobs/`. The folder `.wishem/replaced/` is no cache: the code storages fill it, and no program reads or removes it. A write uses a temporary file and a rename, so that a reader never gets part of a file. A hash that has a file is not written again. The store never changes or removes a file.
 
 `Construct.bytes[<store>]` (`store`, and `product` when a product is mounted) gives the bytes API of a store:
 

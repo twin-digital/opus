@@ -490,11 +490,11 @@ The storage subsystem SHALL take the test option `onIdle`, and SHALL call it eac
 
 ### Requirement: The asset files and the hidden store are not model data
 
-A model folder MAY hold the folder `assets`, with the asset files, the file `asset-files.json`, the map of the asset files, and the folder `.wishem`, the cache of the workbench with the hidden store, as `wishem/host-nodejs/byte-storage` gives. The model data SHALL come only from `definitions` and `state.json`.
+A model folder MAY hold the folder `assets`, with the asset files, the file `asset-files.json`, the map of the asset files, and the folder `.wishem`, with the hidden store (a cache, `wishem/host-nodejs/byte-storage`) and the replaced files of the code storages (no cache, `wishem/host-nodejs/code-storage`). The model data SHALL come only from `definitions` and `state.json`.
 
 #### Scenario: A folder with asset files
 
-- **WHEN** a model folder holds `assets/iron-ring.png`, `asset-files.json`, and `.wishem/blobs/<hash>`
+- **WHEN** a model folder holds `assets/iron-ring.png`, `asset-files.json`, `.wishem/blobs/<hash>`, and `.wishem/replaced/<time>/scripts/Color.ts`
 - **THEN** the model data is the model data of `definitions` and `state.json`, and `readModelFolder` gives no problem for the two folders and the map
 
 ### Requirement: The warnings of the workbench model use the product model

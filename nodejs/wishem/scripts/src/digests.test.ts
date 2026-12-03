@@ -44,10 +44,10 @@ describe('readScriptDigests', () => {
 
   it('gives different digests when a byte moves from the name of a helper file to its content', async () => {
     script('Count')
-    write('foo', 'bar')
+    write('a.js', 'on')
     const first = await readScriptDigests(folder)
-    rmSync(join(folder, 'foo'))
-    write('foob', 'ar')
+    rmSync(join(folder, 'a.js'))
+    write('a.json', '')
     expect((await readScriptDigests(folder)).digests.Count).not.toBe(first.digests.Count)
   })
 
@@ -114,6 +114,22 @@ describe('readScriptDigests', () => {
     write('Count.script.gen.ts', 'export type Props = {}\n')
     write('Count.test.ts', 'export {}\n')
     expect(await readScriptDigests(folder)).toEqual(before)
+  })
+
+  it('changes no digest with a file that is not a code file', async () => {
+    script('Count')
+    const before = await readScriptDigests(folder)
+    for (const name of ['Count.ts~', '.Count.ts.swp', '4913', 'notes.md', '.Count.ts.1a2b3c4d.tmp']) {
+      write(name, 'x')
+    }
+    expect(await readScriptDigests(folder)).toEqual(before)
+  })
+
+  it('changes each digest with a helper file named colors.gen.ts', async () => {
+    script('Count')
+    const before = await readScriptDigests(folder)
+    write('colors.gen.ts', 'export const COLORS = []\n')
+    expect((await readScriptDigests(folder)).digests.Count).not.toBe(before.digests.Count)
   })
 
   it('imports no file', async () => {

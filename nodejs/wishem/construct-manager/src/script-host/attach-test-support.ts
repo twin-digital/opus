@@ -3,6 +3,9 @@ import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { codeDigests } from '@thrashplay/wishem-scripts/node'
+import { createCode } from '@thrashplay/wishem-core'
+import type { CodePart } from '@thrashplay/wishem-core'
 import { startConstruct } from '@thrashplay/wishem-host-nodejs'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import type { Hub, RecordedInput } from '@thrashplay/wishem-hub'
@@ -111,6 +114,8 @@ export interface WorkbenchOptions {
   onHost?: (host: ScriptHost) => void
   /** Gets the hub before `attachScriptHost`. */
   onHub?: (hub: Hub) => void
+  /** The files of the part `code` (no storage). With it, the port gets the digest of that part. */
+  code?: CodePart
 }
 
 /** Starts a script process and a construct of the workbench, as `startWorkbench` does. */
@@ -125,10 +130,15 @@ export const startWorkbench = async (options: WorkbenchOptions): Promise<Workben
       folder: options.model,
       port: options.port ?? 0,
       log: () => undefined,
-      wrapStore: (store) => [host.update, createWritesStore(store)],
+      wrapStore: (store) => [
+        host.update,
+        createWritesStore(store),
+        ...(options.code === undefined ? [] : [createCode({ id: 'code', files: options.code })]),
+      ],
       onStart: async (hub) => {
         options.onHub?.(hub)
         const pending = attachScriptHost(hub, host, {
+          ...(options.code === undefined ? {} : { codeDigest: () => codeDigests(hub.read().code as CodePart).digest }),
           ...options.attach,
           onLine: (line) => {
             lines.push(line)

@@ -1,7 +1,7 @@
 import { watch, statSync, type FSWatcher } from 'node:fs'
 import { basename } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { GENERATED_SUFFIX, TEST_SUFFIX } from './suffixes.js'
+import { isCodeFileName } from '@thrashplay/wishem-core'
 
 export interface WatchScriptsOptions {
   /** The names of the files of one burst. */
@@ -15,12 +15,10 @@ export interface ScriptsWatch {
   close(): void
 }
 
-const isIgnored = (file: string): boolean => file.endsWith(GENERATED_SUFFIX) || file.endsWith(TEST_SUFFIX)
-
 /**
  * Watches one folder (not its sub-folders) with `fs.watch`. Calls `onChange` once for each burst of
- * events, after `quietMs` with no event, with the names of the files of the burst. A generated file
- * and a test file are ignored. Calls `onError` one time when the watch fails or the folder is removed.
+ * events, after `quietMs` with no event, with the names of the files of the burst. A file with a name that is not a
+ * code file name is ignored. Calls `onError` one time when the watch fails or the folder is removed.
  */
 export const watchScripts = (folder: string, options: WatchScriptsOptions): ScriptsWatch => {
   const { onChange, onError, quietMs = 50 } = options
@@ -91,7 +89,7 @@ export const watchScripts = (folder: string, options: WatchScriptsOptions): Scri
         }
         checkFolder()
       }
-      if (name !== '' && !isIgnored(name)) {
+      if (name !== '' && isCodeFileName('scripts', name)) {
         pending.add(name)
         clearTimeout(timer)
         timer = setTimeout(flush, quietMs)

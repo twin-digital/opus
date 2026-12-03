@@ -144,7 +144,7 @@ Terms in each group are in alphabetical order.
 
 ## Generated things
 
-**Hand edit**: A direct change by the designer to a generated thing, such as a drag.
+**Hand edit**: A direct change by the designer to a generated thing, such as a drag. A save of a code file in a text editor is also a hand edit. The code storage sends it as an input.
 
 **Managed execution** (**Proposed**): The work that the agent does around a run of an asset prompt: select the kind of reapply, find what the run affects, keep IDs, and report errors.
 
@@ -180,6 +180,12 @@ Terms in each group are in alphabetical order.
 
 **Bytes URL**: The URL of the bytes of one content hash. It has the base of the address of a link, with the last segment `bytes/<hash>` instead of `link`. A remote port gives it with `bytesUrl(hash)`. A construct serves the bytes at that URL on the port of its link, and a browser keeps the response with no limit. A GDScript remote port gives `bytes_url(hash)`.
 
+**Code file**: A file in the scripts folder or the views folder of a target: a script, a sidecar, a view, or a text helper file. Its name follows `isCodeFileName`, and it is not in a sub-folder. Its text is in the code part.
+
+**Code part**: The part `code` of the workbench construct and the part `product-code` of a product (`createCode` of `core`). It holds the text of each code file by its path, `scripts/<file>` or `views/<file>`. A rewind and a replay give the code part of the position.
+
+**Code storage**: The input subsystem and the output subsystem of `attachCodeStorage` of `host-nodejs`. It keeps the code part and the files of the code folders of one target in agreement. It sends each hand edit as an input, writes each change of the code part to the files, and moves each file that it replaces to the replaced files. It loads no script.
+
 **Construct**: One hub and all its subsystems. A construct runs in one process or in more than one. Each running copy of a product is one construct, and the workbench runs as its own construct. The hub code is the same for each construct. This is an internal term. With the designer, say the word for the kind of product, such as "the game".
 
 **Construct list** (**Proposed**): The model subsystem `constructs` of the workbench construct. It holds one entry for each product construct that must run: the wanted state, the sequence number of the start that wrote it, the status that the construct manager reported last, and the address of the link. A client changes it with the inputs `constructs/start`, `constructs/stop`, `constructs/send`, and `constructs/rewind`. Only the construct manager reports a status.
@@ -196,7 +202,7 @@ Terms in each group are in alphabetical order.
 
 **Archive writer** (**Proposed**): The script `scripts/write-archive.ts` of `workbench-archive`. It writes a workbench archive.
 
-**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes its cache in `.wishem/` of the folder and of each model folder (the hidden store). A project folder is the files of a project.
+**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes `.wishem/` of the folder and of each model folder: the hidden store, which is a cache, and the replaced files, which are no cache. A project folder is the files of a project.
 
 **Product process** (**Proposed**): The Node.js process that an end user starts with `node run.mjs` in a product build. It holds no hub and no script. It starts the construct process (`construct.mjs`), which holds the hub, the subsystems, the clock, and the scripts of the product construct, serves the link at `/link`, and serves the files of `page/` on the same port of `127.0.0.1` (default 4770). With `--godot <path>`, the product process starts the Godot application of the build. It writes no file.
 
@@ -237,6 +243,8 @@ Terms in each group are in alphabetical order.
 **React view** (**Agreed**): The kind of view that the HTML renderer runs: a React component. A React view that has no sidecar is not attached to a component type.
 
 **Record**: The start and the ordered list of the inputs of a construct after the start, which the hub keeps. The start is a checkpoint. Each input has the sequence number and the source (**Proposed**). The record has a limit (default 100000 inputs). When the list is longer, the hub moves the start to a checkpoint and removes the earlier inputs. Rewind and replay use the record.
+
+**Replaced file**: A code file that a code storage replaced or removed, kept as it was. It is in `.wishem/replaced/<time>-<4 hex>/<role>/` of the model folder of its target. No program reads or removes it.
 
 **Remote port** (**Proposed**): The part that keeps the link to a hub, in a process that does not hold that hub. It gives the subsystems of that process the three operations of a port. It also gives the Bytes URL of a content hash.
 

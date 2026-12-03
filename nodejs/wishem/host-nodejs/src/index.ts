@@ -2,6 +2,8 @@ export { readModelFolder, withSource } from './read-model-folder.js'
 export type { ModelFolderResult } from './read-model-folder.js'
 export {
   BYTES_ID,
+  CODE_ID,
+  PRODUCT_CODE_ID,
   DEFAULT_PORT,
   LINK_PATH,
   PRODUCT_FILES_ID,
@@ -18,3 +20,6 @@ export type { HubServer, ServeHubOptions } from './serve-hub.js'
 export type { PutBytesOptions, PutBytesResult, StoredBytes } from './byte-store.js'
 export type { AssetFileEdit, AssetFileEntry, ModelBytes } from './model-bytes.js'
 export type { AssetScan, AssetWrite } from './model-folder-storage.js'
+export { repairCodeFolders } from './repair-code-folders.js'
+export type { CodeFolders } from './code-folders.js'
+export type { CodeSync } from './code-storage.js'

@@ -262,9 +262,11 @@ describe('the test guide: each product construct runs in a process of its own', 
     expect(alive(pidOf(2))).toBe(false)
     expect(Object.keys(workbench.port.read()).sort()).toEqual([
       'bytes',
+      'code',
       'constructs',
       'product',
       'product-bytes',
+      'product-code',
       'store',
     ])
 

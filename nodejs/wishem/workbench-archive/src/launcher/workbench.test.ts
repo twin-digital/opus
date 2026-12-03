@@ -24,6 +24,7 @@ describe('workbenchOptions', () => {
       port: 5000,
       hubPort: 6000,
       viewTypes: false,
+      writeViews: false,
       cacheDir: join('/p', '.wishem', 'vite'),
       serveFolders: [root, '/p'],
     })

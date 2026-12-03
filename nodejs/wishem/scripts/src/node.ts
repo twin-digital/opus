@@ -1,10 +1,10 @@
 import { checkScripts } from './check.js'
-import { readScriptDigests } from './digests.js'
+import { codeDigests, digestScriptFiles, readScriptDigests } from './digests.js'
 import { nextLoadToken, readScriptSources } from './read-sources.js'
 import { inScript } from './script-errors.js'
 import type { LoadedScript, ScriptSet } from './types.js'
 
-export { readScriptDigests, readScriptSources }
+export { codeDigests, digestScriptFiles, readScriptDigests, readScriptSources }
 export type { ReadScriptSourcesOptions } from './read-sources.js'
 export type { ScriptDigests } from './digests.js'
 export { watchScripts } from './watch.js'

@@ -714,6 +714,7 @@ describe('the start script of the workbench', () => {
           )
           expect(Object.keys(reader.read()).sort()).toEqual([
             'bytes',
+            'code',
             'constructs',
             'product',
             'product-bytes',
@@ -877,9 +878,11 @@ describe('the start script of the workbench', () => {
           ])
           expect(Object.keys(reader.read()).sort()).toEqual([
             'bytes',
+            'code',
             'constructs',
             'product',
             'product-bytes',
+            'product-code',
             'store',
           ])
 
@@ -1594,9 +1597,11 @@ describe('the start script of the workbench', () => {
       try {
         expect(Object.keys(workbench.reader.read()).sort()).toEqual([
           'bytes',
+          'code',
           'constructs',
           'product',
           'product-bytes',
+          'product-code',
           'store',
         ])
       } finally {

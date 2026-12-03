@@ -11,8 +11,19 @@ const assertNever = (event: never): never => {
 
 const KINDS: readonly string[] = ['input', 'output']
 
-/** Serves one connection for a hub. Returns at once. The link ends when the channel closes. */
-export const serveLink = (hub: Hub, channel: Channel): void => {
+export interface ServeLinkOptions {
+  /**
+   * The input types that a client of the link cannot send. Default: none.
+   */
+  refusedInputs?: readonly string[]
+}
+
+/**
+ * Serves one connection for a hub. Returns at once. The link ends when the channel closes.
+ * A `submit` with a type of `options.refusedInputs` gets the rejection `not-permitted`, and the hub gets no input.
+ */
+export const serveLink = (hub: Hub, channel: Channel, options: ServeLinkOptions = {}): void => {
+  const refusedInputs = new Set(options.refusedInputs ?? [])
   const ports = new Map<string, Port>()
   let started = false
   let welcomed = false
@@ -157,6 +168,19 @@ export const serveLink = (hub: Hub, channel: Channel): void => {
 
   const handleSubmit = (message: Extract<ClientMessage, { t: 'submit' }>) => {
     const { request } = message
+    const { type } = message.input
+    if (refusedInputs.has(type)) {
+      sendNow({
+        t: 'result',
+        request,
+        result: {
+          ok: false,
+          reason: 'not-permitted',
+          problems: [{ message: `The link does not permit the input ${type}.` }],
+        },
+      })
+      return
+    }
     const port = ports.get(message.subsystem)
     const finish =
       port?.submit(message.input) ?? Promise.resolve<SubmitResult>({ ok: false, reason: 'not-permitted', problems: [] })

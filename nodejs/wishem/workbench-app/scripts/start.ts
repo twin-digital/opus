@@ -1,7 +1,7 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
-import { existsSync, readdirSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -20,13 +20,18 @@ import {
   type ScriptHost,
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
-import { ModelError, type Model } from '@thrashplay/wishem-core'
+import { ModelError, type CodePart, type Model } from '@thrashplay/wishem-core'
+import { codeDigests } from '@thrashplay/wishem-scripts/node'
 import {
+  CODE_ID,
   PRODUCT_BYTES_ID,
   PRODUCT_ID,
+  repairCodeFolders,
   startConstruct,
   type AssetScan,
   type AssetWrite,
+  type CodeFolders,
+  type CodeSync,
 } from '@thrashplay/wishem-host-nodejs'
 import { createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
@@ -37,6 +42,7 @@ import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
+import { logRefusedViewFiles, productViewPairs, viewFilesPlugin } from './view-files.ts'
 
 export interface WorkbenchOptions {
   /** Default: the model folder of the base workbench. */
@@ -84,6 +90,15 @@ export interface WorkbenchOptions {
   onAssetWrite?: (store: string, write: AssetWrite) => void
   /** For tests: the options of the code checker of the tool server. */
   checker?: CodeCheckerOptions
+  /**
+   * Default `true`. With `false`, the code storage only reads the views folder of the workbench: a rewind or an input
+   * writes no view file.
+   */
+  writeViews?: boolean
+  /** For tests: called when each job of a code storage ends. `store` is `store` or `product`. */
+  onCodeSync?: (store: 'store' | 'product', sync: CodeSync) => void
+  /** For tests: a job of a code storage waits for it one time, after it prepared its writes and before it writes. */
+  holdCodeWrite?: (store: 'store' | 'product', paths: readonly string[]) => Promise<void>
   /** Default: write to the terminal. */
   log?: (line: string) => void
 }
@@ -129,25 +144,6 @@ const checkScripts = async (folder: string, log: (line: string) => void) => {
   throw new StartError('the product scripts cannot be loaded')
 }
 
-interface ProductViewPair {
-  sidecar: string
-  view: string
-}
-
-/** The pairs of a sidecar and a view file in the folder. */
-const productViewPairs = (folder: string): ProductViewPair[] => {
-  const names = readdirSync(folder)
-  return names
-    .filter((name) => name.endsWith(SIDECAR_SUFFIX))
-    .map((name) => name.slice(0, -SIDECAR_SUFFIX.length))
-    .filter((base) => names.includes(`${base}${VIEW_SUFFIX}`))
-    .sort()
-    .map((base) => ({
-      sidecar: `/@fs${resolve(folder, `${base}${SIDECAR_SUFFIX}`)}`,
-      view: `/@fs${resolve(folder, `${base}${VIEW_SUFFIX}`)}`,
-    }))
-}
-
 const isProductViewFile = (path: string) =>
   path.endsWith(SIDECAR_SUFFIX) || (path.endsWith(VIEW_SUFFIX) && !path.endsWith(TEST_VIEW_SUFFIX))
 
@@ -176,9 +172,14 @@ const productViewsPlugin = (folder: string | undefined): Plugin => ({
       if (folder !== undefined) {
         invalidateFolder(server, folders)
       }
-      response.setHeader('Content-Type', 'application/json')
-      response.setHeader('Cache-Control', 'no-store')
-      response.end(JSON.stringify({ views: folder === undefined ? [] : productViewPairs(folder) }))
+      const pairs = folder === undefined ? Promise.resolve([]) : productViewPairs(folder)
+      pairs
+        .then((views) => {
+          response.setHeader('Content-Type', 'application/json')
+          response.setHeader('Cache-Control', 'no-store')
+          response.end(JSON.stringify({ views }))
+        })
+        .catch(next)
     })
     if (folder === undefined) {
       return
@@ -237,6 +238,21 @@ const passProductLinks = (server: ViteDevServer, manager: ConstructManager | und
     close: () => {
       open.forEach((target) => target.destroy())
     },
+  }
+}
+
+/** The digest of the scripts of the part `code`. It is computed again only when the part object changes. */
+const digestOf = (hub: Hub) => {
+  let last: { part: CodePart; digest: string } | undefined
+  return () => {
+    const part = hub.read()[CODE_ID] as CodePart | undefined
+    if (part === undefined) {
+      return undefined
+    }
+    if (last?.part !== part) {
+      last = { part, digest: codeDigests(part).digest }
+    }
+    return last.digest
   }
 }
 
@@ -417,6 +433,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     viewTypes = true,
     cacheDir,
     serveFolders = [],
+    writeViews = true,
   } = options
   const log =
     options.log ??
@@ -441,6 +458,22 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
 
   const scripts = noScripts ? undefined : (options.scripts ?? (options.model === undefined ? scriptsFolder : undefined))
 
+  const storeCode: CodeFolders = {
+    ...(scripts === undefined ? {} : { scripts: resolve(scripts) }),
+    views,
+    ...(writeViews ? {} : { readOnly: ['views'] as const }),
+  }
+  const productCode: CodeFolders | undefined =
+    product === undefined || (productScripts === undefined && productViews === undefined) ?
+      undefined
+    : {
+        ...(productScripts === undefined ? {} : { scripts: resolve(productScripts) }),
+        ...(productViews === undefined ? {} : { views: resolve(productViews) }),
+      }
+  const productLog = (line: string) => {
+    log(line.replace(/^wishem: /, 'wishem: product: '))
+  }
+
   log(`wishem: model ${model}`)
   if (scripts !== undefined) {
     if (!existsSync(scripts) || !statSync(scripts).isDirectory()) {
@@ -458,7 +491,6 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       throw new StartError('the product scripts folder does not exist')
     }
     log(`wishem: product scripts ${productScripts}`)
-    await checkScripts(productScripts, log)
   }
   if (productViews !== undefined) {
     if (!existsSync(productViews) || !statSync(productViews).isDirectory()) {
@@ -466,6 +498,21 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       throw new StartError('the product views folder does not exist')
     }
     log(`wishem: product views ${productViews}`)
+  }
+
+  // A script with no code file stops the start, so the repair comes before the check and the script process.
+  await repairCodeFolders({ folders: storeCode, modelFolder: model, log })
+  if (productCode !== undefined && product !== undefined) {
+    await repairCodeFolders({ folders: productCode, modelFolder: product, log: productLog })
+  }
+  if (existsSync(views)) {
+    await logRefusedViewFiles(views, log)
+  }
+  if (productViews !== undefined) {
+    await logRefusedViewFiles(productViews, productLog)
+  }
+  if (productScripts !== undefined) {
+    await checkScripts(productScripts, log)
   }
 
   let host: ScriptHost | undefined
@@ -504,6 +551,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       product,
       port: hubPort,
       log,
+      code: { store: storeCode, ...(productCode === undefined ? {} : { product: productCode }) },
+      ...(options.onCodeSync === undefined ? {} : { onCodeSync: options.onCodeSync }),
+      ...(options.holdCodeWrite === undefined ? {} : { holdCodeWrite: options.holdCodeWrite }),
       subsystems: product === undefined ? undefined : [createConstructList()],
       ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
       ...(options.onAssetScan === undefined ? {} : { onAssetScan: options.onAssetScan }),
@@ -516,6 +566,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           onStart: async (hub: Hub) => {
             attached = await attachScriptHost(hub, scriptHost, {
               onLine: log,
+              ...(scripts === undefined ? {} : { codeDigest: digestOf(hub) }),
               ...(options.holdScriptsStart === undefined ? {} : { holdScriptsStart: options.holdScriptsStart }),
             })
           },
@@ -609,6 +660,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         logLevel: 'warn',
         plugins: [
           ...(options.plugins ?? []),
+          viewFilesPlugin([views, ...(productViews === undefined ? [] : [productViews])], log),
           productViewsPlugin(productViews),
           productBytesPlugin(() => manager, {
             entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,

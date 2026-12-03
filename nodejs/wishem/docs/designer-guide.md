@@ -54,7 +54,7 @@ my-game/
   product/scripts/            the scripts of your product (empty)
 ```
 
-The project needs no `npm install`. The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes its cache to `.wishem/`.
+The project needs no `npm install`. The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
 
 ## Start the workbench
 
@@ -202,6 +202,33 @@ While the callout shows, no handler runs. You can still change the title and the
 ### Undo
 
 An undo is a rewind. A rewind restores the model and the part of the scripts of the target. The writes of a handler go back with their input. You cannot undo a write of a script alone.
+
+A rewind also takes the code files back: the scripts, the views, the sidecars, and the text helper files of the workbench and of the product. Each file goes back to its text at that position. This includes a hand edit that you made later, and a file that no wish changed. A definition and the code that uses it go back together.
+
+Wishem moves each file that the rewind replaces to `.wishem/replaced/<time>-<4 hex>/` of the model folder (`workbench/model/` or `product/model/`), with its name, in the folder `scripts/` or `views/`. The terminal shows a line for each write and for the rewind:
+
+```
+wishem: wrote <path> (the file before it: <model folder>/.wishem/replaced/<time>-<4 hex>/scripts/<file>)
+wishem: the rewind replaced hand edits of scripts/Count.ts, views/Count.tsx. They are in <folder>. A rewind to 41 restores them.
+```
+
+To go back to the hand edits, rewind to the number in the line (41 in the example). Do this in the same run, because the record holds the undone positions. Or copy a file from the folder. Wishem never removes the folders of `.wishem/replaced/`. You can remove them. A person who removes `.wishem/` also removes them.
+
+These files are code files:
+
+- In `scripts/`: `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, and `.json`.
+- In `views/`: `.ts`, `.tsx`, `.mts`, `.js`, `.jsx`, `.mjs`, `.json`, `.css`, and `.svg`.
+- A file is not a code file when its name ends with `.script.gen.ts`, `.view.gen.ts`, `.test.ts`, or `.test.tsx`, when it is in a sub-folder, or when it is not a regular file. A file of more than 256 KiB is not kept.
+
+Some limits apply:
+
+- An undo restores no file of a sub-folder. It removes no file that was not state at that position. The terminal shows `wishem: <path> is not removed: it was not state at that position`.
+- For a very short time (about 0.06 ms, at most 5 ms), the path of a file that Wishem writes has no file. A program that opens the file then gets an error, and the program must tell you. Save the file again after an error.
+- A program that keeps a file open and writes later writes to the replaced file, not to the path. When the model folder is on a different file system, Wishem copies the file. A text that a program writes through an open handle after the copy is lost.
+- When the file system of a folder has no hard links, the terminal shows `wishem: the folder <path> has no hard links, so a save at the moment of a write can be lost`. The line comes before the first write. Wishem keeps the text that it replaces.
+- When the workbench stops during a write, a file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
+- When the start of a product construct failed with edited code, a rewind restores the files. Press `Run` (`Stop`, then `Run`) after the rewind to run the restored code.
+- In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. A save of a workbench view in the install is in the state, and an undo does not restore it. The terminal shows `wishem: the folder <path> is only read, so the state follows its files`.
 
 ### What a workbench script can reach
 

@@ -223,6 +223,15 @@ export default defineConfig({
       },
     },
     {
+      name: 'code',
+      testMatch: 'code.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: RUN_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'order',
       testMatch: 'order-enabled.guide.spec.ts',
       use: {

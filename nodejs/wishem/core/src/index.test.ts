@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as byteIndex from './byte-index.js'
+import * as code from './code.js'
 import * as enabled from './enabled.js'
 import { isEqual } from './equality.js'
 import { ModelError } from './errors.js'
@@ -36,6 +37,15 @@ describe('the package exports', () => {
     expect(api.byteIndexInputs).toBe(byteIndex.byteIndexInputs)
     expect(api.normalizeMediaType).toBe(byteIndex.normalizeMediaType)
     expect(api.bytesProblems).toBe(byteIndex.bytesProblems)
+  })
+
+  it('gives the code part and its helpers', () => {
+    expect(api.createCode).toBe(code.createCode)
+    expect(api.codeInputs).toBe(code.codeInputs)
+    expect(api.setFilesType).toBe(code.setFilesType)
+    expect(api.isCodeFileName).toBe(code.isCodeFileName)
+    expect(api.isCodePath).toBe(code.isCodePath)
+    expect(api.CODE_LIMITS).toBe(code.CODE_LIMITS)
   })
 
   it('gives FIELD_TYPES with the eight field types', () => {
