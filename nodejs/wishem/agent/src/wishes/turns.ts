@@ -1,5 +1,5 @@
 import { TAG_OF } from './answer.js'
-import type { AgentPart, WishEntry } from './wish-list.js'
+import type { AgentPart, WishEntry, WishTurn } from './wish-list.js'
 
 /**
  * The number of turns that a wish carries.
@@ -56,7 +56,7 @@ export const turnReply = (entry: WishEntry): string => {
 /**
  * The last turns for a new wish: the last entries that ended, oldest first, with each text cut to the limit.
  */
-export const lastTurns = (part: AgentPart): { wish: string; reply: string }[] =>
+export const lastTurns = (part: AgentPart): WishTurn[] =>
   part.wishes
     .filter(isEnded)
     .slice(-TURN_COUNT)
