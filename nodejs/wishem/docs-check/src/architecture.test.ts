@@ -110,6 +110,12 @@ describe('the system context diagram', () => {
     expect(svg).toContain('Designer')
     expect(svg).toContain('End user')
   })
+
+  it('shows the Claude command and Anthropic', () => {
+    const svg = readFileSync(join(architectureFolder, 'context-light.svg'), 'utf8')
+    expect(svg).toContain('>Claude command</text>')
+    expect(svg).toContain('>Anthropic</text>')
+  })
 })
 
 describe('the container diagram', () => {
@@ -156,6 +162,13 @@ describe('the container diagram', () => {
     expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(6)
   })
 
+  it('shows the agent process and its reaper', () => {
+    for (const name of ['Agent process', 'Agent reaper']) {
+      expect(svg).toContain(`>${name}</text>`)
+    }
+    expect(svg).toContain('Wishem has thirty-three containers.')
+  })
+
   it('shows the Godot export container and the command process that exports', () => {
     expect(svg).toContain('Godot export')
     expect(svg).toContain('Exports the')
@@ -166,6 +179,7 @@ describe('the container diagram', () => {
     expect(lines.sort()).toEqual([
       'Example: sample-product',
       'Example: sample-product',
+      'Package: agent',
       'Package: agent',
       'Package: command',
       'Package: construct-manager',

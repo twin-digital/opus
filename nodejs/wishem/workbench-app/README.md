@@ -43,6 +43,8 @@ The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both t
 - `runWorkbench` starts the workbench and keeps it until `SIGINT` or `SIGTERM`. It puts the signal handlers in place before the start. It ends the process: exit code 0 after a stop, and exit code 1 after a start that failed. The `start` script calls it after it reads the arguments.
 
 - `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, and `close()`. It does not end the process.
+- `agent` is the adapter of the agent subsystem (an `AgentAdapter`). The default is the Claude adapter. Only a test sets it.
+- `claudeCommand` is the program and its first arguments that replace `claude` in the Claude adapter. The default is `claude`. Only a test sets it. No environment variable sets it. `tests/start-fake.ts` starts the workbench with the fake command of `agent/tests/fake-claude.mjs`.
 - `callTimeoutMs`, `startTimeoutMs`, and `holdScriptsStart` are limits and a hold point for tests of the workbench scripts. The defaults are 5000, 20000, and no hold.
 - `cacheDir` is the cache folder of the page server. It goes to the option `cacheDir` of Vite. The default is the default of Vite, `node_modules/.vite` of the package. Set it when the folder of the package is read-only.
 - `serveFolders` is a list of more folders that the page server can serve through `/@fs/`. The default is none. The page server also serves the workspace root and `productViews`. A request for a file of a different folder gets the status 403.
@@ -202,6 +204,10 @@ wishem: workbench at http://127.0.0.1:42379/
 ```
 
 The tool server reads the folders `--views` and `--scripts` for the target `workbench`, and checks the code of a workbench view with the source folder of the page as its import root. With `--product`, it reads `--product-views` and `--product-scripts` for the target `product`. The tools `checkScript` and `checkView` check code in a child process of the tool server. They write no file. The script prints no token: only the code that opens a wish session gets a token. `startWorkbench` gives that code `Workbench.tools`, a `ToolServer`. The option `toolPort` of `WorkbenchOptions` selects the port, for a test only. The stop of the script stops the tool server before the construct manager. When the tool server cannot listen, the script prints `wishem: the tool server cannot start on 127.0.0.1:<port>: <reason>`, stops each part that it started, and ends with exit code 1.
+
+### The agent subsystem
+
+The workbench construct has the model subsystem `agent` (the wish list), also with no product. After the tool server starts, the script attaches the agent subsystem (`attachAgent`) with the tool server and the Claude adapter, or with the adapter of the option `agent`. A link client sends `agent/wish` to start a wish. The terminal shows the lines `wishem: agent: wish <id> started`, and `done`, `stopped`, or `failed` at the end. When no command `claude` is in the path, the entry of the wish is `failed` with the problem `not-installed`, and the workbench runs on. The stop of the script closes the agent subsystem, then the tool server. A failure of the start after the agent subsystem attached closes it. No process of the agent is left.
 
 ### Send tool calls from a file
 
