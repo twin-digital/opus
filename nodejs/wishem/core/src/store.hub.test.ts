@@ -744,6 +744,38 @@ describe('the inputs of the component types, fields, and components in a hub', (
       expect(assetOf(hub).components.map((component) => component.id)).toEqual([K_IMAGE, K_SECOND])
       expect(assetOf(hub).components[0]?.fields).toEqual({ [F_BYTES]: H2 })
     })
+
+    it('removes the added component of an asset with a rewind of add-component', async () => {
+      const { hub, form } = await startAsset()
+      const added = storeInputs().addComponent({
+        asset: A1,
+        component: { id: K_NEW, type: COUNTER, fields: { [F_COUNT]: 7 } },
+      })
+      expect(await form.submit(added)).toEqual({ ok: true, seq: 2 })
+      expect(assetOf(hub).components.map((component) => component.id)).toEqual([K_IMAGE, K_SECOND, K_NEW])
+      expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+      expect(assetOf(hub).components.map((component) => component.id)).toEqual([K_IMAGE, K_SECOND])
+      expect(assetOf(hub).components[0]?.fields).toEqual({ [F_BYTES]: H2 })
+    })
+
+    it('gives an equal part with a replay of the inputs for the components of an asset', async () => {
+      const { hub, form } = await startAsset()
+      const inputs = storeInputs()
+      const submitted = [
+        inputs.addComponent({ asset: A1, component: { id: K_NEW, type: COUNTER, fields: { [F_COUNT]: 7 } } }),
+        inputs.setField({ component: K_NEW, field: F_COUNT, value: 8 }),
+        inputs.removeComponent({ component: K_SECOND }),
+      ]
+      for (const input of submitted) {
+        expect(await form.submit(input)).toMatchObject({ ok: true })
+      }
+      const replay = createHub({
+        subsystems: [createStore({ model: withAsset })],
+        record: { start: { seq: 0, state: { store: withAsset } }, inputs: hub.record() },
+      })
+      expect(partOf(replay)).toEqual(partOf(hub))
+      expect(assetOf(replay).components.map((component) => component.id)).toEqual([K_IMAGE, K_NEW])
+    })
   })
 })
 
