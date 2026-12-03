@@ -29,3 +29,5 @@ Sublead 2 (2026-12-03): T4-I13 fixed (15cfb3cf), T4-I23 fixed (098ba138), re-rev
 Sublead 3 (2026-12-03):
 
 | 6 | done, re-review clean | see ship | I1-I4 fixed; M1, M2 deferred. Lead check: rule 3 sends only `loaded`, right. Node.js 24 and 26. Reports `.superpowers/t6-*.txt`. IDs `T7-` next. |
+
+| 7 | done, review clean (4 Minor) | see ship | M1-M4 deferred. Node.js 24 and 26. Child tests run dist: build update and construct-manager first. Reports `.superpowers/t7-*.txt`. IDs `T8-` next. |

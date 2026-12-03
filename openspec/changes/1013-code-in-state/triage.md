@@ -72,3 +72,7 @@ T6-I3 | I | no-reload claim could not fail (equal titles) | fixed | distinct tit
 T6-M1 | M | reloadFailed and scan error of undone code are not dropped | deferred | follow-up #1175: spec names only loads with a digest
 T6-M2 | M | spec text and scenarios differ on update/reload of restored code | deferred | follow-up #1175: spec unclear, lead confirms
 T6-I4 | I | scan helper waitFor had the default 1 s limit | fixed | WAIT_LIMIT_MS passed; 7 tests pass; text-only change to a test limit, no re-review
+T7-M1 | M | second digest compare in loadPart cannot fail | deferred | follow-up #1175: spec names the check, lead decides to keep
+T7-M2 | M | changeset joins two changes in one file | deferred | follow-up #1175: task asks for one file, lead confirms
+T7-M3 | M | update README has no entry for createVersionLibrary | deferred | follow-up #1175: task and spec silent
+T7-M4 | M | child timer not cleared on spawn error; 3 children can need 90 s | deferred | follow-up #1175: no failure seen, no process left
