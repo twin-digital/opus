@@ -140,4 +140,13 @@ export interface ScriptSet {
 
 export class ScriptError extends Error {
   override name = 'ScriptError'
+  /**
+   * The real folder of the product package whose code caused the error, or `undefined`.
+   */
+  readonly packageFolder: string | undefined
+
+  constructor(message: string, options: { packageFolder?: string | undefined } = {}) {
+    super(message)
+    this.packageFolder = options.packageFolder
+  }
 }

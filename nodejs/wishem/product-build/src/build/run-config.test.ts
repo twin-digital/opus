@@ -71,12 +71,27 @@ describe('runConfig', () => {
     expect(config.logLevel).toBe('warn')
   })
 
-  it.each(['run', 'construct'] as const)('builds one file for Node.js 24 with no source map (%s)', (entry) => {
+  it('gives construct.mjs a hidden source map with no source text', () => {
+    const config = runConfig({ entry: 'construct', outDir: '/out' })
+    const output = (config.build?.rolldownOptions?.output ?? {}) as { sourcemapExcludeSources?: unknown }
+
+    expect(config.build?.sourcemap).toBe('hidden')
+    expect(output.sourcemapExcludeSources).toBe(true)
+  })
+
+  it('gives run.mjs no source map', () => {
+    const config = runConfig({ entry: 'run', outDir: '/out' })
+    const output = (config.build?.rolldownOptions?.output ?? {}) as { sourcemapExcludeSources?: unknown }
+
+    expect(config.build?.sourcemap).toBe(false)
+    expect(output.sourcemapExcludeSources).toBeUndefined()
+  })
+
+  it.each(['run', 'construct'] as const)('builds one file for Node.js 24 (%s)', (entry) => {
     const config = runConfig({ entry, outDir: '/out' })
     const output = (config.build?.rolldownOptions?.output ?? {}) as { codeSplitting?: unknown; format?: unknown }
 
     expect(config.build?.target).toBe('node24')
-    expect(config.build?.sourcemap).toBe(false)
     expect(output.codeSplitting).toBe(false)
     expect(output.format).toBe('es')
     expect(config.resolve?.conditions).toEqual(['source'])
