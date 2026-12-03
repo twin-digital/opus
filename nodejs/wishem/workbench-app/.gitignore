@@ -26,3 +26,14 @@
 .e2e-agent-ring-product-*/
 .e2e-agent-ring-scripts/
 .e2e-agent-ring-views/
+.e2e-base-wb-views/
+.e2e-product-wb-views/
+.e2e-list-wb-views/
+.e2e-refs-wb-views/
+.e2e-refs-write-wb-views/
+.e2e-scripts-wb-views/
+.e2e-stage-wb-views/
+.e2e-bytes-wb-views/
+.e2e-import-wb-views/
+.e2e-run-wb-views/
+.e2e-code-guide/

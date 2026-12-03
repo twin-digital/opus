@@ -33,6 +33,11 @@ export interface AttachScriptsOptions {
   onFault?: (fault: ScriptFault) => void
   /** The library of `createUpdate`. Default: none, so `reload` is refused. */
   library?: ScriptLibrary
+  /**
+   * The digest of the scripts of the code of the state, read after each `applied` event. Default: none.
+   * A rewind that restores that code, or that changes the digest, sends no handler of the undone code.
+   */
+  codeDigest?: () => string | undefined
 }
 
 const ignore = (): void => undefined
@@ -77,7 +82,13 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   let starting = false
   /** True when a rewind or a resume needed `update/start` while `starting` was true. */
   let restart = false
-  const { library } = options
+  const { library, codeDigest } = options
+  /** The value of `codeDigest` at the last `applied` event. */
+  let digestValue = codeDigest?.()
+  /** Each value of `codeDigest` of this run. */
+  const history = new Set<string>(digestValue === undefined ? [] : [digestValue])
+  /** The values that a rewind undid, except the value now. */
+  const undone = new Set<string>()
 
   const notify = (fault: ScriptFault) => {
     for (const listener of [...listeners]) {
@@ -161,8 +172,15 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   }
 
   /** After a rewind: sends the accepted code, and then the last loaded code. */
-  const restore = (part: UpdatePart) => {
-    bring(bring({ version: part.version, error: part.reloadError?.message ?? null }, accepted), loaded)
+  const restore = (part: UpdatePart, now: string | undefined, moved: boolean) => {
+    const own = { version: part.version, digest: part.digest }
+    const agrees = now !== undefined && (moved || now === part.digest)
+    const prepared = (code: Code): Code =>
+      agrees || (code.load !== undefined && undone.has(code.load.digest)) ? { load: own, failure: code.failure } : code
+    bring(
+      bring({ version: part.version, error: part.reloadError?.message ?? null }, prepared(accepted)),
+      prepared(loaded),
+    )
   }
 
   /** The hub applies the pause in the turn of the submit, or refuses or rejects it. */
@@ -207,11 +225,28 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       pause()
     }
     const rewound = input.type === 'hub/rewind'
+    const before = digestValue
+    const now = codeDigest?.()
+    digestValue = now
+    const moved = now !== undefined && now !== before
+    if (now !== undefined) {
+      history.add(now)
+      undone.delete(now)
+    }
+    if (rewound && moved) {
+      history.forEach((value) => {
+        if (value !== now) {
+          undone.add(value)
+        }
+      })
+    }
     const resumed =
       input.type === UPDATE_RESUME ||
       (input.type === 'time/set-running' && isRecord(input.payload) && input.payload.running === true)
     if (rewound) {
-      restore(part)
+      restore(part, now, moved)
+    } else if (moved && loaded.load?.digest === now && now !== part.digest) {
+      bring({ version: part.version, error: part.reloadError?.message ?? null }, loaded)
     }
     if ((rewound || resumed) && !part.begun && fault === null) {
       if (starting) {
@@ -234,6 +269,9 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   start()
   const reloaded = async (version: number, digest: string, changed: readonly string[]): Promise<ReloadResult> => {
     loaded = { load: { version, digest }, failure: null }
+    if (undone.has(digest) && codeDigest?.() !== digest) {
+      return { ok: true, version, changed }
+    }
     const result = await sendReload(version, digest)
     return result.ok ? { ok: true, version, changed } : result
   }

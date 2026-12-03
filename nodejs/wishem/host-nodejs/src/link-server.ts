@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { serveLink, webSocketChannel } from '@thrashplay/wishem-hub'
-import type { Hub, WebSocketLike } from '@thrashplay/wishem-hub'
+import type { Hub, ServeLinkOptions, WebSocketLike } from '@thrashplay/wishem-hub'
 import { WebSocketServer } from 'ws'
 
 export const LINK_PATH = '/link'
@@ -41,8 +41,10 @@ export interface LinkServer {
   close(): Promise<void>
 }
 
-/** Handles the `upgrade` event of the server for `LINK_PATH`. */
-export const attachLinkServer = (server: Server, hub: Hub): LinkServer => {
+/**
+ * Handles the `upgrade` event of the server for `LINK_PATH`. `options` goes to `serveLink` for each link.
+ */
+export const attachLinkServer = (server: Server, hub: Hub, options?: ServeLinkOptions): LinkServer => {
   const sockets = new WebSocketServer({ noServer: true })
   let closing: Promise<void> | undefined
 
@@ -55,7 +57,7 @@ export const attachLinkServer = (server: Server, hub: Hub): LinkServer => {
       sockets.handleUpgrade(request, socket, head, (webSocket) => {
         webSocketChannel(webSocket as unknown as WebSocketLike).then(
           (channel) => {
-            serveLink(hub, channel)
+            serveLink(hub, channel, options)
           },
           () => undefined,
         )

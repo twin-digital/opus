@@ -67,20 +67,45 @@ const watchLink = async () => {
       check()
     })
 
+  /**
+   * Waits until each match has an applied input after the inputs that earlier waits took, in any order.
+   * A hand edit of a script gives a `code/set-files` input and an `update/reload` input.
+   */
+  const together = (name: string, matches: ((input: RecordedInput) => boolean)[]): Promise<RecordedInput[]> => {
+    const from = cursor
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        listeners.delete(check)
+        reject(new Error(`Timeout of ${WAIT_MS} ms while waiting for: ${name}`))
+      }, WAIT_MS)
+      function check() {
+        const found = matches.map((match) => applied.slice(from).find(match))
+        if (found.every((input) => input !== undefined)) {
+          clearTimeout(timer)
+          listeners.delete(check)
+          cursor = applied.length
+          resolve(found)
+        }
+      }
+      listeners.add(check)
+      check()
+    })
+  }
+
   const values = () => {
     const model = output.read().store as Model
     const fields = model.entities[0].components[0].fields
     return { title: fields[TITLE], renames: fields[RENAMES] }
   }
   const update = () => output.read().update as UpdatePart
-  return { link, input: link.ports['guide-input'], next, values, update, applied }
+  return { link, input: link.ports['guide-input'], next, together, values, update, applied }
 }
 
 test('steps 3 to 9: the workbench scripts rename, send, reload, fault, resume, and rewind', async ({ page }) => {
   test.expect.configure({ timeout: WAIT_MS })
   const original = await readFile(join(scriptsFolder, 'AppBar.ts'), 'utf8')
   expect(original).toContain('+ 1 }')
-  const { link, input, next, values, update } = await watchLink()
+  const { link, input, next, together, values, update } = await watchLink()
   try {
     await page.goto('/')
     await expect(heading(page, 'Wishem')).toBeVisible()
@@ -102,31 +127,36 @@ test('steps 3 to 9: the workbench scripts rename, send, reload, fault, resume, a
     await expect(heading(page, 'Wishem')).toBeVisible()
     expect(values()).toEqual({ title: 'Wishem', renames: 1 })
 
-    // Step 5: `+ 10`, then rename. Inputs 4 and 5.
+    // Step 5: `+ 10`, then rename. Inputs 4 and 5 are the set-files and the reload, in any order. Input 6 is the rename.
     const reloaded = (version: number) =>
       next(`reload to version ${version}`, (applied) => {
         const payload = applied.payload as { version?: number } | null
         return applied.type === 'update/reload' && payload?.version === version
       })
-    const two = reloaded(2)
-    await writeOnce(scriptPath, original.replace('+ 1 }', '+ 10 }'))
-    expect((await two).seq).toBe(4)
+    const isReload = (version: number) => (applied: RecordedInput) =>
+      applied.type === 'update/reload' && (applied.payload as { version?: number } | null)?.version === version
+    const isSetFiles = (applied: RecordedInput) => applied.type === 'code/set-files'
+    const edited = async (text: string, version: number, first: number) => {
+      const both = together(`set-files and reload to version ${version}`, [isSetFiles, isReload(version)])
+      await writeOnce(scriptPath, text)
+      expect((await both).map((applied) => applied.seq).sort((a, b) => a - b)).toEqual([first, first + 1])
+    }
+    await edited(original.replace('+ 1 }', '+ 10 }'), 2, 4)
     const second = next('the second rename', (applied) => applied.type === 'store/set-field')
     await renameInPage(page, 'Wishem', 'Studio two')
-    expect((await second).seq).toBe(5)
+    expect((await second).seq).toBe(6)
     await expect(heading(page, 'Studio two')).toBeVisible()
     expect(values()).toEqual({ title: 'Studio two', renames: 11 })
 
-    // Step 6: `changed` throws. Inputs 6 and 7. The press of Reset title gives no input.
-    const three = reloaded(3)
-    await writeOnce(
-      scriptPath,
+    // Step 6: `changed` throws. Inputs 7 and 8, then the rename 9. The press of Reset title gives no input.
+    await edited(
       original.replace('+ 1 }', '+ 10 }').replace('changed: (', "changed: () => { throw new Error('boom') }, old: ("),
+      3,
+      7,
     )
-    expect((await three).seq).toBe(6)
     const third = next('the third rename', (applied) => applied.type === 'store/set-field')
     await renameInPage(page, 'Studio two', 'Studio three')
-    expect((await third).seq).toBe(7)
+    expect((await third).seq).toBe(9)
     const callout = page.getByRole('alert').filter({ hasText: 'Script error' })
     await expect(callout).toContainText(
       'The script AppBar failed at the event changed: boom. Correct the script, then press Resume.',
@@ -139,26 +169,28 @@ test('steps 3 to 9: the workbench scripts rename, send, reload, fault, resume, a
       page.getByText('The title is not reset. A fault of the script AppBar holds the construct.'),
     ).toBeVisible()
 
-    // Step 7: the original script, Resume, Reset title. Inputs 8, 9, and 10.
-    const four = reloaded(4)
-    await writeOnce(scriptPath, original)
-    expect((await four).seq).toBe(8)
+    // Step 7: the original script, Resume, Reset title. Inputs 10 and 11, then 12 and 13.
+    await edited(original, 4, 10)
     await expect(callout).toContainText('The construct has the new code. Press Resume to continue.')
     const resumed = next('update/resume', (applied) => applied.type === 'update/resume')
     await callout.getByRole('button', { name: 'Resume' }).click()
-    expect((await resumed).seq).toBe(9)
+    expect((await resumed).seq).toBe(12)
     await expect(callout).toHaveCount(0)
     const again = next('update/send after the resume', (applied) => applied.type === 'update/send')
     await reset.click()
-    expect((await again).seq).toBe(10)
+    expect((await again).seq).toBe(13)
     await expect(heading(page, 'Wishem')).toBeVisible()
     const before = values()
     expect(before).toEqual({ title: 'Wishem', renames: 12 })
 
-    // Step 9: rewind to the input of step 3. Input 11, then the reload of the port, input 12.
-    const restored = reloaded(4)
-    expect(await input.submit(hubInputs.rewind(renamed.seq))).toMatchObject({ ok: true })
-    expect((await restored).seq).toBe(12)
+    // Step 9: edit the script, then rewind to the input of step 3. The rewind restores the file, and the watch loads it
+    // as the version 6. The sequence numbers are those of the results.
+    await edited(original.replace('+ 1 }', '+ 20 }'), 5, 14)
+    const restored = reloaded(6)
+    const rewound = await input.submit(hubInputs.rewind(renamed.seq))
+    expect(rewound).toMatchObject({ ok: true })
+    expect((await restored).seq).toBeGreaterThan((rewound as { seq: number }).seq)
+    expect(await readFile(scriptPath, 'utf8')).toBe(original)
     const after = values()
     expect(after).toEqual({ title: 'Wishem studio', renames: 1 })
     expect(after).not.toEqual(before)

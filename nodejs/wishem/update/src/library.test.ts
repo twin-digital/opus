@@ -1,6 +1,6 @@
 import type { ScriptSet } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
-import { createScriptLibrary } from './library.js'
+import { createScriptLibrary, createVersionLibrary } from './library.js'
 
 const set = (digest: string, names: string[] = ['Count']): ScriptSet => ({
   scripts: names.map((name) => ({ name, componentType: 'ct_x', props: {}, handlers: {} })),
@@ -45,5 +45,86 @@ describe('createScriptLibrary', () => {
       expect(Object.isFrozen(kept.scripts)).toBe(true)
       expect(Object.isFrozen(kept.digests)).toBe(true)
     }
+  })
+})
+
+describe('createVersionLibrary', () => {
+  it('holds a gap: no set for a version that the map does not have', () => {
+    const library = createVersionLibrary(
+      new Map([
+        [1, set('d1')],
+        [4, set('d4')],
+      ]),
+    )
+    expect(library.get(1)?.digest).toBe('d1')
+    expect(library.get(4)?.digest).toBe('d4')
+    expect(library.get(2)).toBeUndefined()
+    expect(library.get(3)).toBeUndefined()
+    expect(library.get(5)).toBeUndefined()
+    expect(library.latest).toBe(4)
+  })
+
+  it('gives an added set the version after the last version, also after a gap', () => {
+    const library = createVersionLibrary(
+      new Map([
+        [1, set('d1')],
+        [4, set('d4')],
+      ]),
+    )
+    expect(library.add(set('d5'))).toBe(5)
+    expect(library.latest).toBe(5)
+    expect(library.get(5)?.digest).toBe('d5')
+    expect(library.add(set('d6'))).toBe(6)
+  })
+
+  it('takes the last version from the largest key, not from the order of the map', () => {
+    const library = createVersionLibrary(
+      new Map([
+        [3, set('d3')],
+        [1, set('d1')],
+      ]),
+    )
+    expect(library.latest).toBe(3)
+    expect(library.add(set('d4'))).toBe(4)
+  })
+
+  it('gives the version 1 an empty set with the digest "" when the map has no version 1', () => {
+    const library = createVersionLibrary(new Map([[3, set('d3')]]))
+    expect(library.get(1)).toEqual({ scripts: [], digests: {}, digest: '' })
+    expect(library.get(2)).toBeUndefined()
+    expect(library.get(3)?.digest).toBe('d3')
+    expect(library.latest).toBe(3)
+  })
+
+  it('keeps the version 1 of the map', () => {
+    const library = createVersionLibrary(new Map([[1, set('d1')]]))
+    expect(library.get(1)?.digest).toBe('d1')
+    expect(library.latest).toBe(1)
+  })
+
+  it('makes a library with the empty version 1 from an empty map', () => {
+    const library = createVersionLibrary(new Map())
+    expect(library.get(1)).toEqual({ scripts: [], digests: {}, digest: '' })
+    expect(library.latest).toBe(1)
+    expect(library.add(set('d2'))).toBe(2)
+  })
+
+  it('freezes the sets, and does not follow a later change of the map', () => {
+    const sets = new Map([[1, set('d1')]])
+    const library = createVersionLibrary(sets)
+    sets.set(2, set('d2'))
+    expect(library.get(2)).toBeUndefined()
+    expect(library.latest).toBe(1)
+    const kept = library.get(1) as ScriptSet
+    expect(Object.isFrozen(kept)).toBe(true)
+    expect(Object.isFrozen(kept.scripts)).toBe(true)
+    expect(Object.isFrozen(kept.digests)).toBe(true)
+  })
+
+  it('gives undefined for a version that is not a positive integer', () => {
+    const library = createVersionLibrary(new Map([[1, set('d1')]]))
+    expect(library.get(0)).toBeUndefined()
+    expect(library.get(-1)).toBeUndefined()
+    expect(library.get(1.5)).toBeUndefined()
   })
 })

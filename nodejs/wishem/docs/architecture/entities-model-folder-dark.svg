@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 792" width="960" height="792" role="img" aria-labelledby="title desc">
 <title id="title">Entity diagram: the model folder</title>
-<desc id="desc">The model folder has seven entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file.</desc>
+<desc id="desc">The model folder has eight entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.</desc>
 <defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.5"/></filter></defs>
 <rect width="960" height="792" fill="#121222"/>
 <text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#ececf3" text-anchor="start">Entity diagram: the model folder</text>
@@ -51,6 +51,11 @@
 <path d="M542 648 h290" stroke="#45455d"/>
 <text x="554" y="664" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#c2d0ea" text-anchor="start">PK</text>
 <text x="606" y="664" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#ececf3" text-anchor="start">id</text>
+<rect x="48" y="612" width="290" height="64" rx="12" fill="#1b1b30" stroke="#45455d" filter="url(#shadow)"/>
+<text x="60" y="636" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#ececf3" text-anchor="start">ReplacedFile</text>
+<path d="M48 648 h290" stroke="#45455d"/>
+<text x="60" y="664" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#c2d0ea" text-anchor="start">PK</text>
+<text x="112" y="664" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#ececf3" text-anchor="start">path</text>
 <path d="M338 114 L542 114" fill="none" stroke="#6b6b88" stroke-width="2"/>
 <path d="M348 107 L348 121 M354 107 L354 121" fill="none" stroke="#6b6b88" stroke-width="2" stroke-linecap="round"/>
 <path d="M528 114 L542 121 M528 114 L542 114 M528 114 L542 107" fill="none" stroke="#6b6b88" stroke-width="2" stroke-linecap="round"/>

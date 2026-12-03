@@ -933,6 +933,7 @@ describe('the exports of the package', () => {
       'createScriptLibrary',
       'createUpdate',
       'createUpdateSubsystem',
+      'createVersionLibrary',
       'createWritesStore',
       'scriptWrites',
     ])

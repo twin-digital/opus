@@ -1,13 +1,24 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { createByteIndex, createStore, ModelError, validateModel } from '@thrashplay/wishem-core'
-import type { ByteIndexPart, Model, Problem } from '@thrashplay/wishem-core'
+import {
+  createByteIndex,
+  createCode,
+  createStore,
+  ModelError,
+  setFilesType,
+  validateModel,
+} from '@thrashplay/wishem-core'
+import type { ByteIndexPart, CodeRole, Model, Problem } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
 import { withBytes } from './bytes-handler.js'
 import type { BytesSource } from './bytes-handler.js'
 import { createByteStore } from './byte-store.js'
 import type { StoredBytes } from './byte-store.js'
+import { readCodeFolders } from './code-folders.js'
+import type { CodeFolders } from './code-folders.js'
+import { attachCodeStorage } from './code-storage.js'
+import type { CodeStorage, CodeSync } from './code-storage.js'
 import { contentHash } from './content-hash.js'
 import { formatProblem } from './format.js'
 import { LINK_PATH } from './link-server.js'
@@ -16,6 +27,7 @@ import type { ModelBytes } from './model-bytes.js'
 import { attachModelFolderStorage } from './model-folder-storage.js'
 import type { AssetScan, AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
 import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
+import { repairCodeFolders } from './repair-code-folders.js'
 import { serveHub } from './serve-hub.js'
 import type { HubServer } from './serve-hub.js'
 
@@ -24,6 +36,8 @@ export { LINK_PATH }
 export const PRODUCT_ID = 'product'
 export const PRODUCT_FILES_ID = 'product-files'
 export const PRODUCT_FILES_WRITER_ID = 'product-files-writer'
+export const CODE_ID = 'code'
+export const PRODUCT_CODE_ID = 'product-code'
 export const BYTES_ID = 'bytes'
 export const PRODUCT_BYTES_ID = 'product-bytes'
 
@@ -52,6 +66,19 @@ export interface ConstructOptions {
   onStorageIdle?: (store: 'store' | 'product') => void
   /** Replaces the store `store`. The last subsystem of the list has the ID `store`. */
   wrapStore?: (store: ModelSubsystem<Model>) => readonly ModelSubsystem[]
+  /**
+   * The code folders of the model (`store`, the part `code`) and of the product (`product`, the part `product-code`).
+   * A folder with no code folder has no code part. `product` needs the option `product`.
+   */
+  code?: { readonly store?: CodeFolders; readonly product?: CodeFolders }
+  /**
+   * For tests: called when each job of a code storage ends.
+   */
+  onCodeSync?: (store: 'store' | 'product', sync: CodeSync) => void
+  /**
+   * For tests: a job of a code storage waits for it one time, after it prepared its writes and before it writes.
+   */
+  holdCodeWrite?: (store: 'store' | 'product', paths: readonly string[]) => Promise<void>
   /**
    * Runs in the task of `hub.start()`. When it is given, the link serves and the watch of each storage subsystem
    * start only after it ends. A rejection stops the start.
@@ -119,6 +146,14 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   const nameProduct = (line: string) =>
     /^wishem: (problem|warning) in /.test(line) ? line : line.replace(/^wishem: /, 'wishem: product: ')
 
+  const hasFolders = (folders: CodeFolders | undefined): folders is CodeFolders =>
+    folders?.scripts !== undefined || folders?.views !== undefined
+  const storeCode = hasFolders(options.code?.store) ? options.code.store : undefined
+  const productCode = hasFolders(options.code?.product) ? options.code.product : undefined
+  if (productCode !== undefined && options.product === undefined) {
+    throw new Error('the code folders of a product need a product')
+  }
+
   const readValid = async (target: string, absolute: boolean, targets?: readonly Model[]) => {
     const read = await readModelFolder(target)
     const checked = read.data === undefined ? undefined : validateModel(read.data, { targets })
@@ -180,6 +215,40 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     await keepFiles(options.product, productInitial.bytes)
   }
 
+  const productLog = (line: string) => {
+    log(nameProduct(line))
+  }
+  const codeTargets = [
+    { id: CODE_ID, name: 'store' as const, folders: storeCode, modelFolder: folder, log },
+    ...(options.product === undefined ?
+      []
+    : [
+        {
+          id: PRODUCT_CODE_ID,
+          name: 'product' as const,
+          folders: productCode,
+          modelFolder: options.product,
+          log: productLog,
+        },
+      ]),
+  ].flatMap((target) => (target.folders === undefined ? [] : [{ ...target, folders: target.folders }]))
+  const codeReads = new Map<string, Awaited<ReturnType<typeof readCodeFolders>>>()
+  for (const target of codeTargets) {
+    await repairCodeFolders({ folders: target.folders, modelFolder: target.modelFolder, log: target.log })
+    const read = await readCodeFolders(target.folders)
+    codeReads.set(target.id, read)
+    for (const [key, reason] of read.held) {
+      const slash = key.indexOf('/')
+      const root = target.folders[key.slice(0, slash) as CodeRole] as string
+      target.log(`wishem: ${path.join(root, key.slice(slash + 1))} is not kept in the state: ${reason}`)
+    }
+    for (const [role, reason] of read.unreadable) {
+      target.log(
+        `wishem: the folder ${target.folders[role] as string} cannot be read, so its code is not kept: ${reason.reason}`,
+      )
+    }
+  }
+
   const store = createStore({ model: first, byteIndex: BYTES_ID })
   const productStore =
     productFirst === undefined || productInitial?.bytes === undefined ?
@@ -198,6 +267,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
       ...(mountedProduct === undefined || productInitial?.bytes === undefined ?
         []
       : [createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }), mountedProduct]),
+      ...codeTargets.map((target) => createCode({ id: target.id, files: codeReads.get(target.id)?.files })),
       ...(options.subsystems ?? []),
     ],
     onError: (error) => {
@@ -219,7 +289,8 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
       onIdle: () => options.onStorageIdle?.(STORE_ID),
     }),
   ]
-  const closeStorages = () => Promise.all(storages.map((storage) => storage.close()))
+  const codeStorages: CodeStorage[] = []
+  const closeStorages = () => Promise.all([...storages, ...codeStorages].map((storage) => storage.close()))
   if (options.product !== undefined && productFirst !== undefined && productInitial?.bytes !== undefined) {
     try {
       storages.push(
@@ -247,6 +318,30 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }
   }
 
+  try {
+    for (const target of codeTargets) {
+      codeStorages.push(
+        attachCodeStorage({
+          hub,
+          id: target.id,
+          folders: target.folders,
+          modelFolder: target.modelFolder,
+          first: codeReads.get(target.id) as NonNullable<ReturnType<typeof codeReads.get>>,
+          log: target.log,
+          onSync: (sync) => options.onCodeSync?.(target.name, sync),
+          holdWrite:
+            options.holdCodeWrite === undefined ?
+              undefined
+            : (paths) => options.holdCodeWrite?.(target.name, paths) ?? Promise.resolve(),
+        }),
+      )
+    }
+  } catch (error) {
+    await closeStorages()
+    throw error
+  }
+  const refusedInputs = codeTargets.map((target) => setFilesType(target.id))
+
   const stopHub = () => {
     if (hub.status === 'running') {
       hub.stop()
@@ -261,7 +356,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   let server: HubServer
   if (options.onStart === undefined) {
     try {
-      server = await serveHub(hub, { port, handleRequest })
+      server = await serveHub(hub, { port, handleRequest, refusedInputs })
     } catch (error) {
       await closeStorages()
       throw error
@@ -271,7 +366,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     hub.start()
     try {
       await options.onStart(hub)
-      server = await serveHub(hub, { port, handleRequest })
+      server = await serveHub(hub, { port, handleRequest, refusedInputs })
     } catch (error) {
       stopHub()
       await closeStorages()
@@ -280,7 +375,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   }
 
   try {
-    storages.forEach((storage) => {
+    ;[...storages, ...codeStorages].forEach((storage) => {
       storage.watch()
     })
   } catch (error) {

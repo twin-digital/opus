@@ -17,6 +17,8 @@ export interface AttachScriptHostOptions {
   onScan?: (scan: HostScan & { submitted?: Promise<unknown> }) => void
   /** For tests: `update/start` waits for this promise. */
   holdScriptsStart?: Promise<void>
+  /** The digest of the scripts of the code of the state. See `AttachScriptsOptions.codeDigest`. Default: none. */
+  codeDigest?: () => string | undefined
 }
 
 export interface AttachedScriptHost {
@@ -155,6 +157,7 @@ export const attachScriptHost = async (
       await options.holdScriptsStart
     }
     port = attachScripts(hub, {
+      ...(options.codeDigest === undefined ? {} : { codeDigest: options.codeDigest }),
       onFault: (fault) => {
         print(faultLine(fault))
         if (fault.script === UPDATE_ID) {

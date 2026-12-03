@@ -31,6 +31,8 @@
 // ESLint ignores, and its model is in `.e2e-run-model/`.
 // With `--scripts`, the workbench runs the scripts of the base workbench from a copy in `.e2e-scripts/`, and its model is
 // in `.e2e-scripts-model/`.
+// Each server has its own copy of `src/views/` (no test file) in `.e2e-<mode>-wb-views/`, with the mode `base`,
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, or `run`.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
@@ -135,11 +137,28 @@ const scriptsCopy = resolve(
   : withBytes ? '.e2e-bytes-scripts'
   : '.e2e-run-scripts',
 )
+// The views of the workbench: a copy for each mode, so that no rewind writes a file of `src/views/`.
+const modeName =
+  withImport ? 'import'
+  : withBytes ? 'bytes'
+  : withStageSend ? 'stage'
+  : withRefsWrite ? 'refs-write'
+  : withScripts ? 'scripts'
+  : withList ? 'list'
+  : withRefs ? 'refs'
+  : withRun ? 'run'
+  : withProduct ? 'product'
+  : 'base'
+const workbenchViewsCopy = resolve(root, `.e2e-${modeName}-wb-views`)
 const refsWriteScriptsCopy = resolve(root, '.e2e-refs-write-scripts')
 const workbenchScriptsCopy = resolve(root, '.e2e-scripts')
 
 // Overwrites files. Deletes nothing.
 await cp(modelFolder, copy, { recursive: true })
+await cp(resolve(root, 'src', 'views'), workbenchViewsCopy, {
+  recursive: true,
+  filter: (source) => !/\.test\.tsx?$/.test(source),
+})
 if (withRefsWrite) {
   const fixture = resolve(root, 'tests', 'fixtures', 'refs-write')
   await cp(resolve(fixture, 'model'), copy, { recursive: true })
@@ -258,6 +277,7 @@ const agentRingRoute: Plugin = {
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
+  views: workbenchViewsCopy,
   ...(withScripts ? { scripts: workbenchScriptsCopy } : {}),
   ...(withRefsWrite ? { scripts: refsWriteScriptsCopy } : {}),
   product: withProduct ? productCopy : undefined,

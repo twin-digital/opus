@@ -143,6 +143,15 @@ describe('watchScripts', () => {
     expect(await change()).toEqual(['Count.ts'])
   })
 
+  it('ignores a file that is not a code file', async () => {
+    start()
+    for (const name of ['Count.ts~', '.Count.ts.swp', '4913', 'notes.md', '.Count.ts.1a2b3c4d.tmp']) {
+      await write(name)
+    }
+    await write('Count.ts')
+    expect(await change()).toEqual(['Count.ts'])
+  })
+
   it('reports an error that names the folder when the folder is removed', { timeout: 15_000 }, async () => {
     start()
     await rm(folder, { recursive: true })

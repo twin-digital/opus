@@ -41,6 +41,7 @@ pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sam
 The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both take a `WorkbenchOptions` object. The options match the options of the command line (`scripts` and `noScripts` for `--scripts` and `--no-scripts`), and also have more options that the command line does not have.
 
 - `runWorkbench` starts the workbench and keeps it until `SIGINT` or `SIGTERM`. It puts the signal handlers in place before the start. It ends the process: exit code 0 after a stop, and exit code 1 after a start that failed. The `start` script calls it after it reads the arguments.
+
 - `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, and `close()`. It does not end the process.
 - `callTimeoutMs`, `startTimeoutMs`, and `holdScriptsStart` are limits and a hold point for tests of the workbench scripts. The defaults are 5000, 20000, and no hold.
 - `cacheDir` is the cache folder of the page server. It goes to the option `cacheDir` of Vite. The default is the default of Vite, `node_modules/.vite` of the package. Set it when the folder of the package is read-only.
@@ -51,6 +52,8 @@ import { runWorkbench } from '@thrashplay/wishem-workbench-app/scripts/start.js'
 
 await runWorkbench({ port: 0, hubPort: 0, cacheDir: '/project/.wishem/vite', serveFolders: ['/project'] })
 ```
+
+The workbench construct holds the code of its folders. The script keeps the part `code` for the scripts folder and the views folder of the workbench. With `--product` and a product scripts folder or a product views folder, it also keeps the part `product-code`. With `--no-scripts`, `code` holds no script. A rewind restores the files of both parts. Before the start, the script repairs the code folders of both targets: a write that a kill cut is put back before the check of the product scripts and before the start of the script process. The option `writeViews: false` makes the views folder of the workbench only read: a rewind writes no view file, and the part follows the disk. `wishem workbench` sets this option. The options `onCodeSync` and `holdCodeWrite` are for tests.
 
 ### Workbench scripts
 
@@ -397,7 +400,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has fifteen projects:
+`playwright.config.ts` has eighteen projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench at `127.0.0.1:4180`.
@@ -413,7 +416,10 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `scripts` runs `tests/scripts.guide.spec.ts` on the same server `--run` (`127.0.0.1:4186`). The test runs `play`, writes a `Color.ts` that throws from the third tick into `.e2e-run-scripts/`, and checks the line of the fault, the badge, and the callout. Then it presses `Resume` (the fault comes again), restores the script, and presses `Stop` and `Run`. At last it disables the `Color` component, steps two times, enables it again, and checks that the script got no tick in between. The test writes each script in one step (a temporary file in `.e2e-run-write/`, then a rename), and waits for each reload with `data-scripts-version` before it presses `Stop` and `Run`. The test restores the original `Color.ts` in a `finally` block and after each test.
 - `reload` runs `tests/reload.guide.spec.ts` on the same server `--run`. It has the steps 2 and 3 of the test guide of the change `844-script-reload`: a changed `Count.ts` runs in the running construct with the count kept, and a `Step back` and a `Step` run the code of the version at the tick.
 - `reload-faults` runs `tests/reload-faults.guide.spec.ts` on the same server `--run`. It has the steps 4 and 5: a file with an error gives the line of a failed reload while the construct runs the earlier code, and a corrected `Color.ts` gives the line `The construct has the new code`, and `Resume` runs it. The two files have two projects so that each file ends in less than 150 seconds.
+- `code` runs `tests/code.guide.spec.ts` on the same server `--run` (`127.0.0.1:4186`, no new server). The test runs `play` and takes a `MARK` through a client of the link. It then edits `Count.ts` and the text of `Count.tsx`, removes the view `ClearColor`, and adds the view `Swatch` with its sidecar for the type that has no view. The page shows each edit. A rewind to the first `MARK` gives the first views and the first code with no reload by the test, and the count does not go back and advances by 1. A rewind forward gives the edited views and code. The test restores the view files in a `finally` block.
 - `order` runs `tests/order-enabled.guide.spec.ts` on the same server `--run` (`127.0.0.1:4186`). The tests write a `state.json` with a second `Color` component, and check the order of the pictures of the stage (`data-wishem-component`), a disabled component, a disabled entity, a hand edit of the flag of the entity, a stop and a start of `play`, and a rewind of the workbench before the change of a flag. Each test restores the original `state.json` and stops `play`.
+
+Each server of `scripts/e2e-server.ts` gives the workbench its own copy of `src/views/` with no test file, in `.e2e-<mode>-wb-views/`. So a rewind in a browser test never writes a file of `src/views/`, and no page test shows a rewind of a view of the workbench. The test guide of the code in the state is in `src/start.code.guide.test.ts`, `src/start.code-faults.guide.test.ts`, and `src/start.code-child.guide.test.ts`. They use the folder `.e2e-code-guide/`.
 
 The environment variable `WISHEM_E2E_SERVERS` is a list of server names, separated by commas (`workbench`, `product`, `run`, `list`, `refs`, `refs-write`, `scripts`, `stage-send`). With a value, `playwright.config.ts` starts only the named servers. With no value, it starts each server. A command for one project names the servers of that project, for example `WISHEM_E2E_SERVERS=refs-write pnpm test:ui --project=refs-write`. The project `run` also needs the server `workbench` (`WISHEM_E2E_SERVERS=workbench,run`).
 

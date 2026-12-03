@@ -1,9 +1,10 @@
+import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { newProject, newProjectWith, writeLayout } from './new-project.js'
 import { ProjectError } from './project-paths.js'
 
@@ -187,5 +188,43 @@ describe('newProject', () => {
     const error = await newProject(join(base, 'game', 'sub')).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ProjectError)
     expect(await readdir(base)).toEqual(['game'])
+  })
+})
+
+describe('writeLayout with files of the code storage', () => {
+  it('copies no file of the code storage of the workbench folders', async () => {
+    const source = await temp()
+    const model = join(source, 'model')
+    const scripts = join(source, 'scripts')
+    await mkdir(join(model, '.wishem', 'replaced', 't', 'scripts'), { recursive: true })
+    await mkdir(scripts)
+    await writeFile(join(model, 'state.json'), '{}')
+    await writeFile(join(model, '.wishem', 'replaced', 't', 'scripts', 'A.ts'), 'R')
+    await writeFile(join(scripts, 'A.ts'), 'S')
+    await writeFile(join(scripts, '.A.ts.1a2b3c4d.wishem-old'), 'O')
+    await writeFile(join(scripts, '.A.ts.1a2b3c4d.tmp'), 'T')
+    vi.resetModules()
+    vi.doMock('@thrashplay/wishem-workbench', () => ({ modelFolder: model, scriptsFolder: scripts }))
+    try {
+      const { writeLayout: write } = await import('./new-project.js')
+      const staging = join(await temp(), 'staging')
+      await write(staging, '/root')
+      expect(await tree(join(staging, 'workbench'))).toEqual(['model/', 'model/state.json', 'scripts/', 'scripts/A.ts'])
+    } finally {
+      vi.doUnmock('@thrashplay/wishem-workbench')
+      vi.resetModules()
+    }
+  })
+})
+
+describe('the ignore file of a new project', () => {
+  it('ignores a replaced file of the code storage of the product', async () => {
+    const folder = await temp()
+    await writeLayout(folder, '/root')
+    expect(spawnSync('git', ['init', '--quiet'], { cwd: folder }).status).toBe(0)
+    const path = 'product/model/.wishem/replaced/t/scripts/Count.ts'
+    const ignored = spawnSync('git', ['check-ignore', path], { cwd: folder, encoding: 'utf8' })
+    expect(ignored.status).toBe(0)
+    expect(ignored.stdout.trim()).toBe(path)
   })
 })
