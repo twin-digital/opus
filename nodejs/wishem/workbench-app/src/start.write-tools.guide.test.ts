@@ -278,9 +278,8 @@ describe('the test guide of the write tools', () => {
     expect(read(countTs)).toBe(firstCount)
     const readBack = await session.call('readScript', { target: 'product', name: 'Count' })
     expect(readBack.structured).toMatchObject({ code: firstCount, changedBy: 'start', warnings: [] })
-    expect((codeOf(await second.connect(second.pageLink, 'guide'), 'product-code') ?? {})['scripts/Count.ts']).toBe(
-      firstCount,
-    )
+    const part = codeOf(await second.connect(second.pageLink, 'guide'), 'product-code')
+    expect(part?.['scripts/Count.ts']).toBe(firstCount)
     const query = await session.call('query', { target: 'product' })
     expect(JSON.stringify(query.structured)).not.toContain('"Hold"')
     expect(existsSync(join(folders.scripts, 'Hold.script.json'))).toBe(false)
