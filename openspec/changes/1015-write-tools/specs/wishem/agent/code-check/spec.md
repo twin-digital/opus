@@ -2,7 +2,7 @@
 
 ### Requirement: The tools checkScript and checkView check code and write nothing
 
-`checkScript` and `checkView` SHALL take `target`, `name`, `code`, and the optional `sidecar`, and SHALL check the code as the file `<name>.ts` of the scripts folder, or `<name>.tsx` of the views folder, of the target. They SHALL write no file, send no input, and run no code of the project. A name SHALL match `^[A-Za-z][A-Za-z0-9]*$`. With no `sidecar`, they SHALL use the sidecar of the name in the code part of the target. The texts of the code part SHALL replace the files of the folder.
+`checkScript` and `checkView` SHALL take `target`, `name`, `code`, and the optional `sidecar`, and SHALL check the code as the file `<name>.ts` of the scripts folder, or `<name>.tsx` of the views folder, of the target. They SHALL write no file, send no input, and run no code of the project. A name SHALL match `^[A-Za-z][A-Za-z0-9]*$`. With no `sidecar`, they SHALL use the sidecar of the name in the code part of the target.
 
 #### Scenario: A correct script
 
@@ -33,6 +33,12 @@
 
 - **WHEN** a client calls `checkView` with the name `../secret`
 - **THEN** the result is the error result of `readView` for that name
+
+## ADDED Requirements
+
+### Requirement: checkScript and checkView check against the code part
+
+The texts of the code part SHALL replace the files of the folder. With a `sidecar`, `checkScript` and `checkView` SHALL use the sidecar that `writeScript` or `writeView` checks for the same arguments. A target whose code part is not in the state SHALL give the error result `The <target> keeps no code in the state.`
 
 #### Scenario: A sidecar of the state that is not on the disk yet
 

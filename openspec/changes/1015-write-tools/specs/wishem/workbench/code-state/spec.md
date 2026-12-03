@@ -2,7 +2,7 @@
 
 ### Requirement: One undo of a wish restores the code that its tools wrote
 
-A `hub/rewind` to the position before the first input of a wish SHALL restore each code file that the tools of the wish wrote, SHALL remove each file that a write added, and SHALL keep the hand edits after the wish in `.wishem/replaced/`. The running product and the page SHALL load the restored code. A rewind SHALL NOT remove a file that was on the disk and was not state at that position.
+A `hub/rewind` to the position before the first input of a wish SHALL restore each code file that the tools of the wish wrote, SHALL remove each file that a write added, and SHALL keep the hand edits after the wish in `.wishem/replaced/`. The running product and the page SHALL load the restored code. A rewind SHALL NOT remove a file that was on the disk and was not state at that position, so a tool SHALL NOT write such a path.
 
 #### Scenario: A write, a hand edit, and an undo
 
@@ -26,5 +26,5 @@ A `hub/rewind` to the position before the first input of a wish SHALL restore ea
 
 #### Scenario: A path that was not state
 
-- **WHEN** `Leak.ts` was a link at the position `P`, a person then made it a regular file, so the state took it, a wish then wrote the script `Leak`, and a client rewinds to `P`
-- **THEN** the rewind does not remove the file, and the terminal shows the line `is not removed: it was not state at that position`
+- **WHEN** `Leak.ts` of the scripts folder of the product is a link at the position `P`, the storage synced and did not take it, and a wish calls `writeScript` for `Leak`
+- **THEN** the write is refused with the text of a foreign path, the record holds no input of the wish, a rewind to `P` changes no file, and the link does not change

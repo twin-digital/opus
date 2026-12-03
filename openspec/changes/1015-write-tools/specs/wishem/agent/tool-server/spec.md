@@ -17,7 +17,7 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 #### Scenario: The list of the tools
 
 - **WHEN** a client with the token of an open wish session sends `tools/list`
-- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, and `setEnabled`, and no other tool
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, and `removeAsset` in that order, and no other tool
 
 #### Scenario: A client of a 2025 revision
 
@@ -67,7 +67,7 @@ The tool `readScript` SHALL give the text of `scripts/<name>.ts` and of `scripts
 
 ### Requirement: readScript and readView say when the last change was a hand edit
 
-The result of `readScript` and `readView` SHALL hold `changedBy`: `wish` when the last input that changed one of the two files at the position of the hub came from a wish session, `person` when it came from an other source, and `start` when no input of the record changed them. With `person`, `warnings` SHALL hold `The <script|view> <name> has a hand edit (input <seq>). Keep each hand edit that the wish does not change.`
+The result of `readScript` and `readView` SHALL hold `changedBy`: `wish` when the last input that changed one of the two files at the position of the hub came from a wish session, `person` when it came from an other source, and `start` when no input in the record changed them (also when the record lost its first inputs). With `person`, `warnings` SHALL hold `The <script|view> <name> has a hand edit (input <seq>). Keep each hand edit that the wish does not change.`
 
 #### Scenario: A hand edit after a write
 
@@ -84,9 +84,9 @@ The result of `readScript` and `readView` SHALL hold `changedBy`: `wish` when th
 - **WHEN** the workbench starts, and no input changes `Color.ts`
 - **THEN** `readScript` for `Color` holds `changedBy: "start"` and no warning
 
-### Requirement: query gives the scripts and the views of the state
+### Requirement: query and the removal warnings use the scripts and the views of the state
 
-The tool `query` SHALL find the scripts and the views of each component type in the sidecars of the code part of its target, not in the files. A sidecar of the part that does not parse SHALL give the warning `The sidecar <file> is skipped: <reason>`.
+The tool `query` SHALL find the scripts and the views of each component type in the sidecars of the code part of its target, not in the files. The warnings of `removeComponentType` and `removeField` SHALL use the same sidecars. A sidecar of the part that does not parse SHALL give the warning `The sidecar <file> is skipped: <reason>`.
 
 #### Scenario: A new script of a wish
 
@@ -97,3 +97,8 @@ The tool `query` SHALL find the scripts and the views of each component type in 
 
 - **WHEN** a person saves `Count.script.json` with the text `{`, the state takes it, and a client calls `query`
 - **THEN** `warnings` holds a line that starts with `The sidecar Count.script.json is skipped:`, and `Counter` has no script
+
+#### Scenario: A removal warning for a view of a wish
+
+- **WHEN** a wish writes the view `Pulse` for `Counter` with a sidecar that maps the prop `count` to the field `count`, and before the storage writes the files a client removes the field `count` of `Counter`
+- **THEN** the result holds the warning `The view Pulse maps the prop count to the removed field.`

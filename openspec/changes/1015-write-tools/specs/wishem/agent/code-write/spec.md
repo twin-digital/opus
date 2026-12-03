@@ -25,6 +25,11 @@ Defines the tools `writeScript` and `writeView` of the tool server: what they ta
 - **WHEN** a client calls `writeScript` with the code and the sidecar that the state has
 - **THEN** the result holds `ok: true` and `unchanged: true`, and the record holds no new input
 
+#### Scenario: A view that is equal to the state
+
+- **WHEN** a client calls `writeView` for the target `product` with the name `Count`, the code of `Count.tsx` of the state, and a `sidecar` with the `componentType` and the `props` of `Count.view.json` of the state
+- **THEN** the result holds `ok: true` and `unchanged: true`, the record holds no new input, and `Count.view.json` keeps its text
+
 ### Requirement: Code that does not pass the check is not written
 
 Before a write, the tool SHALL check the code as `checkScript` or `checkView` does, with the sidecar of the write and the files of the state. When the check gives a problem, or ends at a limit, the tool SHALL send no input and SHALL give an error result. The text SHALL start with `The check found problems, so the script <name> was not written.` (or `the view`), and SHALL give one line for each problem.
@@ -68,9 +73,18 @@ With the argument `sidecar`, the tool SHALL write a sidecar with its `componentT
 - **WHEN** the sidecar of the state has a key `wish`, and a client calls `writeScript` with a `sidecar` for the same name
 - **THEN** the written sidecar keeps the key `wish` with its value
 
+### Requirement: The check gets the sidecar of the write, and a sidecar that does not change keeps its text
+
+With the argument `sidecar`, the check SHALL get the sidecar of the state with its other keys, the `componentType` of the argument, and the `props` of the argument only when the argument has them. With no argument, the check SHALL get the sidecar text of the state. When the sidecar to write is equal in value to the sidecar of the state, the input SHALL hold no sidecar, and the text of the state stays.
+
+#### Scenario: A sidecar argument that is equal to the state
+
+- **WHEN** a client calls `writeScript` for `Count` with new code and a `sidecar` with the `componentType` and the `props` of `Count.script.json` of the state
+- **THEN** the input holds only `scripts/Count.ts`, and `Count.script.json` keeps its text
+
 ### Requirement: A write that the storage cannot do is refused before the input
 
-The tool SHALL send no input, and SHALL give an error result, when the target has no such folder or no product, when the name is not correct, when the folder is only read, when the name differs only in case from a name of the state, or when the disk has a file at the path that the state does not have.
+The tool SHALL send no input, and SHALL give an error result, when the target has no such folder or no product, when the name is not correct, when the folder is only read, when the name differs only in case from a name of the state, when the disk has a file at the path that the state does not have (a foreign path), or when the state has the code file of the name and no sidecar of that name (a helper file).
 
 #### Scenario: A view of the installed workbench
 
@@ -84,8 +98,13 @@ The tool SHALL send no input, and SHALL give an error result, when the target ha
 
 #### Scenario: A file on the disk that is not state
 
-- **WHEN** `Leak.ts` of the scripts folder of the product is a link, so the state does not have it, and a client calls `writeScript` with the name `Leak`
-- **THEN** the result is an error result with the text `The file Leak.ts is in the scripts folder of the product, but it is not in the state (for example a link, or a file that is not text or is too large), so the script Leak was not written.`, and the link does not change
+- **WHEN** `Leak.ts` of the scripts folder of the product is a link, the code storage synced and did not take it, and a client calls `writeScript` with the name `Leak` and a `sidecar`
+- **THEN** the result is an error result with the text `The file scripts/Leak.ts of the product is not in the state (for example a link, or a file that is not text or is too large), so the script Leak was not written. Remove or rename the file, and write the script again.`, the record holds no new input, the link does not change, and `Leak.script.json` does not exist
+
+#### Scenario: A helper file
+
+- **WHEN** the state has `scripts/Util.ts` and no `scripts/Util.script.json`, and a client calls `writeScript` with the name `Util` and a `sidecar`
+- **THEN** the result is an error result with the text `The file Util.ts is a helper file (it has no sidecar), so the script Util was not written.`, and the record holds no new input
 
 #### Scenario: The texts of the other tools
 
@@ -105,3 +124,12 @@ When the hub refuses the input, the tool SHALL give the error result of a change
 
 - **WHEN** a call of `writeScript` is held before it sends its input, the session closes, and the call continues
 - **THEN** the result is an error result with the text `The wish session is closed.`, and the record holds no `set-files` input
+
+### Requirement: A hand edit during the check stops the write
+
+After the check, and before it sends the input, the tool SHALL read the code part again. When the text of a file of the write (the code file or the sidecar) differs from the text that the tool read before the check, the tool SHALL send no input and SHALL give the error result `The script <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.` (or `The view <name>`).
+
+#### Scenario: A hand edit while the check runs
+
+- **WHEN** a call of `writeScript` for `Count` is held after its check and before its input, the storage takes a hand edit of `Count.ts` as an input, and the call continues
+- **THEN** the result is an error result with the text `The script Count changed while the check ran, so it was not written. Read it again, and keep each hand edit.`, the record holds no input of the wish, and the part holds the hand edit
