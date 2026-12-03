@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The steps 1 to 6 of the test guide of the code in the state (#1013): the workbench with a product, real files, real
 // processes, and clients of the link at the address of the page. The page itself is in `tests/code.guide.spec.ts`.
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
@@ -130,7 +130,10 @@ describe('the code in the state: the guide steps 1 to 6', () => {
       }
       expect(await play.input.submit(EVIL as never)).toMatchObject({ ok: false })
       expect(existsSync(join(folders.scripts, 'Evil.ts'))).toBe(false)
-      await expect(started.connect(started.pageLink, 'product-code-files')).rejects.toThrow()
+      await expect(started.connect(started.pageLink, 'product-code-files')).rejects.toMatchObject({
+        reason: 'id-in-use',
+      })
+      expect(workbench.applied.filter((input) => input.type.endsWith('/set-files'))).toEqual([])
 
       // Step 3: a hand edit of each file gives a new version.
       const loadedAgain = (pattern: RegExp) => lines.filter((line) => pattern.test(line)).length
@@ -271,6 +274,101 @@ describe('the code in the state: the guide steps 1 to 6', () => {
       )
       expect(differences(folders)).toEqual([])
       expect(leftovers(folders.root)).toEqual([])
+    },
+  )
+
+  it(
+    'names only the file of a hand edit in the line of the replaced hand edits',
+    { timeout: TEST_LIMIT_MS },
+    async () => {
+      const started = await startGuide(folders)
+      guide = started
+      const { lines, syncs, until } = started
+      const workbench = await started.connect(started.pageLink, 'guide')
+      const countTs = join(folders.scripts, 'Count.ts')
+      const countTsx = join(folders.views, 'Count.tsx')
+      const firstCount = read(countTs)
+      const firstView = read(countTsx)
+      const productPart = () => codeOf(workbench, 'product-code')
+      const wrote = (from: number, name: string) =>
+        syncs.slice(from).some((sync) => sync.store === 'product' && sync.written.includes(name))
+
+      const before = await mark(workbench)
+      const edited = firstCount.replace('count + 1 }', 'count + 10 }')
+      save(countTs, edited)
+      await until(() => productPart()?.['scripts/Count.ts'] === edited, 'the edit of Count.ts in the part')
+      const after = await mark(workbench)
+
+      // The rewind puts the first text of Count.ts in the part: it is not a hand edit any more.
+      let from = syncs.length
+      expect(await workbench.input.submit(rewindInput(before))).toMatchObject({ ok: true })
+      await until(() => wrote(from, 'scripts/Count.ts'), 'the write of the first Count.ts')
+      expect(read(countTs)).toBe(firstCount)
+
+      // A hand edit of a different file, and a rewind that gives the change of Count.ts again.
+      const handView = firstView.replace('Count {count}', 'By hand {count}')
+      save(countTsx, handView)
+      await until(() => productPart()?.['views/Count.tsx'] === handView, 'the hand edit of Count.tsx in the part')
+      const linesBefore = lines.length
+      from = syncs.length
+      expect(await workbench.input.submit(rewindInput(after))).toMatchObject({ ok: true })
+      await until(
+        () => wrote(from, 'scripts/Count.ts') && wrote(from, 'views/Count.tsx'),
+        'the writes of the second rewind',
+      )
+      expect(read(countTs)).toBe(edited)
+      expect(read(countTsx)).toBe(firstView)
+      const handLine = lines.slice(linesBefore).filter((line) => line.includes('the rewind replaced hand edits of '))
+      expect(handLine).toHaveLength(1)
+      expect(handLine[0]).toContain('hand edits of views/Count.tsx. They are in ')
+      expect(handLine[0]).not.toContain('scripts/Count.ts')
+    },
+  )
+
+  it(
+    'keeps each replaced file over a restart, and the part holds no text of them',
+    { timeout: TEST_LIMIT_MS },
+    async () => {
+      const countTs = join(folders.scripts, 'Count.ts')
+      const firstCount = read(countTs)
+      const replacedTexts = () => {
+        const base = join(folders.model, '.wishem', 'replaced')
+        return existsSync(base) ?
+            readdirSync(base)
+              .map((name) => join(base, name, 'scripts', 'Count.ts'))
+              .filter((file) => existsSync(file))
+              .map((file) => read(file))
+              .sort()
+          : []
+      }
+      const editRewind = async (text: string) => {
+        const run = await startGuide(folders)
+        guide = run
+        const workbench = await run.connect(run.pageLink, 'guide')
+        const position = await mark(workbench)
+        save(countTs, text)
+        await run.until(() => codeOf(workbench, 'product-code')?.['scripts/Count.ts'] === text, 'the edit in the part')
+        const from = run.syncs.length
+        expect(await workbench.input.submit(rewindInput(position))).toMatchObject({ ok: true })
+        await run.until(
+          () =>
+            run.syncs.slice(from).some((sync) => sync.store === 'product' && sync.written.includes('scripts/Count.ts')),
+          'the write of the rewind',
+        )
+        expect(read(countTs)).toBe(firstCount)
+        expect(
+          Object.keys(codeOf(workbench, 'product-code') as CodePart).filter((key) => key.includes('wishem')),
+        ).toEqual([])
+        await run.close()
+        guide = undefined
+      }
+
+      const one = firstCount.replace('count + 1 }', 'count + 10 }')
+      const two = firstCount.replace('count + 1 }', 'count + 20 }')
+      await editRewind(one)
+      expect(replacedTexts()).toEqual([one])
+      await editRewind(two)
+      expect(replacedTexts()).toEqual([one, two].sort())
     },
   )
 

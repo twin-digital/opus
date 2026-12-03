@@ -35,7 +35,7 @@ const BYTES_MS = 30_000
 // Measured: a request for bytes, less than 0.1 s.
 const BYTES_REQUEST_MS = 5_000
 // Measured: each step of the rewind of a view of the installed workbench, less than 0.5 s.
-const VIEW_MS = 30_000
+const VIEW_MS = 10_000
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
 const WORKBENCH_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
@@ -651,8 +651,11 @@ await test('the project of the installed workbench', async (t) => {
 
   await t.test(
     'step 12: a rewind does not write the views of the installed workbench',
-    { timeout: 120_000 },
+    { timeout: 140_000 },
     async (sub) => {
+      const countFile = join(project, 'product', 'views', 'react', 'Count.tsx')
+      const firstCountView = readFileSync(countFile, 'utf8')
+      const countEdit = `${firstCountView}\n// edited by hand\n`
       const views = join(root, 'node_modules', '@thrashplay', 'wishem-workbench-app', 'src', 'views')
       const file = join(views, 'AppBar.tsx')
       const first = readFileSync(file, 'utf8')
@@ -667,6 +670,7 @@ await test('the project of the installed workbench', async (t) => {
             return `${name}:${readFileSync(join(views, name), 'utf8')}:${String(info.size)}:${String(info.ino)}:${String(info.mtimeNs)}`
           })
       const viewOf = (reader: Port) => (reader.read().code as Record<string, string>)['views/AppBar.tsx']
+      const countViewOf = (reader: Port) => (reader.read()['product-code'] as Record<string, string>)['views/Count.tsx']
       const proc = startWorkbench(project)
       sub.after(() => {
         proc.kill('SIGKILL')
@@ -700,9 +704,15 @@ await test('the project of the installed workbench', async (t) => {
 
         // The edit in place: the part has it, and the folder has the same entries and the same inode numbers.
         writeFileSync(file, edit)
+        writeFileSync(countFile, countEdit)
         await within(
           'the edit in the part code',
-          partWhen(reader, () => viewOf(reader) === edit, 'no edit in the part', VIEW_MS),
+          partWhen(
+            reader,
+            () => viewOf(reader) === edit && countViewOf(reader) === countEdit,
+            'no edit in the part',
+            VIEW_MS,
+          ),
           VIEW_MS + 5_000,
         )
         const edited = listing()
@@ -733,6 +743,11 @@ await test('the project of the installed workbench', async (t) => {
           partWhen(reader, () => viewOf(reader) === edit, 'no edit in the part', VIEW_MS),
           VIEW_MS + 5_000,
         )
+        await waitFor(
+          'the first bytes of Count.tsx',
+          () => (readFileSync(countFile, 'utf8') === firstCountView ? true : undefined),
+          VIEW_MS,
+        )
         assert.deepEqual(listing(), edited)
         assert.equal(readFileSync(file, 'utf8'), edit)
         link.close()
@@ -748,6 +763,7 @@ await test('the project of the installed workbench', async (t) => {
         second = undefined
       } finally {
         writeFileSync(file, first)
+        writeFileSync(countFile, firstCountView)
       }
     },
   )

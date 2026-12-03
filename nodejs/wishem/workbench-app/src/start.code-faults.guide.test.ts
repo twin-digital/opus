@@ -171,6 +171,10 @@ describe('the code in the state: the guide steps 7, 8, and 10', () => {
       await until(() => codeOf(workbench, 'product-code')?.['scripts/Count.ts'] === edited, 'the edit in the part')
       rmSync(countTs)
       symlinkSync('/etc/hostname', countTs)
+      await until(
+        () => lines.includes(`wishem: product: ${countTs} is not kept in the state: it is not a regular file`),
+        'the line that Count.ts is not kept',
+      )
       const syncsBefore = syncs.length
       expect(await workbench.input.submit(rewindInput(P))).toMatchObject({ ok: true })
       await until(

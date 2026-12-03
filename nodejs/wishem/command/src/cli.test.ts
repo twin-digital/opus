@@ -372,7 +372,18 @@ describe('wishem command', () => {
     })
 
     it('gives the link no part code and no part product-code', async () => {
-      const process_ = start(['start', folder, '--product', productFolder, '--port', '0'])
+      const productScripts = path.join(folder, 'product-scripts')
+      await mkdir(productScripts)
+      const process_ = start([
+        'start',
+        folder,
+        '--product',
+        productFolder,
+        '--product-scripts',
+        productScripts,
+        '--port',
+        '0',
+      ])
       await until(() => process_.stdout().includes('link at'))
       const url = /link at (\S+)/.exec(process_.stdout())?.[1] ?? ''
       const socket = new WebSocket(url)
