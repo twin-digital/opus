@@ -35,3 +35,6 @@ Sublead 3 (2026-12-03):
 | 8 | done, re-review clean | see ship | I1-I4, M1-M3, M6, M9 fixed; M4, M5, M7, M8 deferred. T8-I4: lead edited the spec text of "A rewind that starts a product construct" (Run = stop then start). project.guide needs Node.js 26 (fails at install on 24). IDs `T9-` next. |
 
 | 9 | done, re-review clean, T9-I3 escalated | see ship | I1, M1 fixed; M2 deferred; I3 (one unreproduced flake of start.scripts.child.test.ts, SIGTERM during the hold) escalated. Node.js 24 and 26; project.guide only on 26. Merged origin/main (#1181, #1182) clean after Task 8. Tasks 6 to 9 done. |
+
+- Lead decision T8-I4: accepted. A failed construct needs `constructs/stop` then `constructs/start` (Run button, `construct-manager/README.md`); the delta spec text says so.
+- Lead decision T9-I3: not reproduced in 16 runs; filed as Bug #1188. The final review checks `scripts/start.ts` on SIGTERM.
