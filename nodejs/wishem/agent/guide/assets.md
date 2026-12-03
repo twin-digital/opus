@@ -68,7 +68,9 @@ The calls below show the three tools. A call cannot hold the result of an earlie
     "tool": "addAsset",
     "arguments": {
       "target": "product",
-      "components": [{ "type": "<ID of the type Image>", "fields": { "<ID of the field image>": "<hash of call 1>" } }]
+      "components": [
+        { "type": "<ID of the type Image>", "fields": { "<ID of the bytes field of Image>": "<hash of call 1>" } }
+      ]
     }
   },
   {
@@ -76,7 +78,10 @@ The calls below show the three tools. A call cannot hold the result of an earlie
     "arguments": {
       "target": "product",
       "components": [
-        { "type": "<ID of the type Sprite>", "fields": { "<ID of the field asset>": "<ID of the asset of call 2>" } }
+        {
+          "type": "<ID of the type Sprite>",
+          "fields": { "<ID of the image field of Sprite>": "<ID of the asset of call 2>" }
+        }
       ]
     }
   }

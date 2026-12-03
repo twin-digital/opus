@@ -196,8 +196,8 @@ const QNAME = `${NAME}(?::${NAME})?`
 const XML_DECLARATION =
   /^<\?xml\s+version\s*=\s*(["'])1\.[01]\1(?:\s+encoding\s*=\s*(["'])utf-8\2)?(?:\s+standalone\s*=\s*(["'])(?:yes|no)\3)?\s*\?>/i
 const START_TAG = new RegExp(`^<(${QNAME})`)
-const END_TAG = new RegExp(`^</(${QNAME})\\s*>`)
-const ATTRIBUTE = new RegExp(`^\\s+(${QNAME})\\s*=\\s*("[^"]*"|'[^']*')`)
+const END_TAG = new RegExp(`^</(${QNAME})[ \\t\\r\\n]*>`)
+const ATTRIBUTE = new RegExp(`^[ \\t\\r\\n]+(${QNAME})[ \\t\\r\\n]*=[ \\t\\r\\n]*("[^"]*"|'[^']*')`)
 const ID_REFERENCE = /^#[A-Za-z0-9_.:-]+$/
 const URL_REFERENCE = /url\(\s*#[A-Za-z0-9_.:-]+\s*\)/gi
 
@@ -296,6 +296,9 @@ const checkSvgText = (svg: string): void => {
     skip(/^[ \t\r\n]*/)
   }
   if (!/^<svg[ \t\r\n]/.test(rest())) {
+    if (/^<!DOCTYPE/i.test(rest())) {
+      fail('a DOCTYPE is not allowed.')
+    }
     fail('the text must start with an <svg start tag, after white space and an optional XML declaration.')
   }
 
@@ -315,14 +318,22 @@ const checkSvgText = (svg: string): void => {
 
     if (!text.startsWith('<')) {
       const end = text.indexOf('<')
-      decodeReferences(end === -1 ? text : text.slice(0, end), 'a text')
+      const run = end === -1 ? text : text.slice(0, end)
+      if (run.includes(']]>')) {
+        fail('a text must not hold "]]>".')
+      }
+      decodeReferences(run, 'a text')
       position += end === -1 ? text.length : end
       continue
     }
     if (text.startsWith('<!--')) {
-      const end = text.indexOf('-->')
+      const end = text.indexOf('-->', 4)
       if (end === -1) {
         fail('a comment does not end.')
+      }
+      const body = text.slice(4, end)
+      if (body.includes('--') || body.endsWith('-')) {
+        fail('a comment must not hold "--".')
       }
       position += end + 3
       continue

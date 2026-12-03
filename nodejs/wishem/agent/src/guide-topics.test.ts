@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
 import { SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
@@ -204,6 +204,25 @@ describe('assets', () => {
       const result = schema.safeParse(fill(call.arguments))
       expect(result.success, `${call.tool}: ${JSON.stringify(result.error?.issues)}`).toBe(true)
     }
+  })
+})
+
+describe('assets field names', () => {
+  it('names the real field labels of the sample product', async () => {
+    const dir = new URL('../../sample-product/model/definitions/', import.meta.url)
+    interface Definition {
+      label: string
+      fields: { label: string; type: string }[]
+    }
+    const files = (await readdir(dir)).filter((file) => file.endsWith('.json'))
+    const types = await Promise.all(
+      files.map(async (file) => JSON.parse(await readFile(new URL(file, dir), 'utf8')) as Definition),
+    )
+    const labelOf = (type: string, fieldType: string) =>
+      types.find((candidate) => candidate.label === type)?.fields.find((field) => field.type === fieldType)?.label
+    const body = text('assets')
+    expect(body).toContain(`<ID of the ${labelOf('Image', 'bytes') ?? '?'} field of Image>`)
+    expect(body).toContain(`<ID of the ${labelOf('Sprite', 'asset') ?? '?'} field of Sprite>`)
   })
 })
 

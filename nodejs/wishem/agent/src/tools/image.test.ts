@@ -518,10 +518,33 @@ describe('checkSvg', () => {
       refusedSvg(withBody('<rect fill="@import"/>'))
     })
 
-    it('refuses a DOCTYPE', () => {
-      refusedSvg(
-        `<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">${RING}`,
-      )
+    it('refuses a DOCTYPE and names it', () => {
+      expect(
+        refusedSvg(
+          `<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">${RING}`,
+        ),
+      ).toContain('DOCTYPE')
+      expect(refusedSvg(`<!DOCTYPE svg [<!ENTITY x "y">]>${RING}`)).toContain('DOCTYPE')
+    })
+
+    it('refuses text that is not well formed XML', () => {
+      refusedSvg(withBody('<rect\u00a0width="1"/>'))
+      refusedSvg(withBody('<rect width="1"/><g></g\u00a0>'))
+      refusedSvg(withBody('<g></g\u2028>'))
+      refusedSvg(withBody('<g/><!-- a -- b -->'))
+      refusedSvg(withBody('<g/><!-- a --->'))
+      refusedSvg(withBody('<g/><!--->'))
+      refusedSvg(withBody('<text>a ]]> b</text>'))
+      accepted(withBody('<text>a ]] b > c</text><!-- a - b --><!---->'))
+    })
+
+    it('refuses an xlink prefix with no xmlns:xlink in scope', () => {
+      refusedSvg(`<svg xmlns="${NS}" viewBox="0 0 8 8"><use xlink:href="#a"/></svg>`)
+    })
+
+    it('refuses a comment that does not end', () => {
+      refusedSvg(withBody('<!-- a'))
+      refusedSvg(`<svg xmlns="${NS}" viewBox="0 0 8 8"><!--</svg>`)
     })
 
     it('refuses an entity declaration and a use of it', () => {

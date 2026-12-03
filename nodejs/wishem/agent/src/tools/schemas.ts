@@ -218,7 +218,8 @@ const pixelsSchema = z
         'The colors. Each key is one character. Each value is "#rgb", "#rgba", "#rrggbb", "#rrggbbaa", or "transparent". At most 64 keys.',
       ),
     rows: z
-      .array(z.string())
+      .array(z.string().max(256))
+      .max(128)
       .describe(
         'The rows of the image from the top. Each character is a key of the palette. 1 to 128 rows of equal length.',
       ),
@@ -238,6 +239,7 @@ export const putImageSchema = z.object({
   pixels: pixelsSchema.optional(),
   svg: z
     .string()
+    .max(262144)
     .optional()
     .describe('An image as SVG text, up to 262144 bytes. Only a React view draws it. Give this or pixels, not both.'),
 })
