@@ -13,6 +13,10 @@ export interface ServeHubOptions {
    * Gets each request that does not open a WebSocket. Default: status 404 with a JSON error.
    * When the handler throws or rejects, the server answers status 500, or ends the response if the headers are sent.
    */
+  /**
+   * The input types that a client of the link cannot send. Default: none.
+   */
+  refusedInputs?: readonly string[]
   handleRequest?: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
 }
 
@@ -52,7 +56,7 @@ export const serveHub = async (hub: Hub, options: ServeHubOptions): Promise<HubS
       failRequest(response)
     }
   })
-  const linkServer = attachLinkServer(server, hub)
+  const linkServer = attachLinkServer(server, hub, { refusedInputs: options.refusedInputs })
   const closeServer = () =>
     new Promise<void>((resolve) => {
       server.close(() => {

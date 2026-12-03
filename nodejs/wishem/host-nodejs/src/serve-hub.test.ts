@@ -404,6 +404,22 @@ describe('serveHub', () => {
     })
   })
 
+  it('refuses a named input type on a real link, and accepts each other type', async () => {
+    const hub = makeHub()
+    const server = await serveHub(hub, { port: 0, refusedInputs: ['time/advance'] })
+    servers.push(server)
+    hub.start()
+    const socket = new WebSocket(server.linkUrl)
+    sockets.push(socket)
+    const link = await openLink(await webSocketChannel(socket), [{ id: 'viewer-input', kind: 'input' }])
+    links.push(link)
+    const refused = await link.ports['viewer-input'].submit({ type: 'time/advance', payload: { ms: 10 } })
+    expect(refused).toMatchObject({ ok: false, reason: 'not-permitted' })
+    expect(hub.record()).toHaveLength(0)
+    const accepted = await link.ports['viewer-input'].submit({ type: 'time/set-running', payload: { running: true } })
+    expect(accepted.ok).toBe(true)
+  })
+
   it('runs the example of the README', async () => {
     setup()
     const { serveHub: fromPackage } = await import('./index.js')

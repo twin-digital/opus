@@ -5,14 +5,17 @@ describe('the entry of the package', () => {
   it('exports exactly these runtime names', () => {
     const expected = [
       'BYTES_ID',
+      'CODE_ID',
       'DEFAULT_PORT',
       'LINK_PATH',
       'PRODUCT_BYTES_ID',
+      'PRODUCT_CODE_ID',
       'PRODUCT_FILES_ID',
       'PRODUCT_FILES_WRITER_ID',
       'PRODUCT_ID',
       'createBytesHandler',
       'readModelFolder',
+      'repairCodeFolders',
       'serveHub',
       'startConstruct',
       'withBytes',
@@ -25,6 +28,7 @@ describe('the entry of the package', () => {
     for (const name of [
       'createBytesHandler',
       'readModelFolder',
+      'repairCodeFolders',
       'serveHub',
       'startConstruct',
       'withBytes',
