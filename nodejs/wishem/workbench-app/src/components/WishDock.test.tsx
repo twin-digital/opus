@@ -159,6 +159,24 @@ describe('WishDock', () => {
       )
     })
 
+    // jsdom has no layout: the class is the contract
+    it('keeps the header, the lines, and the prompt box from shrinking', () => {
+      draw({ sendLine: 'Not sent. A problem.', undoLine: 'Not undone. A problem.' })
+      const aside = view.container.querySelector('aside') as HTMLElement
+      const child = (el: Element | undefined) => Array.from(aside.children).find((c) => c.contains(el ?? null))
+      const header = child(Array.from(aside.querySelectorAll('span')).find((s) => s.textContent === 'Wishes'))
+      const box = child(area())
+      const lines = Array.from(view.container.querySelectorAll('p')).filter((p) =>
+        /^Not (sent|undone)\./.test(p.textContent),
+      )
+      expect(lines).toHaveLength(2)
+      expect(header?.className.split(' ')).toContain('shrink-0')
+      expect(box?.className.split(' ')).toContain('shrink-0')
+      for (const line of lines) {
+        expect(line.className.split(' ')).toContain('shrink-0')
+      }
+    })
+
     it('shows no line with none', () => {
       draw()
       expect(text()).not.toContain('Not sent.')

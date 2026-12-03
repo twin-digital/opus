@@ -1383,6 +1383,7 @@ test.describe('wish dock specimens', () => {
         }
         await expect(dock.getByRole('textbox', { name: 'Wish' })).toBeInViewport({ ratio: 1 })
         await inside(dock.getByRole('textbox', { name: 'Wish' }), 'the text field')
+        await expect(dock.getByRole('button', { name: /^(Make a wish|Stop)/ })).toBeInViewport({ ratio: 1 })
         await inside(dock.getByRole('button', { name: /^(Make a wish|Stop)/ }), 'the send button')
         if (label.includes('check') || label.includes('pending')) {
           for (const name of ['Cancel', 'Undo all']) {
