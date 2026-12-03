@@ -32,8 +32,8 @@ Files: `nodejs/wishem/agent/src/mcp.ts`, `nodejs/wishem/agent/src/tools/entities
 
 Interfaces: consumes `remove-component` of Task 1.
 
-- [ ] 2.1 In `entities.test.ts`, write a test: the tool `removeComponent` with the ID of a component of an asset (the asset has two components) gives `{ ok: true, seq }`, and the asset keeps only its other component. Verify that it passes with Task 1, and that it fails when the store refuses an asset component (break `removeComponent` of the store on purpose, and restore it).
-- [ ] 2.2 Change the description of `removeComponent` in `src/mcp.ts` and the two sentences of "The assets" in `guide/model-contract.md` (D6). Add the `agent` patch changeset 5. Verify `lint`, `typecheck`, and `test` pass for `@thrashplay/wishem-agent` (the test of the guide examples also).
+- [x] 2.1 In `entities.test.ts`, write a test: the tool `removeComponent` with the ID of a component of an asset (the asset has two components) gives `{ ok: true, seq }`, and the asset keeps only its other component. Verify that it passes with Task 1, and that it fails when the store refuses an asset component (break `removeComponent` of the store on purpose, and restore it).
+- [x] 2.2 Change the description of `removeComponent` in `src/mcp.ts` and the two sentences of "The assets" in `guide/model-contract.md` (D6). Add the `agent` patch changeset 5. Verify `lint`, `typecheck`, and `test` pass for `@thrashplay/wishem-agent` (the test of the guide examples also).
 
 ## Task 3: The automated test of the test guide
 
