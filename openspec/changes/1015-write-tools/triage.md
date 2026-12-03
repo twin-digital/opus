@@ -8,5 +8,12 @@ T3-M1 | M | weak assertion of play after rewind in step 4 | fixed | 45b9d767
 T3-M2 | M | single-line doc comments in guide test and spec | deferred | follow-up #1175
 T3-M3 | M | long file headers of the guide test and spec | deferred | follow-up #1175
 T3-M4 | M | long sentence in designer-guide Undo | deferred | follow-up #1175
-T3-M5 | M | spec scenario and design guide name Pulse for Counter, hub refuses | deferred | plan fault for the lead; follow-up #1175
+T3-M5 | M | spec scenario and design guide name Pulse for Counter, hub refuses | fixed | final review F-I2
 T3-M6 | M | repeat of the long file header (M3) | deferred | follow-up #1175
+F-I1 | I | a broken link, a folder, or a FIFO at a code path gave an input | fixed | lstat guard, one test for each kind
+F-I2 | I | guide steps 1, 4, 6 and two spec scenarios did not give their real result | fixed | text of the final review
+F-M1 | M | helper and foreign-path tests did not show that the guard stops an input | fixed | code that passes the check for the name
+F-M2 | M | .e2e-write-guide/ not git-ignored | fixed | workbench-app .gitignore
+F-M3 | M | each e2e-server --write-tools start leaves three folders | deferred | same class as #901 T6-M1; follow-up #1175
+F-M4 | M | deferred Minors not on #1175 | fixed | the lead posts them on #1175
+F-M5 | M | task boxes unchecked | fixed | each box checked

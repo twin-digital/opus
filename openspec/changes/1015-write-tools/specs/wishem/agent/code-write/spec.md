@@ -17,7 +17,7 @@ Defines the tools `writeScript` and `writeView` of the tool server: what they ta
 
 #### Scenario: A new view with its sidecar
 
-- **WHEN** a client calls `writeView` for the target `product` with the name `Pulse`, which the state does not have, and a `sidecar` with the component type `Counter`
+- **WHEN** a client calls `writeView` for the target `product` with the name `Pulse`, which the state does not have, and a `sidecar` with the component type `Image` (no other view of `Image` exists in the sample product)
 - **THEN** one input holds `views/Pulse.tsx` and `views/Pulse.view.json`, and after the write the views folder of the product has both files
 
 #### Scenario: Code that is equal to the state
@@ -84,7 +84,7 @@ With the argument `sidecar`, the check SHALL get the sidecar of the state with i
 
 ### Requirement: A write that the storage cannot do is refused before the input
 
-The tool SHALL send no input, and SHALL give an error result, when the target has no such folder or no product, when the name is not correct, when the folder is only read, when the name differs only in case from a name of the state, when the disk has a file at the path that the state does not have (a foreign path), or when the state has the code file of the name and no sidecar of that name (a helper file).
+The tool SHALL send no input, and SHALL give an error result, when the target has no such folder or no product, when the name is not correct, when the folder is only read, when the name differs only in case from a name of the state, when the disk has an entry (a file, a link, also a broken link, or a folder) at the path that the state does not have (a foreign path), or when the state has the code file of the name and no sidecar of that name (a helper file).
 
 #### Scenario: A view of the installed workbench
 

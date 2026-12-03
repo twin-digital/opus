@@ -9,6 +9,8 @@ import type { ToolResult } from './types.js'
 
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+const IMAGE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
+const BYTES_FIELD = 'fld_88820135-b958-4773-8066-73a2691fafa5'
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const COLOR_COMPONENT = 'c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94'
 const CT = MODEL.definitions[0]?.id ?? ''
@@ -273,16 +275,16 @@ describe('removeField', () => {
         'product-code': {
           'views/Pulse.view.json': JSON.stringify({
             kind: 'react',
-            componentType: COUNTER,
-            props: { count: COUNT_FIELD },
+            componentType: IMAGE,
+            props: { bytes: BYTES_FIELD },
           }),
         },
       },
     })
     const result = values(
-      await removeField(toolContext(f.hub), { target: 'product', componentType: COUNTER, field: COUNT_FIELD }),
+      await removeField(toolContext(f.hub), { target: 'product', componentType: IMAGE, field: BYTES_FIELD }),
     )
-    expect(result.warnings).toEqual(['The view Pulse maps the prop count to the removed field.'])
+    expect(result.warnings).toEqual(['The view Pulse maps the prop bytes to the removed field.'])
   })
 
   it('gives no warnings key when no sidecar names the field', async () => {

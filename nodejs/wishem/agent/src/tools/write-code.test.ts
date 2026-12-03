@@ -38,6 +38,8 @@ const WB_SCRIPTS = wishemPath('workbench/scripts')
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const SPRITE = 'ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93'
+const IMAGE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
+const BYTES_FIELD = 'fld_88820135-b958-4773-8066-73a2691fafa5'
 const IMAGE_FIELD = 'fld_f2d89e57-4d4d-40a1-83b6-872b605cb182'
 
 const COUNT_TEN =
@@ -48,6 +50,8 @@ const HOLD =
   "import type { Handlers } from './Hold.script.gen.js'\n\nexport default {\n  'time/advance': () => undefined,\n} satisfies Handlers\n"
 const PULSE =
   "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\n\ninterface Props {\n  count: number | undefined\n  wishem: ViewTools\n}\n\nconst Pulse = ({ count }: Props) => (count === undefined ? null : <p>Pulse {count}</p>)\n\nexport default Pulse\n"
+const PULSE_IMAGE =
+  "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\n\ninterface Props {\n  bytes: string | undefined\n  wishem: ViewTools\n}\n\nconst Pulse = ({ bytes }: Props) => <p>Pulse {bytes === undefined ? 'none' : 'image'}</p>\n\nexport default Pulse\n"
 const COUNT_VIEW_WRONG =
   "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\nimport type { Values } from './Count.view.gen.ts'\n\nconst Count = ({ wishem }: { count: number | undefined; wishem: ViewTools<Values> }) => (\n  <button onClick={() => void wishem.setField('count', 'ten')} />\n)\n\nexport default Count\n"
 
@@ -490,7 +494,7 @@ describe('writeScript', () => {
         const result = await writeScript(r.context, {
           target: 'product',
           name: 'Leak',
-          code: HOLD,
+          code: HOLD.replaceAll('Hold', 'Leak'),
           sidecar: { componentType: SPRITE },
         })
         expect(errorText(result)).toBe(
@@ -545,7 +549,7 @@ describe('writeScript', () => {
         const result = await writeScript(r.context, {
           target: 'product',
           name: 'Stray',
-          code: HOLD,
+          code: HOLD.replaceAll('Hold', 'Stray'),
           sidecar: { componentType: SPRITE },
         })
         expect(errorText(result)).toMatch(/^The file scripts\/Stray\.script\.json of the product is not in the state/)
@@ -561,7 +565,7 @@ describe('writeScript', () => {
         const result = await writeScript(r.context, {
           target: 'product',
           name: 'Util',
-          code: HOLD,
+          code: HOLD.replaceAll('Hold', 'Util'),
           sidecar: { componentType: SPRITE },
         })
         expect(errorText(result)).toBe(
@@ -684,25 +688,22 @@ describe('writeView', () => {
     'writes the code and the sidecar of a new view of the product in one input, with the kind first',
     async () => {
       const views = await tempDir()
-      const r = await rig({
-        productFiles: { 'views/Count.tsx': null, 'views/Count.view.json': null },
-        folders: { product: { views, scripts: SCRIPTS } },
-      })
+      const r = await rig({ folders: { product: { views, scripts: SCRIPTS } } })
       const result = await writeView(r.context, {
         target: 'product',
         name: 'Pulse',
-        code: PULSE,
-        sidecar: { componentType: COUNTER },
+        code: PULSE_IMAGE,
+        sidecar: { componentType: IMAGE },
       })
       expect(result).toMatchObject({
         ok: true,
-        value: { files: ['views/Pulse.tsx', 'views/Pulse.view.json'], props: { count: COUNT_FIELD } },
+        value: { files: ['views/Pulse.tsx', 'views/Pulse.view.json'], props: { bytes: BYTES_FIELD } },
       })
       expect(r.hub.record()).toHaveLength(1)
       expect(r.hub.record()[0]).toMatchObject({ type: 'product-code/set-files' })
       expect(r.hub.record()[0]?.source).toMatch(WISH_SOURCE)
       expect(r.productCode()['views/Pulse.view.json']).toBe(
-        `{\n  "kind": "react",\n  "componentType": "${COUNTER}",\n  "props": {\n    "count": "${COUNT_FIELD}"\n  }\n}\n`,
+        `{\n  "kind": "react",\n  "componentType": "${IMAGE}",\n  "props": {\n    "bytes": "${BYTES_FIELD}"\n  }\n}\n`,
       )
     },
     TEST_TIMEOUT,
@@ -794,7 +795,7 @@ describe('writeView', () => {
     const result = await writeView(r.context, {
       target: 'product',
       name: 'Util',
-      code: PULSE,
+      code: PULSE.replaceAll('Pulse', 'Util'),
       sidecar: { componentType: COUNTER },
     })
     expect(errorText(result)).toBe(

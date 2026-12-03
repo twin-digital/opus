@@ -100,5 +100,5 @@ The tool `query` SHALL find the scripts and the views of each component type in 
 
 #### Scenario: A removal warning for a view of a wish
 
-- **WHEN** a wish writes the view `Pulse` for `Counter` with a sidecar that maps the prop `count` to the field `count`, and before the storage writes the files a client removes the field `count` of `Counter`
-- **THEN** the result holds the warning `The view Pulse maps the prop count to the removed field.`
+- **WHEN** a wish writes the view `Pulse` for `Image` with a sidecar that maps the prop `bytes` to the field `bytes`, and before the storage writes the files a client removes the field `bytes` of `Image`
+- **THEN** the result holds the warning `The view Pulse maps the prop bytes to the removed field.`

@@ -152,7 +152,7 @@ A write sends no input, and gives an error result, in these cases:
 - The check finds problems. The text starts with `The check found problems, so the script <name> was not written.` and has one line for each problem: `- <file>:<line>:<column> <code>: <message>`. The value holds `passes: false`, `problems`, `more`, and `warnings`.
 - The name is not correct, the target has no product or no folder, or the folder is only read. The option `folders` of `startToolServer` marks a folder as only read with `readOnly: ['views']` or `readOnly: ['scripts']`.
 - The name differs only in case from a name of the state.
-- The disk has a file at the path of the write that the state does not have (for example a link).
+- The disk has an entry (a file, a link, also a broken link, or a folder) at the path of the write that the state does not have.
 - The state has the code file of the name and no sidecar of that name (a helper file).
 - The session closes before the input.
 - A hand edit changes the code file or the sidecar during the check: `The script <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
