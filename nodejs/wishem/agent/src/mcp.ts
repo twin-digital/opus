@@ -144,19 +144,6 @@ const TOOLS = [
     destructive: true,
   }),
   defineTool({
-    name: 'addAsset',
-    description: 'Adds an asset, with its components. Gives the ID of the asset and the ID of each component.',
-    schema: addAssetSchema,
-    run: addAsset,
-  }),
-  defineTool({
-    name: 'removeAsset',
-    description: 'Removes an asset with its components. The store refuses it while a field of an entity names it.',
-    schema: removeAssetSchema,
-    run: removeAsset,
-    destructive: true,
-  }),
-  defineTool({
     name: 'addComponent',
     description:
       'Adds a component of a component type to an entity or to an asset. Give exactly one of entity and asset. Gives the ID of the component.',
@@ -199,6 +186,19 @@ const TOOLS = [
     schema: putImageSchema,
     run: putImage,
     idempotent: true,
+  }),
+  defineTool({
+    name: 'addAsset',
+    description: 'Adds an asset, with its components. Gives the ID of the asset and the ID of each component.',
+    schema: addAssetSchema,
+    run: addAsset,
+  }),
+  defineTool({
+    name: 'removeAsset',
+    description: 'Removes an asset with its components. The store refuses it while a field of an entity names it.',
+    schema: removeAssetSchema,
+    run: removeAsset,
+    destructive: true,
   }),
 ] as const
 

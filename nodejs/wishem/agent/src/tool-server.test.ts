@@ -62,14 +62,14 @@ describe('tools/list', () => {
         'removeField',
         'addEntity',
         'removeEntity',
-        'addAsset',
-        'removeAsset',
         'addComponent',
         'removeComponent',
         'setField',
         'clearField',
         'setEnabled',
         'putImage',
+        'addAsset',
+        'removeAsset',
       ]
       expect(tools.map((tool) => tool.name)).toEqual(names)
       expect(TOOL_NAMES).toEqual(names)

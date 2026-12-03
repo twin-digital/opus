@@ -134,7 +134,7 @@ A name matches `^[A-Za-z][A-Za-z0-9]*$`. A tool reads no file out of its folder,
 
 Each change tool has the argument `target`: `workbench` or `product`. The tool checks the target first. The target `product` with no product gives the error `The workbench has no product.` and sends no input.
 
-Each call sends at most one input to the hub, through the port of the wish session. The source of the input is the wish ID. The tool makes each new ID (`ct_`, `fld_`, `e_`, `c_`). The caller never gives a new ID.
+Each call sends at most one input to the hub, through the port of the wish session. The source of the input is the wish ID. The tool makes each new ID (`ct_`, `fld_`, `e_`, `a_`, `c_`). The caller never gives a new ID.
 
 | Tool                  | Arguments                                                          | Result                                             |
 | --------------------- | ------------------------------------------------------------------ | -------------------------------------------------- |
@@ -144,17 +144,17 @@ Each call sends at most one input to the hub, through the port of the wish sessi
 | `removeField`         | `componentType`, `field`                                           | `warnings?`                                        |
 | `addEntity`           | `components?`, `enabled?`, `index?`                                | `entity`, `components` (the IDs in their order)    |
 | `removeEntity`        | `entity`                                                           |                                                    |
-| `addAsset`            | `components?`, `enabled?`, `index?`                                | `asset`, `components` (the IDs in their order)     |
-| `removeAsset`         | `asset`                                                            |                                                    |
 | `addComponent`        | `entity?`, `asset?`, `type`, `fields?`, `enabled?`, `index?`       | `component`                                        |
 | `removeComponent`     | `component`                                                        |                                                    |
 | `setField`            | `component`, `field`, `value`                                      |                                                    |
 | `clearField`          | `component`, `field`                                               |                                                    |
 | `setEnabled`          | `id` (`e_`, `a_`, or `c_`), `enabled`                              |                                                    |
+| `addAsset`            | `components?`, `enabled?`, `index?`                                | `asset`, `components` (the IDs in their order)     |
+| `removeAsset`         | `asset`                                                            |                                                    |
 
 A field is `{ label, type, accept?, requires? }`. `type` is one of the eight field types. `accept` is for `bytes` only. `requires` is the ID of a component type for an `asset` field, and a list of `{ name, type, accept? }` for a `component` field (`accept` of an item is one media type). A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values.
 
-`setEnabled` sends `set-entity-enabled` for an ID that starts with `e_`, and `set-component-enabled` for an ID that starts with `c_`. Another ID gives an error that names the argument `id`.
+`setEnabled` sends `set-entity-enabled` for an ID that starts with `e_`, `set-asset-enabled` for an ID that starts with `a_`, and `set-component-enabled` for an ID that starts with `c_`. Another ID gives an error that names the argument `id`.
 
 Each result that the hub accepts is `{ "ok": true, "seq": <n>, ...the new IDs }`. After `removeComponentType` and `removeField`, `warnings` has one line for each script or view sidecar of the target that names the removed component type (`The script Color names the removed component type.`) or maps a prop to the removed field (`The view Count maps the prop count to the removed field.`). A removal changes no sidecar.
 
