@@ -231,6 +231,17 @@ describe('scriptProcessOptions package read paths', () => {
     }
   })
 
+  it('adds no package path when node_modules of the side leads to product/model, the root, or workbench/', async () => {
+    const root = await makeProject()
+    const scripts = join(root, 'product', 'scripts')
+    for (const target of [join(root, 'product', 'model'), root, join(root, 'workbench')]) {
+      await rm(join(root, 'product', 'node_modules'), { recursive: true, force: true })
+      await symlink(target, join(root, 'product', 'node_modules'))
+      expect(pathsOf(scripts).filter((path) => path.startsWith(root))).toEqual([scripts])
+      await rm(join(root, 'product', 'node_modules'))
+    }
+  })
+
   it('adds no package path for a side with a link out of the project, and keeps the other side', async () => {
     const root = await makeProject()
     const outside = await realpath(await mkdtemp(join(tmpdir(), 'wishem-package-paths-outside-')))
