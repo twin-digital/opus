@@ -258,12 +258,12 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 #### Scenario: A product construct process watches the product scripts
 
 - **WHEN** each product construct process loads the scripts of the product scripts folder at its start and again when a file of a script changes, the check process loads the folder before a start, `wishem build` reads the folder to bundle the scripts, and the designer edits the scripts
-- **THEN** the container diagram shows the product scripts folder as a store of `.ts` and JSON files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the check process to it with the label "Reads [file system]", a relationship from the Wishem command process to it with the label "Reads [file system]", and a relationship from the workbench process to it with the label "Reads [file system]"
+- **THEN** the container diagram shows the product scripts folder as a store of `.ts` and JSON files, a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the product construct process to it with the label "Reads and watches [file system]", a relationship from the check process to it with the label "Reads [file system]", a relationship from the Wishem command process to it with the label "Reads [file system]", and a relationship from the workbench process to it with the label "Reads, watches, and writes [file system]"
 
 #### Scenario: The workbench process starts a workbench script process
 
 - **WHEN** the `start` script of `workbench-app` starts the workbench script process as a Node.js child process of the workbench process, and the process loads the scripts folder of the workbench
-- **THEN** the container diagram shows the workbench script process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and calls the handlers [child process, IPC]", the workbench scripts folder as a store of `.ts` and JSON files, a relationship from the workbench script process to it with the label "Reads and watches [file system]", a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the reaper to the workbench script process with the label "Kills [SIGKILL]", and the table row of the workbench process says that it never loads a workbench script
+- **THEN** the container diagram shows the workbench script process as a Node.js container, a relationship from the workbench process to it with the label "Starts, stops, and calls the handlers [child process, IPC]", the workbench scripts folder as a store of `.ts` and JSON files, a relationship from the workbench script process to it with the label "Reads and watches [file system]", a relationship from the workbench process to it with the label "Reads, watches, and writes [file system]", a relationship from the designer to it with the label "Edits files [text editor]", a relationship from the reaper to the workbench script process with the label "Kills [SIGKILL]", and the table row of the workbench process says that it never loads a workbench script
 
 #### Scenario: The workbench script process has no link
 
@@ -284,6 +284,11 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 - **WHEN** the page of the workbench posts a file to `/import` of the workbench process
 - **THEN** the container diagram shows the relationship "Gets page code and bytes, sends imported files [HTTP]" from the page to the workbench process, a relationship from the designer to the page that names the import of files, and the row of the workbench process names `POST /import`
+
+#### Scenario: The code storage keeps the views folders
+
+- **WHEN** the code storage of the workbench process keeps the views folder of the workbench and the product views folder in agreement with the state
+- **THEN** the container diagram shows the views folders as one store of `.tsx` and JSON files, a relationship from the workbench process to it with the label "Reads, watches, and writes [file system]", a relationship from the Wishem command process to it with the label "Reads [file system]", and a relationship from the designer to it with the label "Edits files [text editor]"
 
 ### Requirement: The package dependency view
 
@@ -480,7 +485,7 @@ The component diagram of the workbench process SHALL show the tool server as a c
 #### Scenario: The container diagram
 
 - **WHEN** a person reads the element of the workbench process in the container diagram and its text
-- **THEN** the text says that the process serves the tool server of the agent on `127.0.0.1`, the table of the containers names the package `agent`, and the diagram shows a relationship from the workbench process to the product scripts folder with the label "Reads [file system]"
+- **THEN** the text says that the process serves the tool server of the agent on `127.0.0.1`, the table of the containers names the package `agent`, and the diagram shows a relationship from the workbench process to the product scripts folder with the label "Reads, watches, and writes [file system]"
 
 #### Scenario: The package dependency view
 
@@ -556,3 +561,22 @@ The container diagram and the component diagram of the workbench process SHALL s
 
 - **WHEN** a tool of the tool server checks code
 - **THEN** the component diagram of the workbench process shows a relationship from the tool server to the code check process with the label "Starts, stops, and sends code [child process, IPC]"
+
+### Requirement: The diagrams show the code storage
+
+The component diagram of the workbench process SHALL show the code storages as a component inside the process boundary, with their relationships to the workbench construct, to the files of the code, and to the two model folders. The table of the components SHALL say that a code storage sends a hand edit as an input, writes each change of a code part to the files, moves each file that it overwrites or removes to `.wishem/replaced/` of a model folder, and loads no script.
+
+#### Scenario: The component diagram
+
+- **WHEN** the start script starts the workbench construct with the code folders of the workbench and of the product
+- **THEN** the component diagram shows the code storages, a relationship from them to the workbench construct with the label "Send hand edits, read the code", a relationship from them to the views and the scripts with the label "Reads, watches, and writes [file system]", and a relationship from them to the model folder and to the product model folder with the label "Moves replaced files [file system]"
+
+#### Scenario: The replaced files in the entity diagram
+
+- **WHEN** a code storage moves a file to `.wishem/replaced/` of a model folder
+- **THEN** the entity diagram of the model folder shows `ReplacedFile` with the primary key `path` and no relationship, and the text of the document says that no program reads or removes it
+
+#### Scenario: The text of the document
+
+- **WHEN** a person reads the architecture document
+- **THEN** it says that a rewind of the workbench writes the code files, and never the views of an installed workbench, that the model folders also hold the replaced files, which no program reads and no program removes, and that the link refuses the inputs that change code

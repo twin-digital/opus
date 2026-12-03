@@ -27,7 +27,7 @@ At the start, the code part SHALL hold the text of each code file of the scripts
 
 ### Requirement: A file that is not a regular text file is not state
 
-The storage SHALL NOT read and SHALL NOT write a code file name that is a symbolic link, a folder, or a special file. It SHALL NOT take a file that is not UTF-8 text, holds U+0000, or is above a limit of the code part. It SHALL print one line that names the file and the reason. While the disk has such a file, the storage SHALL NOT write or remove it. The page server of the workbench SHALL NOT serve or run a view file that is not state, and the start script SHALL print one line that names the file and the reason.
+The storage SHALL NOT read or write a code file name that is a symbolic link, a folder, or a special file, and SHALL NOT take a file that is not UTF-8 text, holds U+0000, or is above a limit of the code part. It SHALL print one line that names the file and the reason, and SHALL NOT write or remove such a file. The page server SHALL NOT serve or run a view file that is not state, and the start script SHALL print one line for it.
 
 #### Scenario: A link out of the folder
 
