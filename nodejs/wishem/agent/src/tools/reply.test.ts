@@ -36,9 +36,7 @@ const answerOf = (changes: WishAnswer['changes'] = [PRODUCT_CHANGE]): WishAnswer
 })
 
 /**
-
  * A context whose `setAnswer` keeps the answers in a list.
-
  */
 const withAnswers = (hub: Fixture['hub']): { context: ToolContext; answers: WishAnswer[] } => {
   const answers: WishAnswer[] = []
@@ -322,7 +320,7 @@ describe('the limits of the arguments of the tool reply', () => {
 describe('a reply after a real session closed', () => {
   const WISH = 'wish-6e2c4a51-9d7f-4bae-8a38-5c4d2f9b7ea6'
 
-  it('gives the closed text and keeps no answer', async () => {
+  it('refuses the call of a closed session and keeps no answer', async () => {
     const f = await start()
     const session = f.server.openSession(WISH)
     const connection = await connect(session)
