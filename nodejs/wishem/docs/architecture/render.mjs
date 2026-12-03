@@ -2193,7 +2193,7 @@ const componentsWorkbenchProcess = {
         left(wConstruct, WP_ROW(2) + 20),
       ],
       'Reads and\nchanges [port]',
-      [WP_LANE.tool, WP_ROW(1) + 148],
+      [WP_LANE.tool, WP_ROW(1) + 183],
     ),
     rel(
       'quiet',
@@ -2204,8 +2204,8 @@ const componentsWorkbenchProcess = {
         [WP_IMAGE_END_X, WP_IMAGE_BEND_Y],
         top(wStorage, WP_IMAGE_END_X),
       ],
-      'Keeps the bytes\nof an image',
-      [WP_LANE.image, 478],
+      'Keeps the\nbytes of\nan image',
+      [WP_LANE.image, 412],
     ),
 
     // The start script
