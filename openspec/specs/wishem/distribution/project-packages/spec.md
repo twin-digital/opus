@@ -258,12 +258,3 @@ After each install, `wishem workbench` SHALL print, for each link of the previou
 
 - **WHEN** `product/package.json` has the dependency `"x": "link:<folder outside the project>"`, and the designer starts the workbench
 - **THEN** the terminal shows the warning with `The scripts of product/ import no package.`
-
-### Requirement: A build of a product with packages stops
-
-`wishem build` of a product whose `product/package.json` has a `dependencies` entry SHALL stop before it writes a file. It SHALL print `wishem: the build of a product with packages is not possible yet: product/package.json has dependencies. Packages in a build come with issue #970. Remove the dependencies to build.` and end with exit code 1. A scripts folder that is not in a project, and a `package.json` with only `devDependencies`, SHALL not stop the build.
-
-#### Scenario: A product with a package
-
-- **WHEN** `product/package.json` has `"noise"` in `dependencies`, and the designer runs `wishem build --product-scripts product/scripts` with the paths of the project
-- **THEN** the terminal shows the line of the requirement, exit code is 1, and the output folder does not exist
