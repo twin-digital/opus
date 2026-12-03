@@ -35,6 +35,8 @@ export interface WishBoxOptions {
 const NO_SCRIPT = 'No script for this wish.'
 const STOPPED = { ok: false, stopped: true } as const
 
+const isAborted = (signal: AbortSignal): boolean => signal.aborted
+
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 const untilAbort = (signal: AbortSignal): Promise<void> =>
@@ -125,7 +127,7 @@ export const createWishBoxAdapter = (scripts: WishBoxScripts, options: WishBoxOp
         onEvent({ type: 'tool', name })
       })
     } catch (error) {
-      if (signal.aborted) {
+      if (isAborted(signal)) {
         return STOPPED
       }
       const message = error instanceof UnresolvedReference ? error.message : messageOf(error)

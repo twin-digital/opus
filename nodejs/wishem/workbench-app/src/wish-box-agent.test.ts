@@ -23,7 +23,7 @@ const request = (text: string): WishRequest => ({
 const fakeServer = (results: Record<number, unknown> = {}) => {
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   let closed = 0
-  let firstCalled = () => undefined as void
+  let firstCalled: () => void = () => undefined
   const firstCall = new Promise<void>((resolve) => {
     firstCalled = resolve
   })
@@ -62,8 +62,8 @@ describe('createWishBoxAdapter', () => {
     )
     expect(result).toMatchObject({ ok: true, reply: 'The iron ring sprite is on the stage.' })
     const [, , addAsset, addEntity] = server.calls
-    expect(JSON.stringify(addAsset?.args)).toContain('"sha256-ring"')
-    expect(JSON.stringify(addEntity?.args)).toContain('"a_ring"')
+    expect(JSON.stringify(addAsset.args)).toContain('"sha256-ring"')
+    expect(JSON.stringify(addEntity.args)).toContain('"a_ring"')
     expect(JSON.stringify(server.calls)).not.toContain('$2.hash')
     expect(events.map((event) => event.name).slice(0, 4)).toEqual(['guide', 'putImage', 'addAsset', 'addEntity'])
     expect(server.closed()).toBe(1)
