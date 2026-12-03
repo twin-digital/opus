@@ -15,11 +15,13 @@ import type { Rolldown } from 'vite'
 import { writeArchive } from './archive.js'
 import { BuildError } from './build-error.js'
 import { notInstalledLines, outsideLinkLines } from './installed.js'
+import { checkLoad, loadCheckLine } from './load-check.js'
 import { findProjectModule, findWorkbenchModule, workbenchModuleLine } from './module-check.js'
 import { writeNotices } from './notices.js'
 import { pageConfig, reactViewNames } from './page-config.js'
+import { bundleErrorPackage, packageLine, reasonLine, stackPackage } from './package-line.js'
 import { productSources, refusalLine, viewRefusalLine } from './product-sources.js'
-import type { ImportRefusal } from './product-sources.js'
+import type { ImportRefusal, ProductSources } from './product-sources.js'
 import { runConfig } from './run-config.js'
 
 export { BuildError } from './build-error.js'
@@ -43,6 +45,14 @@ export interface BuildProductOptions {
   exportPack?: ((options: ExportGodotPackOptions) => Promise<void>) | undefined
   /** Tells if Docker works. Default: `docker info` when `exportPack` is not set, else always true. */
   isDockerAvailable?: (() => boolean) | undefined
+  /**
+   * The limit of the load check in milliseconds. Default: 20 seconds. Only a test sets it.
+   */
+  loadCheckMs?: number | undefined
+  /**
+   * The absolute path of a preload for the load check. Only a test sets it.
+   */
+  loadCheckPreload?: string | undefined
 }
 
 export interface ProductBuild {
@@ -177,6 +187,48 @@ const refusable = async <T>(
   }
 }
 
+/**
+ * Runs a bundle. A rejection that names a product package gives a `BuildError` with the package line.
+ */
+const packageable = async <T>(sources: ProductSources | undefined, run: () => Promise<T>): Promise<T> => {
+  try {
+    return await run()
+  } catch (error) {
+    const folder = sources === undefined ? undefined : bundleErrorPackage(error, sources)
+    if (folder === undefined || error instanceof BuildError) {
+      throw error
+    }
+    throw new BuildError('packages', packageLine(folder, reasonLine(errorText(error))))
+  }
+}
+
+/**
+ * Runs `construct.mjs --check` of the build, and gives a `BuildError` when the scripts do not load.
+ */
+const checkConstructLoad = async (options: BuildProductOptions, folder: string, sources?: ProductSources) => {
+  const map = join(folder, 'construct.mjs.map')
+  try {
+    const check = await checkLoad({
+      folder,
+      ...(options.loadCheckMs === undefined ? {} : { limitMs: options.loadCheckMs }),
+      ...(options.loadCheckPreload === undefined ? {} : { preload: options.loadCheckPreload }),
+    })
+    if (check.ok) {
+      return
+    }
+    if (check.reason !== 'failed') {
+      throw new BuildError('product-scripts', loadCheckLine(check))
+    }
+    const reason = reasonLine(check.text)
+    const packageFolder = sources === undefined ? undefined : stackPackage(check.stack, folder, sources)
+    throw packageFolder === undefined ?
+        new BuildError('product-scripts', `wishem: the product scripts cannot be loaded in the build: ${reason}`)
+      : new BuildError('packages', packageLine(packageFolder, reason))
+  } finally {
+    await rm(map, { force: true })
+  }
+}
+
 const checkDocker = (options: BuildProductOptions): void => {
   const available =
     options.isDockerAvailable ??
@@ -276,6 +328,7 @@ const writeBuild = async (
   const scriptRefusals: ImportRefusal[] = []
   const viewRefusals: ImportRefusal[] = []
   let pageModules: string[] = []
+  await rm(join(folder, 'construct.mjs.map'), { force: true })
   if (options.productViews !== undefined) {
     const views = options.productViews
     const guard = sources === undefined ? undefined : { sources, views, refusals: viewRefusals }
@@ -293,14 +346,16 @@ const writeBuild = async (
       scriptRefusals,
       (refusal) => (sources === undefined ? refusal.specifier : refusalLine(refusal, sources)),
       () =>
-        build(
-          runConfig({
-            entry: 'construct',
-            productScripts: options.productScripts,
-            outDir: folder,
-            sources,
-            refusals: scriptRefusals,
-          }),
+        packageable(sources, () =>
+          build(
+            runConfig({
+              entry: 'construct',
+              productScripts: options.productScripts,
+              outDir: folder,
+              sources,
+              refusals: scriptRefusals,
+            }),
+          ),
         ),
     ),
   )
@@ -314,6 +369,8 @@ const writeBuild = async (
   if (offender !== undefined) {
     throw new BuildError('workbench-module', workbenchModuleLine(offender))
   }
+
+  await checkConstructLoad(options, folder, sources)
 
   if (options.godotViews !== undefined) {
     const pack = join(folder, 'godot', 'product.pck')

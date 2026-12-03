@@ -48,12 +48,63 @@ process.on('SIGTERM', stop)
 // The IPC channel closes when run.mjs ends, also after SIGKILL.
 process.on('disconnect', stop)
 
+/**
+ * The `stack` string of a thrown value, or an empty string when it is no string or its read throws.
+ */
+const stackOf = (error: unknown): string => {
+  try {
+    const { stack } = error as { stack?: unknown }
+    return typeof stack === 'string' ? stack : ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Sends `message` over the IPC channel, when there is one, and resolves after the callback of `process.send`.
+ */
+const sendMessage = (message: object): Promise<void> =>
+  new Promise((resolve) => {
+    if (process.send === undefined) {
+      resolve()
+      return
+    }
+    process.send(message, () => {
+      resolve()
+    })
+  })
+
+/**
+ * `--check`: loads and checks the scripts, reports, and ends, also when a package keeps the event loop alive.
+ */
+const checkLoad = async (): Promise<never> => {
+  try {
+    const { load } = await import('./product-scripts.js')
+    const { checkScripts } = await import('@thrashplay/wishem-scripts')
+    const sources = await load(inScript)
+    checkScripts(sources, { inScript: (source, body) => inScript(source.scope ?? source, body) })
+  } catch (error) {
+    const { errorText } = await import('@thrashplay/wishem-scripts')
+    const text = errorText(error)
+    await sendMessage({ type: 'load-failed', text, stack: stackOf(error) })
+    complain(`wishem: the scripts of the build cannot be loaded: ${text}`)
+    return process.exit(1)
+  }
+  await sendMessage({ type: 'loaded' })
+  say('wishem: the scripts of the build are loaded')
+  return process.exit(0)
+}
+
 const main = async () => {
   const { values } = parseArgs({
     args: process.argv.slice(2),
-    options: { port: { type: 'string' }, paused: { type: 'boolean' } },
+    options: { port: { type: 'string' }, paused: { type: 'boolean' }, check: { type: 'boolean' } },
   })
   const port = values.port === undefined ? undefined : Number(values.port)
+
+  if (values.check === true) {
+    return checkLoad()
+  }
 
   const { startProductProcess } = await import('./product-process.js')
   const { load } = await import('./product-scripts.js')

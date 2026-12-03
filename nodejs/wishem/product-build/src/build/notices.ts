@@ -32,7 +32,7 @@ interface Notice {
 }
 
 /** The base name of a package folder, with two segments for a scope. */
-const folderName = (folder: string): string => {
+export const folderName = (folder: string): string => {
   const scope = basename(dirname(folder))
   return scope.startsWith('@') ? `${scope}/${basename(folder)}` : basename(folder)
 }

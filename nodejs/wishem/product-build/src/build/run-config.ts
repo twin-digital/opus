@@ -90,10 +90,15 @@ export const runConfig = (options: RunConfigOptions): InlineConfig => ({
     outDir: options.outDir,
     emptyOutDir: false,
     minify: false,
-    sourcemap: false,
+    sourcemap: options.entry === 'construct' ? 'hidden' : false,
     target: 'node24',
     rolldownOptions: {
-      output: { entryFileNames: ENTRIES[options.entry].file, format: 'es', codeSplitting: false },
+      output: {
+        entryFileNames: ENTRIES[options.entry].file,
+        format: 'es',
+        codeSplitting: false,
+        ...(options.entry === 'construct' ? { sourcemapExcludeSources: true } : {}),
+      },
     },
   },
 })

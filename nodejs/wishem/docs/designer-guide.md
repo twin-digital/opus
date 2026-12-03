@@ -367,6 +367,32 @@ A view cannot use a product package. A view that imports a product package stops
 wishem: the view Count.tsx imports the package leak; a view cannot use a product package
 ```
 
+After the bundles, the command checks that `construct.mjs` loads. It starts `construct.mjs --check` in a Node.js process with the permission model and an empty environment. The process runs the top-level code of your scripts and of your packages, and ends. The check takes at most 20 seconds. The command removes the source map of `construct.mjs` after the check.
+
+A package that cannot run in the product construct stops the build. The command prints one line with the name and the version of the package, writes no archive, and ends with exit code 1. The reason is one line of at most 500 characters:
+
+```
+wishem: the package selfread 1.0.0 cannot run in the product construct: ENOENT: no such file or directory, open '/home/ana/my-game/build/my-game/data.txt'
+wishem: the package native-lazy 1.0.0 cannot run in the product construct: [PARSE_ERROR] Invalid Character `\u{0}`
+```
+
+A package that reads a file next to its code file when it loads fails in the build, because the build holds only the bundle. A package that requires a native addon (a `.node` file) fails in the bundle.
+
+When the load check fails and no package is the cause, the line names the scripts:
+
+```
+wishem: the product scripts cannot be loaded in the build: <reason>
+```
+
+When the load check does not end, or ends with no answer, the command prints one of these lines:
+
+```
+wishem: the load check of construct.mjs did not end in 20 seconds
+wishem: the load check of construct.mjs ended with exit code 1
+```
+
+To run a build, use `node run.mjs`. `node construct.mjs --check` is a diagnostic. A package can read `--check` in `process.argv` and act in a different way, so the check does not prove that a package is safe. The permission model of `run.mjs` is the boundary.
+
 ## Build your product
 
 `wishem build` writes a folder and an archive that you can give to a player. A product with packages builds when the workbench installed its packages (see "Packages and a build"). Run it in the project:

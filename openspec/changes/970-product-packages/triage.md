@@ -19,3 +19,11 @@ T2-M6 | M | realPnpm test could pass if linkTarget gave undefined | deferred | f
 T2-M7 | M | realPnpm branch with resolve(root) untested | deferred | follow-up: low value
 T2-M8 | M | cycle test limit of 4 reads ties to read count | deferred | follow-up: low value
 T2-M9 | M | local link helper shadows imported link in packages.test.ts | deferred | follow-up: predates the diff
+T3-I1 | I | pipe drain of checkLoad untested | fixed | test with 1 MiB on each stream
+T3-I2 | I | reaper of checkLoad untested | fixed | reaper test added
+T3-I3 | I | exit after the send callback untested | fixed | test with 1 MiB error text
+T3-I4 | I | load-check label lane touches a foreign lane | fixed | own lane and clearance in render.mjs
+T3-M1 | M | single-line doc comments and header comment | fixed | made multi-line, header removed
+T3-M2 | M | the kill does not reach a process group | rejected | design D6 gives no group kill
+T3-M3 | M | void send of the loaded message stays green | deferred | follow-up: no real input shows it
+T3-M4 | M | no test that the reaper kills after the parent dies | deferred | follow-up: kill logic is in construct-manager

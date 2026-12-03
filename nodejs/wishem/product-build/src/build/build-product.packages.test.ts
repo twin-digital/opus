@@ -9,9 +9,10 @@ import type { Readable } from 'node:stream'
 import { makeLayout, PNG } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import type { LayoutPackage } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
-import { extract } from 'tar'
+import { extract, list } from 'tar'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { reapWhenParentDies } from '../run/reap.js'
+import { HOLD_EARLY } from '../run/run-process.js'
 import { buildProduct } from './build-product.js'
 import type { BuildProductOptions, ProductBuild } from './build-product.js'
 
@@ -30,6 +31,8 @@ const NODES = (process.env.WISHEM_TEST_NODES ?? '').split(delimiter).filter((nod
 if (NODES.length === 0) {
   NODES.push(process.execPath)
 }
+
+const READ_MAP = join(import.meta.dirname, 'read-map.ts')
 
 const MARKER = 'noise-fixture-code'
 
@@ -416,6 +419,172 @@ describe('buildProduct with product packages', () => {
         })
 
         await expectNothingWritten('view-outside')
+      },
+      BUILD_MS,
+    )
+  })
+
+  describe('a build that stops for a package that cannot run in the product construct', () => {
+    const PACKAGE_LINE = (name: string) => `wishem: the package ${name} 1.0.0 cannot run in the product construct: `
+    // A script that fails only in `construct.mjs`: the check of the scripts loads the code file itself.
+    const IN_BUILD = (body: string) => `if (import.meta.url.endsWith('construct.mjs')) { ${body} }\nexport default {}\n`
+    const importing = (name: string) =>
+      `import { f } from '${name}'\nexport default { 'time/advance': () => { void f(); return undefined } }\n`
+
+    /**
+     * The folder of a package of the layout in the virtual store.
+     */
+    const slot = (folder: string, name: string) =>
+      join(folder, 'node_modules', '.pnpm', `${name}@1.0.0`, 'node_modules', name)
+
+    const expectNothingWritten = async (name: string) => {
+      expect(await exists(join(root, `${name}-out`))).toBe(false)
+      expect(await exists(join(root, `${name}-out.tar.gz`))).toBe(false)
+    }
+
+    it(
+      'names a package that requires a native addon in a function, with the reason of the bundler',
+      async () => {
+        const { folder, scripts } = await project(
+          'native-lazy',
+          [{ name: 'native-lazy', side: 'product', code: '' }],
+          importing('native-lazy'),
+        )
+        const home = slot(folder, 'native-lazy')
+        await writeFile(join(home, 'package.json'), JSON.stringify({ name: 'native-lazy', version: '1.0.0' }))
+        await writeFile(join(home, 'index.js'), "exports.f = () => require('./x.node')\n")
+        await writeFile(join(home, 'x.node'), Buffer.from([0x4d, 0x5a, 0x00, 0x00, 0x01]))
+
+        const error = await buildProduct(options('native-lazy', scripts)).then(
+          () => undefined,
+          (caught: unknown) => caught,
+        )
+
+        expect(error).toMatchObject({ name: 'BuildError', reason: 'packages' })
+        const [line, ...more] = (error as { lines: string[] }).lines
+        expect(more).toEqual([])
+        expect(line.startsWith(PACKAGE_LINE('native-lazy'))).toBe(true)
+        expect(line).toContain('PARSE_ERROR')
+        expect(line.split('\n')).toHaveLength(1)
+        await expectNothingWritten('native-lazy')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'names a package that reads its own file at the load, with ENOENT and the file',
+      async () => {
+        const code = [
+          "import { readFileSync } from 'node:fs'",
+          "export const text = readFileSync(new URL('./data.txt', import.meta.url), 'utf8')",
+          'export const f = () => text',
+        ].join('\n')
+        const { folder, scripts } = await project(
+          'selfread',
+          [{ name: 'selfread', side: 'product', code }],
+          importing('selfread'),
+        )
+        await writeFile(join(slot(folder, 'selfread'), 'data.txt'), 'data')
+
+        const error = await buildProduct(options('selfread', scripts)).then(
+          () => undefined,
+          (caught: unknown) => caught,
+        )
+
+        expect(error).toMatchObject({ name: 'BuildError', reason: 'packages' })
+        const [line, ...more] = (error as { lines: string[] }).lines
+        expect(more).toEqual([])
+        expect(line.startsWith(PACKAGE_LINE('selfread'))).toBe(true)
+        expect(line).toContain('ENOENT')
+        expect(line).toContain('data.txt')
+        await expectNothingWritten('selfread')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'gives the line of the scripts for a script that fails only in the build',
+      async () => {
+        const { scripts } = await project('script-only', [STEP_NOISE], IN_BUILD("throw new Error('script boom')"))
+
+        await expect(buildProduct(options('script-only', scripts))).rejects.toMatchObject({
+          name: 'BuildError',
+          reason: 'product-scripts',
+          lines: ['wishem: the product scripts cannot be loaded in the build: script boom'],
+        })
+
+        await expectNothingWritten('script-only')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'names the package and writes no control character for a reason with control characters',
+      async () => {
+        const code = [
+          'export const f = () => 1',
+          "if (import.meta.url.endsWith('construct.mjs')) throw new Error('bad\\u0000\\r\\u001b]0;title\\u0007x')",
+          '',
+        ].join('\n')
+        const { scripts } = await project('control', [{ name: 'control', side: 'product', code }], importing('control'))
+
+        const error = (await buildProduct(options('control', scripts)).then(
+          () => undefined,
+          (caught: unknown) => caught,
+        )) as { lines: string[] }
+
+        expect(error.lines).toEqual([`${PACKAGE_LINE('control')}bad\\u{0}\\u{d}x`])
+        await expectNothingWritten('control')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'stops with the line of the limit when the load check does not end, and leaves no file',
+      async () => {
+        const { scripts } = await project('held', [STEP_NOISE])
+
+        await expect(
+          buildProduct(options('held', scripts, { loadCheckMs: 2000, loadCheckPreload: HOLD_EARLY })),
+        ).rejects.toMatchObject({
+          reason: 'product-scripts',
+          lines: ['wishem: the load check of construct.mjs did not end in 2 seconds'],
+        })
+
+        await expectNothingWritten('held')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'gives the load check a source map with sources and no source text',
+      async () => {
+        const { scripts } = await project('map', [STEP_NOISE])
+
+        await expect(buildProduct(options('map', scripts, { loadCheckPreload: READ_MAP }))).rejects.toMatchObject({
+          reason: 'product-scripts',
+          lines: ['wishem: the product scripts cannot be loaded in the build: map {"content":false,"sources":true}'],
+        })
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'builds the sample product with no source map in the build or in the archive',
+      async () => {
+        const { scripts } = await project('sample', [STEP_NOISE])
+        const built = await buildProduct(options('sample', scripts))
+        const inArchive: string[] = []
+        await list({
+          file: built.archive,
+          onReadEntry: (entry) => {
+            inArchive.push(entry.path)
+          },
+        })
+
+        expect((await names(built.folder)).filter((file) => file.endsWith('.map'))).toEqual([])
+        expect(inArchive.length).toBeGreaterThan(0)
+        expect(inArchive.filter((path) => path.endsWith('.map'))).toEqual([])
       },
       BUILD_MS,
     )
