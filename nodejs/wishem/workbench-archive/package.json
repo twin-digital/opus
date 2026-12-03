@@ -57,6 +57,7 @@
     "@thrashplay/wishem-update": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@thrashplay/wishem-workbench-app": "workspace:*",
+    "pnpm": "11.25.0",
     "vite": "catalog:"
   },
   "devDependencies": {
