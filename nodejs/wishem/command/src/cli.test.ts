@@ -371,6 +371,18 @@ describe('wishem command', () => {
       expect((read.store as Model).definitions).toHaveLength(1)
     })
 
+    it('gives the link no part code and no part product-code', async () => {
+      const process_ = start(['start', folder, '--product', productFolder, '--port', '0'])
+      await until(() => process_.stdout().includes('link at'))
+      const url = /link at (\S+)/.exec(process_.stdout())?.[1] ?? ''
+      const socket = new WebSocket(url)
+      sockets.push(socket)
+      const link = await openLink(await webSocketChannel(socket), [{ id: 'cli-test', kind: 'output' }])
+      const parts = Object.keys(link.ports['cli-test'].read())
+      expect(parts).not.toContain('code')
+      expect(parts).not.toContain('product-code')
+    })
+
     it('prints no product line when the option is not given', async () => {
       const process_ = start(['start', folder, '--port', '0'])
       await until(() => process_.stdout().includes('link at'))
