@@ -558,7 +558,9 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
           lines.push(`wishem: ${absolute(key)} was edited by hand at the same time, so the edit stays`)
         }
         setSynced(key, disk ?? undefined)
-        written.delete(key)
+        if (disk === null) {
+          written.delete(key)
+        }
       }
       for (const role of folderLines) {
         lines.push(`wishem: the folder ${rootOf(role) as string} is only read, so the state follows its files`)
@@ -889,6 +891,7 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         }
         if (removal !== undefined) {
           setSynced(removal.item.path, undefined)
+          written.delete(removal.item.path)
           out.removed.push(removal.item.path)
           out.done.push(removal.item)
           removal = undefined
@@ -897,6 +900,8 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         if (item.text !== null) {
           foreign.delete(item.path)
           written.add(item.path)
+        } else {
+          written.delete(item.path)
         }
         out.done.push(item)
         ;(item.text === null ? out.removed : out.written).push(item.path)
