@@ -3269,6 +3269,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      '@types/pngjs':
+        specifier: 'catalog:'
+        version: 6.0.5
       '@types/react':
         specifier: ^19.2.6
         version: 19.2.18
@@ -3287,6 +3290,12 @@ importers:
       globals:
         specifier: 'catalog:'
         version: 17.12.0
+      image-size:
+        specifier: 'catalog:'
+        version: 2.0.2
+      pngjs:
+        specifier: 'catalog:'
+        version: 7.0.0
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
