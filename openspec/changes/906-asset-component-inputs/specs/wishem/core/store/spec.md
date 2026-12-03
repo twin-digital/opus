@@ -38,7 +38,7 @@ The input `remove-component-type` SHALL hold `componentType`, the ID of a compon
 
 ### Requirement: An input removes a field from a component type
 
-The input `remove-field` SHALL hold `componentType`, the ID of a component type, and `field`, the ID of one of its fields. The store SHALL remove the field from the definition, and the value of that field from each component of that type of an entity and of an asset, in one step. The store SHALL refuse the input when no component type has the ID, when the type has no field with the ID, and when the model after it is not correct.
+The input `remove-field` SHALL hold `componentType` and `field`, the IDs of a component type and of one of its fields. The store SHALL remove the field from the definition, and its value from each component of that type of an entity and of an asset, in one step. Each entity and each asset with no value of that field SHALL be the same object as before. The store SHALL refuse the input when the type or the field does not exist, and when the model after it is not correct.
 
 #### Scenario: A field with a value
 
@@ -62,8 +62,8 @@ The input `remove-field` SHALL hold `componentType`, the ID of a component type,
 
 #### Scenario: A rewind restores the hash
 
-- **WHEN** a hub with a store applies `remove-field` for the field `bytes` of `Image`, and then `hub/rewind` to the sequence number before that input
-- **THEN** the definition of `Image` has the field `bytes` again, and the `Image` component of the asset holds `H1` again
+- **WHEN** the `Image` component of an asset holds the hash `H1`, and a hub with a store applies `set-field` that gives that component the hash `H2`, and then `remove-field` for the field `bytes` of `Image`, and then `hub/rewind` to the sequence number of the `set-field`
+- **THEN** the definition of `Image` has the field `bytes` again, and the `Image` component of the asset holds `H2` again, not `H1`
 
 ### Requirement: An input adds a component to an entity
 
@@ -135,8 +135,8 @@ The input `remove-component` SHALL hold `component`, the ID of a component of an
 
 #### Scenario: A rewind restores the component of an asset
 
-- **WHEN** a hub with a store applies `remove-component` for the `Image` component at the first position of an asset, and then `hub/rewind` to the sequence number before that input
-- **THEN** the asset has the `Image` component again at the first position, with its hash
+- **WHEN** the `Image` component at the first position of an asset holds `H1`, the asset has a second component, and a hub with a store applies `set-field` that gives the `Image` component the hash `H2`, and then `remove-component` for the `Image` component, and then `hub/rewind` to the sequence number of the `set-field`
+- **THEN** the asset has the `Image` component again at the first position, with the hash `H2`, followed by its second component
 
 #### Scenario: A component that a use requires
 

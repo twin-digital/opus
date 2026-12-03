@@ -3,16 +3,14 @@
 ## Context
 
 - `core/src/store.ts` on `main` (ba91ab97): `findComponent` finds a component in the entities and then in the assets, and `withOwner(part, list, index, owner)` replaces one owner of one list. The field inputs use them (D7 of #895). The four inputs of #874 do not: `addComponent` reads only `entity`, `removeComponent` searches only `entities` and refuses an asset component with `No entity has a component with the ID "<ID>"`, `removeField` cleans only the entities, and `removeComponentType` gives its problems only for the components of the entities. An asset then gives the problems of `validateModel` (D6 of #874).
-- The rewind is in the hub (`hub/src/hub.ts`, `rewind`), not in the store. The store needs no code for a rewind. A rewind replays the record from a checkpoint.
-- The storage subsystem of `host-nodejs` keeps one asset file for each hash of a `bytes` value of an asset (README "The asset files"). It removes a file that no value holds, and a rewind that restores the value writes the file again with the same name. It reads only the model, so the new inputs need no change there.
-- The construct manager sends `replace-model` to a product construct when the IDs of the components of an asset change (D12 of #895). No change.
+- The rewind is in the hub (`hub/src/hub.ts`), not in the store. The storage subsystem of `host-nodejs` reads only the model and keeps one asset file for each hash (README "The asset files"). The construct manager needs no change. Both need no change for the new inputs.
 - `agent`: the tool `removeComponent` passes the component ID to `remove-component`. Its description says "Removes a component from its entity.", and the topic `model-contract` says "A tool that works on components acts on the components of the entities only. A component of an asset is not an argument of a change tool." After this change, these texts are not true.
 
 ## Goals / Non-Goals
 
 **Goals:** the four requirements of the delta `wishem/core/store`; true text in the README of `core`, the tool description, and the topic `model-contract`; an automated test of the test guide.
 
-**Non-Goals:** an `asset` argument of the tool `addComponent`, the assets in `query`, and the topic `assets` (all #901). No change of the storage subsystem or of the construct manager.
+**Non-Goals:** the `asset` argument of the tool `addComponent`, the assets in `query`, and the topic `assets` (#901).
 
 ## Decisions
 
@@ -24,11 +22,11 @@ The store checks the keys in this order:
 2. `asset` is in the payload: a string value is necessary (`The payload has no string "asset" key` at `payload`, `asset`). No asset with the ID: `No asset has the ID "<ID>"` at `payload`, `asset`.
 3. Else the rules of an entity stay as they are on `main` (`The payload has no string "entity" key`, `No entity has the ID "<ID>"`).
 
-Then the position, the new component ID (in the entities and the assets), and the validation are the same for both owners. The new part uses `withOwner`, so the other list and each other owner stay the same objects. Rejected: a new input `add-asset-component`. #894 says that the inputs are the same for both (**Agreed**), and #874 kept the names for this change.
+Then the position, the new component ID (in the entities and the assets), and the validation are the same for both owners. The new part uses `withOwner`, so the other list and each other owner stay the same objects.
 
 ### D2. remove-component: find the component in the two lists
 
-`removeComponent` uses `findComponent` and `withOwner`. The refusal for an ID that no component has is `No component has the ID "<ID>"` at `payload`, `component`, the text of the field inputs (`locate`). Reason: the text `No entity has a component with the ID` is false when the store also searches the assets. The text is not part of a contract of a different package (no test outside `core` reads it). A removal that makes the model not correct (an `asset` field with `requires`) gives the problems of `validateModel`.
+`removeComponent` uses `findComponent` and `withOwner`. The refusal for an ID that no component has is `No component has the ID "<ID>"` at `payload`, `component`, the text of the field inputs (`locate`). The old text `No entity has a component with the ID` is false when the store also searches the assets. A removal that makes the model not correct (an `asset` field with `requires`) gives the problems of `validateModel`.
 
 ### D3. remove-field: the same clean step for the two lists
 
@@ -48,8 +46,6 @@ See "Interfaces". The current callers (`agent/src/tools/entities.ts`, tests) pas
 - `guide/model-contract.md`, "The assets": replace the two sentences of the tools with: `The tool addComponent adds a component only to an entity. The tools removeComponent, setField, clearField, and setEnabled with a component ID find the component in the entities and in the assets.` (with code marks on the names).
 - A test in `agent/src/tools/entities.test.ts`: `removeComponent` with the ID of a component of an asset removes it, and the result is `{ ok: true, seq }`.
 
-Rejected: no text change. The guide must not tell the agent a false rule (#874 D14 checks the examples, not the prose).
-
 ## Interfaces
 
 `@thrashplay/wishem-core` (`core/src/store.ts`, exported from `src/index.ts`):
@@ -59,6 +55,7 @@ export type AddComponentPayload =
   | {
       /** The ID of the entity. */
       entity: Id
+      asset?: never
       component: NewComponent
       /** The position, an integer from 0 to the number of components of the owner. Default: the end. */
       index?: number
@@ -66,6 +63,7 @@ export type AddComponentPayload =
   | {
       /** The ID of the asset. */
       asset: Id
+      entity?: never
       component: NewComponent
       index?: number
     }
@@ -76,11 +74,11 @@ export interface RemoveComponentPayload {
 }
 ```
 
-`storeInputs(id).addComponent(payload)` keeps its signature. The input types do not change.
+`storeInputs(id).addComponent(payload)` keeps its signature. A literal with both `entity` and `asset` does not compile; the store also refuses it at run time. The input types do not change.
 
 ## Data Model
 
-No type of the model changes (`Model`, `ComponentOwner`, `Component`). No persisted entity changes: `state.json`, the definition files, and `asset-files.json` keep their forms.
+No type of the model and no persisted file changes.
 
 ## The path of an input
 
@@ -138,41 +136,36 @@ An error, after the change:
 
 ## Failure Modes
 
-| Failure                                                      | Behavior                                                                                                                                                            | Recovery                      |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| A payload that is not correct, an unknown owner or component | The store refuses the input with the problems of D1 and D2. The part and the record do not change.                                                                  | Correct the input.            |
-| A removal that breaks a use (`requires`)                     | The store refuses the input with the problem of `validateModel`.                                                                                                    | Remove the use first.         |
-| The write of the asset files fails after a removal           | The rules of the storage subsystem apply (README "The asset files"). No new failure.                                                                                | The next change writes again. |
-| The same input two times                                     | `add-component` with the same component ID is refused the second time. `remove-component` of a removed ID is refused. `remove-field` of a removed field is refused. | None needed.                  |
+| Failure                                                      | Behavior                                                                       | Recovery                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------ | ----------------------------- |
+| A payload that is not correct, an unknown owner or component | The store refuses the input with the problems of D1 and D2. Nothing changes.   | Correct the input.            |
+| A removal that breaks a use (`requires`)                     | The store refuses the input with the problem of `validateModel`.               | Remove the use first.         |
+| The write of the asset files fails after a removal           | The rules of the storage subsystem apply (README "The asset files").           | The next change writes again. |
+| The same input two times                                     | The second input is refused: the ID exists (add) or no longer exists (remove). | None needed.                  |
 
 Each input is a pure function of the part and the payload. A replay gives the same part.
 
 ## Package Impact
 
-Each package is private, version `0.0.0`. No break of a published package.
+Each package is private. No break of a published package.
 
-| Package                      | Bump  | Why                                                                                                                                                     |
-| ---------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@thrashplay/wishem-core`    | minor | The four inputs act on the assets. `AddComponentPayload` is a union (not breaking: each current payload stays correct). The refusal text of D2 changes. |
-| `@thrashplay/wishem-agent`   | patch | The description of `removeComponent` and the topic `model-contract`.                                                                                    |
-| `@thrashplay/wishem-command` | none  | Only a new test file.                                                                                                                                   |
+| Package                      | Published | Bump  | Why                                                                                                                                                     |
+| ---------------------------- | --------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-core`    | private   | minor | The four inputs act on the assets. `AddComponentPayload` is a union (not breaking: each current payload stays correct). The refusal text of D2 changes. |
+| `@thrashplay/wishem-agent`   | private   | patch | The description of `removeComponent` and the topic `model-contract`.                                                                                    |
+| `@thrashplay/wishem-command` | private   | none  | Only a new test file.                                                                                                                                   |
 
 Changesets, one for each distinct change:
 
-1. `core` minor: `add-component` takes an asset in place of an entity, and `remove-component` removes a component of an asset (the refusal text for an unknown ID is `No component has the ID "<ID>"`).
-2. `core` minor: `remove-field` also removes the values of the field from the components of the assets.
-3. `core` minor: `remove-component-type` also refuses the removal of a component type that a component of an asset has.
-4. `agent` patch: the description of `removeComponent` and the topic `model-contract` say that the tools find a component of an asset.
-
-## Changes and issues of the same files
-
-- #1013 (branch `1013-code-in-state`, draft PR #1059) changes `core/README.md` and `core/src/index.ts` (the code part), not `store.ts`. The change that merges second merges `main` and keeps both texts of the README. The count "eighteen inputs" is of the store only.
-- #1065 (Bug, blocked by #1013) changes the write job of `model-folder-storage.ts`. This change does not touch it. Task 3 reads only the results of the write job (the files and the test lines), so it stays true when #1065 merges first.
-- Other open Bug issues (#1062 `describeBytes`, #1085 a pause behind a rewind, and the rest of the open list on 2026-12-03) touch no file of this change.
+1. `core` minor: `add-component` takes an asset in place of an entity.
+2. `core` minor: `remove-component` removes a component of an asset; an unknown ID gives `No component has the ID "<ID>"`.
+3. `core` minor: `remove-field` also removes the values of the field from the components of the assets.
+4. `core` minor: `remove-component-type` also refuses the removal of a component type that a component of an asset has.
+5. `agent` patch: the description of `removeComponent` and the topic `model-contract` say that the tools find a component of an asset.
 
 ## The test guide
 
-The expected results are the results **after this change**. On `main` (ba91ab97), step 2 gives `No entity has a component with the ID "c_9d8c…"` and step 3 gives `The payload has no string "entity" key` (a probe of the store on `main`). The text of step 2 comes from `validateModel`; a probe on `main` gave it for the same model with no `Image` component (`replace-model`). Run each command from the root of the repository. Terminal 1 runs the command, terminal 2 the other commands. `RING` is the base64 text of #896 (`iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC`).
+The expected results are the results **after this change**. Run each command from the root of the repository. Terminal 1 runs the command, terminal 2 the other commands. `RING` is the base64 text of #896 (`iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC`).
 
 Setup:
 
@@ -204,12 +197,3 @@ SEQ() { node $RAW --once | grep -o '"seq":[0-9]*' | head -1; }
 9. Stop terminal 1 with Ctrl+C. Result: exit code 0. Start it again with the command of step 1. Result: no problem line; the asset has `CA` and `CN`, and `ring.png` is there.
 
 Automated test: `command/src/cli.asset-components.guide.test.ts` does steps 1 to 9 with the helpers of `command/src/test/bytes-guide.ts` (Task 3).
-
-## Risks / Trade-offs
-
-- [The refusal text of D2 changes for an ID that no component has] → It is a text of an error; no code reads it. The README and the spec give the new text.
-- [The agent can now remove a component of an asset with no tool to see it] → `query` gives no asset until #901; the agent gets an asset component ID only from a person or a view. The removal is an input with an undo.
-
-## Migration Plan
-
-No migration. A model folder keeps its form. Rollback: revert the commit; no file of a model folder holds a thing that only this change can read.

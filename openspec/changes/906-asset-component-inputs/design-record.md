@@ -36,3 +36,26 @@ No implementer needs this file. It records how the plan reconciles the four requ
 
 - One input for each owner kind (`add-asset-component`): against the **Agreed** item of #894 that the inputs are the same for both.
 - Keep `No entity has a component with the ID` for an unknown ID: false after the change.
+- Rejected for D6: no text change in the agent files. The guide must not tell the agent a false rule (#874 D14 checks the examples, not the prose).
+- The old refusal text is not part of a contract of a different package: no test outside `core` reads it.
+
+## Moved from the design
+
+- On `main` (ba91ab97), step 2 of the test guide gives `No entity has a component with the ID "c_9d8c…"` and step 3 gives `The payload has no string "entity" key` (a probe of the store on `main`). The text of step 2 after the change comes from `validateModel`; a probe on `main` gave it for the same model with no `Image` component (`replace-model`).
+- The storage subsystem removes a file that no value holds, and a rewind that restores the value writes the file again with the same name.
+- The construct manager sends `replace-model` to a product construct when the IDs of the components of an asset change (D12 of #895).
+- Other open Bug issues (#1062 `describeBytes`, #1085 a pause behind a rewind) touch no file of this change.
+
+## Risks and trade-offs
+
+- [The refusal text of D2 changes for an ID that no component has] → It is a text of an error; no code reads it. The README and the spec give the new text.
+- [The agent can now remove a component of an asset with no tool to see it] → `query` gives no asset until #901; the agent gets an asset component ID only from a person or a view. The removal is an input with an undo.
+
+## Migration plan
+
+No migration. A model folder keeps its form. Rollback: revert the commit; no file of a model folder holds a thing that only this change can read.
+
+## Changes and issues of the same files (moved from the design)
+
+- #1013 (branch `1013-code-in-state`, draft PR #1059) changes `core/README.md` and `core/src/index.ts` (the code part), not `store.ts`. The change that merges second merges `main` and keeps both texts of the README. The count "eighteen inputs" is of the store only.
+- #1065 (Bug, blocked by #1013) changes the write job of `model-folder-storage.ts`. This change does not touch it. Task 3 reads only the results of the write job (the files and the test lines), so it stays true when #1065 merges first.
