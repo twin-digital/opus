@@ -176,6 +176,16 @@ describe('the packages of a project', () => {
       }
     })
 
+    it('does not throw when node_modules of a side is a dangling link', () => {
+      mkdirSync(join(root, 'product'), { recursive: true })
+      symlinkSync(join(outside, 'missing'), join(root, 'product/node_modules'))
+      expect(() => {
+        ensurePackageFolders(root)
+      }).not.toThrow()
+      expect(existsSync(join(root, 'workbench/node_modules'))).toBe(true)
+      expect(existsSync(join(root, 'node_modules/.pnpm'))).toBe(true)
+    })
+
     it('changes nothing when they exist', () => {
       file('product/node_modules/keep.txt', 'x')
       file('node_modules/.pnpm/lock.yaml', 'y')
@@ -240,6 +250,56 @@ describe('the packages of a project', () => {
       expect(outsideLinks(root).map((entry) => entry.path)).toEqual(['node_modules/.pnpm/a@1.0.0/node_modules/@s/x'])
     })
 
+    it('lists a link named .bin and a link named with a dot, in a side and in a slot', () => {
+      project()
+      link('product/node_modules', '.bin', outside)
+      link('workbench/node_modules', '.hidden', outside)
+      link('node_modules/.pnpm/noise@1.0.0/node_modules', '.bin', outside)
+      expect(outsideLinks(root).map((entry) => entry.path)).toEqual([
+        'product/node_modules/.bin',
+        'workbench/node_modules/.hidden',
+        'node_modules/.pnpm/noise@1.0.0/node_modules/.bin',
+      ])
+    })
+
+    it('lists a link inside a folder .bin and inside a folder named with a dot', () => {
+      project()
+      link('product/node_modules/.bin', 'tool', outside)
+      link('product/node_modules/.cache', 'x', outside)
+      expect(outsideLinks(root).map((entry) => entry.path)).toEqual([
+        'product/node_modules/.bin/tool',
+        'product/node_modules/.cache/x',
+      ])
+    })
+
+    it('lists a link at the level of a slot of .pnpm', () => {
+      project()
+      link('node_modules/.pnpm', 'evil', join(root, 'product'))
+      expect(outsideLinks(root)).toEqual([
+        { path: 'node_modules/.pnpm/evil', target: join(root, 'product'), side: undefined },
+      ])
+    })
+
+    it('lists node_modules of a slot, .pnpm/node_modules, and node_modules of a side when they are links out', () => {
+      project()
+      mkdirSync(join(root, 'node_modules/.pnpm/noise@1.0.0'), { recursive: true })
+      symlinkSync(outside, join(root, 'node_modules/.pnpm/noise@1.0.0/node_modules'))
+      symlinkSync(outside, join(root, 'node_modules/.pnpm/node_modules'))
+      symlinkSync(outside, join(root, 'workbench/node_modules'))
+      expect(outsideLinks(root).map((entry) => [entry.path, entry.side])).toEqual([
+        ['workbench/node_modules', 'workbench'],
+        ['node_modules/.pnpm/node_modules', undefined],
+        ['node_modules/.pnpm/noise@1.0.0/node_modules', undefined],
+      ])
+    })
+
+    it('lists .pnpm when it is a link out of the project', () => {
+      project()
+      mkdirSync(join(root, 'node_modules'), { recursive: true })
+      symlinkSync(outside, join(root, 'node_modules/.pnpm'))
+      expect(outsideLinks(root).map((entry) => entry.path)).toEqual(['node_modules/.pnpm'])
+    })
+
     it('lists a link that leads to a folder that does not exist', () => {
       project()
       link('product/node_modules', 'gone', join(outside, 'missing'))
@@ -302,6 +362,17 @@ describe('the packages of a project', () => {
       link('node_modules/.pnpm/node_modules', 'product', join(root, 'product'))
       expect(packageReadPaths(packagesOf('product'))).toEqual([])
       expect(packageReadPaths(packagesOf('workbench'))).toEqual([])
+    })
+
+    it('gives none for a link named .bin or a link at the level of a slot', () => {
+      project()
+      ensurePackageFolders(root)
+      link('product/node_modules', '.bin', join(root, 'product/model'))
+      expect(packageReadPaths(packagesOf('product'))).toEqual([])
+      rmSync(join(root, 'product/node_modules/.bin'))
+      expect(packageReadPaths(packagesOf('product'))).toHaveLength(2)
+      link('node_modules/.pnpm', 'evil', join(root, 'product'))
+      expect(packageReadPaths(packagesOf('product'))).toEqual([])
     })
 
     it('gives none when node_modules of the side is a link to the model, the root, or the workbench', () => {

@@ -156,6 +156,32 @@ describe('the packages of the side in the script processes of a project', () => 
     expect(JSON.stringify(state.store)).not.toContain(SECRET)
   })
 
+  it('denies the read of the model through a link named .bin', { timeout: TEST_MS }, async () => {
+    const scripts = await makeProject()
+    await symlink(join('..', 'model'), join(root, 'product', 'node_modules', '.bin'))
+    const path = JSON.stringify(join(root, 'product', 'node_modules', '.bin', 'state.json'))
+    await writeProbe(
+      scripts,
+      probe(`return { color: readFileSync(${path}, 'utf8') }`, "import { readFileSync } from 'node:fs'"),
+    )
+    const state = (await play(scripts)).reader.read()
+    expect(updateOf(state).fault?.message).toContain('ERR_ACCESS_DENIED')
+    expect(JSON.stringify(state.store)).not.toContain(SECRET)
+  })
+
+  it('denies the read of the model through a link at the level of a slot', { timeout: TEST_MS }, async () => {
+    const scripts = await makeProject()
+    await symlink(join('..', '..', '..', 'product'), join(root, 'node_modules', '.pnpm', 'evil'))
+    const path = JSON.stringify(join(root, 'node_modules', '.pnpm', 'evil', 'model', 'state.json'))
+    await writeProbe(
+      scripts,
+      probe(`return { color: readFileSync(${path}, 'utf8') }`, "import { readFileSync } from 'node:fs'"),
+    )
+    const state = (await play(scripts)).reader.read()
+    expect(updateOf(state).fault?.message).toContain('ERR_ACCESS_DENIED')
+    expect(JSON.stringify(state.store)).not.toContain(SECRET)
+  })
+
   it('gives a product process no package read path for a link out of the project', { timeout: TEST_MS }, async () => {
     const scripts = await makeProject()
     const outside = await realpath(await mkdtemp(join(tmpdir(), 'wishem-script-packages-outside-')))

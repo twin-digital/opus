@@ -132,14 +132,22 @@ const isFolder = (path: string): boolean => {
   }
 }
 
-/** The entries of a `node_modules` folder and of its `@scope` folders. */
+const isLink = (path: string): boolean => {
+  try {
+    return lstatSync(path).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
+/** The entries of a `node_modules` folder, and the entries inside each real `@scope` folder and each real folder named with a dot. */
 const packageEntries = (nodeModules: string): string[] =>
-  listFolder(nodeModules)
-    .filter((name) => name !== '.bin' && name !== '.pnpm')
-    .flatMap((name) => {
-      const path = join(nodeModules, name)
-      return name.startsWith('@') && isFolder(path) ? listFolder(path).map((inner) => join(path, inner)) : [path]
-    })
+  listFolder(nodeModules).flatMap((name) => {
+    const path = join(nodeModules, name)
+    return (name.startsWith('@') || name.startsWith('.')) && isFolder(path) ?
+        [path, ...listFolder(path).map((inner) => join(path, inner))]
+      : [path]
+  })
 
 /** The real path of the link at `path`, or `undefined` when `path` is not a link. */
 const linkTarget = (path: string): string | undefined => {
@@ -154,27 +162,41 @@ const linkTarget = (path: string): string | undefined => {
 }
 
 /**
- * Lists each link in `<side>/node_modules` (and its `@scope` folders), in `node_modules/.pnpm/node_modules`, and in the
- * `node_modules` folder of each slot of `node_modules/.pnpm` whose real path is not below the real path of `node_modules/.pnpm`.
+ * Lists each link that leaves the project: a link in `<side>/node_modules` (also in a folder `@scope` or a folder named with a dot,
+ * for example `.bin`), in `node_modules/.pnpm/node_modules`, in the `node_modules` folder of each slot of `node_modules/.pnpm`,
+ * and a link at the level of a slot. It also lists a link at `<side>/node_modules`, `node_modules/.pnpm`,
+ * `node_modules/.pnpm/node_modules`, and `<slot>/node_modules`.
+ * A link is outside when its real path is not below the real path of `node_modules/.pnpm`.
+ * A link at `<side>/node_modules` or at `node_modules/.pnpm` is outside when its real path is not below the real path of the root.
  */
 export const outsideLinks = (root: string): PackageLink[] => {
   const pnpm = realPnpm(root)
-  const slots = listFolder(pnpmFolder(root))
-    .filter((name) => name !== 'node_modules')
-    .map((name) => join(pnpmFolder(root), name, 'node_modules'))
-  const folders: { nodeModules: string; side: ScriptSide | undefined }[] = [
-    ...SIDES.map((side) => ({ nodeModules: join(root, side, 'node_modules'), side })),
-    { nodeModules: join(pnpmFolder(root), 'node_modules'), side: undefined },
-    ...slots.map((nodeModules) => ({ nodeModules, side: undefined })),
-  ]
+  const realRoot = realPathOrUndefined(root) ?? resolve(root)
+  const pnpmPath = pnpmFolder(root)
+  const slots = listFolder(pnpmPath).filter((name) => name !== 'node_modules')
   const links: PackageLink[] = []
-  for (const { nodeModules, side } of folders) {
-    for (const path of packageEntries(nodeModules)) {
-      const target = linkTarget(path)
-      if (target !== undefined && target !== pnpm && !target.startsWith(pnpm + sep)) {
-        links.push({ path: relative(root, path).split(sep).join('/'), target, side })
-      }
+  const check = (path: string, side: ScriptSide | undefined, home: string) => {
+    const target = linkTarget(path)
+    if (target !== undefined && target !== home && !target.startsWith(home + sep)) {
+      links.push({ path: relative(root, path).split(sep).join('/'), target, side })
     }
+  }
+  const checkEntries = (nodeModules: string, side: ScriptSide | undefined) => {
+    for (const path of packageEntries(nodeModules)) {
+      check(path, side, pnpm)
+    }
+  }
+  for (const side of SIDES) {
+    check(join(root, side, 'node_modules'), side, realRoot)
+    checkEntries(join(root, side, 'node_modules'), side)
+  }
+  check(pnpmPath, undefined, realRoot)
+  check(join(pnpmPath, 'node_modules'), undefined, pnpm)
+  checkEntries(join(pnpmPath, 'node_modules'), undefined)
+  for (const slot of slots) {
+    check(join(pnpmPath, slot), undefined, pnpm)
+    check(join(pnpmPath, slot, 'node_modules'), undefined, pnpm)
+    checkEntries(join(pnpmPath, slot, 'node_modules'), undefined)
   }
   return links
 }
@@ -210,14 +232,16 @@ export const packageReadPaths = (packages: ScriptPackages): string[] => {
   return paths.some((path) => leadsToModel(path, root)) ? [] : paths
 }
 
-/** Makes `<root>/product/node_modules`, `<root>/workbench/node_modules`, and `<root>/node_modules/.pnpm` when they do not exist. */
+/** Makes `<root>/product/node_modules`, `<root>/workbench/node_modules`, and `<root>/node_modules/.pnpm` when they do not exist. A link is left as it is. */
 export const ensurePackageFolders = (root: string): void => {
   for (const folder of [
     join(root, 'product', 'node_modules'),
     join(root, 'workbench', 'node_modules'),
     pnpmFolder(root),
   ]) {
-    mkdirSync(folder, { recursive: true })
+    if (!isLink(folder)) {
+      mkdirSync(folder, { recursive: true })
+    }
   }
 }
 
