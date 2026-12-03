@@ -22,6 +22,10 @@ describe('e2e-server workbench views folders', () => {
     expect(modes.find((mode) => mode.flag === 'withAgentRing')?.name).toBe('agent-ring')
   })
 
+  it('has a mode for the write tools', () => {
+    expect(modes.find((mode) => mode.flag === 'withWriteTools')?.name).toBe('write-tools')
+  })
+
   it('ignores the folder of each mode in git', () => {
     for (const mode of modes) {
       expect(ignored).toContain(`.e2e-${mode.name}-wb-views/`)

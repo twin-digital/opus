@@ -9,7 +9,7 @@ A script is two files in the folder of the scripts of the product:
 - `<Name>.ts`: the code file. Its default export is an object of handlers.
 - `<Name>.script.json`: the sidecar. It holds the `componentType` (the ID of one component type) and the prop map `props`.
 
-A component type has one script or none. Use `readScript` to read both files of a script. Use `checkScript` to check the code of a script. `checkScript` writes nothing. No tool writes a script yet. The tool that writes scripts comes later (#1015). Use `query` to see which component types have a script.
+A component type has one script or none. Use `readScript` to read both files of a script. Use `checkScript` to check the code of a script. `checkScript` writes nothing. Use `writeScript` to write a script: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeView` does the same for a view. Read the script with `readScript` before you write it, and keep each hand edit that the wish does not change. Use `query` to see which component types have a script.
 
 Each target can have a scripts folder. See the topic `workbench-and-product`.
 

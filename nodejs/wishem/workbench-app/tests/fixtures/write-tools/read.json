@@ -1,0 +1,15 @@
+[
+  {
+    "tool": "readScript",
+    "arguments": {
+      "target": "product",
+      "name": "Count"
+    }
+  },
+  {
+    "tool": "query",
+    "arguments": {
+      "target": "product"
+    }
+  }
+]

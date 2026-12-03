@@ -1,0 +1,206 @@
+import { isDeepStrictEqual } from 'node:util'
+import { codeInputs } from '@thrashplay/wishem-core'
+import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
+import { checkSizes, CodeCheckError } from '../check/checker.js'
+import type { CodeCheck, CodeKind, CodeProblem } from '../check/checker.js'
+import { SESSION_CLOSED, submit } from './change.js'
+import { argumentSidecar, checkSidecar, codeTexts, parseSidecarObject } from './code-state.js'
+import { codeEntryExists, FolderError, isCodeName } from './folders.js'
+import type { WriteScriptArgs, WriteViewArgs } from './schemas.js'
+import { NO_PRODUCT, resolveTarget } from './target.js'
+import type { Tool, ToolContext, ToolResult } from './types.js'
+
+interface Kind {
+  readonly kind: CodeKind
+  readonly role: CodeRole
+  readonly codeSuffix: string
+  readonly sidecarSuffix: string
+}
+
+const SCRIPT: Kind = { kind: 'script', role: 'scripts', codeSuffix: '.ts', sidecarSuffix: '.script.json' }
+const VIEW: Kind = { kind: 'view', role: 'views', codeSuffix: '.tsx', sidecarSuffix: '.view.json' }
+
+type Args = WriteScriptArgs
+
+const NAME_SUFFIXES = ['.script.json', '.view.json', '.tsx', '.ts']
+
+const problemLine = ({ file, line, column, code, message }: CodeProblem): string => {
+  const place = `${file}${line === undefined ? '' : `:${String(line)}`}${column === undefined ? '' : `:${String(column)}`}`
+  return `- ${place}${code === undefined ? ':' : ` ${code}:`} ${message}`
+}
+
+const refusal = (text: string): ToolResult => ({ ok: false, text })
+
+const problemsResult = (kind: CodeKind, name: string, check: CodeCheck): ToolResult => ({
+  ok: false,
+  text: [
+    `The check found problems, so the ${kind} ${name} was not written.`,
+    ...check.problems.map(problemLine),
+    ...(check.more > 0 ? [`- ${String(check.more)} more problems`] : []),
+  ].join('\n'),
+  value: { ok: false, passes: false, problems: check.problems, more: check.more, warnings: check.warnings },
+})
+
+/** The name of a script or a view that a file name of a code part has. */
+const nameOf = (file: string): string => {
+  const suffix = NAME_SUFFIXES.find((entry) => file.endsWith(entry))
+  return suffix === undefined ? file : file.slice(0, -suffix.length)
+}
+
+/** The sidecar text to write. No value when the text of the state stays. */
+const writtenSidecar = (
+  kind: Kind,
+  partSidecar: string | undefined,
+  argument: Args['sidecar'],
+  check: CodeCheck,
+): { text: string | undefined; props: Record<string, string> } => {
+  const state = parseSidecarObject(partSidecar)
+  const object = argument === undefined ? { ...state } : argumentSidecar(kind.kind, partSidecar, argument)
+  const props = (object.props ?? check.props) as Record<string, string> | undefined
+  if (props !== undefined) {
+    object.props = props
+  }
+  const keep =
+    (argument === undefined && state.props !== undefined) ||
+    (partSidecar !== undefined && isDeepStrictEqual(state, object))
+  if (keep) {
+    return { text: undefined, props: props ?? {} }
+  }
+  const { kind: objectKind, componentType, props: objectProps, ...others } = object
+  const ordered = {
+    ...(objectKind === undefined ? {} : { kind: objectKind }),
+    ...(componentType === undefined ? {} : { componentType }),
+    ...(objectProps === undefined ? {} : { props: objectProps }),
+    ...others,
+  }
+  return { text: `${JSON.stringify(ordered, null, 2)}\n`, props: props ?? {} }
+}
+
+const write = async (context: ToolContext, tool: string, args: Args, kind: Kind): Promise<ToolResult> => {
+  const { target, name, code } = args
+  if (!isCodeName(name)) {
+    return refusal(`The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
+  }
+  const resolved = resolveTarget(context, target)
+  if (!resolved.ok) {
+    return refusal(target === 'product' ? NO_PRODUCT : resolved.text)
+  }
+  const { role } = kind
+  const folder = resolved.folders?.[role]
+  if (folder === undefined) {
+    return refusal(`The ${target} has no ${role} folder.`)
+  }
+  if (resolved.folders?.readOnly?.includes(role) === true) {
+    const reason = target === 'workbench' && role === 'views' ? ' (the views of the installed workbench)' : ''
+    return refusal(
+      `The ${role} folder of the ${target} is only read${reason}, so the ${kind.kind} ${name} was not written.`,
+    )
+  }
+  const partId = context.codeParts[target]
+  const first = context.port.read()[partId] as CodePart | undefined
+  if (first === undefined) {
+    return refusal(`The ${target} has no code part, so the ${kind.kind} ${name} was not written.`)
+  }
+
+  const codeFile = `${name}${kind.codeSuffix}`
+  const sidecarFile = `${name}${kind.sidecarSuffix}`
+  const codePath = `${role}/${codeFile}`
+  const sidecarPath = `${role}/${sidecarFile}`
+  const texts = codeTexts(first, role)
+
+  for (const file of [codeFile, sidecarFile]) {
+    const other = Object.keys(texts).find((entry) => entry !== file && entry.toLowerCase() === file.toLowerCase())
+    if (other !== undefined) {
+      return refusal(
+        `The name ${name} differs only in case from the ${kind.kind} ${nameOf(other)}. Use the name ${nameOf(other)}, or a different name.`,
+      )
+    }
+  }
+  for (const file of [codeFile, sidecarFile]) {
+    if (Object.hasOwn(texts, file)) {
+      continue
+    }
+    const exists = await codeEntryExists(folder, file)
+    if (exists) {
+      return refusal(
+        `The file ${role}/${file} of the ${target} is not in the state (for example a link, or a file that is not text or is too large), so the ${kind.kind} ${name} was not written. Remove or rename the file, and write the ${kind.kind} again.`,
+      )
+    }
+  }
+  if (!Object.hasOwn(texts, sidecarFile)) {
+    const helper = ['.ts', '.tsx'].map((suffix) => `${name}${suffix}`).find((file) => Object.hasOwn(texts, file))
+    if (helper !== undefined) {
+      return refusal(
+        `The file ${helper} is a helper file (it has no sidecar), so the ${kind.kind} ${name} was not written.`,
+      )
+    }
+  }
+
+  const checkText = checkSidecar(kind.kind, first[sidecarPath], args.sidecar)
+  if (checkText === undefined) {
+    return refusal(
+      `The ${kind.kind} ${name} has no sidecar. Give the argument sidecar with the ID of its component type.`,
+    )
+  }
+  let check: CodeCheck
+  try {
+    checkSizes(code, checkText)
+    const importRoot = kind.kind === 'view' ? resolved.folders?.viewsImportRoot : undefined
+    check = await context.checker.checkCode(
+      kind.kind,
+      name,
+      code,
+      checkText,
+      resolved.model.definitions,
+      { folder, ...(importRoot === undefined ? {} : { importRoot }), texts },
+      { isWanted: context.isOpen },
+    )
+  } catch (error) {
+    if (error instanceof CodeCheckError || error instanceof FolderError) {
+      return refusal(error.message)
+    }
+    throw error
+  }
+  if (!context.isOpen()) {
+    return refusal(SESSION_CLOSED)
+  }
+  if (check.problems.length > 0) {
+    return problemsResult(kind.kind, name, check)
+  }
+
+  const sidecar = writtenSidecar(kind, first[sidecarPath], args.sidecar, check)
+  const files: Record<string, string> = {}
+  if (first[codePath] !== code) {
+    files[codePath] = code
+  }
+  if (sidecar.text !== undefined && first[sidecarPath] !== sidecar.text) {
+    files[sidecarPath] = sidecar.text
+  }
+  const warnings = [...check.warnings]
+  if (Object.keys(files).length === 0) {
+    return { ok: true, value: { ok: true, unchanged: true, props: sidecar.props, warnings } }
+  }
+  const types = target === 'workbench' && kind.kind === 'view' ? check.types : undefined
+  const extra = {
+    files: Object.keys(files),
+    props: sidecar.props,
+    warnings,
+    ...(types === undefined ? {} : { types }),
+  }
+  const verify = (): ToolResult | undefined => {
+    const now = context.port.read()[partId] as CodePart
+    if (now[codePath] === first[codePath] && now[sidecarPath] === first[sidecarPath]) {
+      return undefined
+    }
+    return refusal(
+      `The ${kind.kind} ${name} changed while the check ran, so it was not written. Read it again, and keep each hand edit.`,
+    )
+  }
+  return submit(context, tool, target, () => codeInputs(partId).setFiles(files), extra, undefined, { verify })
+}
+
+/** Writes the code of the script `<name>.ts` after a check. One input holds the code and the sidecar. */
+export const writeScript: Tool<WriteScriptArgs> = (context, args) => write(context, 'writeScript', args, SCRIPT)
+
+/** Writes the code of the view `<name>.tsx` after a check. One input holds the code and the sidecar. */
+export const writeView: Tool<WriteViewArgs> = (context, args) => write(context, 'writeView', args, VIEW)

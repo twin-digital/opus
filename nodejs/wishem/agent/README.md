@@ -119,17 +119,68 @@ The file `prompt/system.md` is the system prompt of the agent. `SYSTEM_PROMPT_FI
 
 ## The read tools
 
-Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` gives the views folder and the scripts folder of each target. The target `product` with no product gives the error `The workbench has no product.`
+Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` says which folders a target has. The tools read the code from the code part of the target (`codeParts`), not from the files. The target `product` with no product gives the error `The workbench has no product.`
 
-- `query` gives `componentTypes`, `entities`, and `assets` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The number of components counts the entities and the assets. Each asset has `uses`: the number of `asset` field values of the entities and of the other assets that name it. Each value of a `bytes` field has `bytes`: the entry of the byte index of the target (`mediaType`, `size`, and `width` and `height` of an image with a size), or `null` when the byte index has no entry. The argument `componentType` limits the entities, the assets, and their components to that component type. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. A sidecar that does not parse is not in the result, and `warnings` names its file. After the lines of the sidecars, `warnings` has one line for each component reference of the target that is not valid, with the text of the warning of the validation. The target `workbench` is checked with the product as a target model, and the target `product` with no other model. The argument `componentType` limits these lines to the components of that type.
-- `readScript` gives `name`, `code` (`<name>.ts`), and `sidecar` (`<name>.script.json`) of a script.
-- `readView` gives `name`, `code` (`<name>.tsx`), and `sidecar` (`<name>.view.json`) of a view.
+- `query` gives `componentTypes`, `entities`, and `assets` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The number of components counts the entities and the assets. Each asset has `uses`: the number of `asset` field values of the entities and of the other assets that name it. Each value of a `bytes` field has `bytes`: the entry of the byte index of the target (`mediaType`, `size`, and `width` and `height` of an image with a size), or `null` when the byte index has no entry. The argument `componentType` limits the entities, the assets, and their components to that component type. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. `componentTypes` shows the scripts and the views of the sidecars in the code part of the target. A sidecar that does not parse is not in the result, and `warnings` gives the line `The sidecar <file> is skipped: <reason>`. After the lines of the sidecars, `warnings` has one line for each component reference of the target that is not valid, with the text of the warning of the validation. The target `workbench` is checked with the product as a target model, and the target `product` with no other model. The argument `componentType` limits these lines to the components of that type.
+- `readScript` gives `name`, `code` (`<name>.ts`), `sidecar` (`<name>.script.json`), `changedBy`, and `warnings` of a script.
+- `readView` gives `name`, `code` (`<name>.tsx`), `sidecar` (`<name>.view.json`), `changedBy`, and `warnings` of a view.
 
-A name matches `^[A-Za-z][A-Za-z0-9]*$`. A tool reads no file out of its folder, also through a symbolic link. A target with no scripts folder gives `The <target> has no scripts folder.` for `readScript` and for `checkScript`, for example `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
+`changedBy` is `wish` when the last input that changed the code file or the sidecar at the position of the hub came from a wish session, `person` when it came from another source, and `start` when no input in the record changed them. With `person`, `warnings` has the line `The <script|view> <name> has a hand edit (input <seq>). Keep each hand edit that the wish does not change.`
+
+A name matches `^[A-Za-z][A-Za-z0-9]*$`. A read tool reads no file of the disk. A target whose code part is not in the state gives `The <target> keeps no code in the state.` A target with no scripts folder gives `The <target> has no scripts folder.` for `readScript` and for `checkScript`, for example `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
 
 ## The check tools
 
-`checkScript` and `checkView` check code with the code checker. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). With no `sidecar`, the tool reads `<name>.script.json` or `<name>.view.json` of the folder. The tool gives `passes`, `problems`, `more`, `warnings`, and, when the sidecar gives types, `props` and `types`. A sidecar with no `props` gets the prop map of the labels. A check writes no file. Each check tool has `readOnlyHint: true`.
+`checkScript` and `checkView` check code with the code checker. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). With no `sidecar`, the tool uses the sidecar of the name in the code part of the target. The texts of the code part replace the files of the folder, also for a helper file. A target whose code part is not in the state gives `The <target> keeps no code in the state.` The tool gives `passes`, `problems`, `more`, `warnings`, and, when the sidecar gives types, `props` and `types`. A sidecar with no `props` gets the prop map of the labels. A check writes no file. Each check tool has `readOnlyHint: true`.
+
+## The write tools
+
+`writeScript` and `writeView` write code to the state. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). A write checks the code first, with the same check and the same files of the state as `checkScript` and `checkView`. Code that does not pass the check is not written.
+
+A write is one `set-files` input of the code part of the target, with the wish ID as the source. The option `codeParts` of `startToolServer` names the code part of each target. The default is `{ workbench: 'code', product: 'product-code' }`. The input holds only the files whose text changes: `scripts/<name>.ts` and `scripts/<name>.script.json`, or `views/<name>.tsx` and `views/<name>.view.json`. The tool does not wait for the storage to write the files.
+
+The sidecar of a write always has a prop map:
+
+- With the argument `sidecar`, the tool writes `componentType` and `props`, and keeps each other key of the sidecar of the state. With no `props`, the map is the prop map of the check. A view sidecar has `kind: "react"`.
+- With no argument `sidecar`, the tool uses the sidecar of the state, and adds the prop map of the check when it has none.
+- A sidecar that is equal in value to the sidecar of the state keeps its text.
+
+The result of a write is `{ ok, seq, files, props, warnings }`, with `types` for a view of the workbench. When the state already has the code and the sidecar, the result is `{ ok, unchanged: true, props, warnings }` and the tool sends no input.
+
+A write sends no input, and gives an error result, in these cases:
+
+- The check finds problems. The text starts with `The check found problems, so the script <name> was not written.` and has one line for each problem: `- <file>:<line>:<column> <code>: <message>`. The value holds `passes: false`, `problems`, `more`, and `warnings`.
+- The name is not correct, the target has no product or no folder, or the folder is only read. The option `folders` of `startToolServer` marks a folder as only read with `readOnly: ['views']` or `readOnly: ['scripts']`.
+- The name differs only in case from a name of the state.
+- The disk has an entry (a file, a link, also a broken link, or a folder) at the path of the write that the state does not have.
+- The state has the code file of the name and no sidecar of that name (a helper file).
+- The session closes before the input.
+- A hand edit changes the code file or the sidecar during the check: `The script <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
+
+Each write tool has `destructiveHint: false` and `idempotentHint: true`. A second call with the same arguments sends no input.
+
+Example of a write:
+
+```json
+{
+  "tool": "writeScript",
+  "arguments": {
+    "target": "product",
+    "name": "Count",
+    "code": "import type { Handlers } from './Count.script.gen.js'\n\nexport default {\n  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 10 } : undefined),\n} satisfies Handlers\n"
+  }
+}
+```
+
+```json
+{
+  "ok": true,
+  "seq": 9,
+  "files": ["scripts/Count.ts"],
+  "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" },
+  "warnings": []
+}
+```
 
 ## The change tools
 

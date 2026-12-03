@@ -1,6 +1,6 @@
-import type { FieldDefinition } from '@thrashplay/wishem-core'
+import type { CodePart, FieldDefinition } from '@thrashplay/wishem-core'
 import { submit } from './change.js'
-import { FolderError, readTargetFolders } from './folders.js'
+import { readCodeSidecars } from './code-state.js'
 import { newId } from './new-id.js'
 import type {
   AddComponentTypeArgs,
@@ -20,26 +20,24 @@ const toField = (field: NewFieldArgs): FieldDefinition => ({
 })
 
 /** One line for each sidecar of the target that `describe` names. The input is already accepted. */
-const sidecarWarnings = async (
+const sidecarWarnings = (
   context: ToolContext,
   target: Target,
   describe: (
     kind: 'script' | 'view',
     entry: { name: string; componentType: string; props: Record<string, string> },
   ) => string | undefined,
-): Promise<string[]> => {
-  try {
-    const { scripts, views } = await readTargetFolders(context.folders[target])
-    return [
-      ...scripts.map((entry) => describe('script', entry)),
-      ...views.map((entry) => describe('view', entry)),
-    ].filter((line): line is string => line !== undefined)
-  } catch (error) {
-    if (error instanceof FolderError) {
-      return [`The scripts and views were not checked: ${error.message}`]
-    }
-    throw error
+): string[] => {
+  const part = context.port.read()[context.codeParts[target]] as CodePart | undefined
+  if (part === undefined) {
+    return []
   }
+  const { scripts, views, warnings } = readCodeSidecars(part)
+  return [
+    ...warnings,
+    ...scripts.map((entry) => describe('script', entry)),
+    ...views.map((entry) => describe('view', entry)),
+  ].filter((line): line is string => line !== undefined)
 }
 
 export const addComponentType: Tool<AddComponentTypeArgs> = (context, args) => {
@@ -62,10 +60,12 @@ export const removeComponentType: Tool<RemoveComponentTypeArgs> = (context, args
     (inputs) => inputs.removeComponentType({ componentType: args.componentType }),
     {},
     () =>
-      sidecarWarnings(context, args.target, (kind, entry) =>
-        entry.componentType === args.componentType ?
-          `The ${kind} ${entry.name} names the removed component type.`
-        : undefined,
+      Promise.resolve(
+        sidecarWarnings(context, args.target, (kind, entry) =>
+          entry.componentType === args.componentType ?
+            `The ${kind} ${entry.name} names the removed component type.`
+          : undefined,
+        ),
       ),
   )
 
@@ -93,8 +93,12 @@ export const removeField: Tool<RemoveFieldArgs> = (context, args) =>
     (inputs) => inputs.removeField({ componentType: args.componentType, field: args.field }),
     {},
     () =>
-      sidecarWarnings(context, args.target, (kind, entry) => {
-        const prop = Object.entries(entry.props).find(([, field]) => field === args.field)?.[0]
-        return prop === undefined ? undefined : `The ${kind} ${entry.name} maps the prop ${prop} to the removed field.`
-      }),
+      Promise.resolve(
+        sidecarWarnings(context, args.target, (kind, entry) => {
+          const prop = Object.entries(entry.props).find(([, field]) => field === args.field)?.[0]
+          return prop === undefined ? undefined : (
+              `The ${kind} ${entry.name} maps the prop ${prop} to the removed field.`
+            )
+        }),
+      ),
   )

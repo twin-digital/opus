@@ -8,7 +8,7 @@ Defines the check of the code of a script or a React view: what the tools `check
 
 ### Requirement: The tools checkScript and checkView check code and write nothing
 
-`checkScript` and `checkView` SHALL take `target`, `name`, `code`, and the optional `sidecar`, and SHALL check the code as the file `<name>.ts` of the scripts folder, or `<name>.tsx` of the views folder, of the target. They SHALL write no file, send no input, and run no code of the project. A name SHALL match `^[A-Za-z][A-Za-z0-9]*$`. With no `sidecar`, they SHALL use the sidecar file of the name.
+`checkScript` and `checkView` SHALL take `target`, `name`, `code`, and the optional `sidecar`, and SHALL check the code as the file `<name>.ts` of the scripts folder, or `<name>.tsx` of the views folder, of the target. They SHALL write no file, send no input, and run no code of the project. A name SHALL match `^[A-Za-z][A-Za-z0-9]*$`. With no `sidecar`, they SHALL use the sidecar of the name in the code part of the target.
 
 #### Scenario: A correct script
 
@@ -291,3 +291,12 @@ The check SHALL run in a child process of the workbench process that starts at t
 
 - **WHEN** `files.texts` gives a different text for the code file, for its sidecar, or for its generated file
 - **THEN** the check uses the arguments `code` and `sidecar` and the types that it makes
+
+### Requirement: checkScript and checkView check against the code part
+
+The texts of the code part SHALL replace the files of the folder. With a `sidecar`, `checkScript` and `checkView` SHALL use the sidecar that `writeScript` or `writeView` checks for the same arguments. A target whose code part is not in the state SHALL give the error result `The <target> keeps no code in the state.`
+
+#### Scenario: A sidecar of the state that is not on the disk yet
+
+- **WHEN** a wish wrote the script `Hold` with its sidecar, the storage did not write the files yet, and a client calls `checkScript` with the name `Hold` and no `sidecar`
+- **THEN** the check uses the sidecar of the state, and gives its result
