@@ -1,8 +1,10 @@
 // Helpers of the guide tests: real processes in their own process groups, and temporary folders.
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import type { Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TestContext } from 'node:test'
@@ -21,6 +23,7 @@ export interface Proc {
 
 const groups = new Set<number>()
 const folders: string[] = []
+const servers: Server[] = []
 
 const killGroup = (pid: number, signal: NodeJS.Signals) => {
   try {
@@ -104,18 +107,35 @@ export const start = (
   }
 }
 
-/** The environment of a designer: no `NODE_PATH`, no `NODE_OPTIONS`, and no variable of the repository. */
-export const launcherEnv = (): Record<string, string> => ({
-  PATH: process.env.PATH ?? '',
-  HOME: process.env.HOME ?? tmpdir(),
-})
+/**
+ * The environment of a designer: no `NODE_PATH`, no `NODE_OPTIONS`, and no variable of the repository.
+ * The store of pnpm is a new temporary folder, and the registry is a port on which nothing listens, so no test calls the npm registry.
+ */
+export const launcherEnv = (): Record<string, string> => {
+  const store = mkdtempSync(join(tmpdir(), 'wishem-archive-store-'))
+  folders.push(store)
+  return {
+    PATH: process.env.PATH ?? '',
+    HOME: process.env.HOME ?? tmpdir(),
+    pnpm_config_store_dir: store,
+    pnpm_config_registry: 'http://127.0.0.1:9/',
+  }
+}
 
-/** Kills each process group of the test, and removes each folder that `tempFolder` made. */
-export const cleanup = async () => {
+/** Kills each process group that a test started. Keeps the folders. */
+export const killStarted = () => {
   for (const pid of groups) {
     killGroup(pid, 'SIGKILL')
   }
   groups.clear()
+}
+
+/** Kills each process group of the test, closes each hold point, and removes each folder that `tempFolder` made. */
+export const cleanup = async () => {
+  killStarted()
+  for (const server of servers.splice(0)) {
+    server.close()
+  }
   for (const folder of folders.splice(0)) {
     await rm(folder, { recursive: true, force: true })
   }
@@ -126,6 +146,36 @@ export const tempFolder = async (): Promise<string> => {
   const folder = await mkdtemp(join(tmpdir(), 'wishem-archive-guide-'))
   folders.push(folder)
   return folder
+}
+
+/**
+ * Listens on a Unix socket. The test pnpm (`WISHEM_TEST_PNPM`) tells there that it holds.
+ * `env` is the pair of variables for the workbench process. `held` resolves with the process ID of the test pnpm.
+ */
+export const holdPoint = async (): Promise<{ env: Record<string, string>; held: Promise<number> }> => {
+  const path = join(await tempFolder(), 'events.sock')
+  let resolveHold: (pid: number) => void = () => undefined
+  const held = new Promise<number>((resolve) => {
+    resolveHold = resolve
+  })
+  const server = createServer((socket) => {
+    let text = ''
+    socket.on('data', (chunk: Buffer) => {
+      text += chunk.toString()
+    })
+    socket.on('end', () => {
+      const [line, pid] = text.split('\n')
+      if (line === 'test pnpm holds') {
+        resolveHold(Number(pid))
+      }
+    })
+  })
+  servers.push(server)
+  await new Promise<void>((resolve) => server.listen(path, resolve))
+  return {
+    env: { WISHEM_TEST_PNPM: join(PACKAGE, 'tests', 'fixtures', 'test-pnpm.mjs'), WISHEM_TEST_PNPM_EVENTS: path },
+    held,
+  }
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

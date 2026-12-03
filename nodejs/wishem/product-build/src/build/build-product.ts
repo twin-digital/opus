@@ -10,6 +10,7 @@ import { createModelBytesReader, readVerified } from '@thrashplay/wishem-host-no
 import { readModelBytes } from '@thrashplay/wishem-host-nodejs/model-bytes'
 import { createDockerCli, DOCKER_REQUIRED_MESSAGE, exportGodotPack } from '@thrashplay/wishem-renderer-godot'
 import type { ExportGodotPackOptions } from '@thrashplay/wishem-renderer-godot'
+import { scriptPackages } from '@thrashplay/wishem-scripts/node'
 import { build } from 'vite'
 import type { Rolldown } from 'vite'
 import { writeArchive } from './archive.js'
@@ -114,7 +115,13 @@ const checkBytes = async (folder: string, model: Model, log: (line: string) => v
   return { entries: read.entries, files: read.files }
 }
 
+const PACKAGES_LINE =
+  'wishem: the build of a product with packages is not possible yet: product/package.json has dependencies. Packages in a build come with issue #970. Remove the dependencies to build.'
+
 const checkScripts = async (folder: string): Promise<void> => {
+  if ((scriptPackages(folder)?.dependencies.length ?? 0) > 0) {
+    throw new BuildError('product-scripts', PACKAGES_LINE)
+  }
   const check = await checkProductScripts(folder)
   if (check.ok) {
     return

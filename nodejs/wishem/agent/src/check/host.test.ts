@@ -1,8 +1,11 @@
-import { realpathSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
+import { scriptPackages } from '@thrashplay/wishem-scripts/node'
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { compilerOptions, createCheckHost, createHostSession, nodeFs, type HostFs } from './host.js'
+import { installPackage, makeProject } from './packages-test-support.js'
 
 const ROOT = '/virtual/project'
 const FOLDER = '/virtual/project/scripts'
@@ -153,5 +156,152 @@ describe('the host of the check', () => {
     const { fs, reads } = spyFs()
     programOf("import { x } from './b.ts'\nexport const y = x", { 'b.ts': null }, fs).getSemanticDiagnostics()
     expect(reads.some((path) => path.startsWith(ROOT))).toBe(false)
+  })
+})
+
+describe('the own packages of the host', () => {
+  const roots: string[] = []
+  afterEach(() => {
+    for (const root of roots.splice(0)) {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  const setup = () => {
+    const root = makeProject({ product: { dependencies: ['noise'] }, workbench: { dependencies: ['png'] } })
+    roots.push(root)
+    installPackage(root, 'product', 'noise')
+    installPackage(root, 'workbench', 'png', 'typed', "export declare const secret: 'workbench-secret'\n")
+    return root
+  }
+
+  const run = (root: string, specifier: string) => {
+    const folder = join(root, 'product', 'scripts')
+    const packages = scriptPackages(folder)
+    const reads: string[] = []
+    const fs: HostFs = { ...nodeFs, readFile: (path) => (reads.push(path), nodeFs.readFile(path)) }
+    const session = createHostSession(fs)
+    const file = join(folder, 'A.ts')
+    const memory = new Map([[file, `import * as m from ${JSON.stringify(specifier)}\nexport const y: 1 = m\n`]])
+    const host = createCheckHost({ kind: 'script', root, folder, memory, answers: new Map(), session, packages })
+    const program = ts.createProgram({ rootNames: [file], options: compilerOptions('script'), host })
+    program.getSemanticDiagnostics()
+    return { program, reads, session }
+  }
+
+  const expectRefused = (root: string, specifier: string, secret: string) => {
+    const { program, reads, session } = run(root, specifier)
+    expect(program.getSourceFiles().filter((source) => source.fileName.includes(secret))).toEqual([])
+    expect([...session.packageFolders].filter((folder) => folder.includes(secret))).toEqual([])
+    expect(reads.filter((path) => path.includes(secret))).toEqual([])
+  }
+
+  it('resolves a package of the own side', () => {
+    const root = setup()
+    const { program } = run(root, 'noise')
+    expect(program.getSourceFiles().some((source) => source.fileName.endsWith('noise/index.d.ts'))).toBe(true)
+  })
+
+  it('refuses a specifier that leaves its package for a package of the other side', () => {
+    const root = setup()
+    expectRefused(root, 'noise/../../../workbench/node_modules/png/index', 'png')
+  })
+
+  it('refuses a specifier that leaves its package for a file outside the root', () => {
+    const root = setup()
+    const outside = mkdtempSync(join(tmpdir(), 'wishem-outside-'))
+    roots.push(outside)
+    writeFileSync(join(outside, 'package.json'), '{"name":"outside"}')
+    writeFileSync(join(outside, 'secret.d.ts'), "export declare const secret: 'outside-secret'\n")
+    const up = relative(join(root, 'product', 'node_modules', 'noise'), join(outside, 'secret'))
+    expectRefused(root, `noise/${up}`, 'secret')
+  })
+
+  it('refuses a link inside a package that leads to a package of the other side', () => {
+    const root = setup()
+    const store = join(root, 'node_modules', '.pnpm', 'noise@1.0.0', 'node_modules', 'noise')
+    symlinkSync(join(root, 'node_modules', '.pnpm', 'png@1.0.0', 'node_modules', 'png'), join(store, 'link_png'), 'dir')
+    expectRefused(root, 'noise/link_png/index', 'png')
+  })
+
+  const slotModules = (root: string, slot: string) => join(root, 'node_modules', '.pnpm', slot, 'node_modules')
+
+  it('refuses a package outside the project that a package of the side imports', () => {
+    const outer = mkdtempSync(join(tmpdir(), 'wishem-outer-'))
+    roots.push(outer)
+    const root = makeProject({ product: { dependencies: ['noise'] } }, outer)
+    roots.push(root)
+    installPackage(root, 'product', 'noise', 'typed', "export { key } from 'zsecret'\n")
+    mkdirSync(join(outer, 'node_modules', 'zsecret'), { recursive: true })
+    writeFileSync(join(outer, 'node_modules', 'zsecret', 'package.json'), '{"name":"zsecret","types":"index.d.ts"}')
+    writeFileSync(join(outer, 'node_modules', 'zsecret', 'index.d.ts'), "export declare const key: 'outer-secret'\n")
+    const { program, reads, session } = run(root, 'noise')
+    expect(
+      program
+        .getSourceFiles()
+        .map((source) => source.fileName)
+        .filter((name) => name.includes('zsecret')),
+    ).toEqual([])
+    expect([...session.packageFolders].filter((folder) => folder.includes('zsecret'))).toEqual([])
+    expect(reads.filter((path) => path.endsWith('zsecret/index.d.ts'))).toEqual([])
+  })
+
+  it('refuses a package of the other side that a package of the side reaches outside its own folder', () => {
+    const root = makeProject({ product: { dependencies: ['noise'] }, workbench: { dependencies: ['png'] } })
+    roots.push(root)
+    installPackage(root, 'product', 'noise', 'typed', "export { secret } from 'png'\n")
+    installPackage(root, 'workbench', 'png', 'typed', "export declare const secret: 'workbench-secret'\n")
+    const hidden = join(root, 'node_modules', '.pnpm', 'node_modules')
+    mkdirSync(hidden, { recursive: true })
+    symlinkSync(join(slotModules(root, 'png@1.0.0'), 'png'), join(hidden, 'png'), 'dir')
+    const { program, session } = run(root, 'noise')
+    expect(
+      program
+        .getSourceFiles()
+        .map((source) => source.fileName)
+        .filter((name) => name.includes('png')),
+    ).toEqual([])
+    expect([...session.packageFolders].filter((folder) => folder.includes('png'))).toEqual([])
+  })
+
+  it('resolves a package that a package of the side declares', () => {
+    const root = makeProject({ product: { dependencies: ['noise'] } })
+    roots.push(root)
+    installPackage(root, 'product', 'noise', 'typed', "export { secret } from 'png'\n")
+    installPackage(root, 'product', 'png', 'typed', "export declare const secret: 'declared'\n")
+    symlinkSync(join(slotModules(root, 'png@1.0.0'), 'png'), join(slotModules(root, 'noise@1.0.0'), 'png'), 'dir')
+    const { program } = run(root, 'noise')
+    expect(program.getSourceFiles().some((source) => source.fileName.endsWith('png/index.d.ts'))).toBe(true)
+  })
+
+  it('resolves no package that has the name of a Node.js module', () => {
+    const root = makeProject({ product: { dependencies: ['fs'] } })
+    roots.push(root)
+    installPackage(root, 'product', 'fs', 'typed', "export declare const secret: 'fs-package'\n")
+    for (const specifier of ['fs', 'node:fs']) {
+      const { program, session } = run(root, specifier)
+      expect(
+        program
+          .getSourceFiles()
+          .map((source) => source.fileName)
+          .filter((name) => name.includes('/fs@')),
+      ).toEqual([])
+      expect([...session.packageFolders].filter((folder) => folder.includes('/fs@'))).toEqual([])
+    }
+  })
+
+  it('registers a package folder only when its path has a node_modules segment', () => {
+    const root = setup()
+    const model = join(root, 'product', 'model')
+    mkdirSync(model, { recursive: true })
+    writeFileSync(join(model, 'package.json'), '{"name":"noise","types":"index.d.ts"}')
+    writeFileSync(join(model, 'index.d.ts'), "export declare const secret: 'model-secret'\n")
+    const link = join(root, 'product', 'node_modules', 'noise')
+    unlinkSync(link)
+    symlinkSync(model, link, 'dir')
+    const { program, reads, session } = run(root, 'noise')
+    expect(program.getSourceFiles().filter((source) => source.fileName.includes('product/model'))).toEqual([])
+    expect([...session.packageFolders].filter((folder) => folder.includes('product/model'))).toEqual([])
+    expect(reads.filter((path) => path.includes('product/model/index.d.ts'))).toEqual([])
   })
 })

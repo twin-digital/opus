@@ -45,16 +45,19 @@ The project has this layout:
 ```
 my-game/
   README.txt                  the next commands, with the paths of this project
-  .gitignore                  .wishem/ and build/
+  .gitignore                  .wishem/, build/, and node_modules/
+  pnpm-workspace.yaml         the pnpm workspace of the project
+  workbench/package.json      the packages of the workbench scripts (none)
   workbench/model/            a copy of the model of the workbench
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
+  product/package.json        the packages of your product scripts (none)
   product/model/definitions/  the component types of your product (empty)
   product/model/state.json    the entities of your product (none)
   product/views/react/        the React views of your product (empty)
   product/scripts/            the scripts of your product (empty)
 ```
 
-The project needs no `npm install`. The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
+The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
 
 ## Start the workbench
 
@@ -66,6 +69,8 @@ wishem workbench
 ```
 
 ```
+wishem: install the packages with pnpm 11.25.0
+wishem: the packages are installed
 wishem: model /home/ana/games/my-game/workbench/model
 wishem: scripts /home/ana/games/my-game/workbench/scripts
 wishem: product /home/ana/games/my-game/product/model
@@ -78,7 +83,7 @@ wishem: tool server at http://127.0.0.1:43111/mcp
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
-Open the address after `workbench at` in a web browser. Press Ctrl+C to stop the workbench.
+The first two lines are the install of the packages of the project (see "Packages"). Open the address after `workbench at` in a web browser. Press Ctrl+C to stop the workbench.
 
 Use `--port <number>` and `--hub-port <number>` to select other ports (default 5173 and 4747). You can give the folder of the project: `wishem workbench my-game`. In a folder that is not a project, the command prints a line like this, starts no process, and ends with exit code 1:
 
@@ -165,7 +170,7 @@ If a script fails at an event, the run bar shows the line of the fault and the s
 
 ## What a script can reach
 
-A script runs in a Node.js process with the permission model. A script reads the files of its own folder and the code of Wishem. In the checkout of Wishem, it also reads the packages that the links of pnpm reach, for example `sample-product` with its `model/state.json`. It keeps an open channel to the workbench, and it can send a message on it. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the run bar shows it. A script that Wishem loads again after you change a file has the same reach: the same process, the same flags, the same environment, and no flag that the reload adds. The network is not limited. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
+A script runs in a Node.js process with the permission model. A script reads the files of its own folder and the code of Wishem. In the checkout of Wishem, it also reads the packages that the links of pnpm reach, for example `sample-product` with its `model/state.json`. A product script of a project also reads the packages of `product/`, and a workbench script the packages of `workbench/` (see "Packages"). It keeps an open channel to the workbench, and it can send a message on it. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the run bar shows it. A script that Wishem loads again after you change a file has the same reach: the same process, the same flags, the same environment, and no flag that the reload adds. The network is not limited. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
 
 ## Write a workbench script
 
@@ -232,7 +237,7 @@ Some limits apply:
 
 ### What a workbench script can reach
 
-A workbench script runs in a Node.js process with the permission model. It reads the code of Wishem and its own folder. In the installed workbench, it also reads the whole `node_modules` folder of the installed workbench. It does not read the files of your project. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable of the workbench. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the callout shows it. A workbench script has no network. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
+A workbench script runs in a Node.js process with the permission model. It reads the code of Wishem and its own folder. In the installed workbench, it also reads the whole `node_modules` folder of the installed workbench. In a project, it also reads the packages of `workbench/` (see "Packages"). It does not read the other files of your project. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable of the workbench. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the callout shows it. A workbench script has no network. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.
 
 ### When the script process fails
 
@@ -246,9 +251,102 @@ You can still change the title and the other fields, and an undo still works. No
 
 If the scripts cannot be loaded at the start, the workbench prints `wishem: the workbench scripts are not correct: <message>`, starts no server, and ends with exit code 1. A project of an earlier version has no `workbench/scripts/` folder and runs no workbench script.
 
+## Packages
+
+A project is a pnpm workspace with two packages: `product` and `workbench`. The files `pnpm-workspace.yaml`, `workbench/package.json`, and `product/package.json` describe them. The root of the project has no `package.json`. The project has one lockfile, `pnpm-lock.yaml`, at the root. (**Agreed**)
+
+Each side has its own packages:
+
+- A product script imports only the packages of `product/package.json`.
+- A workbench script imports only the packages of `workbench/package.json`.
+- A package imports only the packages that its own `package.json` declares. A package with an undeclared dependency does not load.
+
+An import of a package of the other side fails with `Cannot find package '<name>'`. (**Agreed**) A package in `dependencies` is a package that the script can import. A package in `devDependencies` gives only types. The agent checks this before it says that a script is correct, and it names a package of the other side in its problem text.
+
+To add a package, put it in `dependencies` of the `package.json` of its side, and start the workbench again:
+
+```json
+{
+  "name": "product",
+  "private": true,
+  "type": "module",
+  "dependencies": { "noise": "^1.0.0" },
+  "devDependencies": {}
+}
+```
+
+### The install at the start
+
+Wishem includes a pinned pnpm (11.25.0). You install no package manager. (**Agreed**) The workbench runs this pnpm and does not read `PATH`. A different pnpm that you run in the project works too, because no file has a `packageManager` field. (**Agreed**)
+
+At each start, `wishem workbench` installs the packages of the project before it starts the workbench. The terminal shows two lines:
+
+```
+wishem: install the packages with pnpm 11.25.0
+wishem: the packages are installed
+```
+
+An install with no change takes about one second. The install writes `pnpm-lock.yaml`, `product/node_modules/`, `workbench/node_modules/`, and `node_modules/.pnpm/`. `node_modules/` is in `.gitignore`.
+
+pnpm keeps the downloaded packages in the store of your user, which is the default store of pnpm. Wishem sets no other store. All projects of your user share it. An install with no network uses the packages that the store holds.
+
+pnpm reads the `.npmrc` files of your user and of the project. This sets the registry and the tokens. Wishem reads no `.npmrc`. pnpm gets the environment of the workbench, so the proxy variables of your shell apply.
+
+### No install script runs
+
+The install runs no install script of a package, no lifecycle script of a `package.json` of the project, and no code of a `.pnpmfile.mjs` of the project. An entry of `allowBuilds` in `pnpm-workspace.yaml` does not change this: the workbench does not honor it. The install of a package with an install script ends with exit code 0, and the script does not run.
+
+### An install that fails
+
+When the install fails, the terminal shows the last lines of the output of pnpm, and then the warning. The workbench starts:
+
+```
+wishem: pnpm: [ERR_PNPM_META_FETCH_FAIL] GET http://127.0.0.1:9/is-odd: fetch failed
+wishem: pnpm: This error happened while installing a direct dependency of /home/me/my-game/product
+wishem: warning: the install of the packages failed (exit code 1). The workbench starts with the packages that node_modules holds.
+```
+
+With no network, a package that is not in the store fails in a few seconds. An install that does not end in 300 seconds stops, and the terminal shows `wishem: warning: the install of the packages did not end in 300 seconds. The workbench starts with the packages that node_modules holds.` Press Ctrl+C or send `SIGTERM` during the install to stop pnpm and the command.
+
+### A project of an earlier version
+
+A project that has no `pnpm-workspace.yaml` becomes a workspace at the next start. The workbench writes the missing files and replaces none. It adds `node_modules/` to `.gitignore` when `.gitignore` has no such line. The terminal shows one line, once:
+
+```
+wishem: the project is a pnpm workspace now: wrote pnpm-workspace.yaml, workbench/package.json, product/package.json, .gitignore
+```
+
+The line names only the files that the start wrote or changed.
+
+### A lockfile of a different package manager
+
+Wishem installs with pnpm. When the root, `workbench/`, or `product/` has a `package-lock.json` or a `yarn.lock`, each start prints a warning, changes no file, and starts the workbench:
+
+```
+wishem: warning: the project has product/package-lock.json. Wishem installs the packages with pnpm and does not read this file.
+```
+
+### A link out of the project
+
+A script of a side reads the packages in `<side>/node_modules/` and in `node_modules/.pnpm/`. `node_modules/.pnpm/` holds the packages of both sides, so a script can read a file of a package of the other side by its path. The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
+
+```
+wishem: warning: the link product/node_modules/x leads to /home/ana/outside, which is outside the project. The scripts of product/ import no package.
+```
+
+For a link in `node_modules/.pnpm`, and for a link at `node_modules` itself, the last sentence is `The scripts of the project import no package.`
+
+### Packages and a build
+
+`wishem build` stops for a product whose `product/package.json` has `dependencies`. A build holds no package until issue #970. The command writes no file, prints the line below, and ends with exit code 1. Remove the dependencies to build. `devDependencies` do not stop the build.
+
+```
+wishem: the build of a product with packages is not possible yet: product/package.json has dependencies. Packages in a build come with issue #970. Remove the dependencies to build.
+```
+
 ## Build your product
 
-`wishem build` writes a folder and an archive that you can give to a player. Run it in the project:
+`wishem build` writes a folder and an archive that you can give to a player. A product with packages does not build yet (see "Packages"). Run it in the project:
 
 ```bash
 wishem build --product product/model --product-scripts ./product/scripts \

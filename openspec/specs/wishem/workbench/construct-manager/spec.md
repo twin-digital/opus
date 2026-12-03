@@ -645,7 +645,7 @@ A product construct SHALL apply `update/start` after its hub starts and before t
 
 ### Requirement: Each process that loads product scripts runs with the permission model
 
-`childProcessLauncher` and `checkProductScripts` SHALL start each process with `--permission`, one `--allow-fs-read` for the real folder of each package that the process can import, one for the folder of the scripts, and no other `--allow-*` flag and no variable in the environment, except as the next requirement says. A script that reads a file outside these folders, writes a file, or starts a process or a worker SHALL get `ERR_ACCESS_DENIED`.
+`childProcessLauncher` and `checkProductScripts` SHALL start each process with `--permission`, one `--allow-fs-read` for the real folder of each package that the process can import, one for the folder of the scripts, the package read paths of a project, and no other `--allow-*` flag and no variable in the environment, except as the next requirement says. A script that reads a file outside these folders, writes a file, or starts a process or a worker SHALL get `ERR_ACCESS_DENIED`.
 
 #### Scenario: A handler reads a file
 

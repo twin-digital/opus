@@ -1,6 +1,8 @@
 import * as fs from 'node:fs'
+import { isBuiltin } from 'node:module'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { packageNameOf, type ScriptPackages } from '@thrashplay/wishem-scripts/node'
 import ts from 'typescript'
 import type { CodeKind } from './problems.js'
 import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
@@ -134,6 +136,8 @@ export interface HostInput {
   /** The answers of the parent, by the path below `root` with `/`. */
   answers: ReadonlyMap<string, string | true | null>
   session: HostSession
+  /** The packages of the side of a script in a project. */
+  packages?: ScriptPackages
 }
 
 const AGENT_ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -187,11 +191,21 @@ export const blankDirectives = (fileName: string, text: string): string => {
 
 /** The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages. */
 export const createCheckHost = (input: HostInput): ts.CompilerHost => {
-  const { kind, root, folder, memory, answers, session } = input
+  const { kind, root, folder, memory, answers, session, packages } = input
   const options = compilerOptions(kind)
   const libFolder = dirname(ts.getDefaultLibFilePath(options))
   const permitted = PERMITTED_PACKAGES[kind]
   const agentFile = join(AGENT_ROOT, 'src', 'check', '__resolve__.ts')
+  const sideFile = packages ? join(packages.folder, '__resolve__.ts') : undefined
+  const isOwnPackage = (name: string): boolean => {
+    const packageName = packageNameOf(name)
+    return (
+      packages !== undefined &&
+      !isBuiltin(name) &&
+      !isBuiltin(packageName) &&
+      (packages.dependencies.includes(packageName) || packages.devDependencies.includes(packageName))
+    )
+  }
   const real = session.fs
   const resolveHost: ts.ModuleResolutionHost = {
     fileExists: (path) => real.fileExists(path),
@@ -224,16 +238,19 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
     if (answer !== undefined) {
       return typeof answer === 'string' ? answer : undefined
     }
-    if (isUnder(path, root)) {
+    if (isUnder(path, root) && packageOf(path) === undefined) {
       return undefined
     }
     return isAllowed(path) ? real.readFile(path) : undefined
   }
-  const isOwn = (path: string): boolean => memory.has(path) || isUnder(path, root)
+  const isOwn = (path: string): boolean => memory.has(path) || (isUnder(path, root) && packageOf(path) === undefined)
 
   const registerPackage = (resolvedFileName: string): void => {
     let current = dirname(resolvedFileName)
     for (;;) {
+      if (isUnder(current, root) && !relative(root, current).split(sep).includes('node_modules')) {
+        return
+      }
       if (real.fileExists(join(current, 'package.json'))) {
         session.packageFolders.add(current)
         return
@@ -248,20 +265,57 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
   const packageOf = (path: string): string | undefined =>
     [...session.packageFolders].find((packageFolder) => isUnder(path, packageFolder))
 
-  const resolvePackage = (name: string, containingFile: string): ts.ResolvedModuleFull | undefined => {
+  /** The real folders of the own package `name`: its folder and its `@types` folder in `<side>/node_modules`. */
+  const ownFolders = (name: string): string[] => {
+    if (packages === undefined) {
+      return []
+    }
+    const modules = join(dirname(packages.folder), 'node_modules')
+    const typesName = `@types/${packageNameOf(name).replace(/^@([^/]+)\//, '$1__')}`
+    return [join(modules, packageNameOf(name)), join(modules, typesName)].map((path) => real.realpath(path))
+  }
+
+  const resolvePackage = (
+    name: string,
+    containingFile: string,
+    within?: readonly string[],
+  ): ts.ResolvedModuleFull | undefined => {
     const key = `${containingFile}|${name}|${kind}`
     if (!session.resolutions.has(key)) {
       const { resolvedModule } = ts.resolveModuleName(name, containingFile, options, resolveHost)
-      if (resolvedModule) {
-        registerPackage(resolvedModule.resolvedFileName)
-      }
-      session.resolutions.set(key, resolvedModule)
+      const isInside =
+        resolvedModule !== undefined &&
+        (within === undefined ||
+          within.some((folder) => isUnder(real.realpath(resolvedModule.resolvedFileName), folder)))
+      session.resolutions.set(key, isInside ? resolvedModule : undefined)
     }
     const resolved = session.resolutions.get(key)
     if (resolved) {
       registerPackage(resolved.resolvedFileName)
     }
     return resolved
+  }
+
+  /** The path of a resolution before TypeScript follows a link (`originalPath` is not in the public types). */
+  const linkedPath = (resolved: ts.ResolvedModuleFull): string =>
+    (resolved as { originalPath?: string }).originalPath ?? resolved.resolvedFileName
+
+  /** A package in the virtual store imports only packages that its own slot links, below the project. */
+  const withinSlot = (containingFile: string, resolved: ts.ResolvedModuleFull): boolean => {
+    if (packages === undefined) {
+      return true
+    }
+    const store = real.realpath(join(packages.root, 'node_modules', '.pnpm'))
+    const from = real.realpath(containingFile)
+    if (!isUnder(from, store)) {
+      return true
+    }
+    const slot = relative(store, from).split(sep)[0] ?? ''
+    return (
+      isUnder(store, real.realpath(packages.root)) &&
+      isUnder(linkedPath(resolved), join(store, slot, 'node_modules')) &&
+      isUnder(real.realpath(resolved.resolvedFileName), store)
+    )
   }
 
   const resolveOne = (name: string, containingFile: string): ts.ResolvedModuleFull | undefined => {
@@ -292,6 +346,9 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
       if (permitted.includes(name)) {
         return resolvePackage(name, agentFile)
       }
+      if (sideFile !== undefined && isOwnPackage(name)) {
+        return resolvePackage(name, sideFile, ownFolders(name))
+      }
       if (isUnder(containingFile, folder) || memory.has(containingFile)) {
         return undefined
       }
@@ -309,6 +366,9 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
         return undefined
       }
       return resolvedModule
+    }
+    if (!withinSlot(containingFile, resolvedModule)) {
+      return undefined
     }
     registerPackage(resolvedModule.resolvedFileName)
     return resolvedModule
@@ -346,7 +406,11 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
       if (answer !== undefined) {
         return typeof answer === 'string'
       }
-      return !isUnder(fileName, root) && isAllowed(fileName) && real.fileExists(fileName)
+      return (
+        (!isUnder(fileName, root) || packageOf(fileName) !== undefined) &&
+        isAllowed(fileName) &&
+        real.fileExists(fileName)
+      )
     },
     readFile: textOf,
     directoryExists: () => false,

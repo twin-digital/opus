@@ -7,6 +7,7 @@ import {
   attachConstructManager,
   checkProductScripts,
   childProcessLauncher,
+  projectLinks,
 } from '@thrashplay/wishem-construct-manager/node'
 import type { ConstructManager } from '@thrashplay/wishem-construct-manager/node'
 import { ModelError } from '@thrashplay/wishem-core'
@@ -214,6 +215,7 @@ const main = async () => {
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
 
+  let links: ReturnType<typeof projectLinks>
   const scriptsFolder = productScripts === undefined ? undefined : path.resolve(productScripts)
   if (scriptsFolder !== undefined) {
     if (!existsSync(scriptsFolder) || !statSync(scriptsFolder).isDirectory()) {
@@ -221,7 +223,9 @@ const main = async () => {
       process.exit(1)
     }
     say(`wishem: product scripts ${scriptsFolder}`)
+    links = projectLinks(scriptsFolder)
     const check = await checkProductScripts(scriptsFolder, {
+      ...(links === undefined ? {} : { links }),
       onLine: (line) => {
         say(`wishem: check: ${line}`)
       },
@@ -289,6 +293,7 @@ const main = async () => {
           hub: started.hub,
           launch: childProcessLauncher({
             productScripts: scriptsFolder,
+            ...(links === undefined ? {} : { links }),
             readBytes: (hash) => started.bytes.product.read(hash),
           }),
           log: say,

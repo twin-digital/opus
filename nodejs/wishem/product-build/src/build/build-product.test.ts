@@ -642,6 +642,77 @@ describe('buildProduct', () => {
     })
   })
 
+  describe('a product with packages', () => {
+    const PACKAGES_LINE =
+      'wishem: the build of a product with packages is not possible yet: product/package.json has dependencies. Packages in a build come with issue #970. Remove the dependencies to build.'
+
+    /** Makes `<root>/<name>/product/scripts` with the sample scripts and a `package.json` with `manifest`. */
+    const projectScripts = async (name: string, manifest: object, workspace = true) => {
+      const project = join(root, name)
+      const folder = join(project, 'product', 'scripts')
+      await mkdir(folder, { recursive: true })
+      await cp(SCRIPTS, folder, { recursive: true })
+      if (workspace) {
+        await writeFile(join(project, 'pnpm-workspace.yaml'), 'packages:\n  - product\n')
+      }
+      await writeFile(join(project, 'product', 'package.json'), JSON.stringify(manifest))
+      return folder
+    }
+
+    it(
+      'stops with the line of the spec, before a check of the scripts and before a file',
+      async () => {
+        const folder = await projectScripts('with-packages', { dependencies: { noise: '1.0.0' } })
+        await writeFile(join(folder, 'Count.ts'), 'throw new Error("the scripts are not loaded")\n')
+        const options = base('with-packages-out', { productScripts: folder })
+
+        const error = await refused(options)
+
+        expect(error.reason).toBe('product-scripts')
+        expect(error.lines).toEqual([PACKAGES_LINE])
+        expect(await exists(options.out)).toBe(false)
+        expect(await exists(`${options.out}.tar.gz`)).toBe(false)
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'builds a product with only devDependencies',
+      async () => {
+        const folder = await projectScripts('dev-packages', { devDependencies: { noise: '1.0.0' } })
+
+        const built = await buildProduct(base('dev-packages-out', { productScripts: folder }))
+
+        expect(await exists(join(built.folder, 'run.mjs'))).toBe(true)
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'builds a product with empty dependencies',
+      async () => {
+        const folder = await projectScripts('empty-packages', { dependencies: {} })
+
+        const built = await buildProduct(base('empty-packages-out', { productScripts: folder }))
+
+        expect(await exists(join(built.folder, 'run.mjs'))).toBe(true)
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'builds a scripts folder that is not in a project, also when a package.json has dependencies',
+      async () => {
+        const folder = await projectScripts('no-workspace', { dependencies: { noise: '1.0.0' } }, false)
+
+        const built = await buildProduct(base('no-workspace-out', { productScripts: folder }))
+
+        expect(await exists(join(built.folder, 'run.mjs'))).toBe(true)
+      },
+      BUILD_MS,
+    )
+  })
+
   describe('the checks before the first file', () => {
     const copyModel = async (name: string, edit: (state: { entities: { components: unknown[] }[] }) => void) => {
       const model = join(root, name)

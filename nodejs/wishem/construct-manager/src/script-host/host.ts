@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import type { InputProblem, ModelSubsystem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import { ScriptError } from '@thrashplay/wishem-scripts'
+import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import type { ReloadResult, UpdatePart } from '@thrashplay/wishem-update'
 import { scriptProcessOptions } from '../script-process.js'
 import { startBridge } from './call-sync.js'
@@ -31,9 +32,11 @@ export interface ScriptHostOptions {
   /** The options of `watchProductScripts`. */
   quietMs?: number
   warnEvery?: number
-  /** The inputs of `scriptProcessOptions(folder, { link: false, nodeVersion, platform })`. */
+  /** The inputs of `scriptProcessOptions(folder, { link: false, nodeVersion, platform, links })`. */
   nodeVersion?: string
   platform?: NodeJS.Platform
+  /** The result of `projectLinks(folder)` of the start. Default: the start walks the folders. */
+  links?: readonly PackageLink[]
 }
 
 /** A scan of the scripts folder. `scan` is the number that `scanned` answers. */
@@ -72,6 +75,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     link: false,
     ...(options.nodeVersion === undefined ? {} : { nodeVersion: options.nodeVersion }),
     ...(options.platform === undefined ? {} : { platform: options.platform }),
+    ...(options.links === undefined ? {} : { links: options.links }),
   })
   const bridge = startBridge<HostRequest, HostReply>({ modulePath: PROCESS_FILE, execArgv, env })
   const callTimeoutMs = options.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS

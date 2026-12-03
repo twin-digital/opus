@@ -30,7 +30,7 @@ import {
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import { ModelError, type CodePart, type Model } from '@thrashplay/wishem-core'
-import { codeDigests } from '@thrashplay/wishem-scripts/node'
+import { codeDigests, outsideLinks, scriptPackages, type PackageLink } from '@thrashplay/wishem-scripts/node'
 import {
   CODE_ID,
   PRODUCT_BYTES_ID,
@@ -73,6 +73,8 @@ export interface WorkbenchOptions {
   startTimeoutMs?: number
   /** The start of the first script input waits for this promise. Only a test sets it. */
   holdScriptsStart?: Promise<void>
+  /** The result of `outsideLinks` for the project of the scripts folders. Default: the start walks the folders once for each project. */
+  links?: readonly PackageLink[]
   /** The folder of the React views and sidecars of the product. Needs `product`. Default: no views. */
   productViews?: string
   /** Default 5173. Use 0 to let the system select a port. */
@@ -140,8 +142,9 @@ const PRODUCT_VIEWS_PATH = '/@wishem/product-views.json'
 const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
 
 /** Checks the product scripts in a child process. Logs the reason and throws a `StartError` when they cannot be used. */
-const checkScripts = async (folder: string, log: (line: string) => void) => {
+const checkScripts = async (folder: string, log: (line: string) => void, links?: readonly PackageLink[]) => {
   const check = await checkProductScripts(folder, {
+    ...(links === undefined ? {} : { links }),
     onLine: (line) => {
       log(`wishem: check: ${line}`)
     },
@@ -453,6 +456,17 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     ((line: string) => {
       console.log(line)
     })
+  const walks = new Map<string, readonly PackageLink[]>()
+  /** The links of the project of a scripts folder: one walk for each start and project. */
+  const linksOf = (folder: string | undefined): readonly PackageLink[] | undefined => {
+    const packages = folder === undefined ? undefined : scriptPackages(folder)
+    if (packages === undefined) {
+      return undefined
+    }
+    const found = options.links ?? walks.get(packages.root) ?? outsideLinks(packages.root)
+    walks.set(packages.root, found)
+    return found
+  }
 
   if (options.scripts !== undefined && noScripts) {
     log('wishem: --scripts and --no-scripts cannot be used together')
@@ -525,7 +539,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await logRefusedViewFiles(productViews, productLog)
   }
   if (productScripts !== undefined) {
-    await checkScripts(productScripts, log)
+    await checkScripts(productScripts, log, linksOf(productScripts))
   }
 
   let host: ScriptHost | undefined
@@ -533,8 +547,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     const startTimeoutMs = options.startTimeoutMs ?? scriptHostStartLimit()
     const callTimeoutMs = options.callTimeoutMs ?? scriptHostCallLimit()
     try {
+      const hostLinks = linksOf(resolve(scripts))
       host = await startScriptHost({
         folder: resolve(scripts),
+        ...(hostLinks === undefined ? {} : { links: hostLinks }),
         byteIndex: 'bytes',
         ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
         ...(callTimeoutMs === undefined ? {} : { callTimeoutMs }),
@@ -606,6 +622,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   }
 
   let manager: ConstructManager | undefined
+  const productLinks = linksOf(productScripts)
   try {
     manager =
       product === undefined ? undefined : (
@@ -613,6 +630,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           hub: construct.hub,
           launch: childProcessLauncher({
             productScripts,
+            ...(productLinks === undefined ? {} : { links: productLinks }),
             readBytes: (hash) => construct.bytes.product.read(hash),
           }),
           log,

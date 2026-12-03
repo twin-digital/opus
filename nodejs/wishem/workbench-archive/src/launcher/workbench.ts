@@ -1,7 +1,10 @@
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { ensurePackageFolders, linkWarning, outsideLinks, type PackageLink } from '@thrashplay/wishem-scripts/node'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
+import { installPackages } from './pnpm.js'
 import { USAGE } from './usage.js'
+import { foreignLockfiles, upgradeProject } from './workspace.js'
 
 /** The options of `runWorkbench` that the launcher sets. */
 export interface ProjectWorkbenchOptions {
@@ -18,6 +21,8 @@ export interface ProjectWorkbenchOptions {
   writeViews: false
   cacheDir: string
   serveFolders: readonly string[]
+  /** The links that give no package, from the walk of `prepareProject`. The processes of the start reuse them. */
+  links?: readonly PackageLink[]
 }
 
 export interface WorkbenchArgs {
@@ -101,6 +106,50 @@ const loadStart = () => loadStartWith((specifier) => import(specifier))
 
 const INSTALL_ROOT = resolve(import.meta.dirname, '..', '..')
 
+/** The limit of an install in milliseconds, from the variable that only tests set. */
+const testInstallLimit = (): number | undefined => {
+  const value = Number(process.env.WISHEM_TEST_INSTALL_LIMIT_MS)
+  return Number.isFinite(value) && value > 0 ? value : undefined
+}
+
+/**
+ * Makes the project a workspace, warns about the lockfiles of a different package manager, and installs the packages.
+ * After the install, makes the folders of the package read paths and warns about each link that leaves the project.
+ * Gives `signal` when the signal stopped the install, and `ready` in each other case, also for a failed install.
+ * Gives the links of the one walk to `onLinks`, so that the processes of the start need no second walk.
+ */
+export const prepareProject = async (
+  root: string,
+  log: (line: string) => void,
+  signal?: AbortSignal,
+  onLinks?: (links: PackageLink[]) => void,
+): Promise<'ready' | 'signal'> => {
+  const written = await upgradeProject(root)
+  if (written.length > 0) {
+    log(`wishem: the project is a pnpm workspace now: wrote ${written.join(', ')}`)
+  }
+  for (const path of foreignLockfiles(root)) {
+    log(`wishem: warning: the project has ${path}. Wishem installs the packages with pnpm and does not read this file.`)
+  }
+  const limitMs = testInstallLimit()
+  const result = await installPackages({
+    root,
+    log,
+    ...(signal === undefined ? {} : { signal }),
+    ...(limitMs === undefined ? {} : { limitMs }),
+  })
+  if (!result.ok && result.reason === 'signal') {
+    return 'signal'
+  }
+  ensurePackageFolders(root)
+  const links = outsideLinks(root)
+  for (const link of links) {
+    log(linkWarning(link))
+  }
+  onLinks?.(links)
+  return 'ready'
+}
+
 /** Runs `wishem workbench`. Ends the process with exit code 2 and the usage for bad arguments and 1 for a folder that is not a project. */
 export const runWorkbenchCommand = async (args: readonly string[]): Promise<void> => {
   let project: ProjectPaths
@@ -116,6 +165,35 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
     }
     process.exit(error instanceof ProjectError ? 1 : 2)
   }
+  const controller = new AbortController()
+  const stop = () => {
+    controller.abort()
+  }
+  process.on('SIGINT', stop)
+  process.on('SIGTERM', stop)
+  let outcome: 'ready' | 'signal'
+  let links: PackageLink[] | undefined
+  try {
+    outcome = await prepareProject(
+      project.root,
+      (line) => {
+        console.log(line)
+      },
+      controller.signal,
+      (found) => {
+        links = found
+      },
+    )
+  } finally {
+    process.off('SIGINT', stop)
+    process.off('SIGTERM', stop)
+  }
+  if (outcome === 'signal') {
+    process.exit(0)
+  }
   const { runWorkbench } = await loadStart()
-  await runWorkbench(workbenchOptions(project, ports, INSTALL_ROOT))
+  await runWorkbench({
+    ...workbenchOptions(project, ports, INSTALL_ROOT),
+    ...(links === undefined ? {} : { links }),
+  })
 }

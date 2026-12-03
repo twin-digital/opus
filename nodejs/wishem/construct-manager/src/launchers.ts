@@ -9,6 +9,7 @@ import { openLink } from '@thrashplay/wishem-hub'
 import type { Hub, Port, RemoteLink, SubmitResult } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { ipcChannel } from './ipc-channel.js'
@@ -58,6 +59,8 @@ export type ProductConstructLauncher = (start: ProductConstructStart, hooks?: La
 export interface ChildProcessLauncherOptions {
   /** The absolute path of the folder of the product scripts. Default: no script. */
   productScripts?: string
+  /** The result of `projectLinks(productScripts)` of the start. Default: each launch walks the folders. */
+  links?: readonly PackageLink[]
   /** Default 50. */
   stepMs?: number
   /** Default 2000. */
@@ -80,6 +83,8 @@ export interface CheckProductScriptsOptions {
   onLine?: (line: string) => void
   /** The limit of the check in milliseconds. Default 5000. */
   answerMs?: number
+  /** The result of `projectLinks(folder)` of the start. Default: the check walks the folders. */
+  links?: readonly PackageLink[]
 }
 
 export interface InProcessLauncherOptions {
@@ -248,7 +253,10 @@ const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Pro
 export const childProcessLauncher =
   (options: ChildProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {
-    const { execArgv, env } = scriptProcessOptions(options.productScripts, { link: true })
+    const { execArgv, env } = scriptProcessOptions(options.productScripts, {
+      link: true,
+      ...(options.links === undefined ? {} : { links: options.links }),
+    })
     const child = fork(PROCESS_FILE, [], {
       execArgv,
       env,
@@ -523,7 +531,10 @@ export const checkProductScripts = async (
   options: CheckProductScriptsOptions = {},
 ): Promise<ProductScriptsCheck> => {
   const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
-  const { execArgv, env } = scriptProcessOptions(folder, { link: false })
+  const { execArgv, env } = scriptProcessOptions(folder, {
+    link: false,
+    ...(options.links === undefined ? {} : { links: options.links }),
+  })
   const child = fork(PROCESS_FILE, [], {
     execArgv,
     env,

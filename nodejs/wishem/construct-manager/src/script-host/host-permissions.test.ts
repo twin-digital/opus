@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import type { Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { PNG, NOISE, makeLayout } from '../script-packages-support.js'
 import { scriptProcessOptions } from '../script-process.js'
 import { startScriptHost } from './host.js'
 import type { ScriptHost } from './host.js'
@@ -144,4 +145,36 @@ export default {
     expect(execArgv.some((flag) => flag.startsWith('--allow-fs-write'))).toBe(false)
     expect(execArgv).toContain(`--allow-fs-read=${scriptsFolder}`)
   })
+})
+
+describe('the packages of the workbench script process of a project', () => {
+  let root: string
+  let host: ScriptHost
+
+  beforeAll(async () => {
+    root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-workbench-packages-')))
+    await makeLayout(root, [NOISE, PNG])
+    const scripts = join(root, 'workbench', 'scripts')
+    await writeFile(join(scripts, 'Widget.script.json'), SIDECAR)
+    await writeFile(
+      join(scripts, 'Widget.ts'),
+      `import { bonus } from 'png'
+export default { 'use-png': () => ({ title: 'png-' + String(bonus()) }) }
+`,
+    )
+    host = await startScriptHost({ folder: scripts, onLine: () => undefined })
+  }, 30_000)
+
+  afterAll(async () => {
+    await host.close()
+    expect(await untilNone(root, 9000)).toEqual([])
+    await rm(root, { recursive: true, force: true })
+  }, 20_000)
+
+  it('imports a package of workbench/package.json', () => {
+    const started = host.update.apply(host.update.initial, input('update/start'), context())
+    const part = host.update.apply(started, send('use-png'), context())
+    expect(part.fault).toBeNull()
+    expect(JSON.stringify(part)).toContain('png-7')
+  }, 10_000)
 })
