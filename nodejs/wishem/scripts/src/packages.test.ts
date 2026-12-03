@@ -227,6 +227,32 @@ describe('the packages of a project', () => {
       expect(outsideLinks(root)).toEqual([])
     })
 
+    it('gives none for a link to the virtual store itself', () => {
+      project()
+      mkdirSync(join(root, 'node_modules/.pnpm'), { recursive: true })
+      link('product/node_modules', 'store', join(root, 'node_modules/.pnpm'))
+      expect(outsideLinks(root)).toEqual([])
+    })
+
+    it('lists a link to a folder whose name starts like the virtual store', () => {
+      project()
+      mkdirSync(join(root, 'node_modules/.pnpm-other'), { recursive: true })
+      link('product/node_modules', 'near', join(root, 'node_modules/.pnpm-other'))
+      expect(outsideLinks(root).map((entry) => entry.path)).toEqual(['product/node_modules/near'])
+    })
+
+    it('lists the links of one folder in the order of their names', () => {
+      project()
+      link('product/node_modules', 'c', outside)
+      link('product/node_modules', 'a', outside)
+      link('product/node_modules', 'b', outside)
+      expect(outsideLinks(root).map((entry) => entry.path)).toEqual([
+        'product/node_modules/a',
+        'product/node_modules/b',
+        'product/node_modules/c',
+      ])
+    })
+
     it('lists a link in a side', () => {
       project()
       link('product/node_modules', 'x', outside)
@@ -707,6 +733,15 @@ describe('sidePackageFolders and packageFolderOf', () => {
       link(join(root, 'product', 'node_modules', 'store'), join(root, 'node_modules', '.pnpm'))
       mkdirSync(join(root, 'product', 'node_modules', 'real'))
       writeFileSync(join(root, 'product', 'node_modules', 'real', 'package.json'), '{}')
+
+      expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('a')]))
+    })
+
+    it('scans only the @scope folders of node_modules for links, one level deep', () => {
+      makeTestLayout(root, [{ name: 'a', side: 'product' }, { name: 'plain' }, { name: 'deep' }])
+      const modules = join(root, 'product', 'node_modules')
+      link(join(modules, 'dir', 'plain'), folder('plain'))
+      link(join(modules, '@s', '@t', 'deep'), folder('deep'))
 
       expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('a')]))
     })

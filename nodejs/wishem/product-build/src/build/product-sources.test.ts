@@ -151,6 +151,18 @@ describe('product sources', () => {
       expect([...sources.packages]).toEqual([slot(project, 'noise')])
     })
 
+    it('gives real paths for a scripts folder that is below a link', async () => {
+      const made = await makeProject('below-link', [PNG, { name: 'noise', side: 'product', code: '' }], '')
+      const linked = join(root, 'below-link-alias')
+      await symlink(made.folder, linked)
+
+      const found = productSources(join(linked, 'product', 'scripts'))
+
+      expect(found?.root).toBe(made.folder)
+      expect(found?.scripts).toBe(join(made.folder, 'product', 'scripts'))
+      expect([...(found?.packages ?? [])]).toEqual([slot(made.folder, 'noise')])
+    })
+
     it('gives undefined for a scripts folder outside a project and for the side of the workbench', () => {
       expect(productSources(join(outside, 'scripts'))).toBeUndefined()
       expect(productSources(join(project, 'workbench', 'scripts'))).toBeUndefined()
