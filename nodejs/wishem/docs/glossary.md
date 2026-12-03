@@ -178,6 +178,8 @@ Terms in each group are in alphabetical order.
 
 **Adapter**: The code that connects a library to a subsystem.
 
+**Adapter (of the agent)**: The code that runs one wish with an AI program and gives the result of the run. It has a name and one function, `run`. The Claude adapter and the scripted adapter are two adapters.
+
 **Byte index**: The model subsystem that holds, for each content hash, the media type, the size, and, for an image, the width and the height of the bytes. It holds no address and no path. A handler reads it with `context.bytes(hash)`.
 
 **Texture cache**: The part of the PixiJS renderer that loads, checks, and keeps one texture for each content hash that a view asks for. It releases a texture that no view asks for, and it never destroys it.
@@ -284,7 +286,7 @@ Terms in each group are in alphabetical order.
 
 **Write through a reference**: A write of a handler into the target of a `component` field of its own component, with the names of the requirement. The handler returns it in `through`. A write through a reference that is not valid pauses a product construct, and the workbench refuses its input.
 
-**Wish** (**Proposed**): A request of the designer that the agent makes into changes. Each wish has a wish ID. The wish ID is the source of each change that the agent makes for the wish.
+**Wish**: A request of the designer that the agent makes into changes. Each wish has a wish ID. The wish ID is the source of each change that the agent makes for the wish.
 
 **Wish session** (**Proposed**): The connection of one wish to the tool server. It has a bearer token and an input port of the hub. The wish ID is the ID of the port. The session ends when the caller closes it or when the tool server stops.
 

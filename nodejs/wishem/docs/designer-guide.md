@@ -7,6 +7,7 @@ This guide shows how to install the Wishem workbench, how to make a project and 
 - Node.js 26 or later, with npm. The `wishem` command stops with a message on an earlier version of Node.js.
 - A network connection for the install. npm gets the third-party packages from the npm registry.
 - Docker, only for a build with a Godot view.
+- The Claude command (Claude Code), only for a wish to the agent. Install it, and log in with `claude auth login`. The workbench runs `claude` from the path. A wish gives a problem when the command is not there.
 
 You do not need a checkout of the repository or pnpm.
 
@@ -94,6 +95,18 @@ wishem: /home/ana/games is not a Wishem project: workbench/model does not exist.
 ## What the agent checks
 
 The tool server checks the code of a script or of a view for the agent before the agent says that the code is correct. The check writes no file and runs no code of your product. You have nothing to set up and nothing to do for it.
+
+## What the agent needs
+
+The agent of a wish is the Claude command (`claude -p`). The workbench starts it for each wish, in a new empty folder, with no built-in tool. The agent can call only the tools of the workbench. The Claude command sends your wish and the project content that the tools read to Anthropic over HTTPS.
+
+A wish gives one of these problems in its entry. The changes that the wish made before the problem stay. One undo removes them.
+
+- Not installed: `The Claude command is not installed, so the agent cannot work. Install Claude Code, log in with "claude auth login", and send the wish again.`
+- Not logged in: `The Claude command is not logged in. Run "claude auth login" in a terminal, and send the wish again.`
+- Usage limit: `The Claude command reached a usage limit. Send the wish again after the limit resets at <time>.` When the command gives no time, the text is `The Claude command reached a usage limit. Send the wish again when the limit resets.` When no credits are left, the text is `The Claude command has no credits left. Add credits, and send the wish again.`
+
+The isolation of the agent has limits. The options `--restricted` and `--disable-slash-commands` stop the settings files of the user, of a project, and of a local source, and stop skills and commands. No option of the Claude command stops these, so they can still load: the `CLAUDE.md` and rules files of your home folder, the automatic memory, the managed settings, and the plugins. A process that the agent starts in its own session leaves the process group, and a stop of the workbench does not reach it. The agent has no built-in tool, so it starts no such process itself.
 
 ## What you see
 
