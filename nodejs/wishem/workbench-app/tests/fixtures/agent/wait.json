@@ -1,0 +1,14 @@
+{
+  "calls": [
+    {
+      "tool": "writeScript",
+      "arguments": {
+        "target": "product",
+        "name": "Count",
+        "code": "import type { Handlers } from './Count.script.gen.js'\n\nexport default {\n  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 10 } : undefined),\n} satisfies Handlers\n"
+      }
+    }
+  ],
+  "reply": "The script Count adds 10 to the count at each tick.",
+  "waitAfter": 1
+}

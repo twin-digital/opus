@@ -435,6 +435,7 @@ await test('the project of the installed workbench', async (t) => {
       const link = await connect(`${ws}link`)
       const reader = port(link)
       assert.deepEqual(Object.keys(reader.read()).sort(), [
+        'agent',
         'bytes',
         'code',
         'constructs',

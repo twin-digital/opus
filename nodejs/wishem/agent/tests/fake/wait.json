@@ -1,0 +1,14 @@
+{
+  "fixture": "success",
+  "calls": [
+    {
+      "tool": "writeScript",
+      "arguments": {
+        "target": "product",
+        "name": "Count",
+        "code": "import type { Handlers } from './Count.script.gen.js'\n\nexport default {\n  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 10 } : undefined),\n} satisfies Handlers\n"
+      }
+    }
+  ],
+  "wait": true
+}

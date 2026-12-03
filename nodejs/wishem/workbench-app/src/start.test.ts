@@ -19,7 +19,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
 import type { startConstruct } from '@thrashplay/wishem-host-nodejs'
-import { hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
+import { createWishList } from '@thrashplay/wishem-agent'
+import { createHub, hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
 
@@ -341,6 +342,73 @@ describe('the start script of the workbench', () => {
     expect(await refuses('127.0.0.1', hubPort)).toBe(true)
   })
 
+  describe('a failed start after the agent attached', () => {
+    /** Counts the closes of the port that the agent subsystem attached. */
+    const countAgentCloses = () => {
+      const startActual = hostModule.startConstruct.getMockImplementation()
+      const counts = { runner: 0 }
+      hostModule.startConstruct.mockImplementationOnce(async (options: unknown) => {
+        const construct = (await startActual?.(options)) as Awaited<ReturnType<typeof startConstruct>>
+        const attach = construct.hub.attach.bind(construct.hub)
+        construct.hub.attach = (subsystem) => {
+          const port = attach(subsystem)
+          if (subsystem.id === 'agent-runner') {
+            const close = port.close.bind(port)
+            port.close = () => {
+              counts.runner += 1
+              close()
+            }
+          }
+          return port
+        }
+        return construct
+      })
+      return counts
+    }
+
+    it('closes the agent when the page server cannot be created', { timeout: 30000 }, async () => {
+      const counts = countAgentCloses()
+
+      await expect(
+        startWorkbench({ model, views, viewTypes: false, port: 0, hubPort: 0, log: () => undefined }),
+      ).rejects.toThrow('plugin failed')
+
+      expect(counts.runner).toBe(1)
+    })
+
+    it('closes the agent when the page server cannot listen', { timeout: 30000 }, async () => {
+      const counts = countAgentCloses()
+      vite.createServer.mockResolvedValue({
+        listen: () => Promise.reject(new Error('listen failed')),
+        close: () => Promise.resolve(),
+      })
+
+      await expect(
+        startWorkbench({ model, views, viewTypes: false, port: 0, hubPort: 0, log: () => undefined }),
+      ).rejects.toThrow('listen failed')
+
+      expect(counts.runner).toBe(1)
+    })
+
+    it('closes the agent and the tool server when the page port is in use', { timeout: 30000 }, async () => {
+      const actual = await vi.importActual<typeof import('vite')>('vite')
+      vite.createServer.mockImplementation(actual.createServer)
+      const counts = countAgentCloses()
+      const blocker = createServer()
+      blockers.push(blocker)
+      await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
+      const pagePort = (blocker.address() as { port: number }).port
+      const toolPort = await freePort()
+
+      await expect(
+        startWorkbench({ model, views, viewTypes: false, port: pagePort, hubPort: 0, toolPort, log: () => undefined }),
+      ).rejects.toThrow('the port of the page is in use')
+
+      expect(counts.runner).toBe(1)
+      expect(await refuses('127.0.0.1', toolPort)).toBe(true)
+    })
+  })
+
   it('does not pass a path that only starts with /link to the construct', { timeout: 30000 }, async () => {
     const { page } = await startReady()
 
@@ -374,6 +442,7 @@ describe('the start script of the workbench', () => {
       url: 'http://127.0.0.1:4747',
       linkUrl: 'ws://127.0.0.1:4747/link',
       bytes: {},
+      hub: createHub({ subsystems: [createWishList()] }),
       close: constructClose,
     })
     vite.createServer.mockResolvedValue({
@@ -714,6 +783,7 @@ describe('the start script of the workbench', () => {
             new RegExp(`^wishem: model ${escaped(model)}\\nwishem: product ${escaped(product)}\\n`),
           )
           expect(Object.keys(reader.read()).sort()).toEqual([
+            'agent',
             'bytes',
             'code',
             'constructs',
@@ -878,6 +948,7 @@ describe('the start script of the workbench', () => {
             `wishem: product scripts ${SAMPLE_SCRIPTS}`,
           ])
           expect(Object.keys(reader.read()).sort()).toEqual([
+            'agent',
             'bytes',
             'code',
             'constructs',
@@ -1597,6 +1668,7 @@ describe('the start script of the workbench', () => {
       const workbench = await startPlay(run, socketBase)
       try {
         expect(Object.keys(workbench.reader.read()).sort()).toEqual([
+          'agent',
           'bytes',
           'code',
           'constructs',
@@ -1788,10 +1860,10 @@ describe('the start script of the workbench', () => {
     })
     const workbench = await startWorkbench({ model, views, port: 0, hubPort: 0, log: () => undefined })
 
-    expect(attached).toEqual(['view-types:output'])
+    expect(attached).toEqual(['agent-runner:input', 'agent-runner-reader:output', 'view-types:output'])
     await workbench.close()
 
-    expect(closed).toEqual(['view-types'])
+    expect(closed).toEqual(['view-types', 'agent-runner', 'agent-runner-reader'])
   })
 
   describe('the options cacheDir and serveFolders', () => {

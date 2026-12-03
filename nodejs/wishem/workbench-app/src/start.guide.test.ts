@@ -178,6 +178,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
     expect(lines[7]).toBe(`wishem: workbench at ${page}`)
     const workbench = await connect('link')
     expect(Object.keys(workbench.port.read()).sort()).toEqual([
+      'agent',
       'bytes',
       'code',
       'constructs',
