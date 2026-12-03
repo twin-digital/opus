@@ -11,3 +11,4 @@ T3-M3 | M | no test of Size token group and dock-max-height value | fixed | toke
 T3-M4 | M | over-long doc comment line in UndoCheck | fixed | wrapped
 T3-I3 | I | no test fails when shrink-0 is removed | fixed | unit test on class, jsdom has no layout; re-review ok
 T3-M5 | M | send button only checked inside the dock frame | fixed | checked in the viewport too
+T4-M1 | M | no undo loading state between accept and result | fixed | undoBusy covers own pending undo; test added

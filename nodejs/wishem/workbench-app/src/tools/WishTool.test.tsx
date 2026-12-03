@@ -439,7 +439,7 @@ describe('WishTool', () => {
       await report(s, id(3), 'done', { changes: 0 })
       expect((button('Undo last wish') as HTMLButtonElement).disabled).toBe(false)
       await press('Undo last wish')
-      expect((button('Undo last wish') as HTMLButtonElement).disabled).toBe(true)
+      expect(button('Undo last wish')?.getAttribute('aria-busy')).toBe('true')
       await doneUndo(s)
       expect((button('Undo last wish') as HTMLButtonElement).disabled).toBe(true)
       expect(text()).toContain('Undone')
@@ -471,6 +471,15 @@ describe('WishTool', () => {
       })
       expect(sent(s, 'agent/undo')).toHaveLength(1)
       expect(text()).not.toContain('Not undone.')
+    })
+
+    it('shows the loading state from the press until the part shows the result', async () => {
+      const s = setup()
+      await finished(s, 1, 1)
+      draw(s)
+      await press('Undo last wish')
+      expect(part(s).undo?.status).toBe('pending')
+      expect(button('Undo last wish')?.getAttribute('aria-busy')).toBe('true')
     })
 
     it('shows `Not undone.` and the problem for a refusal with no list', async () => {

@@ -146,7 +146,7 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
       {...(disabledReason !== undefined && { disabledReason })}
       {...(sendLine !== undefined && { sendLine })}
       canUndo={canUndo}
-      undoBusy={undoSending && check === undefined}
+      undoBusy={(undoSending || (undoPending && part.undo?.seq === ownUndo)) && check === undefined}
       {...(undoLine !== undefined && { undoLine })}
       {...(check !== undefined && {
         check: {
