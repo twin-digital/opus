@@ -265,6 +265,16 @@ describe('exportGodotPack', () => {
     }
   })
 
+  it('gives a label of 8 hex digits that differs for the same file name in another folder', () => {
+    expect(packLabel(outFile)).toMatch(/^wishem-godot-pack=[0-9a-f]{8}$/)
+    expect(packLabel(join(work, 'other', 'product.pck'))).not.toBe(packLabel(outFile))
+  })
+
+  it('silences the output of the import', async () => {
+    await exportPack()
+    expect(createEvent()).toContain('--import >/dev/null 2>&1;')
+  })
+
   it('copies the pack with the name of the out file', async () => {
     outFile = join(work, 'out', 'my-game.pck')
     await exportPack()
@@ -309,6 +319,11 @@ describe('exportGodotPack', () => {
   it('rejects when Godot ends with no exit code', async () => {
     exitCode = null
     await expect(exportPack()).rejects.toThrow('failed (exit code 1)')
+  })
+
+  it('rejects when Godot ends with a negative exit code', async () => {
+    exitCode = -1
+    await expect(exportPack()).rejects.toThrow('exit code -1')
   })
 
   it('reports the exit code of a failed export', async () => {
