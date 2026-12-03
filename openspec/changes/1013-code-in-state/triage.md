@@ -89,3 +89,7 @@ T8-M6 | M | scenario A restart had no workbench test | fixed | test added; fails
 T8-M7 | M | untilNoProcess polls every 100 ms | deferred | follow-up #1175: waits for grandchildren found by ps, no handle exists
 T8-M8 | M | GAPs of 8 are spec-silent (check order, e2e views copy, differences ignores .wishem, step 10 in process) | deferred | follow-up #1175: spec silent, lead confirms
 T8-M9 | M | README paragraphs broke two lists | fixed | paragraphs moved, no text removed
+T9-I1 | I | start* tests flaky: step 10 and step 7 races | fixed | waits on events; each file 10 of 10, others 5 of 5; re-review clean
+T9-M1 | M | expect.poll hold points in code.guide.spec.ts | fixed | untilTicks and a web-first assertion; break fails at line 154
+T9-M2 | M | architecture README links two specs that exist only after the archive | deferred | follow-up #1175: the archive sync creates them
+T9-I3 | I | start.scripts.child SIGTERM-hold test failed once under load; cause unknown | escalated | not reproduced in 16 runs; reviewer rated it Minor in the text; lead decides

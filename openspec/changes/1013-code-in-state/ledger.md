@@ -33,3 +33,5 @@ Sublead 3 (2026-12-03):
 | 7 | done, review clean (4 Minor) | see ship | M1-M4 deferred. Node.js 24 and 26. Child tests run dist: build update and construct-manager first. Reports `.superpowers/t7-*.txt`. IDs `T8-` next. |
 
 | 8 | done, re-review clean | see ship | I1-I4, M1-M3, M6, M9 fixed; M4, M5, M7, M8 deferred. T8-I4: lead edited the spec text of "A rewind that starts a product construct" (Run = stop then start). project.guide needs Node.js 26 (fails at install on 24). IDs `T9-` next. |
+
+| 9 | done, re-review clean, T9-I3 escalated | see ship | I1, M1 fixed; M2 deferred; I3 (one unreproduced flake of start.scripts.child.test.ts, SIGTERM during the hold) escalated. Node.js 24 and 26; project.guide only on 26. Merged origin/main (#1181, #1182) clean after Task 8. Tasks 6 to 9 done. |
