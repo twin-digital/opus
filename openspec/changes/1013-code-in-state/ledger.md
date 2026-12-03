@@ -19,4 +19,4 @@ Lead decision (2026-12-03), T4-I13: the spec wins ("one line that names the file
 
 Sublead 2 (2026-12-03): T4-I13 fixed (15cfb3cf), T4-I23 fixed (098ba138), re-review clean (`.superpowers/t4-i13-rereview.txt`, `t4-i23-rereview.txt`). IDs T4- continue at 24 for 4c.
 
-| 4c   | done, re-review clean | 70792763 | I24-I26, M27 fixed; M28-M30 deferred. Node.js 24 and 26. Kill tests run src (no dist). Reports `.superpowers/t4c-*.txt`. Next: 5; IDs `T5-`. |
+| 4c | done, re-review clean | 70792763 | I24-I26, M27 fixed; M28-M30 deferred. Node.js 24 and 26. Kill tests run src (no dist). Reports `.superpowers/t4c-*.txt`. Next: 5; IDs `T5-`. |
