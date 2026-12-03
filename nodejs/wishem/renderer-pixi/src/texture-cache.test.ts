@@ -45,8 +45,14 @@ const setup = (limits: TextureCacheOptions['limits'] = {}) => {
    * Ends at the next change event or the next close of a bitmap.
    */
   const nextEvent = (): Promise<void> =>
-    new Promise<void>((resolve) => {
-      wake = resolve
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error('no change event and no close of a bitmap'))
+      }, 1000)
+      wake = () => {
+        clearTimeout(timer)
+        resolve()
+      }
     })
   const state = {
     index: {} as unknown,
@@ -208,6 +214,28 @@ describe('createTextureCache: loads', () => {
     expect(cache.get('h1').status).toBe('loading')
     expect(loads).toHaveLength(2)
   })
+
+  it('gives one error for a refused entry that loads again and then fails', async () => {
+    const { cache, errors, fail, finish } = setup({ pixels: 100 })
+    cache.get('h1')
+    cache.get('h2')
+    cache.retain(set('h1', 'h2'), set())
+    await finish(0, 10, 9)
+    await finish(1, 10, 6)
+    expect(errors).toHaveLength(1)
+    cache.retain(set('h2'), set())
+    await fail(2, new Error('the status 500'))
+    expect(cache.get('h2').status).toBe('failed')
+    expect(errors).toHaveLength(1)
+  })
+
+  it('makes the texture with premultiplied alpha', async () => {
+    const { cache, finish } = setup()
+    cache.get('h1')
+    cache.retain(set('h1'), set())
+    await finish(0)
+    expect(ready(cache.get('h1')).source.alphaMode).toBe('premultiply-alpha-on-upload')
+  })
 })
 
 describe('createTextureCache: a texture that cannot be made', () => {
@@ -278,18 +306,6 @@ describe('createTextureCache: the limit of hashes', () => {
     expect(errors).toHaveLength(1)
   })
 
-  it('sends no request for a refused hash while nothing is released', () => {
-    const { cache, loads } = setup({ hashes: 1 })
-    cache.get('h1')
-    cache.retain(set('h1'), set())
-    cache.get('h2')
-    for (let i = 0; i < 3; i++) {
-      cache.retain(set('h1', 'h2'), set())
-      cache.get('h2')
-    }
-    expect(loads).toHaveLength(1)
-  })
-
   it('forgets a refused hash that leaves asked, so a new use gives a new error', () => {
     const { cache, errors } = setup({ hashes: 2 })
     cache.get('h1')
@@ -310,6 +326,19 @@ describe('createTextureCache: the limit of hashes', () => {
     cache.retain(set('h1', 'h2'), set())
     cache.get('h2')
     expect(errors).toHaveLength(1)
+  })
+
+  it('loads only the first of two refused hashes when a release gives room for one', async () => {
+    const { cache, loads, finish } = setup({ hashes: 2 })
+    cache.get('h1')
+    cache.get('h2')
+    cache.retain(set('h1', 'h2'), set())
+    await finish(0)
+    expect(cache.get('h3').status).toBe('failed')
+    expect(cache.get('h4').status).toBe('failed')
+    cache.retain(set('h1', 'h3', 'h4'), set())
+    expect(loads.map((load) => load.url)).toEqual(['u/h1', 'u/h2', 'u/h3'])
+    expect(cache.get('h4').status).toBe('failed')
   })
 })
 
@@ -443,19 +472,6 @@ describe('createTextureCache: the limit of pixels', () => {
     expect(cache.get('h3').status).toBe('failed')
   })
 
-  it('sends no request for a refused entry when nothing is released', async () => {
-    const { cache, loads, finish } = setup({ pixels: 100 })
-    cache.get('h1')
-    cache.get('h2')
-    cache.retain(set('h1', 'h2'), set())
-    await finish(0, 10, 6)
-    await finish(1, 10, 6)
-    for (let i = 0; i < 3; i++) {
-      cache.retain(set('h1', 'h2'), set())
-    }
-    expect(loads).toHaveLength(2)
-  })
-
   it('forgets a refused entry that leaves asked', async () => {
     const { cache, loads, finish } = setup({ pixels: 100 })
     cache.get('h1')
@@ -467,6 +483,32 @@ describe('createTextureCache: the limit of pixels', () => {
     expect(loads).toHaveLength(2)
     expect(cache.get('h2').status).toBe('loading')
     expect(loads).toHaveLength(3)
+  })
+
+  it('accepts exactly the default limit of pixels and refuses one more', async () => {
+    const { cache, finish } = setup()
+    cache.get('h1')
+    cache.retain(set('h1'), set())
+    await finish(0, 16384, 8192)
+    expect(cache.get('h1').status).toBe('ready')
+    cache.get('h2')
+    cache.retain(set('h1', 'h2'), set())
+    await finish(1, 1, 1)
+    expect(cache.get('h2').status).toBe('failed')
+  })
+
+  it('sends no request for a refused entry when room appears and nothing is released', async () => {
+    const { cache, loads, finish } = setup({ pixels: 8 })
+    cache.get('h1')
+    cache.retain(set('h1'), set())
+    await finish(0, 2, 2)
+    cache.get('h2')
+    cache.retain(set('h1', 'h2'), set())
+    await finish(1, 2, 4)
+    expect(cache.get('h2').status).toBe('failed')
+    cache.retain(set('h2'), set('h1'))
+    expect(loads).toHaveLength(2)
+    expect(cache.get('h2').status).toBe('failed')
   })
 })
 
@@ -512,6 +554,25 @@ describe('createTextureCache: the byte index', () => {
     expect(cache.get('h1').status).toBe('loading')
     expect(loads).toHaveLength(1)
     expect(errors).toEqual([])
+  })
+
+  it('ignores a size and a side that are not finite', () => {
+    const { cache, loads, state } = setup()
+    state.index = { h1: { size: Infinity, width: Infinity, height: Infinity } }
+    expect(cache.get('h1').status).toBe('loading')
+    expect(loads).toHaveLength(1)
+  })
+
+  it('loads the image when the byte index throws', () => {
+    const { cache, loads, errors, state } = setup()
+    Object.defineProperty(state, 'index', {
+      get: () => {
+        throw new Error('no index')
+      },
+    })
+    expect(cache.get('h1').status).toBe('loading')
+    expect(loads).toHaveLength(1)
+    expect(errors).toHaveLength(0)
   })
 })
 
@@ -617,6 +678,30 @@ describe('createTextureCache: a texture that a view destroys', () => {
     cache.stop()
     expect(unloads()).toBe(1)
   })
+
+  it('unloads the source one time when the texture is destroyed and the source is not', async () => {
+    const { cache, finish } = setup()
+    cache.get('h1')
+    cache.retain(set('h1'), set())
+    await finish(0)
+    const texture = ready(cache.get('h1'))
+    const unload = vi.spyOn(texture.source, 'unload')
+    texture.destroy()
+    expect(cache.get('h1').status).toBe('failed')
+    expect(unload).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not unload a source that a view destroyed, at a release', async () => {
+    const { cache, finish } = setup()
+    cache.get('h1')
+    cache.retain(set('h1'), set())
+    await finish(0)
+    const source = ready(cache.get('h1')).source
+    source.destroy()
+    const unload = vi.spyOn(source, 'unload')
+    cache.retain(set(), set())
+    expect(unload).not.toHaveBeenCalled()
+  })
 })
 
 describe('createTextureCache: release and stop', () => {
@@ -698,5 +783,11 @@ describe('createTextureCache: release and stop', () => {
     cache.stop()
     await finish(0)
     expect(loads).toHaveLength(4)
+  })
+  it('gives failed and sends no request for a get after stop', () => {
+    const { cache, loads } = setup()
+    cache.stop()
+    expect(cache.get('h1')).toEqual({ status: 'failed' })
+    expect(loads).toHaveLength(0)
   })
 })
