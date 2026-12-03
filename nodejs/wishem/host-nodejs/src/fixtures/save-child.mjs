@@ -4,7 +4,7 @@ import path from 'node:path'
 
 const options = JSON.parse(process.argv[2])
 const WAYS = ['inplace', 'rename', 'rmnew', 'handle']
-const PERIOD = 2_000_000n
+const PERIOD = BigInt(options.periodNs ?? 2_000_000)
 
 const spinUntil = (ns) => {
   while (process.hrtime.bigint() < ns) {

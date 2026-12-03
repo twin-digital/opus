@@ -119,8 +119,21 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
   const aside = new Map<string, { moved: string; role: CodeRole }>()
   let kept: Kept[] = []
   const newEdits = new Set<string>()
+  // The paths whose file was on the disk while it was not state, and the roles that could not be listed at the start.
+  const foreign = new Set<string>()
+  const foreignRoles = new Set<CodeRole>()
+  const unremoved = new Set<string>()
+  const startPart = hub.read()[id] as CodePart
   for (const [key, reason] of options.first.held) {
     warned.set(key, reason)
+    if (!(key in startPart)) {
+      foreign.add(key)
+    }
+  }
+  for (const [role, reason] of options.first.unreadable) {
+    if (reason.code !== 'ENOENT') {
+      foreignRoles.add(role)
+    }
   }
   for (const role of ROLES) {
     const folder = folders[role]
@@ -466,8 +479,14 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
       }
       const reason = read.held.get(key)
       const isAside = aside.has(key)
+      if (wanted !== undefined) {
+        unremoved.delete(key)
+      }
       if (reason !== undefined || isAside) {
         report.held.push(key)
+        if (reason !== undefined && wanted === undefined && !isAside) {
+          foreign.add(key)
+        }
         if (reason !== undefined) {
           warnOnce(key, reason, `wishem: ${absolute(key)} is not kept in the state: ${reason}`)
           if (wanted !== sync && !unwritten.has(key)) {
@@ -478,7 +497,9 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         continue
       }
       warned.delete(key)
-      unwritten.delete(key)
+      if (!refused.has(key)) {
+        unwritten.delete(key)
+      }
       if (disk !== undefined) {
         newEdits.delete(key)
       }
@@ -498,6 +519,9 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
       }
       if (disk !== undefined && refused.get(key) === disk) {
         report.held.push(key)
+        if (wanted === undefined) {
+          foreign.add(key)
+        }
         continue
       }
       if (disk === sync && !readOnly.has(role)) {
@@ -548,13 +572,27 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
       const { role, name } = splitPath(key)
       if (
         !usable.has(role) ||
-        readOnly.has(role) ||
         synced.get(key) === (fresh[key] as string | undefined) ||
         read.held.has(key) ||
         aside.has(key) ||
-        refused.has(key) ||
         blocked.has(key)
       ) {
+        continue
+      }
+      if (refused.has(key)) {
+        report.held.push(key)
+        if ((fresh[key] as string | undefined) !== synced.get(key) && !unwritten.has(key)) {
+          unwritten.add(key)
+          log(`wishem: ${absolute(key)} is not written: the hub refused its text`)
+        }
+        continue
+      }
+      if ((fresh[key] as string | undefined) === undefined && (foreign.has(key) || foreignRoles.has(role))) {
+        report.held.push(key)
+        if (!unremoved.has(key)) {
+          unremoved.add(key)
+          log(`wishem: ${absolute(key)} is not removed: it was not state at that position`)
+        }
         continue
       }
       items.push({
@@ -600,6 +638,9 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
     const entries = [...edits]
     const reject = (key: string, problems: readonly { message: string }[]) => {
       refused.set(key, edits.get(key) as string)
+      if (edits.get(key) !== null && !(key in part())) {
+        foreign.add(key)
+      }
       for (const problem of problems) {
         warnOnce(`${key}|${problem.message}`, problem.message, `wishem: ${problem.message}`)
       }
