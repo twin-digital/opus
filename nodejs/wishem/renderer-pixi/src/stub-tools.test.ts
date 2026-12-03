@@ -1,8 +1,8 @@
 import { Container, Texture } from 'pixi.js'
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Component } from '@thrashplay/wishem-core'
 import { stubPixiViewTools } from './index.js'
-import type { PixiView, PixiViewTools, TextureState } from './index.js'
+import type { PixiView, TextureState } from './index.js'
 
 const HASH = `sha256-${'1'.repeat(64)}`
 
@@ -29,10 +29,6 @@ describe('stubPixiViewTools', () => {
 })
 
 describe('the type of PixiView', () => {
-  it('has the tools as the fourth parameter of update', () => {
-    expectTypeOf<Parameters<PixiView['update']>[3]>().toEqualTypeOf<PixiViewTools>()
-  })
-
   it('accepts a view whose update has three parameters, and a view that uses the tools', () => {
     const three: PixiView = { create: () => new Container(), update: (_display, _props, _viewport) => undefined }
     const four: PixiView = {
@@ -42,9 +38,15 @@ describe('the type of PixiView', () => {
       },
     }
 
-    three.update(three.create(), {}, { width: 1, height: 1 }, stubPixiViewTools())
-    four.update(four.create(), {}, { width: 1, height: 1 }, stubPixiViewTools())
+    const threeDisplay = three.create()
+    const fourDisplay = four.create()
+    const ready = stubPixiViewTools({ texture: () => ({ status: 'ready', texture: Texture.EMPTY }) })
 
-    expect(true).toBe(true)
+    three.update(threeDisplay, {}, { width: 1, height: 1 }, stubPixiViewTools())
+    four.update(fourDisplay, {}, { width: 1, height: 1 }, stubPixiViewTools())
+    expect(fourDisplay.visible).toBe(false)
+    four.update(fourDisplay, {}, { width: 1, height: 1 }, ready)
+    expect(fourDisplay.visible).toBe(true)
+    expect(threeDisplay.visible).toBe(true)
   })
 })
