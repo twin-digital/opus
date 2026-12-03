@@ -154,7 +154,7 @@ The topics `script-api`, `view-api`, and `sidecars` SHALL tell the agent to chec
 #### Scenario: What a script can import
 
 - **WHEN** an agent reads `script-api`
-- **THEN** the topic says that a script imports only files of its folder and types of `@thrashplay/wishem-scripts`, and that a value import of a file of the folder has the `.ts` path
+- **THEN** the topic says that a script imports only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`), that a package of `devDependencies` gives types only, and that a value import of a file of the folder has the `.ts` path
 
 #### Scenario: What a view can import
 
