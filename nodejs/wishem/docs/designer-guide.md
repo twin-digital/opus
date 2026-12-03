@@ -301,6 +301,7 @@ When the install fails, the terminal shows the last lines of the output of pnpm,
 
 ```
 wishem: pnpm: [ERR_PNPM_META_FETCH_FAIL] GET http://127.0.0.1:9/is-odd: fetch failed
+wishem: pnpm: This error happened while installing a direct dependency of /home/me/my-game/product
 wishem: warning: the install of the packages failed (exit code 1). The workbench starts with the packages that node_modules holds.
 ```
 

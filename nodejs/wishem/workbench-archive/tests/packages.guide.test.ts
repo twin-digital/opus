@@ -25,7 +25,6 @@ import type { Proc } from './support.ts'
 const WRITE_MS = 60_000
 const INSTALL_MS = 120_000
 const NEW_MS = 15_000
-const PACKAGES_MS = 30_000
 const START_MS = 30_000
 const HOLD_MS = 15_000
 const STOP_MS = 15_000

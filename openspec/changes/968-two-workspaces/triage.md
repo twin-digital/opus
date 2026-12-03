@@ -17,3 +17,9 @@ T3-I2 | I | no test for the registerPackage refusal of a folder without node_mod
 T3-M1 | M | read-spy test of the other side fails at the length assertion first | fixed | commit 64182123, png types add no problem
 Ruling (lead) T3: C1 fix = the rule refuses a subpath with a `..`, `.`, absolute or empty segment or a backslash, and the host refuses a resolution whose real path is outside the permitted package folder; a test for each. I1: test for the rule order. I2: keep the registerPackage guard, add a test and a line in design-record.md Security.
 T3-M2 | M | a link in a package to a folder outside makes TypeScript read that folder's package.json before the refusal | deferred | follow-up #1175; no content shown, no .d.ts read
+T4-M1 | M | allowBuilds key is relative to the project root, spec and design say only a path | deferred | follow-up #1175; the spec gives no form, the test uses the form pnpm writes
+T4-M2 | M | install-failure example lacks the line between the error and the warning | fixed | text-only fix in designer-guide.md
+T4-M3 | M | link warning section does not show the ERR_ACCESS_DENIED stop | deferred | follow-up #1175; the spec is silent
+T4-M4 | M | PACKAGES_MS declared and unused in the guide test | fixed | constant removed, lint ok
+T4-M5 | M | guide test fails under Node.js 24 and leaves a temp folder | deferred | follow-up #1175; the workbench needs Node.js 26, the other guide tests share this
+Note T4: the spec form of the allowBuilds key works only as a path relative to the project root; step 8 of the guide test uses it.
