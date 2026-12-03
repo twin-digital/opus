@@ -60,6 +60,49 @@ The status of an entry is `running`, `stopping`, `done`, `stopped`, or `failed`.
 
 The result is `{ "ok": true, "seq": 41 }`. A second wish while the first runs gives the reason `invalid` and the problem `A wish runs. Stop it or wait for its reply.` After the end, the entry has the status `done`, the tool names, `changes`, and the `reply`.
 
+## The agent subsystem
+
+`attachAgent({ hub, tools, adapter })` attaches the input `agent-runner` and the output `agent-runner-reader` to the hub. It gives each accepted `agent/wish` to the adapter and reports the result with `agent/report`. Only this subsystem reports. The options `timeoutMs` (default 15 minutes) and `log` (default `console.log`) are optional. `close()` stops the running wish, waits for the adapter, and sends no input.
+
+The subsystem handles one event at a time. For an `agent/wish` it does these steps:
+
+1. It reports `failed` with `The wish ID "<id>" is in use.` when an input of the record has the wish ID as its source. It opens no session.
+2. It opens a wish session of the tool server and gives the adapter the wish, the place, the selection, the turns, the address and the token of the session, and the system prompt file.
+3. It reports each tool event of the adapter. The entry shows the tool names while the wish runs.
+4. It closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. `changes` is the number of live inputs of the wish.
+
+The terminal lines are `wishem: agent: wish <id> started`, `wishem: agent: wish <id> done, <n> changes`, `wishem: agent: wish <id> stopped, <n> changes`, and `wishem: agent: wish <id> failed: <text>`.
+
+A stop (`agent/stop`), the time limit, and a rewind close the session first and then abort the adapter. No input of the wish comes after the close. A change that the hub accepted before the close stays. An adapter that resolves with a result before it sees the abort keeps that result.
+
+| Cause      | Status    | Problem                                                                                                   |
+| ---------- | --------- | --------------------------------------------------------------------------------------------------------- |
+| Stop       | `stopped` | none                                                                                                      |
+| Time limit | `stopped` | `time`: `The wish took more than 15 minutes, so the workbench stopped it. The changes that it made stay.` |
+| Rewind     | `stopped` | `rewound`: `The wish stopped because the workbench went back to an earlier point.`                        |
+
+After each accepted `hub/rewind`, the subsystem reports, for each entry and for the undo whose state in the part differs from its last report, the last full state. It forgets a wish whose entry the part lacks.
+
+### The undo
+
+A live input is an input that the current position of the hub holds. An accepted `hub/rewind` removes the inputs after its target from the live inputs. The undo uses only live inputs.
+
+For a pending undo, the subsystem finds the first live input of the wish (`F`). It refuses the undo with `The record no longer holds the start of the wish, so the wish cannot be undone.` when the `agent/wish` input is not after the start of the record, or when the wish has no live input.
+
+The later changes are the live inputs after `F` of another source whose type starts with `store/`, `product/`, `code/`, `product-code/`, or `bytes/`, or is `constructs/start`. Each item names its target: `workbench: <path>`, `product: <path>`, `the model of the workbench`, `the model of the product`, `the asset bytes`, or `the product constructs`.
+
+- With later changes and an empty `includeLater`, the undo is `refused` with the items and the `seq` of each later change (`later`, `laterSeqs`). The text ends with ` A copy of each code file stays in .wishem/replaced/.` for a path, and with ` The model changes get no copy.` for a model or the asset bytes.
+- With an `includeLater` that is not equal to the `seq` numbers of the later changes, the undo is `refused` again with the new list.
+- Otherwise the subsystem sends `hub/rewind` to `F - 1`. It then sends one report that sets the undo (`done`, `rewind`, `later`) and the entry of the wish with its end state and `undone`. When the hub rejects the rewind, the undo is `refused` with the problems of the hub.
+
+## The adapters
+
+An adapter is an `AgentAdapter`: `name` and `run(request, { signal, onEvent })`. The request holds `wish`, `text`, `place`, `selection`, `turns`, `tools` (`url` and `token`), and `systemPromptFile`. The adapter calls the tools of the tool server itself through MCP. It calls `onEvent({ type: 'tool', name })` for each tool call. It resolves with `{ ok: true, reply }`, with `{ ok: false, problem }`, or, after an abort of the signal, with `{ ok: false, stopped: true }`.
+
+`wishPrompt(request)` makes the text for the standard input of an adapter. It has the lines `The place of the wish:`, `The selection:`, `The last turns:` (with `- Wish: ...` and `  Reply: ...` for each turn), and `The wish:` followed by the text. A line with no value is not written.
+
+`createScriptedAdapter(script)` (subpath `@thrashplay/wishem-agent/adapters/scripted`) is for tests. The script has `calls` (a tool name and its arguments), the `reply`, and the optional `waitAfter`. The adapter calls each tool in order with the token of the session and reports each call. With `waitAfter: n`, it waits after the call number `n` until the abort and then resolves with no reply. It starts no process.
+
 ## The code checker
 
 `createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, and the text of the generated types. The checker needs no tool server and no hub. It writes no file and runs no code of the designer.

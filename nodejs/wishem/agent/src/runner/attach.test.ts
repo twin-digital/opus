@@ -1,0 +1,433 @@
+import { readFile } from 'node:fs/promises'
+import { hubInputs } from '@thrashplay/wishem-hub'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createScriptedAdapter } from '../adapters/scripted.js'
+import type { AgentScript } from '../adapters/scripted.js'
+import type { AdapterResult, AgentAdapter, WishRequest } from '../adapters/types.js'
+import { SET_COUNT, WRITE_COUNT, WRITE_HOLD, startAgentFixture, waitFor, wishemPath } from '../test-support.js'
+import type { AgentFixture } from '../test-support.js'
+import { SYSTEM_PROMPT_FILE } from '../system-prompt.js'
+import { agentInputs } from '../wishes/wish-list.js'
+import type { WishReport } from '../wishes/wish-list.js'
+
+const TEST_TIMEOUT = 90_000
+const TIME_PROBLEM = 'The wish took more than 15 minutes, so the workbench stopped it. The changes that it made stay.'
+const REWOUND = 'The wish stopped because the workbench went back to an earlier point.'
+const NOT_INSTALLED =
+  'The Claude command is not installed, so the agent cannot work. Install Claude Code, log in with "claude auth login", and send the wish again.'
+const QUERY = { tool: 'query', arguments: { target: 'workbench' } }
+
+let fixture: AgentFixture | undefined
+
+afterEach(async () => {
+  await fixture?.stop()
+  fixture = undefined
+})
+
+interface Spy {
+  adapter: AgentAdapter
+  requests: WishRequest[]
+  finished: () => number
+}
+
+/**
+ * Records the requests and the ends of the runs of an adapter.
+ */
+const spy = (inner: AgentAdapter): Spy => {
+  const requests: WishRequest[] = []
+  let finished = 0
+  return {
+    requests,
+    finished: () => finished,
+    adapter: {
+      name: inner.name,
+      run: async (request, options) => {
+        requests.push(request)
+        try {
+          return await inner.run(request, options)
+        } finally {
+          finished += 1
+        }
+      },
+    },
+  }
+}
+
+const start = async (script: AgentScript, timeoutMs?: number) => {
+  const recorder = spy(createScriptedAdapter(script))
+  fixture = await startAgentFixture({ adapter: recorder.adapter, ...(timeoutMs === undefined ? {} : { timeoutMs }) })
+  return { f: fixture, ...recorder }
+}
+
+const startWith = async (adapter: AgentAdapter, extra: { timeoutMs?: number } = {}) => {
+  const recorder = spy(adapter)
+  fixture = await startAgentFixture({ adapter: recorder.adapter, ...extra })
+  return { f: fixture, ...recorder }
+}
+
+const statusOfToken = async (request: WishRequest): Promise<number> =>
+  (
+    await fetch(request.tools.url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${request.tools.token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    })
+  ).status
+
+const wishInputs = (f: AgentFixture, wish: string) => f.hub.record().filter((input) => input.source === wish)
+
+const codeFile = (f: AgentFixture, path: string): string | undefined =>
+  (f.hub.read()['product-code'] as Record<string, string>)[path]
+
+/**
+ * Waits until the wish has made `count` inputs.
+ */
+const untilChanges = (f: AgentFixture, wish: string, count: number) =>
+  waitFor(() => (wishInputs(f, wish).length >= count ? true : undefined))
+
+const reportsAfter = (f: AgentFixture, seq: number) =>
+  f.hub.record().filter((input) => input.seq > seq && input.type === 'agent/report')
+
+/**
+ * An adapter that waits for `release`, ignores the signal, and gives `result`.
+ */
+const manual = () => {
+  let release: () => void = () => undefined
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const adapter: AgentAdapter = {
+    name: 'manual',
+    run: async () => {
+      await released
+      return { ok: true, reply: 'The count is fast.' } satisfies AdapterResult
+    },
+  }
+  return { adapter, release }
+}
+
+describe('a wish with changes', () => {
+  it(
+    'makes three inputs of the wish, and the entry has the tools in order, 3 changes, and the reply',
+    async () => {
+      const { f, requests } = await start({
+        calls: [QUERY, SET_COUNT, WRITE_COUNT, WRITE_HOLD],
+        reply: 'The color flickers.',
+      })
+      const wish = await f.wish()
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({
+        status: 'done',
+        tools: ['query', 'setField', 'writeScript', 'writeScript'],
+        changes: 3,
+        reply: 'The color flickers.',
+      })
+      expect(entry.problem).toBeUndefined()
+      expect(wishInputs(f, wish).map((input) => input.type)).toEqual([
+        'product/set-field',
+        'product-code/set-files',
+        'product-code/set-files',
+      ])
+      expect(f.logs).toEqual([`wishem: agent: wish ${wish} started`, `wishem: agent: wish ${wish} done, 3 changes`])
+      expect(await statusOfToken(requests[0])).toBe(401)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the adapter the text, the place, the selection, the turns, the address and the token, and the prompt file',
+    async () => {
+      const { f, requests } = await start({ calls: [], reply: 'ok' })
+      const wish = await f.wish('make the count faster', {
+        place: { kind: 'component-type', target: 'product', componentType: 'ct_6af38bd9' },
+        selection: ['e_1'],
+        turns: [{ wish: 'before', reply: 'after' }],
+      })
+      await f.ended(wish)
+      expect(requests).toHaveLength(1)
+      expect(requests[0]).toMatchObject({
+        wish,
+        text: 'make the count faster',
+        place: { kind: 'component-type', target: 'product', componentType: 'ct_6af38bd9' },
+        selection: ['e_1'],
+        turns: [{ wish: 'before', reply: 'after' }],
+        tools: { url: f.server.url },
+        systemPromptFile: SYSTEM_PROMPT_FILE,
+      })
+      expect(requests[0].tools.token).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the wish box and empty lists for a wish with no place, no selection, and no turns',
+    async () => {
+      const { f, requests } = await start({ calls: [], reply: 'ok' })
+      await f.ended(await f.wish())
+      expect(requests[0]).toMatchObject({ place: { kind: 'wish-box' }, selection: [], turns: [] })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'reports each tool call while the wish runs',
+    async () => {
+      const { f } = await start({ calls: [WRITE_COUNT, WRITE_HOLD], reply: 'never', waitAfter: 1 })
+      const wish = await f.wish()
+      await waitFor(() => (f.entry(wish)?.tools.length === 1 ? true : undefined))
+      expect(f.entry(wish)).toMatchObject({ status: 'running', tools: ['writeScript'], changes: 1 })
+      await f.page.submit(agentInputs.stop(wish))
+      await f.ended(wish)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'runs a second wish after the first',
+    async () => {
+      const { f } = await start({ calls: [QUERY], reply: 'ok' })
+      const first = await f.ended(await f.wish())
+      const second = await f.ended(await f.wish('again'))
+      expect([first.status, second.status]).toEqual(['done', 'done'])
+      expect(f.part().wishes).toHaveLength(2)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the problems of the adapter', () => {
+  it(
+    'reports failed with the code and the exact text, keeps the changes, and writes the terminal line',
+    async () => {
+      const inner = createScriptedAdapter({ calls: [SET_COUNT], reply: 'x' })
+      const adapter: AgentAdapter = {
+        name: 'broken',
+        run: async (request, options) => {
+          await inner.run(request, options)
+          return { ok: false, problem: { code: 'not-installed', message: NOT_INSTALLED } }
+        },
+      }
+      const { f } = await startWith(adapter)
+      const wish = await f.wish()
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({
+        status: 'failed',
+        changes: 1,
+        problem: { code: 'not-installed', message: NOT_INSTALLED },
+      })
+      expect(entry.reply).toBeUndefined()
+      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} failed: ${NOT_INSTALLED}`)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'reports failed for an adapter that throws',
+    async () => {
+      const { f } = await startWith({
+        name: 'throws',
+        run: () => Promise.reject(new Error('The adapter broke.')),
+      })
+      const entry = await f.ended(await f.wish())
+      expect(entry).toMatchObject({ status: 'failed', problem: { code: 'failed', message: 'The adapter broke.' } })
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('a wish ID of the record', () => {
+  it(
+    'opens no session and reports failed for a wish ID that a rewind removed',
+    async () => {
+      const { f, requests } = await start({ calls: [SET_COUNT], reply: 'ok' })
+      const wish = await f.wish()
+      const first = await f.ended(wish)
+      expect(requests).toHaveLength(1)
+      await f.page.submit(hubInputs.rewind(first.seq - 1))
+      expect(f.entry(wish)).toBeUndefined()
+      const result = await f.page.submit(agentInputs.wish({ wish, text: 'again' }))
+      expect(result.ok).toBe(true)
+      const entry = await f.ended(wish)
+      const text = `The wish ID "${wish}" is in use.`
+      expect(entry).toMatchObject({
+        status: 'failed',
+        tools: [],
+        changes: 0,
+        problem: { code: 'failed', message: text },
+      })
+      expect(requests).toHaveLength(1)
+      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} failed: ${text}`)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the stop', () => {
+  it(
+    'closes the session, keeps the write, and reports stopped with 1 change',
+    async () => {
+      const { f, requests, finished } = await start({ calls: [WRITE_COUNT], reply: 'never', waitAfter: 1 })
+      const wish = await f.wish()
+      await untilChanges(f, wish, 1)
+      expect((await f.page.submit(agentInputs.stop(wish))).ok).toBe(true)
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({ status: 'stopped', changes: 1 })
+      expect(entry.problem).toBeUndefined()
+      expect(entry.reply).toBeUndefined()
+      expect(codeFile(f, 'scripts/Count.ts')).toContain('count + 10')
+      expect(await statusOfToken(requests[0])).toBe(401)
+      expect(finished()).toBe(1)
+      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} stopped, 1 change`)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'writes no input of the wish after the stop',
+    async () => {
+      const { f } = await start({ calls: [WRITE_COUNT, WRITE_HOLD, SET_COUNT], reply: 'never', waitAfter: 1 })
+      const wish = await f.wish()
+      await untilChanges(f, wish, 1)
+      await f.page.submit(agentInputs.stop(wish))
+      await f.ended(wish)
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(wishInputs(f, wish)).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the reply of a wish that ended before it saw the stop (stopping to done)',
+    async () => {
+      const { adapter, release } = manual()
+      const { f, requests } = await startWith(adapter)
+      const wish = await f.wish()
+      await waitFor(() => (requests.length === 1 ? true : undefined))
+      await f.page.submit(agentInputs.stop(wish))
+      await waitFor(() => (f.entry(wish)?.status === 'stopping' ? true : undefined))
+      expect(await statusOfToken(requests[0])).toBe(401)
+      release()
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({ status: 'done', reply: 'The count is fast.' })
+      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} done, 0 changes`)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the time limit', () => {
+  it(
+    'stops a wish that does not end, with the problem of the time limit',
+    async () => {
+      const { f, requests } = await start({ calls: [QUERY], reply: 'never', waitAfter: 1 }, 200)
+      const wish = await f.wish()
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({ status: 'stopped', problem: { code: 'time', message: TIME_PROBLEM } })
+      expect(await statusOfToken(requests[0])).toBe(401)
+      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} stopped, 0 changes`)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('a rewind', () => {
+  it(
+    'stops the running wish with the problem that the workbench went back, and the session closes',
+    async () => {
+      const { f, requests } = await start({ calls: [WRITE_COUNT], reply: 'never', waitAfter: 1 })
+      const wish = await f.wish()
+      const seq = f.entry(wish)?.seq ?? 0
+      await untilChanges(f, wish, 1)
+      expect((await f.page.submit(hubInputs.rewind(seq))).ok).toBe(true)
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({ status: 'stopped', changes: 0, problem: { code: 'rewound', message: REWOUND } })
+      expect(await statusOfToken(requests[0])).toBe(401)
+      const original = await readFile(wishemPath('sample-product/scripts/Count.ts'), 'utf8')
+      expect(codeFile(f, 'scripts/Count.ts')).toBe(original)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the entry its end state again after a rewind to a position while the wish ran',
+    async () => {
+      const { f } = await start({ calls: [WRITE_COUNT, WRITE_HOLD], reply: 'Both written.' })
+      const wish = await f.wish()
+      const first = await f.ended(wish)
+      const write = wishInputs(f, wish)[0]
+      expect((await f.page.submit(hubInputs.rewind(write.seq))).ok).toBe(true)
+      await waitFor(() => (f.entry(wish)?.status === 'done' && f.entry(wish)?.tools.length === 2 ? true : undefined))
+      expect(f.entry(wish)).toMatchObject({ status: 'done', reply: 'Both written.', tools: first.tools })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'reports nothing for a wish that a rewind to before its agent/wish removed, and runs a new wish',
+    async () => {
+      const { f } = await start({ calls: [SET_COUNT], reply: 'ok' })
+      const wish = await f.wish()
+      const entry = await f.ended(wish)
+      expect((await f.page.submit(hubInputs.rewind(entry.seq - 1))).ok).toBe(true)
+      const rewind = f.hub.seq
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(f.entry(wish)).toBeUndefined()
+      expect(reportsAfter(f, rewind)).toHaveLength(0)
+      const next = await f.ended(await f.wish('next'))
+      expect(next.status).toBe('done')
+      expect(f.part().wishes.map((item) => item.wish)).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('close', () => {
+  it(
+    'ends the adapter, sends no input, and resolves during a wish',
+    async () => {
+      const { f, finished } = await start({ calls: [WRITE_COUNT], reply: 'never', waitAfter: 1 })
+      const wish = await f.wish()
+      await untilChanges(f, wish, 1)
+      await f.runner.close()
+      expect(finished()).toBe(1)
+      const seq = f.hub.seq
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(f.hub.seq).toBe(seq)
+      expect(f.entry(wish)?.status).toBe('running')
+      expect(f.logs).toEqual([`wishem: agent: wish ${wish} started`])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the same promise on each call',
+    async () => {
+      const { f } = await start({ calls: [], reply: 'ok' })
+      expect(f.runner.close()).toBe(f.runner.close())
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('who reports', () => {
+  it(
+    'rejects a report from a page',
+    async () => {
+      const { f } = await start({ calls: [], reply: 'ok' })
+      const wish = await f.wish()
+      await f.ended(wish)
+      const report: WishReport = { kind: 'wish', wish, status: 'failed', tools: [], changes: 0 }
+      const result = await f.page.submit(agentInputs.report(report))
+      expect(result).toMatchObject({
+        ok: false,
+        problems: [{ message: 'Only the agent subsystem can report a wish.' }],
+      })
+      expect(f.entry(wish)?.status).toBe('done')
+    },
+    TEST_TIMEOUT,
+  )
+})

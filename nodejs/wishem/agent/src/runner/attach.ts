@@ -1,0 +1,472 @@
+import { hubInputs, REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
+import type { Hub, Port, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
+import type { AdapterResult, AgentAdapter, WishRequest } from '../adapters/types.js'
+import { SYSTEM_PROMPT_FILE } from '../system-prompt.js'
+import type { ToolServer, WishSession } from '../tool-server.js'
+import { AGENT_ID, AGENT_RUNNER_ID } from '../wishes/ids.js'
+import { agentInputs } from '../wishes/wish-list.js'
+import type {
+  AgentPart,
+  AgentProblem,
+  UndoEntry,
+  UndoReport,
+  WishEntry,
+  WishPayload,
+  WishReport,
+  WishStatus,
+} from '../wishes/wish-list.js'
+import { liveInputs, planUndo } from './undo.js'
+
+/**
+ * The ID of the output port of the agent subsystem.
+ */
+export const AGENT_RUNNER_READER_ID = 'agent-runner-reader'
+
+/**
+ * The time limit of a wish.
+ */
+export const WISH_TIME_LIMIT_MS = 15 * 60 * 1000
+
+export const TIME_PROBLEM =
+  'The wish took more than 15 minutes, so the workbench stopped it. The changes that it made stay.'
+
+export const REWOUND_PROBLEM = 'The wish stopped because the workbench went back to an earlier point.'
+
+export interface AgentOptions {
+  hub: Hub
+  tools: ToolServer
+  adapter: AgentAdapter
+  /**
+   * The time limit of a wish. Default: 15 minutes.
+   */
+  timeoutMs?: number
+  /**
+   * Gets each line for the terminal. Default: `console.log`.
+   */
+  log?: (line: string) => void
+}
+
+export interface AgentRunner {
+  /**
+   * Stops the running wish, waits for the adapter, and sends no input. It gives the same promise on each call.
+   */
+  close(): Promise<void>
+}
+
+type Reason = 'stop' | 'time' | 'rewound' | 'close'
+
+interface Run {
+  wish: string
+  controller: AbortController
+  session: WishSession
+  reason?: Reason
+}
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+const problemsOf = (result: Extract<SubmitResult, { ok: false }>): string =>
+  result.problems.length === 0 ? result.reason : result.problems.map((problem) => problem.message).join('; ')
+
+const isRunning = (entry: WishEntry): boolean => entry.status === 'running' || entry.status === 'stopping'
+
+const reportOf = (entry: WishEntry): WishReport => ({
+  kind: 'wish',
+  wish: entry.wish,
+  status: entry.status,
+  tools: entry.tools,
+  changes: entry.changes,
+  ...(entry.reply === undefined ? {} : { reply: entry.reply }),
+  ...(entry.problem === undefined ? {} : { problem: entry.problem }),
+  ...(entry.undone === undefined ? {} : { undone: entry.undone }),
+})
+
+const undoReportOf = (entry: UndoEntry & { status: 'done' | 'refused' }): UndoReport => ({
+  kind: 'undo',
+  seq: entry.seq,
+  wish: entry.wish,
+  includeLater: entry.includeLater,
+  status: entry.status,
+  ...(entry.problem === undefined ? {} : { problem: entry.problem }),
+  ...(entry.rewind === undefined ? {} : { rewind: entry.rewind }),
+  ...(entry.later === undefined ? {} : { later: entry.later }),
+  ...(entry.laterSeqs === undefined ? {} : { laterSeqs: entry.laterSeqs }),
+})
+
+const wishKey = (report: WishReport): string =>
+  JSON.stringify([
+    report.status,
+    report.tools,
+    report.changes,
+    report.reply ?? null,
+    report.problem ? [report.problem.code, report.problem.message] : null,
+    report.undone ?? null,
+  ])
+
+const undoKey = (undo: Omit<UndoReport, 'kind' | 'entry' | 'status'> & { status: string }): string =>
+  JSON.stringify([
+    undo.seq,
+    undo.wish,
+    undo.includeLater,
+    undo.status,
+    undo.problem ?? null,
+    undo.rewind ?? null,
+    undo.later ?? null,
+    undo.laterSeqs ?? null,
+  ])
+
+const changesText = (count: number): string => `${String(count)} ${count === 1 ? 'change' : 'changes'}`
+
+/**
+ * Attaches `agent-runner` and `agent-runner-reader` to the hub. The subsystem runs each `agent/wish` through the
+ * adapter, reports the tools and the end, stops a wish for `agent/stop`, the time limit, and a rewind, and does
+ * `agent/undo`. Throws when an ID is in use.
+ */
+export const attachAgent = (options: AgentOptions): AgentRunner => {
+  const { hub, tools, adapter } = options
+  const log =
+    options.log ??
+    ((line: string): void => {
+      console.log(line)
+    })
+  const timeoutMs = options.timeoutMs ?? WISH_TIME_LIMIT_MS
+  const input = hub.attach({ id: AGENT_RUNNER_ID, kind: 'input' })
+  let reader: Port
+  try {
+    reader = hub.attach({ id: AGENT_RUNNER_READER_ID, kind: 'output' })
+  } catch (error) {
+    input.close()
+    throw error
+  }
+
+  const known = new Map<string, WishReport>()
+  let knownUndo: UndoReport | undefined
+  let run: Run | undefined
+  let chain: Promise<void> = Promise.resolve()
+  let closed = false
+  const isClosed = (): boolean => closed
+  let closing: Promise<void> | undefined
+
+  const partOf = (): AgentPart => reader.read()[AGENT_ID] as AgentPart
+
+  for (const entry of partOf().wishes) {
+    if (!isRunning(entry)) {
+      known.set(entry.wish, reportOf(entry))
+    }
+  }
+  const first = partOf().undo
+  if (first !== undefined && first.status !== 'pending') {
+    knownUndo = undoReportOf({ ...first, status: first.status })
+  }
+
+  const hasEntry = (wish: string): boolean => partOf().wishes.some((entry) => entry.wish === wish)
+
+  /**
+   * Sends one report. A wish report for an entry that the part lacks is dropped.
+   */
+  const send = async (report: WishReport | UndoReport): Promise<void> => {
+    if (closed) {
+      return
+    }
+    let sent = report
+    if (report.kind === 'wish' && !hasEntry(report.wish)) {
+      known.delete(report.wish)
+      return
+    }
+    if (report.kind === 'undo' && report.entry !== undefined && !hasEntry(report.entry.wish)) {
+      const { entry: _entry, ...rest } = report
+      sent = rest
+    }
+    const result = await input.submit(agentInputs.report(sent))
+    if (!result.ok) {
+      log(`wishem: agent: the report was refused: ${problemsOf(result)}`)
+      return
+    }
+    if (sent.kind === 'wish') {
+      known.set(sent.wish, sent)
+    } else {
+      const { entry, kind: _kind, ...undo } = sent
+      knownUndo = { kind: 'undo', ...undo }
+      if (entry !== undefined) {
+        known.set(entry.wish, entry)
+      }
+    }
+  }
+
+  const changesOf = (entry: WishEntry): number =>
+    liveInputs(hub.record()).filter((recorded) => recorded.source === entry.wish && recorded.seq > entry.seq).length
+
+  /**
+   * Stops the running wish: closes its session first, then aborts the adapter.
+   */
+  const abort = (reason: Reason): void => {
+    const current = run
+    if (current === undefined || current.reason !== undefined) {
+      return
+    }
+    current.reason = reason
+    void current.session.close()
+    current.controller.abort()
+  }
+
+  const fail = async (entry: WishEntry, problem: AgentProblem): Promise<void> => {
+    await send({ kind: 'wish', wish: entry.wish, status: 'failed', tools: [], changes: 0, problem })
+    log(`wishem: agent: wish ${entry.wish} failed: ${problem.message}`)
+  }
+
+  const handleWish = async (recorded: RecordedInput): Promise<void> => {
+    const payload = recorded.payload as WishPayload
+    const entry = partOf().wishes.find((item) => item.seq === recorded.seq)
+    if (closed || entry?.wish !== payload.wish) {
+      return
+    }
+    const { wish } = entry
+    if (hub.record().some((item) => item.source === wish)) {
+      await fail(entry, { code: 'failed', message: `The wish ID "${wish}" is in use.` })
+      return
+    }
+    let session: WishSession
+    try {
+      session = tools.openSession(wish)
+    } catch (error) {
+      await fail(entry, { code: 'failed', message: messageOf(error) })
+      return
+    }
+
+    const controller = new AbortController()
+    const current: Run = { wish, controller, session }
+    run = current
+    const timer = setTimeout(() => {
+      abort('time')
+    }, timeoutMs)
+    const used: string[] = []
+    let ending = false
+    let reports: Promise<void> = Promise.resolve()
+    log(`wishem: agent: wish ${wish} started`)
+    const request: WishRequest = {
+      wish,
+      text: entry.text,
+      place: entry.place,
+      selection: payload.selection ?? [],
+      turns: payload.turns ?? [],
+      tools: { url: session.url, token: session.token },
+      systemPromptFile: SYSTEM_PROMPT_FILE,
+    }
+
+    let result: AdapterResult | { ok: false; stopped: true }
+    try {
+      result = await adapter.run(request, {
+        signal: controller.signal,
+        onEvent: (event) => {
+          if (ending) {
+            return
+          }
+          used.push(event.name)
+          const names = [...used]
+          reports = reports
+            .then(() => {
+              const live = partOf().wishes.find((item) => item.wish === wish)
+              const status = live?.status === 'stopping' ? 'stopping' : 'running'
+              return send({ kind: 'wish', wish, status, tools: names, changes: changesOf(entry) })
+            })
+            .catch(() => undefined)
+        },
+      })
+    } catch (error) {
+      result = { ok: false, problem: { code: 'failed', message: messageOf(error) } }
+    }
+    ending = true
+    clearTimeout(timer)
+    await session.close()
+    await reports
+    run = undefined
+    if (isClosed()) {
+      return
+    }
+
+    let status: WishStatus
+    let reply: string | undefined
+    let problem: AgentProblem | undefined
+    if (result.ok) {
+      status = 'done'
+      reply = result.reply
+    } else if ('problem' in result) {
+      status = 'failed'
+      problem = result.problem
+    } else if (current.reason === 'stop') {
+      status = 'stopped'
+    } else if (current.reason === 'time') {
+      status = 'stopped'
+      problem = { code: 'time', message: TIME_PROBLEM }
+    } else if (current.reason === 'rewound') {
+      status = 'stopped'
+      problem = { code: 'rewound', message: REWOUND_PROBLEM }
+    } else {
+      status = 'failed'
+      problem = { code: 'failed', message: 'The adapter stopped with no result.' }
+    }
+    const changes = changesOf(entry)
+    await send({
+      kind: 'wish',
+      wish,
+      status,
+      tools: used,
+      changes,
+      ...(reply === undefined ? {} : { reply }),
+      ...(problem === undefined ? {} : { problem }),
+    })
+    const count = changesText(changes)
+    if (status === 'done') {
+      log(`wishem: agent: wish ${wish} done, ${count}`)
+    } else if (status === 'stopped') {
+      log(`wishem: agent: wish ${wish} stopped, ${count}`)
+    } else {
+      log(`wishem: agent: wish ${wish} failed: ${problem?.message ?? ''}`)
+    }
+  }
+
+  const handleUndo = async (recorded: RecordedInput): Promise<void> => {
+    const part = partOf()
+    const { undo } = part
+    if (closed || undo?.status !== 'pending' || undo.seq !== recorded.seq) {
+      return
+    }
+    const entry = part.wishes.find((item) => item.wish === undo.wish)
+    if (entry === undefined) {
+      return
+    }
+    const base = { kind: 'undo', seq: undo.seq, wish: undo.wish, includeLater: undo.includeLater } as const
+    const refuse = (problem: string, later?: { items: string[]; seqs: number[] }): Promise<void> =>
+      send({
+        ...base,
+        status: 'refused',
+        problem,
+        ...(later === undefined ? {} : { later: later.items, laterSeqs: later.seqs }),
+      })
+
+    const plan = planUndo({
+      inputs: hub.record(),
+      startSeq: hub.recordStart().seq,
+      wishSeq: entry.seq,
+      wish: entry.wish,
+      includeLater: undo.includeLater,
+    })
+    if (!plan.ok) {
+      await refuse(plan.problem, plan.later)
+      return
+    }
+    const rewind = await input.submit(hubInputs.rewind(plan.rewind))
+    if (!rewind.ok) {
+      await refuse(problemsOf(rewind))
+      return
+    }
+    const ended = reportOf(entry)
+    await send({
+      ...base,
+      status: 'done',
+      rewind: rewind.seq,
+      ...(plan.later === undefined ? {} : { later: plan.later.items, laterSeqs: plan.later.seqs }),
+      entry: { ...ended, undone: rewind.seq },
+    })
+  }
+
+  /**
+   * Gives the part the true state of each entry and of the undo that it differs from.
+   */
+  const reconcile = async (): Promise<void> => {
+    if (closed) {
+      return
+    }
+    const part = partOf()
+    const start = hub.recordStart().seq
+    const live = new Set(liveInputs(hub.record()).map((recorded) => recorded.seq))
+    const isLive = (seq: number): boolean => seq <= start || live.has(seq)
+
+    for (const wish of [...known.keys()]) {
+      if (!hasEntry(wish)) {
+        known.delete(wish)
+      }
+    }
+    if (knownUndo !== undefined && !isLive(knownUndo.seq) && !isLive(knownUndo.rewind ?? knownUndo.seq)) {
+      knownUndo = undefined
+    }
+    const truth = (report: WishReport): WishReport => {
+      if (report.undone === undefined || isLive(report.undone)) {
+        return report
+      }
+      const { undone: _undone, ...rest } = report
+      return rest
+    }
+    const differs = (report: WishReport): boolean => {
+      const entry = part.wishes.find((item) => item.wish === report.wish)
+      return entry !== undefined && wishKey(truth(report)) !== wishKey(reportOf(entry))
+    }
+
+    const reports: (WishReport | UndoReport)[] = []
+    const withUndo = new Set<string>()
+    if (knownUndo !== undefined && (part.undo?.status !== 'pending' || part.undo.seq === knownUndo.seq)) {
+      const { kind: _kind, ...state } = knownUndo
+      if (part.undo === undefined || undoKey(part.undo) !== undoKey(state)) {
+        const entry = known.get(knownUndo.wish)
+        const changed = entry !== undefined && differs(entry)
+        reports.push({ ...knownUndo, ...(changed ? { entry: truth(entry) } : {}) })
+        withUndo.add(knownUndo.wish)
+      }
+    }
+    for (const report of known.values()) {
+      if (!withUndo.has(report.wish) && differs(report)) {
+        reports.push(truth(report))
+      }
+    }
+    for (const report of reports) {
+      await send(report)
+    }
+  }
+
+  const handle = (recorded: RecordedInput): Promise<void> => {
+    if (recorded.type === 'agent/wish') {
+      return handleWish(recorded)
+    }
+    if (recorded.type === 'agent/undo') {
+      return handleUndo(recorded)
+    }
+    return reconcile()
+  }
+
+  const unsubscribe = reader.subscribe((event) => {
+    if (event.type !== 'applied') {
+      return
+    }
+    const { input: recorded } = event
+    if (recorded.type === 'agent/stop') {
+      const wish = (recorded.payload as { wish?: unknown } | null)?.wish
+      if (run?.wish === wish) {
+        abort('stop')
+      }
+      return
+    }
+    if (recorded.type === REWIND_INPUT_TYPE) {
+      abort('rewound')
+    } else if (recorded.type !== 'agent/wish' && recorded.type !== 'agent/undo') {
+      return
+    }
+    chain = chain
+      .then(() => handle(recorded))
+      .catch((error: unknown) => {
+        log(`wishem: agent: ${messageOf(error)}`)
+      })
+  })
+
+  return {
+    close: () => {
+      closing ??= (async () => {
+        closed = true
+        unsubscribe()
+        abort('close')
+        await chain
+        input.close()
+        reader.close()
+      })()
+      return closing
+    },
+  }
+}
