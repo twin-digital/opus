@@ -1,11 +1,11 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createStore } from '@thrashplay/wishem-core'
-import { createHub } from '@thrashplay/wishem-hub'
+import { codeInputs, createCode, createStore } from '@thrashplay/wishem-core'
+import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
+import { codeSubsystems, MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
 import { readScript, readView } from './read-code.js'
 import type { ToolContext } from './types.js'
 
@@ -19,13 +19,14 @@ const contextOf = async (withProduct = true): Promise<ToolContext> => {
     createStore({ model: MODEL }),
     ...(withProduct ? [createStore({ id: 'product', model: await sampleProductModel() })] : []),
   ]
-  const hub = createHub({ subsystems })
-  hub.start()
-  hubs.push(hub)
-  return toolContext(hub, {
+  const folders: ToolContext['folders'] = {
     workbench: { views: WORKBENCH_VIEWS },
     ...(withProduct ? { product: { views: wishemPath('sample-product/views/react'), scripts: SCRIPTS } } : {}),
-  })
+  }
+  const hub = createHub({ subsystems: [...subsystems, ...codeSubsystems(folders)] })
+  hub.start()
+  hubs.push(hub)
+  return toolContext(hub, folders)
 }
 
 afterEach(() => {
@@ -43,6 +44,8 @@ describe('readScript', () => {
         name: 'Color',
         code: await readFile(join(SCRIPTS, 'Color.ts'), 'utf8'),
         sidecar: await readFile(join(SCRIPTS, 'Color.script.json'), 'utf8'),
+        changedBy: 'start',
+        warnings: [],
       },
     })
   })
@@ -66,15 +69,20 @@ describe('readScript', () => {
     })
 
     const inRoot = async () => {
+      const folders: ToolContext['folders'] = {
+        workbench: { views: WORKBENCH_VIEWS },
+        product: { views: join(root, 'views'), scripts: join(root, 'scripts') },
+      }
       const hub = createHub({
-        subsystems: [createStore({ model: MODEL }), createStore({ id: 'product', model: await sampleProductModel() })],
+        subsystems: [
+          createStore({ model: MODEL }),
+          createStore({ id: 'product', model: await sampleProductModel() }),
+          ...codeSubsystems(folders),
+        ],
       })
       hub.start()
       hubs.push(hub)
-      return toolContext(hub, {
-        workbench: { views: WORKBENCH_VIEWS },
-        product: { views: join(root, 'views'), scripts: join(root, 'scripts') },
-      })
+      return toolContext(hub, folders)
     }
 
     it.each(['../secret', '/etc/passwd', 'a/b', 'Color/../Color', 'Color\0', '..', ''])(
@@ -88,19 +96,19 @@ describe('readScript', () => {
       },
     )
 
-    it('gives an error result for a script that is a link to a file out of the folder', async () => {
+    it('gives the error of a missing file for a script that is a link, which is not in the part', async () => {
       expect(await readScript(await inRoot(), { target: 'product', name: 'Evil' })).toEqual({
         ok: false,
-        text: 'The file Evil.ts is a link to a file out of its folder.',
+        text: 'The script Evil does not exist: the scripts folder has no file Evil.ts.',
       })
     })
 
-    it('gives an error result for a view that is a link to a file out of the folder', async () => {
+    it('gives the error of a missing file for a view that is a link, which is not in the part', async () => {
       await symlink(join(root, 'outside.ts'), join(root, 'views', 'Bad.tsx'))
       await writeFile(join(root, 'views', 'Bad.view.json'), '{}')
       expect(await readView(await inRoot(), { target: 'product', name: 'Bad' })).toEqual({
         ok: false,
-        text: 'The file Bad.tsx is a link to a file out of its folder.',
+        text: 'The view Bad does not exist: the views folder has no file Bad.tsx.',
       })
     })
   })
@@ -128,13 +136,14 @@ describe('readScript', () => {
 
 describe('a target with product folders and no product store', () => {
   const noProductStore = (): ToolContext => {
-    const hub = createHub({ subsystems: [createStore({ model: MODEL })] })
-    hub.start()
-    hubs.push(hub)
-    return toolContext(hub, {
+    const folders: ToolContext['folders'] = {
       workbench: { views: WORKBENCH_VIEWS },
       product: { views: wishemPath('sample-product/views/react'), scripts: SCRIPTS },
-    })
+    }
+    const hub = createHub({ subsystems: [createStore({ model: MODEL }), ...codeSubsystems(folders)] })
+    hub.start()
+    hubs.push(hub)
+    return toolContext(hub, folders)
   }
 
   it('gives the text of the product and no code, for readScript and readView', async () => {
@@ -154,6 +163,8 @@ describe('readView', () => {
         name: 'AppBar',
         code: await readFile(join(WORKBENCH_VIEWS, 'AppBar.tsx'), 'utf8'),
         sidecar: await readFile(join(WORKBENCH_VIEWS, 'AppBar.view.json'), 'utf8'),
+        changedBy: 'start',
+        warnings: [],
       },
     })
   })
@@ -167,5 +178,116 @@ describe('readView', () => {
   it('gives an error result for a name with a path', async () => {
     const result = await readView(await contextOf(), { target: 'workbench', name: '../AppBar' })
     expect(result.ok).toBe(false)
+  })
+})
+
+describe('readScript and readView from the state', () => {
+  const VIEWS = wishemPath('sample-product/views/react')
+  const FOLDERS: ToolContext['folders'] = {
+    workbench: { views: WORKBENCH_VIEWS },
+    product: { views: VIEWS, scripts: SCRIPTS },
+  }
+  const HAND = '// by hand\nexport default {}\n'
+  const WROTE = 'export default {} // by the wish\n'
+
+  const rig = async (files: Record<string, string> = {}, withParts = true) => {
+    const hub = createHub({
+      subsystems: [
+        createStore({ model: MODEL }),
+        createStore({ id: 'product', model: await sampleProductModel() }),
+        ...(withParts ?
+          [
+            createCode({ id: 'code', files: {} }),
+            createCode({
+              id: 'product-code',
+              files: {
+                'scripts/Count.ts': await readFile(join(SCRIPTS, 'Count.ts'), 'utf8'),
+                'scripts/Count.script.json': await readFile(join(SCRIPTS, 'Count.script.json'), 'utf8'),
+                'views/Count.tsx': await readFile(join(VIEWS, 'Count.tsx'), 'utf8'),
+                'views/Count.view.json': await readFile(join(VIEWS, 'Count.view.json'), 'utf8'),
+                ...files,
+              },
+            }),
+          ]
+        : []),
+      ],
+    })
+    hub.start()
+    hubs.push(hub)
+    return { hub, context: toolContext(hub, FOLDERS), person: hub.attach({ id: 'person', kind: 'input' }) }
+  }
+
+  it('gives the text of the part when the file on the disk differs', async () => {
+    const { context } = await rig({ 'scripts/Count.ts': WROTE, 'views/Count.tsx': WROTE })
+    expect(await readScript(context, { target: 'product', name: 'Count' })).toMatchObject({
+      ok: true,
+      value: { code: WROTE },
+    })
+    expect(await readView(context, { target: 'product', name: 'Count' })).toMatchObject({
+      ok: true,
+      value: { code: WROTE },
+    })
+  })
+
+  it('gives the error of a missing file for a file that is on the disk and not in the part', async () => {
+    const { context } = await rig()
+    expect(await readScript(context, { target: 'product', name: 'Color' })).toEqual({
+      ok: false,
+      text: 'The script Color does not exist: the scripts folder has no file Color.ts.',
+    })
+  })
+
+  it('gives the error of a target that keeps no code in the state', async () => {
+    const { context } = await rig({}, false)
+    const text = 'The product keeps no code in the state.'
+    expect(await readScript(context, { target: 'product', name: 'Count' })).toEqual({ ok: false, text })
+    expect(await readView(context, { target: 'product', name: 'Count' })).toEqual({ ok: false, text })
+  })
+
+  it('gives wish for a write of the wish', async () => {
+    const { context } = await rig()
+    await context.port.submit(codeInputs('product-code').setFiles({ 'scripts/Count.ts': WROTE }))
+    expect(await readScript(context, { target: 'product', name: 'Count' })).toMatchObject({
+      ok: true,
+      value: { code: WROTE, changedBy: 'wish', warnings: [] },
+    })
+  })
+
+  it('gives person and the warning for a hand edit after a write, and wish again after a rewind', async () => {
+    const { context, person } = await rig()
+    await context.port.submit(codeInputs('product-code').setFiles({ 'scripts/Count.ts': WROTE }))
+    await person.submit(codeInputs('product-code').setFiles({ 'scripts/Count.ts': HAND }))
+    expect(await readScript(context, { target: 'product', name: 'Count' })).toMatchObject({
+      ok: true,
+      value: {
+        code: HAND,
+        changedBy: 'person',
+        warnings: ['The script Count has a hand edit (input 2). Keep each hand edit that the wish does not change.'],
+      },
+    })
+    await person.submit(hubInputs.rewind(1))
+    expect(await readScript(context, { target: 'product', name: 'Count' })).toMatchObject({
+      ok: true,
+      value: { code: WROTE, changedBy: 'wish', warnings: [] },
+    })
+    await person.submit(hubInputs.rewind(0))
+    expect(await readScript(context, { target: 'product', name: 'Count' })).toMatchObject({
+      ok: true,
+      value: { changedBy: 'start', warnings: [] },
+    })
+  })
+
+  it('gives the warning of a hand edit of the sidecar of a view', async () => {
+    const { context, person } = await rig()
+    await person.submit(
+      codeInputs('product-code').setFiles({ 'views/Count.view.json': '{"kind":"react","componentType":"x"}' }),
+    )
+    expect(await readView(context, { target: 'product', name: 'Count' })).toMatchObject({
+      ok: true,
+      value: {
+        changedBy: 'person',
+        warnings: ['The view Count has a hand edit (input 1). Keep each hand edit that the wish does not change.'],
+      },
+    })
   })
 })

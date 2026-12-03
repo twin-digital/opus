@@ -232,4 +232,12 @@ describe('workbench-and-product', () => {
     expect(body).toMatch(/`product`[^.\n]*"game"/)
     expect(body).toMatch(/`workbench`[^.\n]*"workbench"/)
   })
+
+  it('names the write tools, and says that a write is live and that one undo restores the code', () => {
+    const body = text('workbench-and-product')
+    expect(body).toContain('`writeScript`')
+    expect(body).toContain('`writeView`')
+    expect(body).toMatch(/A write is live\. One undo of the wish restores the code\./)
+    expect(body).toContain('A view of the installed workbench cannot be written.')
+  })
 })

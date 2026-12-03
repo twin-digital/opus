@@ -1,4 +1,8 @@
 import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
+import type { RecordedInput } from '@thrashplay/wishem-hub'
+import { parseScriptSidecar } from '@thrashplay/wishem-scripts'
+import { isCodeName, parseViewSidecar } from './folders.js'
+import type { FolderContents } from './folders.js'
 
 interface SidecarArgument {
   readonly componentType: string
@@ -57,3 +61,69 @@ export const checkSidecar = (
   argument: SidecarArgument | undefined,
 ): string | undefined =>
   argument === undefined ? partSidecar : JSON.stringify(argumentSidecar(kind, partSidecar, argument))
+
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+const sidecarEntries = <T>(
+  part: CodePart,
+  role: CodeRole,
+  suffix: string,
+  parse: (file: string, value: unknown) => T,
+  warnings: string[],
+): (T & { name: string })[] => {
+  const files = Object.keys(codeTexts(part, role))
+    .filter((file) => file.endsWith(suffix))
+    .sort()
+  const found: (T & { name: string })[] = []
+  for (const file of files) {
+    const name = file.slice(0, -suffix.length)
+    if (!isCodeName(name)) {
+      continue
+    }
+    try {
+      found.push({ name, ...parse(file, JSON.parse(part[`${role}/${file}`]) as unknown) })
+    } catch (error) {
+      warnings.push(`The sidecar ${file} is skipped: ${message(error)}`)
+    }
+  }
+  return found
+}
+
+/** The scripts and the views of a code part, from their sidecars. */
+export const readCodeSidecars = (part: CodePart): FolderContents => {
+  const warnings: string[] = []
+  const scripts = sidecarEntries(part, 'scripts', '.script.json', parseScriptSidecar, warnings)
+  const views = sidecarEntries(part, 'views', '.view.json', parseViewSidecar, warnings)
+  return { scripts, views, warnings }
+}
+
+const REWIND = 'hub/rewind'
+
+/**
+ * Who made the last change of one of `paths` in the part `part`, at the position of the hub. The walk starts at the
+ * end of `inputs` and follows each rewind to its target. `start` means that no input in the record changed the paths.
+ */
+export const lastCodeChange = (
+  inputs: readonly RecordedInput[],
+  part: string,
+  paths: readonly string[],
+): { changedBy: 'wish' | 'person' | 'start'; seq?: number } => {
+  const type = `${part}/set-files`
+  let index = inputs.length - 1
+  while (index >= 0) {
+    const input = inputs[index]
+    if (input.type === REWIND) {
+      const target = (input.payload as { seq?: unknown } | null)?.seq
+      index = inputs.findIndex((entry) => entry.seq === target)
+      continue
+    }
+    if (input.type === type) {
+      const files = (input.payload as { files?: Record<string, unknown> } | null)?.files ?? {}
+      if (paths.some((path) => Object.hasOwn(files, path))) {
+        return { changedBy: input.source.startsWith('wish-') ? 'wish' : 'person', seq: input.seq }
+      }
+    }
+    index -= 1
+  }
+  return { changedBy: 'start' }
+}

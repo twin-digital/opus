@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { createCode, createStore } from '@thrashplay/wishem-core'
-import type { CodePart, Model } from '@thrashplay/wishem-core'
+import { createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
+import type { CodePart, CodeRole, Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { createCodeChecker } from './check/checker.js'
@@ -38,6 +39,38 @@ export const sampleProductModel = async (): Promise<Model> => {
   const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as { entities: unknown[] }
   return { assets: [], definitions, entities: state.entities } as Model
 }
+
+const loadRole = (folder: string | undefined, role: CodeRole): Record<string, string> => {
+  const files: Record<string, string> = {}
+  if (folder === undefined) {
+    return files
+  }
+  for (const name of readdirSync(folder).sort()) {
+    if (isCodeFileName(role, name) && lstatSync(join(folder, name)).isFile()) {
+      files[`${role}/${name}`] = readFileSync(join(folder, name), 'utf8')
+    }
+  }
+  return files
+}
+
+/** The code parts `code` and `product-code`, made from the files of the folders of each target. */
+export const codeSubsystems = (folders: ToolContext['folders']) =>
+  [
+    createCode({
+      id: 'code',
+      files: {
+        ...loadRole(folders.workbench?.scripts, 'scripts'),
+        ...loadRole(folders.workbench?.views, 'views'),
+      },
+    }),
+    createCode({
+      id: 'product-code',
+      files: {
+        ...loadRole(folders.product?.scripts, 'scripts'),
+        ...loadRole(folders.product?.views, 'views'),
+      },
+    }),
+  ] as const
 
 /** A tool context for a hub, with a new input port. */
 export const toolContext = (
@@ -79,6 +112,9 @@ export const startFixture = async (
   const stores = [
     createStore({ model }),
     ...(product === undefined ? [] : [createStore({ id: 'product', model: product })]),
+    ...(serverOptions.folders === undefined ? [] : codeSubsystems(serverOptions.folders)).filter(
+      (part) => !Object.hasOwn(code, part.id),
+    ),
     ...Object.entries(code).map(([id, files]) => createCode({ id, files })),
   ]
   const hub = createHub({ subsystems: stores })

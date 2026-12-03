@@ -167,6 +167,32 @@ describe('writeScript through a session', () => {
   }, 60_000)
 })
 
+describe('readScript through a session', () => {
+  it('gives the code of the part, and changedBy wish after a write of the wish', async () => {
+    await fixture.stop()
+    const scripts = wishemPath('sample-product/scripts')
+    const code = await readFile(join(scripts, 'Count.ts'), 'utf8')
+    fixture = await startFixture({ product: await sampleProductModel(), folders: { product: { scripts } } })
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const read = (): Promise<unknown> =>
+        connection.client
+          .callTool({ name: 'readScript', arguments: { target: 'product', name: 'Count' } })
+          .then((result) => result.structuredContent)
+      expect(await read()).toMatchObject({ code, changedBy: 'start', warnings: [] })
+      const next = code.replace('count + 1', 'count + 10')
+      const written = await connection.client.callTool({
+        name: 'writeScript',
+        arguments: { target: 'product', name: 'Count', code: next },
+      })
+      expect(written.isError).not.toBe(true)
+      expect(await read()).toMatchObject({ code: next, changedBy: 'wish', warnings: [] })
+    } finally {
+      await connection.close()
+    }
+  }, 60_000)
+})
+
 describe('the tool guide through the transport', () => {
   it('gives the list of topics and the text of a topic', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))

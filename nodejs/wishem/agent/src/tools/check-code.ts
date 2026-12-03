@@ -1,7 +1,10 @@
+import type { CodePart } from '@thrashplay/wishem-core'
 import { checkSizes, CodeCheckError } from '../check/checker.js'
 import type { CodeKind } from '../check/checker.js'
 import { SESSION_CLOSED } from './change.js'
-import { FolderError, isCodeName, readCodeFile } from './folders.js'
+import { checkSidecar, codeTexts } from './code-state.js'
+import { FolderError, isCodeName } from './folders.js'
+import { noCodeText } from './read-code.js'
 import type { CheckScriptArgs, CheckViewArgs } from './schemas.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
 import type { Target, Tool, ToolContext, ToolResult } from './types.js'
@@ -37,19 +40,17 @@ const check = async (context: ToolContext, args: Args, kind: Kind): Promise<Tool
   if (folder === undefined) {
     return { ok: false, text: `The ${target} has no ${kind.folder} folder.` }
   }
+  const part = context.port.read()[context.codeParts[target]] as CodePart | undefined
+  if (part === undefined) {
+    return { ok: false, text: noCodeText(target) }
+  }
   try {
     checkSizes(code)
-    let sidecar: string | undefined
-    if (args.sidecar === undefined) {
-      sidecar = await readCodeFile(folder, `${name}${kind.sidecarSuffix}`, SIDECAR_LIMIT)
-    } else {
-      const { componentType, props } = args.sidecar
-      sidecar = JSON.stringify({
-        ...(kind.kind === 'view' ? { kind: 'react' } : {}),
-        componentType,
-        ...(props === undefined ? {} : { props }),
-      })
+    const partSidecar = part[`${kind.folder}/${name}${kind.sidecarSuffix}`] as string | undefined
+    if (args.sidecar === undefined && partSidecar !== undefined && Buffer.byteLength(partSidecar) > SIDECAR_LIMIT) {
+      return { ok: false, text: `The file ${name}${kind.sidecarSuffix} has more than ${String(SIDECAR_LIMIT)} bytes.` }
     }
+    const sidecar = checkSidecar(kind.kind, partSidecar, args.sidecar)
     if (sidecar === undefined) {
       return {
         ok: false,
@@ -63,7 +64,7 @@ const check = async (context: ToolContext, args: Args, kind: Kind): Promise<Tool
       code,
       sidecar,
       resolved.model.definitions,
-      { folder, ...(importRoot === undefined ? {} : { importRoot }) },
+      { folder, ...(importRoot === undefined ? {} : { importRoot }), texts: codeTexts(part, kind.folder) },
       { isWanted: context.isOpen },
     )
     if (!context.isOpen()) {

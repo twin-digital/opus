@@ -150,18 +150,41 @@ describe('the text of the guide', () => {
     expect(text).not.toContain('The target `workbench` has no folder of scripts')
   })
 
-  it('names #1015 in place of #875 as the issue of the tools that write code', async () => {
+  it('names writeScript and writeView, and no topic says that no tool writes code', async () => {
     for (const file of ['script-api.md', 'view-api.md', 'sidecars.md']) {
       const text = await guideText(file)
-      expect(text, file).toContain('#1015')
+      expect(text, file).toContain('`writeScript`')
+      expect(text, file).toContain('`writeView`')
+      expect(text, file).toContain('writes nothing when the check finds a problem')
+    }
+    for (const file of ['script-api.md', 'view-api.md', 'sidecars.md', 'workbench-and-product.md']) {
+      const text = await guideText(file)
+      expect(text, file).not.toMatch(/No tool writes/i)
+      expect(text, file).not.toContain('#1015')
       expect(text, file).not.toContain('#875')
     }
   })
 
-  it('the system prompt tells the agent to correct each problem before it says that code is correct', async () => {
+  it('sidecars says that a write always writes a prop map', async () => {
+    expect(await guideText('sidecars.md')).toContain('A write always writes a prop map')
+  })
+
+  it('workbench-and-product says that a write is live, that one undo restores the code, and that a view of the installed workbench cannot be written', async () => {
+    const text = await guideText('workbench-and-product.md')
+    expect(text).toContain('A write is live.')
+    expect(text).toContain('One undo of the wish restores the code.')
+    expect(text).toContain('A view of the installed workbench cannot be written.')
+  })
+
+  it('the system prompt names the write tools and tells the agent to read the code first and keep each hand edit', async () => {
     const prompt = await readSystemPrompt()
-    expect(prompt).toContain('#1015')
+    expect(prompt).toContain('`writeScript`')
+    expect(prompt).toContain('`writeView`')
+    expect(prompt).toContain('Read the code first')
+    expect(prompt).toContain('keep each hand edit that the wish does not change')
+    expect(prompt).not.toContain('#1015')
     expect(prompt).not.toContain('#875')
+    expect(prompt).not.toMatch(/No tool writes/i)
     expect(prompt).toContain('Correct each problem of a check')
   })
 })

@@ -1,6 +1,3 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -21,24 +18,19 @@ const ID_RULE = (prefix: string) =>
   new RegExp(`^${prefix}_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
 let fixture: Fixture | undefined
-let folder: string | undefined
 
 afterEach(async () => {
   await fixture?.stop()
   fixture = undefined
-  if (folder !== undefined) {
-    await rm(folder, { recursive: true, force: true })
-    folder = undefined
-  }
 })
 
-const start = async (withUnused = false) => {
+const start = async (withUnused = false, options: Parameters<typeof startFixture>[0] = {}) => {
   const product = await sampleProductModel()
   const model: Model =
     withUnused ?
       { ...product, definitions: [...product.definitions, { id: UNUSED, label: 'Unused', fields: [] }] }
     : product
-  fixture = await startFixture({ product: model })
+  fixture = await startFixture({ product: model, ...options })
   return fixture
 }
 
@@ -235,32 +227,36 @@ describe('removeComponentType', () => {
     expect(definitionsOf(f).map((definition) => definition.id)).not.toContain(UNUSED)
   })
 
-  it('gives the warning of a script sidecar that names the removed type', async () => {
-    const f = await start(true)
-    folder = await mkdtemp(join(tmpdir(), 'wishem-scripts-'))
-    await writeFile(join(folder, 'Flick.script.json'), JSON.stringify({ componentType: UNUSED, props: {} }))
-    const context = { ...toolContext(f.hub), folders: { product: { scripts: folder } } }
-    const result = values(await removeComponentType(context, { target: 'product', componentType: UNUSED }))
+  it('gives the warning of a script sidecar of the part that names the removed type', async () => {
+    const f = await start(true, {
+      code: { 'product-code': { 'scripts/Flick.script.json': JSON.stringify({ componentType: UNUSED, props: {} }) } },
+    })
+    const result = values(await removeComponentType(toolContext(f.hub), { target: 'product', componentType: UNUSED }))
     expect(result).toEqual({
       ok: true,
       seq: 1,
       warnings: ['The script Flick names the removed component type.'],
     })
   })
+
+  it('gives the warning of a sidecar of the part that does not parse', async () => {
+    const f = await start(true, { code: { 'product-code': { 'views/Broken.view.json': '{' } } })
+    const result = values(await removeComponentType(toolContext(f.hub), { target: 'product', componentType: UNUSED }))
+    expect(result).toMatchObject({ ok: true, seq: 1 })
+    expect((result.warnings as string[])[0]).toMatch(/^The sidecar Broken\.view\.json is skipped: /)
+  })
 })
 
 describe('removeField', () => {
   it('gives the warning of each sidecar that maps a prop to the removed field', async () => {
-    const f = await start()
-    const context = {
-      ...toolContext(f.hub),
-      folders: {
-        product: {
-          views: wishemPath('sample-product/views/react'),
-          scripts: wishemPath('sample-product/scripts'),
-        },
+    const folders = {
+      product: {
+        views: wishemPath('sample-product/views/react'),
+        scripts: wishemPath('sample-product/scripts'),
       },
     }
+    const f = await start(false, { folders })
+    const context = toolContext(f.hub, folders)
     const result = values(await removeField(context, { target: 'product', componentType: COUNTER, field: COUNT_FIELD }))
     expect(result.ok).toBe(true)
     expect(result.warnings).toEqual([
@@ -269,6 +265,24 @@ describe('removeField', () => {
     ])
     const counter = definitionsOf(f).find((definition) => definition.id === COUNTER)
     expect(counter?.fields).toEqual([])
+  })
+
+  it('gives the warning of a view sidecar of the part that is not on the disk', async () => {
+    const f = await start(false, {
+      code: {
+        'product-code': {
+          'views/Pulse.view.json': JSON.stringify({
+            kind: 'react',
+            componentType: COUNTER,
+            props: { count: COUNT_FIELD },
+          }),
+        },
+      },
+    })
+    const result = values(
+      await removeField(toolContext(f.hub), { target: 'product', componentType: COUNTER, field: COUNT_FIELD }),
+    )
+    expect(result.warnings).toEqual(['The view Pulse maps the prop count to the removed field.'])
   })
 
   it('gives no warnings key when no sidecar names the field', async () => {

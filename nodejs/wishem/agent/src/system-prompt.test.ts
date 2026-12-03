@@ -38,14 +38,15 @@ describe('readSystemPrompt', () => {
 })
 
 describe('the system prompt', () => {
-  // Task 2 of 1015-write-tools names `writeScript` and `writeView` in the prompt, and restores this test.
-  it.todo('names each tool of the tool server in backticks')
+  it('names each tool of the tool server in backticks', async () => {
+    const prompt = await readSystemPrompt()
+    for (const name of TOOL_NAMES) {
+      expect(prompt, name).toContain(`\`${name}\``)
+    }
+  })
 
   it('names no tool that the tool server does not have', async () => {
     const prompt = await readSystemPrompt()
-    for (const name of ['writeScript', 'writeView']) {
-      expect(prompt, name).not.toContain(name)
-    }
     const named = [...prompt.matchAll(/`((?:check|write|add|remove|set|clear|read)[A-Z][A-Za-z]*)`/g)].map(
       (match) => match[1],
     )
