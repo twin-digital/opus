@@ -109,7 +109,7 @@ describe('the wish box with the Claude adapter and the fake command', () => {
       const lines = (second.stdin ?? '').split('\n')
       expect(lines).toContain('The last turns:')
       expect(lines).toContain(`- Wish: ${WISH_TEXT}`)
-      expect(lines.some((line) => line.startsWith('    [game] '))).toBe(true)
+      expect(lines).toContain('    [game] Color flickers.')
       expect(lines).toContain(`The selection: ${selection}.`)
       expect(lines).toContain('The place of the wish: the wish box.')
       await guide.close()

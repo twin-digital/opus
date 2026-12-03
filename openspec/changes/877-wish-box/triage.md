@@ -15,3 +15,5 @@ T4-M1 | M | no undo loading state between accept and result | fixed | undoBusy c
 T5-I1 | I | sending never cleared; box stuck working after rewind | fixed | cleared once part holds entry; ownUndo cleared; reload removed; re-review ok
 T5-M2 | M | test guide step 4 omits dropped wait turn | fixed | design.md step 4 text added by sublead
 T5-M3 | M | style-guide spec run in parts not shown complete | fixed | 183 plus 11 equals 194 tests, all pass
+T6-M1 | M | last-turns line checked by prefix only | fixed | exact line asserted; test passes
+T6-M2 | M | reply line of the HTML turn not asserted in wish 2 | deferred | follow-up: optional, lead decides (no issue made)
