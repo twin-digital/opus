@@ -22,4 +22,4 @@ The topics `script-api`, `view-api`, and `sidecars` SHALL tell the agent to chec
 #### Scenario: No tool that writes code
 
 - **WHEN** an agent reads the topics and the system prompt
-- **THEN** they say that no tool writes a script or a view yet, and they name the issue #1015
+- **THEN** no topic and not the system prompt says that no tool writes a script or a view, and none of them names the issue #1015
