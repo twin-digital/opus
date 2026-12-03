@@ -27,6 +27,14 @@ describe('UndoCheck', () => {
     expect(button('Undo all')).toBeDefined()
   })
 
+  it('scrolls the items and not the title or the buttons', () => {
+    draw()
+    const list = view.container.querySelector('ul')
+    expect(list?.parentElement?.className).toContain('overflow-y-auto')
+    expect(list?.parentElement?.contains(button('Cancel') ?? null)).toBe(false)
+    expect(list?.parentElement?.contains(button('Undo all') ?? null)).toBe(false)
+  })
+
   it('shows a hand edit and a model change with both notes', () => {
     draw({ items: ['product: scripts/Count.ts', 'the model of the product'] })
     expect(items()).toEqual(['product: scripts/Count.ts', 'the model of the product'])

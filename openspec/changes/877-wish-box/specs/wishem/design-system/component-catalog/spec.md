@@ -18,7 +18,7 @@ The turn of a wish SHALL show the text of the wish as a maker line, and below it
 
 ### Requirement: The undo check
 
-The undo check SHALL be a warning callout with the title `The undo also removes later changes`, the list of the items (each item one time), the notes of the copies, the danger button `Undo all`, and the neutral button `Cancel`. The undo check SHALL NOT move focus at its first draw.
+The undo check SHALL be a warning callout with the title `The undo also removes later changes`, the list of the items (each item one time), the notes of the copies, the danger button `Undo all`, and the neutral button `Cancel`. The items and the notes SHALL scroll when the height is short, and the title and the buttons SHALL stay in view. The undo check SHALL NOT move focus at its first draw.
 
 #### Scenario: Focus at the first draw
 
@@ -51,7 +51,7 @@ A path item starts with `workbench: ` or `product: `. The note SHALL be `A copy 
 
 ### Requirement: The wish dock
 
-The wish dock SHALL have a header with the label `Wishes` and the neutral button `Undo last wish`, the conversation below it with its own scroll, an optional undo check with its own scroll, and the prompt box at the bottom with 2 to 6 lines. With no turn, the conversation SHALL show `No wishes yet. Type a wish below.` in `fg-muted`. It SHALL take all its content as props.
+The wish dock SHALL have a header with the label `Wishes` and the neutral button `Undo last wish`, the conversation below it with its own scroll, an optional undo check, and the prompt box at the bottom with 2 to 6 lines (1 to 6 lines in a narrow dock). The header and the prompt box SHALL keep their size. While the undo check is open, it SHALL replace the conversation, the conversation SHALL stay mounted and hidden, and the items of the check SHALL scroll with the title and the buttons in view. With no turn, the conversation SHALL show `No wishes yet. Type a wish below.` in `fg-muted`. It SHALL take all its content as props.
 
 #### Scenario: An empty dock
 
@@ -61,11 +61,11 @@ The wish dock SHALL have a header with the label `Wishes` and the neutral button
 #### Scenario: A tall conversation
 
 - **WHEN** the wish dock gets 30 turns and an undo check with 30 items, in a viewport 720 pixels high
-- **THEN** the dock is at most 288 pixels high, and the conversation and the check scroll inside it
+- **THEN** the dock is at most 360 pixels high, and the conversation scrolls inside it; with the check open, the check list scrolls and the title, `Cancel`, `Undo all`, and the prompt box are in view
 
 ### Requirement: The wish dock has a maximum height
 
-The wish dock SHALL have the maximum height of the token `--dock-max-height` (`min(18rem, 40vh)`), and the style guide SHALL show that token in the tokens section.
+The wish dock SHALL have the maximum height of the token `--dock-max-height` (`min(26rem, 50vh)`), and the style guide SHALL show that token in the tokens section.
 
 #### Scenario: The token
 

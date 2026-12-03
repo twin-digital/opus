@@ -146,6 +146,7 @@ export const WishBoxSpecimens = () => (
             turns: [{ key: 'a', ...turn({ wish: 'wait', status: 'stopped', changes: 1 }) }],
             canUndo: true,
             check,
+            minLines: 1,
           })}
         />
       </div>

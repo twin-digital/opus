@@ -182,6 +182,23 @@ describe('WishDock', () => {
       expect(text()).toContain('The undo also removes later changes')
     })
 
+    const log = () => view.container.querySelector<HTMLElement>('[role="log"]')
+
+    it('keeps the conversation mounted and hidden while the check is open, and shows it after the close', () => {
+      const props = draw({ turns: [turn(1)] })
+      const mounted = log()
+      expect(mounted?.hidden).toBe(false)
+      view.draw(<WishDock {...props} check={check} />)
+      expect(log()).toBe(mounted)
+      expect(log()?.hidden).toBe(true)
+      expect(text()).toContain('The undo also removes later changes')
+      expect(button('Cancel')).toBeDefined()
+      expect(button('Undo all')).toBeDefined()
+      view.draw(<WishDock {...props} check={undefined} />)
+      expect(log()).toBe(mounted)
+      expect(log()?.hidden).toBe(false)
+    })
+
     it('draws the check at the first draw with no focus move', () => {
       const other = document.createElement('button')
       document.body.append(other)
@@ -247,7 +264,7 @@ describe('WishDock', () => {
     const focusable = () =>
       Array.from(
         view.container.querySelectorAll<HTMLElement>('button, textarea, [tabindex]:not([tabindex="-1"])'),
-      ).filter((element) => !(element as HTMLButtonElement).disabled)
+      ).filter((element) => !(element as HTMLButtonElement).disabled && element.closest('[hidden]') === null)
     const names = () =>
       focusable().map((element) =>
         element.getAttribute('role') === 'log' ? 'log' : (element.getAttribute('aria-label') ?? element.textContent),
@@ -258,13 +275,13 @@ describe('WishDock', () => {
       expect(names()).toEqual(['Undo last wish', 'log', 'Wish', 'Make a wish'])
     })
 
-    it('puts the buttons of the check between the conversation and the prompt box', () => {
+    it('puts the check list and its buttons between the header and the prompt box, with the conversation out of the order', () => {
       draw({
         canUndo: true,
         draft: 'text',
         check: { items: ['product: scripts/Count.ts'], onUndoAll: noop, onCancel: noop },
       })
-      expect(names()).toEqual(['Undo last wish', 'log', 'Cancel', 'Undo all', 'Wish', 'Make a wish'])
+      expect(names()).toEqual(['Undo last wish', 'Later changes', 'Cancel', 'Undo all', 'Wish', 'Make a wish'])
     })
 
     it('skips the disabled `Undo last wish`', () => {

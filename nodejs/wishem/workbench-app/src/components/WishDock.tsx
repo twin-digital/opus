@@ -24,6 +24,10 @@ export interface WishDockProps {
    * The text of a new prompt box.
    */
   draft: string
+  /**
+   * The least height of the prompt box in lines. The default is 2.
+   */
+  minLines?: number
   onSend: (text: string) => void
   onStop: () => void
   onUndo: () => void
@@ -33,7 +37,9 @@ const PLACEHOLDER = 'Describe a change to your game or to the workbench.'
 
 /**
  * The region `Wishes`: the header with `Undo last wish`, the conversation, an optional undo check, and the prompt
- * box. The conversation and the check scroll inside the maximum height `--dock-max-height`.
+ * box. The header and the prompt box keep their size. The conversation takes the rest of the maximum height
+ * `--dock-max-height` and scrolls. An open check replaces the conversation: the log stays mounted and hidden, and
+ * the items of the check scroll.
  *
  * Focus moves when `check` changes between unset and set, and after a new `boxKey`. It moves at no other time.
  */
@@ -48,6 +54,7 @@ export const WishDock = ({
   check,
   boxKey,
   draft,
+  minLines = 2,
   onSend,
   onStop,
   onUndo,
@@ -110,6 +117,7 @@ export const WishDock = ({
         aria-label='Conversation'
         tabIndex={0}
         ref={logRef}
+        hidden={checkOpen}
         className='grid min-h-12 flex-1 content-start gap-3 overflow-y-auto'
       >
         {turns.length === 0 ?
@@ -117,7 +125,7 @@ export const WishDock = ({
         : turns.map(({ key, ...props }) => <WishTurn key={key} {...props} />)}
       </div>
       {check && (
-        <div ref={checkRef} className='max-h-[calc(var(--dock-max-height)/3)] min-h-10 overflow-y-auto'>
+        <div ref={checkRef} className='flex min-h-0 flex-1 flex-col'>
           <UndoCheck {...check} />
         </div>
       )}
@@ -126,7 +134,7 @@ export const WishDock = ({
           key={boxKey}
           label='Wish'
           placeholder={PLACEHOLDER}
-          minLines={2}
+          minLines={minLines}
           maxLines={6}
           defaultValue={draft}
           working={working}
