@@ -63,6 +63,14 @@ export const checkViewSchema = z.object({
 
 export type CheckViewArgs = z.infer<typeof checkViewSchema>
 
+export const writeScriptSchema = checkScriptSchema
+
+export type WriteScriptArgs = z.infer<typeof writeScriptSchema>
+
+export const writeViewSchema = checkViewSchema
+
+export type WriteViewArgs = z.infer<typeof writeViewSchema>
+
 const idSchema = (what: string) => z.string().describe(`The ID of ${what}.`)
 
 const valueSchema = z

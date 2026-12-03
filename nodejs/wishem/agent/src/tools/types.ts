@@ -1,5 +1,5 @@
 import type { ByteEntry } from '@thrashplay/wishem-core'
-import type { InputProblem, Port } from '@thrashplay/wishem-hub'
+import type { InputProblem, Port, RecordedInput } from '@thrashplay/wishem-hub'
 import type { CodeChecker } from '../check/checker.js'
 
 export type Target = 'workbench' | 'product'
@@ -11,6 +11,8 @@ export interface TargetFolders {
   scripts?: string
   /** The absolute path of a folder around `views` whose files a view can import. Default: `views`. */
   viewsImportRoot?: string
+  /** The folders that a tool does not write. Default: none. */
+  readOnly?: readonly ('scripts' | 'views')[]
 }
 
 export interface PutBytesOptions {
@@ -41,9 +43,13 @@ export interface ToolContext {
   readonly bytes: Readonly<Partial<Record<Target, ByteWriter>>>
   /** The part of the byte index of each target. */
   readonly byteIndexes: Readonly<Record<Target, string>>
+  /** The code part of each target. */
+  readonly codeParts: Readonly<Record<Target, string>>
   readonly guideFolder: string
   readonly checker: CodeChecker
   readonly isOpen: () => boolean
+  /** `hub.record()` of the tool server. */
+  readonly record: () => readonly RecordedInput[]
   readonly holdBeforeSubmit?: (tool: string) => Promise<void>
 }
 

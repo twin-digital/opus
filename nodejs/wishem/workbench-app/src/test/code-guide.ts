@@ -150,6 +150,7 @@ export interface Guide {
     written: readonly string[]
     taken: readonly string[]
     removed: readonly string[]
+    held: readonly string[]
   }[]
   /** Waits at most `ms` until the check is true. The check runs after each line, each job, and each applied input. */
   until: (check: () => boolean, what: string, ms?: number) => Promise<void>

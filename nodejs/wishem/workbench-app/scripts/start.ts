@@ -626,6 +626,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           views,
           ...(scripts === undefined ? {} : { scripts: resolve(scripts) }),
           ...(options.views === undefined ? { viewsImportRoot: resolve(packageRoot, 'src') } : {}),
+          ...(writeViews ? {} : { readOnly: ['views'] as const }),
         },
         ...(product === undefined ?
           {}

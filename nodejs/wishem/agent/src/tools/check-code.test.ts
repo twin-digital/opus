@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createStore } from '@thrashplay/wishem-core'
+import { createCode, createStore } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { CodeCheckError } from '../check/checker.js'
 import type { CodeCheck, CodeChecker } from '../check/checker.js'
 import { NESTED, TIME2, UNION } from '../check/limit-cases.js'
-import { connect, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
+import { codeSubsystems, connect, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
 import type { Connection, Fixture } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
 import { checkScript, checkView } from './check-code.js'
@@ -490,6 +490,7 @@ const contextWith = async (checker: CodeChecker) => {
     subsystems: [
       createStore({ model: await workbenchModel() }),
       createStore({ id: 'product', model: await sampleProductModel() }),
+      ...codeSubsystems(FOLDERS),
     ],
   })
   hub.start()
@@ -529,6 +530,109 @@ describe('the error result of each CodeCheckError', () => {
     expect(await checkScript(context, { target: 'product', name: 'Color', code: 'export {}\n' })).toEqual({
       ok: true,
       value: { passes: true, problems: [], more: 0, warnings: ['w'] },
+    })
+  })
+})
+
+describe('checkScript and checkView against the code part', () => {
+  const PASSES: CodeCheck = { problems: [], more: 0, warnings: [] }
+
+  const recording = (): { checker: CodeChecker; calls: Parameters<CodeChecker['checkCode']>[] } => {
+    const calls: Parameters<CodeChecker['checkCode']>[] = []
+    return {
+      calls,
+      checker: {
+        checkCode: (...args) => {
+          calls.push(args)
+          return Promise.resolve(PASSES)
+        },
+        close: () => Promise.resolve(),
+      },
+    }
+  }
+
+  const withPart = async (files: Record<string, string> | undefined, checker: CodeChecker) => {
+    const hub = createHub({
+      subsystems: [
+        createStore({ model: await workbenchModel() }),
+        createStore({ id: 'product', model: await sampleProductModel() }),
+        ...(files === undefined ?
+          []
+        : [createCode({ id: 'code', files: {} }), createCode({ id: 'product-code', files })]),
+      ],
+    })
+    hub.start()
+    hubs.push(hub)
+    return { ...toolContext(hub, FOLDERS), checker }
+  }
+
+  it('uses the sidecar of the part when there is no argument sidecar, also when the disk has no such file', async () => {
+    const { checker, calls } = recording()
+    const text = JSON.stringify({ componentType: COLOR, props: { color: COLOR_FIELD } })
+    const context = await withPart({ 'scripts/Hold.script.json': text, 'scripts/Hold.ts': 'export {}\n' }, checker)
+    const result = await checkScript(context, { target: 'product', name: 'Hold', code: 'export {}\n' })
+    expect(result.ok).toBe(true)
+    expect(calls[0]?.[3]).toBe(text)
+  })
+
+  it('uses the sidecar of the argument, with the other keys of the sidecar of the part', async () => {
+    const { checker, calls } = recording()
+    const text = JSON.stringify({ componentType: 'old', props: { a: 'b' }, wish: 'kept' })
+    const context = await withPart({ 'views/Hold.view.json': text, 'views/Hold.tsx': 'export {}\n' }, checker)
+    await checkView(context, {
+      target: 'product',
+      name: 'Hold',
+      code: 'export {}\n',
+      sidecar: { componentType: COLOR },
+    })
+    expect(JSON.parse(calls[0]?.[3] ?? '')).toEqual({ wish: 'kept', kind: 'react', componentType: COLOR })
+  })
+
+  it('gives the texts of the part to the check in place of the files of the folder', async () => {
+    const { checker, calls } = recording()
+    const context = await withPart(
+      {
+        'scripts/Color.script.json': JSON.stringify({ componentType: COLOR }),
+        'scripts/helper.ts': 'export const helper = 1\n',
+        'views/helper.ts': 'export const other = 1\n',
+      },
+      checker,
+    )
+    await checkScript(context, { target: 'product', name: 'Color', code: 'export {}\n' })
+    expect(calls[0]?.[5]).toMatchObject({
+      folder: SCRIPTS,
+      texts: {
+        'Color.script.json': JSON.stringify({ componentType: COLOR }),
+        'helper.ts': 'export const helper = 1\n',
+      },
+    })
+    expect(Object.keys(calls[0]?.[5].texts ?? {})).not.toContain('other.ts')
+  })
+
+  it('gives the error of a target that keeps no code in the state, and does not check', async () => {
+    const { checker, calls } = recording()
+    const context = await withPart(undefined, checker)
+    const text = 'The product keeps no code in the state.'
+    expect(await checkScript(context, { target: 'product', name: 'Color', code: 'export {}\n' })).toEqual({
+      ok: false,
+      text,
+    })
+    expect(await checkView(context, { target: 'product', name: 'Count', code: 'export {}\n' })).toEqual({
+      ok: false,
+      text,
+    })
+    expect(calls).toEqual([])
+  })
+
+  it('gives the error of the sidecar size for a sidecar of the part that is too large', async () => {
+    const { checker } = recording()
+    const context = await withPart(
+      { 'scripts/Big.script.json': ' '.repeat(65_537), 'scripts/Big.ts': 'export {}\n' },
+      checker,
+    )
+    expect(await checkScript(context, { target: 'product', name: 'Big', code: 'export {}\n' })).toEqual({
+      ok: false,
+      text: 'The file Big.script.json has more than 65536 bytes.',
     })
   })
 })

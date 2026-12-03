@@ -1,10 +1,10 @@
 import { validateModel } from '@thrashplay/wishem-core'
-import type { ByteIndexPart, ComponentOwner, Model } from '@thrashplay/wishem-core'
-import { FolderError, readTargetFolders } from './folders.js'
+import type { ByteIndexPart, CodePart, ComponentOwner, Model } from '@thrashplay/wishem-core'
+import { readCodeSidecars } from './code-state.js'
 import type { FolderContents } from './folders.js'
 import type { QueryArgs } from './schemas.js'
 import { resolveTarget } from './target.js'
-import type { Target, Tool, ToolContext } from './types.js'
+import type { Target, Tool, ToolContext, ToolResult } from './types.js'
 
 /** One line for each component reference that is not valid. The workbench uses the product as a target. */
 const referenceWarnings = (
@@ -33,8 +33,7 @@ const referenceWarnings = (
     .map(({ message }) => message)
 }
 
-/** The model of a target, with the scripts and the views of its component types. */
-export const query: Tool<QueryArgs> = async (context, args) => {
+const run = (context: ToolContext, args: QueryArgs): ToolResult => {
   const target = resolveTarget(context, args.target)
   if (!target.ok) {
     return target
@@ -45,15 +44,8 @@ export const query: Tool<QueryArgs> = async (context, args) => {
     return { ok: false, text: `The ${args.target} has no component type with the ID ${componentType}.` }
   }
 
-  let folders: FolderContents
-  try {
-    folders = await readTargetFolders(target.folders)
-  } catch (error) {
-    if (error instanceof FolderError) {
-      return { ok: false, text: error.message }
-    }
-    throw error
-  }
+  const part = context.port.read()[context.codeParts[args.target]] as CodePart | undefined
+  const folders: FolderContents = part === undefined ? { scripts: [], views: [], warnings: [] } : readCodeSidecars(part)
 
   const referenceLines = referenceWarnings(context, args.target, model, componentType)
 
@@ -144,3 +136,6 @@ export const query: Tool<QueryArgs> = async (context, args) => {
     },
   }
 }
+
+/** The model of a target, with the scripts and the views of its component types. */
+export const query: Tool<QueryArgs> = (context, args) => Promise.resolve(run(context, args))

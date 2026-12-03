@@ -1,12 +1,9 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { createByteIndex, createStore } from '@thrashplay/wishem-core'
-import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
+import { createByteIndex, createCode, createStore } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
-import { MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
+import { codeSubsystems, MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
 import { query } from './query.js'
 import type { ToolContext } from './types.js'
 
@@ -25,16 +22,23 @@ const HASH = `sha256-${'a'.repeat(64)}`
 
 const hubs: Hub[] = []
 
-const contextOf = (product?: Model, withFolders = true, workbench: Model = MODEL): ToolContext => {
+/** The files of the code parts. A part with files replaces the part made from the folders. */
+interface PartFiles {
+  workbench?: CodePart
+  product?: CodePart
+}
+
+const contextOf = (
+  product?: Model,
+  withFolders = true,
+  workbench: Model = MODEL,
+  parts: PartFiles = {},
+): ToolContext => {
   const subsystems = [
     createStore({ model: workbench }),
     ...(product === undefined ? [] : [createStore({ id: 'product', model: product })]),
   ]
-  const hub = createHub({ subsystems })
-  hub.start()
-  hubs.push(hub)
-  return toolContext(
-    hub,
+  const folders: ToolContext['folders'] =
     withFolders ?
       {
         workbench: { views: wishemPath('workbench-app/src/views') },
@@ -43,8 +47,15 @@ const contextOf = (product?: Model, withFolders = true, workbench: Model = MODEL
           scripts: wishemPath('sample-product/scripts'),
         },
       }
-    : {},
-  )
+    : {}
+  const code = codeSubsystems(folders).map((part) => {
+    const files = part.id === 'code' ? parts.workbench : parts.product
+    return files === undefined ? part : createCode({ id: part.id, files })
+  })
+  const hub = createHub({ subsystems: [...subsystems, ...code] })
+  hub.start()
+  hubs.push(hub)
+  return toolContext(hub, folders)
 }
 
 afterEach(() => {
@@ -173,17 +184,30 @@ describe('query for the product', () => {
   })
 
   it('gives a warning that names a sidecar that does not parse', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'wishem-query-'))
-    try {
-      await writeFile(join(folder, 'Bad.script.json'), '{}')
-      const context = contextOf(await sampleProductModel(), false)
-      const result = await value({ ...context, folders: { product: { scripts: folder } } }, { target: 'product' })
-      expect(result.warnings).toHaveLength(1)
-      expect(result.warnings[0]).toContain('Bad.script.json')
-      expect(result.componentTypes[0].scripts).toEqual([])
-    } finally {
-      await rm(folder, { recursive: true, force: true })
-    }
+    const context = contextOf(await sampleProductModel(), true, MODEL, {
+      product: { 'scripts/Count.script.json': '{', 'scripts/Bad.script.json': '{}' },
+    })
+    const result = await value(context, { target: 'product' })
+    expect(result.warnings).toHaveLength(2)
+    expect(result.warnings[0]).toContain('Bad.script.json')
+    expect(result.warnings[1]).toMatch(/^The sidecar Count\.script\.json is skipped:/)
+    expect(result.componentTypes.find((type) => type.label === 'Counter')?.scripts).toEqual([])
+  })
+
+  it('gives the script of a part that is not on the disk', async () => {
+    const context = contextOf(await sampleProductModel(), true, MODEL, {
+      product: {
+        'scripts/Hold.script.json': JSON.stringify({
+          componentType: SAMPLE_SPRITE,
+          props: { image: SAMPLE_SPRITE_IMAGE },
+        }),
+      },
+    })
+    const result = await value(context, { target: 'product' })
+    expect(result.componentTypes.find((type) => type.label === 'Sprite')?.scripts).toEqual([
+      { name: 'Hold', props: { image: SAMPLE_SPRITE_IMAGE } },
+    ])
+    expect(result.componentTypes.find((type) => type.label === 'Color')?.scripts).toEqual([])
   })
 })
 
@@ -516,17 +540,13 @@ describe('the warnings of the component references', () => {
   })
 
   it('gives the lines of the sidecars first', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'wishem-query-'))
-    try {
-      await writeFile(join(folder, 'Bad.script.json'), '{}')
-      const context = contextOf(spriteModel('picture'), false, workbenchModel())
-      const result = await value({ ...context, folders: { workbench: { scripts: folder } } }, { target: 'workbench' })
-      expect(result.warnings).toHaveLength(3)
-      expect(result.warnings[0]).toContain('Bad.script.json')
-      expect(result.warnings[1]).toContain(SPRITE_COMPONENT)
-    } finally {
-      await rm(folder, { recursive: true, force: true })
-    }
+    const context = contextOf(spriteModel('picture'), false, workbenchModel(), {
+      workbench: { 'scripts/Bad.script.json': '{}' },
+    })
+    const result = await value(context, { target: 'workbench' })
+    expect(result.warnings).toHaveLength(3)
+    expect(result.warnings[0]).toContain('Bad.script.json')
+    expect(result.warnings[1]).toContain(SPRITE_COMPONENT)
   })
 
   it('gives the target product no other model', async () => {

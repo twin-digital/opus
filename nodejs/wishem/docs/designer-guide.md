@@ -201,7 +201,7 @@ While the callout shows, no handler runs. You can still change the title and the
 
 ### Undo
 
-An undo is a rewind. A rewind restores the model and the part of the scripts of the target. The writes of a handler go back with their input. You cannot undo a write of a script alone.
+An undo is a rewind. A rewind restores the model and the part of the scripts of the target. The writes of a handler go back with their input. A wish that writes a script or a view sends one input for each write, so one undo of the wish restores the code that the wish wrote, and removes each script and view that the wish added. The agent writes only a path that is state, so an undo never removes another file. You cannot undo a write of a script alone.
 
 A rewind also takes the code files back: the scripts, the views, the sidecars, and the text helper files of the workbench and of the product. Each file goes back to its text at that position. This includes a hand edit that you made later, and a file that no wish changed. A definition and the code that uses it go back together.
 

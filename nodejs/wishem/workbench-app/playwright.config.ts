@@ -33,6 +33,9 @@ const IMPORT_URL = 'http://127.0.0.1:4195'
 // The workbench with the fixture product of the asset tools (`--agent-ring`).
 const AGENT_RING_URL = 'http://127.0.0.1:4196'
 
+// The workbench with the sample product and the writes of the code tools (`--write-tools`).
+const WRITE_TOOLS_URL = 'http://127.0.0.1:4197'
+
 const server = (command: string, url: string, timeout?: number) => ({
   name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
   command,
@@ -72,6 +75,7 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --bytes', BYTES_URL),
     server('node scripts/e2e-server.ts --import', IMPORT_URL),
     server('node scripts/e2e-server.ts --agent-ring', AGENT_RING_URL),
+    server('node scripts/e2e-server.ts --write-tools', WRITE_TOOLS_URL),
   ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -196,6 +200,15 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: AGENT_RING_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'write-tools',
+      testMatch: 'write-tools.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: WRITE_TOOLS_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

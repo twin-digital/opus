@@ -1,8 +1,10 @@
+import { readFile } from 'node:fs/promises'
 import { createConnection, createServer } from 'node:net'
+import { join } from 'node:path'
 import type { Socket } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOL_NAMES } from './mcp.js'
-import { connect, portOf, startFixture } from './test-support.js'
+import { connect, portOf, sampleProductModel, startFixture, wishemPath } from './test-support.js'
 import type { Fixture } from './test-support.js'
 import { WishSessionError } from './tool-server.js'
 import { newWishId } from './wish-id.js'
@@ -45,7 +47,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the twenty tools, with their annotations', async () => {
+  it('names the twenty-two tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -56,6 +58,8 @@ describe('tools/list', () => {
         'readView',
         'checkScript',
         'checkView',
+        'writeScript',
+        'writeView',
         'addComponentType',
         'removeComponentType',
         'addField',
@@ -79,7 +83,7 @@ describe('tools/list', () => {
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
         expect(tool.annotations?.idempotentHint === true).toBe(
-          ['setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
+          ['writeScript', 'writeView', 'setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
         )
       }
     } finally {
@@ -130,6 +134,63 @@ describe('putImage through the transport', () => {
       await connection.close()
     }
   })
+})
+
+describe('writeScript through a session', () => {
+  it('sends one input of the code part with the wish ID as the source', async () => {
+    await fixture.stop()
+    const scripts = wishemPath('sample-product/scripts')
+    const code = await readFile(join(scripts, 'Count.ts'), 'utf8')
+    const sidecar = await readFile(join(scripts, 'Count.script.json'), 'utf8')
+    fixture = await startFixture({
+      product: await sampleProductModel(),
+      folders: { product: { scripts } },
+      code: { 'product-code': { 'scripts/Count.ts': code, 'scripts/Count.script.json': sidecar } },
+    })
+    const wish = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+    const connection = await connect(fixture.server.openSession(wish))
+    try {
+      const next = code.replace('count + 1', 'count + 10')
+      const result = await connection.client.callTool({
+        name: 'writeScript',
+        arguments: { target: 'product', name: 'Count', code: next },
+      })
+      expect(result.isError).not.toBe(true)
+      expect(result.structuredContent).toMatchObject({ ok: true, files: ['scripts/Count.ts'] })
+      expect(fixture.hub.record().map((input) => [input.type, input.source])).toEqual([
+        ['product-code/set-files', wish],
+      ])
+      expect((fixture.hub.read()['product-code'] as Record<string, string>)['scripts/Count.ts']).toBe(next)
+    } finally {
+      await connection.close()
+    }
+  }, 60_000)
+})
+
+describe('readScript through a session', () => {
+  it('gives the code of the part, and changedBy wish after a write of the wish', async () => {
+    await fixture.stop()
+    const scripts = wishemPath('sample-product/scripts')
+    const code = await readFile(join(scripts, 'Count.ts'), 'utf8')
+    fixture = await startFixture({ product: await sampleProductModel(), folders: { product: { scripts } } })
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const read = (): Promise<unknown> =>
+        connection.client
+          .callTool({ name: 'readScript', arguments: { target: 'product', name: 'Count' } })
+          .then((result) => result.structuredContent)
+      expect(await read()).toMatchObject({ code, changedBy: 'start', warnings: [] })
+      const next = code.replace('count + 1', 'count + 10')
+      const written = await connection.client.callTool({
+        name: 'writeScript',
+        arguments: { target: 'product', name: 'Count', code: next },
+      })
+      expect(written.isError).not.toBe(true)
+      expect(await read()).toMatchObject({ code: next, changedBy: 'wish', warnings: [] })
+    } finally {
+      await connection.close()
+    }
+  }, 60_000)
 })
 
 describe('the tool guide through the transport', () => {

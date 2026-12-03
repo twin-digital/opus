@@ -11,7 +11,7 @@ A view is two files in the folder of the React views of the product:
 
 The renderer draws one picture for each enabled component of the component type. It draws the pictures in the order of the entities, and for one entity in the order of its components. It draws nothing for a disabled component or a disabled entity. A file that ends with `.test.tsx` is not a view. Use `readView` to read both files of a view.
 
-Use `checkView` to check the code of a view. `checkView` writes nothing. No tool writes a view yet. The tool that writes views comes later (#1015).
+Use `checkView` to check the code of a view. `checkView` writes nothing. Use `writeView` to write a view: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeScript` does the same for a script. Read the view with `readView` before you write it, and keep each hand edit that the wish does not change.
 
 ## What a view imports
 
@@ -183,4 +183,4 @@ export default List
 
 - A view draws from its props. The model holds the data of the product, not the view.
 - The names `wishem` and `key` are reserved. A prop map cannot use them.
-- The generator writes the type of each view prop. No tool writes a view yet. The tool that writes views comes later (#1015). Read views with `readView` and check them with `checkView`.
+- The generator writes the type of each view prop. Read views with `readView`, check them with `checkView`, and write them with `writeView`.
