@@ -93,17 +93,18 @@ export const laterChanges = (live: readonly RecordedInput[], wish: string, first
 const isPathItem = (item: string): boolean => item.startsWith('workbench: ') || item.startsWith('product: ')
 
 /**
- * The text of the refusal for later changes that the list `includeLater` does not name.
+ * The text of the refusal for later changes that the list `includeLater` does not name. `count` is the number of
+ * later changes (inputs), and `items` are the names of what they change.
  */
-export const refusalText = (items: readonly string[]): string => {
-  const one = items.length === 1
+export const refusalText = (count: number, items: readonly string[]): string => {
+  const one = count === 1
   const copies = [
     items.some(isPathItem) ? ' A copy of each code file stays in .wishem/replaced/.' : '',
     items.some((item) => !isPathItem(item) && item !== 'the product constructs') ?
       ' The model changes get no copy.'
     : '',
   ].join('')
-  return `The undo also removes ${String(items.length)} later ${one ? 'change' : 'changes'} that the wish did not make: ${items.join(', ')}. Send the undo with includeLater to remove ${one ? 'it' : 'them'}.${copies}`
+  return `The undo also removes ${String(count)} later ${one ? 'change' : 'changes'} that the wish did not make: ${items.join(', ')}. Send the undo with includeLater to remove ${one ? 'it' : 'them'}.${copies}`
 }
 
 /**
@@ -154,7 +155,7 @@ export const planUndo = (request: UndoRequest): UndoPlan => {
     return { ok: true, rewind: first.seq - 1 }
   }
   if (includeLater.length === 0) {
-    return { ok: false, problem: refusalText(later.items), later }
+    return { ok: false, problem: refusalText(later.seqs.length, later.items), later }
   }
   if (!sameSeqs(includeLater, later.seqs)) {
     return { ok: false, problem: mismatchText(later.items), later }

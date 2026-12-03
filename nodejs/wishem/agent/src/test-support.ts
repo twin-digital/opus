@@ -196,21 +196,68 @@ export const SET_COUNT = {
 }
 
 /**
- * Polls until `check` gives a value that is not `undefined`, or throws when the limit passes.
+ * Waits for a promise, and throws when the limit passes.
  */
-export const waitFor = async <T>(check: () => T | undefined, ms = 30_000): Promise<T> => {
-  const end = Date.now() + ms
-  for (;;) {
-    const value = check()
-    if (value !== undefined) {
-      return value
+export const within = <T>(promise: Promise<T>, ms = 30_000): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('within: the limit passed'))
+    }, ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      },
+    )
+  })
+
+/**
+ * Checks once, and then after each `applied` event of the port, until `check` gives a value that is not `undefined`.
+ * Throws when the limit passes.
+ */
+export const waitFor = <T>(port: Pick<Port, 'subscribe'>, check: () => T | undefined, ms = 30_000): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    let unsubscribe: () => void = () => undefined
+    const timer = setTimeout(() => {
+      settle(() => {
+        reject(new Error('waitFor: the limit passed'))
+      })
+    }, ms)
+    const settle = (finish: () => void): void => {
+      unsubscribe()
+      clearTimeout(timer)
+      finish()
     }
-    if (Date.now() > end) {
-      throw new Error('waitFor: the limit passed')
+    const test = (): boolean => {
+      try {
+        const value = check()
+        if (value !== undefined) {
+          settle(() => {
+            resolve(value)
+          })
+          return true
+        }
+      } catch (error) {
+        settle(() => {
+          reject(error instanceof Error ? error : new Error(String(error)))
+        })
+        return true
+      }
+      return false
     }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-}
+    if (test()) {
+      return
+    }
+    unsubscribe = port.subscribe((event) => {
+      if (event.type === 'applied') {
+        test()
+      }
+    })
+  })
 
 export interface AgentFixture {
   hub: Hub
@@ -235,7 +282,8 @@ export interface AgentFixture {
    */
   wish(text?: string, extra?: Partial<WishPayload>): Promise<string>
   /**
-   * Waits until the entry of the wish has a status that is not `running` or `stopping`.
+   * Waits until the entry of the wish has a status that is not `running` or `stopping`, and the subsystem wrote the
+   * terminal line of the end.
    */
   ended(wish: string): Promise<WishEntry>
   stop(): Promise<void>
@@ -277,11 +325,32 @@ export const startAgentFixture = async (options: AgentFixtureOptions): Promise<A
   const person = hub.attach({ id: 'code-storage', kind: 'input' })
   const server = await startToolServer({ hub, folders })
   const logs: string[] = []
+  const logListeners = new Set<() => void>()
+  const logged = (wish: string): Promise<void> =>
+    new Promise((resolve) => {
+      const has = () => logs.some((line) => new RegExp(`wish ${wish} (done|stopped|failed)`).test(line))
+      if (has()) {
+        resolve()
+        return
+      }
+      const listener = () => {
+        if (has()) {
+          logListeners.delete(listener)
+          resolve()
+        }
+      }
+      logListeners.add(listener)
+    })
   const runner = attachAgent({
     hub,
     tools: server,
     adapter: options.adapter,
-    log: (line) => logs.push(line),
+    log: (line) => {
+      logs.push(line)
+      for (const listener of [...logListeners]) {
+        listener()
+      }
+    },
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   })
   const part = () => hub.read()[AGENT_ID] as AgentPart
@@ -303,11 +372,16 @@ export const startAgentFixture = async (options: AgentFixtureOptions): Promise<A
       }
       return wish
     },
-    ended: (wish) =>
-      waitFor(() => {
-        const found = entry(wish)
-        return found !== undefined && found.status !== 'running' && found.status !== 'stopping' ? found : undefined
-      }),
+    ended: async (wish) => {
+      const found = await waitFor(page, () => {
+        const current = entry(wish)
+        return current !== undefined && current.status !== 'running' && current.status !== 'stopping' ?
+            current
+          : undefined
+      })
+      await within(logged(wish))
+      return found
+    },
     stop: async () => {
       await runner.close()
       await server.close()

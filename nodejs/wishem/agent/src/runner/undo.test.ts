@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { codeInputs, byteIndexInputs, storeInputs } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { hubInputs } from '@thrashplay/wishem-hub'
+import type { RecordedInput } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createScriptedAdapter } from '../adapters/scripted.js'
 import type { AgentScript } from '../adapters/scripted.js'
@@ -18,6 +19,7 @@ import {
 } from '../test-support.js'
 import type { AgentFixture, AgentFixtureOptions } from '../test-support.js'
 import { agentInputs } from '../wishes/wish-list.js'
+import { LOST_START, planUndo } from './undo.js'
 import type { UndoEntry } from '../wishes/wish-list.js'
 
 const TEST_TIMEOUT = 120_000
@@ -64,7 +66,7 @@ const undo = async (f: AgentFixture, includeLater: number[] = []): Promise<UndoE
   const before = f.hub.seq
   const result = await f.page.submit(agentInputs.undo({ includeLater }))
   expect(result.ok).toBe(true)
-  return waitFor(() => {
+  return waitFor(f.page, () => {
     const entry = f.part().undo
     return entry !== undefined && entry.status !== 'pending' && entry.seq > before ? entry : undefined
   })
@@ -109,7 +111,7 @@ describe('an undo of a wish', () => {
     async () => {
       const f = await start([{ calls: [WRITE_COUNT], reply: 'never', waitAfter: 1 }])
       const wish = await f.wish()
-      await waitFor(() => (f.hub.record().some((input) => input.source === wish) ? true : undefined))
+      await waitFor(f.page, () => (f.hub.record().some((input) => input.source === wish) ? true : undefined))
       await f.page.submit(agentInputs.stop(wish))
       await f.ended(wish)
       expect((await undo(f)).status).toBe('done')
@@ -168,7 +170,7 @@ describe('an undo of a wish', () => {
       const write = f.hub.record().find((input) => input.source === wish)
       await handEdit(f, 'product-code')
       expect((await f.page.submit(hubInputs.rewind(write?.seq ?? 0))).ok).toBe(true)
-      await waitFor(() => (f.entry(wish)?.status === 'done' ? true : undefined))
+      await waitFor(f.page, () => (f.entry(wish)?.status === 'done' ? true : undefined))
       const result = await undo(f)
       expect(result.status).toBe('done')
       expect(result.later).toBeUndefined()
@@ -211,7 +213,7 @@ describe('a page rewind over an undo', () => {
       await f.ended(wish)
       const result = await undo(f)
       expect((await f.page.submit(hubInputs.rewind(result.seq - 1))).ok).toBe(true)
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await f.ended(await f.wish('next'))
       expect(f.entry(wish)).toMatchObject({ status: 'done', reply: 'ok', changes: 1 })
       expect(f.entry(wish)?.undone).toBeUndefined()
       expect(f.part().undo).toBeUndefined()
@@ -227,7 +229,7 @@ describe('a page rewind over an undo', () => {
       await f.ended(wish)
       const result = await undo(f)
       expect((await f.page.submit(hubInputs.rewind(result.seq))).ok).toBe(true)
-      await waitFor(() => (f.part().undo?.status === 'pending' ? undefined : true))
+      await waitFor(f.page, () => (f.part().undo?.status === 'pending' ? undefined : true))
       expect(f.entry(wish)?.undone).toBeUndefined()
       const next = await f.wish('next')
       expect((await f.ended(next)).status).toBe('done')
@@ -292,6 +294,45 @@ describe('an undo with later changes', () => {
       expect(result.problem).toBe(
         `The undo also removes 1 later change that the wish did not make: the model of the product. Send the undo with includeLater to remove it.${NO_COPY}`,
       )
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'counts the later changes as inputs: one change of two files is 1 later change',
+    async () => {
+      const f = await start([{ calls: [WRITE_COUNT], reply: 'ok' }])
+      await f.ended(await f.wish())
+      const result = await f.person.submit(codeInputs('code').setFiles({ 'scripts/A.ts': 'a', 'scripts/B.ts': 'b' }))
+      expect(result.ok).toBe(true)
+      const undone = await undo(f)
+      expect(undone).toMatchObject({
+        status: 'refused',
+        problem: `The undo also removes 1 later change that the wish did not make: workbench: scripts/A.ts, workbench: scripts/B.ts. Send the undo with includeLater to remove it.${COPY}`,
+        later: ['workbench: scripts/A.ts', 'workbench: scripts/B.ts'],
+      })
+      expect(undone.laterSeqs).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'counts the later changes as inputs: two model changes of one target are 2 later changes',
+    async () => {
+      const f = await start([{ calls: [WRITE_COUNT], reply: 'ok' }])
+      await f.ended(await f.wish())
+      for (const id of ['e_11111111-1111-4111-8111-111111111111', 'e_22222222-2222-4222-8222-222222222222']) {
+        expect((await f.person.submit(storeInputs('store').addEntity({ id, enabled: true, components: [] }))).ok).toBe(
+          true,
+        )
+      }
+      const undone = await undo(f)
+      expect(undone).toMatchObject({
+        status: 'refused',
+        problem: `The undo also removes 2 later changes that the wish did not make: the model of the workbench. Send the undo with includeLater to remove them.${NO_COPY}`,
+        later: ['the model of the workbench'],
+      })
+      expect(undone.laterSeqs).toHaveLength(2)
     },
     TEST_TIMEOUT,
   )
@@ -433,4 +474,46 @@ describe('an undo that the record cannot do', () => {
     },
     TEST_TIMEOUT,
   )
+})
+
+describe('planUndo', () => {
+  const input = (seq: number, source: string, type = 'product-code/set-files'): RecordedInput => ({
+    seq,
+    source,
+    type,
+    payload: { files: { 'scripts/A.ts': 'a' } },
+  })
+
+  it('refuses a wish that the start of the record covers, although the inputs of the wish are live', () => {
+    const plan = planUndo({
+      inputs: [input(5, 'wish-1'), input(6, 'wish-1')],
+      startSeq: 5,
+      wishSeq: 5,
+      wish: 'wish-1',
+      includeLater: [],
+    })
+    expect(plan).toEqual({ ok: false, problem: LOST_START })
+  })
+
+  it('refuses a wish with no live input of its own after the start of the record', () => {
+    const plan = planUndo({
+      inputs: [input(6, 'person')],
+      startSeq: 2,
+      wishSeq: 4,
+      wish: 'wish-1',
+      includeLater: [],
+    })
+    expect(plan).toEqual({ ok: false, problem: LOST_START })
+  })
+
+  it('gives the rewind before the first input of the wish', () => {
+    const plan = planUndo({
+      inputs: [input(6, 'wish-1')],
+      startSeq: 2,
+      wishSeq: 4,
+      wish: 'wish-1',
+      includeLater: [],
+    })
+    expect(plan).toEqual({ ok: true, rewind: 5 })
+  })
 })

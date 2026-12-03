@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { startFixture } from '../test-support.js'
+import { connect, startFixture } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
 import { createScriptedAdapter } from './scripted.js'
@@ -76,16 +76,26 @@ describe('createScriptedAdapter', () => {
     const controller = new AbortController()
     const adapter = createScriptedAdapter({ calls: [ADD, ADD], reply: 'never', waitAfter: 1 })
     let settled = false
+    let first: () => void = () => undefined
     const run = adapter
-      .run(requestOf(wish, session), { signal: controller.signal, onEvent: (event) => events.push(event) })
+      .run(requestOf(wish, session), {
+        signal: controller.signal,
+        onEvent: (event) => {
+          events.push(event)
+          first()
+        },
+      })
       .then((result) => {
         settled = true
         return result
       })
-    while (events.length < 1) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await new Promise<void>((resolve) => {
+      first = resolve
+    })
+    // A later call through the same server: the adapter would have sent its second call before this one.
+    const probe = await connect(session)
+    await probe.client.callTool({ name: 'query', arguments: { target: 'workbench' } })
+    await probe.close()
     expect(settled).toBe(false)
     expect(fixture.hub.record()).toHaveLength(1)
     controller.abort()
