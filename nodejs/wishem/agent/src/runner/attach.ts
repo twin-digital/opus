@@ -220,6 +220,11 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       return
     }
     const { wish } = entry
+    if (entry.status === 'stopping') {
+      await send({ kind: 'wish', wish, status: 'stopped', tools: [], changes: 0 })
+      log(`wishem: agent: wish ${wish} stopped, ${changesText(0)}`)
+      return
+    }
     if (hub.record().some((item) => item.source === wish)) {
       await fail(entry, { code: 'failed', message: `The wish ID "${wish}" is in use.` })
       return
@@ -390,11 +395,12 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       knownUndo = undefined
     }
     const truth = (report: WishReport): WishReport => {
-      if (report.undone === undefined || isLive(report.undone)) {
+      if (report.undone !== undefined && isLive(report.undone)) {
         return report
       }
       const { undone: _undone, ...rest } = report
-      return rest
+      const entry = part.wishes.find((item) => item.wish === report.wish)
+      return entry === undefined ? rest : { ...rest, changes: changesOf(entry) }
     }
     const differs = (report: WishReport): boolean => {
       const entry = part.wishes.find((item) => item.wish === report.wish)

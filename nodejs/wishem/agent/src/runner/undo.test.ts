@@ -238,6 +238,28 @@ describe('a page rewind over an undo', () => {
   )
 })
 
+describe('a page rewind between the start of a wish and its first change', () => {
+  it(
+    'counts the live changes again, so an undo takes the wish before',
+    async () => {
+      const f = await start([
+        { calls: [WRITE_COUNT], reply: 'first' },
+        { calls: [WRITE_HOLD], reply: 'second' },
+      ])
+      const first = await f.wish()
+      await f.ended(first)
+      const second = await f.wish('second')
+      await f.ended(second)
+      expect((await f.page.submit(hubInputs.rewind(f.entry(second)?.seq ?? 0))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(second)?.status === 'done' ? true : undefined))
+      expect(f.entry(second)?.changes).toBe(0)
+      expect(await undo(f)).toMatchObject({ status: 'done', wish: first })
+      expect(productCode(f)['scripts/Count.ts']).toBe(await original('scripts/Count.ts'))
+    },
+    TEST_TIMEOUT,
+  )
+})
+
 describe('an undo with later changes', () => {
   it(
     'is refused for a hand edit of a script of the workbench, and changes no file',

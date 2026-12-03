@@ -16,15 +16,22 @@ Verified with `--help` and the documents of Claude Code (`cli-reference`, `headl
 - `--bare` reads no login of a subscription (only `ANTHROPIC_API_KEY`), so the adapter does not use it.
 - Isolation flags in `claude --help` 2.1.334: `--restricted` (ignores the user, project, and local settings files; managed settings and `--settings` still apply; removes the built-in tools that run code), `--disable-slash-commands` (skills and commands), `--setting-sources <sources>` (a list of `user`, `project`, `local`; `--help` does not say that an empty list is valid), and `--safe-mode` (disables `CLAUDE.md`, plugins, hooks, MCP servers, and more). The adapter uses `--restricted` and `--disable-slash-commands`. No flag of `--help` removes the `CLAUDE.md` and rules files of the home folder, auto memory, or managed settings without losing the login (`--bare`) or possibly `--mcp-config` (`--safe-mode`).
 
-Not verified (the fixtures use the documented shapes; step 7 of the test guide checks them with the approval of the owner):
+Verified by step 7 (2026-12-03, claude 2.1.334, one real run; the stream is `agent/tests/claude-stream/real-success.ndjson`):
+
+- `init` is the first line. `wishem` is `connected` with the source `dynamic` (the guard accepts `connected` and `pending`, ruling A1).
+- `tools` holds only `mcp__wishem__*` (22 tools). The run has no claude.ai connector, and `slash_commands` and `skills` are empty.
+- The `Authorization: Bearer` header of `mcp.json` reaches the tool server, the client sends no `Origin` header, and the MCP revision is 2026-07-28.
+- `resetsAt` is in seconds. A `rate_limit_event` with the status `allowed_warning` and `overageStatus` `rejected` gives no usage-limit problem.
+- `--restricted` keeps `--mcp-config` and `--allowedTools`.
+- `system/thinking_tokens` lines and `thinking` blocks exist, and the parser skips them.
+
+Known limit: `init` lists 5 built-in plugins (`cc-plugin-agents-md`, `cc-plugin-telemetry`, `cc-plugin-privacy`, `cc-plugin-plugin-authoring`, `cc-plugin-verbs`) and 6 agents (`claude`, `Explore`, `general-purpose`, `Plan`, `statusline-setup`, `web-fetch`; the `tools` list has no `Agent` tool). `--restricted` stays.
+
+Not verified:
 
 - The real lines for a missing login and for a usage limit (which of `error`, `rate_limit_event`, and the `result` text come).
-- That the client sends no `Origin` header (the documents do not say it; the tool server refuses one with `403`, so a failed run shows it).
-- That the header of `mcp.json` reaches the tool server in a `-p` run.
-- That `--restricted` keeps `--mcp-config` and `--allowedTools`, and that `--safe-mode` keeps `--mcp-config` (a candidate in place of `--restricted`). Which of the user's `CLAUDE.md` rules, memory, and plugins still load.
-- That `--strict-mcp-config` also removes the connectors of claude.ai, and that `--tools ""` leaves no tool but `mcp__wishem__*` (the guard of D9 stops a run with `EndConversation` or any other tool, so a wrong guess fails closed).
-- The unit of `resetsAt` (the plan takes seconds; a number of 10^12 or more is milliseconds).
-- That the status of `wishem` in `init` is `connected` (the guard stops a run for each other status, also `pending`). That `init` is the first line of the stream, also for a missing login.
+- Which `CLAUDE.md` rules, memory, and plugins of the home folder load (the stream does not show it), and `--safe-mode` in place of `--restricted`.
+- That `init` is the first line of the stream also for a missing login.
 
 ## Alternatives
 

@@ -54,6 +54,24 @@ describe('createClaudeStream: a recorded stream', () => {
     expect(outcome).toEqual({ ok: true, reply: 'The script Count adds 10 to the count at each tick.' })
   })
 
+  it('plays the real stream of one run of claude 2.1.334: four tools, the reply, and no usage limit for allowed_warning', () => {
+    const lines = fixture('real-success')
+    const { steps, result: outcome } = play(lines)
+    expect(steps).toEqual([
+      { type: 'tool', name: 'guide' },
+      { type: 'tool', name: 'query' },
+      { type: 'tool', name: 'guide' },
+      { type: 'tool', name: 'addEntity' },
+    ])
+    expect(outcome).toMatchObject({ ok: true })
+    expect(outcome.ok ? outcome.reply : '').toMatch(/^I added one entity to the game/)
+    const limit = lines.map((line) => JSON.parse(line) as { type: string; rate_limit_info?: Record<string, unknown> })
+    expect(limit.find((line) => line.type === 'rate_limit_event')?.rate_limit_info).toMatchObject({
+      status: 'allowed_warning',
+      overageStatus: 'rejected',
+    })
+  })
+
   it('skips a JSON line that is not an object, an unknown type after init, and an empty line', () => {
     const { steps, result: outcome } = play([
       INIT,

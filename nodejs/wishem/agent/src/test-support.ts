@@ -196,6 +196,38 @@ export const SET_COUNT = {
 }
 
 /**
+ * The flag PF_EXITING of a process: the process closed its files and is ending.
+ */
+export const PF_EXITING = 0x4
+
+/**
+ * Reads the state, the process group, and the flags from the text of `/proc/<pid>/stat`.
+ */
+export const parseStat = (text: string): { state: string; pgrp: number; flags: number } => {
+  const rest = text.slice(text.lastIndexOf(')') + 2).split(' ')
+  return { state: rest[0] ?? '', pgrp: Number(rest[2]), flags: Number(rest[6]) }
+}
+
+/**
+ * A process has ended when its state is Z or its flags have PF_EXITING.
+ */
+export const processEnded = (text: string): boolean => {
+  const { state, flags } = parseStat(text)
+  return state === 'Z' || (flags & PF_EXITING) !== 0
+}
+
+/**
+ * A process has ended when `/proc/<pid>` is gone or `processEnded` is true for its stat text.
+ */
+export const pidEnded = (pid: number): boolean => {
+  try {
+    return processEnded(readFileSync(`/proc/${String(pid)}/stat`, 'utf8'))
+  } catch {
+    return true
+  }
+}
+
+/**
  * Waits for a promise, and throws when the limit passes.
  */
 export const within = <T>(promise: Promise<T>, ms = 30_000): Promise<T> =>

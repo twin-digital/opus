@@ -8,6 +8,7 @@ import { SET_COUNT, WRITE_COUNT, WRITE_HOLD, startAgentFixture, waitFor, wishemP
 import type { AgentFixture } from '../test-support.js'
 import { SYSTEM_PROMPT_FILE } from '../system-prompt.js'
 import { WISH_TIME_LIMIT_MS } from './attach.js'
+import { newWishId } from '../wish-id.js'
 import { agentInputs } from '../wishes/wish-list.js'
 import type { WishReport } from '../wishes/wish-list.js'
 
@@ -313,6 +314,26 @@ describe('the stop', () => {
       await f.ended(wish)
       await within(ended)
       expect(wishInputs(f, wish)).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'ends a wish at the start for an agent/stop that the hub applied before the start',
+    async () => {
+      const { f, requests, finished } = await start({ calls: [WRITE_COUNT], reply: 'never' })
+      const wish = newWishId()
+      const sent = f.page.submit(agentInputs.wish({ wish, text: 'make the count faster' }))
+      const stop = f.page.submit(agentInputs.stop(wish))
+      expect((await sent).ok).toBe(true)
+      expect((await stop).ok).toBe(true)
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({ status: 'stopped', changes: 0, tools: [] })
+      expect(entry.problem).toBeUndefined()
+      expect(requests).toHaveLength(0)
+      expect(finished()).toBe(0)
+      expect(wishInputs(f, wish)).toHaveLength(0)
+      expect(f.logs.at(-1)).toBe(`wishem: agent: wish ${wish} stopped, 0 changes`)
     },
     TEST_TIMEOUT,
   )

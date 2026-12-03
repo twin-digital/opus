@@ -63,7 +63,7 @@ The first JSON line SHALL be the `system` `init` message. A `result` with `is_er
 
 ### Requirement: The init message names only the server wishem and its tools
 
-In the `init` message, `mcp_servers` SHALL hold only `wishem` with the status `connected`, and `tools` SHALL hold only names that start with `mcp__wishem__`. Else the adapter SHALL stop the process as at a stop, before a turn when it can. The problem is `no-tool-server` when `wishem` has another status, and `tools-not-allowed` for another server or tool.
+In the `init` message, `mcp_servers` SHALL hold only `wishem` with the status `connected` or `pending`, and `tools` SHALL hold only names that start with `mcp__wishem__`. Else the adapter SHALL stop the process as at a stop, before a turn when it can. The problem is `no-tool-server` when `wishem` has another status, and `tools-not-allowed` for another server or tool.
 
 #### Scenario: A shell tool
 
@@ -77,8 +77,13 @@ In the `init` message, `mcp_servers` SHALL hold only `wishem` with the status `c
 
 #### Scenario: A server that does not connect
 
-- **WHEN** the `init` message gives `wishem` the status `needs-auth`, `disabled`, `pending`, or `failed`
+- **WHEN** the `init` message gives `wishem` the status `needs-auth`, `disabled`, or `failed`
 - **THEN** the problem is `no-tool-server`
+
+#### Scenario: The status pending
+
+- **WHEN** the `init` message gives `wishem` the status `pending` and only tools of `wishem`
+- **THEN** the run goes on
 
 ### Requirement: A tool call of another name stops the run
 

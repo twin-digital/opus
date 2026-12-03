@@ -5,8 +5,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { startFixture, within } from '../test-support.js'
+import { parseStat, processEnded, startFixture, within } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
 import { createClaudeAdapter } from './claude.js'
@@ -15,7 +16,21 @@ import type { AdapterEvent, AdapterResult, WishRequest } from './types.js'
 
 const FAKE = fileURLToPath(new URL('../../tests/fake-claude.mjs', import.meta.url))
 const FAKE_SCRIPTS = new URL('../../tests/fake/', import.meta.url)
-const DIST_CLAUDE = pathToFileURL(fileURLToPath(new URL('../../dist/adapters/claude.js', import.meta.url))).href
+const SOURCE_FILES = ['claude', 'claude-stream', 'prompt', 'reaper']
+
+/**
+ * Writes the JavaScript of the adapter files from the TypeScript source into `folder`. Gives the URL of `claude.js`.
+ */
+const transpileAdapter = async (folder: string): Promise<string> => {
+  for (const name of SOURCE_FILES) {
+    const source = await readFile(fileURLToPath(new URL(`./${name}.ts`, import.meta.url)), 'utf8')
+    const { outputText } = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    })
+    await writeFile(join(folder, `${name}.js`), outputText)
+  }
+  return pathToFileURL(join(folder, 'claude.js')).href
+}
 
 const WAIT = 30_000
 const TEST_TIMEOUT = 90_000
@@ -176,14 +191,10 @@ const openFifo = (name: string): { path: string; ready: Promise<void>; ended: Pr
   return { path, ready, ended }
 }
 
-// A process with PF_EXITING closed its files and is ending: it counts as ended.
-const PF_EXITING = 0x4
-
-const procStat = (pid: number): { state: string; pgrp: number; exiting: boolean } | undefined => {
+const procStat = (pid: number): { text: string; pgrp: number } | undefined => {
   try {
-    const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
-    const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
-    return { state: rest[0] ?? '', pgrp: Number(rest[2]), exiting: (Number(rest[6]) & PF_EXITING) !== 0 }
+    const text = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
+    return { text, pgrp: parseStat(text).pgrp }
   } catch {
     return undefined
   }
@@ -198,7 +209,7 @@ const liveMembers = (pgid: number): number[] =>
     .map(Number)
     .filter((pid) => {
       const stat = procStat(pid)
-      return stat?.pgrp === pgid && stat.state !== 'Z' && !stat.exiting
+      return stat?.pgrp === pgid && !processEnded(stat.text)
     })
 
 const groupExists = (pgid: number): boolean => {
@@ -219,7 +230,7 @@ const expectEnded = (pgid: number): void => {
 
 const isAlive = (pid: number): boolean => {
   const stat = procStat(pid)
-  return stat !== undefined && stat.state !== 'Z' && !stat.exiting
+  return stat !== undefined && !processEnded(stat.text)
 }
 
 describe('createClaudeAdapter: the command', () => {
@@ -664,7 +675,7 @@ describe('createClaudeAdapter: the reaper', () => {
       const request = { fake: FAKE, ...makeRequest(newWishId(), { url: 'http://127.0.0.1:1/mcp', token: 't' }, 'wish') }
       const harness = spawn(
         process.execPath,
-        ['--input-type=module', '-e', HARNESS, DIST_CLAUDE, JSON.stringify(request)],
+        ['--input-type=module', '-e', HARNESS, await transpileAdapter(files), JSON.stringify(request)],
         { env: { ...process.env, WISHEM_FAKE_CLAUDE: scriptFile }, stdio: 'ignore' },
       )
       harnesses.push(harness)

@@ -38,6 +38,11 @@ When the status of the running wish becomes `stopping`, the agent subsystem SHAL
 - **WHEN** the adapter resolves with a reply, and the status of the wish is `stopping` when the end report comes
 - **THEN** the entry has the status `done` and the reply
 
+#### Scenario: A stop that the hub applies before the start of the wish
+
+- **WHEN** the hub applies `agent/stop` for a wish before the agent subsystem starts the wish
+- **THEN** the agent subsystem opens no session and does not call the adapter, and the entry has the status `stopped` and 0 changes
+
 #### Scenario: A stop after one write
 
 - **WHEN** a wish writes `Count.ts` and then waits, and a client sends `agent/stop`
@@ -105,7 +110,7 @@ With later changes and an empty `includeLater`, the undo SHALL be `refused` with
 #### Scenario: A hand edit after the wish
 
 - **WHEN** a wish wrote `Count.ts`, a person then edits `Count.ts`, and a client sends `agent/undo`
-- **THEN** the undo is `refused` with `The undo also removes 1 later change that the wish did not make: workbench: scripts/Count.ts. Send the undo with includeLater to remove it. A copy of each code file stays in .wishem/replaced/.`, the undo holds the `seq` of the hand edit, and no file changes
+- **THEN** the undo is `refused` with `The undo also removes 1 later change that the wish did not make: product: scripts/Count.ts. Send the undo with includeLater to remove it. A copy of each code file stays in .wishem/replaced/.`, the undo holds the `seq` of the hand edit, and no file changes
 
 ### Requirement: The refusal says what keeps a copy
 
@@ -123,7 +128,7 @@ With `includeLater` equal to the `seq` numbers of the later changes, the undo SH
 #### Scenario: The same undo with includeLater
 
 - **WHEN** a client then sends `agent/undo` with `includeLater` equal to the `seq` of the hand edit
-- **THEN** the undo is `done`, its `later` names `workbench: scripts/Count.ts`, `Count.ts` has its first bytes, and `.wishem/replaced/` holds the hand edit
+- **THEN** the undo is `done`, its `later` names `product: scripts/Count.ts`, `Count.ts` has its first bytes, and `.wishem/replaced/` holds the hand edit
 
 #### Scenario: A hand edit between the refusal and the confirmation
 
@@ -141,7 +146,7 @@ When `WishEntry.seq` is not after the start of the record, or no live input has 
 
 ### Requirement: A rewind stops the running wish and keeps the part true
 
-At each accepted `hub/rewind`, the agent subsystem SHALL stop a running wish with the problem `The wish stopped because the workbench went back to an earlier point.`, and SHALL then report, in one input, the true state of each entry and of the undo whose state in the part differs from the state that the subsystem knows. It SHALL forget a wish whose entry the part lacks.
+At each accepted `hub/rewind`, the agent subsystem SHALL stop a running wish with the problem `The wish stopped because the workbench went back to an earlier point.`, and SHALL then report the true state of each entry and of the undo whose state in the part differs from the state that the subsystem knows: one `agent/report` for each, where the report of the undo carries the entry of its wish. The `changes` of a reported entry SHALL be the number of live inputs of the wish after its `agent/wish`. It SHALL forget a wish whose entry the part lacks.
 
 #### Scenario: A rewind from the page during a wish
 
@@ -152,6 +157,11 @@ At each accepted `hub/rewind`, the agent subsystem SHALL stop a running wish wit
 
 - **WHEN** a wish ended with `done`, and a link client rewinds to a position before its `agent/wish`
 - **THEN** the part has no entry of the wish, the agent subsystem reports nothing for it, and a later `agent/wish` with a new wish ID runs
+
+#### Scenario: A rewind to between the start of a wish and its first change
+
+- **WHEN** two wishes ended with changes, a client rewinds to the `agent/wish` of the second wish, and a client sends `agent/undo`
+- **THEN** the entry of the second wish has 0 changes, and the undo removes the changes of the first wish
 
 #### Scenario: A rewind to a position where an earlier wish ran
 

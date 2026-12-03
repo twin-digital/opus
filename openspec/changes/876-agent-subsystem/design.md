@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` for the reason. #870 gives the decisions of the owner. On `main` (80aa2d45): `startToolServer` and `openSession(wish)` (`agent/src/tool-server.ts`, `sessions.ts`) give a URL and a token for each wish, and a port with the wish ID as its source. `SYSTEM_PROMPT_FILE` is `agent/prompt/system.md`. A `hub/rewind` restores the model and the code files (#1013), keeps the rewound inputs in the record, and the code storage keeps each replaced hand edit in `.wishem/replaced/`. The construct manager (`construct-manager/src/`: `construct-list.ts`, `construct-manager.ts`, `reaper.ts`) is the pattern. `workbench-app/scripts/start.ts` starts the tool server after the construct. `design-record.md` has the alternatives and the flags check.
+See `proposal.md` for the reason. #870 gives the decisions of the owner. On `main` (80aa2d45): `startToolServer` and `openSession(wish)` (`agent/src/tool-server.ts`, `sessions.ts`) give a URL and a token for each wish, and a port with the wish ID as its source. `SYSTEM_PROMPT_FILE` is `agent/prompt/system.md`. A `hub/rewind` restores the model and the code files (#1013), keeps the rewound inputs in the record, and the code storage keeps each replaced hand edit in `.wishem/replaced/`. The construct manager (`construct-manager/src/`) is the pattern. `workbench-app/scripts/start.ts` starts the tool server after the construct. `design-record.md` has the alternatives and the flags check.
 
 ## Decisions
 
@@ -16,7 +16,7 @@ The model subsystem `agent` (`createWishList`) applies `agent/wish`, `agent/stop
 
 ### D3. The agent subsystem
 
-`attachAgent` attaches `agent-runner` (input) and `agent-runner-reader` (output). It handles one event at a time in a chain. For an `agent/wish` event: when an input of the record has the wish ID as its source (a wish that a rewind removed), report `failed` with `The wish ID "<id>" is in use.` and open no session. Else `tools.openSession(wish)`, `adapter.run(request, { signal, onEvent })`, a `WishReport` for each tool event, then the end report with `changes` (the live inputs after `WishEntry.seq` whose source is the wish, see D5) and the reply or the problem. The session closes before the end report. Terminal lines: `wishem: agent: wish <id> started`, `wishem: agent: wish <id> done, <n> changes`, `... stopped, <n> changes` (`1 change` for one), `... failed: <text>`.
+`attachAgent` attaches `agent-runner` (input) and `agent-runner-reader` (output). It handles one event at a time in a chain. For an `agent/wish` event: when an input of the record has the wish ID as its source (a wish that a rewind removed), report `failed` with `The wish ID "<id>" is in use.` and open no session. When the entry has the status `stopping`, open no session and report `stopped` with 0 changes. Else `tools.openSession(wish)`, `adapter.run(request, { signal, onEvent })`, a `WishReport` for each tool event, then the end report with `changes` (the live inputs after `WishEntry.seq` whose source is the wish, see D5) and the reply or the problem. The session closes before the end report. Terminal lines: `wishem: agent: wish <id> started`, `wishem: agent: wish <id> done, <n> changes`, `... stopped, <n> changes` (`1 change` for one), `... failed: <text>`.
 
 ### D4. Stop, time limit, and close
 
@@ -37,7 +37,7 @@ The texts are in the spec `wishem/agent/agent-subsystem`. A copy of a replaced c
 
 ### D6. The truth after a rewind
 
-The subsystem keeps the last full state of each wish and of the undo in memory. At each `hub/rewind` event it stops a running wish (problem `rewound`), forgets a wish whose entry the part lacks (the rewind went to before its `agent/wish`), and then reports, in one input, each entry and the undo whose state in the part differs. Thus the rewind of an undo gives the entry its end status, its reply, and `undone`.
+The subsystem keeps the last full state of each wish and of the undo in memory. At each `hub/rewind` event it stops a running wish (problem `rewound`), forgets a wish whose entry the part lacks (the rewind went to before its `agent/wish`), and then reports each entry and the undo whose state in the part differs, with one `agent/report` each (the report of the undo carries the entry of its wish). A report counts `changes` again from the live inputs, so a rewind to between `agent/wish` and the first change gives 0. Thus the rewind of an undo gives the entry its end status, its reply, and `undone`.
 
 ### D7. The adapter interface
 
@@ -60,7 +60,7 @@ A reaper (the pattern of `construct-manager/src/reaper.ts`) watches the process 
 Each line of the standard output is one JSON object. A line that is not JSON, and a type that is not in this list, are skipped.
 
 - Before the first `system`/`init`: a `result` with `is_error` true gives its problem; each other JSON line stops the run with `failed`.
-- `system`/`init`: `mcp_servers` holds only `wishem` with the status `connected`, else stop (`no-tool-server` for the status of `wishem`, `tools-not-allowed` for another server). `tools` holds only `mcp__wishem__*`, else stop with `tools-not-allowed`.
+- `system`/`init`: `mcp_servers` holds only `wishem` with the status `connected` or `pending`, else stop (`no-tool-server` for the status of `wishem`, `tools-not-allowed` for another server). `tools` holds only `mcp__wishem__*`, else stop with `tools-not-allowed`.
 - `assistant`: each `tool_use` `mcp__wishem__<name>` gives the event `{ type: 'tool', name }`. Each other `tool_use` stops the run at once with `tools-not-allowed`. The field `error`: `authentication_failed` gives `not-logged-in`; `rate_limit` and `billing_error` give `usage-limit`; `oauth_org_not_allowed` gives `failed`.
 - `rate_limit_event` with the status `rejected`: `usage-limit`, with `resetsAt` (a number below 10^12 is in seconds); `errorCode` `credits_required` gives the text without a reset time.
 - `result` with `is_error` false: the reply is `result`. With `is_error` true: a known problem first, else the text rules of the spec.
@@ -240,16 +240,18 @@ Not fixed here: #1196, #1065 (D5), #1137, and #917 (`design-record.md`).
 
 ## The test guide
 
-Run from the root after `pnpm exec turbo run build --filter @thrashplay/wishem-workbench-app...`. `T`, `SEND`, and `MARK` are those of the test guide of #1013 (`openspec/changes/archive/2026-12-03-1013-code-in-state/design.md`). `FAKE` is `WISHEM_FAKE_CLAUDE=<abs>/nodejs/wishem/agent/tests/fake/<file>.json` and the start through `workbench-app/tests/start-fake.ts` (new, test code only: it calls `scripts/start.ts` with `claudeCommand` set to `agent/tests/fake-claude.mjs`). `W1`, `W2` are new wish IDs.
+Run from the root after `pnpm exec turbo run build --filter @thrashplay/wishem-workbench-app...`. `T`, `SEND`, and `MARK` are those of the test guide of #1013 (`openspec/changes/archive/2026-12-03-1013-code-in-state/design.md`). `FAKE` is `WISHEM_FAKE_CLAUDE=<abs>/nodejs/wishem/agent/tests/fake/<file>.json` and the start through `workbench-app/tests/start-fake.ts` (test code: it calls `scripts/start.ts` with `claudeCommand` set to `agent/tests/fake-claude.mjs`). `W1`, `W2` are new wish IDs.
 
 1. `FAKE` with `flicker.json`, start with the folders of `T`, `SEND` `constructs/start` of `play`, then `SEND '{"type":"agent/wish","payload":{"wish":"W1","text":"make the color fill flicker"}}'`. The lines `wishem: agent: wish W1 started` and `wishem: agent: wish W1 done, 3 changes`. `Count.ts` has `+ 10`, `Hold.ts` exists, the color field has the value of the fake, `play` counts by 10, and the entry has the reply of the fake.
-2. Edit `T/scripts/Count.ts` by hand (`+ 100`). `SEND '{"type":"agent/undo"}'`: the undo is `refused` with the text of the spec that names `workbench: scripts/Count.ts` (`product: ...` for a product script) and gives its seq in `undo.laterSeqs`; no file changes.
+2. Edit `T/scripts/Count.ts` by hand (`+ 100`). `SEND '{"type":"agent/undo"}'`: the undo is `refused` with the text of the spec that names `product: scripts/Count.ts` and gives its seq in `undo.laterSeqs`; no file changes.
 3. `SEND '{"type":"agent/undo","payload":{"includeLater":[<laterSeqs>]}}'`: `Count.ts` has its first bytes, `Hold.ts` and `Hold.script.json` do not exist, the color has its first value, the replaced hand edit is in `.wishem/replaced/`, and the entry of `W1` is `done` with `undone`. A wish `W3` with `flicker.json` and one `agent/undo` give the same with no refusal.
 4. Restart with `FAKE` and `wait.json` (a write of `Count.ts`, then the fake waits). `SEND` `agent/wish` `W2`. After the write, a second wish gives `A wish runs. Stop it or wait for its reply.` `SEND '{"type":"agent/stop","payload":{"wish":"W2"}}'`: the line `wishem: agent: wish W2 stopped, 1 change`, `Count.ts` keeps `+ 10`, and `pgrep -f fake-claude` gives nothing. `SEND '{"type":"agent/undo"}'`: `Count.ts` has its first bytes.
 5. `SEND` `agent/wish` again with `wait.json`, then Ctrl+C: exit code 0, and no process of `fake-claude` or of the workbench is left.
 6. Start with `PATH` with no `claude` (the normal start command, no `FAKE`), `SEND` a wish: the entry is `failed` with the text of `not-installed`, and the workbench runs on.
-7. The owner only, with approval (a real call of Anthropic), after #1197 is answered: `wishem workbench` in a project of the sample product, `SEND` the wish of step 1 with no `FAKE`. Record the `system/init` message (`mcp_servers`, `tools`, skills, plugins): `wishem` is `connected`, and no hook, `CLAUDE.md` rule, or memory of the user shows in the run. Record the color changes, the reply, and that one `agent/undo` removes each change. Then `HOME=$(mktemp -d)` with the same wish gives `not-logged-in`. Try `--safe-mode` in place of `--restricted`.
+7. The owner only, with approval (a real call of Anthropic): `wishem workbench` in a project of the sample product, `SEND` the wish of step 1, no `FAKE`. Record `system/init`, the reply, and that one `agent/undo` removes each change. Then `HOME=$(mktemp -d)` gives `not-logged-in`. Try `--safe-mode`.
 
-Step 7 is blocked by #1197 until the answer. The final reviewer records it as not run, not as a finding.
+Step 7 ran once (2026-12-03, claude 2.1.334). `design-record.md` lists the result.
+
+Ended process: ended = gone, state Z, or PF_EXITING (0x4 in field 9 of `/proc/<pid>/stat`).
 
 Automated forms: steps 1 to 6 in `workbench-app/src/start.agent.guide.test.ts` (Task 4; steps 1 to 5 with the scripted adapter through the option `agent`, and steps 1, 4, and 6 with the Claude adapter and the fake command), and the stream, the guard, the problems, the token file, the stop, and the reaper in `agent/src/adapters/claude.test.ts` (Task 3). Hold points: `applied` events, `onCodeSync`, the line `fake: waiting`, and the `close` of a pipe. No test calls the real Claude command.

@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { agentInputs, newWishId, type AgentAdapter, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent'
 import { createScriptedAdapter, type AgentScript } from '@thrashplay/wishem-agent/adapters/scripted'
+import { pidEnded } from '@thrashplay/wishem-agent/test-support'
 import {
   differences,
   drive,
@@ -42,16 +43,6 @@ const NOT_INSTALLED =
 const SCRIPT_RELOAD = /^wishem: construct play: the scripts are loaded again \(version \d+\): (.*)$/
 
 const scriptOf = (name: string) => JSON.parse(readFileSync(join(FIXTURES, name), 'utf8')) as AgentScript
-
-/** The state of a process: ended when it is gone or a zombie (state Z). */
-const hasEnded = (pid: number): boolean => {
-  try {
-    const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
-    return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) === 'Z'
-  } catch {
-    return true
-  }
-}
 
 describe('the workbench runs wishes: the test guide', () => {
   let folders: GuideFolders
@@ -307,7 +298,7 @@ describe('the workbench runs wishes: the test guide', () => {
     const W1 = newWishId()
     await step1(guide, driven, W1)
     const fake = recordOf(record)
-    expect(hasEnded(fake.pid)).toBe(true)
+    expect(pidEnded(fake.pid)).toBe(true)
     expect(fake.calls).toHaveLength(3)
   })
 
@@ -324,7 +315,7 @@ describe('the workbench runs wishes: the test guide', () => {
       await untilChanges(guide, driven, W2, 1)
       await guide.until(() => wroteAfter(guide, from, 'scripts/Count.ts'), 'the file of the write', WAIT_MS)
       const fake = recordOf(record)
-      expect(hasEnded(fake.pid)).toBe(false)
+      expect(pidEnded(fake.pid)).toBe(false)
       expect(await driven.workbench.input.submit(agentInputs.wish({ wish: newWishId(), text: 'again' }))).toMatchObject(
         {
           ok: false,
@@ -334,7 +325,7 @@ describe('the workbench runs wishes: the test guide', () => {
       expect(await driven.workbench.input.submit(agentInputs.stop(W2))).toMatchObject({ ok: true })
       await untilEnded(guide, driven, W2, 'stopped')
       expect(guide.lines).toContain(`wishem: agent: wish ${W2} stopped, 1 change`)
-      expect(hasEnded(fake.pid)).toBe(true)
+      expect(pidEnded(fake.pid)).toBe(true)
       expect(read(countTs)).toContain('count + 10 }')
       expect(await driven.workbench.input.submit(agentInputs.undo())).toMatchObject({ ok: true })
       await untilUndo(guide, driven, 'done', 0)
@@ -346,10 +337,10 @@ describe('the workbench runs wishes: the test guide', () => {
       await untilChanges(guide, driven, W5, 1)
       const second = recordOf(record)
       expect(second.pid).not.toBe(fake.pid)
-      expect(hasEnded(second.pid)).toBe(false)
+      expect(pidEnded(second.pid)).toBe(false)
       await guide.close()
       guides.pop()
-      expect(hasEnded(second.pid)).toBe(true)
+      expect(pidEnded(second.pid)).toBe(true)
       expect(await untilNoProcess(folders.root)).toEqual([])
     },
   )
