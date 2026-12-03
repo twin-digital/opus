@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { agentInputs, newWishId, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent'
+import { agentInputs, newWishId, type AgentAdapter, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent'
 import { createScriptedAdapter, type AgentScript } from '@thrashplay/wishem-agent/adapters/scripted'
 import {
   differences,
@@ -319,8 +319,10 @@ describe('the workbench runs wishes: the test guide', () => {
       const countTs = join(folders.scripts, 'Count.ts')
       const firstCount = read(countTs)
       const W2 = newWishId()
+      const from = guide.syncs.length
       await sendWish(driven, W2)
       await untilChanges(guide, driven, W2, 1)
+      await guide.until(() => wroteAfter(guide, from, 'scripts/Count.ts'), 'the file of the write', WAIT_MS)
       const fake = recordOf(record)
       expect(hasEnded(fake.pid)).toBe(false)
       expect(await driven.workbench.input.submit(agentInputs.wish({ wish: newWishId(), text: 'again' }))).toMatchObject(
@@ -351,6 +353,34 @@ describe('the workbench runs wishes: the test guide', () => {
       expect(await untilNoProcess(folders.root)).toEqual([])
     },
   )
+
+  it('the stop of the workbench ends the agent before it closes the tool server', { timeout: TEST_MS }, async () => {
+    const events: string[] = []
+    const started = Promise.withResolvers<undefined>()
+    const adapter: AgentAdapter = {
+      name: 'held',
+      run: (_request, { signal }) =>
+        new Promise((resolve) => {
+          signal.addEventListener('abort', () => {
+            events.push('agent ended')
+            resolve({ ok: false, stopped: true })
+          })
+          started.resolve(undefined)
+        }),
+    }
+    const { guide, driven } = await start({ agent: adapter })
+    const { tools } = guide.workbench
+    const close = tools.close.bind(tools)
+    tools.close = () => {
+      events.push('tool server closed')
+      return close()
+    }
+    await sendWish(driven, newWishId())
+    await started.promise
+    await guide.close()
+    guides.pop()
+    expect(events).toEqual(['agent ended', 'tool server closed'])
+  })
 
   it(
     'step 6: no Claude command in the path gives a failed entry, and the workbench runs on',

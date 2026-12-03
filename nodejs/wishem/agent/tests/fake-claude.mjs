@@ -13,7 +13,7 @@
 //   exitBeforeStdin: end before it reads the standard input
 //   stderr, exitCode: text for the error output and the exit code
 import { spawn } from 'node:child_process'
-import { openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { openSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
@@ -58,7 +58,9 @@ const record = {
   calls: [],
 }
 const save = () => {
-  writeFileSync(script.record, JSON.stringify(record))
+  // A rename keeps each read of the record complete.
+  writeFileSync(`${script.record}.tmp`, JSON.stringify(record))
+  renameSync(`${script.record}.tmp`, script.record)
 }
 save()
 
