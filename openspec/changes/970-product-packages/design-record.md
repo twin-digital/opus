@@ -47,6 +47,8 @@ Each decision is easy to change later, so none meets condition 3 of "When to ask
 
 - A package that uses an API of a later Node.js passes the load check with the Node.js of the designer and fails with Node.js 24 at the run. The bundle target is `node24`, which changes only the syntax.
 - A package whose condition `source` names a file with a different meaning than `import` gets the file of `source`. The probe showed a fallback for a missing file.
+- The load check finds mistakes, not hostile code. A package can read `--check` in `process.argv`, skip its failure in the check, and fail at the run. `--check` is not a security boundary. The permission model of `run.mjs` is the boundary. A player who runs `node construct.mjs --check` directly runs it with no permission model, as `node construct.mjs` does. The designer guide names `run.mjs` as the way to run a build.
+- The page bundle refuses a product package. Review probe: a view that imports a package with `?raw` of an outside file put the text into `page/assets` before the view guard.
 - A failure that comes only when a handler runs (for example a browser API in a handler) is a fault of the script at the run: the construct process pauses and prints the line of the fault.
 
 ## Reconciliation with the brief

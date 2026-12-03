@@ -2,7 +2,7 @@
 
 ### Requirement: A load error gives the folder of the failed package
 
-When a code file does not load, the `ScriptError` of the loader SHALL have `packageFolder`: the folder of the package of the first path with a `node_modules` segment in the stack frames of the error, else in its message, else `undefined`. The message of the error SHALL not change. A value that throws when the loader reads it SHALL give `undefined`.
+When a code file does not load, the `ScriptError` of the loader SHALL have `packageFolder`: the folder of the first package in the stack frames of the error (else in its message), else `undefined`. The message SHALL not change. A value that throws when the loader reads it SHALL give `undefined`.
 
 #### Scenario: A package that throws at the load
 
@@ -17,6 +17,15 @@ When a code file does not load, the `ScriptError` of the loader SHALL have `pack
 #### Scenario: An error of the script itself
 
 - **WHEN** `Count.ts` throws `Error('boom')` when it loads, and it imports no package
+- **THEN** `packageFolder` is `undefined`
+
+### Requirement: Only a package of the project side counts
+
+A path SHALL name the failed package only when the real path of its package folder is below the real project root and in the package folders of the side of the scripts (`sidePackageFolders`). A path of Wishem itself SHALL not count.
+
+#### Scenario: A loader of Wishem in the stack
+
+- **WHEN** `Count.ts` throws `Error('boom')` when it loads, and the stack holds the frame of the script and a frame `/x/node_modules/@thrashplay/wishem-scripts/dist/read-sources.js`, in either order
 - **THEN** `packageFolder` is `undefined`
 
 ### Requirement: The folder of a package of a path
