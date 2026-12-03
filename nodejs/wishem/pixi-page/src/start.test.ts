@@ -298,6 +298,37 @@ describe('startPixi', () => {
     expect(lines).toEqual([`wishem: port ${String(pagePort)} is in use`])
   })
 
+  it('uses the page port 5174 when no port is given', { timeout: 30000 }, async () => {
+    // A held port gives the same result as a port that another process holds.
+    const holder = createServer()
+    blockers.push(holder)
+    await new Promise<void>((resolve) => {
+      holder.once('error', () => {
+        resolve()
+      })
+      holder.listen(5174, '127.0.0.1', resolve)
+    })
+    const lines: string[] = []
+
+    const failure = startPixi({ hubPort: await freePort(), log: (line) => lines.push(line) })
+
+    await expect(failure).rejects.toBeInstanceOf(StartError)
+    expect(lines).toEqual(['wishem: port 5174 is in use'])
+  })
+
+  it('uses the page port 5174 when no options are given', { timeout: 30000 }, async () => {
+    const holder = createServer()
+    blockers.push(holder)
+    await new Promise<void>((resolve) => {
+      holder.once('error', () => {
+        resolve()
+      })
+      holder.listen(5174, '127.0.0.1', resolve)
+    })
+
+    await expect(startPixi()).rejects.toBeInstanceOf(StartError)
+  })
+
   it('rejects when the page server cannot be created', { timeout: 30000 }, async () => {
     vite.createServer.mockRejectedValueOnce(new Error('plugin failed'))
 
