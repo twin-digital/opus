@@ -27,3 +27,12 @@ T3-M4 | M | Defaults and the environment variable scenario untested | fixed | Te
 T3-M5 | M | No test needs untilGroupGone after close | deferred | No event exists; accepted survivor; follow-up #1175
 T3-I4 | I | The guard tests assert no change while the fake makes no call | fixed | SIGTERM marker, stream-order lines; re-reviewed clean (ed5df51a)
 T3-M6 | M | expectEnded counts state Z or PF_EXITING, beyond ruling A2 | deferred | Sound; lead to rule on A2; follow-up #1175
+T4-I1 | I | The close order agent before tool server has no test | fixed | Event order test; break fails (f4f90956)
+T4-I2 | I | The failed start after the agent attached has no test | fixed | Three tests; break fails
+T4-I3 | I | Two tests list the workbench parts without agent | fixed | Lists updated; no other stale list found
+T4-I4 | I | The guide test reads the record of the fake while it is rewritten | fixed | Atomic write by rename; 10 and 3 green runs
+T4-M1 | M | The token is not checked in argv and env at workbench level | deferred | Agent tests cover it; follow-up #1175
+T4-M2 | M | Lost start and includeLater mismatch only in undo tests | deferred | Guide steps do not name them; follow-up #1175
+T4-M3 | M | Spec scenario says workbench: for a product script | deferred | Requirement says product:, the code is right; spec text for the lead; follow-up #1175
+T4-M4 | M | The own-session limit of the guide is not in design Security | rejected | The claim is true and is in agent/README.md
+T4-M5 | M | A throw in keepViewTypesCurrent leaves the agent open | deferred | Older structure, no realistic trigger; follow-up #1175
