@@ -1,3 +1,6 @@
 T1-I1 | I | checkSvg accepts a CSS escape that hides url( | fixed | backslash and /* refused; re-review clean (4ab2338e)
 T1-M1 | M | checkSvg accepts characters that XML 1.0 forbids | fixed | refused in the whole text
 T1-M2 | M | single-line doc comment in image.ts | fixed | made multi-line
+T2-I1 | I | new diagram label covers the product link line | fixed | label moved and re-rendered; re-review clean (a69a1a8b)
+T2-M1 | M | new arrow crosses other lanes | rejected | the task checks labels only; lines crossing is not a label crossing
+T2-M2 | M | label box ends 1.35 px from a line | deferred | follow-up #1175
