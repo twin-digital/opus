@@ -32,7 +32,7 @@
 // With `--scripts`, the workbench runs the scripts of the base workbench from a copy in `.e2e-scripts/`, and its model is
 // in `.e2e-scripts-model/`.
 // Each server has its own copy of `src/views/` (no test file) in `.e2e-<mode>-wb-views/`, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, or `run`.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
@@ -139,7 +139,8 @@ const scriptsCopy = resolve(
 )
 // The views of the workbench: a copy for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
-  withImport ? 'import'
+  withAgentRing ? 'agent-ring'
+  : withImport ? 'import'
   : withBytes ? 'bytes'
   : withStageSend ? 'stage'
   : withRefsWrite ? 'refs-write'

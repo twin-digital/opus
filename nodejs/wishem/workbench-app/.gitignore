@@ -36,4 +36,5 @@
 .e2e-bytes-wb-views/
 .e2e-import-wb-views/
 .e2e-run-wb-views/
+.e2e-agent-ring-wb-views/
 .e2e-code-guide/
