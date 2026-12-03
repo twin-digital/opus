@@ -208,14 +208,18 @@ describe('the start of the workbench with pnpm', () => {
 
   const prepare = async (root: string, signal?: AbortSignal) => {
     const lines: string[] = []
+    let links: unknown
     const outcome = await prepareProject(
       root,
       (line) => {
         lines.push(line)
       },
       signal,
+      (found) => {
+        links = found
+      },
     )
-    return { outcome, lines }
+    return { outcome, lines, links }
   }
 
   /** Listens on a Unix socket. The test pnpm tells there that it holds. */
@@ -371,11 +375,12 @@ describe('the start of the workbench with pnpm', () => {
           join(root, 'product', 'package.json'),
           JSON.stringify({ name: 'product', dependencies: { x: `link:${outside}` } }),
         )
-        const { lines } = await prepare(root)
+        const { lines, links } = await prepare(root)
         expect(lines.slice(-2)).toEqual([
           INSTALLED,
           `wishem: warning: the link product/node_modules/x leads to ${outside}, which is outside the project. The scripts of product/ import no package.`,
         ])
+        expect(links).toEqual([{ path: 'product/node_modules/x', target: outside, side: 'product' }])
       },
       TEST_MS,
     )

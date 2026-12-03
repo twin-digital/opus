@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { ensurePackageFolders, linkWarning, outsideLinks } from '@thrashplay/wishem-scripts/node'
+import { ensurePackageFolders, linkWarning, outsideLinks, type PackageLink } from '@thrashplay/wishem-scripts/node'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
 import { installPackages } from './pnpm.js'
 import { USAGE } from './usage.js'
@@ -21,6 +21,8 @@ export interface ProjectWorkbenchOptions {
   writeViews: false
   cacheDir: string
   serveFolders: readonly string[]
+  /** The links that give no package, from the walk of `prepareProject`. The processes of the start reuse them. */
+  links?: readonly PackageLink[]
 }
 
 export interface WorkbenchArgs {
@@ -114,11 +116,13 @@ const testInstallLimit = (): number | undefined => {
  * Makes the project a workspace, warns about the lockfiles of a different package manager, and installs the packages.
  * After the install, makes the folders of the package read paths and warns about each link that leaves the project.
  * Gives `signal` when the signal stopped the install, and `ready` in each other case, also for a failed install.
+ * Gives the links of the one walk to `onLinks`, so that the processes of the start need no second walk.
  */
 export const prepareProject = async (
   root: string,
   log: (line: string) => void,
   signal?: AbortSignal,
+  onLinks?: (links: PackageLink[]) => void,
 ): Promise<'ready' | 'signal'> => {
   const written = await upgradeProject(root)
   if (written.length > 0) {
@@ -138,9 +142,11 @@ export const prepareProject = async (
     return 'signal'
   }
   ensurePackageFolders(root)
-  for (const link of outsideLinks(root)) {
+  const links = outsideLinks(root)
+  for (const link of links) {
     log(linkWarning(link))
   }
+  onLinks?.(links)
   return 'ready'
 }
 
@@ -166,6 +172,7 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
   let outcome: 'ready' | 'signal'
+  let links: PackageLink[] | undefined
   try {
     outcome = await prepareProject(
       project.root,
@@ -173,6 +180,9 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
         console.log(line)
       },
       controller.signal,
+      (found) => {
+        links = found
+      },
     )
   } finally {
     process.off('SIGINT', stop)
@@ -182,5 +192,8 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
     process.exit(0)
   }
   const { runWorkbench } = await loadStart()
-  await runWorkbench(workbenchOptions(project, ports, INSTALL_ROOT))
+  await runWorkbench({
+    ...workbenchOptions(project, ports, INSTALL_ROOT),
+    ...(links === undefined ? {} : { links }),
+  })
 }

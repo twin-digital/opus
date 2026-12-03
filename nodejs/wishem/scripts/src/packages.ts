@@ -138,20 +138,21 @@ const linkTarget = (path: string): string | undefined => {
 }
 
 /**
- * Lists each link that leaves the project. It walks each real folder at any depth below `<side>/node_modules` and `node_modules/.pnpm`,
- * and it does not follow a link. It also lists a link at `<side>/node_modules` and at `node_modules/.pnpm`.
- * A link is outside when its real path is not below the real path of `node_modules/.pnpm`.
- * A link at `<side>/node_modules` or at `node_modules/.pnpm` is outside when its real path is not below the real path of the root.
+ * Lists each link that gives no package: a link at `<side>/node_modules` or at `node_modules/.pnpm` (at any target, also inside the project),
+ * and each link below them whose real path is not below the real path of `node_modules/.pnpm`.
+ * The walk goes through the real folders at any depth. It follows no link, and it does not walk below a link at a package folder.
  */
 export const outsideLinks = (root: string): PackageLink[] => {
   const pnpm = realPnpm(root)
-  const realRoot = realPathOrUndefined(root) ?? resolve(root)
   const pnpmPath = pnpmFolder(root)
   const links: PackageLink[] = []
-  const check = (path: string, side: ScriptSide | undefined, home: string) => {
+  const add = (path: string, target: string, side: ScriptSide | undefined) => {
+    links.push({ path: relative(root, path).split(sep).join('/'), target, side })
+  }
+  const check = (path: string, side: ScriptSide | undefined) => {
     const target = linkTarget(path)
-    if (target !== undefined && target !== home && !target.startsWith(home + sep)) {
-      links.push({ path: relative(root, path).split(sep).join('/'), target, side })
+    if (target !== undefined && target !== pnpm && !target.startsWith(pnpm + sep)) {
+      add(path, target, side)
     }
   }
   const walk = (folder: string, side: ScriptSide | undefined) => {
@@ -171,18 +172,24 @@ export const outsideLinks = (root: string): PackageLink[] => {
     for (const entry of entries) {
       const path = join(folder, entry.name)
       if (entry.isSymbolicLink()) {
-        check(path, side, pnpm)
+        check(path, side)
       } else if (entry.isDirectory()) {
         walk(path, side)
       }
     }
   }
-  for (const side of SIDES) {
-    check(join(root, side, 'node_modules'), side, realRoot)
-    walk(join(root, side, 'node_modules'), side)
+  const visit = (folder: string, side: ScriptSide | undefined) => {
+    const target = linkTarget(folder)
+    if (target === undefined) {
+      walk(folder, side)
+    } else {
+      add(folder, target, side)
+    }
   }
-  check(pnpmPath, undefined, realRoot)
-  walk(pnpmPath, undefined)
+  for (const side of SIDES) {
+    visit(join(root, side, 'node_modules'), side)
+  }
+  visit(pnpmPath, undefined)
   return links
 }
 
@@ -204,11 +211,12 @@ const leadsToModel = (path: string, root: string): boolean => {
 
 /**
  * The real paths of `<side>/node_modules` and `node_modules/.pnpm` that exist, for `--allow-fs-read`.
- * Gives none when a link leaves the project (for the side, or in `.pnpm`) or when a path leads to the root, to `product/model`, or to `workbench/`.
+ * Gives none when `outsideLinks` lists a link for the side or in `.pnpm`, or when a path leads to the root, to `product/model`, or to `workbench/`.
+ * `links` is a result of `outsideLinks(root)` that the caller keeps for one start. Default: the call walks the folders.
  */
-export const packageReadPaths = (packages: ScriptPackages): string[] => {
+export const packageReadPaths = (packages: ScriptPackages, links?: readonly PackageLink[]): string[] => {
   const { root, side } = packages
-  if (outsideLinks(root).some((link) => link.side === undefined || link.side === side)) {
+  if ((links ?? outsideLinks(root)).some((link) => link.side === undefined || link.side === side)) {
     return []
   }
   const paths = [join(root, side, 'node_modules'), pnpmFolder(root)]

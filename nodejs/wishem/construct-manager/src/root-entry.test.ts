@@ -58,6 +58,7 @@ it('exports these names from the node entry', () => {
     'childProcessLauncher',
     'codeVersions',
     'inProcessLauncher',
+    'projectLinks',
     'recordedLibrary',
     'scriptProcessOptions',
     'startProductConstruct',

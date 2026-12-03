@@ -357,6 +357,55 @@ describe('the packages of a project', () => {
       expect(outsideLinks(root).map((entry) => entry.path)).toEqual(['node_modules/.pnpm'])
     })
 
+    describe('a link at a package folder', () => {
+      const FOLDERS = [
+        ['product/node_modules', 'product'],
+        ['workbench/node_modules', 'workbench'],
+        ['node_modules/.pnpm', undefined],
+      ] as const
+      const TARGETS = ['product/model', 'workbench', ''] as const
+
+      it.each(FOLDERS.flatMap(([folder, side]) => TARGETS.map((target) => [folder, side, target] as const)))(
+        'lists %s as a link to the project (%s%s) with no walk below it',
+        (folder, side, target) => {
+          project()
+          mkdirSync(join(root, 'product/model/inner'), { recursive: true })
+          mkdirSync(join(root, 'workbench/inner'), { recursive: true })
+          symlinkSync(outside, join(root, 'product/model/inner/out'))
+          symlinkSync(outside, join(root, 'workbench/inner/out'))
+          mkdirSync(dirname(join(root, folder)), { recursive: true })
+          const real = join(root, target)
+          symlinkSync(relative(dirname(join(root, folder)), real) || '.', join(root, folder))
+          expect(outsideLinks(root)).toEqual([{ path: folder, target: real, side }])
+        },
+      )
+
+      it.each(FOLDERS)('lists %s as a dangling link', (folder, side) => {
+        project()
+        mkdirSync(join(root, folder, '..'), { recursive: true })
+        symlinkSync('missing-folder', join(root, folder))
+        expect(outsideLinks(root)).toEqual([{ path: folder, target: join(root, folder, '..', 'missing-folder'), side }])
+      })
+
+      it.each(FOLDERS)('gives no read path when %s is a link to a folder of the project', (folder, side) => {
+        project()
+        mkdirSync(join(root, 'product/other'), { recursive: true })
+        ensurePackageFolders(root)
+        rmSync(join(root, folder), { recursive: true })
+        symlinkSync(relative(dirname(join(root, folder)), join(root, 'product/other')), join(root, folder))
+        expect(packageReadPaths(packagesOf('product'))).toHaveLength(side === 'workbench' ? 2 : 0)
+        expect(packageReadPaths(packagesOf('workbench'))).toHaveLength(side === 'product' ? 2 : 0)
+      })
+
+      it('reuses the links that the caller gives and walks nothing', () => {
+        project()
+        ensurePackageFolders(root)
+        symlinkSync(outside, join(root, 'product/node_modules/x'))
+        expect(packageReadPaths(packagesOf('product'))).toEqual([])
+        expect(packageReadPaths(packagesOf('product'), [])).toHaveLength(2)
+      })
+    })
+
     it('lists a link that leads to a folder that does not exist', () => {
       project()
       link('product/node_modules', 'gone', join(outside, 'missing'))
