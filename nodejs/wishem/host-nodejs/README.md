@@ -126,7 +126,7 @@ The product folder has the same form as the model folder. The construct mounts i
 
 ## The hidden store and the entry of bytes
 
-The hidden store keeps the bytes of each content hash of a model folder in `.wishem/blobs/<hash>`. It is a local cache: no file that the start needs is in `.wishem/`. A write uses a temporary file and a rename, so that a reader never gets part of a file. A hash that has a file is not written again. The store never changes or removes a file.
+The hidden store keeps the bytes of each content hash of a model folder in `.wishem/blobs/<hash>`. It is a local cache: no file that the start needs is in `.wishem/blobs/`. The folder `.wishem/replaced/` is no cache: the code storages fill it, and no program reads or removes it. A write uses a temporary file and a rename, so that a reader never gets part of a file. A hash that has a file is not written again. The store never changes or removes a file.
 
 `Construct.bytes[<store>]` (`store`, and `product` when a product is mounted) gives the bytes API of a store:
 
