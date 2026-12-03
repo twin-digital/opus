@@ -495,7 +495,7 @@ The component diagram of the workbench process SHALL show the tool server as a c
 #### Scenario: The component diagram
 
 - **WHEN** the start script starts the tool server, and a client of a wish session reads and changes the model through it
-- **THEN** the component diagram shows the tool server inside the process boundary, a relationship from the MCP client to the tool server with the label "Calls the tools [MCP, Streamable HTTP on 127.0.0.1, bearer token]", a relationship from the tool server to the workbench construct for the reads and the inputs, and a relationship from the tool server to the views, the scripts, and the guide that it reads
+- **THEN** the component diagram shows the tool server inside the process boundary, a relationship from the MCP client (the agent process) to the tool server with the label "Calls the tools [MCP, Streamable HTTP on 127.0.0.1, bearer token]", a relationship from the tool server to the workbench construct for the reads and the inputs, and a relationship from the tool server to the views, the scripts, and the guide that it reads
 
 #### Scenario: The container diagram
 
@@ -595,3 +595,22 @@ The component diagram of the workbench process SHALL show the code storages as a
 
 - **WHEN** a person reads the architecture document
 - **THEN** it says that a rewind of the workbench writes the code files, and never the views of an installed workbench, that the model folders also hold the replaced files, which no program reads and no program removes, and that the link refuses the inputs that change code
+
+### Requirement: The diagrams show the Claude command and the agent subsystem
+
+The context diagram SHALL show the Claude command as an external system. The container diagram SHALL show the agent process (the Claude command) outside Wishem with its reaper. The component diagram of the workbench process SHALL show the agent subsystem.
+
+#### Scenario: The context diagram
+
+- **WHEN** the workbench runs a wish
+- **THEN** the context diagram shows "Claude command" as an external system, a relationship from Wishem to it with the label "Runs the agent of a wish [claude -p, child process]", and a relationship from it to Anthropic with the label "Sends the prompts [HTTPS]", and the description of the context names the Claude command among the external systems that Wishem connects to
+
+#### Scenario: The container diagram
+
+- **WHEN** the agent subsystem starts the Claude command
+- **THEN** the container diagram shows the agent process, a relationship from the workbench process to it with the label "Starts, stops, and sends the wish [child process, stdin and stdout]", a relationship from it to the workbench process with the label "Calls the tools [MCP, Streamable HTTP on 127.0.0.1, bearer token]", and a reaper of the agent process
+
+#### Scenario: The component diagram
+
+- **WHEN** a wish runs
+- **THEN** the component diagram shows the agent subsystem inside the process boundary, with relationships to the workbench construct ("Reads the wishes, sends reports and rewinds"), to the tool server ("Opens and closes wish sessions"), and to the agent process ("Starts and stops [child process]")

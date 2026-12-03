@@ -1,10 +1,10 @@
-# Spec Delta
+# wishem/agent/agent-subsystem Specification
 
 ## Purpose
 
 Defines the input subsystem that runs each wish of the workbench through an adapter: the wish session, the reports, the stop, the time limit, the undo of a wish, the state after a rewind, and the scripted adapter for tests.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The agent subsystem runs each wish through the adapter
 
@@ -144,14 +144,18 @@ When `WishEntry.seq` is not after the start of the record, or no live input has 
 - **WHEN** the start of the record is at or after the `seq` of the `agent/wish` input, and a client sends `agent/undo`
 - **THEN** the undo is `refused` with that text, and no rewind is sent
 
-### Requirement: A rewind stops the running wish and keeps the part true
+### Requirement: A rewind stops the running wish
 
-At each accepted `hub/rewind`, the agent subsystem SHALL stop a running wish with the problem `The wish stopped because the workbench went back to an earlier point.`, and SHALL then report the true state of each entry and of the undo whose state in the part differs from the state that the subsystem knows: one `agent/report` for each, where the report of the undo carries the entry of its wish. The `changes` of a reported entry SHALL be the number of live inputs of the wish after its `agent/wish`. It SHALL forget a wish whose entry the part lacks.
+At each accepted `hub/rewind`, the agent subsystem SHALL stop a running wish with the problem `The wish stopped because the workbench went back to an earlier point.`
 
 #### Scenario: A rewind from the page during a wish
 
 - **WHEN** a wish runs, and a link client sends `hub/rewind` to a position after its `agent/wish`
 - **THEN** the session closes, the adapter stops, and the entry has the status `stopped` and that problem
+
+### Requirement: A rewind keeps the part true
+
+After the stop, the agent subsystem SHALL report the true state of each entry and of the undo whose state in the part differs from the state that the subsystem knows: one `agent/report` for each, where the report of the undo carries the entry of its wish. The `changes` of a reported entry SHALL be the number of live inputs of the wish after its `agent/wish`. It SHALL forget a wish whose entry the part lacks.
 
 #### Scenario: A rewind to before a wish
 

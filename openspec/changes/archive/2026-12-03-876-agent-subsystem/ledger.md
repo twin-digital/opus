@@ -21,3 +21,4 @@ Rulings on the final review (6f5f1118):
 - Ruling: G8 (F-M7): accepted. A stop before the start of the wish is kept and ends the wish at start; test added.
 - Ruling: G9 (F-M8): deferred to #1175 (a person checked it: exit code 0, no process left).
 - Ruling: G10: prettier --write on `ledger.md` and `triage.md`.
+- Ruling: G11: the long requirement "A rewind stops the running wish and keeps the part true" of the delta spec `wishem/agent/agent-subsystem` is two requirements, "A rewind stops the running wish" and "A rewind keeps the part true". No rule dropped.
