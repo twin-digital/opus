@@ -14,6 +14,10 @@ const ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
 const COUNT_COMPONENT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 const COLOR_COMPONENT = 'c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94'
 
+const ASSET = 'a_5c1e7d30-92b4-4f68-b1a7-3e0d6c8f2a15'
+const ASSET_COUNT_COMPONENT = 'c_a1d4e7f2-3b5c-4d69-8e0a-9f2b6c1d3e58'
+const ASSET_COLOR_COMPONENT = 'c_b2e5f8a3-4c6d-4e7a-9f1b-0a3c7d2e4f69'
+
 const ID_RULE = (prefix: string) =>
   new RegExp(`^${prefix}_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
@@ -104,6 +108,26 @@ describe('removeComponent, removeEntity, clearField', () => {
     const f = await start()
     values(await removeComponent(toolContext(f.hub), { target: 'product', component: COLOR_COMPONENT }))
     expect(productOf(f).entities[0]?.components.map((component) => component.id)).toEqual([COUNT_COMPONENT])
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/remove-component'])
+  })
+
+  it('removeComponent removes a component of an asset and keeps the other component', async () => {
+    const product = await sampleProductModel()
+    product.assets = [
+      {
+        id: ASSET,
+        enabled: true,
+        components: [
+          { id: ASSET_COUNT_COMPONENT, type: COUNTER, enabled: true, fields: { [COUNT_FIELD]: 3 } },
+          { id: ASSET_COLOR_COMPONENT, type: COLOR, enabled: true, fields: { [COLOR_FIELD]: '#112233' } },
+        ],
+      },
+    ]
+    fixture = await startFixture({ product })
+    const f = fixture
+    const result = await removeComponent(toolContext(f.hub), { target: 'product', component: ASSET_COUNT_COMPONENT })
+    expect(result).toMatchObject({ ok: true, value: { ok: true, seq: expect.any(Number) as number } })
+    expect(productOf(f).assets[0]?.components.map((component) => component.id)).toEqual([ASSET_COLOR_COMPONENT])
     expect(f.hub.record().map((input) => input.type)).toEqual(['product/remove-component'])
   })
 
