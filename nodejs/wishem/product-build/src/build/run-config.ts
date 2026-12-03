@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { defaultServerConditions } from 'vite'
 import type { InlineConfig, Plugin } from 'vite'
+import { productImportsPlugin } from './product-sources.js'
+import type { ImportRefusal, ProductSources } from './product-sources.js'
 
 export const PRODUCT_SCRIPTS_MODULE_ID = 'virtual:wishem-product-scripts'
 
@@ -59,6 +61,10 @@ export interface RunConfigOptions {
   productScripts?: string | undefined
   /** The build folder. The build writes one file and keeps the other files. */
   outDir: string
+  /** The folders of the product of a project. With `sources`, the guard of `construct.mjs` refuses other files. */
+  sources?: ProductSources | undefined
+  /** Receives each import that the guard refuses. */
+  refusals?: ImportRefusal[] | undefined
 }
 
 /** The Vite settings that build one process of the product into one file. Only `construct.mjs` holds the scripts. */
@@ -66,7 +72,13 @@ export const runConfig = (options: RunConfigOptions): InlineConfig => ({
   root: PACKAGE_ROOT,
   configFile: false,
   logLevel: 'warn',
-  plugins: options.entry === 'construct' ? [productScriptsPlugin(options.productScripts)] : [],
+  plugins:
+    options.entry === 'construct' ?
+      [
+        productScriptsPlugin(options.productScripts),
+        ...(options.sources === undefined ? [] : [productImportsPlugin(options.sources, options.refusals ?? [])]),
+      ]
+    : [],
   resolve: { conditions: ['source'] },
   ssr: {
     noExternal: true,
@@ -78,10 +90,15 @@ export const runConfig = (options: RunConfigOptions): InlineConfig => ({
     outDir: options.outDir,
     emptyOutDir: false,
     minify: false,
-    sourcemap: false,
+    sourcemap: options.entry === 'construct' ? 'hidden' : false,
     target: 'node24',
     rolldownOptions: {
-      output: { entryFileNames: ENTRIES[options.entry].file, format: 'es', codeSplitting: false },
+      output: {
+        entryFileNames: ENTRIES[options.entry].file,
+        format: 'es',
+        codeSplitting: false,
+        ...(options.entry === 'construct' ? { sourcemapExcludeSources: true } : {}),
+      },
     },
   },
 })

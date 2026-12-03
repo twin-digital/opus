@@ -305,6 +305,16 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 - **WHEN** a script of a project imports a package of its side
 - **THEN** the container diagram shows a relationship from the workbench script process, the product construct process, and the check process to the project packages with the label "Imports the packages of its side [Node.js import]", and a relationship from the code check process to the project packages with the label "Reads the types [file system]"
 
+#### Scenario: The build bundles the product packages
+
+- **WHEN** `wishem build` bundles the product packages that the product scripts import into `construct.mjs`
+- **THEN** the container diagram shows a relationship from the Wishem command process to the project packages with the label "Reads the product packages to bundle them [file system]", and the row of the product build says that `construct.mjs` holds the code of these packages
+
+#### Scenario: The build checks the load of construct.mjs
+
+- **WHEN** `wishem build` starts `construct.mjs --check` of the new build before it writes the archive
+- **THEN** the container diagram shows a relationship from the Wishem command process to the construct process with the label "Starts for the load check [child process, IPC]"
+
 ### Requirement: The package dependency view
 
 The architecture document SHALL hold a package dependency view (not C4) of Wishem in `packages-light.svg` and `packages-dark.svg`, which `render.mjs` SHALL make from the `package.json` files of `nodejs/wishem/`. The view SHALL show each package in its layer, and one arrow for each Wishem package in the `dependencies` or `peerDependencies` of a package. A card SHALL name the Wishem packages that are only in its `devDependencies`, with no arrow.

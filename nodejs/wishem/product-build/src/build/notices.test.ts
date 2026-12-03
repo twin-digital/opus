@@ -152,6 +152,27 @@ describe('writeNotices', () => {
     expect((error as BuildError).lines).toEqual(['wishem: the package nolicense 0.1.0 has no licence file'])
   })
 
+  it('names a package with no version with the name and (no version)', async () => {
+    const id = await pkg('plain', 'plain', '1.0.0', 'LICENSE PLAIN')
+    await writeFile(join(root, 'node_modules', 'plain', 'package.json'), JSON.stringify({ name: 'plain' }))
+
+    await writeNotices(out, [id])
+
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toBe('plain (no version)\n\nLICENSE PLAIN\n')
+  })
+
+  it.each([
+    ['a package with no name and no version', 'bare', '{}', 'bare (no version)'],
+    ['a scoped package with no name', '@scope/bare', '{"version":3}', '@scope/bare (no version)'],
+  ])('uses the base name of the folder for %s', async (_title, path, manifest, expected) => {
+    const id = await pkg(path, 'x', '1.0.0', 'LICENSE BARE')
+    await writeFile(join(root, 'node_modules', path, 'package.json'), manifest)
+
+    await writeNotices(out, [id])
+
+    expect(await readFile(join(out, 'THIRD-PARTY-NOTICES.txt'), 'utf8')).toBe(`${expected}\n\nLICENSE BARE\n`)
+  })
+
   it('writes a note with no third-party package', async () => {
     await writeNotices(out, [])
 

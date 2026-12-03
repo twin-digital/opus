@@ -1,10 +1,14 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { makeLayout } from '@thrashplay/wishem-construct-manager/script-packages-support'
+import { build } from 'vite'
 import type { Plugin } from 'vite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pageConfig, VIEWS_MODULE_ID } from './page-config.js'
+import { productSources, viewRefusalLine } from './product-sources.js'
+import type { ImportRefusal } from './product-sources.js'
 
 const RESOLVED = `\0${VIEWS_MODULE_ID}`
 
@@ -140,5 +144,75 @@ describe('pageConfig', () => {
     const config = pageConfig(folder, join(folder, 'out'))
 
     expect(existsSync(join(config.root ?? '/missing', 'index.html'))).toBe(true)
+  })
+})
+
+describe('pageConfig with the guard of the views', () => {
+  const BUILD_MS = 60_000
+  const LEAKED = 'LEAKED-FILE-TEXT'
+  let root: string
+
+  beforeEach(async () => {
+    root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-page-guard-')))
+  })
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  const textsOf = async (folder: string) => {
+    const entries = (await readdir(folder, { recursive: true, withFileTypes: true })).filter((e) => e.isFile())
+    return Promise.all(entries.map((entry) => readFile(join(entry.parentPath, entry.name), 'utf8')))
+  }
+
+  /** A project whose view `A` imports the product package `leak`, which imports a file outside the project as text. */
+  const leakingProject = async () => {
+    const project = join(root, 'project')
+    const outside = join(root, 'outside')
+    await mkdir(project)
+    await mkdir(outside)
+    await writeFile(join(outside, 'secret.txt'), LEAKED)
+    await makeLayout(project, [
+      {
+        name: 'leak',
+        side: 'product',
+        code: `import text from '${join(outside, 'secret.txt')}?raw'\nexport const leak = () => text\n`,
+      },
+    ])
+    const views = join(project, 'product', 'views', 'react')
+    await mkdir(views, { recursive: true })
+    await writeFile(join(views, 'A.view.json'), JSON.stringify({ kind: 'react', componentType: 'ct_a', props: {} }))
+    await writeFile(join(views, 'A.tsx'), "import { leak } from 'leak'\nexport default () => leak()\n")
+    const sources = productSources(join(project, 'product', 'scripts'))
+    if (sources === undefined) {
+      throw new Error('no sources')
+    }
+    return { views, sources }
+  }
+
+  it(
+    'stops a build whose view imports a product package, and no output file holds the text of the file of the package',
+    async () => {
+      const { views, sources } = await leakingProject()
+      const refusals: ImportRefusal[] = []
+      const outDir = join(root, 'page')
+
+      await expect(build(pageConfig(views, outDir, { sources, views, refusals }))).rejects.toThrow()
+
+      expect(refusals).toHaveLength(1)
+      expect(viewRefusalLine(refusals[0], views)).toBe(
+        'wishem: the view A.tsx imports the package leak; a view cannot use a product package',
+      )
+      for (const text of await textsOf(outDir).catch(() => [])) {
+        expect(text).not.toContain(LEAKED)
+      }
+    },
+    BUILD_MS,
+  )
+
+  it('adds no guard plugin without a guard', () => {
+    const names = (pageConfig(root, join(root, 'out')).plugins ?? []).flat().map((p) => (p as Plugin).name)
+
+    expect(names).not.toContain('wishem-view-imports')
   })
 })

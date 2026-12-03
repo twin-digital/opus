@@ -76,7 +76,7 @@ export interface ChildProcessLauncherOptions {
 }
 
 export type ProductScriptsCheck =
-  { ok: true; count: number } | { ok: false; reason: 'load' | 'scripts'; message: string }
+  { ok: true; count: number } | { ok: false; reason: 'load' | 'scripts'; message: string; packageFolder?: string }
 
 export interface CheckProductScriptsOptions {
   /** Gets each line of the standard output and the standard error of the child process. */
@@ -524,7 +524,7 @@ export const inProcessLauncher =
 
 /**
  * Loads the product scripts of `folder` in a short child process, and gives each output line of the child to `onLine`.
- * Never rejects. The reason `scripts` is an error of the loader. The reason `load` is a check that did not end, or a child that failed.
+ * Never rejects. The reason `scripts` is an error of the loader. It has `packageFolder` when the loader names the package of the failed code. The reason `load` is a check that did not end, or a child that failed.
  */
 export const checkProductScripts = async (
   folder: string,
@@ -563,7 +563,12 @@ export const checkProductScripts = async (
       if (item.t === 'checked') {
         resolve({ ok: true, count: Number(item.count) })
       } else if (item.t === 'refused') {
-        resolve({ ok: false, reason: 'scripts', message: String(item.message) })
+        resolve({
+          ok: false,
+          reason: 'scripts',
+          message: String(item.message),
+          ...(typeof item.packageFolder === 'string' ? { packageFolder: item.packageFolder } : {}),
+        })
       }
     })
     void closed.then((text) => {

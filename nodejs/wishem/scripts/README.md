@@ -137,7 +137,7 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 - The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
 - A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
 - A sidecar is not valid JSON: `<Name>.script.json: the text is not valid JSON`.
-- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>`.
+- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>`. The `ScriptError` has `packageFolder`: the real folder of the first package that the side of the folder links in the frames of the stack (else in the message), or `undefined`. The loader takes the project root and the side from the path `<root>/<side>/scripts` and reads only `<side>/node_modules` and `node_modules/.pnpm`. A path of Wishem never gives a folder.
 
 ### The packages of a project
 
@@ -145,6 +145,8 @@ The entry `node` also gives the lookups for the packages of a project (`src/pack
 
 - `scriptPackages(scriptsFolder)` gives `ScriptPackages` (the lists `dependencies` and `devDependencies` of the side, and the names of the other side), or `undefined`. A `package.json` that is not valid JSON gives empty lists.
 - `outsideLinks(root)` lists each `PackageLink` at any depth in the real folders below `<side>/node_modules` and `node_modules/.pnpm` (a walk that follows no link) whose real path is not below `node_modules/.pnpm`. It also lists `<side>/node_modules`, `node_modules`, and `node_modules/.pnpm` when they are links (a link at `node_modules` has no side), at any target (also inside the project), and it does not walk below them. `linkWarning(link)` gives the warning line for it.
+- `sidePackageFolders(root, side)` gives the real folders of the packages of a side: the folders that the links in `<side>/node_modules` (also in `@scope` folders) lead to, and the folders that the links in the `node_modules` folder of each such package lead to, again for each added folder. A folder is a package only when `isStorePackageFolder(root, folder)` holds: it is strictly below `node_modules/.pnpm/<slot>/node_modules/` and holds a `package.json`. The walk follows no link out of `.pnpm`.
+- `packageFolderOf(path)` gives the part of a path up to the segment after the last `node_modules` segment (two segments for a scope). A `file://` URL gives a path. A path with no `node_modules` segment gives `undefined`.
 - `packageReadPaths(packages, links?)` gives the real paths of `<side>/node_modules` and `node_modules/.pnpm` for `--allow-fs-read`. It gives none when `outsideLinks` lists a link for the side or in `.pnpm`, or a path leads to the root, to `product/model`, or to `workbench/`. `links` is a result of `outsideLinks(root)` that one start keeps. With no `links`, the call walks the folders.
 - `ensurePackageFolders(root)` makes the three folders of the read paths when they do not exist. It makes no folder through a link, and no `.pnpm` below a link at `node_modules`.
 - `packagesStamp(packages)` gives a text that changes with each install, or `undefined`.

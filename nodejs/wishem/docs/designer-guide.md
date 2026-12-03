@@ -351,15 +351,73 @@ For a link in `node_modules/.pnpm`, and for a link at `node_modules` itself, the
 
 ### Packages and a build
 
-`wishem build` stops for a product whose `product/package.json` has `dependencies`. A build holds no package until issue #970. The command writes no file, prints the line below, and ends with exit code 1. Remove the dependencies to build. `devDependencies` do not stop the build.
+`wishem build` bundles the packages that your product scripts import into `construct.mjs`. A package of `devDependencies` is not a product package, and a package that no script imports is not in the build. The build holds what the workbench runs: the command installs no package. Start the workbench one time, so that it installs the packages, then build.
+
+When a package of `dependencies` of `product/package.json` is not installed by the workbench, the command writes no file, prints one line for each such package, and ends with exit code 1:
 
 ```
-wishem: the build of a product with packages is not possible yet: product/package.json has dependencies. Packages in a build come with issue #970. Remove the dependencies to build.
+wishem: the package late of product/package.json is not installed. Start the workbench to install the packages, then build again.
 ```
+
+A real folder in `product/node_modules/` (for example, from a different package manager) is not an installed package. Start the workbench to install it again.
+
+The build bundles only the files of your product: your product scripts, and the files of your product packages (the packages in `dependencies` and the packages that they use). An import that leads to a different file stops the build. This includes an import with a query (for example `?raw`) and an import of a file of `product/model/` or `workbench/`. The command writes no archive, prints one line, and ends with exit code 1:
+
+```
+wishem: the package leak 1.0.0 imports ../../../../../product/model/state.json?raw, which is not a file of a product package
+wishem: the product script Count.ts imports ../model/state.json, which is not a file of the product scripts folder or of a product package
+```
+
+A link in `node_modules/` that leads out of the project stops the build before the command writes a file:
+
+```
+wishem: the link product/node_modules/x leads to /home/ana/outside, which is outside the project. A build bundles no file outside the project.
+```
+
+A view cannot use a product package. A view that imports a product package stops the build:
+
+```
+wishem: the view Count.tsx imports the package leak; a view cannot use a product package
+```
+
+After the bundles, the command checks that `construct.mjs` loads. It starts `construct.mjs --check` in a Node.js process with the permission model and an empty environment. The process runs the top-level code of your scripts and of your packages, and ends. The check takes at most 20 seconds. The command removes the source map of `construct.mjs` after the check.
+
+A package that cannot run in the product construct stops the build. The command prints one line with the name and the version of the package, writes no archive, and ends with exit code 1. The reason is one line of at most 500 characters:
+
+```
+wishem: the package selfread 1.0.0 cannot run in the product construct: ENOENT: no such file or directory, open '/home/ana/my-game/build/my-game/data.txt'
+wishem: the package native-lazy 1.0.0 cannot run in the product construct: [PARSE_ERROR] Invalid Character `\u{0}`
+```
+
+A package that throws when it loads, or that Node.js cannot resolve (for example a package with only the export condition `browser`), stops the build in the check of the scripts. The command prints the package line, and then the line of the check:
+
+```
+wishem: the package browser-only 1.0.0 cannot run in the product construct: ERR_PACKAGE_PATH_NOT_EXPORTED: No "exports" main defined in ...
+wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: ERR_PACKAGE_PATH_NOT_EXPORTED: No "exports" main defined in ...
+```
+
+A script that throws when it loads gives only the line of the check.
+
+A package that reads a file next to its code file when it loads fails in the build, because the build holds only the bundle. A package that requires a native addon (a `.node` file) fails in the bundle.
+
+When the load check fails and no package is the cause, the line names the scripts:
+
+```
+wishem: the product scripts cannot be loaded in the build: <reason>
+```
+
+When the load check does not end, or ends with no answer, the command prints one of these lines:
+
+```
+wishem: the load check of construct.mjs did not end in 20 seconds
+wishem: the load check of construct.mjs ended with exit code 1
+```
+
+To run a build, use `node run.mjs`. `node construct.mjs --check` is a diagnostic. A package can read `--check` in `process.argv` and act in a different way, so the check does not prove that a package is safe. The permission model of `run.mjs` is the boundary.
 
 ## Build your product
 
-`wishem build` writes a folder and an archive that you can give to a player. A product with packages does not build yet (see "Packages"). Run it in the project:
+`wishem build` writes a folder and an archive that you can give to a player. A product with packages builds when the workbench installed its packages (see "Packages and a build"). Run it in the project:
 
 ```bash
 wishem build --product product/model --product-scripts ./product/scripts \
@@ -375,7 +433,7 @@ wishem: build at /home/ana/games/my-game/build/my-game
 wishem: archive at /home/ana/games/my-game/build/my-game.tar.gz
 ```
 
-The build holds `run.mjs`, `construct.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build and holds their licences.
+The build holds `run.mjs`, `construct.mjs`, the model, the page, `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. `THIRD-PARTY-NOTICES.txt` names the third-party packages of the build, with the product packages that the scripts import, and holds their licences. The build holds no `node_modules` folder, and it runs with Node.js 24 and no install.
 
 If the folder of the views holds no React view, the command prints `wishem: the folder <path> holds no React view`, writes no file, and ends with exit code 1. A new project has no view, so add a view first.
 

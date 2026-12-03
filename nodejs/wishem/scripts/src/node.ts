@@ -9,12 +9,15 @@ export type { ReadScriptSourcesOptions } from './read-sources.js'
 export type { ScriptDigests } from './digests.js'
 export {
   ensurePackageFolders,
+  isStorePackageFolder,
   linkWarning,
   outsideLinks,
+  packageFolderOf,
   packageNameOf,
   packageReadPaths,
   packagesStamp,
   scriptPackages,
+  sidePackageFolders,
 } from './packages.js'
 export type { PackageLink, ScriptPackages, ScriptSide } from './packages.js'
 export { watchScripts } from './watch.js'

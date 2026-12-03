@@ -3,6 +3,8 @@ import { join, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions } from 'vite'
 import type { InlineConfig, Plugin } from 'vite'
+import { viewImportsPlugin } from './product-sources.js'
+import type { ImportRefusal, ProductSources } from './product-sources.js'
 
 export const VIEWS_MODULE_ID = 'virtual:wishem-product-views'
 
@@ -61,13 +63,24 @@ const viewsPlugin = (views: string): Plugin => ({
   },
 })
 
+/** The guard of the page bundle: a view cannot import a module of a product package. */
+export interface PageGuard {
+  sources: ProductSources
+  views: string
+  refusals: ImportRefusal[]
+}
+
 /** The Vite settings that build the product page of a folder of React views into `outDir`. */
-export const pageConfig = (views: string, outDir: string): InlineConfig => ({
+export const pageConfig = (views: string, outDir: string, guard?: PageGuard): InlineConfig => ({
   root: PAGE_ROOT,
   base: './',
   configFile: false,
   logLevel: 'warn',
-  plugins: [react(), viewsPlugin(views)],
+  plugins: [
+    ...(guard === undefined ? [] : [viewImportsPlugin(guard.sources, guard.views, guard.refusals)]),
+    react(),
+    viewsPlugin(views),
+  ],
   resolve: {
     conditions: ['source', ...defaultClientConditions],
     dedupe: ['react', 'react-dom'],
