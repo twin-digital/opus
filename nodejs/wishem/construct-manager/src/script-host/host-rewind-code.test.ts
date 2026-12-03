@@ -319,9 +319,12 @@ describe('a rewind during the load of the undone code (fake host)', () => {
       for (const listener of scanListeners) {
         listener(message)
       }
-      await vi.waitFor(() => {
-        expect(scanned.mock.calls.length).toBe(answers + 1)
-      })
+      await vi.waitFor(
+        () => {
+          expect(scanned.mock.calls.length).toBe(answers + 1)
+        },
+        { timeout: WAIT_LIMIT_MS },
+      )
     }
     const title = () =>
       ((hub.read().store as Model).entities[0]?.components[0]?.fields as Record<string, unknown>)[TITLE]

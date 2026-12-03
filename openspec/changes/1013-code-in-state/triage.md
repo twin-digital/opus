@@ -66,3 +66,9 @@ T5-M2 | M | line tests did not pin reason text; no test of unreadable folder lin
 T5-M3 | M | order of the code parts and wraps not in the spec | deferred | follow-up #1175: spec silent, lead confirms
 T5-I6 | I | missing code folder at the start printed two lines | fixed | watch line silenced for a role already reported; 3 tests fail under the break; re-review clean
 T5-I7 | I | views folder missing at start and made later is read only at the next event | escalated | lead ruling: no retry of the watch; spec silent, same behavior as before; recorded on follow-up #1175 for the final review
+T6-I1 | I | clause undone.has(load.digest) pinned by no test | fixed | test fails under break; 24 clauses removed one by one, 7 tests added; re-review clean
+T6-I2 | I | scenario load of a mix had no test | fixed | tests in both files; fail under a break; re-review clean
+T6-I3 | I | no-reload claim could not fail (equal titles) | fixed | distinct titles; checks reload inputs; fails under break; re-review clean
+T6-M1 | M | reloadFailed and scan error of undone code are not dropped | deferred | follow-up #1175: spec names only loads with a digest
+T6-M2 | M | spec text and scenarios differ on update/reload of restored code | deferred | follow-up #1175: spec unclear, lead confirms
+T6-I4 | I | scan helper waitFor had the default 1 s limit | fixed | WAIT_LIMIT_MS passed; 7 tests pass; text-only change to a test limit, no re-review

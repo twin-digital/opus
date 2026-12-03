@@ -25,3 +25,7 @@ Sublead 2 (2026-12-03): T4-I13 fixed (15cfb3cf), T4-I23 fixed (098ba138), re-rev
 
 - Lead decision T5-I1: the scenario "a refused type after `hub.stop()`" leaves 5.1. `hub.stop()` closes the link first, so no test of it can fail. The kept test has an honest name.
 - Lead decision T5-I7: no retry of the watch of a views folder that is made after the start. The spec is silent, and the behavior is the same as before the change. It is on #1175 for the final review. The next sublead starts at Task 6.
+
+Sublead 3 (2026-12-03):
+
+| 6 | done, re-review clean | see ship | I1-I4 fixed; M1, M2 deferred. Lead check: rule 3 sends only `loaded`, right. Node.js 24 and 26. Reports `.superpowers/t6-*.txt`. IDs `T7-` next. |
