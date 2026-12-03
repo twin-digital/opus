@@ -39,14 +39,18 @@ export interface WishEntry {
   wish: string
   text: string
   place: WishPlace
-  /** The `seq` of the input `agent/wish`. */
+  /**
+   * The `seq` of the input `agent/wish`.
+   */
   seq: number
   status: WishStatus
   tools: readonly string[]
   changes: number
   reply?: string
   problem?: AgentProblem
-  /** The `seq` of the undo. */
+  /**
+   * The `seq` of the undo.
+   */
   undone?: number
 }
 
@@ -63,7 +67,9 @@ export interface UndoEntry {
 
 export interface AgentPart {
   wishes: readonly WishEntry[]
-  /** Each wish ID that the part applied, also of an entry that left. */
+  /**
+   * Each wish ID that the part applied, also of an entry that left.
+   */
   used: readonly string[]
   undo?: UndoEntry
 }
@@ -168,7 +174,9 @@ const parseProblem = (value: unknown): AgentProblem | undefined | false => {
   return false
 }
 
-/** Returns the wish report in `value`, or `undefined` when it is not correct. */
+/**
+ * Returns the wish report in `value`, or `undefined` when it is not correct.
+ */
 const parseWishReport = (value: unknown): WishReport | undefined => {
   if (!isFields(value) || value.kind !== 'wish' || typeof value.wish !== 'string') {
     return undefined
@@ -323,7 +331,9 @@ const applyUndo = (part: AgentPart, input: RecordedInput): AgentPart => {
   return { ...part, undo: { seq: input.seq, wish: target.wish, includeLater: [...includeLater], status: 'pending' } }
 }
 
-/** Sets the full state of the entry of the report. Throws when the part has no such entry. */
+/**
+ * Sets the full state of the entry of the report. Throws when the part has no such entry.
+ */
 const setEntry = (part: AgentPart, report: WishReport): AgentPart => {
   const current = part.wishes.find((entry) => entry.wish === report.wish)
   if (current === undefined) {
@@ -381,15 +391,23 @@ export const createWishList = (): ModelSubsystem<AgentPart> => ({
 })
 
 export const agentInputs = {
-  /** The input `agent/wish`. */
+  /**
+   * The input `agent/wish`.
+   */
   wish: (payload: WishPayload): Input => ({ type: 'agent/wish', payload }),
-  /** The input `agent/stop`. */
+  /**
+   * The input `agent/stop`.
+   */
   stop: (wish: string): Input => ({ type: 'agent/stop', payload: { wish } }),
-  /** The input `agent/undo`. */
+  /**
+   * The input `agent/undo`.
+   */
   undo: (options: { includeLater?: readonly number[] } = {}): Input => ({
     type: 'agent/undo',
     payload: { includeLater: options.includeLater ?? [] },
   }),
-  /** The input `agent/report`. Only the source `agent-runner` can send it. */
+  /**
+   * The input `agent/report`. Only the source `agent-runner` can send it.
+   */
   report: (payload: WishReport | UndoReport): Input => ({ type: 'agent/report', payload }),
 }
