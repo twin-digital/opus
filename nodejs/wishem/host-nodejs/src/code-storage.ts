@@ -1,13 +1,15 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
 import { codeInputs, isCodeFileName } from '@thrashplay/wishem-core'
 import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
+import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, HubEvent, Port } from '@thrashplay/wishem-hub'
 
 import { readCodeFileSync, readCodeFolders } from './code-folders.js'
 import type { CodeFolders, CodeRead } from './code-folders.js'
-import { copyMoved, keepMoved, makeReplacedFolder, prepareChange, putBack } from './replace-file.js'
+import { copyMoved, hasHardLinks, keepMoved, makeReplacedFolder, prepareChange, putBack } from './replace-file.js'
 import type { CommitResult, OnCommitStep, PreparedChange } from './replace-file.js'
 
 /**
@@ -80,6 +82,8 @@ const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const toError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
 
+const hashOf = (text: string) => createHash('sha256').update(text).digest('hex')
+
 const identityOf = (info: fs.BigIntStats) => `${String(info.dev)}:${String(info.ino)}`
 
 const splitPath = (key: string): { role: CodeRole; name: string } => {
@@ -125,6 +129,13 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
   // The paths that the storage wrote: they are state, so a rewind removes them.
   const written = new Set<string>()
   const unremoved = new Set<string>()
+  // The hashes of the texts that the storage sent and the hub took, by path.
+  const handTexts = new Map<string, Set<string>>()
+  // The paths that a rewind replaced, with the number before the rewind.
+  const rewound = new Map<string, number>()
+  // The folders whose file system has hard links (`false`: none). A missing role is not known.
+  const links = new Map<CodeRole, boolean>()
+  let stopping = false
   const startPart = hub.read()[id] as CodePart
   for (const [key, reason] of options.first.held) {
     warned.set(key, reason)
@@ -332,6 +343,19 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
     }
     const current = part()
     if (current !== seenPart) {
+      if (event.input.type === REWIND_INPUT_TYPE) {
+        for (const key of new Set([...Object.keys(seenPart), ...Object.keys(current)])) {
+          const before = seenPart[key] as string | undefined
+          if (
+            before !== undefined &&
+            before !== (current[key] as string | undefined) &&
+            handTexts.get(key)?.has(hashOf(before)) === true &&
+            !rewound.has(key)
+          ) {
+            rewound.set(key, event.input.seq - 1)
+          }
+        }
+      }
       seenPart = current
       request('change')
     }
@@ -378,7 +402,7 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
   const putBackAside = () => {
     for (const [key, entry] of [...aside]) {
       const target = absolute(key)
-      const outcome = putBack(entry.moved, target, true, options.onCommitStep)
+      const outcome = putBack(entry.moved, target, links.get(entry.role) !== false, options.onCommitStep)
       if (outcome === 'aside') {
         continue
       }
@@ -436,9 +460,6 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
       Object.fromEntries(ROLES.filter((role) => usable.has(role)).map((role) => [role, rootOf(role)])),
       Object.fromEntries(synced),
     )
-    if (closed) {
-      return
-    }
     for (const role of ROLES) {
       const reason = read.unreadable.get(role)
       if (reason !== undefined && usable.has(role)) {
@@ -519,6 +540,9 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         blocked.delete(key)
       }
       if (disk === wanted) {
+        if (disk === sync) {
+          rewound.delete(key)
+        }
         if (disk !== sync) {
           setSynced(key, disk)
         }
@@ -536,6 +560,12 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
       }
       edits.set(key, disk ?? null)
       handPaths.push(key)
+    }
+
+    // The stop sends nothing: a path with an edit is skipped.
+    const skipped = stopping ? new Set(edits.keys()) : new Set<string>()
+    if (stopping) {
+      edits.clear()
     }
 
     // Step 3.
@@ -563,8 +593,13 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
           lines.push(`wishem: ${absolute(key)} was edited by hand at the same time, so the edit stays`)
         }
         setSynced(key, disk ?? undefined)
+        rewound.delete(key)
         if (disk === null) {
           written.delete(key)
+        } else {
+          const hashes = handTexts.get(key) ?? new Set<string>()
+          hashes.add(hashOf(disk))
+          handTexts.set(key, hashes)
         }
       }
       for (const role of folderLines) {
@@ -584,6 +619,7 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         !usable.has(role) ||
         synced.get(key) === (fresh[key] as string | undefined) ||
         read.held.has(key) ||
+        skipped.has(key) ||
         aside.has(key) ||
         blocked.has(key)
       ) {
@@ -763,13 +799,27 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         return
       }
     }
+    for (const role of new Set(items.map((item) => item.role))) {
+      if (links.has(role) || readOnly.has(role)) {
+        continue
+      }
+      const known = await hasHardLinks(rootOf(role) as string)
+      if (known !== undefined) {
+        links.set(role, known)
+      }
+      if (known === false) {
+        log(
+          `wishem: the folder ${rootOf(role) as string} has no hard links, so a save at the moment of a write can be lost`,
+        )
+      }
+    }
     for (const item of items) {
       try {
         item.prepared = await prepareChange({
           target: item.target,
           text: item.text,
           expected: item.expected,
-          hardLinks: true,
+          hardLinks: links.get(item.role) !== false,
           onStep: options.onCommitStep,
         })
         prepared.push(item)
@@ -917,7 +967,9 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         removal = undefined
         const index2 = moves.findIndex((move) => move.item === pair.item)
         const back =
-          pair.moved === undefined ? 'gone' : putBack(pair.moved, pair.item.target, true, options.onCommitStep)
+          pair.moved === undefined ?
+            'gone'
+          : putBack(pair.moved, pair.item.target, links.get(pair.item.role) !== false, options.onCommitStep)
         if (back === 'aside' && pair.moved !== undefined) {
           aside.set(pair.item.path, { moved: pair.moved, role: pair.item.role })
           out.lines.push(
@@ -985,11 +1037,29 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
     if (replaced !== undefined && !kept.some((entry) => entry.folder === replaced)) {
       removeEmpty(replaced)
     }
+    const bySeq = new Map<number, { paths: string[]; folder: string }>()
+    for (const item of out.done) {
+      const seq = rewound.get(item.path)
+      const place = out.places.get(item)
+      if (seq !== undefined) {
+        rewound.delete(item.path)
+        if (place !== undefined) {
+          const group = bySeq.get(seq) ?? { paths: [], folder: path.dirname(path.dirname(place)) }
+          group.paths.push(item.path)
+          bySeq.set(seq, group)
+        }
+      }
+    }
     for (const item of out.done) {
       const place = out.places.get(item)
       const before = place === undefined ? '' : ` (the file before it: ${place})`
       out.lines.push(
         item.text === null ? `wishem: removed ${item.target}${before}` : `wishem: wrote ${item.target}${before}`,
+      )
+    }
+    for (const [seq, group] of bySeq) {
+      out.lines.push(
+        `wishem: the rewind replaced hand edits of ${group.paths.sort().join(', ')}. They are in ${group.folder}. A rewind to ${String(seq)} restores them.`,
       )
     }
     return out
@@ -1048,6 +1118,22 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
     }
   }
 
+  const stop = async () => {
+    stopping = true
+    try {
+      await job('quiet')
+    } catch (error) {
+      log(`wishem: the code storage failed: ${message(error)}`)
+    }
+    secondRead()
+    for (const key of [...new Set([...synced.keys(), ...Object.keys(part())])].sort()) {
+      const { role } = splitPath(key)
+      if (folders[role] !== undefined && synced.get(key) !== (part()[key] as string | undefined)) {
+        log(`wishem: the process stops, and ${absolute(key)} does not hold the last change of the code`)
+      }
+    }
+  }
+
   return {
     watch: () => {
       if (watching || closed) {
@@ -1069,6 +1155,7 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         }
         watchers.clear()
         await running
+        await stop()
         for (const { fd } of identities.values()) {
           if (fd !== undefined) {
             try {

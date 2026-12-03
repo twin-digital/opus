@@ -503,7 +503,7 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
       })
       const actual = fs.linkSync.bind(fs)
       vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
-        if (!failed && String(from).endsWith('.tmp')) {
+        if (!failed && String(from).endsWith('.tmp') && !path.basename(String(from)).startsWith('.wishem.')) {
           failed = true
           throw eacces()
         }
@@ -557,6 +557,10 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
       const taken = (to: string) =>
         fs.readdirSync(path.dirname(to)).some((name) => name.toLowerCase() === path.basename(to).toLowerCase())
       vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+        if (path.basename(String(from)).startsWith('.wishem.')) {
+          link(from, to)
+          return
+        }
         log.push(`link ${plain(from)} ${plain(to)}`)
         if (String(from).endsWith('.tmp') && failLink()) {
           throw Object.assign(new Error('EACCES: permission denied, link'), { code: 'EACCES' })

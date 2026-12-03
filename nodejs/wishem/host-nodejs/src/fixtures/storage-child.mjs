@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { codeInputs, createCode } from '@thrashplay/wishem-core'
-import { createHub } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 
 import { readCodeFolders } from '../../dist/code-folders.js'
 import { attachCodeStorage } from '../../dist/code-storage.js'
@@ -21,13 +21,33 @@ const first = await readCodeFolders({ scripts })
 const hub = createHub({ subsystems: [createCode({ id: 'code', files: first.files })] })
 const person = hub.attach({ id: 'person', kind: 'input' })
 let release = () => {}
+// A stop that only a kill ends: the parent kills the process while it waits here.
+// The signal is a file in the root, written before the wait, so that the kill cannot lose it.
+const freeze = () => {
+  fs.writeFileSync(path.join(options.root, 'frozen'), '')
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120_000)
+}
 const storage = attachCodeStorage({
   hub,
   id: 'code',
   folders: { scripts },
   modelFolder: model,
   first,
-  log: (line) => process.send({ op: 'line', line }),
+  log: (line) => {
+    process.send({ op: 'line', line })
+    if (options.stopAfterLine !== undefined && line.includes(options.stopAfterLine)) {
+      freeze()
+    }
+  },
+  quietMs: options.quietMs,
+  onCommitStep:
+    options.stopAt === undefined ?
+      undefined
+    : (step, target) => {
+        if (step === options.stopAt.step && target.endsWith(options.stopAt.name)) {
+          freeze()
+        }
+      },
   onSync: (sync) => process.send({ op: 'sync', sync }),
   holdWrite:
     options.hold ?
@@ -45,6 +65,9 @@ process.on('message', async (message) => {
   if (message.op === 'send') {
     const outcome = await person.submit(codeInputs('code').setFiles(message.files))
     process.send({ op: 'sent', ok: outcome.ok })
+  } else if (message.op === 'rewind') {
+    const outcome = await person.submit(hubInputs.rewind(message.seq))
+    process.send({ op: 'rewound', ok: outcome.ok })
   } else if (message.op === 'resume') {
     release()
   } else if (message.op === 'ping') {
