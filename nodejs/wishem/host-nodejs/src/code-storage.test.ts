@@ -1,8 +1,7 @@
-import { fork } from 'node:child_process'
-import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
 
 import { codeInputs } from '@thrashplay/wishem-core'
 import { createHub, hubInputs } from '@thrashplay/wishem-hub'
@@ -16,21 +15,22 @@ import { makeRig, WAIT_MS } from './test/code.js'
 
 const QUIET = 1000
 const TEST_MS = 60_000
-// The reader process has no event for a read, so the commit waits this long at `placed`.
-const PAUSE_MS = 100
+// Rounds of reads that the reader finishes while a commit waits at `placed`.
+const READ_ROUNDS = 20
+const HOLD_LIMIT_MS = 10_000
 const A = 'export const a = 1\n'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const READER = path.join(here, 'fixtures', 'read-loop-child.mjs')
 
 describe('code storage with a real watch', () => {
   const rigs: Rig[] = []
-  const children = new Set<ChildProcess>()
+  const readers = new Set<Worker>()
 
   afterEach(async () => {
-    for (const child of children) {
-      child.kill('SIGKILL')
+    for (const reader of readers) {
+      await reader.terminate()
     }
-    children.clear()
+    readers.clear()
     for (const rig of rigs.splice(0)) {
       await rig.close()
     }
@@ -264,46 +264,42 @@ describe('code storage with a real watch', () => {
     it(
       'keeps a reader of the sidecar from seeing a sidecar with no code file',
       async () => {
-        // A pause in each commit widens the window in which the reader sees the folder.
-        const pause = new Int32Array(new SharedArrayBuffer(4))
+        const state = new Int32Array(new SharedArrayBuffer(12))
         const rig = await open({
           scripts: { 'Old.ts': A, 'Old.script.json': '{}' },
           onCommitStep: (step) => {
+            // Hold each commit at `placed` until the reader finishes rounds that start after it.
             if (step === 'placed') {
-              Atomics.wait(pause, 0, 0, PAUSE_MS)
+              const target = Atomics.load(state, 0) + READ_ROUNDS
+              for (let seen = Atomics.load(state, 0); seen < target; seen = Atomics.load(state, 0)) {
+                if (Atomics.wait(state, 0, seen, HOLD_LIMIT_MS) === 'timed-out') {
+                  throw new Error(`the reader finished no round in ${String(HOLD_LIMIT_MS)} ms`)
+                }
+              }
             }
           },
         })
-        const child = fork(READER, [JSON.stringify({ dir: rig.scripts, code: 'Old.ts', sidecar: 'Old.script.json' })], {
-          stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+        const reader = new Worker(READER, {
+          workerData: { dir: rig.scripts, code: 'Old.ts', sidecar: 'Old.script.json', shared: state.buffer },
         })
-        children.add(child)
-        await new Promise<void>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            reject(new Error('the reader sent no ready message in 20 s'))
-          }, 20_000)
-          child.once('message', () => {
-            clearTimeout(timer)
-            resolve()
-          })
-          child.once('error', reject)
-        })
+        readers.add(reader)
         await rig.send({ 'scripts/Old.ts': null, 'scripts/Old.script.json': null })
         await rig.until(() => !fs.existsSync(path.join(rig.scripts, 'Old.ts')))
         await rig.send({ 'scripts/Old.ts': 'again\n', 'scripts/Old.script.json': '{"a":1}' })
         await rig.until(() => fs.existsSync(path.join(rig.scripts, 'Old.script.json')))
-        const result = await new Promise<{ bad: number; reads: number }>((resolve, reject) => {
+        await new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => {
-            reject(new Error('the reader gave no result in 20 s'))
+            reject(new Error('the reader did not stop in 20 s'))
           }, 20_000)
-          child.once('message', (message) => {
+          reader.once('message', () => {
             clearTimeout(timer)
-            resolve(message as { bad: number; reads: number })
+            resolve()
           })
-          child.send('stop')
+          reader.once('error', reject)
+          Atomics.store(state, 2, 1)
         })
-        expect(result.reads).toBeGreaterThan(0)
-        expect(result.bad).toBe(0)
+        expect(Atomics.load(state, 0)).toBeGreaterThan(0)
+        expect(Atomics.load(state, 1)).toBe(0)
       },
       TEST_MS,
     )

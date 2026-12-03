@@ -14,7 +14,6 @@ const B = 'export const b = 1\n'
 describe('code storage jobs (mocked watch, fake timers)', () => {
   let rig: Rig
   let mock: ReturnType<typeof mockWatch>
-  const real = globalThis.setTimeout
 
   beforeEach(() => {
     mock = mockWatch()
@@ -354,11 +353,11 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
 
   describe('each result of step 6', () => {
     const enametoolong = () => Object.assign(new Error('ENAMETOOLONG: name too long, rename'), { code: 'ENAMETOOLONG' })
-    /** A real wait for the file system calls of jobs that a wrong code would run. */
-    const idle = () =>
-      new Promise<void>((resolve) => {
-        real(resolve, 250)
-      })
+    /** Fires one more watch event and waits for its sync, so a job that a wrong code started is in the counts. */
+    const barrier = async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+      await settle(rig.scripts, 'Z.ts')
+    }
     const eacces = () => Object.assign(new Error('EACCES: permission denied, link'), { code: 'EACCES' })
 
     /** Fails the placing of a temporary file at `A.ts` the first `times` calls. */
@@ -404,7 +403,7 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
         starts: 1,
         text: 'later save\n',
       },
-      { result: 'failed', arrange: () => failPlace(1), jobsEnd: true, lines: 1, starts: 1, text: A },
+      { result: 'failed', arrange: () => failPlace(100), jobsEnd: true, lines: 2, starts: 2, text: A },
       {
         result: 'blocked',
         arrange: () => {
@@ -438,14 +437,13 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
       row.arrange?.()
       await rig.send({ 'scripts/A.ts': B })
       await rig.waitSyncs(2)
-      await idle()
-      await vi.advanceTimersByTimeAsync(5000)
-      await idle()
       const count = rig.syncs.length
-      await vi.advanceTimersByTimeAsync(5000)
-      await idle()
       if (row.jobsEnd) {
-        expect(rig.syncs).toHaveLength(count)
+        expect(vi.getTimerCount()).toBe(0)
+      }
+      await barrier()
+      if (row.jobsEnd) {
+        expect(rig.syncs).toHaveLength(count + 1)
       }
       expect(starts.filter((file) => file === target('A.ts'))).toHaveLength(row.starts)
       expect(rig.lines.filter((line) => line.startsWith(`wishem: cannot write ${target('A.ts')}`))).toHaveLength(
@@ -456,17 +454,16 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
 
     it('does not write again after a failed write, prints one line, and does not start the quiet timer', async () => {
       await start({ scripts: { 'A.ts': A } })
-      const place = failPlace(1)
+      const place = failPlace(100)
       await rig.send({ 'scripts/A.ts': B })
       await rig.waitSyncs(2)
       expect(rig.syncs[1].written).toEqual([])
       expect(vi.getTimerCount()).toBe(0)
-      await idle()
-      await vi.advanceTimersByTimeAsync(10_000)
-      await idle()
-      expect(place.calls).toBe(1)
-      expect(rig.syncs).toHaveLength(2)
-      expect(rig.lines.filter((line) => line.startsWith('wishem: cannot write '))).toHaveLength(1)
+      // The barrier job is a new job: it tries once, so a job that ended at the failure has 2 calls.
+      await barrier()
+      expect(place.calls).toBe(2)
+      expect(rig.syncs).toHaveLength(3)
+      expect(rig.lines.filter((line) => line.startsWith('wishem: cannot write '))).toHaveLength(2)
     })
 
     it('tries again after a failed write at a change of the part', async () => {
