@@ -18,3 +18,15 @@ T3-M8 | M | readCodeFileSync return shape and held content are a choice | deferr
 T3-M9 | M | aside is the moved path, a choice | deferred | follow-up: D6 silent, lead confirms
 T3-M10 | M | removal fires placed and done; later file of a person keeps result done | deferred | follow-up: D6 silent, no save lost, lead confirms
 T3-M11 | M | invalid files use the budget, so a later valid file can be held | deferred | follow-up: D4 silent, lead confirms
+T3-I2 | I | repairCodeFolders could throw on an lstat outside a try | fixed | every fs call covered; hostile-input tests; re-review clean
+T3-M12 | M | line for a moved file that cannot be kept reuses the put back line | deferred | follow-up: spec gives no text, lead chooses the wording
+T3-M13 | M | failed unlink of a same-file moved name says cannot put back | deferred | follow-up: spec silent on the line, lead chooses the wording
+T3-M14 | M | failed unlink of a tmp gives a line that the list does not name | deferred | follow-up: spec gives no text, lead adds the line
+T3-M15 | M | children run dist and the test task does not build first | deferred | follow-up: tasks.md decides dist, lead confirms or adds the dependency
+T3-M16 | M | wait of a child had no settle path on an early exit | fixed | rejects on disconnect; two tests
+T3-M17 | M | runAll kept starting children after a failure | fixed | stops and kills in finally; test with two breaks
+T3-M18 | M | bigint inode test did not meet its mock | fixed | mock fits the code; fails under Number compare
+T3-M19 | M | kill test asserted at most one line | fixed | exact line counts
+T3-M20 | M | cleanup in finally of hasHardLinks could throw | fixed | cleanup in a try; mock test
+T3-M21 | M | M17 test waits 300 ms for a time | deferred | follow-up: cannot give a false pass; await the slow scenario end
+T3-M22 | M | M17 test waits for the hanging child with no own limit | deferred | follow-up: afterEach kills it, no process left

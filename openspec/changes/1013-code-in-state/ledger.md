@@ -2,10 +2,11 @@
 
 Sublead 1. Branch 1013-code-in-state. Base of the run: c88f7640. Rules file of children: `.superpowers/rules-1013.md`.
 
-The IDs of findings of Tasks 3a and 3b use the prefix `T3-` and share one number sequence (the triage check needs digits only). Task 3a used I1, M1 to M11.
+The IDs of findings of Tasks 3a and 3b use the prefix `T3-` and share one number sequence (the triage check needs digits only). Task 3a used I1, M1 to M11. Task 3b used I2, M12 to M22.
 
 | Task | Status                | Head     | Notes                                                                                                                  |
 | ---- | --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | 1    | done, re-review clean | 4bbc3909 | I1, M2 fixed; M1 deferred. Reports in `.superpowers/t1-*.txt`.                                                         |
 | 2    | done, re-review clean | 6cfe28e0 | I1, I2, M1, M2 fixed; M3 deferred (spec gap). Reports in `.superpowers/t2-*.txt`. Node.js 26 only (no real processes). |
 | 3a   | done, re-review clean | 81458549 | I1, M1 to M7 fixed; M8 to M11 deferred (spec silent). Node.js 24 and 26. Reports in `.superpowers/t3a-*.txt`.          |
+| 3b   | done, re-review clean | ab9d77ee | I2, M16 to M20 fixed; M12 to M15, M21, M22 deferred. Node.js 24 and 26. Reports in `.superpowers/t3b-*.txt`.           |
