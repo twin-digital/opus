@@ -71,7 +71,7 @@ wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
-A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits) the empty folders `product/model/definitions/`, `product/views/react/`, and `product/scripts/`, and the workspace files (see "The workspace and the install"). Its `README.txt` gives the command `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
+A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits), the empty folders `product/model/definitions/`, `product/views/react/`, and `product/scripts/`, and the workspace files (see "The workspace and the install"). Its `README.txt` gives the command `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
 
 A model folder of a project can hold `assets/` (the asset files) and `asset-files.json` (the map of the asset files). The hidden store of the bytes is `.wishem/blobs/` of the model folder. The `.gitignore` of a new project ignores `.wishem/`, `build/`, and `node_modules/`. The installed workbench holds the image reader (`image-size`) that finds the size of a picture.
 
