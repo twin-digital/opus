@@ -147,3 +147,76 @@ The key `reference` is the ID of an entity. `add-reference` refuses an ID that n
 The store applies an input only when the model after the input is correct. Otherwise, the store refuses the input with problems. Each problem has a `message` and a `path`. The part and the record of the hub do not change. An input that changes nothing keeps the same part object. Each part is frozen. An entity or an asset that an input does not change is the same object in the new part. In `add-asset`, an asset or a component with no `enabled` is added with `enabled: true`. The same applies to the component of `add-component`.
 
 `add-component` takes the key `entity` or the key `asset`, not both. The store checks the keys in this order: both keys, then `asset`, then `entity`. A payload with both keys is refused with the problem `The payload has the keys "entity" and "asset", and only one of them is allowed` at `payload`. An `asset` with no ID of an asset gives the problem `No asset has the ID "<ID>"` at `payload`, `asset`. `remove-component` finds the component in the entities, and then in the assets. An ID that no component has gives the problem `No component has the ID "<ID>"`. `remove-component-type` gives one problem for each component that has the type: first the components of the entities, and then the components of the assets, in the order of the model. When an input makes the model not correct, the store refuses the input with the problems of `validateModel`.
+
+```ts
+const hub = createHub({ subsystems: [createStore({ model })] })
+const form = hub.attach({ id: 'form', kind: 'input' })
+hub.start()
+
+const result = await form.submit(
+  storeInputs().setField({
+    component: 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05',
+    field: 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62',
+    value: 'Wishem workbench',
+  }),
+)
+// { ok: true, seq: 1 }
+
+const refused = await form.submit(storeInputs().removeEntity('e_00000000-0000-4000-8000-000000000000'))
+// { ok: false, reason: 'invalid', problems: [{ message: 'No entity has the ID "e_00000000-0000-4000-8000-000000000000"', path: ['payload', 'entity'] }] }
+```
+
+## The byte index
+
+The byte index is a model subsystem. Its part holds one entry for each content hash. It holds no address, no path, and no bytes. A script, a view, and the agent read it in the joined state.
+
+An entry has the keys `mediaType` (`<type>/<subtype>` in lowercase with no parameters) and `size` (an integer of 0 or more). For bytes with a known picture size, it also has `width` and `height` (positive integers). An entry has no other key.
+
+`createByteIndex({ id, entries? })` makes the subsystem. It throws a `ModelError` when a first entry is not correct. The one input is `<id>/add`, with `{ hash, mediaType, size, width?, height? }`. `byteIndexInputs(id).add(payload)` makes it.
+
+- A new hash adds an entry. Each other entry stays the same object.
+- The same hash with an equal entry gives the same part.
+- The same hash with a different entry is refused, because the bytes of a hash do not change.
+- An input that is not correct is refused with the reason `invalid`. Each problem has the path of its key in the payload.
+
+`normalizeMediaType(text)` removes each parameter, removes the spaces at the two ends, and changes the text to lowercase. It gives `undefined` when the result is not `<type>/<subtype>`. Each writer of an entry normalizes the media type before the `add` input.
+
+`bytesProblems(model, index, indexId)` gives the problems of each `bytes` value of the entities and the assets whose hash has no entry in `index`, or whose media type the `accept` list of its field does not accept.
+
+```ts
+const hub = createHub({
+  subsystems: [
+    createByteIndex({ id: 'bytes', entries: { [hash]: { mediaType: 'image/png', size: 75, width: 2, height: 2 } } }),
+  ],
+})
+normalizeMediaType('Image/PNG; x=1') // 'image/png'
+```
+
+## API
+
+- `validateModel(data, options?)`: checks data against the rules of the model, with the option `targets`. Returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`.
+- `ModelError`: the error with the list `problems`. `createStore` throws it for a first model that is not correct.
+- `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
+- `storeInputs(id)`: gives the functions that make the inputs of a store.
+- `createByteIndex(options)`, `byteIndexInputs(id)`, `normalizeMediaType(text)`, and `bytesProblems(model, index, indexId)`: the byte index. See "The byte index".
+- `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
+- `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
+- `isBytesHash(value)`: tells whether a value is a content hash.
+- `isMediaTypePattern(value)`: tells whether a value is `<type>/<subtype>`, `<type>/*`, or `*/*` in lowercase.
+- `acceptsMediaType(accept, mediaType)`: tells whether one item of the list `accept` matches a media type.
+- `coversMediaType(accept, pattern)`, `meetsRequirement`, `findComponent`, `checkComponentReference`, `componentTargets`, `describeRequirementItem`, and `isFieldRequirementList`: the lookup of the target of a component reference. See "Component references".
+- `fieldName(label)`, `propNames(definition, reserved?)`, `newPropMap(definition, reserved?)`, `mappedProps(props, definition, reserved?)`, `isPropName(name)`, and the type `PropMap`: the label rule of the prop names of a sidecar. The names of a prop map come from the labels of the fields: `fieldName` joins the words of a label in camel case. `reserved` is a list of names that no field can use (default: none). A renderer and the scripts use this rule.
+- `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
+
+## Migration of a model folder of the earlier form
+
+A model folder of the earlier form has an entity with a `components` record from the ID of a component type to a record of fields. `validateModel` refuses that form with a problem at `components`. To migrate the file `state.json`, do these steps:
+
+1. Change the `components` record of each entity to a list. Write the components in the order that you want.
+2. Give each component the keys `id`, `type`, `enabled`, and `fields`. Set `type` to the old key, and `fields` to the old record.
+3. Make an ID `c_<UUID in lowercase>` for each component. Use a different ID for each component of the model.
+4. Add `"enabled": true` to each entity and each component. The default is `true`, and the explicit flag keeps the file stable.
+
+## No Node.js API
+
+The core uses no Node.js API, because it runs in a web browser. The command `pnpm build --filter @thrashplay/wishem-core` compiles the source files without the Node.js types. It fails when a source file uses a Node.js module or global. Test files can use Node.js APIs.
