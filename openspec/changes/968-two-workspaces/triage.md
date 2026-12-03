@@ -8,4 +8,6 @@ T2-M3 | M | no real-process test of execArgv of play | deferred | follow-up #117
 T2-I3 | I | link deeper than entry level inside a package folder gives the model | fixed | commit 0f3c5715, recursive walk
 T2-M4 | M | two table rows of the container table malformed | fixed | commit 0f3c5715, text-only
 T2-M5 | M | two mutants of outsideLinks survive the unit tests | deferred | follow-up #1175
-T2-I4 | I | no walk below a side node_modules or .pnpm that is itself a link inside the project | escalated | open after two fix rounds; stop
+T2-I4 | I | no walk below a side node_modules or .pnpm that is itself a link inside the project | fixed | commit d476fdd5, lead ruling (a link at a package folder counts as outside), re-reviewed
+T2-M6 | M | no test shows one walk for each start at the call sites | deferred | follow-up #1175; the walk count is tested at scriptProcessOptions
+Note: the code check relationship "Reads the types" moved from Task 2 to Task 3 (tasks.md 3.5), so the container diagram matches the code at the end of each task.
