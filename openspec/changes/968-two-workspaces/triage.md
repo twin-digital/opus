@@ -11,7 +11,9 @@ T2-M5 | M | two mutants of outsideLinks survive the unit tests | deferred | foll
 T2-I4 | I | no walk below a side node_modules or .pnpm that is itself a link inside the project | fixed | commit d476fdd5, lead ruling (a link at a package folder counts as outside), re-reviewed
 T2-M6 | M | no test shows one walk for each start at the call sites | deferred | follow-up #1175; the walk count is tested at scriptProcessOptions
 Note: the code check relationship "Reads the types" moved from Task 2 to Task 3 (tasks.md 3.5), so the container diagram matches the code at the end of each task.
-T3-C1 | C | specifier with .. after the package name reads the other side | escalated | Critical; stop at once, lead decides the fix
-T3-I1 | I | no test for the order own dependency before other side | escalated | held with the stop of T3-C1; fix with it
-T3-I2 | I | no test for the registerPackage refusal of a folder without node_modules | escalated | held with the stop of T3-C1; fix with it
-T3-M1 | M | read-spy test of the other side fails at the length assertion first | deferred | follow-up #1175
+T3-C1 | C | specifier with .. after the package name reads the other side | escalated | Critical; lead ruling: rule refuses leaving subpaths and host checks the real path; fixed 64182123, re-reviewed
+T3-I1 | I | no test for the order own dependency before other side | fixed | commit 64182123, lead ruling; re-reviewed
+T3-I2 | I | no test for the registerPackage refusal of a folder without node_modules | fixed | commit 64182123, guard kept (lead ruling), test and Security line added; re-reviewed
+T3-M1 | M | read-spy test of the other side fails at the length assertion first | fixed | commit 64182123, png types add no problem
+Ruling (lead) T3: C1 fix = the rule refuses a subpath with a `..`, `.`, absolute or empty segment or a backslash, and the host refuses a resolution whose real path is outside the permitted package folder; a test for each. I1: test for the rule order. I2: keep the registerPackage guard, add a test and a line in design-record.md Security.
+T3-M2 | M | a link in a package to a folder outside makes TypeScript read that folder's package.json before the refusal | deferred | follow-up #1175; no content shown, no .d.ts read
