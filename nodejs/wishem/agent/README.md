@@ -34,6 +34,32 @@ The session attaches one input port with the wish ID as its ID to the hub. Each 
 
 `WishSession.close()` removes the token and closes the port. The server refuses the token of a closed session with `401`. `ToolServer.close()` closes each session, ends the open connections, stops to listen, and releases the port.
 
+## The wish list
+
+`createWishList()` makes the model subsystem `agent`. It has no Node.js API, so a browser page can import it from the subpath `@thrashplay/wishem-agent/wishes`. The root entry exports it too.
+
+The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, and the reply, the problem, or `undone`.
+
+The status of an entry is `running`, `stopping`, `done`, `stopped`, or `failed`. One wish runs at a time.
+
+| Input          | Payload                                                | Effect                                                                                  |
+| -------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `agent/wish`   | `wish`, `text`, optional `place`, `selection`, `turns` | Adds an entry with the status `running`. The text has at most 20000 characters.         |
+| `agent/stop`   | `wish`                                                 | Sets the status of the running wish to `stopping`.                                      |
+| `agent/undo`   | optional `includeLater`: a list of at most 100 `seq`s  | Sets a pending undo for the last wish that has changes and is not undone.               |
+| `agent/report` | a `WishReport` or an `UndoReport`                      | Sets the full state of an entry, or `undo`. Only the source `agent-runner` can send it. |
+
+`agentInputs` makes each input. A refused input changes nothing. The hub gives the reason `invalid` and the problems.
+
+```json
+{
+  "type": "agent/wish",
+  "payload": { "wish": "wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73", "text": "make the color fill flicker" }
+}
+```
+
+The result is `{ "ok": true, "seq": 41 }`. A second wish while the first runs gives the reason `invalid` and the problem `A wish runs. Stop it or wait for its reply.` After the end, the entry has the status `done`, the tool names, `changes`, and the `reply`.
+
 ## The code checker
 
 `createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, and the text of the generated types. The checker needs no tool server and no hub. It writes no file and runs no code of the designer.

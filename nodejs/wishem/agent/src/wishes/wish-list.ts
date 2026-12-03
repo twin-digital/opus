@@ -1,0 +1,395 @@
+import { InputRefusedError } from '@thrashplay/wishem-hub'
+import type { Input, InputProblem, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
+import { AGENT_ID, AGENT_RUNNER_ID, isWishId } from './ids.js'
+
+export type WishPlace =
+  { kind: 'wish-box' } | { kind: 'component-type'; target: 'workbench' | 'product'; componentType: string }
+
+export interface WishTurn {
+  wish: string
+  reply: string
+}
+
+export interface WishPayload {
+  wish: string
+  text: string
+  place?: WishPlace
+  selection?: string[]
+  turns?: WishTurn[]
+}
+
+export type WishStatus = 'running' | 'stopping' | 'done' | 'stopped' | 'failed'
+
+export type AgentProblemCode =
+  | 'not-installed'
+  | 'not-logged-in'
+  | 'usage-limit'
+  | 'tools-not-allowed'
+  | 'no-tool-server'
+  | 'time'
+  | 'rewound'
+  | 'failed'
+
+export interface AgentProblem {
+  code: AgentProblemCode
+  message: string
+}
+
+export interface WishEntry {
+  wish: string
+  text: string
+  place: WishPlace
+  /** The `seq` of the input `agent/wish`. */
+  seq: number
+  status: WishStatus
+  tools: readonly string[]
+  changes: number
+  reply?: string
+  problem?: AgentProblem
+  /** The `seq` of the undo. */
+  undone?: number
+}
+
+export interface UndoEntry {
+  seq: number
+  wish: string
+  includeLater: readonly number[]
+  status: 'pending' | 'done' | 'refused'
+  problem?: string
+  rewind?: number
+  later?: readonly string[]
+  laterSeqs?: readonly number[]
+}
+
+export interface AgentPart {
+  wishes: readonly WishEntry[]
+  /** Each wish ID that the part applied, also of an entry that left. */
+  used: readonly string[]
+  undo?: UndoEntry
+}
+
+export interface WishReport {
+  kind: 'wish'
+  wish: string
+  status: WishStatus
+  tools: readonly string[]
+  changes: number
+  reply?: string
+  problem?: AgentProblem
+  undone?: number
+}
+
+export interface UndoReport {
+  kind: 'undo'
+  seq: number
+  wish: string
+  includeLater: readonly number[]
+  status: 'done' | 'refused'
+  problem?: string
+  rewind?: number
+  later?: readonly string[]
+  laterSeqs?: readonly number[]
+  entry?: WishReport
+}
+
+const MAX_WISHES = 100
+const MAX_TEXT = 20000
+const MAX_SELECTION = 100
+const MAX_TURNS = 20
+const MAX_INCLUDE_LATER = 100
+
+const STATUSES: readonly string[] = ['running', 'stopping', 'done', 'stopped', 'failed']
+const CODES: readonly string[] = [
+  'not-installed',
+  'not-logged-in',
+  'usage-limit',
+  'tools-not-allowed',
+  'no-tool-server',
+  'time',
+  'rewound',
+  'failed',
+]
+
+const BAD_WISH_ID_FORM = 'A wish ID has the form wish-<UUID in lowercase>.'
+
+type Fields = Record<string, unknown>
+
+const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const fieldsOf = (payload: unknown): Fields => (isFields(payload) ? payload : {})
+
+const refuse = (message: string, path?: readonly (string | number)[]): never => {
+  throw new InputRefusedError([path ? { message, path } : { message }])
+}
+
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+const isNonNegativeInteger = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0
+
+const isIntegers = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'number' && Number.isInteger(item))
+
+const isRunning = (entry: WishEntry): boolean => entry.status === 'running' || entry.status === 'stopping'
+
+const parsePlace = (value: unknown): WishPlace | undefined => {
+  if (!isFields(value)) {
+    return undefined
+  }
+  if (value.kind === 'wish-box') {
+    return { kind: 'wish-box' }
+  }
+  const { target, componentType } = value
+  if (
+    value.kind === 'component-type' &&
+    (target === 'workbench' || target === 'product') &&
+    typeof componentType === 'string' &&
+    componentType !== ''
+  ) {
+    return { kind: 'component-type', target, componentType }
+  }
+  return undefined
+}
+
+const parseProblem = (value: unknown): AgentProblem | undefined | false => {
+  if (value === undefined) {
+    return undefined
+  }
+  if (
+    isFields(value) &&
+    typeof value.code === 'string' &&
+    CODES.includes(value.code) &&
+    typeof value.message === 'string'
+  ) {
+    return { code: value.code as AgentProblemCode, message: value.message }
+  }
+  return false
+}
+
+/** Returns the wish report in `value`, or `undefined` when it is not correct. */
+const parseWishReport = (value: unknown): WishReport | undefined => {
+  if (!isFields(value) || value.kind !== 'wish' || typeof value.wish !== 'string') {
+    return undefined
+  }
+  const { status, tools, changes, reply, undone } = value
+  const problem = parseProblem(value.problem)
+  if (
+    typeof status !== 'string' ||
+    !STATUSES.includes(status) ||
+    !isStrings(tools) ||
+    !isNonNegativeInteger(changes) ||
+    (reply !== undefined && typeof reply !== 'string') ||
+    problem === false ||
+    (undone !== undefined && !isNonNegativeInteger(undone))
+  ) {
+    return undefined
+  }
+  return {
+    kind: 'wish',
+    wish: value.wish,
+    status: status as WishStatus,
+    tools: [...tools],
+    changes,
+    ...(reply === undefined ? {} : { reply }),
+    ...(problem === undefined ? {} : { problem }),
+    ...(undone === undefined ? {} : { undone }),
+  }
+}
+
+const parseUndoReport = (value: unknown): UndoReport | undefined => {
+  if (!isFields(value) || value.kind !== 'undo' || typeof value.wish !== 'string') {
+    return undefined
+  }
+  const { seq, includeLater, status, problem, rewind, later, laterSeqs } = value
+  const entry = value.entry === undefined ? undefined : parseWishReport(value.entry)
+  if (
+    !isNonNegativeInteger(seq) ||
+    !isIntegers(includeLater) ||
+    (status !== 'done' && status !== 'refused') ||
+    (problem !== undefined && typeof problem !== 'string') ||
+    (rewind !== undefined && !isNonNegativeInteger(rewind)) ||
+    (later !== undefined && !isStrings(later)) ||
+    (laterSeqs !== undefined && !isIntegers(laterSeqs)) ||
+    (value.entry !== undefined && entry === undefined)
+  ) {
+    return undefined
+  }
+  return {
+    kind: 'undo',
+    seq,
+    wish: value.wish,
+    includeLater: [...includeLater],
+    status,
+    ...(problem === undefined ? {} : { problem }),
+    ...(rewind === undefined ? {} : { rewind }),
+    ...(later === undefined ? {} : { later: [...later] }),
+    ...(laterSeqs === undefined ? {} : { laterSeqs: [...laterSeqs] }),
+    ...(entry === undefined ? {} : { entry }),
+  }
+}
+
+const refuseBusy = (part: AgentPart): void => {
+  if (part.wishes.some(isRunning)) {
+    refuse('A wish runs. Stop it or wait for its reply.')
+  }
+  if (part.undo?.status === 'pending') {
+    refuse('An undo runs. Wait for its result.')
+  }
+}
+
+const applyWish = (part: AgentPart, input: RecordedInput): AgentPart => {
+  refuseBusy(part)
+  const fields = fieldsOf(input.payload)
+  const problems: InputProblem[] = []
+  const add = (message: string, key: string): number => problems.push({ message, path: ['payload', key] })
+
+  const { wish, text, selection, turns } = fields
+  if (typeof wish !== 'string') {
+    add(`The wish ID is not correct. ${BAD_WISH_ID_FORM}`, 'wish')
+  } else if (!isWishId(wish)) {
+    add(`The wish ID "${wish}" is not correct. ${BAD_WISH_ID_FORM}`, 'wish')
+  } else if (part.used.includes(wish)) {
+    add(`The wish ID "${wish}" is in use.`, 'wish')
+  }
+  if (typeof text !== 'string' || text.trim() === '') {
+    add('The text of a wish is empty.', 'text')
+  } else if (text.length > MAX_TEXT) {
+    add(`The text of a wish has more than ${MAX_TEXT} characters.`, 'text')
+  }
+  const place = fields.place === undefined ? ({ kind: 'wish-box' } as const) : parsePlace(fields.place)
+  if (place === undefined) {
+    add('The place is not correct.', 'place')
+  }
+  if (selection !== undefined) {
+    if (!isStrings(selection)) {
+      add('The selection is not correct.', 'selection')
+    } else if (selection.length > MAX_SELECTION) {
+      add(`More than ${MAX_SELECTION} IDs are selected.`, 'selection')
+    }
+  }
+  if (turns !== undefined) {
+    const valid =
+      Array.isArray(turns) &&
+      turns.every((turn) => isFields(turn) && typeof turn.wish === 'string' && typeof turn.reply === 'string')
+    if (!valid) {
+      add('The turns are not correct.', 'turns')
+    } else if (turns.length > MAX_TURNS) {
+      add(`More than ${MAX_TURNS} turns are given.`, 'turns')
+    }
+  }
+  if (problems.length > 0 || typeof wish !== 'string' || typeof text !== 'string' || place === undefined) {
+    throw new InputRefusedError(problems)
+  }
+
+  const entry: WishEntry = { wish, text, place, seq: input.seq, status: 'running', tools: [], changes: 0 }
+  return { ...part, wishes: [...part.wishes, entry].slice(-MAX_WISHES), used: [...part.used, wish] }
+}
+
+const applyStop = (part: AgentPart, input: RecordedInput): AgentPart => {
+  const running = part.wishes.find(isRunning)
+  if (running === undefined) {
+    return refuse('No wish runs.')
+  }
+  const { wish } = fieldsOf(input.payload)
+  if (typeof wish !== 'string') {
+    return refuse(`The wish ID is not correct. ${BAD_WISH_ID_FORM}`, ['payload', 'wish'])
+  }
+  if (wish !== running.wish) {
+    return refuse(`The wish ${wish} does not run.`, ['payload', 'wish'])
+  }
+  if (running.status === 'stopping') {
+    return part
+  }
+  return { ...part, wishes: part.wishes.map((entry) => (entry === running ? { ...entry, status: 'stopping' } : entry)) }
+}
+
+const applyUndo = (part: AgentPart, input: RecordedInput): AgentPart => {
+  const { includeLater = [] } = fieldsOf(input.payload)
+  if (!isIntegers(includeLater) || includeLater.length > MAX_INCLUDE_LATER) {
+    return refuse('The includeLater list is not correct.', ['payload', 'includeLater'])
+  }
+  if (part.wishes.some(isRunning)) {
+    return refuse('Stop the wish before you undo it.')
+  }
+  if (part.undo?.status === 'pending') {
+    return refuse('An undo runs. Wait for its result.')
+  }
+  const target = part.wishes.findLast((entry) => entry.changes >= 1 && entry.undone === undefined)
+  if (target === undefined) {
+    return refuse('No wish of this run has a change to undo.')
+  }
+  return { ...part, undo: { seq: input.seq, wish: target.wish, includeLater: [...includeLater], status: 'pending' } }
+}
+
+/** Sets the full state of the entry of the report. Throws when the part has no such entry. */
+const setEntry = (part: AgentPart, report: WishReport): AgentPart => {
+  const current = part.wishes.find((entry) => entry.wish === report.wish)
+  if (current === undefined) {
+    return refuse(`The wish ${report.wish} is not in the part.`)
+  }
+  const { kind: _kind, ...state } = report
+  const next: WishEntry = {
+    text: current.text,
+    place: current.place,
+    seq: current.seq,
+    ...state,
+  }
+  return { ...part, wishes: part.wishes.map((entry) => (entry === current ? next : entry)) }
+}
+
+const applyReport = (part: AgentPart, input: RecordedInput): AgentPart => {
+  if (input.source !== AGENT_RUNNER_ID) {
+    return refuse('Only the agent subsystem can report a wish.')
+  }
+  const payload = input.payload
+  const wishReport = parseWishReport(payload)
+  if (wishReport !== undefined) {
+    return setEntry(part, wishReport)
+  }
+  const undoReport = parseUndoReport(payload)
+  if (undoReport === undefined) {
+    return refuse('The report is not correct.', ['payload'])
+  }
+  const { kind: _kind, entry, ...undo } = undoReport
+  const next = entry === undefined ? part : setEntry(part, entry)
+  return { ...next, undo }
+}
+
+/**
+ * The model subsystem `agent`. Its part holds the wishes of the run (at most 100), the IDs of each wish
+ * that it applied, and the pending or last undo. It applies `agent/wish`, `agent/stop`, `agent/undo`, and
+ * `agent/report`. Only the source `agent-runner` can report.
+ */
+export const createWishList = (): ModelSubsystem<AgentPart> => ({
+  id: AGENT_ID,
+  inputs: ['agent/wish', 'agent/stop', 'agent/undo', 'agent/report'],
+  initial: { wishes: [], used: [] },
+  apply: (part, input) => {
+    switch (input.type) {
+      case 'agent/wish':
+        return applyWish(part, input)
+      case 'agent/stop':
+        return applyStop(part, input)
+      case 'agent/undo':
+        return applyUndo(part, input)
+      default:
+        return applyReport(part, input)
+    }
+  },
+})
+
+export const agentInputs = {
+  /** The input `agent/wish`. */
+  wish: (payload: WishPayload): Input => ({ type: 'agent/wish', payload }),
+  /** The input `agent/stop`. */
+  stop: (wish: string): Input => ({ type: 'agent/stop', payload: { wish } }),
+  /** The input `agent/undo`. */
+  undo: (options: { includeLater?: readonly number[] } = {}): Input => ({
+    type: 'agent/undo',
+    payload: { includeLater: options.includeLater ?? [] },
+  }),
+  /** The input `agent/report`. Only the source `agent-runner` can send it. */
+  report: (payload: WishReport | UndoReport): Input => ({ type: 'agent/report', payload }),
+}
