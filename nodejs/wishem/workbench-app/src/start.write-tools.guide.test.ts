@@ -3,7 +3,7 @@
 // workbench, with real files and real processes. `play` runs before the writes. The page is in `tests/write-tools.guide.spec.ts`.
 // Local times (Node.js 24): start 0.41 s, first call 0.49 s, each other wait at most 0.06 s. The limits are 25 s (start), 10 s (call),
 // 20 s (reload), and 15 s (other waits). The timeout of a test is above the sum of its limits.
-import { existsSync, lstatSync, readFileSync, readdirSync, symlinkSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
@@ -244,8 +244,8 @@ describe('the test guide of the write tools', () => {
       lines.some((line) => line.startsWith('wishem: product: the rewind replaced hand edits of scripts/Count.ts')),
     ).toBe(true)
     await until(() => reloads(guide, 'Count') > reloadsAtEdit + 1, 'the reload after the rewind to P', RELOAD_MS)
-    expect(countOf(play)).toBeGreaterThanOrEqual(toP.before)
     expect(await driven.advance()).toBe(1)
+    expect(countOf(play)).toBe(toP.before + 1)
 
     const toH = await rewindTo(H)
     await until(
@@ -341,6 +341,8 @@ describe('the test guide of the write tools', () => {
     )
     expect(read(countTs)).toBe(firstCount)
     expect(lstatSync(leak).isSymbolicLink()).toBe(true)
+    expect(readlinkSync(leak)).toBe('/etc/hostname')
+    expect(codeOf(workbench, 'product-code')).not.toHaveProperty(['scripts/Leak.ts'])
     expect(readdirSync(folders.scripts)).not.toContain('Leak.script.json')
   })
 })
