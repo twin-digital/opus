@@ -332,3 +332,21 @@ const watch = await watchProductScripts(folder, port, set, {
 })
 watch.close()
 ```
+
+## The replay of a record with code
+
+`recordedLibrary({ record, code?, part })` (entry `node`) makes the `ScriptLibrary` for the replay of `record` in a process that has no scripts folder. `code` is the record of the workbench that holds the code. The default is `record`. `part` is the code part: `code` for a record of the workbench, and `product-code` for the record of a product construct.
+
+- `codeVersions(record, part)` gives each different code part of a record, in the order of the sequence numbers. It covers the part of the start, each `set-files` of the part, and the target of each `hub/rewind`.
+- For each version that the record needs (the part `update` of its start and each `update/reload`), the function takes the first code with the digest of that version. It writes the `scripts/` files of that code to a new temporary folder, loads them with `loadScriptSet`, compares the digest again, and removes the folder.
+- A version with no code, or with code that does not load (an import of `./lib/x.ts` or of a package that the process does not have), has no set. The function does not reject. The replay gives the error `The version <n> of the scripts is not loaded in this process.`.
+- The library gets the version 1 as an empty set with the digest `""` when no code is found for it. The replay then gives the error that the version 1 is not the version of the record.
+
+The function runs the code of the designer in the process that calls it. Never call it in the workbench process.
+
+```ts
+import { recordedLibrary } from '@thrashplay/wishem-construct-manager/node'
+
+// Give `library` to `createUpdate({ store, library })` of the hub that replays `productRecord`.
+const library = await recordedLibrary({ record: productRecord, code: workbenchRecord, part: 'product-code' })
+```
