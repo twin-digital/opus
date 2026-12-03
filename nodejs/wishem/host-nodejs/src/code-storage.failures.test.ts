@@ -451,8 +451,10 @@ describe.skipIf(process.platform === 'win32')('a FIFO at the hold point, in a ch
       await until(() => messages.some((message) => message.op === 'pong'))
       expect(fs.lstatSync(file).isFIFO()).toBe(true)
       expect(
-        messages.filter((message) => message.op === 'line').map((message) => message.line?.replace(root, '<root>')),
-      ).toContain('wishem: <root>/scripts/Color.ts is not written: it is not a regular file')
+        messages
+          .filter((message) => message.op === 'line' && message.line?.includes('Color.ts'))
+          .map((message) => message.line?.replace(root, '<root>')),
+      ).toEqual(['wishem: <root>/scripts/Color.ts is not kept in the state: it is not a regular file'])
       child.send({ op: 'close' })
       await until(() => messages.some((message) => message.op === 'closed'))
       expect(fs.readdirSync(path.join(root, 'scripts')).filter((name) => /\.(tmp|wishem-old)$/.test(name))).toEqual([])

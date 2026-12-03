@@ -338,10 +338,12 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
   })
 
   const warnOnce = (key: string, reason: string, line: string) => {
-    if (warned.get(key) !== reason) {
-      warned.set(key, reason)
-      log(line)
+    if (warned.get(key) === reason) {
+      return false
     }
+    warned.set(key, reason)
+    log(line)
+    return true
   }
 
   const secondRead = () => {
@@ -490,10 +492,13 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
           foreign.add(key)
         }
         if (reason !== undefined) {
-          warnOnce(key, reason, `wishem: ${absolute(key)} is not kept in the state: ${reason}`)
+          const named = warnOnce(key, reason, `wishem: ${absolute(key)} is not kept in the state: ${reason}`)
           if (wanted !== sync && !unwritten.has(key)) {
             unwritten.add(key)
-            log(`wishem: ${absolute(key)} is not written: ${reason}`)
+            // one line per job names the file
+            if (!named) {
+              log(`wishem: ${absolute(key)} is not written: ${reason}`)
+            }
           }
         }
         continue
