@@ -27,3 +27,6 @@ T3-M1 | M | single-line doc comments and header comment | fixed | made multi-lin
 T3-M2 | M | the kill does not reach a process group | rejected | design D6 gives no group kill
 T3-M3 | M | void send of the loaded message stays green | deferred | follow-up: no real input shows it
 T3-M4 | M | no test that the reaper kills after the parent dies | deferred | follow-up: kill logic is in construct-manager
+T4-I1 | I | hostile-stack test cannot fail on a layout with no package | fixed | layout with a package; break shown in 3a7853d8
+T4-M1 | M | Wishem-frame it.each tests run on an empty side | fixed | removed; layout tests cover it
+T4-M2 | M | single-line doc comments, semicolon sentence | fixed | multi-line, two sentences

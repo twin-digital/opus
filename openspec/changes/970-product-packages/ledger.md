@@ -8,3 +8,4 @@ Base c99034d9 on main b804b201.
 - T3 done (4 subtasks): implementer, review 4 I 2 M, fix, re-review 0 I 2 M. Node 24+26 on real-process tests; render --check passes.
 - Step M done: cf415b97 (merge of main with #876; docs merged, render --check passes; product-build lint, typecheck, test on Node 24+26).
 - T4 STOP (plan fault, D8): 4.1 done in 49ead783. 4.2 not done: scriptPackages reads pnpm-workspace.yaml and side package.json, which the permission model of the check process denies (ERR_ACCESS_DENIED), so packageFolder stays undefined. Uncommitted 4.2 edits in the worktree. Report: .superpowers/T4-implementer.txt.
+- T4 done (A11 applied): a2abbbf9, fix 3a7853d8. Review 1 I 2 M fixed; re-review 0. A5 breaks (Wishem frame, other side, derivation, root, hostile catch) all caught. Node 24+26 on real-process tests.
