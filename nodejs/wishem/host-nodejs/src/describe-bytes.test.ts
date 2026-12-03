@@ -76,6 +76,30 @@ describe('describeBytes of an image', () => {
   })
 })
 
+describe('describeBytes of an image with a wrong signature', () => {
+  const changed = (data: Uint8Array, index: number) => {
+    const copy = new Uint8Array(data)
+    copy[index] = (copy[index] ?? 0) ^ 0xff
+    return copy
+  }
+
+  const signatures: [string, string, Uint8Array, number[]][] = [
+    ['png', 'image/png', RING, [0, 1, 2, 3, 4, 5, 6, 7]],
+    ['jpeg', 'image/jpeg', jpeg(30, 20), [0, 1, 2]],
+    ['gif', 'image/gif', gif(7, 5), [0, 1, 2, 3, 4, 5]],
+    ['webp', 'image/webp', webp(9, 4), [0, 1, 2, 3, 8, 9, 10, 11]],
+  ]
+
+  it.each(
+    signatures.flatMap(([name, mediaType, data, indexes]) =>
+      indexes.map((index) => [name, index, mediaType, data] as const),
+    ),
+  )('does not find %s when the byte %i is wrong', (_name, index, mediaType, data) => {
+    const entry = describeBytes(changed(data, index))
+    expect(entry).toEqual({ mediaType: 'application/octet-stream', size: data.length })
+  })
+})
+
 describe('describeBytes of other bytes', () => {
   it('gives application/octet-stream for text in a file with the extension png', () => {
     expect(describeBytes(text('hello'), { extension: '.png' })).toEqual({

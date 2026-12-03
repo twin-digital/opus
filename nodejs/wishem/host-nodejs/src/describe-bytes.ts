@@ -19,6 +19,14 @@ const EXTENSION_TYPES: Record<string, string> = {
   '.mp3': 'audio/mpeg',
 }
 
+const SIGNATURES: Record<string, number[]> = {
+  png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  jpg: [0xff, 0xd8, 0xff],
+}
+
+const hasSignature = (type: string, data: Uint8Array) =>
+  (SIGNATURES[type] ?? []).every((byte, index) => data[index] === byte)
+
 const OCTET_STREAM = 'application/octet-stream'
 
 const isPositiveInteger = (value: unknown): value is number =>
@@ -36,7 +44,7 @@ export const describeBytes = (data: Uint8Array, hint: { mediaType?: string; exte
   try {
     const found = imageSize(data)
     const mediaType = found.type === undefined ? undefined : IMAGE_TYPES[found.type]
-    if (mediaType !== undefined) {
+    if (found.type !== undefined && mediaType !== undefined && hasSignature(found.type, data)) {
       return withSize(mediaType, size, found.width, found.height)
     }
   } catch {
