@@ -98,3 +98,5 @@ F-M1 | M | test of #1188 hides the cause of its failure | fixed | test checks th
 F-M2 | M | temporary file of a cut write stays in the code folder | deferred | follow-up #1175
 F-M3 | M | valid code file name can be too long for the moved name | deferred | follow-up #1175
 F-M4 | M | a put back can leave the moved name | deferred | follow-up #1175
+R-M1 | M | a script can import a helper that the part does not hold (sub folder, excluded name, outside file) | deferred | follow-up #1175
+R-I1 | I | a view file that is a link or above the limit is served and run, but the part does not hold it | fixed | the page server refuses it (plugin wishem-view-files, one rule: readCodeFile of scripts) and productViewPairs skips it; one line names file and reason; 7 tests in view-files.test.ts and 1 in start.code.test.ts

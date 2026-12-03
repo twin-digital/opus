@@ -27,12 +27,17 @@ At the start, the code part SHALL hold the text of each code file of the scripts
 
 ### Requirement: A file that is not a regular text file is not state
 
-The storage SHALL NOT read and SHALL NOT write a code file name that is a symbolic link, a folder, or a special file. It SHALL NOT take a file that is not UTF-8 text, holds U+0000, or is above a limit of the code part. It SHALL print one line that names the file and the reason. While the disk has such a file, the storage SHALL NOT write or remove it.
+The storage SHALL NOT read and SHALL NOT write a code file name that is a symbolic link, a folder, or a special file. It SHALL NOT take a file that is not UTF-8 text, holds U+0000, or is above a limit of the code part. It SHALL print one line that names the file and the reason. While the disk has such a file, the storage SHALL NOT write or remove it. The page server of the workbench SHALL NOT serve or run a view file that is not state, and the start script SHALL print one line that names the file and the reason.
 
 #### Scenario: A link out of the folder
 
 - **WHEN** `Leak.ts` of the scripts folder is a symbolic link to a file out of the folder, at the start, or made while the construct runs
 - **THEN** the part does not hold the text of the target, the terminal shows one line that names `Leak.ts`, and no write changes the link or its target
+
+#### Scenario: A view file that is not state
+
+- **WHEN** `Leak.tsx` of a views folder (workbench or product) is a symbolic link, or `Big.tsx` is above the limit
+- **THEN** the terminal shows one line that names the file and the reason, the page server refuses the file, and the product view list does not hold it
 
 #### Scenario: A rewind to a file that is now a link
 

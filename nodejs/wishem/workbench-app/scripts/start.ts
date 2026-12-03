@@ -1,7 +1,7 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
-import { existsSync, readdirSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -42,6 +42,7 @@ import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
+import { logRefusedViewFiles, productViewPairs, viewFilesPlugin } from './view-files.ts'
 
 export interface WorkbenchOptions {
   /** Default: the model folder of the base workbench. */
@@ -143,25 +144,6 @@ const checkScripts = async (folder: string, log: (line: string) => void) => {
   throw new StartError('the product scripts cannot be loaded')
 }
 
-interface ProductViewPair {
-  sidecar: string
-  view: string
-}
-
-/** The pairs of a sidecar and a view file in the folder. */
-const productViewPairs = (folder: string): ProductViewPair[] => {
-  const names = readdirSync(folder)
-  return names
-    .filter((name) => name.endsWith(SIDECAR_SUFFIX))
-    .map((name) => name.slice(0, -SIDECAR_SUFFIX.length))
-    .filter((base) => names.includes(`${base}${VIEW_SUFFIX}`))
-    .sort()
-    .map((base) => ({
-      sidecar: `/@fs${resolve(folder, `${base}${SIDECAR_SUFFIX}`)}`,
-      view: `/@fs${resolve(folder, `${base}${VIEW_SUFFIX}`)}`,
-    }))
-}
-
 const isProductViewFile = (path: string) =>
   path.endsWith(SIDECAR_SUFFIX) || (path.endsWith(VIEW_SUFFIX) && !path.endsWith(TEST_VIEW_SUFFIX))
 
@@ -190,9 +172,14 @@ const productViewsPlugin = (folder: string | undefined): Plugin => ({
       if (folder !== undefined) {
         invalidateFolder(server, folders)
       }
-      response.setHeader('Content-Type', 'application/json')
-      response.setHeader('Cache-Control', 'no-store')
-      response.end(JSON.stringify({ views: folder === undefined ? [] : productViewPairs(folder) }))
+      const pairs = folder === undefined ? Promise.resolve([]) : productViewPairs(folder)
+      pairs
+        .then((views) => {
+          response.setHeader('Content-Type', 'application/json')
+          response.setHeader('Cache-Control', 'no-store')
+          response.end(JSON.stringify({ views }))
+        })
+        .catch(next)
     })
     if (folder === undefined) {
       return
@@ -518,6 +505,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   if (productCode !== undefined && product !== undefined) {
     await repairCodeFolders({ folders: productCode, modelFolder: product, log: productLog })
   }
+  if (existsSync(views)) {
+    await logRefusedViewFiles(views, log)
+  }
+  if (productViews !== undefined) {
+    await logRefusedViewFiles(productViews, productLog)
+  }
   if (productScripts !== undefined) {
     await checkScripts(productScripts, log)
   }
@@ -667,6 +660,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         logLevel: 'warn',
         plugins: [
           ...(options.plugins ?? []),
+          viewFilesPlugin([views, ...(productViews === undefined ? [] : [productViews])], log),
           productViewsPlugin(productViews),
           productBytesPlugin(() => manager, {
             entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,

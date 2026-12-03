@@ -277,6 +277,19 @@ describe('the code parts of the workbench construct', { timeout: TEST_LIMIT_MS }
       )
     })
 
+    it('refuses a view file that is not state, with the path and the reason, and the product after "product:"', async () => {
+      symlinkSync('/etc/hostname', join(dirs.views, 'Leak.ts'))
+      symlinkSync('/etc/hostname', join(dirs.pViews, 'Leak.ts'))
+      await run(withProduct())
+      const reason = 'Leak.ts: the file is not state: it is not a regular file'
+      expect(lines).toContain(`wishem: ${join(dirs.views, 'Leak.ts')} is refused, so the view does not run: ${reason}`)
+      expect(lines).toContain(
+        `wishem: product: ${join(dirs.pViews, 'Leak.ts')} is refused, so the view does not run: ${reason}`,
+      )
+      const config = vite.createServer.mock.calls[0]?.[0] as { plugins: { name: string }[] }
+      expect(config.plugins.map((plugin) => plugin.name)).toContain('wishem-view-files')
+    })
+
     it('gives one hash of the scripts for many inputs that change no code', async () => {
       await run({ scripts: dirs.scripts, noScripts: false })
       const hub = await hubOf()
