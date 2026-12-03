@@ -502,6 +502,74 @@ describe('buildProduct with product packages', () => {
       BUILD_MS,
     )
 
+    describe('the check of the scripts', () => {
+      const CHECK_LINE = 'wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: '
+      const failure = async (name: string, scripts: string) =>
+        (await buildProduct(options(name, scripts)).then(
+          () => undefined,
+          (caught: unknown) => caught,
+        )) as { reason: string; lines: string[] }
+
+      it(
+        'prints the package line and the line of the check for a package that has only the condition browser',
+        async () => {
+          const { folder, scripts } = await project(
+            'browser-only',
+            [{ name: 'browser-only', side: 'product', code: 'exports.f = () => 1\n' }],
+            importing('browser-only'),
+          )
+          const home = slot(folder, 'browser-only')
+          await writeFile(
+            join(home, 'package.json'),
+            JSON.stringify({ name: 'browser-only', version: '1.0.0', exports: { browser: './index.js' } }),
+          )
+
+          const error = await failure('browser-only', scripts)
+
+          expect(error.reason).toBe('packages')
+          expect(error.lines).toHaveLength(2)
+          expect(error.lines[0]?.startsWith(PACKAGE_LINE('browser-only'))).toBe(true)
+          expect(error.lines[1]?.startsWith(CHECK_LINE)).toBe(true)
+          await expectNothingWritten('browser-only')
+        },
+        BUILD_MS,
+      )
+
+      it(
+        'prints the package line and the line of the check for a package that throws when it loads',
+        async () => {
+          const { scripts } = await project(
+            'throws-at-load',
+            [{ name: 'throws-at-load', side: 'product', code: "throw new Error('needs a browser window')\n" }],
+            "import 'throws-at-load'\nexport default {}\n",
+          )
+
+          const error = await failure('throws-at-load', scripts)
+
+          expect(error.reason).toBe('packages')
+          expect(error.lines).toEqual([
+            `${PACKAGE_LINE('throws-at-load')}needs a browser window`,
+            `${CHECK_LINE}needs a browser window`,
+          ])
+          await expectNothingWritten('throws-at-load')
+        },
+        BUILD_MS,
+      )
+
+      it(
+        'prints only the line of the check for a script that throws when it loads',
+        async () => {
+          const { scripts } = await project('script-throws', [STEP_NOISE], "throw new Error('boom')\n")
+
+          const error = await failure('script-throws', scripts)
+
+          expect(error).toMatchObject({ reason: 'product-scripts', lines: [`${CHECK_LINE}boom`] })
+          await expectNothingWritten('script-throws')
+        },
+        BUILD_MS,
+      )
+    })
+
     it(
       'gives the line of the scripts for a script that fails only in the build',
       async () => {

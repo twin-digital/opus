@@ -1,12 +1,12 @@
 /// <reference types="node" />
 import { realpathSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
-import { join, sep } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isCodeFileName } from '@thrashplay/wishem-core'
 import { readCodeFile } from './code-file.js'
 import { errorText } from './error-text.js'
-import { packageFolderOf, scriptPackages, sidePackageFolders } from './packages.js'
+import { packageFolderOf, sidePackageFolders } from './packages.js'
 import { inScript } from './script-errors.js'
 import { SIDECAR_SUFFIX } from './suffixes.js'
 import { ScriptError, type ScriptScope, type ScriptSource } from './types.js'
@@ -36,25 +36,37 @@ const modulePaths = (text: string): string[] =>
     }
   })
 
+const realPathOrUndefined = (path: string): string | undefined => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * The real folder of the first package in the stack frames of the error (else in its message) that the side of the
  * scripts folder links. Gives `undefined` for a path of another place, and for a value that throws when it is read.
  */
 const failedPackage = (folder: string, error: unknown): string | undefined => {
   try {
-    const found = scriptPackages(folder)
-    if (found === undefined) {
+    const sideFolder = dirname(resolve(folder))
+    const side = basename(sideFolder)
+    if (basename(resolve(folder)) !== 'scripts' || (side !== 'product' && side !== 'workbench')) {
       return undefined
     }
-    const root = realpathSync(found.root)
-    const allowed = sidePackageFolders(found.root, found.side)
+    const projectRoot = dirname(sideFolder)
+    const allowed = sidePackageFolders(projectRoot, side)
+    if (allowed.size === 0) {
+      return undefined
+    }
     const { stack, message } = error as { stack?: unknown; message?: unknown }
     const frames = typeof stack === 'string' ? stack.split('\n').filter((line) => /^\s+at /.test(line)) : []
     const texts = [...frames, ...(typeof message === 'string' ? [message] : [])]
     for (const path of texts.flatMap(modulePaths)) {
       const packageFolder = packageFolderOf(path)
-      const real = packageFolder === undefined ? undefined : realpathSync(packageFolder)
-      if (real !== undefined && real.startsWith(root + sep) && allowed.has(real)) {
+      const real = packageFolder === undefined ? undefined : realPathOrUndefined(packageFolder)
+      if (real !== undefined && allowed.has(real)) {
         return real
       }
     }

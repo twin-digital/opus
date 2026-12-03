@@ -389,6 +389,15 @@ wishem: the package selfread 1.0.0 cannot run in the product construct: ENOENT: 
 wishem: the package native-lazy 1.0.0 cannot run in the product construct: [PARSE_ERROR] Invalid Character `\u{0}`
 ```
 
+A package that throws when it loads, or that Node.js cannot resolve (for example a package with only the export condition `browser`), stops the build in the check of the scripts. The command prints the package line, and then the line of the check:
+
+```
+wishem: the package browser-only 1.0.0 cannot run in the product construct: ERR_PACKAGE_PATH_NOT_EXPORTED: No "exports" main defined in ...
+wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: ERR_PACKAGE_PATH_NOT_EXPORTED: No "exports" main defined in ...
+```
+
+A script that throws when it loads gives only the line of the check.
+
 A package that reads a file next to its code file when it loads fails in the build, because the build holds only the bundle. A package that requires a native addon (a `.node` file) fails in the bundle.
 
 When the load check fails and no package is the cause, the line names the scripts:

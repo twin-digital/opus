@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { checkProductScripts } from '@thrashplay/wishem-construct-manager/node'
@@ -127,6 +128,16 @@ const checkBytes = async (folder: string, model: Model, log: (line: string) => v
   return { entries: read.entries, files: read.files }
 }
 
+const realpathOf = (path: string): string => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
+  }
+}
+
+const LOAD_ERROR = ': the code file cannot be loaded: '
+
 const checkScripts = async (folder: string): Promise<void> => {
   const outside = outsideLinkLines(folder)
   if (outside.length > 0) {
@@ -140,12 +151,21 @@ const checkScripts = async (folder: string): Promise<void> => {
   if (check.ok) {
     return
   }
-  throw new BuildError(
-    'product-scripts',
+  const line =
     check.reason === 'scripts' ?
       `wishem: the product scripts are not correct: ${check.message}`
-    : `wishem: the product scripts ${folder} cannot be loaded: ${check.message}`,
-  )
+    : `wishem: the product scripts ${folder} cannot be loaded: ${check.message}`
+  const sources = productSources(folder)
+  if (
+    check.reason === 'scripts' &&
+    check.packageFolder !== undefined &&
+    sources?.packages.has(realpathOf(check.packageFolder)) === true
+  ) {
+    const at = check.message.indexOf(LOAD_ERROR)
+    const reason = reasonLine(at < 0 ? check.message : check.message.slice(at + LOAD_ERROR.length))
+    throw new BuildError('packages', packageLine(check.packageFolder, reason), line)
+  }
+  throw new BuildError('product-scripts', line)
 }
 
 const checkViews = async (folder: string, needsReact: boolean): Promise<void> => {

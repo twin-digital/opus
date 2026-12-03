@@ -121,7 +121,14 @@ const checkScripts = async (folder: string): Promise<object> => {
   try {
     return { t: 'checked', count: (await loadScripts(folder)).length }
   } catch (error) {
-    return { t: 'refused', reason: 'scripts', message: messageOf(error) }
+    const folderOfError = (error as { packageFolder?: unknown } | null)?.packageFolder
+    const packageFolder = typeof folderOfError === 'string' ? folderOfError : undefined
+    return {
+      t: 'refused',
+      reason: 'scripts',
+      message: messageOf(error),
+      ...(packageFolder === undefined ? {} : { packageFolder }),
+    }
   }
 }
 

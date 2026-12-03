@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -96,5 +96,52 @@ describe('the package folder of a load error', () => {
 
     expect(error.message).toBe('Count.ts: the code file cannot be loaded: hostile')
     expect(error.packageFolder).toBeUndefined()
+  })
+
+  describe('with a stack from a hand-made layout', () => {
+    const frameIn = (name: string) => `    at file://${join(slotFolder(root, { name }), CODE_FILE)}:1:1`
+    const throwWithStack = (frames: string[]) => {
+      const stack = ['Error: x', ...frames].join('\n')
+      script(`const error = new Error('x')\nerror.stack = ${JSON.stringify(stack)}\nthrow error\n`)
+    }
+
+    beforeEach(() => {
+      makeTestLayout(root, [
+        { name: 'mine', side: 'product' },
+        { name: 'theirs', side: 'workbench' },
+      ])
+    })
+
+    it('skips a Wishem frame and a frame of another side, and gives the package of the side', async () => {
+      throwWithStack([`    at ${WISHEM_FRAME}:5:5`, frameIn('theirs'), frameIn('mine')])
+
+      const error = await failure()
+
+      expect(realpathSync(error.packageFolder ?? '')).toBe(realpathSync(slotFolder(root, { name: 'mine' })))
+    })
+
+    it('gives no folder when only a package of another side is in the stack', async () => {
+      throwWithStack([`    at ${WISHEM_FRAME}:5:5`, frameIn('theirs')])
+
+      expect((await failure()).packageFolder).toBeUndefined()
+    })
+  })
+
+  it('gives no folder for a scripts folder that is not of the form <root>/<side>/scripts', async () => {
+    makeTestLayout(root, [{ name: 'pkg', side: 'product' }])
+    const other = join(root, 'product', 'other')
+    mkdirSync(other)
+    writeFileSync(join(other, 'Count.script.json'), SIDECAR)
+    writeFileSync(join(other, 'Count.ts'), "import 'pkg'\nthrow new Error('x')\n")
+    const folder = slotFolder(root, { name: 'pkg' })
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'pkg', version: '1.0.0', main: CODE_FILE }))
+    writeFileSync(join(folder, CODE_FILE), "throw new Error('p')\n")
+
+    const error = await readScriptSources(other).then(
+      () => undefined,
+      (caught: unknown) => caught as ScriptError,
+    )
+
+    expect(error?.packageFolder).toBeUndefined()
   })
 })

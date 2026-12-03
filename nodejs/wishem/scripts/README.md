@@ -137,7 +137,7 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 - The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
 - A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
 - A sidecar is not valid JSON: `<Name>.script.json: the text is not valid JSON`.
-- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>`.
+- A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>`. The `ScriptError` has `packageFolder`: the real folder of the first package that the side of the folder links in the frames of the stack (else in the message), or `undefined`. The loader takes the project root and the side from the path `<root>/<side>/scripts` and reads only `<side>/node_modules` and `node_modules/.pnpm`. A path of Wishem never gives a folder.
 
 ### The packages of a project
 

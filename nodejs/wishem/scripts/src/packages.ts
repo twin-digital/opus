@@ -254,7 +254,7 @@ export const ensurePackageFolders = (root: string): void => {
 export const isStorePackageFolder = (root: string, folder: string): boolean => {
   try {
     const real = realpathSync(folder)
-    const store = join(realpathSync(root), 'node_modules', '.pnpm') + sep
+    const store = realpathSync(pnpmFolder(root)) + sep
     if (!real.startsWith(store)) {
       return false
     }
