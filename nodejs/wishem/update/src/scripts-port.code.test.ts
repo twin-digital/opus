@@ -176,6 +176,18 @@ describe('the scripts port with the digest of the code of the state', () => {
     expect(world.part().version).toBe(2)
   })
 
+  it('sends update/reload-failed for a failed last load after a rewind with an equal digest', async () => {
+    const world = build()
+    await nextTurn()
+    const good = world.hub.seq
+    await world.port.reloadFailed('bad a')
+    await world.controls.submit(hubInputs.rewind(good))
+    await nextTurn()
+    expect(world.afterRewind()).toEqual(['update/reload-failed'])
+    expect(world.part().reloadError?.message).toBe('bad a')
+    expect(world.part().version).toBe(1)
+  })
+
   it('sends the accepted load first when the accepted and the last load differ', async () => {
     const world = build({ digest: () => () => 'state' })
     await nextTurn()
@@ -310,6 +322,15 @@ describe('a load that ends after a rewind of the code', () => {
     expect(world.log).toEqual(['v4.reload'])
   })
 
+  it('runs the handler of a load of a mix one time, and then the handler of the restored code', async () => {
+    const world = await rewound()
+    // A folder with the undone code and a file that the state does not have gives a digest that the state never had.
+    await world.port.reloaded(4, digestOf('d'), ['Thing'])
+    await world.port.reloaded(5, digestOf('a'), ['Thing'])
+    expect(reloads(world)).toEqual(['update/reload:4', 'update/reload:5'])
+    expect(world.log).toEqual(['v4.reload', 'v5.reload'])
+  })
+
   it('sends one load when the undone code comes back', async () => {
     const world = await rewound()
     await world.port.reloaded(2, digestOf('b'), [])
@@ -327,6 +348,23 @@ describe('a load that ends after a rewind of the code', () => {
     expect(world.log).toEqual([])
   })
 
+  it('sends no load of the undone code at a rewind that keeps the code and differs from the digest of the part', async () => {
+    const world = build()
+    await nextTurn()
+    await world.edit('b')
+    const edited = world.hub.seq
+    await world.port.reloaded(2, digestOf('b'), [])
+    await world.edit('c')
+    await world.port.reloaded(3, digestOf('c'), [])
+    await world.controls.submit(hubInputs.rewind(edited))
+    await nextTurn()
+    expect(world.part().version).toBe(1)
+    await world.controls.submit(hubInputs.rewind(edited))
+    await nextTurn()
+    expect(world.afterRewind()).toEqual([])
+    expect(world.part().version).toBe(1)
+  })
+
   it('treats two sets with one digest as one code', async () => {
     const world = build()
     await nextTurn()
@@ -339,6 +377,91 @@ describe('a load that ends after a rewind of the code', () => {
     expect(world.afterRewind()).toEqual([])
     expect((await world.port.reloaded(6, digestOf('b'), [])).ok).toBe(true)
     expect(world.afterRewind()).toEqual([])
+  })
+})
+
+describe('the undone codes of a run', () => {
+  it('sends the load of a code that an edit replaced, when no rewind came', async () => {
+    const world = build()
+    await nextTurn()
+    await world.edit('b')
+    await world.port.reloaded(5, digestOf('a'), [])
+    expect(world.hub.record().filter((input) => label(input) === 'update/reload:5')).toHaveLength(1)
+  })
+
+  it('sends the load of a code that a rewind that changes nothing did not undo', async () => {
+    const world = build()
+    await nextTurn()
+    await world.edit('b')
+    await world.controls.submit(hubInputs.rewind(world.hub.seq))
+    await nextTurn()
+    await world.port.reloaded(5, digestOf('a'), [])
+    expect(reloads(world)).toEqual(['update/reload:5'])
+  })
+
+  it('sends nothing for a position between set-files and update/reload when the rewind changes the digest', async () => {
+    const world = build()
+    await nextTurn()
+    await world.edit('b')
+    const edited = world.hub.seq
+    await world.port.reloaded(2, digestOf('b'), [])
+    await world.edit('c')
+    await world.controls.submit(hubInputs.rewind(edited))
+    await nextTurn()
+    expect(world.afterRewind()).toEqual([])
+    expect(world.part().version).toBe(1)
+    await world.controls.submit(hubInputs.rewind(edited))
+    await nextTurn()
+    expect(world.afterRewind()).toEqual(['update/reload:2'])
+    expect(world.part().version).toBe(2)
+  })
+
+  it('sends the accepted load of a code that came back after a rewind', async () => {
+    const world = build()
+    await nextTurn()
+    const before = world.hub.seq
+    await world.edit('b')
+    await world.port.reloaded(2, digestOf('b'), [])
+    await world.controls.submit(hubInputs.rewind(before))
+    await nextTurn()
+    const again = world.hub.seq + 1
+    await world.edit('b')
+    await nextTurn()
+    expect(world.part().version).toBe(2)
+    await world.controls.submit(hubInputs.rewind(again))
+    await nextTurn()
+    expect(world.afterRewind()).toEqual(['update/reload:2'])
+  })
+
+  it('does not undo the codes of a run when the digest gives no value at a rewind', async () => {
+    const flag: { value: string | undefined } = { value: digestOf('b') }
+    const world = build({ digest: () => () => flag.value })
+    await nextTurn()
+    await world.port.reloaded(2, digestOf('b'), [])
+    flag.value = undefined
+    await world.controls.submit(hubInputs.rewind(0))
+    await nextTurn()
+    await world.port.reloaded(2, digestOf('b'), [])
+    expect(reloads(world).at(-1)).toBe('update/reload:2')
+    expect(world.afterRewind().filter((entry) => entry === 'update/reload:2')).toHaveLength(2)
+  })
+
+  it('sends no load for a new code that the part already runs', async () => {
+    const world = build()
+    await nextTurn()
+    await world.edit('b')
+    await world.port.reloaded(2, digestOf('b'), [])
+    const accepted = world.hub.seq
+    await world.port.reloaded(6, digestOf('b'), [])
+    expect(world.part().version).toBe(6)
+    await world.controls.submit(hubInputs.rewind(accepted))
+    await nextTurn()
+    expect(world.part().version).toBe(2)
+    const sent = world.hub.record().length
+    await world.edit('c')
+    await world.edit('b')
+    await nextTurn()
+    expect(world.hub.record().slice(sent).map(label)).toEqual(['code/set-files', 'code/set-files'])
   })
 })
 

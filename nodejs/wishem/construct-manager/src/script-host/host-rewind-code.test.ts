@@ -141,6 +141,39 @@ describe('a rewind with the part code and a script process', () => {
   )
 
   it(
+    'runs the restored code after a rewind across a reload, with no handler of reload',
+    async () => {
+      const plain = (add: number) => `export default {
+  changed: (props) => ({ renames: (props.renames ?? 0) + ${String(add)} }),
+}
+`
+      const { hub, client, written } = await open(plain(1))
+      const rename = (value: string) => client.submit(storeInputs().setField({ component: C1, field: TITLE, value }))
+      await rename('T2')
+      expect(field(client, RENAMES)).toBe(1)
+      const first = hub.seq
+      await edit(client, plain(10))
+      await nextScan(0, (scan) => scan.version === 2)
+      await rename('T3')
+      expect(field(client, RENAMES)).toBe(11)
+      expect((await client.submit(hubInputs.rewind(first))).ok).toBe(true)
+      await written()
+      await nextScan(1)
+      expect(field(client, RENAMES)).toBe(1)
+      expect(await readFile(join(scripts, 'AppBar.ts'), 'utf8')).toBe(plain(1))
+      await vi.waitFor(
+        () => {
+          expect((bench as Workbench).lines).toContain('wishem: the scripts are loaded again (version 3): AppBar')
+        },
+        { timeout: WAIT_LIMIT_MS },
+      )
+      await rename('T4')
+      expect(field(client, RENAMES)).toBe(2)
+    },
+    TEST_LIMIT_MS,
+  )
+
+  it(
     'runs no handler of a load of a hand edit that the state did not have, after a rewind',
     async () => {
       const { hub, client, written, handEdit } = await open(code(1, 'r1'))
@@ -166,7 +199,8 @@ describe('a rewind with the part code and a script process', () => {
       await edit(client, code(30, 'r30'))
       await nextScan(0, (scan) => scan.version === 2)
       expect(field(client, TITLE)).toBe('r30')
-      const bad = `${code(30, 'r30')}}\n`
+      await client.submit(storeInputs().setField({ component: C1, field: TITLE, value: 'T7' }))
+      const bad = `${code(30, 'r-bad')}}\n`
       await edit(client, bad)
       const failed = await nextScan(1, (scan) => scan.error !== undefined)
       const atBad = hub.seq
@@ -177,13 +211,18 @@ describe('a rewind with the part code and a script process', () => {
       await nextScan(2, (scan) => scan.error === undefined)
       expect(field(client, TITLE)).toBe('T1')
 
-      await client.submit(hubInputs.rewind(atBad))
+      const second = await client.submit(hubInputs.rewind(atBad))
       await written()
       await nextScan(3, (scan) => scan.error !== undefined)
+      expect(second.ok).toBe(true)
+      const afterSecond = hub.record().filter((input) => second.ok && input.seq > second.seq)
+      // The reload of the version 2 clears the error of the position, and has the digest of the part: no handler runs.
+      const reloads = afterSecond.filter((input) => input.type === 'update/reload')
+      expect(reloads.map((input) => input.payload)).toEqual([{ version: 2, digest: part(client).digest }])
       expect(await readFile(join(scripts, 'AppBar.ts'), 'utf8')).toBe(bad)
       expect(part(client).reloadError).not.toBeNull()
       expect(part(client).version).toBe(2)
-      expect(field(client, TITLE)).toBe('r30')
+      expect(field(client, TITLE)).toBe('T7')
 
       const renames = (field(client, RENAMES) as number | undefined) ?? 0
       await client.submit(storeInputs().setField({ component: C1, field: TITLE, value: 'T9' }))
@@ -243,11 +282,10 @@ describe('a rewind during the load of the undone code (fake host)', () => {
     return { scripts: [script], digests: { AppBar: digest }, digest }
   }
 
-  it('sends no update/reload and answers the scan with success', async () => {
-    const first = setOf('r1', 'a')
-    const second = setOf('from-reload', 'b')
-    const library = createScriptLibrary(first)
-    library.add(second)
+  /** Starts a hub with the library of `sets` (the first set is the version 1) and the fake host. */
+  const start = async (sets: readonly ScriptSet[]) => {
+    const library = createScriptLibrary(sets[0])
+    sets.slice(1).forEach((set) => library.add(set))
     const hub: Hub = createHub({
       subsystems: [
         createTime(),
@@ -275,25 +313,75 @@ describe('a rewind during the load of the undone code (fake host)', () => {
       onLine: () => undefined,
       codeDigest: () => codeDigests(hub.read().code as CodePart).digest,
     })
-    try {
-      const before = hub.seq
-      await client.submit(codeInputs('code').setFiles({ 'scripts/AppBar.ts': 'b' }))
-      expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
-      // The hold point: the scan of the undone code comes after the applied rewind.
+    /** The scan that the script process gives, and the wait for its answer. */
+    const scan = async (message: HostScanMessage) => {
+      const answers = scanned.mock.calls.length
       for (const listener of scanListeners) {
-        listener({ scan: 7, version: 2, digest: second.digest, changed: ['AppBar'] })
+        listener(message)
       }
       await vi.waitFor(() => {
-        expect(scanned).toHaveBeenCalledTimes(1)
+        expect(scanned.mock.calls.length).toBe(answers + 1)
       })
-      expect(scanned).toHaveBeenCalledWith(7, { ok: true, version: 2, changed: ['AppBar'] })
-      expect(hub.record().filter((input) => input.type === 'update/reload')).toEqual([])
-      expect((hub.read().update as UpdatePart).version).toBe(1)
-      expect(((hub.read().store as Model).entities[0]?.components[0]?.fields as Record<string, unknown>)[TITLE]).toBe(
-        'T1',
-      )
+    }
+    const title = () =>
+      ((hub.read().store as Model).entities[0]?.components[0]?.fields as Record<string, unknown>)[TITLE]
+    const reloadVersions = () =>
+      hub
+        .record()
+        .filter((input) => input.type === 'update/reload')
+        .map((input) => (input.payload as { version: number }).version)
+    return {
+      hub,
+      client,
+      scan,
+      scanned,
+      title,
+      reloadVersions,
+      close: () => {
+        attached.close()
+      },
+    }
+  }
+
+  it('sends no update/reload and answers the scan with success', async () => {
+    const first = setOf('r1', 'a')
+    const second = setOf('from-reload', 'b')
+    const world = await start([first, second])
+    try {
+      const before = world.hub.seq
+      await world.client.submit(codeInputs('code').setFiles({ 'scripts/AppBar.ts': 'b' }))
+      expect((await world.client.submit(hubInputs.rewind(before))).ok).toBe(true)
+      // The hold point: the scan of the undone code comes after the applied rewind.
+      await world.scan({ scan: 7, version: 2, digest: second.digest, changed: ['AppBar'] })
+      expect(world.scanned).toHaveBeenCalledWith(7, { ok: true, version: 2, changed: ['AppBar'] })
+      expect(world.reloadVersions()).toEqual([])
+      expect((world.hub.read().update as UpdatePart).version).toBe(1)
+      expect(world.title()).toBe('T1')
     } finally {
-      attached.close()
+      world.close()
+    }
+  })
+
+  it('runs the handler of a load of a mix one time, and then loads the restored code', async () => {
+    const first = setOf('r1', 'a')
+    // The folder holds the undone code and a hand edit of a script that the state does not have.
+    const mix = setOf('from-mix', 'b+hand')
+    const restored = setOf('from-restored', 'a+hand')
+    const world = await start([first, mix, restored])
+    try {
+      const before = world.hub.seq
+      await world.client.submit(codeInputs('code').setFiles({ 'scripts/AppBar.ts': 'b' }))
+      expect((await world.client.submit(hubInputs.rewind(before))).ok).toBe(true)
+      await world.scan({ scan: 1, version: 2, digest: mix.digest, changed: ['AppBar', 'Hand'] })
+      expect(world.scanned).toHaveBeenLastCalledWith(1, { ok: true, version: 2, changed: ['AppBar', 'Hand'] })
+      expect(world.reloadVersions()).toEqual([2])
+      expect(world.title()).toBe('from-mix')
+      await world.scan({ scan: 2, version: 3, digest: restored.digest, changed: ['AppBar'] })
+      expect(world.scanned).toHaveBeenLastCalledWith(2, { ok: true, version: 3, changed: ['AppBar'] })
+      expect(world.reloadVersions()).toEqual([2, 3])
+      expect(world.title()).toBe('from-restored')
+    } finally {
+      world.close()
     }
   })
 })
