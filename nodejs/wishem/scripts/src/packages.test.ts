@@ -21,9 +21,12 @@ import {
   packageNameOf,
   packageReadPaths,
   packagesStamp,
+  packageFolderOf,
   scriptPackages,
+  sidePackageFolders,
 } from './packages.js'
 import type { ScriptPackages } from './packages.js'
+import { link, makeTestLayout, slotFolder } from './packages.test-support.js'
 
 const CHECKOUT_SCRIPTS = fileURLToPath(new URL('../../workbench/scripts', import.meta.url))
 
@@ -549,5 +552,96 @@ describe('the packages of a project', () => {
         rmSync(join(root, 'node_modules/.pnpm'))
       }
     })
+  })
+})
+
+describe('sidePackageFolders and packageFolderOf', () => {
+  let root = ''
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-side-packages-')))
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  const folder = (name: string, version = '1.0.0') => slotFolder(root, { name, version })
+
+  describe('sidePackageFolders', () => {
+    it('gives the folders of the packages of the side and of their packages, and not those of the other side', () => {
+      makeTestLayout(root, [
+        { name: 'reexport', side: 'product', imports: ['noise'] },
+        { name: 'noise' },
+        { name: 'png', side: 'workbench' },
+      ])
+
+      expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('reexport'), folder('noise')]))
+      expect(sidePackageFolders(root, 'workbench')).toEqual(new Set([folder('png')]))
+    })
+
+    it('gives the folder of a scoped package and its scoped package', () => {
+      makeTestLayout(root, [{ name: '@s/top', side: 'product', imports: ['@s/inner'] }, { name: '@s/inner' }])
+
+      expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('@s/top'), folder('@s/inner')]))
+    })
+
+    it('gives each folder once for a cycle of links', () => {
+      makeTestLayout(root, [
+        { name: 'a', side: 'product', imports: ['b'] },
+        { name: 'b', imports: ['a'] },
+      ])
+
+      expect([...sidePackageFolders(root, 'product')].sort()).toEqual([folder('a'), folder('b')].sort())
+    })
+
+    it('does not follow a link out of the virtual store', () => {
+      makeTestLayout(root, [{ name: 'a', side: 'product' }])
+      const outside = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-side-outside-')))
+      try {
+        mkdirSync(join(outside, 'lib'))
+        writeFileSync(join(outside, 'lib', 'package.json'), '{}')
+        link(join(root, 'node_modules', '.pnpm', 'a@1.0.0', 'node_modules', 'out'), join(outside, 'lib'))
+        link(join(root, 'product', 'node_modules', 'out'), join(outside, 'lib'))
+
+        expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('a')]))
+      } finally {
+        rmSync(outside, { recursive: true, force: true })
+      }
+    })
+
+    it('does not keep a link to the virtual store itself or a real folder of the side', () => {
+      makeTestLayout(root, [{ name: 'a', side: 'product' }])
+      link(join(root, 'product', 'node_modules', 'store'), join(root, 'node_modules', '.pnpm'))
+      mkdirSync(join(root, 'product', 'node_modules', 'real'))
+      writeFileSync(join(root, 'product', 'node_modules', 'real', 'package.json'), '{}')
+
+      expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('a')]))
+    })
+
+    it('gives an empty set when the side has no node_modules folder', () => {
+      expect(sidePackageFolders(root, 'product')).toEqual(new Set())
+    })
+  })
+
+  describe('packageFolderOf', () => {
+    it.each([
+      [
+        '/p/node_modules/.pnpm/@s+n@1.0.0/node_modules/@s/n/lib/a.js',
+        '/p/node_modules/.pnpm/@s+n@1.0.0/node_modules/@s/n',
+      ],
+      ['/p/node_modules/a/node_modules/b/x/y.js', '/p/node_modules/a/node_modules/b'],
+      ['/p/node_modules/a/node_modules/@s/b/x.js', '/p/node_modules/a/node_modules/@s/b'],
+      ['file:///p/node_modules/a/index.js', '/p/node_modules/a'],
+    ])('gives the folder of the package of %s', (path, expected) => {
+      expect(packageFolderOf(path)).toBe(expected)
+    })
+
+    it.each(['/p/product/scripts/Count.ts', '/p/node_modules', '/p/node_modules/@s'])(
+      'gives undefined for %s',
+      (path) => {
+        expect(packageFolderOf(path)).toBeUndefined()
+      },
+    )
   })
 })

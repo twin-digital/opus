@@ -348,6 +348,25 @@ wishem: the package late of product/package.json is not installed. Start the wor
 
 A real folder in `product/node_modules/` (for example, from a different package manager) is not an installed package. Start the workbench to install it again.
 
+The build bundles only the files of your product: your product scripts, and the files of your product packages (the packages in `dependencies` and the packages that they use). An import that leads to a different file stops the build. This includes an import with a query (for example `?raw`) and an import of a file of `product/model/` or `workbench/`. The command writes no archive, prints one line, and ends with exit code 1:
+
+```
+wishem: the package leak 1.0.0 imports ../../../../../product/model/state.json?raw, which is not a file of a product package
+wishem: the product script Count.ts imports ../model/state.json, which is not a file of the product scripts folder or of a product package
+```
+
+A link in `node_modules/` that leads out of the project stops the build before the command writes a file:
+
+```
+wishem: the link product/node_modules/x leads to /home/ana/outside, which is outside the project. A build bundles no file outside the project.
+```
+
+A view cannot use a product package. A view that imports a product package stops the build:
+
+```
+wishem: the view Count.tsx imports the package leak; a view cannot use a product package
+```
+
 ## Build your product
 
 `wishem build` writes a folder and an archive that you can give to a player. A product with packages builds when the workbench installed its packages (see "Packages and a build"). Run it in the project:

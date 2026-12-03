@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -252,4 +252,137 @@ describe('buildProduct with product packages', () => {
     },
     BUILD_MS,
   )
+
+  describe('a build that the guards stop', () => {
+    const LEAKED = 'LEAKED-OUTSIDE-TEXT'
+    const COUNT_LEAK =
+      "import { leak } from 'leak'\nexport default { 'time/advance': () => { void leak(); return undefined } }\n"
+    const VIEW_JSON = JSON.stringify({ kind: 'react', componentType: 'ct_a', props: {} })
+
+    /** Writes a views folder with the view `A` whose code is `code`, and gives its path. */
+    const viewsFolder = async (folder: string, code: string) => {
+      const views = join(folder, 'product', 'views', 'react')
+      await mkdir(views, { recursive: true })
+      await writeFile(join(views, 'A.view.json'), VIEW_JSON)
+      await writeFile(join(views, 'A.tsx'), code)
+      return views
+    }
+
+    /** A folder outside every project, with a JavaScript file and a text file. */
+    const outsideFolder = async () => {
+      const outside = await realpath(await mkdtemp(join(root, 'outside-')))
+      await writeFile(join(outside, 'lib.js'), `export const outsideValue = '${LEAKED}'\n`)
+      await writeFile(join(outside, 'secret.txt'), LEAKED)
+      return outside
+    }
+
+    const leakPackage = (code: string): LayoutPackage => ({ name: 'leak', side: 'product', code })
+
+    const expectNothingWritten = async (name: string) => {
+      expect(await exists(join(root, `${name}-out`))).toBe(false)
+      expect(await exists(join(root, `${name}-out.tar.gz`))).toBe(false)
+    }
+
+    it(
+      'stops for a link out of the project before it writes a file',
+      async () => {
+        const { folder, scripts } = await project('link-out', [STEP_NOISE])
+        const outside = await outsideFolder()
+        await rm(join(folder, 'product', 'node_modules', 'noise'))
+        await symlink(outside, join(folder, 'product', 'node_modules', 'noise'))
+
+        await expect(buildProduct(options('link-out', scripts))).rejects.toMatchObject({
+          name: 'BuildError',
+          reason: 'packages',
+          lines: [
+            `wishem: the link product/node_modules/noise leads to ${outside}, which is outside the project. A build bundles no file outside the project.`,
+          ],
+        })
+
+        await expectNothingWritten('link-out')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'stops for a package that imports the model as text, with the line of the spec, and writes no archive',
+      async () => {
+        const specifier = '../../../../../product/model/state.json?raw'
+        const { scripts } = await project(
+          'leak-model',
+          [leakPackage(`export const leak = () => import('${specifier}')\n`)],
+          COUNT_LEAK,
+        )
+
+        await expect(buildProduct(options('leak-model', scripts))).rejects.toMatchObject({
+          reason: 'packages',
+          lines: [`wishem: the package leak 1.0.0 imports ${specifier}, which is not a file of a product package`],
+        })
+
+        await expectNothingWritten('leak-model')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'stops for a view that imports a package that reads a file outside the project',
+      async () => {
+        const outside = await outsideFolder()
+        const { folder, scripts } = await project(
+          'leak-view',
+          [leakPackage(`import text from '${join(outside, 'secret.txt')}?raw'\nexport const leak = () => text\n`)],
+          COUNT_CODE.replace("import { step } from 'noise'", 'const step = () => 1'),
+        )
+        const views = await viewsFolder(folder, "import { leak } from 'leak'\nexport default () => leak()\n")
+
+        await expect(buildProduct(options('leak-view', scripts, { productViews: views }))).rejects.toMatchObject({
+          reason: 'packages',
+          lines: ['wishem: the view A.tsx imports the package leak; a view cannot use a product package'],
+        })
+
+        await expectNothingWritten('leak-view')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'stops for a view that imports the model as text, with the line of the module',
+      async () => {
+        const { folder, scripts } = await project('view-model', [STEP_NOISE])
+        const views = await viewsFolder(
+          folder,
+          "import text from '../../model/state.json?raw'\nexport default () => text\n",
+        )
+        const model = join(await realpath(folder), 'product', 'model', 'state.json')
+
+        await expect(buildProduct(options('view-model', scripts, { productViews: views }))).rejects.toMatchObject({
+          reason: 'workbench-module',
+          lines: [`wishem: the build holds ${model}, which is not part of a product`],
+        })
+
+        await expectNothingWritten('view-model')
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'stops for a view that imports a file outside the project and outside Wishem',
+      async () => {
+        const outside = await outsideFolder()
+        const { folder, scripts } = await project('view-outside', [STEP_NOISE])
+        const views = await viewsFolder(
+          folder,
+          `import { outsideValue } from '${join(outside, 'lib.js')}'\nexport default () => outsideValue\n`,
+        )
+
+        await expect(buildProduct(options('view-outside', scripts, { productViews: views }))).rejects.toMatchObject({
+          reason: 'workbench-module',
+          lines: [`wishem: the build holds ${join(outside, 'lib.js')}, which is not part of a product`],
+        })
+
+        await expectNothingWritten('view-outside')
+      },
+      BUILD_MS,
+    )
+  })
 })

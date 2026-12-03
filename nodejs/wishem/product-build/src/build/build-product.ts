@@ -14,10 +14,12 @@ import { build } from 'vite'
 import type { Rolldown } from 'vite'
 import { writeArchive } from './archive.js'
 import { BuildError } from './build-error.js'
-import { notInstalledLines } from './installed.js'
-import { findWorkbenchModule, workbenchModuleLine } from './module-check.js'
+import { notInstalledLines, outsideLinkLines } from './installed.js'
+import { findProjectModule, findWorkbenchModule, workbenchModuleLine } from './module-check.js'
 import { writeNotices } from './notices.js'
 import { pageConfig, reactViewNames } from './page-config.js'
+import { productSources, refusalLine, viewRefusalLine } from './product-sources.js'
+import type { ImportRefusal } from './product-sources.js'
 import { runConfig } from './run-config.js'
 
 export { BuildError } from './build-error.js'
@@ -116,6 +118,10 @@ const checkBytes = async (folder: string, model: Model, log: (line: string) => v
 }
 
 const checkScripts = async (folder: string): Promise<void> => {
+  const outside = outsideLinkLines(folder)
+  if (outside.length > 0) {
+    throw new BuildError('packages', ...outside)
+  }
   const missing = notInstalledLines(folder)
   if (missing.length > 0) {
     throw new BuildError('packages', ...missing)
@@ -155,6 +161,20 @@ const moduleIds = (output: Awaited<ReturnType<typeof build>>): string[] => {
   return results.flatMap((result) =>
     'output' in result ? result.output.flatMap((item) => (item.type === 'chunk' ? renderedModules(item) : [])) : [],
   )
+}
+
+/** Runs a bundle. When the guard refused an import, gives a `BuildError` with the line of the first refusal. */
+const refusable = async <T>(
+  refusals: readonly ImportRefusal[],
+  line: (refusal: ImportRefusal) => string,
+  run: () => Promise<T>,
+): Promise<T> => {
+  try {
+    return await run()
+  } catch (error) {
+    const first = refusals.at(0)
+    throw first === undefined ? error : new BuildError('packages', line(first))
+  }
 }
 
 const checkDocker = (options: BuildProductOptions): void => {
@@ -252,16 +272,45 @@ const writeBuild = async (
   model: Model,
   log: (line: string) => void,
 ): Promise<ProductBuild> => {
+  const sources = options.productScripts === undefined ? undefined : productSources(options.productScripts)
+  const scriptRefusals: ImportRefusal[] = []
+  const viewRefusals: ImportRefusal[] = []
   let pageModules: string[] = []
   if (options.productViews !== undefined) {
-    pageModules = moduleIds(await build(pageConfig(options.productViews, join(folder, 'page'))))
+    const views = options.productViews
+    const guard = sources === undefined ? undefined : { sources, views, refusals: viewRefusals }
+    pageModules = moduleIds(
+      await refusable(
+        viewRefusals,
+        (refusal) => viewRefusalLine(refusal, views),
+        () => build(pageConfig(views, join(folder, 'page'), guard)),
+      ),
+    )
   }
   const runModules = moduleIds(await build(runConfig({ entry: 'run', outDir: folder })))
   const constructModules = moduleIds(
-    await build(runConfig({ entry: 'construct', productScripts: options.productScripts, outDir: folder })),
+    await refusable(
+      scriptRefusals,
+      (refusal) => (sources === undefined ? refusal.specifier : refusalLine(refusal, sources)),
+      () =>
+        build(
+          runConfig({
+            entry: 'construct',
+            productScripts: options.productScripts,
+            outDir: folder,
+            sources,
+            refusals: scriptRefusals,
+          }),
+        ),
+    ),
   )
 
-  const offender = findWorkbenchModule([...pageModules, ...runModules, ...constructModules])
+  const offender =
+    findWorkbenchModule([...pageModules, ...runModules, ...constructModules]) ??
+    (sources === undefined ? undefined : (
+      (findProjectModule([...runModules, ...constructModules], sources, { views: options.productViews }) ??
+      findProjectModule(pageModules, sources, { views: options.productViews, page: true }))
+    ))
   if (offender !== undefined) {
     throw new BuildError('workbench-module', workbenchModuleLine(offender))
   }

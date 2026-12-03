@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { findWorkbenchModule, workbenchModuleLine } from './module-check.js'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { makeLayout, NOISE, PNG } from '@thrashplay/wishem-construct-manager/script-packages-support'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { findProjectModule, findWorkbenchModule, wishemRoot, workbenchModuleLine } from './module-check.js'
+import { productSources } from './product-sources.js'
+import type { ProductSources } from './product-sources.js'
 
 const REPO = '/work/opus/nodejs/wishem'
 
@@ -95,5 +102,125 @@ describe('findWorkbenchModule', () => {
 describe('workbenchModuleLine', () => {
   it('gives the line of the spec', () => {
     expect(workbenchModuleLine('/a/b.ts')).toBe('wishem: the build holds /a/b.ts, which is not part of a product')
+  })
+})
+
+describe('findProjectModule', () => {
+  let base: string
+  let root: string
+  let sources: ProductSources
+  let views: string
+  let wishemRoot: string
+  let outside: string
+
+  const noise = () => join(root, 'node_modules', '.pnpm', 'noise@1.0.0', 'node_modules', 'noise', 'index.js')
+  const png = () => join(root, 'node_modules', '.pnpm', 'png@1.0.0', 'node_modules', 'png', 'index.js')
+
+  beforeAll(async () => {
+    base = await realpath(await mkdtemp(join(tmpdir(), 'wishem-project-module-')))
+    root = join(base, 'project')
+    wishemRoot = join(base, 'wishem')
+    outside = join(base, 'outside')
+    await mkdir(root)
+    await mkdir(wishemRoot)
+    await mkdir(outside)
+    await makeLayout(root, [NOISE, PNG])
+    views = join(root, 'product', 'views', 'react')
+    await mkdir(views, { recursive: true })
+    const found = productSources(join(root, 'product', 'scripts'))
+    if (found === undefined) {
+      throw new Error('no sources')
+    }
+    sources = found
+  })
+
+  afterAll(async () => {
+    await rm(base, { recursive: true, force: true })
+  })
+
+  it('finds a module of a package of the workbench side only', () => {
+    expect(findProjectModule([noise(), png()], sources, { views, wishemRoot })).toBe(png())
+  })
+
+  it('finds a file of the product model', () => {
+    const id = join(root, 'product', 'model', 'state.json')
+
+    expect(findProjectModule([id], sources, { views, wishemRoot })).toBe(id)
+  })
+
+  it('finds a file of the workbench folder', () => {
+    const id = join(root, 'workbench', 'scripts', 'x.ts')
+
+    expect(findProjectModule([id], sources, { views, wishemRoot })).toBe(id)
+  })
+
+  it('allows a script, a file of the views folder, and a module of a product package', () => {
+    const ids = [join(root, 'product', 'scripts', 'Count.ts'), join(views, 'A.tsx'), noise()]
+
+    expect(findProjectModule(ids, sources, { views, wishemRoot })).toBeUndefined()
+  })
+
+  it('ignores a module outside the project, a virtual module, and the marks of a plugin', () => {
+    const ids = [join(outside, 'lib.js'), '\0vite/preload-helper.js', `\0${noise()}?commonjs-proxy`]
+
+    expect(findProjectModule(ids, sources, { views, wishemRoot })).toBeUndefined()
+  })
+
+  it('finds a module with a mark of a plugin by its clean ID', () => {
+    expect(findProjectModule([`\0${png()}?commonjs-proxy`], sources, { views, wishemRoot })).toBe(png())
+  })
+
+  it('refuses a views folder file when no views folder is given', () => {
+    expect(findProjectModule([join(views, 'A.tsx')], sources, { wishemRoot })).toBe(join(views, 'A.tsx'))
+  })
+
+  it('allows a view of a project below a link, with the views folder given as a real path', async () => {
+    const linked = join(base, 'linked')
+    await symlink(root, linked)
+    const found = productSources(join(linked, 'product', 'scripts'))
+    if (found === undefined) {
+      throw new Error('no sources')
+    }
+
+    expect(
+      findProjectModule([join(views, 'A.tsx')], found, { views: join(linked, 'product', 'views', 'react') }),
+    ).toBeUndefined()
+  })
+
+  describe('for the page bundle', () => {
+    it('refuses a module of a product package', () => {
+      expect(findProjectModule([noise()], sources, { views, wishemRoot, page: true })).toBe(noise())
+    })
+
+    it('refuses an absolute module outside the project and outside Wishem', () => {
+      const id = join(outside, 'lib.js')
+
+      expect(findProjectModule([id], sources, { views, wishemRoot, page: true })).toBe(id)
+    })
+
+    it('allows an absolute module of Wishem, a file of the views folder, and a virtual module', () => {
+      const ids = [
+        join(wishemRoot, 'node_modules', 'react', 'index.js'),
+        join(views, 'A.tsx'),
+        '\0virtual:wishem-product-views',
+      ]
+
+      expect(findProjectModule(ids, sources, { views, wishemRoot, page: true })).toBeUndefined()
+    })
+
+    it('still refuses a file of the product model', () => {
+      const id = join(root, 'product', 'model', 'state.json')
+
+      expect(findProjectModule([id], sources, { views, wishemRoot, page: true })).toBe(id)
+    })
+  })
+})
+
+describe('wishemRoot', () => {
+  it('gives a folder above this package that holds the workspace file', () => {
+    const root = wishemRoot()
+
+    expect(import.meta.dirname.startsWith(root + '/')).toBe(true)
+    expect(existsSync(join(root, 'pnpm-workspace.yaml'))).toBe(true)
   })
 })

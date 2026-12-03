@@ -10,6 +10,7 @@ import {
   statSync,
 } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /** The side of a project that a scripts folder belongs to. */
 export type ScriptSide = 'product' | 'workbench'
@@ -246,6 +247,84 @@ export const ensurePackageFolders = (root: string): void => {
       mkdirSync(folder, { recursive: true })
     }
   }
+}
+
+/** Tells if `folder` is a package folder of the virtual store: strictly below `<root>/node_modules/.pnpm/<slot>/node_modules/`, with a `package.json`. */
+export const isStorePackageFolder = (root: string, folder: string): boolean => {
+  try {
+    const real = realpathSync(folder)
+    const store = join(realpathSync(root), 'node_modules', '.pnpm') + sep
+    if (!real.startsWith(store)) {
+      return false
+    }
+    const parts = real.slice(store.length).split(sep)
+    return parts.length >= 3 && parts[1] === 'node_modules' && existsSync(join(real, 'package.json'))
+  } catch {
+    return false
+  }
+}
+
+/** The real paths of the links in a `node_modules` folder, also in its `@scope` folders. */
+const linkedFolders = (modules: string): string[] => {
+  const found: string[] = []
+  const scan = (folder: string, scoped: boolean) => {
+    let entries: Dirent[]
+    try {
+      entries = readdirSync(folder, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      const path = join(folder, entry.name)
+      if (entry.isSymbolicLink()) {
+        const real = realPathOrUndefined(path)
+        if (real !== undefined) {
+          found.push(real)
+        }
+      } else if (!scoped && entry.isDirectory() && entry.name.startsWith('@')) {
+        scan(path, true)
+      }
+    }
+  }
+  scan(modules, false)
+  return found
+}
+
+/**
+ * The real folders of the packages that the scripts of a side can reach: the packages that `<side>/node_modules` links,
+ * and the packages that each of them links in its slot, again for each folder that is added.
+ * A folder is a package only when it is a package folder of the virtual store. A link out of the store is not followed.
+ */
+export const sidePackageFolders = (root: string, side: ScriptSide): ReadonlySet<string> => {
+  const folders = new Set<string>()
+  const visit = (modules: string) => {
+    for (const real of linkedFolders(modules)) {
+      if (folders.has(real) || !isStorePackageFolder(root, real)) {
+        continue
+      }
+      folders.add(real)
+      const parent = dirname(real)
+      visit(basename(parent).startsWith('@') ? dirname(parent) : parent)
+    }
+  }
+  visit(join(root, side, 'node_modules'))
+  return folders
+}
+
+/**
+ * The folder of the package of a path: the part up to the segment after the last `node_modules` segment
+ * (two segments for a scope). A `file://` URL gives a path. A path with no such package gives `undefined`.
+ */
+export const packageFolderOf = (path: string): string | undefined => {
+  const plain = path.startsWith('file://') ? fileURLToPath(path) : path
+  const segments = plain.split(sep)
+  const at = segments.lastIndexOf('node_modules')
+  const name = segments.at(at + 1)
+  if (at < 0 || name === undefined || name === '') {
+    return undefined
+  }
+  const length = name.startsWith('@') ? at + 3 : at + 2
+  return length > segments.length || segments[length - 1] === '' ? undefined : segments.slice(0, length).join(sep)
 }
 
 /** A text that changes with each install: `mtimeMs` and size of `node_modules/.pnpm/lock.yaml`, or `undefined`. */

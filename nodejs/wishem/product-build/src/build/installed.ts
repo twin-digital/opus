@@ -1,24 +1,12 @@
-import { existsSync, lstatSync, realpathSync } from 'node:fs'
-import { join, sep } from 'node:path'
-import { scriptPackages } from '@thrashplay/wishem-scripts/node'
+import { lstatSync } from 'node:fs'
+import { join } from 'node:path'
+import { isStorePackageFolder, outsideLinks, scriptPackages } from '@thrashplay/wishem-scripts/node'
 
 /**
  * Tells if `folder` is a package that the workbench installed: its real path is a folder strictly below
  * `<real root>/node_modules/.pnpm/<slot>/node_modules/`, and it holds a `package.json`.
  */
-export const isProductPackageFolder = (root: string, folder: string): boolean => {
-  try {
-    const real = realpathSync(folder)
-    const store = join(realpathSync(root), 'node_modules', '.pnpm') + sep
-    if (!real.startsWith(store)) {
-      return false
-    }
-    const parts = real.slice(store.length).split(sep)
-    return parts.length >= 3 && parts[1] === 'node_modules' && existsSync(join(real, 'package.json'))
-  } catch {
-    return false
-  }
-}
+export const isProductPackageFolder = (root: string, folder: string): boolean => isStorePackageFolder(root, folder)
 
 const isLink = (path: string): boolean => {
   try {
@@ -47,4 +35,22 @@ export const notInstalledLines = (scriptsFolder: string): string[] => {
       return !(isLink(link) && isProductPackageFolder(found.root, link))
     })
     .map(notInstalledLine)
+}
+
+/** The line of a link that leads out of the project. */
+export const outsideLinkLine = (path: string, target: string): string =>
+  `wishem: the link ${path} leads to ${target}, which is outside the project. A build bundles no file outside the project.`
+
+/**
+ * The lines for the links of the side `product` and the links with no side that `outsideLinks` lists.
+ * Gives no line for a scripts folder outside a project and on the side `workbench`.
+ */
+export const outsideLinkLines = (scriptsFolder: string): string[] => {
+  const found = scriptPackages(scriptsFolder)
+  if (found?.side !== 'product') {
+    return []
+  }
+  return outsideLinks(found.root)
+    .filter((link) => link.side === 'product' || link.side === undefined)
+    .map((link) => outsideLinkLine(link.path, link.target))
 }
