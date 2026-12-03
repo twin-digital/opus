@@ -124,7 +124,10 @@ describe('the text of the guide', () => {
   it('script-api tells the agent to check a script and gives what a script imports', async () => {
     const text = await guideText('script-api.md')
     expect(text).toContain('`checkScript`')
-    expect(text).toContain('imports only files of its folder and types of `@thrashplay/wishem-scripts`')
+    expect(text).toContain(
+      'imports only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`)',
+    )
+    expect(text).toContain('A package of `devDependencies` gives types only')
     expect(text).toContain('`.ts` path')
   })
 

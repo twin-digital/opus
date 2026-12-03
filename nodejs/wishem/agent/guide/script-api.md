@@ -65,9 +65,9 @@ Correct each problem of a check, and call `checkScript` again. Tell the designer
 - Use `random()` of the context. Never use `Math.random` or `Date.now`. A replay and a rewind must give the same result.
 - Keep no state at module level. Keep state in a field of the component.
 - A code file uses only TypeScript syntax that Node.js can strip. It imports types with `import type`.
-- A script imports only files of its folder and types of `@thrashplay/wishem-scripts`. It imports no other package and no Node.js module. A value import of a file of the folder names the file that Node.js loads: the `.ts` path, for example `./colors.ts`. A `.json` file needs `with { type: 'json' }`. A path out of the folder, a reference directive, and `// @ts-nocheck` are problems.
+- A script imports only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`). A package of `devDependencies` gives types only. A script imports no other package and no Node.js module. A value import of a file of the folder names the file that Node.js loads: the `.ts` path, for example `./colors.ts`. A `.json` file needs `with { type: 'json' }`. A path out of the folder, a reference directive, and `// @ts-nocheck` are problems.
 - The generated types come from `./<Name>.script.gen.js` with `import type`. The check makes this file in memory, so it passes even when the file is not on the disk yet.
-- A script can read the files of its scripts folder and of the Wishem packages that it imports. A script cannot write a file, start a process or a worker, or read the environment. Each of these attempts is a fault with the text `ERR_ACCESS_DENIED`.
+- A script can read the files of its scripts folder, of the Wishem packages that it imports, and of the packages of its side. A script cannot write a file, start a process or a worker, or read the environment. Each of these attempts is a fault with the text `ERR_ACCESS_DENIED`.
 
 ## The events
 

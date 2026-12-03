@@ -46,6 +46,8 @@ The session attaches one input port with the wish ID as its ID to the hub. Each 
 
 The sources of a file have this order: the arguments `code` and `sidecar`, then `texts`, then the disk. A text for the code file, for its sidecar, or for the generated file has no effect.
 
+A script in a project (`<root>/<side>/scripts` with `<root>/pnpm-workspace.yaml`) can import the packages of `<side>/package.json`. The check resolves a package of `dependencies` or `devDependencies` from `<side>/node_modules`, and reads only the files that TypeScript resolves there. A package of `devDependencies` gives types only. A package of the other side, and a name of a Node.js module, is a problem. When `node_modules/.pnpm/lock.yaml` changes, the next check of the process resolves the packages again.
+
 ```typescript
 const checker = createCodeChecker()
 const check = await checker.checkCode('script', 'Color', code, sidecar, definitions, { folder })
