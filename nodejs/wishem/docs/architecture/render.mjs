@@ -702,7 +702,7 @@ const SYSTEM = 'Wishem [Software System]'
 // System context: the persons, the software system, and the external systems that Wishem connects to.
 // The external systems stand in two rows above the system. The two arrows to them leave the top of the designer,
 // run up in their own lanes, and enter the left edge of each system.
-const CONTEXT_TOP = 270
+const CONTEXT_TOP = 330
 const CONTEXT_WIDTH = 880
 const EXTERNAL_H = 76
 const GITHUB_Y = 48
@@ -748,7 +748,7 @@ const context = {
   name: 'context',
   title: 'System context diagram: Wishem',
   description:
-    'The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor and an image editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. The designer downloads the workbench archive from GitHub releases with npm (GitHub releases also holds the sample product build), and npm gets the third-party packages from the npm registry. Wishem connects to no other external system.',
+    'The designer and the end user use Wishem. The designer starts the workbench in a terminal, edits the model files in a text editor and an image editor, and looks at the page in a web browser. The end user runs a product build and looks at it in a terminal, a web browser, and Godot. The designer downloads the workbench archive from GitHub releases with npm (GitHub releases also holds the sample product build), and npm gets the third-party packages from the npm registry. Wishem gets the packages of a project from the npm registry with pnpm. Wishem connects to no other external system.',
   width: CONTEXT_WIDTH,
   height: CONTEXT_TOP + 362 + 100,
   items: [
@@ -778,6 +778,10 @@ const context = {
       'Gets the third-party packages [npm, HTTPS]',
       [391, NPM_LANE_Y],
     ),
+    rel('quiet', [top(contextWishem, 707), bottom(contextNpm, 707)], 'Gets the packages of a project [pnpm, HTTPS]', [
+      707,
+      (NPM_Y + EXTERNAL_H + CONTEXT_TOP) / 2,
+    ]),
     {
       kind: 'legend',
       x: 24,
@@ -1079,7 +1083,36 @@ const cArchive = el(
   'Holds the Wishem packages and the guide.',
   { h: STORE_H, pkg: 'Package: workbench-archive' },
 )
-const GROUP_BOTTOM = cArchive.y + STORE_H + 30
+const cPnpm = el(
+  'container',
+  COLUMN,
+  cArchive.y + STORE_H + 110,
+  'pnpm process',
+  '[Container: Node.js]',
+  'Installs the packages of a project.',
+  { pkg: 'Package: pnpm' },
+)
+const cPkgs = el(
+  'store',
+  COLUMN,
+  cPnpm.y + CARD_H + 110,
+  'Project packages',
+  '[Container: files]',
+  'Holds node_modules of the two sides.',
+  { h: STORE_H, pkg: 'Package: pnpm' },
+)
+const GROUP_BOTTOM = cPkgs.y + STORE_H + 30
+// The npm registry stands outside the boundary, right of the end user.
+const REGISTRY_X = 760
+const cRegistry = el(
+  'external',
+  REGISTRY_X,
+  GROUP_BOTTOM + 24,
+  'npm registry',
+  '[External system]',
+  'Holds the packages of a project.',
+  { h: 124 },
+)
 const cEndUser = el('person', COLUMN, GROUP_BOTTOM + 24, 'End user', '[Person]', 'Runs a product build.', {
   h: 124,
 })
@@ -1155,6 +1188,7 @@ const GODOT_LINK_LANE_X = LY.gl.x
 const COMMAND_BUILD_X = 770
 const COMMAND_EXPORT_X = 714
 const ARCHIVE_LANE_X = 830
+const PNPM_LANE_X = 985
 const WRITER_LANE_X = 798
 const LEGEND_Y = cEndUser.y + cEndUser.h + 62
 
@@ -1305,7 +1339,7 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has thirty containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder, the workbench scripts folder, and the views folders, and looks at the three pages, and imports files on the page of the workbench. The page gets page code and bytes, and sends imported files, over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads, watches, and writes the product scripts folder, the workbench scripts folder, and the views folders. The workbench process starts the code check process at the first check of code, and sends the code to it over IPC. The code check process checks the code in a worker thread, runs no code of the designer, writes no file, and has no network. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The Wishem command process also reads the views folders. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its asset files. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page, the bytes of the build, and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm.',
+    'Wishem has thirty-two containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder, the workbench scripts folder, and the views folders, and looks at the three pages, and imports files on the page of the workbench. The page gets page code and bytes, and sends imported files, over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads, watches, and writes the product scripts folder, the workbench scripts folder, and the views folders. The workbench process starts the code check process at the first check of code, and sends the code to it over IPC. The code check process checks the code in a worker thread, runs no code of the designer, writes no file, and has no network. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The Wishem command process also reads the views folders. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its asset files. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page, the bytes of the build, and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm. At the start, the workbench process starts the pnpm process, which installs the packages of the project in the project packages in the file system and gets them from the npm registry over HTTPS.',
   width: CONTAINERS_WIDTH,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -1341,7 +1375,10 @@ const containers = {
     cBuildGodot,
     cWriter,
     cArchive,
+    cPnpm,
+    cPkgs,
     cEndUser,
+    cRegistry,
 
     // The designer
     designerArrow(0, 'flow', cPage, 340, 'Looks at, and\nimports files\n[web browser]'),
@@ -1709,6 +1746,29 @@ const containers = {
       'Installs [npm]',
       [720, cArchive.y + 64],
     ),
+    // The pnpm process, the project packages, and the npm registry
+    rel(
+      'quiet',
+      [
+        bottom(cProcess, 260),
+        [260, cProcess.y + CARD_H + 100],
+        [PNPM_LANE_X, cProcess.y + CARD_H + 100],
+        [PNPM_LANE_X, cPnpm.y + 30],
+        right(cPnpm, cPnpm.y + 30),
+      ],
+      'Starts at the start\n[child process]',
+      [PNPM_LANE_X, cPnpm.y - UNIT_GAP],
+    ),
+    stacked('quiet', cPnpm, cPkgs, 100, 'Installs [file system]'),
+    clearChip(
+      rel(
+        'quiet',
+        [right(cPnpm, cPnpm.y + 70), [REGISTRY_X + CARD_W / 2, cPnpm.y + 70], top(cRegistry)],
+        'Gets the packages [HTTPS]',
+        [600, cPnpm.y + 70],
+      ),
+      false,
+    ),
     endUserArrow(0, 'flow', cBuildGodot, cBuildGodot.y + LY.eg, 'Looks at [Godot window]'),
     endUserArrow(1, 'quiet', cProductProcess, cProductProcess.y + 52, 'Runs node run.mjs [terminal]'),
     endUserArrow(2, 'flow', cProductPage, cProductPage.y + 52, 'Looks at [web browser]'),
@@ -1721,6 +1781,7 @@ const containers = {
         ['person', 'Person'],
         ['container', 'Container'],
         ['store', 'Store'],
+        ['external', 'External system'],
         ['boundary', 'Boundary'],
         ['flow', 'Primary path'],
         ['quiet', 'Other relationship'],
