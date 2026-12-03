@@ -181,6 +181,13 @@ describe('the import route: the body', () => {
     }
   })
 
+  it('10: refuses a PNG with a wrong first byte with 415', async () => {
+    await start()
+    const body = pngHeader(2, 2)
+    body[0] = 0
+    await refused(await post(undefined, { body }), 415, 'The body is not a PNG image')
+  })
+
   it('10: refuses an SVG, a JPEG, a text, and no byte with 415', async () => {
     await start()
     const bodies = [
