@@ -30,12 +30,17 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 
 ### Requirement: The tool reply keeps the answer of the agent
 
-The tool `reply` SHALL take `text` (1 to 4000 characters), `changes` (at most 50 items, each with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). It SHALL send no input. When its check passes, the wish session SHALL keep the answer in place of an earlier answer, and the result SHALL give the answer.
+The tool `reply` SHALL take `text` (1 to 4000 characters), `changes` (at most 50 items, each with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). It SHALL send no input. When the wish session is closed, it SHALL give the error result `The wish session is closed.` and keep no answer. When its check passes, the wish session SHALL keep the answer in place of an earlier answer, and the result SHALL give the answer.
 
 #### Scenario: An answer of a wish that changed the product
 
 - **WHEN** a wish set a field of the product, and the agent calls `reply` with the text `The color fill flickers.`, one change with the target `product`, and the assumption `Two times a second.`
 - **THEN** the result is not an error, the session keeps that answer, and the record holds no new input
+
+#### Scenario: A reply after the session closed
+
+- **WHEN** a wish session is closed, and the agent calls `reply` with a correct answer
+- **THEN** the result is the error `The wish session is closed.`, and the session keeps no answer
 
 #### Scenario: Arguments that are not correct
 
@@ -63,9 +68,14 @@ The check SHALL use the live inputs whose source is the wish. A change with a ta
 
 ### Requirement: A change after the reply removes the answer
 
-When the hub accepts an input of the wish after the session kept an answer, the session SHALL remove the answer. The agent SHALL then call `reply` again to give an answer.
+When the hub accepts an input of the wish after the session kept an answer, the session SHALL remove the answer. The session SHALL also give no answer when the live inputs of the wish no longer pass the check of the targets for that answer (for example after a rewind). The agent SHALL then call `reply` again to give an answer.
 
 #### Scenario: A write after the reply
 
 - **WHEN** the agent calls `reply`, and then calls `writeScript`, which the hub accepts
+- **THEN** the session keeps no answer
+
+#### Scenario: A rewind after the reply
+
+- **WHEN** the agent calls `reply` with a change of the target `product`, and a rewind then removes the input of the wish that changed the product
 - **THEN** the session keeps no answer

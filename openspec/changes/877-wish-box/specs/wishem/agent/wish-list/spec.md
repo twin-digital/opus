@@ -1,6 +1,103 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: The part agent holds the wishes of the run
+
+The model subsystem `agent` SHALL hold the wishes in the order of their `agent/wish` inputs, at most 100 (the oldest goes first). Each entry SHALL hold the wish ID, the text, the place, the `seq` of its input, the status, the tool names in the order of the calls, the number of changes, and the reply, the answer, the problem, or the `seq` of the undo when it has one. The part SHALL also hold the IDs of each wish that it applied, also of an entry that left. The first part SHALL have no wish.
+
+#### Scenario: A new wish
+
+- **WHEN** a client sends `agent/wish` with the wish ID `wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73` and the text `make the color fill flicker`
+- **THEN** the input is accepted, and the last entry of the part has that ID and text, the place `{ "kind": "wish-box" }`, the status `running`, no tool, and 0 changes
+
+#### Scenario: The 101st wish
+
+- **WHEN** the part holds 100 wishes, and a new wish is accepted
+- **THEN** the part holds 100 wishes, and the first wish of the part is the second wish of the run
+
+### Requirement: The part refuses a wish that is not correct
+
+The part SHALL refuse `agent/wish` with a problem at the path of the payload key: a wish ID that does not have the form `wish-<UUID in lowercase>`, a wish ID that the part applied before, also of an entry that left (`The wish ID "<id>" is in use.`), an empty text (`The text of a wish is empty.`), a text of more than 20000 characters, a place that is not correct, more than 100 selected IDs, or more than 6 turns (`More than 6 turns are given.`).
+
+#### Scenario: An empty text
+
+- **WHEN** a client sends `agent/wish` with the text `   `
+- **THEN** the input is rejected with the problem `The text of a wish is empty.` at the path `payload.text`
+
+#### Scenario: A wish ID of an entry that left
+
+- **WHEN** the part holds 100 wishes, a 101st wish is accepted, and a client sends `agent/wish` with the wish ID of the first wish
+- **THEN** the input is rejected with the problem `The wish ID "<id>" is in use.`
+
+#### Scenario: A wish ID that is not correct
+
+- **WHEN** a client sends `agent/wish` with the wish ID `wish-1`
+- **THEN** the input is rejected with the problem `The wish ID "wish-1" is not correct. A wish ID has the form wish-<UUID in lowercase>.`
+
+#### Scenario: Seven turns
+
+- **WHEN** a client sends `agent/wish` with 7 turns
+- **THEN** the input is rejected with the problem `More than 6 turns are given.` at the path `payload.turns`
+
+### Requirement: A report sets the full state
+
+A report of the kind `wish` SHALL set the full state of the entry of its wish: the status, the tool names, the number of changes, the reply, the answer, the problem, and the `seq` of the undo. A report with no answer SHALL remove the answer of the entry. A report of the kind `undo` SHALL set `undo`, also when no undo is pending, and SHALL set the entry of its wish when it carries one.
+
+#### Scenario: A tool call
+
+- **WHEN** the agent subsystem reports the full state of the running wish with the tools of the wish and `writeScript` at the end
+- **THEN** the tool names of the wish end with `writeScript`
+
+#### Scenario: A report of an undo after the rewind
+
+- **WHEN** the part has no pending undo, and the agent subsystem reports an `undo` with the status `done` and an entry with the status `done` and `undone`
+- **THEN** `undo` holds that result, and the entry holds its end status and `undone`
+
+#### Scenario: A stop after the end
+
+- **WHEN** the status of a wish is `stopping`, and the agent subsystem reports the status `done`
+- **THEN** the status of the wish is `done`
+
+#### Scenario: A report with no answer after a report with an answer
+
+- **WHEN** an entry holds an answer, and the agent subsystem reports the full state of the wish with no answer
+- **THEN** the entry holds no answer
+
 ## ADDED Requirements
+
+### Requirement: The part caps the text that a wish carries
+
+The part SHALL refuse `agent/wish` with a turn whose wish or reply has more than 2000 characters (`A turn has a text of more than 2000 characters.` at the path `payload.turns`), a selected ID of more than 200 characters (`A selected ID has more than 200 characters.` at the path `payload.selection`), and a `componentType` of more than 200 characters (`The place is not correct.`).
+
+#### Scenario: A turn with a long text
+
+- **WHEN** a client sends `agent/wish` with a turn whose reply has 2001 characters
+- **THEN** the input is rejected with the problem `A turn has a text of more than 2000 characters.`
+
+#### Scenario: A turn with a text of 2000 characters
+
+- **WHEN** a client sends `agent/wish` with a turn whose reply has 2000 characters
+- **THEN** the input is accepted
+
+#### Scenario: A long selected ID
+
+- **WHEN** a client sends `agent/wish` with a selected ID of 201 characters
+- **THEN** the input is rejected with the problem `A selected ID has more than 200 characters.`
+
+### Requirement: An undo can name the wish
+
+The input `agent/undo` MAY carry the field `wish`. When it does, the wish ID SHALL be the ID of the entry that the undo selects, else the part SHALL refuse it with `The wish <id> is not the last wish that has changes.` at the path `payload.wish`, and the part SHALL NOT change.
+
+#### Scenario: An undo that names the last wish
+
+- **WHEN** the second wish made 1 change, and a client sends `agent/undo` with the wish ID of the second wish
+- **THEN** the pending undo names the second wish
+
+#### Scenario: An undo that names an earlier wish
+
+- **WHEN** the first and the second wish made changes, and a client sends `agent/undo` with the wish ID of the first wish
+- **THEN** the input is rejected with the problem `The wish <id> is not the last wish that has changes.`, and the part does not change
 
 ### Requirement: The entry holds the answer of the agent
 

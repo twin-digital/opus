@@ -22,17 +22,31 @@ When the port of the page reads the part `agent`, the page SHALL show the region
 
 ### Requirement: A wish carries its text, its place, the selection, and the last turns
 
-Enter in the prompt box SHALL send one `agent/wish` with a new wish ID (`wish-` and a new UUID in lowercase), the text, the place `{ "kind": "wish-box" }`, the selection, and the last turns of the part `agent` (see `wishem/agent/wish-list`). The selection SHALL be `<target>:<entity ID>` of the entity that the product panel selects, with the target `product` or `workbench` of its model, or an empty list.
+Enter in the prompt box SHALL send one `agent/wish` with a new wish ID (`wish-` and a new UUID in lowercase), the text, the place `{ "kind": "wish-box" }`, the selection, and the last turns of the part `agent` (see `wishem/agent/wish-list`). The selection SHALL be `<target>:<entity ID>` of the entity that the product panel selects, with the target `product` or `workbench` of its model, or an empty list. The selection SHALL be empty when no product panel is on the page.
 
 #### Scenario: A first wish with a selected entity
 
 - **WHEN** the product panel selects the entity `e_7b1c2d3e-4f50-4a61-8b72-9c83d4e5f607` of the product, and the designer types `make the color fill flicker` and presses Enter
 - **THEN** the hub gets `agent/wish` with that text, the place `{ "kind": "wish-box" }`, the selection `["product:e_7b1c2d3e-4f50-4a61-8b72-9c83d4e5f607"]`, and no turn
 
+#### Scenario: The product panel leaves
+
+- **WHEN** the product panel selects an entity, and the part `product` then goes away, so the page has no product panel, and the designer sends a wish
+- **THEN** the selection of the wish is empty
+
 #### Scenario: A second wish
 
 - **WHEN** the first wish ended with the status `done`, and the designer sends `now slower` with no selection
 - **THEN** the turns of the second wish hold one turn with the text of the first wish and its reply, and the selection is empty
+
+### Requirement: The dock has a maximum height
+
+The region `Wishes` SHALL have a maximum height that comes from one design token, and its conversation and its undo check SHALL scroll inside that height. At a viewport of 1280 by 720 pixels, the region SHALL take at most 40 percent of the height, and the product panel and the stage SHALL stay in view.
+
+#### Scenario: A long conversation at 1280 by 720
+
+- **WHEN** the conversation holds more turns than fit, and the undo check names 30 items
+- **THEN** the region `Wishes` is at most 288 pixels high, the conversation and the check scroll, and the product panel and the stage are in the viewport
 
 ### Requirement: A refused wish keeps its text
 
@@ -42,6 +56,20 @@ When the hub refuses `agent/wish`, the wish box SHALL show `Not sent.` and the p
 
 - **WHEN** the hub refuses the wish with the problem `The text of a wish has more than 20000 characters.`
 - **THEN** the wish box shows `Not sent. The text of a wish has more than 20000 characters.`, and the prompt box keeps the text
+
+### Requirement: A send locks the prompt box at once
+
+From the press of Enter until the part `agent` shows the wish as an entry, or until the hub refuses the wish, the prompt box SHALL be in its working state. A second press of Enter in that time SHALL send no input. When the hub refuses the wish, the prompt box SHALL be unlocked with the text of the refused wish and no mark of a sent wish, so a later wish of a different page does not empty it.
+
+#### Scenario: Two presses of Enter
+
+- **WHEN** the designer presses Enter two times before the part shows the wish
+- **THEN** the hub gets one `agent/wish`, and the page shows no line `Not sent.`
+
+#### Scenario: A refused wish and a later wish of a different page
+
+- **WHEN** the hub refuses a wish, the prompt box keeps its text, and a wish of a different page then runs and ends
+- **THEN** the prompt box still holds the text of the refused wish
 
 ### Requirement: The working state shows the tool calls while they occur
 
@@ -91,7 +119,7 @@ The wish box SHALL show the reply, the text of the answer, each change, each ass
 #### Scenario: A reply with HTML
 
 - **WHEN** the reply is `<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="https://example.com">link</a>`
-- **THEN** the turn shows that text with each character, the region `Wishes` holds no `img`, no `script`, and no `a` element, and `window.injected` has no value
+- **THEN** the turn shows that text with each character, the region `Wishes` holds no `img`, `script`, `a`, `strong`, `em`, or `b` element, the turn holds only the elements of the components of the wish box, and `window.injected` has no value
 
 ### Requirement: A failed wish shows its problem
 
@@ -113,12 +141,17 @@ The conversation SHALL show one turn for each entry of the part `agent`, in the 
 
 ### Requirement: Undo last wish undoes the last wish that has changes
 
-`Undo last wish` SHALL send `agent/undo` with no `includeLater`. It SHALL be enabled only when an entry has changes and no undo, no wish runs, and no undo is pending. While the undo is pending, the button SHALL show its loading state. After the undo, the turn of the wish SHALL show the badge `Undone`.
+`Undo last wish` SHALL send `agent/undo` with the wish ID of the last entry that has changes and no undo, and with no `includeLater`. It SHALL be enabled only when such an entry exists, no wish runs, and no undo is pending. From the press until the result, the button SHALL show its loading state, and a second press SHALL send no input. After the undo, the turn of the wish SHALL show the badge `Undone`.
 
 #### Scenario: An undo of a stopped wish
 
 - **WHEN** a stopped wish wrote `Count.ts`, and the designer presses `Undo last wish`
 - **THEN** `Count.ts` has its first bytes, and the turn shows `Stopped` and `Undone`
+
+#### Scenario: A second press
+
+- **WHEN** the designer presses `Undo last wish` two times before the part shows the undo
+- **THEN** the hub gets one `agent/undo`, and the page shows no line `Not undone.`
 
 #### Scenario: An undo of a wish with three changes
 
@@ -127,7 +160,7 @@ The conversation SHALL show one turn for each entry of the part `agent`, in the 
 
 ### Requirement: The undo names the later changes and asks first
 
-When the undo is refused with later changes, the wish box SHALL show the undo check: the title `The undo also removes later changes`, each item of the list, the note of the copies, and the buttons `Undo all` and `Cancel`. `Undo all` SHALL send `agent/undo` with `includeLater` equal to the `seq` numbers of the refusal. `Cancel` SHALL close the check and send nothing.
+When the undo is refused with later changes, the wish box SHALL show the undo check: the title `The undo also removes later changes`, each item of the list, the note of the copies, and the buttons `Undo all` and `Cancel`. The list SHALL show each item one time. `Undo all` SHALL send `agent/undo` with the wish ID of the refused undo and `includeLater` equal to the `seq` numbers of the refusal. `Cancel` SHALL close the check and send nothing.
 
 #### Scenario: A hand edit after the wish
 
@@ -137,17 +170,31 @@ When the undo is refused with later changes, the wish box SHALL show the undo ch
 #### Scenario: Undo all
 
 - **WHEN** the undo check names the hand edit, and the designer presses `Undo all`
-- **THEN** `Count.ts` has its first bytes, the hand edit is in `.wishem/replaced/`, the check closes, and the turn shows `Undone`
+- **THEN** `Count.ts` has its first bytes, the file of the hand edit is in `.wishem/replaced/` (the code storage moves a file that it overwrites), the check closes, and the turn shows `Undone`
 
 #### Scenario: A second hand edit before Undo all
 
-- **WHEN** the undo check names one hand edit, a person makes a second hand edit, and the designer presses `Undo all`
-- **THEN** no file changes, and the undo check names both hand edits
+- **WHEN** the undo check names one hand edit, a person makes a second hand edit of the same file, and the designer presses `Undo all`
+- **THEN** no file changes, and the undo check names `product: scripts/Count.ts` one time with the `seq` numbers of both edits; after a second `Undo all`, `.wishem/replaced/` holds the second hand edit only, because the person overwrote the first
 
 #### Scenario: Cancel
 
 - **WHEN** the undo check is open, and the designer presses `Cancel`
 - **THEN** the check closes, and no input is sent
+
+### Requirement: The undo check closes when its wish is not the target
+
+The page SHALL close the undo check, and drop its `seq` numbers, when a wish starts, or when the last entry that has changes and no undo is not the wish of the refused undo.
+
+#### Scenario: A new wish while the check is open
+
+- **WHEN** the undo check is open, a wish starts (from this page or a different page), and the wish ends with changes
+- **THEN** the check closed when the wish started, and `Undo last wish` targets the new wish only after a new press
+
+#### Scenario: A different wish becomes the target
+
+- **WHEN** the undo check is open, and a different page undoes the wish of the check
+- **THEN** the check closes, and the page sends no input
 
 ### Requirement: An undo that cannot be done shows its problem
 
@@ -160,9 +207,14 @@ When the undo is refused with no later change, or the hub refuses the input, the
 
 ### Requirement: The wish dock with a keyboard
 
-The region `Wishes` SHALL come after the main area in the focus order. Tab SHALL go to `Undo last wish`, then to the conversation, which is a log that a keyboard can scroll, then to the text of the prompt box and its button. When the undo check opens, focus SHALL move to `Cancel`, and when it closes, focus SHALL return to `Undo last wish`.
+The region `Wishes` SHALL come after the main area in the focus order. Tab SHALL go to `Undo last wish`, then to the conversation, which is a log that a keyboard can scroll, then to the text of the prompt box and its button. When the undo check opens, focus SHALL move to `Cancel`, and when it closes, focus SHALL return to `Undo last wish`, or to the text of the prompt box when that button is disabled. A check that shows at the first draw SHALL NOT take focus.
 
 #### Scenario: Tab through the dock
 
 - **WHEN** a person presses Tab from the last control of the main area, with no undo check
 - **THEN** focus goes to `Undo last wish`, then to the conversation, then to the text of the prompt box
+
+#### Scenario: A check that closes after the undo
+
+- **WHEN** the undo check is open, the designer presses `Undo all`, the undo is done, and no entry has changes and no undo
+- **THEN** the check closes, and focus is in the text of the prompt box

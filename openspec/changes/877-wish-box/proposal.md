@@ -28,8 +28,9 @@ The workbench runs a wish through the agent subsystem and the Claude adapter (#8
 ### Modified Capabilities
 
 - `wishem/agent/tool-server`: The new tool `reply` and its check against the record.
-- `wishem/agent/wish-list`: The entry holds the answer of the agent. The function of the last turns.
+- `wishem/agent/wish-list`: The entry holds the answer of the agent. The function of the last turns. The hub caps the turns (6, 2000 characters each) and the selected IDs, and `agent/undo` names the wish.
 - `wishem/agent/agent-subsystem`: The agent subsystem puts the answer of the session in the entry.
+- `wishem/agent/claude-adapter`: Each line of a turn text after the first line is indented, so a line of a reply is not a line of the prompt.
 - `wishem/agent/guide`: The system prompt and the topic `workbench-and-product` tell the agent to call `reply` after its last change, and give the form of the selection.
 - `wishem/design-system/component-catalog`: The turn of a wish, the undo check, and the wish dock, each in the style guide.
 

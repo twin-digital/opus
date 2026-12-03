@@ -31,3 +31,30 @@ Each decision was checked against the three conditions of "When to ask the owner
 - The deferred Minor T3-M3 (`pending` named as an error in the spec of the adapter) is not touched.
 - The spec of #876 "One wish runs at a time" gives the refusal that a second page gets. The page shows the working state from the part, so a page of the same run rarely sends a second wish.
 - The step "make me an iron ring sprite" moved from the test guide of #901 to this change (comment of 2026-12-03 on #877): step 9 (automated with the calls of `asset-calls.json`) and step 10 (the real model, owner only).
+
+## Reason for the size of the turns
+
+The turns go to the standard input of `claude -p` for each wish. 6 turns of at most 4000 characters are at most about 24000 characters, and the agent reads the model again with `query`. The hub caps the same limits, so a link client cannot send more (D3). The constants `TURN_COUNT` and `TURN_TEXT_LIMIT` are one place to change.
+
+## Risks
+
+- A model ignores `reply`: the fallback line makes it visible, and the guide example and the system prompt ask for it.
+- A turn text is cut: the agent loses the end of a long reply, and it can read the model again.
+- The tags of `reply` are checked by target, not by each change: a wrong text of a change with a right target passes. Only the agent knows what each change means.
+- The field `wish` of `agent/undo` is optional in the hub, so the clients of #876 stay valid. The page always sends it.
+
+## Rule R16
+
+This change implements R16 (the agent states the assumptions). R16 keeps the status **Proposed**: only the owner changes the status of a rule. The blueprint text is in `concepts.md` ("The wish box", Task 6).
+
+## Open work in the same files
+
+- #970 (branch `970-product-packages`, apply running) changes `nodejs/wishem/CLAUDE.md`, `designer-guide.md`, and `concepts.md`. This change changes them too. The second change to merge rebases and keeps both texts. No other file is in both changes.
+- #911 (deferred, PR #961): no shared file.
+
+## Issues of the same files
+
+- #1201 (two start guide tests fail under load): not fixed. A flake of those two is not a finding of this change.
+- #1196, #1065: the undo check shows the texts of #876 for copies. The storage faults stay.
+- #1063, #1039 (servers that a cut run leaves): not fixed here.
+- #901 T6-M1 and #1015 F-M3 (`.e2e-*` folders left): the mode `--wish-box` removes its own folders when it stops.

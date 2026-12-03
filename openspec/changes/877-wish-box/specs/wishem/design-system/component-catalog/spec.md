@@ -18,21 +18,59 @@ The turn of a wish SHALL show the text of the wish as a maker line, and below it
 
 ### Requirement: The undo check
 
-The undo check SHALL be a warning callout with the title `The undo also removes later changes`, the list of the items, the note of the copies, the danger button `Undo all`, and the neutral button `Cancel`. The note SHALL be `A copy of each code file stays in .wishem/replaced/.` when an item is a path, and `The model changes get no copy.` when an item is a model or the asset bytes.
+The undo check SHALL be a warning callout with the title `The undo also removes later changes`, the list of the items (each item one time), the notes of the copies, the danger button `Undo all`, and the neutral button `Cancel`. The undo check SHALL NOT move focus at its first draw.
+
+#### Scenario: Focus at the first draw
+
+- **WHEN** the undo check shows at the first draw of a page
+- **THEN** focus stays where it was
 
 #### Scenario: A hand edit and a model change
 
 - **WHEN** the undo check gets the items `product: scripts/Count.ts` and `the model of the product`
 - **THEN** it shows both items, both notes, `Undo all`, and `Cancel`
 
+#### Scenario: A code item of the workbench and a repeated path
+
+- **WHEN** the undo check gets the items `the code of the workbench`, `product: scripts/Count.ts`, and `product: scripts/Count.ts`
+- **THEN** it shows `product: scripts/Count.ts` one time, and shows both notes
+
+#### Scenario: Only the product constructs
+
+- **WHEN** the undo check gets the item `the product constructs`
+- **THEN** it shows that item and no note
+
+### Requirement: The notes of the undo check
+
+A path item starts with `workbench: ` or `product: `. The note SHALL be `A copy of each code file stays in .wishem/replaced/.` when an item is a path, and `The model changes get no copy.` when an item is not a path and is not `the product constructs`. One function SHALL give these notes to the undo check and to the refusal text of the agent subsystem.
+
+#### Scenario: Notes of the items
+
+- **WHEN** the undo check gets the items `the code of the workbench` and `the product constructs`
+- **THEN** it shows the note `The model changes get no copy.` and not the note of the copies
+
 ### Requirement: The wish dock
 
-The wish dock SHALL have a header with the label `Wishes` and the neutral button `Undo last wish`, the conversation below it with a maximum height and its own scroll, an optional undo check, and the prompt box at the bottom with 2 to 6 lines. With no turn, the conversation SHALL show `No wishes yet. Type a wish below.` in `fg-muted`. It SHALL take all its content as props.
+The wish dock SHALL have a header with the label `Wishes` and the neutral button `Undo last wish`, the conversation below it with its own scroll, an optional undo check with its own scroll, and the prompt box at the bottom with 2 to 6 lines. With no turn, the conversation SHALL show `No wishes yet. Type a wish below.` in `fg-muted`. It SHALL take all its content as props.
 
 #### Scenario: An empty dock
 
 - **WHEN** the wish dock gets no turn
 - **THEN** it shows `No wishes yet. Type a wish below.`, the disabled button `Undo last wish`, and the empty prompt box
+
+#### Scenario: A tall conversation
+
+- **WHEN** the wish dock gets 30 turns and an undo check with 30 items, in a viewport 720 pixels high
+- **THEN** the dock is at most 288 pixels high, and the conversation and the check scroll inside it
+
+### Requirement: The wish dock has a maximum height
+
+The wish dock SHALL have the maximum height of the token `--dock-max-height` (`min(18rem, 40vh)`), and the style guide SHALL show that token in the tokens section.
+
+#### Scenario: The token
+
+- **WHEN** a person opens the tokens section
+- **THEN** it shows `--dock-max-height` with its value
 
 ### Requirement: The style guide shows the wish box
 
