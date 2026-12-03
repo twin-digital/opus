@@ -8,6 +8,7 @@ import type { TestContext } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import {
   cleanup,
+  launcherEnv,
   PACKAGE,
   REPO,
   run,
@@ -190,7 +191,7 @@ const groupGone = (pid: number) => () => {
 }
 
 const startWorkbench = (cwd: string, env?: Record<string, string>) =>
-  start(wishem, ['workbench', '--port', '0', '--hub-port', '0'], cwd, env)
+  start(wishem, ['workbench', '--port', '0', '--hub-port', '0'], cwd, { ...launcherEnv(), ...env })
 
 const stop = async (proc: Proc) => {
   const pid = proc.child.pid
@@ -269,6 +270,9 @@ await test('the project of the installed workbench', async (t) => {
       for (const path of [
         'README.txt',
         '.gitignore',
+        'pnpm-workspace.yaml',
+        'workbench/package.json',
+        'product/package.json',
         'workbench/model/state.json',
         'product/model/definitions',
         'product/model/state.json',
@@ -277,6 +281,8 @@ await test('the project of the installed workbench', async (t) => {
       ]) {
         assert.ok(existsSync(join(project, path)), `${path} is not in the project`)
       }
+      assert.equal(existsSync(join(project, 'package.json')), false)
+      assert.match(await readFile(join(project, '.gitignore'), 'utf8'), /^node_modules\/$/m)
       const readme = await readFile(join(project, 'README.txt'), 'utf8')
       assert.match(readme, new RegExp(`cd ${project}\\n {2}wishem workbench`))
 
@@ -396,6 +402,8 @@ await test('the project of the installed workbench', async (t) => {
       const first = startWorkbench(project)
       const { page, ws } = await addressesOf(first)
       const expected = [
+        'wishem: install the packages with pnpm 11.25.0',
+        'wishem: the packages are installed',
         `wishem: model ${join(project, 'workbench', 'model')}`,
         `wishem: scripts ${join(project, 'workbench', 'scripts')}`,
         `wishem: product ${join(project, 'product', 'model')}`,
@@ -403,7 +411,7 @@ await test('the project of the installed workbench', async (t) => {
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
         'wishem: product: 0 component types, 0 entities',
       ]
-      const head = first.lines.slice(0, 7)
+      const head = first.lines.slice(0, 9)
       assert.equal(head.filter((line) => PROCESS_LINE.test(line)).length, 1)
       assert.deepEqual(
         head.filter((line) => !PROCESS_LINE.test(line)),

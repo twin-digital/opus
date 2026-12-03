@@ -139,6 +139,17 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 - A sidecar is not valid JSON: `<Name>.script.json: the text is not valid JSON`.
 - A code file does not load: `<Name>.ts: the code file cannot be loaded: <errorText>`.
 
+### The packages of a project
+
+The entry `node` also gives the lookups for the packages of a project (`src/packages.ts`). A scripts folder `<root>/<side>/scripts` is in a project when `<side>` is `product` or `workbench`, `<root>/pnpm-workspace.yaml` exists, and `<root>/<side>/package.json` exists.
+
+- `scriptPackages(scriptsFolder)` gives `ScriptPackages` (the lists `dependencies` and `devDependencies` of the side, and the names of the other side), or `undefined`. A `package.json` that is not valid JSON gives empty lists.
+- `outsideLinks(root)` lists each `PackageLink` at any depth in the real folders below `<side>/node_modules` and `node_modules/.pnpm` (a walk that follows no link) whose real path is not below `node_modules/.pnpm`. It also lists `<side>/node_modules`, `node_modules`, and `node_modules/.pnpm` when they are links (a link at `node_modules` has no side), at any target (also inside the project), and it does not walk below them. `linkWarning(link)` gives the warning line for it.
+- `packageReadPaths(packages, links?)` gives the real paths of `<side>/node_modules` and `node_modules/.pnpm` for `--allow-fs-read`. It gives none when `outsideLinks` lists a link for the side or in `.pnpm`, or a path leads to the root, to `product/model`, or to `workbench/`. `links` is a result of `outsideLinks(root)` that one start keeps. With no `links`, the call walks the folders.
+- `ensurePackageFolders(root)` makes the three folders of the read paths when they do not exist. It makes no folder through a link, and no `.pnpm` below a link at `node_modules`.
+- `packagesStamp(packages)` gives a text that changes with each install, or `undefined`.
+- `packageNameOf(specifier)` gives the package name of a bare specifier (two segments for `@scope/name`).
+
 ### Digests and loads
 
 `loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing. `digestScriptFiles(files)` (a map from file names to texts or bytes) and `codeDigests(part)` (the `scripts/` entries of a code part) give the same digests for the same code files.

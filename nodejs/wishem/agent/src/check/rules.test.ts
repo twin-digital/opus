@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { ScriptPackages } from '@thrashplay/wishem-scripts/node'
 import type { CodeKind } from './problems.js'
 import { checkRules } from './rules.js'
 
@@ -13,7 +14,12 @@ const run = promisify(execFile)
 const rulesOf = (
   code: string,
   files: Record<string, string> = {},
-  extra: { kind?: CodeKind; others?: { name: string; componentType: string }[]; componentType?: string } = {},
+  extra: {
+    kind?: CodeKind
+    others?: { name: string; componentType: string }[]
+    componentType?: string
+    packages?: ScriptPackages
+  } = {},
 ) =>
   checkRules({
     kind: extra.kind ?? 'script',
@@ -27,6 +33,7 @@ const rulesOf = (
     sidecarFile: 'A.script.json',
     componentType: extra.componentType,
     others: extra.others ?? [],
+    packages: extra.packages,
   })
 
 const messagesOf = (code: string, files: Record<string, string> = {}) =>
@@ -360,4 +367,168 @@ describe.skipIf(major < 26)('the load of Node.js and the rules (Node.js 26)', ()
     },
     60_000,
   )
+})
+
+const packagesOf = (side: 'product' | 'workbench', extra: Partial<ScriptPackages> = {}): ScriptPackages => ({
+  root: '/project',
+  side,
+  folder: `/project/${side}/scripts`,
+  dependencies: [],
+  devDependencies: [],
+  otherSide: side === 'product' ? 'workbench' : 'product',
+  other: [],
+  ...extra,
+})
+
+const projectMessages = (code: string, packages: ScriptPackages): string[] =>
+  rulesOf(code, {}, { packages }).problems.map((problem) => problem.message)
+
+describe('the packages of the side of a script', () => {
+  const product = packagesOf('product', { dependencies: ['noise'], devDependencies: ['types-only'], other: ['png'] })
+
+  it('accepts a type or a value import of a package of dependencies', () => {
+    expect(projectMessages("import { noise } from 'noise'", product)).toEqual([])
+    expect(projectMessages("import type { Noise } from 'noise'", product)).toEqual([])
+    expect(projectMessages("import { a } from 'noise/sub'", product)).toEqual([])
+    expect(projectMessages("import { a } from 'noise'", packagesOf('product', { dependencies: ['@s/noise'] }))).toEqual(
+      [
+        'The module "noise" cannot be imported. A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.',
+      ],
+    )
+    expect(
+      projectMessages("import { a } from '@s/noise/sub'", packagesOf('product', { dependencies: ['@s/noise'] })),
+    ).toEqual([])
+  })
+
+  it('accepts a type import of a package of devDependencies', () => {
+    expect(projectMessages("import type { T } from 'types-only'", product)).toEqual([])
+    expect(projectMessages("export type { T } from 'types-only'", product)).toEqual([])
+    expect(projectMessages("type Q = import('types-only').Q", product)).toEqual([])
+  })
+
+  it('refuses each value import of a package of devDependencies', () => {
+    const refused =
+      'Import only types of "types-only": it is in devDependencies of product/package.json. Move it to dependencies to import a value.'
+    expect(projectMessages("import { a } from 'types-only'", product)).toEqual([refused])
+    expect(projectMessages("export { a } from 'types-only'", product)).toEqual([refused])
+    expect(projectMessages("import x = require('types-only')", product)).toEqual([refused])
+    expect(projectMessages("const a = import('types-only')", product)).toEqual([refused])
+  })
+
+  it('refuses a package of the other side with the side names', () => {
+    expect(projectMessages("import { bonus } from 'png'", product)).toEqual([
+      'The package "png" belongs to the workbench. A product script imports only the packages of product/package.json.',
+    ])
+    const workbench = packagesOf('workbench', { other: ['noise'] })
+    expect(projectMessages("import { a } from 'noise'", workbench)).toEqual([
+      'The package "noise" belongs to the product. A workbench script imports only the packages of workbench/package.json.',
+    ])
+  })
+
+  it('gives the position and drops the resolution diagnostics of a package of the other side', () => {
+    const { problems, dropped } = rulesOf("\nimport { bonus } from 'png'\n", {}, { packages: product })
+    expect(problems).toMatchObject([{ line: 2, column: 23 }])
+    expect(dropped).toEqual([{ start: 1, end: 28 }])
+  })
+
+  it('refuses a package of neither side', () => {
+    expect(projectMessages("import { a } from 'left-pad'", packagesOf('workbench'))).toEqual([
+      'The module "left-pad" cannot be imported. A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of workbench/package.json.',
+    ])
+  })
+
+  it('keeps the text with no packages for a script with no project', () => {
+    expect(messagesOf("import { a } from 'left-pad'")).toEqual([
+      'The module "left-pad" cannot be imported. A script imports only files of its folder and types of @thrashplay/wishem-scripts.',
+    ])
+    expect(messagesOf("import { a } from 'noise'")[0]).toContain('cannot be imported')
+  })
+
+  it('gives the type package of Wishem before the packages', () => {
+    const packages = packagesOf('product', { dependencies: ['@thrashplay/wishem-scripts'] })
+    expect(projectMessages("import type { S } from '@thrashplay/wishem-scripts'", packages)).toEqual([])
+    expect(projectMessages("import { S } from '@thrashplay/wishem-scripts'", packages)).toEqual([
+      'Import only types of "@thrashplay/wishem-scripts": use import type.',
+    ])
+  })
+
+  it('does not apply the packages to a view', () => {
+    const { problems } = rulesOf("import { a } from 'noise'", {}, { kind: 'view', packages: product })
+    expect(problems[0].message).toContain('A view imports only')
+  })
+})
+
+describe('a subpath that leaves the package folder', () => {
+  const allowed =
+    'A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.'
+  const packages = packagesOf('product', { dependencies: ['noise', '@s/noise'], other: ['png'] })
+
+  it.each([
+    'noise/../../../workbench/node_modules/png/index',
+    'noise/..',
+    'noise/.',
+    'noise/./x',
+    'noise//x',
+    'noise/',
+    'noise/sub/../x',
+    'noise/..\\x',
+    'noise\\x',
+    '@s/noise/../x',
+    '@s/noise/./x',
+    '@s/noise//x',
+    '@s/noise/',
+    '@s/noise/a\\b',
+  ])('refuses %s with the module problem and drops the statement', (specifier) => {
+    const { problems, dropped } = rulesOf(`import { a } from ${JSON.stringify(specifier)}`, {}, { packages })
+    expect(problems.map((problem) => problem.message)).toEqual([
+      `The module "${specifier}" cannot be imported. ${allowed}`,
+    ])
+    expect(dropped).toHaveLength(1)
+  })
+
+  it('refuses the specifier of a package of devDependencies and of the other side', () => {
+    const lists = packagesOf('product', { devDependencies: ['types-only'], other: ['png'] })
+    expect(projectMessages("import type { T } from 'types-only/../x'", lists)).toHaveLength(1)
+    expect(projectMessages("import { a } from 'png/../x'", lists)).toEqual([
+      `The module "png/../x" cannot be imported. ${allowed}`,
+    ])
+  })
+
+  it('accepts a legal subpath', () => {
+    expect(projectMessages("import { a } from 'noise/sub/file'", packages)).toEqual([])
+    expect(projectMessages("import { a } from '@s/noise/sub/file.js'", packages)).toEqual([])
+  })
+})
+
+describe('the order of the own dependencies and the other side', () => {
+  it('accepts a package of the own dependencies that the other side holds too', () => {
+    const packages = packagesOf('product', { dependencies: ['noise'], other: ['noise', 'png'] })
+    expect(projectMessages("import { a } from 'noise'", packages)).toEqual([])
+  })
+})
+
+describe('the name of a Node.js module', () => {
+  const allowed =
+    'A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.'
+
+  it.each(['node:fs', 'fs', 'fs/promises', 'node:fs/promises', 'http'])('is never a package: %s', (name) => {
+    const packages = packagesOf('product', {
+      dependencies: [name, 'fs', 'http'],
+      devDependencies: [name],
+      other: [name],
+    })
+    expect(projectMessages(`import x from '${name}'`, packages)).toEqual([
+      `The module "${name}" cannot be imported. ${allowed}`,
+    ])
+    expect(projectMessages(`import type { X } from '${name}'`, packages)).toEqual([
+      `The module "${name}" cannot be imported. ${allowed}`,
+    ])
+  })
+
+  it('is no package with a subpath', () => {
+    const packages = packagesOf('product', { dependencies: ['http'] })
+    expect(projectMessages("import x from 'http/agent'", packages)).toEqual([
+      `The module "http/agent" cannot be imported. ${allowed}`,
+    ])
+  })
 })

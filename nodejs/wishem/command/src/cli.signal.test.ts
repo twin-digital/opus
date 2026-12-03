@@ -12,6 +12,7 @@ vi.mock('@thrashplay/wishem-construct-manager/node', () => ({
   attachConstructManager: vi.fn(),
   checkProductScripts: vi.fn(),
   childProcessLauncher: vi.fn(() => 'launcher'),
+  projectLinks: vi.fn(() => undefined),
 }))
 
 type Handler = () => void

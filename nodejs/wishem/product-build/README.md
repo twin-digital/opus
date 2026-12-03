@@ -76,7 +76,7 @@ After a loss of the link, the page keeps the last picture and opens the link aga
 
 ## The builder
 
-`buildProduct(options)` (`src/build/build-product.ts`) writes the product build and its archive. It checks the output paths, the model, the bytes of the model (`readModelBytes`), the product scripts (`checkProductScripts`), and the views before it writes a file. It then makes three bundles with Vite (the page, `run.mjs`, and `construct.mjs`) and writes the other files. It rejects with a `BuildError`. Its `reason` is one of `exists`, `model`, `product-scripts`, `views`, `workbench-module`, `notice`, and `godot`. Its `lines` hold the lines for the terminal.
+`buildProduct(options)` (`src/build/build-product.ts`) writes the product build and its archive. It checks the output paths, the model, the bytes of the model (`readModelBytes`), the product scripts (`checkProductScripts`), and the views before it writes a file. It then makes three bundles with Vite (the page, `run.mjs`, and `construct.mjs`) and writes the other files. It rejects with a `BuildError`. Its `reason` is one of `exists`, `model`, `product-scripts`, `views`, `workbench-module`, `notice`, and `godot`. Its `lines` hold the lines for the terminal. When the product scripts folder is in a project and `product/package.json` has `dependencies`, it stops with the reason `product-scripts` and a line that names issue #970, before `checkProductScripts` and before it writes a file. A `package.json` with only `devDependencies` does not stop the build.
 
 | File                      | Content                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------ |

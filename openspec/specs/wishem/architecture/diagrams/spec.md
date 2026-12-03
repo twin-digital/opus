@@ -30,6 +30,11 @@ The architecture document SHALL hold a C4 system context diagram of Wishem, in `
 - **WHEN** a change makes the designer install the workbench from an archive on a GitHub release, and npm gets the third-party packages from the npm registry
 - **THEN** the system context diagram shows "GitHub releases" and "npm registry" as external systems, a relationship from the designer to "GitHub releases" with the label "Downloads the workbench archive [npm, HTTPS]", and a relationship from the designer to "npm registry" with the label "Gets the third-party packages [npm, HTTPS]"
 
+#### Scenario: The workbench installs the packages of a project
+
+- **WHEN** a change makes the workbench run pnpm, which gets the packages of a project from the npm registry
+- **THEN** the system context diagram shows a relationship from Wishem to "npm registry" with the label "Gets the packages of a project [pnpm, HTTPS]"
+
 ### Requirement: The dynamic diagram of the path of a change
 
 The architecture document SHALL hold a C4 dynamic diagram of the primary path of Wishem, in `nodejs/wishem/docs/architecture/dynamic-change-light.svg` and `dynamic-change-dark.svg`. The primary path is the path from a change to the model to a new picture. The diagram SHALL number each relationship in the order of the flow.
@@ -289,6 +294,16 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 - **WHEN** the code storage of the workbench process keeps the views folder of the workbench and the product views folder in agreement with the state
 - **THEN** the container diagram shows the views folders as one store of `.tsx` and JSON files, a relationship from the workbench process to it with the label "Reads, watches, and writes [file system]", a relationship from the Wishem command process to it with the label "Reads [file system]", and a relationship from the designer to it with the label "Edits files [text editor]"
+
+#### Scenario: The pnpm process installs the packages of a project
+
+- **WHEN** `wishem workbench` runs the pinned pnpm at the start
+- **THEN** the container diagram shows the container "pnpm process" (Container: Node.js, package `pnpm`), the store "Project packages" (Container: files), a relationship from the workbench process to the pnpm process with the label "Starts at the start [child process]", a relationship from the pnpm process to the project packages with the label "Installs [file system]", and a relationship from the pnpm process to "npm registry" with the label "Gets the packages [HTTPS]"
+
+#### Scenario: A script process imports the packages of its side
+
+- **WHEN** a script of a project imports a package of its side
+- **THEN** the container diagram shows a relationship from the workbench script process, the product construct process, and the check process to the project packages with the label "Imports the packages of its side [Node.js import]", and a relationship from the code check process to the project packages with the label "Reads the types [file system]"
 
 ### Requirement: The package dependency view
 

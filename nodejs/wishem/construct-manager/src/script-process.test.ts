@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { scriptProcessOptions } from './script-process.js'
+import { NOISE, PNG, makeLayout } from './script-packages-support.js'
 
 const PACKAGE_FOLDER = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '')
 const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
@@ -181,5 +182,95 @@ describe('scriptProcessOptions folders that differ from their real paths', () =>
       scriptProcessOptions(undefined, { link: false, packageJson: join(root, 'link', 'package.json') }).execArgv,
     )
     expect(paths).toEqual([join(root, 'real')])
+  })
+})
+
+describe('scriptProcessOptions package read paths', () => {
+  const roots: string[] = []
+  const CHECKOUT_WORKBENCH_SCRIPTS = fileURLToPath(new URL('../../workbench/scripts', import.meta.url))
+
+  afterEach(async () => {
+    await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+  })
+
+  const makeProject = async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-package-paths-')))
+    roots.push(root)
+    await makeLayout(root, [NOISE, PNG])
+    return root
+  }
+
+  const pathsOf = (folder: string, link = true) => readPaths(scriptProcessOptions(folder, { link }).execArgv)
+
+  it('adds the two real paths of the side of a product scripts folder', async () => {
+    const root = await makeProject()
+    const paths = pathsOf(join(root, 'product', 'scripts'))
+    expect(paths).toContain(join(root, 'product', 'node_modules'))
+    expect(paths).toContain(join(root, 'node_modules', '.pnpm'))
+    expect(paths).not.toContain(join(root, 'workbench', 'node_modules'))
+  })
+
+  it('adds the paths of the workbench side for a workbench scripts folder', async () => {
+    const root = await makeProject()
+    const paths = pathsOf(join(root, 'workbench', 'scripts'), false)
+    expect(paths).toContain(join(root, 'workbench', 'node_modules'))
+    expect(paths).toContain(join(root, 'node_modules', '.pnpm'))
+    expect(paths).not.toContain(join(root, 'product', 'node_modules'))
+  })
+
+  it('adds no path of the root, of product/model, or of workbench/', async () => {
+    const root = await makeProject()
+    for (const side of ['product', 'workbench']) {
+      const paths = pathsOf(join(root, side, 'scripts'))
+      for (const forbidden of [root, join(root, 'product', 'model'), join(root, 'workbench')]) {
+        expect(paths).not.toContain(forbidden)
+      }
+      expect(paths.filter((path) => path.startsWith(root)).sort()).toEqual(
+        [join(root, side, 'scripts'), join(root, side, 'node_modules'), join(root, 'node_modules', '.pnpm')].sort(),
+      )
+    }
+  })
+
+  it('adds no package path when node_modules of the side leads to product/model, the root, or workbench/', async () => {
+    const root = await makeProject()
+    const scripts = join(root, 'product', 'scripts')
+    for (const target of [join(root, 'product', 'model'), root, join(root, 'workbench')]) {
+      await rm(join(root, 'product', 'node_modules'), { recursive: true, force: true })
+      await symlink(target, join(root, 'product', 'node_modules'))
+      expect(pathsOf(scripts).filter((path) => path.startsWith(root))).toEqual([scripts])
+      await rm(join(root, 'product', 'node_modules'))
+    }
+  })
+
+  it('adds no package path for a side with a link out of the project, and keeps the other side', async () => {
+    const root = await makeProject()
+    const outside = await realpath(await mkdtemp(join(tmpdir(), 'wishem-package-paths-outside-')))
+    roots.push(outside)
+    await symlink(outside, join(root, 'product', 'node_modules', 'x'))
+    expect(pathsOf(join(root, 'product', 'scripts')).filter((path) => path.startsWith(root))).toEqual([
+      join(root, 'product', 'scripts'),
+    ])
+    expect(pathsOf(join(root, 'workbench', 'scripts'), false)).toContain(join(root, 'workbench', 'node_modules'))
+  })
+
+  it('adds no package path for either side with a link out of the project in .pnpm', async () => {
+    const root = await makeProject()
+    await mkdir(join(root, 'node_modules', '.pnpm', 'node_modules'))
+    await symlink(join(root, 'product'), join(root, 'node_modules', '.pnpm', 'node_modules', 'product'))
+    for (const side of ['product', 'workbench']) {
+      expect(pathsOf(join(root, side, 'scripts')).filter((path) => path.startsWith(root))).toEqual([
+        join(root, side, 'scripts'),
+      ])
+    }
+  })
+
+  it('changes no option for the scripts folder of the checkout', () => {
+    const paths = pathsOf(CHECKOUT_WORKBENCH_SCRIPTS, false)
+    expect(paths).not.toContain(join(CHECKOUT_WORKBENCH_SCRIPTS, '..', 'node_modules'))
+    expect(paths.some((path) => path.endsWith('.pnpm'))).toBe(false)
+    expect(paths).toEqual([
+      ...pathsOf(SAMPLE_SCRIPTS, false).filter((path) => path !== SAMPLE_SCRIPTS.replace(/\/$/, '')),
+      CHECKOUT_WORKBENCH_SCRIPTS.replace(/\/$/, ''),
+    ])
   })
 })

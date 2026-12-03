@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { findPackageJSON } from 'node:module'
 import { basename, dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { outsideLinks, packageReadPaths, scriptPackages, type PackageLink } from '@thrashplay/wishem-scripts/node'
 
 /** The fork options of a process that loads the scripts of a folder. */
 export interface ScriptProcessOptions {
@@ -22,6 +23,17 @@ export interface ScriptProcessContext {
   env?: NodeJS.ProcessEnv
   /** The package.json of construct-manager. Default: the one of this package. */
   packageJson?: string
+  /** The result of `projectLinks` for the project of the folder, kept for one start. Default: the call walks the folders. */
+  links?: readonly PackageLink[]
+}
+
+/**
+ * The links that give no package (`outsideLinks`) of the project of a scripts folder, or `undefined` for a folder that is not in a project.
+ * One start calls it once and gives the result as `links` to each process that it starts.
+ */
+export const projectLinks = (folder: string | undefined): PackageLink[] | undefined => {
+  const packages = folder === undefined ? undefined : scriptPackages(folder)
+  return packages === undefined ? undefined : outsideLinks(packages.root)
 }
 
 /** Finds the package.json of `name` as seen from the package.json at `from`, or `undefined`. */
@@ -95,6 +107,7 @@ const packageFolders = (packageJson: string | undefined): string[] => {
 /**
  * Makes the fork options of a process that loads the scripts of `folder` with the permission model.
  * The read paths come from the real folders of the packages at each call.
+ * A scripts folder of a project (`<root>/product/scripts` or `<root>/workbench/scripts`) adds the package read paths of its side.
  */
 export const scriptProcessOptions = (
   folder: string | undefined,
@@ -104,6 +117,10 @@ export const scriptProcessOptions = (
   const paths = new Set(packageFolders(context.packageJson))
   if (folder !== undefined) {
     paths.add(realPathOf(folder))
+    const packages = scriptPackages(folder)
+    if (packages !== undefined) {
+      packageReadPaths(packages, context.links).forEach((path) => paths.add(path))
+    }
   }
   const execArgv = ['--permission', ...[...paths].map((path) => `--allow-fs-read=${path}`)]
   if (context.link && major >= 25) {

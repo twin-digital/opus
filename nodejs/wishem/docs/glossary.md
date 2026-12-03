@@ -26,6 +26,8 @@ Terms in each group are in alphabetical order.
 
 **Mount** (**Proposed**): To put the model of a product in the workbench construct. The product model is the store `product` of the workbench construct. The store validates it alone, and it refers to nothing of the workbench. A storage subsystem of its own keeps it.
 
+**Pinned pnpm** (**Agreed**): The pnpm of the npm package `pnpm` with an exact version, which `@thrashplay/wishem` depends on. The workbench runs its `bin/pnpm.mjs` with its own Node.js, and finds it from its own module location, not with `PATH`. The designer installs no package manager.
+
 **Presentation side** (**Proposed**): The views of a product or of a workbench for one output subsystem. The presentation side is code of the product. It is not part of the model.
 
 **Product**: The part of a project that the designer ships. A product is a model. This is an internal term. With the designer, say the word for the kind of product, such as "the game".
@@ -35,6 +37,10 @@ Terms in each group are in alphabetical order.
 **Product panel** (**Proposed**): The tool of the workbench page that lists the entities of the mounted product or of the workbench model, and changes and clears their field values. It is derived from the definitions of that model. The select `Model` gives the part that it reads, `product` or `store`. It sends `product/<operation>` or `store/<operation>`. It has the **assets section**.
 
 **Project**: What a designer makes with Wishem. A project has two parts: the product, and the workbench. The workbench holds one authored model, and that model contains the model of the product. The product knows nothing about the workbench.
+
+**Project packages**: The npm packages that a project installs: the files `pnpm-workspace.yaml`, `workbench/package.json`, `product/package.json`, and `pnpm-lock.yaml`, and the folders `workbench/node_modules/`, `product/node_modules/`, and `node_modules/.pnpm/`. The project is a pnpm workspace with one package for each side. The start of the workbench installs them. No install script runs.
+
+**Side**: The workbench or the product of a project, as a package of the pnpm workspace. A script imports only the packages of its own side (**Agreed**). Not the same as **Model side** and **Presentation side**, which are parts of a model.
 
 **Run controls** (**Proposed**): The tool of the workbench page that runs, pauses, resumes, steps, steps back, and stops the product construct `play`. It reads the part `constructs` and sends `constructs/start`, `constructs/stop`, `constructs/send`, and `constructs/rewind` through the input port of the page. It shows the status, the tick, and the time of the product construct.
 
@@ -202,7 +208,7 @@ Terms in each group are in alphabetical order.
 
 **Archive writer** (**Proposed**): The script `scripts/write-archive.ts` of `workbench-archive`. It writes a workbench archive.
 
-**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, and `README.txt`. The workbench writes `.wishem/` of the folder and of each model folder: the hidden store, which is a cache, and the replaced files, which are no cache. A project folder is the files of a project.
+**Project folder** (**Proposed**): The folder that `wishem new` makes. It holds `workbench/model/`, `product/`, `README.txt`, and the pnpm workspace files (`pnpm-workspace.yaml`, `workbench/package.json`, `product/package.json`). The workbench writes `.wishem/` of the folder and of each model folder: the hidden store, which is a cache, and the replaced files, which are no cache. A project folder is the files of a project.
 
 **Product process** (**Proposed**): The Node.js process that an end user starts with `node run.mjs` in a product build. It holds no hub and no script. It starts the construct process (`construct.mjs`), which holds the hub, the subsystems, the clock, and the scripts of the product construct, serves the link at `/link`, and serves the files of `page/` on the same port of `127.0.0.1` (default 4770). With `--godot <path>`, the product process starts the Godot application of the build. It writes no file.
 

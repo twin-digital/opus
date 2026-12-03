@@ -7,6 +7,16 @@ import type { LoadedScript, ScriptSet } from './types.js'
 export { codeDigests, digestScriptFiles, readScriptDigests, readScriptSources }
 export type { ReadScriptSourcesOptions } from './read-sources.js'
 export type { ScriptDigests } from './digests.js'
+export {
+  ensurePackageFolders,
+  linkWarning,
+  outsideLinks,
+  packageNameOf,
+  packageReadPaths,
+  packagesStamp,
+  scriptPackages,
+} from './packages.js'
+export type { PackageLink, ScriptPackages, ScriptSide } from './packages.js'
 export { watchScripts } from './watch.js'
 export type { ScriptsWatch, WatchScriptsOptions } from './watch.js'
 

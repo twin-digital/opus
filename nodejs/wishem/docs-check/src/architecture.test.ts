@@ -153,7 +153,7 @@ describe('the container diagram', () => {
 
   it('shows that the archive writer starts the Wishem command process', () => {
     expect(svg).toContain('starts the Wishem command process as a child process')
-    expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(5)
+    expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(6)
   })
 
   it('shows the Godot export container and the command process that exports', () => {
@@ -176,6 +176,8 @@ describe('the container diagram', () => {
       'Package: host-nodejs',
       'Package: pixi-page',
       'Package: pixi-page',
+      'Package: pnpm',
+      'Package: pnpm',
       'Package: product-build',
       'Package: product-build',
       'Package: product-build',
