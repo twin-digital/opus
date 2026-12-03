@@ -31,7 +31,9 @@ describe('assetComponent of createViewTools', () => {
 
   it('gives no value for an argument that is not a string, with no call of the core', () => {
     vi.mocked(assetComponent).mockClear()
-    expect(make().assetComponent(undefined, 'ct_x')).toBeUndefined()
+    for (const value of [undefined, 5, true, ['a_x']]) {
+      expect(make().assetComponent(value as never, 'ct_x')).toBeUndefined()
+    }
     expect(assetComponent).not.toHaveBeenCalled()
   })
 })
