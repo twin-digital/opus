@@ -1,0 +1,303 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { act } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useRender } from '../test/render.js'
+import { WishDock, type WishDockProps } from './WishDock.js'
+
+const turn = (n: number, extra: Partial<WishDockProps['turns'][number]> = {}): WishDockProps['turns'][number] => ({
+  key: `wish-${String(n)}`,
+  wish: `wish ${String(n)}`,
+  status: 'done',
+  tools: [],
+  changes: 0,
+  reply: `reply ${String(n)}`,
+  undone: false,
+  ...extra,
+})
+
+const noop = () => undefined
+
+const base = (): WishDockProps => ({
+  turns: [],
+  working: false,
+  canUndo: false,
+  undoBusy: false,
+  boxKey: 0,
+  draft: '',
+  onSend: noop,
+  onStop: noop,
+  onUndo: noop,
+})
+
+describe('WishDock', () => {
+  const view = useRender()
+  const text = () => view.container.textContent
+  const button = (name: string) =>
+    Array.from(view.container.querySelectorAll('button')).find((b) => b.textContent.includes(name))
+  const area = () => view.container.querySelector('textarea') as HTMLTextAreaElement
+  const log = () => view.container.querySelector('[role="log"]') as HTMLElement
+
+  const draw = (props: Partial<WishDockProps> = {}) => {
+    const full = { ...base(), ...props }
+    view.draw(<WishDock {...full} />)
+    return full
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight')
+  })
+
+  describe('the empty dock', () => {
+    it('shows the region, the line, the disabled button, and the empty prompt box', () => {
+      draw()
+      expect(view.container.querySelector('aside')?.getAttribute('aria-label')).toBe('Wishes')
+      expect(text()).toContain('No wishes yet. Type a wish below.')
+      expect((button('Undo last wish') as HTMLButtonElement).disabled).toBe(true)
+      expect(area().value).toBe('')
+      expect(area().getAttribute('placeholder')).toBe('Describe a change to your game or to the workbench.')
+      expect(area().getAttribute('aria-label')).toBe('Wish')
+    })
+
+    it('shows no empty line with a turn', () => {
+      draw({ turns: [turn(1)] })
+      expect(text()).not.toContain('No wishes yet.')
+      expect(text()).toContain('wish 1')
+      expect(text()).toContain('reply 1')
+    })
+  })
+
+  describe('the conversation', () => {
+    it('is a log with the name `Conversation` that a keyboard can scroll', () => {
+      draw()
+      expect(log().getAttribute('aria-label')).toBe('Conversation')
+      expect(log().tabIndex).toBe(0)
+    })
+
+    it('shows the turns in order', () => {
+      draw({ turns: [turn(1), turn(2), turn(3)] })
+      const shown = log().textContent
+      expect(shown.indexOf('wish 1')).toBeLessThan(shown.indexOf('wish 2'))
+      expect(shown.indexOf('wish 2')).toBeLessThan(shown.indexOf('wish 3'))
+    })
+
+    it('scrolls to the end when a turn is added and when the last turn changes, and at no other redraw', () => {
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 500 })
+      const first = draw({ turns: [turn(1)] })
+      const set = vi.fn()
+      Object.defineProperty(log(), 'scrollTop', { configurable: true, get: () => 0, set })
+      view.draw(<WishDock {...first} turns={[turn(1)]} />)
+      expect(set).not.toHaveBeenCalled()
+      view.draw(<WishDock {...first} turns={[turn(1), turn(2)]} />)
+      expect(set).toHaveBeenLastCalledWith(500)
+      set.mockClear()
+      view.draw(<WishDock {...first} turns={[turn(1), turn(2, { status: 'stopped', changes: 1 })]} />)
+      expect(set).toHaveBeenCalledTimes(1)
+      set.mockClear()
+      view.draw(<WishDock {...first} turns={[turn(1), turn(2, { status: 'stopped', changes: 1 })]} />)
+      expect(set).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('working', () => {
+    it('shows `Stop` and reports it', () => {
+      const onStop = vi.fn()
+      draw({ working: true, onStop, turns: [turn(1, { status: 'running', reply: undefined })] })
+      expect(button('Make a wish')).toBeUndefined()
+      act(() => {
+        button('Stop')?.click()
+      })
+      expect(onStop).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends the text of the prompt box', () => {
+      const onSend = vi.fn()
+      draw({ onSend, draft: 'make it blue' })
+      act(() => {
+        button('Make a wish')?.click()
+      })
+      expect(onSend).toHaveBeenCalledExactlyOnceWith('make it blue')
+    })
+  })
+
+  describe('Undo last wish', () => {
+    it('is enabled with `canUndo` and reports a press', () => {
+      const onUndo = vi.fn()
+      draw({ canUndo: true, onUndo })
+      const undo = button('Undo last wish') as HTMLButtonElement
+      expect(undo.disabled).toBe(false)
+      act(() => {
+        undo.click()
+      })
+      expect(onUndo).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the loading state with `undoBusy` and reports nothing', () => {
+      const onUndo = vi.fn()
+      draw({ canUndo: false, undoBusy: true, onUndo })
+      const undo = button('Undo last wish') as HTMLButtonElement
+      expect(undo.getAttribute('aria-busy')).toBe('true')
+      act(() => {
+        undo.click()
+      })
+      expect(onUndo).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the lines of a problem', () => {
+    it('shows `Not sent.` and its problem', () => {
+      draw({ sendLine: 'Not sent. The text of a wish has more than 20000 characters.' })
+      const line = Array.from(view.container.querySelectorAll('p')).find((p) => p.textContent.startsWith('Not sent.'))
+      expect(line?.textContent).toBe('Not sent. The text of a wish has more than 20000 characters.')
+      expect(line?.className).toContain('text-danger-text')
+    })
+
+    it('shows `Not undone.` and its problem', () => {
+      draw({ undoLine: 'Not undone. The record no longer holds the start of the wish, so the wish cannot be undone.' })
+      expect(text()).toContain(
+        'Not undone. The record no longer holds the start of the wish, so the wish cannot be undone.',
+      )
+    })
+
+    it('shows no line with none', () => {
+      draw()
+      expect(text()).not.toContain('Not sent.')
+      expect(text()).not.toContain('Not undone.')
+    })
+  })
+
+  describe('the disabled box', () => {
+    it.each(['Not connected', 'An undo runs.'])('shows the reason `%s` and disables the text', (reason) => {
+      draw({ disabledReason: reason })
+      expect(area().disabled).toBe(true)
+      expect(text()).toContain(reason)
+    })
+  })
+
+  describe('the undo check', () => {
+    const check = { items: ['product: scripts/Count.ts'], onUndoAll: noop, onCancel: noop }
+
+    it('shows the check', () => {
+      draw({ check })
+      expect(text()).toContain('The undo also removes later changes')
+    })
+
+    it('draws the check at the first draw with no focus move', () => {
+      const other = document.createElement('button')
+      document.body.append(other)
+      other.focus()
+      draw({ check })
+      expect(document.activeElement).toBe(other)
+      other.remove()
+    })
+
+    it('moves focus to `Cancel` when the check opens', () => {
+      const props = draw({ canUndo: true })
+      view.draw(<WishDock {...props} check={check} />)
+      expect(document.activeElement).toBe(button('Cancel'))
+    })
+
+    it('moves focus to `Undo last wish` when the check closes', () => {
+      const props = draw({ canUndo: true, check })
+      view.draw(<WishDock {...props} check={undefined} />)
+      expect(document.activeElement).toBe(button('Undo last wish'))
+    })
+
+    it('moves focus to the text of the prompt box when that button is disabled at the close', () => {
+      const props = draw({ canUndo: false, check })
+      view.draw(<WishDock {...props} check={undefined} />)
+      expect(document.activeElement).toBe(area())
+    })
+
+    it('moves no focus when the check stays open and the dock redraws', () => {
+      const props = draw({ canUndo: true })
+      view.draw(<WishDock {...props} check={check} />)
+      area().focus()
+      view.draw(<WishDock {...props} check={{ ...check, items: ['product: scripts/Hold.ts'] }} />)
+      expect(document.activeElement).toBe(area())
+    })
+  })
+
+  describe('a new prompt box', () => {
+    it('holds the draft at the first draw and takes no focus', () => {
+      draw({ draft: 'a refused wish' })
+      expect(area().value).toBe('a refused wish')
+      expect(document.activeElement).not.toBe(area())
+    })
+
+    it('holds the new draft and takes focus after a new `boxKey`', () => {
+      const props = draw({ draft: 'first' })
+      expect(area().value).toBe('first')
+      act(() => {
+        area().blur()
+      })
+      view.draw(<WishDock {...props} boxKey={1} draft='the refused text' />)
+      expect(area().value).toBe('the refused text')
+      expect(document.activeElement).toBe(area())
+    })
+
+    it('keeps the text of the box when `boxKey` stays', () => {
+      const props = draw({ draft: 'first' })
+      view.draw(<WishDock {...props} draft='second' />)
+      expect(area().value).toBe('first')
+    })
+  })
+
+  describe('the focus order', () => {
+    const focusable = () =>
+      Array.from(
+        view.container.querySelectorAll<HTMLElement>('button, textarea, [tabindex]:not([tabindex="-1"])'),
+      ).filter((element) => !(element as HTMLButtonElement).disabled)
+    const names = () =>
+      focusable().map((element) =>
+        element.getAttribute('role') === 'log' ? 'log' : (element.getAttribute('aria-label') ?? element.textContent),
+      )
+
+    it('goes from `Undo last wish` to the conversation to the text and its button', () => {
+      draw({ canUndo: true, draft: 'text' })
+      expect(names()).toEqual(['Undo last wish', 'log', 'Wish', 'Make a wish'])
+    })
+
+    it('puts the buttons of the check between the conversation and the prompt box', () => {
+      draw({
+        canUndo: true,
+        draft: 'text',
+        check: { items: ['product: scripts/Count.ts'], onUndoAll: noop, onCancel: noop },
+      })
+      expect(names()).toEqual(['Undo last wish', 'log', 'Cancel', 'Undo all', 'Wish', 'Make a wish'])
+    })
+
+    it('skips the disabled `Undo last wish`', () => {
+      draw()
+      expect(names()[0]).toBe('log')
+    })
+  })
+})
+
+describe('the source of the wish box', () => {
+  const src = join(import.meta.dirname, '..')
+  const files = [
+    'components/WishTurn.tsx',
+    'components/UndoCheck.tsx',
+    'components/WishDock.tsx',
+    'style-guide/sections/components/WishBoxSpecimens.tsx',
+    'tools/WishTool.tsx',
+  ].filter((file) => file !== 'tools/WishTool.tsx' || existsSync(join(src, file)))
+  const forbidden = [
+    'dangerouslySetInnerHTML',
+    'innerHTML',
+    'outerHTML',
+    'insertAdjacentHTML',
+    'createContextualFragment',
+    'DOMParser',
+  ]
+
+  it('reads at least the four files of the components and the specimens', () => {
+    expect(files.length).toBeGreaterThanOrEqual(4)
+  })
+
+  it.each(files)('%s makes no HTML from a text', (file) => {
+    const source = readFileSync(join(src, file), 'utf8')
+    expect(forbidden.filter((word) => source.includes(word))).toEqual([])
+  })
+})
