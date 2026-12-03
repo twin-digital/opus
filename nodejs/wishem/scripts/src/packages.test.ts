@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ensurePackageFolders,
   isStorePackageFolder,
@@ -28,6 +28,11 @@ import {
 } from './packages.js'
 import type { ScriptPackages } from './packages.js'
 import { link, makeTestLayout, slotFolder } from './packages.test-support.js'
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return { ...actual, readdirSync: vi.fn(actual.readdirSync) }
+})
 
 const CHECKOUT_SCRIPTS = fileURLToPath(new URL('../../workbench/scripts', import.meta.url))
 
@@ -232,6 +237,14 @@ describe('the packages of a project', () => {
       mkdirSync(join(root, 'node_modules/.pnpm'), { recursive: true })
       link('product/node_modules', 'store', join(root, 'node_modules/.pnpm'))
       expect(outsideLinks(root)).toEqual([])
+    })
+
+    it('gives none for a dangling link to the virtual store of a root reached through a link', () => {
+      project()
+      link('product/node_modules', 'store', join(root, 'node_modules/.pnpm'))
+      const alias = join(outside, 'alias')
+      symlinkSync(root, alias)
+      expect(outsideLinks(alias)).toEqual([])
     })
 
     it('lists a link to a folder whose name starts like the virtual store', () => {
@@ -711,6 +724,18 @@ describe('sidePackageFolders and packageFolderOf', () => {
       ])
 
       expect([...sidePackageFolders(root, 'product')].sort()).toEqual([folder('a'), folder('b')].sort())
+    })
+
+    it('visits the slot of each folder once for a cycle of three', () => {
+      makeTestLayout(root, [
+        { name: 'a', side: 'product', imports: ['b'] },
+        { name: 'b', imports: ['c'] },
+        { name: 'c', imports: ['a'] },
+      ])
+      vi.mocked(readdirSync).mockClear()
+
+      expect([...sidePackageFolders(root, 'product')].sort()).toEqual([folder('a'), folder('b'), folder('c')].sort())
+      expect(vi.mocked(readdirSync).mock.calls.length).toBeLessThanOrEqual(4)
     })
 
     it('does not follow a link out of the virtual store', () => {

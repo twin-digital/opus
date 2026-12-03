@@ -141,6 +141,7 @@ const linkTarget = (path: string): string | undefined => {
 /**
  * Lists each link that gives no package: a link at `<side>/node_modules`, `<root>/node_modules`, or `node_modules/.pnpm` (at any target, also inside the project),
  * and each link below them whose real path is not below the real path of `node_modules/.pnpm`.
+ * A link whose real path is `node_modules/.pnpm` itself is skipped.
  * The walk goes through the real folders at any depth. It follows no link, and it does not walk below a link at a package folder.
  */
 export const outsideLinks = (root: string): PackageLink[] => {

@@ -4,3 +4,4 @@ Base c99034d9 on main b804b201.
 
 - T1 done: 50dee635. Review: 0 C, 0 I, 3 M (deferred). Checks: heavy build/typecheck/lint/test of construct-manager, product-build; real-process test Node 24+26.
 - T2 done: 82f4714c, fixes f33cd085 and d5b2f8fc. Review 5 I fixed; re-review 1 found I6 I7 (fixed), re-review 2 found I8 I9 (escalated, STOP). Minors deferred. Node 24+26 on product-build tests.
+- Step A (T2A) done: tests for T2-I8 and T2-I9 with failing runs, spec and doc aligned (T2-M4). One review: 0 C, 0 I, 4 M (deferred).

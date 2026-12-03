@@ -73,6 +73,7 @@ The product packages SHALL be the real folders of the links in `product/node_mod
 
 - **WHEN** a link in `product/node_modules` leads to `node_modules/.pnpm`
 - **THEN** no file of `.pnpm` is a file of a product package
+- **AND** the link check skips the link, and the link is never a product package
 
 ### Requirement: The bundle resolves an import of the product only to the product
 
