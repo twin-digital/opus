@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs'
 import {
   existsSync,
   lstatSync,
@@ -116,22 +117,6 @@ const pnpmFolder = (root: string) => join(root, 'node_modules', '.pnpm')
 const realPnpm = (root: string): string =>
   realPathOrUndefined(pnpmFolder(root)) ?? join(realPathOrUndefined(root) ?? resolve(root), 'node_modules', '.pnpm')
 
-const listFolder = (folder: string): string[] => {
-  try {
-    return readdirSync(folder).sort()
-  } catch {
-    return []
-  }
-}
-
-const isFolder = (path: string): boolean => {
-  try {
-    return lstatSync(path).isDirectory()
-  } catch {
-    return false
-  }
-}
-
 const isLink = (path: string): boolean => {
   try {
     return lstatSync(path).isSymbolicLink()
@@ -139,15 +124,6 @@ const isLink = (path: string): boolean => {
     return false
   }
 }
-
-/** The entries of a `node_modules` folder, and the entries inside each real `@scope` folder and each real folder named with a dot. */
-const packageEntries = (nodeModules: string): string[] =>
-  listFolder(nodeModules).flatMap((name) => {
-    const path = join(nodeModules, name)
-    return (name.startsWith('@') || name.startsWith('.')) && isFolder(path) ?
-        [path, ...listFolder(path).map((inner) => join(path, inner))]
-      : [path]
-  })
 
 /** The real path of the link at `path`, or `undefined` when `path` is not a link. */
 const linkTarget = (path: string): string | undefined => {
@@ -162,10 +138,8 @@ const linkTarget = (path: string): string | undefined => {
 }
 
 /**
- * Lists each link that leaves the project: a link in `<side>/node_modules` (also in a folder `@scope` or a folder named with a dot,
- * for example `.bin`), in `node_modules/.pnpm/node_modules`, in the `node_modules` folder of each slot of `node_modules/.pnpm`,
- * and a link at the level of a slot. It also lists a link at `<side>/node_modules`, `node_modules/.pnpm`,
- * `node_modules/.pnpm/node_modules`, and `<slot>/node_modules`.
+ * Lists each link that leaves the project. It walks each real folder at any depth below `<side>/node_modules` and `node_modules/.pnpm`,
+ * and it does not follow a link. It also lists a link at `<side>/node_modules` and at `node_modules/.pnpm`.
  * A link is outside when its real path is not below the real path of `node_modules/.pnpm`.
  * A link at `<side>/node_modules` or at `node_modules/.pnpm` is outside when its real path is not below the real path of the root.
  */
@@ -173,7 +147,6 @@ export const outsideLinks = (root: string): PackageLink[] => {
   const pnpm = realPnpm(root)
   const realRoot = realPathOrUndefined(root) ?? resolve(root)
   const pnpmPath = pnpmFolder(root)
-  const slots = listFolder(pnpmPath).filter((name) => name !== 'node_modules')
   const links: PackageLink[] = []
   const check = (path: string, side: ScriptSide | undefined, home: string) => {
     const target = linkTarget(path)
@@ -181,23 +154,35 @@ export const outsideLinks = (root: string): PackageLink[] => {
       links.push({ path: relative(root, path).split(sep).join('/'), target, side })
     }
   }
-  const checkEntries = (nodeModules: string, side: ScriptSide | undefined) => {
-    for (const path of packageEntries(nodeModules)) {
-      check(path, side, pnpm)
+  const walk = (folder: string, side: ScriptSide | undefined) => {
+    let entries: Dirent[]
+    try {
+      if (!lstatSync(folder).isDirectory()) {
+        return
+      }
+      entries = readdirSync(folder, { withFileTypes: true }).sort((a, b) =>
+        a.name < b.name ? -1
+        : a.name > b.name ? 1
+        : 0,
+      )
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      const path = join(folder, entry.name)
+      if (entry.isSymbolicLink()) {
+        check(path, side, pnpm)
+      } else if (entry.isDirectory()) {
+        walk(path, side)
+      }
     }
   }
   for (const side of SIDES) {
     check(join(root, side, 'node_modules'), side, realRoot)
-    checkEntries(join(root, side, 'node_modules'), side)
+    walk(join(root, side, 'node_modules'), side)
   }
   check(pnpmPath, undefined, realRoot)
-  check(join(pnpmPath, 'node_modules'), undefined, pnpm)
-  checkEntries(join(pnpmPath, 'node_modules'), undefined)
-  for (const slot of slots) {
-    check(join(pnpmPath, slot), undefined, pnpm)
-    check(join(pnpmPath, slot, 'node_modules'), undefined, pnpm)
-    checkEntries(join(pnpmPath, slot, 'node_modules'), undefined)
-  }
+  walk(pnpmPath, undefined)
   return links
 }
 

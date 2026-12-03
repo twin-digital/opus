@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
@@ -270,6 +270,63 @@ describe('the packages of a project', () => {
         'product/node_modules/.bin/tool',
         'product/node_modules/.cache/x',
       ])
+    })
+
+    describe.each([
+      ['a package folder of a slot', 'node_modules/.pnpm/a@1/node_modules/a'],
+      ['a package folder of .pnpm/node_modules', 'node_modules/.pnpm/node_modules/a'],
+      ['a real folder of a side', 'product/node_modules/real'],
+      ['an @scope folder of a side', 'product/node_modules/@s/p'],
+      ['a folder below .bin', 'product/node_modules/.bin/sub'],
+      ['an @scope folder of a slot', 'node_modules/.pnpm/a@1/node_modules/@t/p'],
+      ['a folder of a slot', 'node_modules/.pnpm/a@1/deep/er/folder'],
+      ['a dot folder of .pnpm/node_modules', 'node_modules/.pnpm/node_modules/.cache/x/y'],
+      ['a folder of the workbench side', 'workbench/node_modules/real/more/deep'],
+    ])('for a link in %s', (_name, folder) => {
+      it('lists an absolute link out of the project and an absolute link to the model', () => {
+        project()
+        link(folder, 'evil', outside)
+        link(folder, 'model', join(root, 'product/model'))
+        expect(outsideLinks(root).map((entry) => entry.path)).toEqual([`${folder}/evil`, `${folder}/model`])
+      })
+
+      it('lists a relative link to the model', () => {
+        project()
+        mkdirSync(join(root, folder), { recursive: true })
+        link(folder, 'evil', relative(join(root, folder), join(root, 'product/model')))
+        expect(outsideLinks(root).map((entry) => entry.path)).toEqual([`${folder}/evil`])
+      })
+
+      it('gives no read path for the side of a link out of the project', () => {
+        project()
+        ensurePackageFolders(root)
+        link(folder, 'evil', join(root, 'product/model'))
+        const side = folder.startsWith('workbench') ? 'workbench' : 'product'
+        expect(packageReadPaths(packagesOf(side))).toEqual([])
+      })
+
+      it('gives none for a link at that depth to a folder below .pnpm', () => {
+        project()
+        mkdirSync(join(root, 'node_modules/.pnpm/b@1/node_modules/b'), { recursive: true })
+        link(folder, 'ok', join(root, 'node_modules/.pnpm/b@1/node_modules/b'))
+        link(folder, 'okrel', relative(join(root, folder), join(root, 'node_modules/.pnpm/b@1/node_modules/b')))
+        expect(outsideLinks(root)).toEqual([])
+      })
+    })
+
+    it('does not follow a link inside a real folder and stops at a cycle', () => {
+      project()
+      link('node_modules/.pnpm/a@1/node_modules/a', 'loop', join(root, 'node_modules/.pnpm/a@1'))
+      link('product/node_modules/real', 'up', join(root, 'node_modules/.pnpm/a@1'))
+      expect(outsideLinks(root).map((entry) => entry.path)).toEqual([])
+    })
+
+    it('lists a link out of the project only once, with no walk into the target', () => {
+      project()
+      mkdirSync(join(outside, 'inner'), { recursive: true })
+      symlinkSync(outside, join(outside, 'inner', 'self'))
+      link('product/node_modules/real', 'evil', outside)
+      expect(outsideLinks(root).map((entry) => entry.path)).toEqual(['product/node_modules/real/evil'])
     })
 
     it('lists a link at the level of a slot of .pnpm', () => {

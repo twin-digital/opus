@@ -182,6 +182,23 @@ describe('the packages of the side in the script processes of a project', () => 
     expect(JSON.stringify(state.store)).not.toContain(SECRET)
   })
 
+  it.each([
+    ['a real package folder of the side', 'product/node_modules/real'],
+    ['a package folder of a slot', 'node_modules/.pnpm/a@1/node_modules/a'],
+  ])('denies the read of the model through a link in %s', { timeout: TEST_MS }, async (_name, folder) => {
+    const scripts = await makeProject()
+    await mkdir(join(root, folder), { recursive: true })
+    await symlink(join(root, 'product', 'model'), join(root, folder, 'evil'))
+    const path = JSON.stringify(join(root, folder, 'evil', 'state.json'))
+    await writeProbe(
+      scripts,
+      probe(`return { color: readFileSync(${path}, 'utf8') }`, "import { readFileSync } from 'node:fs'"),
+    )
+    const state = (await play(scripts)).reader.read()
+    expect(updateOf(state).fault?.message).toContain('ERR_ACCESS_DENIED')
+    expect(JSON.stringify(state.store)).not.toContain(SECRET)
+  })
+
   it('gives a product process no package read path for a link out of the project', { timeout: TEST_MS }, async () => {
     const scripts = await makeProject()
     const outside = await realpath(await mkdtemp(join(tmpdir(), 'wishem-script-packages-outside-')))

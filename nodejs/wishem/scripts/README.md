@@ -144,7 +144,7 @@ const scripts = await loadScripts('./scripts') // checked scripts, in the order 
 The entry `node` also gives the lookups for the packages of a project (`src/packages.ts`). A scripts folder `<root>/<side>/scripts` is in a project when `<side>` is `product` or `workbench`, `<root>/pnpm-workspace.yaml` exists, and `<root>/<side>/package.json` exists.
 
 - `scriptPackages(scriptsFolder)` gives `ScriptPackages` (the lists `dependencies` and `devDependencies` of the side, and the names of the other side), or `undefined`. A `package.json` that is not valid JSON gives empty lists.
-- `outsideLinks(root)` lists each `PackageLink` in `<side>/node_modules` (also in a folder `.bin`), in `node_modules/.pnpm/node_modules`, at the level of a slot of `.pnpm`, and in the slots of `.pnpm` whose real path is not below `node_modules/.pnpm`. `linkWarning(link)` gives the warning line for it.
+- `outsideLinks(root)` lists each `PackageLink` at any depth in the real folders below `<side>/node_modules` and `node_modules/.pnpm` (a walk that follows no link) whose real path is not below `node_modules/.pnpm`. `linkWarning(link)` gives the warning line for it.
 - `packageReadPaths(packages)` gives the real paths of `<side>/node_modules` and `node_modules/.pnpm` for `--allow-fs-read`. It gives none when a link leaves the project or a path leads to the root, to `product/model`, or to `workbench/`.
 - `ensurePackageFolders(root)` makes the three folders of the read paths when they do not exist.
 - `packagesStamp(packages)` gives a text that changes with each install, or `undefined`.
