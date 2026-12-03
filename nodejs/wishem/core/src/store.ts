@@ -129,16 +129,26 @@ export interface RemoveFieldPayload {
   field: Id
 }
 
-export interface AddComponentPayload {
-  /** The ID of the entity. */
-  entity: Id
-  component: NewComponent
-  /** The position of the component, an integer from 0 to the number of components of the entity. Default: the end. */
-  index?: number
-}
+export type AddComponentPayload =
+  | {
+      /** The ID of the entity. */
+      entity: Id
+      asset?: never
+      component: NewComponent
+      /** The position of the component, an integer from 0 to the number of components of the owner. Default: the end. */
+      index?: number
+    }
+  | {
+      /** The ID of the asset. */
+      asset: Id
+      entity?: never
+      component: NewComponent
+      /** The position of the component, an integer from 0 to the number of components of the owner. Default: the end. */
+      index?: number
+    }
 
 export interface RemoveComponentPayload {
-  /** The ID of a component of an entity. */
+  /** The ID of a component of an entity or of an asset. */
   component: Id
 }
 
@@ -557,8 +567,8 @@ const removeComponentType = (part: Model, payload: unknown): Model => {
   const fields = requirePayload(payload)
   const at = requireType(part, fields, 'componentType')
   const type = part.definitions[at]
-  const problems = part.entities.flatMap((entity) =>
-    entity.components
+  const problems = [...part.entities, ...part.assets].flatMap((owner) =>
+    owner.components
       .filter((component) => component.type === type.id)
       .map((component) => ({
         message: `The component type "${type.label}" cannot be removed, because the component "${component.id}" has that type`,
@@ -605,73 +615,70 @@ const removeField = (part: Model, payload: unknown): Model => {
     index === typeIndex ? { ...definition, fields: definition.fields.filter((field) => field.id !== id) } : definition,
   )
   const holdsValue = (component: Component) => component.type === type.id && Object.hasOwn(component.fields, id)
-  const cleaned = part.entities.map((entity) =>
-    entity.components.some(holdsValue) ?
-      {
-        ...entity,
-        components: entity.components.map((component) => {
-          if (!holdsValue(component)) {
-            return component
-          }
-          const { [id]: _removed, ...rest } = component.fields
-          return { ...component, fields: rest }
-        }),
-      }
-    : entity,
-  )
-  const entities = cleaned.every((entity, index) => entity === part.entities[index]) ? part.entities : cleaned
-  check({ definitions, entities, assets: part.assets })
-  return deepFreeze({ definitions, entities, assets: part.assets })
+  const clean = (owners: ComponentOwner[]): ComponentOwner[] => {
+    const cleaned = owners.map((owner) =>
+      owner.components.some(holdsValue) ?
+        {
+          ...owner,
+          components: owner.components.map((component) => {
+            if (!holdsValue(component)) {
+              return component
+            }
+            const { [id]: _removed, ...rest } = component.fields
+            return { ...component, fields: rest }
+          }),
+        }
+      : owner,
+    )
+    return cleaned.every((owner, index) => owner === owners[index]) ? owners : cleaned
+  }
+  const entities = clean(part.entities)
+  const assets = clean(part.assets)
+  check({ definitions, entities, assets })
+  return deepFreeze({ definitions, entities, assets })
 }
-
-/** Gives the part with the entity at `index` replaced by `entity`. */
-const withEntity = (part: Model, index: number, entity: unknown): Model => ({
-  definitions: part.definitions,
-  entities: part.entities.map((existing, position) => (position === index ? (entity as ComponentOwner) : existing)),
-  assets: part.assets,
-})
 
 const addComponent = (part: Model, payload: unknown): Model => {
   const fields = requirePayload(payload)
-  const entityId = requireString(fields, 'entity')
-  const entityIndex = part.entities.findIndex((entity) => entity.id === entityId)
-  const entity = part.entities[entityIndex]
-  if (entityIndex < 0) {
-    return refuse(`No entity has the ID "${entityId}"`, ['payload', 'entity'])
+  if ('entity' in fields && 'asset' in fields) {
+    return refuse('The payload has the keys "entity" and "asset", and only one of them is allowed', ['payload'])
+  }
+  const key = 'asset' in fields ? 'asset' : 'entity'
+  const list: OwnerList = key === 'asset' ? 'assets' : 'entities'
+  const ownerId = requireString(fields, key)
+  const ownerIndex = part[list].findIndex((candidate) => candidate.id === ownerId)
+  const owner = part[list][ownerIndex]
+  if (ownerIndex < 0) {
+    return refuse(`No ${key} has the ID "${ownerId}"`, ['payload', key])
   }
   const { component } = fields
   if (!isRecord(component)) {
     return refuse('The payload has no "component" object', ['payload', 'component'])
   }
-  const at = requirePosition(fields, entity.components.length)
+  const at = requirePosition(fields, owner.components.length)
   if (takenComponentIds(part).has(component.id as string)) {
     return refuse(`A component has the ID "${String(component.id)}"`, ['payload', 'component', 'id'])
   }
-  const checked = check(
-    withEntity(part, entityIndex, {
-      ...entity,
-      components: [...entity.components.slice(0, at), component, ...entity.components.slice(at)],
-    }),
-  )
-  const checkedComponent = checked.entities[entityIndex]?.components[at]
-  return deepFreeze(
-    withEntity(part, entityIndex, {
-      ...entity,
-      components: [...entity.components.slice(0, at), checkedComponent, ...entity.components.slice(at)],
-    }),
-  )
+  const placed = (added: unknown): ComponentOwner =>
+    ({
+      ...owner,
+      components: [...owner.components.slice(0, at), added, ...owner.components.slice(at)],
+    }) as ComponentOwner
+  const checked = check(withOwner(part, list, ownerIndex, placed(component)))
+  const checkedComponent = checked[list][ownerIndex]?.components[at]
+  return deepFreeze(withOwner(part, list, ownerIndex, placed(checkedComponent)))
 }
 
 const removeComponent = (part: Model, payload: unknown): Model => {
   const id = requireString(requirePayload(payload), 'component')
-  const entityIndex = part.entities.findIndex((entity) => entity.components.some((component) => component.id === id))
-  const entity = part.entities[entityIndex]
-  if (entityIndex < 0) {
-    return refuse(`No entity has a component with the ID "${id}"`, ['payload', 'component'])
+  const found = findComponent(part, id)
+  if (found === undefined) {
+    return refuse(`No component has the ID "${id}"`, ['payload', 'component'])
   }
-  const next = withEntity(part, entityIndex, {
-    ...entity,
-    components: entity.components.filter((component) => component.id !== id),
+  const { list, index, owner } = found
+  const next = withOwner(part, list, index, {
+    ...owner,
+    components: owner.components.filter((component) => component.id !== id),
   })
   check(next)
   return deepFreeze(next)

@@ -146,7 +146,7 @@ const TOOLS = [
   }),
   defineTool({
     name: 'removeComponent',
-    description: 'Removes a component from its entity.',
+    description: 'Removes a component from its entity or its asset.',
     schema: removeComponentSchema,
     run: removeComponent,
     destructive: true,
