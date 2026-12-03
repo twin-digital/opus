@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { CodePart, Model } from '@thrashplay/wishem-core'
+import { codeDigests } from '@thrashplay/wishem-scripts/node'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import {
   codeOf,
@@ -119,6 +120,13 @@ describe('the code in the state: the guide steps 7, 8, and 10', () => {
         codeOf(workbench, 'product-code')?.['scripts/Count.ts'] === edited &&
         codeOf(workbench, 'product-code')?.['scripts/Count.script.json'] === sidecarText,
       'the code in the part',
+    )
+    const loaded = () =>
+      (play.output.read().update as UpdatePart).digest ===
+      codeDigests(codeOf(workbench, 'product-code') as CodePart).digest
+    await until(
+      () => loaded() && (play.output.read().update as UpdatePart).reloadError === null,
+      'the load of the edit',
     )
     const syncsBefore = started.syncs.length
     const playReloads = () =>

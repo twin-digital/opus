@@ -20,6 +20,7 @@ const CLEAR_SIDECAR = join(viewsFolder, 'ClearColor.view.json')
 const SWATCH_VIEW = join(viewsFolder, 'Swatch.tsx')
 const SWATCH_SIDECAR = join(viewsFolder, 'Swatch.view.json')
 const LINK = 'ws://127.0.0.1:4186/link'
+const PLAY_LINK = 'ws://127.0.0.1:4186/constructs/play/link'
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const COLOR_TYPE = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
@@ -68,6 +69,32 @@ const guideLink = async () => {
   }
 }
 
+/** Resolves when the clock of the construct `play` has at least `ticks` ticks: the event is the part `time` of its link. */
+const untilTicks = async (ticks: number): Promise<void> => {
+  const link = await openLink(await webSocketChannel(new WebSocket(PLAY_LINK)), [{ id: 'guide-time', kind: 'output' }])
+  const port: Port = link.ports['guide-time']
+  const reached = () => ((port.read().time as { ticks: number } | undefined)?.ticks ?? 0) >= ticks
+  let unsubscribe: () => void = () => undefined
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`Timeout of ${String(VIEW.timeout)} ms while waiting for ${String(ticks)} ticks`))
+      }, VIEW.timeout)
+      const check = () => {
+        if (reached()) {
+          clearTimeout(timer)
+          resolve()
+        }
+      }
+      unsubscribe = port.subscribe(check)
+      check()
+    })
+  } finally {
+    unsubscribe()
+    link.close()
+  }
+}
+
 /** Pauses the construct, and gives the count of the stage. */
 const paused = async (page: Page): Promise<number> => {
   const { stage, status, control } = parts(page)
@@ -83,7 +110,7 @@ const stepped = async (page: Page): Promise<number> => {
   const { stage, control } = parts(page)
   const before = await countOf(stage)
   await control('Step').click()
-  await expect.poll(() => countOf(stage), WAIT).not.toBe(before)
+  await expect(stage).not.toHaveText(new RegExp(`Count:? ${String(before)}(?!\\d)`), WAIT)
   return (await countOf(stage)) - before
 }
 
@@ -103,7 +130,7 @@ test('a rewind loads the restored views and scripts in the page, and the count g
     await page.goto('/')
     await control('Run').click()
     await expect(stage).toContainText('Count ', VIEW)
-    await expect.poll(() => countOf(stage), VIEW).toBeGreaterThanOrEqual(3)
+    await untilTicks(3)
     const start = await client.mark()
 
     // The edits: a step of 10, a text of the view, and a view with its sidecar for a type that has no view.

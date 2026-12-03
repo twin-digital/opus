@@ -312,8 +312,8 @@ describe('the test guide: run, pause, step, and step back through the page serve
     const back = await workbench.port.submit(constructInputs.rewind({ construct: 'play', ticks: 1 }))
     expect(back).toMatchObject({ ok: true })
     await until(
-      () => timeOf(second).ticks === 0,
-      () => JSON.stringify(timeOf(second)),
+      () => entryOf(workbench)?.lastSend?.seq === (back as { seq: number }).seq && timeOf(second).ticks === 0,
+      () => JSON.stringify(entryOf(workbench)),
     )
     const seen: HubEvent[] = []
     second.port.subscribe((event) => seen.push(event))
