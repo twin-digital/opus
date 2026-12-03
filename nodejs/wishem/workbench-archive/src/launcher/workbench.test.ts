@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -343,6 +343,66 @@ describe('the start of the workbench with pnpm', () => {
         expect(outcome).toBe('ready')
         expect(lines.at(-1)).toBe(`wishem: warning: the install of the packages did not end in 2 seconds. ${STARTS}`)
         expect(isAlive(pid)).toBe(false)
+      },
+      TEST_MS,
+    )
+
+    it(
+      'makes the folders of the read paths after the install, and warns about no link',
+      async () => {
+        const root = await earlierProject()
+        const { lines } = await prepare(root)
+        for (const path of ['product/node_modules', 'workbench/node_modules', 'node_modules/.pnpm']) {
+          expect(existsSync(join(root, path))).toBe(true)
+        }
+        expect(lines.filter((line) => line.includes('the link'))).toEqual([])
+        const again = await prepare(root)
+        expect(again.lines).toEqual(['wishem: install the packages with pnpm 11.25.0', INSTALLED])
+      },
+      TEST_MS,
+    )
+
+    it(
+      'warns about a link in a side that leads out of the project',
+      async () => {
+        const root = await earlierProject()
+        const outside = await realpath(await temp())
+        await writeFile(
+          join(root, 'product', 'package.json'),
+          JSON.stringify({ name: 'product', dependencies: { x: `link:${outside}` } }),
+        )
+        const { lines } = await prepare(root)
+        expect(lines.slice(-2)).toEqual([
+          INSTALLED,
+          `wishem: warning: the link product/node_modules/x leads to ${outside}, which is outside the project. The scripts of product/ import no package.`,
+        ])
+      },
+      TEST_MS,
+    )
+
+    it(
+      'warns about a link in .pnpm that leads out of the project',
+      async () => {
+        const root = await earlierProject()
+        const outside = await realpath(await temp())
+        const withLink = await temp()
+        await writeFile(
+          join(withLink, 'package.json'),
+          JSON.stringify({ name: 'with-link', version: '1.0.0', dependencies: { y: `link:${outside}` } }),
+        )
+        await writeFile(
+          join(root, 'product', 'package.json'),
+          JSON.stringify({ name: 'product', dependencies: { 'with-link': `file:${withLink}` } }),
+        )
+        const { lines } = await prepare(root)
+        const warnings = lines.filter((line) => line.startsWith('wishem: warning: the link '))
+        expect(warnings).toHaveLength(1)
+        expect(warnings[0]).toMatch(
+          new RegExp(
+            `^wishem: warning: the link node_modules/\\.pnpm/[^ ]+/node_modules/y leads to ${outside}, which is outside the project\\. The scripts of the project import no package\\.$`,
+          ),
+        )
+        expect(lines.at(-1)).toBe(warnings[0])
       },
       TEST_MS,
     )

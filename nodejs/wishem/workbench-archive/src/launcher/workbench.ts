@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { ensurePackageFolders, linkWarning, outsideLinks } from '@thrashplay/wishem-scripts/node'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
 import { installPackages } from './pnpm.js'
 import { USAGE } from './usage.js'
@@ -111,6 +112,7 @@ const testInstallLimit = (): number | undefined => {
 
 /**
  * Makes the project a workspace, warns about the lockfiles of a different package manager, and installs the packages.
+ * After the install, makes the folders of the package read paths and warns about each link that leaves the project.
  * Gives `signal` when the signal stopped the install, and `ready` in each other case, also for a failed install.
  */
 export const prepareProject = async (
@@ -132,7 +134,14 @@ export const prepareProject = async (
     ...(signal === undefined ? {} : { signal }),
     ...(limitMs === undefined ? {} : { limitMs }),
   })
-  return !result.ok && result.reason === 'signal' ? 'signal' : 'ready'
+  if (!result.ok && result.reason === 'signal') {
+    return 'signal'
+  }
+  ensurePackageFolders(root)
+  for (const link of outsideLinks(root)) {
+    log(linkWarning(link))
+  }
+  return 'ready'
 }
 
 /** Runs `wishem workbench`. Ends the process with exit code 2 and the usage for bad arguments and 1 for a folder that is not a project. */
