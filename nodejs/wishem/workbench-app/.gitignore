@@ -22,6 +22,10 @@
 .e2e-import-product/
 .e2e-import-scripts/
 .e2e-import-views/
+.e2e-agent-ring-model/
+.e2e-agent-ring-product-*/
+.e2e-agent-ring-scripts/
+.e2e-agent-ring-views/
 .e2e-base-wb-views/
 .e2e-product-wb-views/
 .e2e-list-wb-views/
@@ -32,4 +36,5 @@
 .e2e-bytes-wb-views/
 .e2e-import-wb-views/
 .e2e-run-wb-views/
+.e2e-agent-ring-wb-views/
 .e2e-code-guide/

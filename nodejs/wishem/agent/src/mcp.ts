@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
 import { guide } from './tools/guide.js'
+import { addAsset, removeAsset } from './tools/assets.js'
 import { addComponentType, addField, removeComponentType, removeField } from './tools/definitions.js'
 import {
   addComponent,
@@ -13,6 +14,7 @@ import {
   setField,
 } from './tools/entities.js'
 import {
+  addAssetSchema,
   addComponentSchema,
   checkScriptSchema,
   checkViewSchema,
@@ -21,9 +23,11 @@ import {
   addFieldSchema,
   clearFieldSchema,
   guideSchema,
+  putImageSchema,
   querySchema,
   readScriptSchema,
   readViewSchema,
+  removeAssetSchema,
   removeComponentSchema,
   removeComponentTypeSchema,
   removeEntitySchema,
@@ -32,6 +36,7 @@ import {
   setFieldSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
+import { putImage } from './tools/image-tool.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
@@ -60,7 +65,7 @@ const TOOLS = [
   defineTool({
     name: 'query',
     description:
-      'Reads the model of the workbench or of the product: the component types with their fields, scripts, and views, and the entities with their field values. The argument componentType limits the result to one component type. The warnings name each component reference that is not valid.',
+      'Reads the model of the workbench or of the product: the component types with their fields, scripts, and views, the entities, and the assets with their field values. Each asset has uses, the number of asset fields that name it. Each value of a bytes field has bytes, the entry of the byte index or null. The argument componentType limits the result to one component type. The warnings name each component reference that is not valid.',
     schema: querySchema,
     run: query,
     readOnly: true,
@@ -140,37 +145,60 @@ const TOOLS = [
   }),
   defineTool({
     name: 'addComponent',
-    description: 'Adds a component of a component type to an entity. Gives the ID of the component.',
+    description:
+      'Adds a component of a component type to an entity or to an asset. Give exactly one of entity and asset. Gives the ID of the component.',
     schema: addComponentSchema,
     run: addComponent,
   }),
   defineTool({
     name: 'removeComponent',
-    description: 'Removes a component from its entity or its asset.',
+    description: 'Removes a component of an entity or of an asset.',
     schema: removeComponentSchema,
     run: removeComponent,
     destructive: true,
   }),
   defineTool({
     name: 'setField',
-    description: 'Sets the value of a field of a component.',
+    description: 'Sets the value of a field of a component of an entity or of an asset.',
     schema: setFieldSchema,
     run: setField,
     idempotent: true,
   }),
   defineTool({
     name: 'clearField',
-    description: 'Removes the value of a field of a component.',
+    description: 'Removes the value of a field of a component of an entity or of an asset.',
     schema: clearFieldSchema,
     run: clearField,
     idempotent: true,
   }),
   defineTool({
     name: 'setEnabled',
-    description: 'Enables or disables an entity (ID "e_") or a component (ID "c_").',
+    description:
+      'Enables or disables an entity (ID "e_"), an asset (ID "a_"), or a component (ID "c_") of an entity or of an asset.',
     schema: setEnabledSchema,
     run: setEnabled,
     idempotent: true,
+  }),
+  defineTool({
+    name: 'putImage',
+    description:
+      'Keeps an image in the byte storage of the workbench or of the product, and gives its hash. Give exactly one of pixels (a palette and rows of characters; gives a PNG; use it for a sprite) and svg (SVG text; only a React view draws it). The tool changes no model. Use the hash in a field of the type bytes, for example with setField.',
+    schema: putImageSchema,
+    run: putImage,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'addAsset',
+    description: 'Adds an asset, with its components. Gives the ID of the asset and the ID of each component.',
+    schema: addAssetSchema,
+    run: addAsset,
+  }),
+  defineTool({
+    name: 'removeAsset',
+    description: 'Removes an asset with its components. The store refuses it while a field of an entity names it.',
+    schema: removeAssetSchema,
+    run: removeAsset,
+    destructive: true,
   }),
 ] as const
 

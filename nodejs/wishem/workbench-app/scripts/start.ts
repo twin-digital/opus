@@ -615,6 +615,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   try {
     tools = await startToolServer({
       hub: construct.hub,
+      bytes: {
+        workbench: construct.bytes.store,
+        ...(product === undefined ? {} : { product: construct.bytes.product }),
+      },
       port: toolPort,
       ...(options.checker === undefined ? {} : { checker: options.checker }),
       folders: {

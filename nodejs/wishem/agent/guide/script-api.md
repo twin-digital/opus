@@ -178,6 +178,7 @@ A change of the target `product` goes to the running product construct. The cons
 - `setField` and `clearField`: `changed` for a mapped prop, for a started live component. A field that no sidecar maps causes no event.
 - `setEnabled`: `enable` or `disable` for a started component, or `start` for a component that is live the first time.
 - A component of an asset gets no event. An asset is not live.
+- `addAsset`, `removeAsset`, and a change of a component of an asset: no event, because an asset is not live.
 
 **Live values.** These tools make the product construct replace its model with the authored model: `addComponentType`, `addField`, `addComponent`, and `removeComponent`. Each live value in the running product then goes back to its authored value. For example, a count that a script raised to 5 goes back to the authored 0. Real runs showed this for each of the four tools. `addEntity`, `setField`, `clearField`, and `setEnabled` keep the live values of the other components. Before you call one of the four tools on a running product, tell the designer that the live values will go back to their authored values.
 

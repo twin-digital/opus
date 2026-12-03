@@ -48,6 +48,8 @@ export const toolContext = (
   port: hub.attach({ id: `wish-${randomUUID()}`, kind: 'input' }),
   stores: { workbench: 'store', product: 'product' },
   folders,
+  bytes: {},
+  byteIndexes: { workbench: 'bytes', product: 'product-bytes' },
   guideFolder: '',
   checker,
   isOpen: () => true,
