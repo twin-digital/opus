@@ -40,8 +40,12 @@ describe('the test guide: the inputs for a component of an asset in the command'
   })
 
   afterEach(async () => {
-    const problems = await endRuns(runs)
-    rmSync(folders.folder, { recursive: true, force: true })
+    let problems: string[] = []
+    try {
+      problems = await endRuns(runs)
+    } finally {
+      rmSync(folders.folder, { recursive: true, force: true })
+    }
     expect(problems).toEqual([])
   }, HOOK_TIMEOUT_MS)
 
