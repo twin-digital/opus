@@ -25,6 +25,9 @@ jobs:
     steps:
       # checkout project
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # `changeset status --since` needs the merge base with `main`.
+          fetch-depth: 0
 
       # setup tools and install dependencies
       - name: Setup dependencies
