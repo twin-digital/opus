@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { agentInputs, newWishId, type AgentAdapter, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent'
 import { createScriptedAdapter, type AgentScript } from '@thrashplay/wishem-agent/adapters/scripted'
+import { readScriptDigests } from '@thrashplay/wishem-scripts/node'
 import { pidEnded } from '@thrashplay/wishem-agent/test-support'
 import {
   differences,
@@ -40,7 +41,6 @@ const REPLY = 'The script Count adds 10 to the count at each tick.'
 const BUSY = 'A wish runs. Stop it or wait for its reply.'
 const NOT_INSTALLED =
   'The Claude command is not installed, so the agent cannot work. Install Claude Code, log in with "claude auth login", and send the wish again.'
-const SCRIPT_RELOAD = /^wishem: construct play: the scripts are loaded again \(version \d+\): (.*)$/
 
 const scriptOf = (name: string) => JSON.parse(readFileSync(join(FIXTURES, name), 'utf8')) as AgentScript
 
@@ -100,8 +100,6 @@ describe('the workbench runs wishes: the test guide', () => {
     ).entities
       .flatMap((entity) => entity.components)
       .find((component) => component.id === COLOR_COMPONENT)?.fields[COLOR_FIELD]
-  const reloads = (guide: Guide, name: string) =>
-    guide.lines.filter((line) => SCRIPT_RELOAD.exec(line)?.[1]?.split(', ').includes(name) === true).length
   const wroteAfter = (guide: Guide, from: number, ...paths: string[]) =>
     paths.every((path) => guide.syncs.slice(from).some((sync) => [...sync.written, ...sync.removed].includes(path)))
   const recordOf = (record: string) =>
@@ -133,11 +131,20 @@ describe('the workbench runs wishes: the test guide', () => {
       WAIT_MS,
     )
 
+  /** Waits until `play` runs the scripts that are in the folder now (a reload of an earlier change does not count). */
+  const untilLoaded = async (guide: Guide, driven: Driven) => {
+    const { digest } = await readScriptDigests(folders.scripts)
+    await guide.until(
+      () => (driven.play.output.read().update as { digest: string } | undefined)?.digest === digest,
+      'the scripts of the folder in play',
+      RELOAD_MS,
+    )
+  }
+
   /** Step 1: a wish with the three changes of the script `flicker`. */
   const step1 = async (guide: Guide, driven: Driven, wish: string) => {
     const countTs = join(folders.scripts, 'Count.ts')
     const from = guide.syncs.length
-    const reloadsBefore = reloads(guide, 'Count')
     expect(read(countTs)).toContain('count + 1 }')
     await sendWish(driven, wish)
     await untilEnded(guide, driven, wish, 'done')
@@ -152,7 +159,7 @@ describe('the workbench runs wishes: the test guide', () => {
     )
     expect(read(countTs)).toContain('count + 10 }')
     expect(existsSync(join(folders.scripts, 'Hold.ts'))).toBe(true)
-    await guide.until(() => reloads(guide, 'Count') > reloadsBefore, 'the reload of play', RELOAD_MS)
+    await untilLoaded(guide, driven)
     expect(await driven.advance()).toBe(10)
   }
 
