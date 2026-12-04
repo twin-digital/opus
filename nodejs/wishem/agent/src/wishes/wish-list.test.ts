@@ -726,6 +726,45 @@ describe('agent/report', () => {
     expect(result.problems).toEqual([{ message: `The wish ${id(9)} is not in the part.` }])
     expect(s.part()).toBe(before)
   })
+
+  it('adds the kept entries after the entries of the part, and their IDs to used', async () => {
+    const s = setup()
+    await finished(s, 1, 2)
+    const kept = {
+      wish: id(2),
+      text: 'wish 2',
+      place: { kind: 'wish-box' },
+      seq: 9,
+      status: 'done',
+      tools: [],
+      changes: 0,
+      reply: 'reply 2',
+    }
+    const payload = { kind: 'undo', seq: 30, wish: id(1), includeLater: [], status: 'done', kept: [kept] }
+    expect(await s.runner.submit({ type: 'agent/report', payload })).toMatchObject({ ok: true })
+    expect(s.part().wishes.map((entry) => entry.wish)).toEqual([id(1), id(2)])
+    expect(s.part().wishes[1]).toEqual(kept)
+    expect(s.part().used).toEqual([id(1), id(2)])
+    expect(s.part().undo).toEqual({ seq: 30, wish: id(1), includeLater: [], status: 'done' })
+  })
+
+  it('refuses a kept entry that is not correct, and changes nothing', async () => {
+    const s = setup()
+    await finished(s, 1, 2)
+    const before = s.part()
+    const payload = {
+      kind: 'undo',
+      seq: 30,
+      wish: id(1),
+      includeLater: [],
+      status: 'done',
+      kept: [{ wish: id(2), status: 'done', tools: [], changes: 0 }],
+    }
+    expect(rejected(await s.runner.submit({ type: 'agent/report', payload })).problems).toEqual([
+      { message: 'The report is not correct.', path: ['payload'] },
+    ])
+    expect(s.part()).toBe(before)
+  })
 })
 
 describe('a replay', () => {

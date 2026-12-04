@@ -74,8 +74,9 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
     }
   }
 
-  // The check closes when a wish starts or when its wish is not the target.
-  if (check !== undefined && (working || target?.wish !== check.wish)) {
+  // The check closes when a wish starts or when its wish is not the target, but not while an undo of this page runs.
+  const ownUndoInFlight = undoSending || ownUndo !== undefined
+  if (check !== undefined && (working || (!ownUndoInFlight && target?.wish !== check.wish))) {
     setCheck(undefined)
   }
 

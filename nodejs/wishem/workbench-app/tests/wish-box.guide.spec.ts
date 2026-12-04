@@ -162,7 +162,8 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   await expect.poll(() => read(folders.scripts, 'Count.ts'), { timeout: WAIT_MS }).toBe(countFirst)
   await expect(stageColor(page)).toHaveAttribute('aria-label', `Color ${COLOR_FIRST}`)
   expect(existsSync(join(folders.scripts, 'Hold.ts'))).toBe(false)
-  await expect(turns(page)).toHaveCount(1)
+  await expect(turns(page)).toHaveCount(2)
+  await expect(turns(page).last()).toContainText('Undone')
 
   // Step 5: hand edits after a wish, the undo check, and Undo all.
   await send(page, 'make the color fill flicker')
@@ -183,6 +184,7 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   expect(read(folders.scripts, 'Count.ts')).toBe('// hand edit 2\n')
   await dock(page).getByRole('button', { name: 'Undo all' }).click()
   await expect(dock(page).getByText('The undo also removes later changes')).toHaveCount(0)
+  await expect(box(page)).toBeFocused()
   await expect(lastTurn(page)).toContainText('Undone')
   await expect.poll(() => read(folders.scripts, 'Count.ts'), { timeout: WAIT_MS }).toBe(countFirst)
   const replaced = join(folders.product, '.wishem', 'replaced')
@@ -214,6 +216,7 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
 
   // Step 9: the scripted calls of the ring, and the undo.
   const assets = join(folders.product, 'assets')
+  const count = await turns(page).count()
   await send(page, 'make me an iron ring sprite')
   await expect(lastTurn(page)).toContainText('The iron ring sprite is on the stage.')
   await expect(lastTurn(page).getByText('game', { exact: true })).toBeVisible()
@@ -221,8 +224,13 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   const ring = page.locator(`${STAGE} img`)
   await expect(ring).toBeVisible()
   await expect.poll(() => ring.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(64)
+  await send(page, 'show html')
+  await expect(lastTurn(page)).toContainText('**bold**')
   await undoLast(page).click()
-  await expect(lastTurn(page)).toContainText('Undone')
+  await expect(turns(page).nth(-2)).toContainText('Undone')
+  await expect(turns(page)).toHaveCount(count + 2)
+  await expect(lastTurn(page)).toContainText('**bold**')
+  await expect(lastTurn(page)).not.toContainText('Undone')
   await expect.poll(() => !existsSync(assets) || readdirSync(assets).length === 0, { timeout: WAIT_MS }).toBe(true)
   await expect(ring).toHaveCount(0)
 

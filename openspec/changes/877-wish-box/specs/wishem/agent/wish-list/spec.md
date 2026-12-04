@@ -42,7 +42,7 @@ The part SHALL refuse `agent/wish` with a problem at the path of the payload key
 
 ### Requirement: A report sets the full state
 
-A report of the kind `wish` SHALL set the full state of the entry of its wish: the status, the tool names, the number of changes, the reply, the answer, the problem, and the `seq` of the undo. A report with no answer SHALL remove the answer of the entry. A report of the kind `undo` SHALL set `undo`, also when no undo is pending, and SHALL set the entry of its wish when it carries one.
+A report of the kind `wish` SHALL set the full state of the entry of its wish: the status, the tool names, the number of changes, the reply, the answer, the problem, and the `seq` of the undo. A report with no answer SHALL remove the answer of the entry. A report of the kind `undo` SHALL set `undo`, also when no undo is pending, and SHALL set the entry of its wish when it carries one. A report of the kind `undo` with `kept` SHALL add each entry of `kept` that the part lacks after the entries of the part, and the ID of each such entry to the IDs that the part applied.
 
 #### Scenario: A tool call
 
@@ -53,6 +53,11 @@ A report of the kind `wish` SHALL set the full state of the entry of its wish: t
 
 - **WHEN** the part has no pending undo, and the agent subsystem reports an `undo` with the status `done` and an entry with the status `done` and `undone`
 - **THEN** `undo` holds that result, and the entry holds its end status and `undone`
+
+#### Scenario: A report of an undo with kept entries
+
+- **WHEN** the agent subsystem reports an `undo` with the status `done` and a kept entry that the part lacks
+- **THEN** the part holds the kept entry after its other entries, and the wish ID of the kept entry is in the IDs that the part applied
 
 #### Scenario: A stop after the end
 

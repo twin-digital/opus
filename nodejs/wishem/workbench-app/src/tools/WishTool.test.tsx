@@ -607,6 +607,53 @@ describe('WishTool', () => {
       expect(sent(s, 'agent/wish')).toHaveLength(2)
     })
 
+    it('stays open while the own undo rewinds the wish out of the part, and closes at its result with the box ready', async () => {
+      const s = setup()
+      let release: () => void = () => undefined
+      const gate = new Promise<void>((done) => {
+        release = done
+      })
+      let holding = false
+      const input: InputPort = {
+        submit: async (message) => {
+          const result = await s.page.submit(message)
+          if (holding) {
+            await gate
+          }
+          return result
+        },
+      }
+      await submit(s.other, agentInputs.wish({ wish: id(1), text: 'wish 1' }))
+      await report(s, id(1), 'done', { changes: 0, reply: 'reply 1' })
+      const before = s.hub.seq
+      await report(s, id(1), 'done', { changes: 1, reply: 'reply 1' })
+      draw(s, { input })
+      await press('Undo last wish')
+      await refuseUndo(s, { later: [COUNT_ITEM], laterSeqs: [9] })
+      holding = true
+      await press('Undo all')
+      const undo = sent(s, 'agent/undo').at(-1)
+      await submit(s.other, hubInputs.rewind(before))
+      expect(groups()).not.toBeNull()
+      expect(area().disabled).toBe(true)
+      release()
+      await flush()
+      await submit(
+        s.runner,
+        agentInputs.report({
+          kind: 'undo',
+          seq: undo?.seq ?? 0,
+          wish: id(1),
+          includeLater: [9],
+          status: 'done',
+          entry: { kind: 'wish', wish: id(1), status: 'done', tools: [], changes: 1, undone: undo?.seq ?? 0 },
+        }),
+      )
+      expect(groups()).toBeNull()
+      expect(area().disabled).toBe(false)
+      expect(document.activeElement).toBe(area())
+    })
+
     it('closes when a different page undoes the wish of the check, and sends no input', async () => {
       const s = setup()
       await openCheck(s)

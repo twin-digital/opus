@@ -41,7 +41,8 @@ const PLACEHOLDER = 'Describe a change to your game or to the workbench.'
  * `--dock-max-height` and scrolls. An open check replaces the conversation: the log stays mounted and hidden, and
  * the items of the check scroll.
  *
- * Focus moves when `check` changes between unset and set, and after a new `boxKey`. It moves at no other time.
+ * Focus moves when `check` changes between unset and set, after a new `boxKey`, and when the prompt box becomes
+ * enabled after the check closed. It moves at no other time.
  */
 export const WishDock = ({
   turns,
@@ -66,6 +67,7 @@ export const WishDock = ({
   const checkOpen = check !== undefined
   const previousCheckOpen = useRef(checkOpen)
   const previousBoxKey = useRef(boxKey)
+  const focusWhenEnabled = useRef(false)
   const last = turns.at(-1)
   const lastSignature = JSON.stringify(last)
 
@@ -88,9 +90,20 @@ export const WishDock = ({
     } else if (canUndo) {
       undoRef.current?.focus()
     } else {
-      boxRef.current?.querySelector('textarea')?.focus()
+      const area = boxRef.current?.querySelector('textarea')
+      focusWhenEnabled.current = area?.disabled === true
+      area?.focus()
     }
   }, [checkOpen, canUndo])
+
+  // The text gets the focus of a closed check when the prompt box becomes enabled.
+  useLayoutEffect(() => {
+    const area = boxRef.current?.querySelector('textarea')
+    if (focusWhenEnabled.current && area?.disabled === false) {
+      focusWhenEnabled.current = false
+      area.focus()
+    }
+  }, [disabledReason])
 
   useLayoutEffect(() => {
     if (previousBoxKey.current === boxKey) {

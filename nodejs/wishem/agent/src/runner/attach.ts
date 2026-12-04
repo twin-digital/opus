@@ -186,10 +186,13 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
     if (sent.kind === 'wish') {
       known.set(sent.wish, sent)
     } else {
-      const { entry, kind: _kind, ...undo } = sent
+      const { entry, kept, kind: _kind, ...undo } = sent
       knownUndo = { kind: 'undo', ...undo }
       if (entry !== undefined) {
         known.set(entry.wish, entry)
+      }
+      for (const item of kept ?? []) {
+        known.set(item.wish, reportOf(item))
       }
     }
   }
@@ -363,18 +366,25 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       await refuse(plan.problem, plan.later)
       return
     }
+    const removed = part.wishes.filter((item) => item.seq > plan.rewind && item.wish !== entry.wish)
     const rewind = await input.submit(hubInputs.rewind(plan.rewind))
     if (!rewind.ok) {
       await refuse(problemsOf(rewind))
       return
     }
     const ended = reportOf(entry)
+    const kept = removed.map((item) => ({
+      ...item,
+      changes: item.undone === undefined ? 0 : item.changes,
+      ...(item.undone === undefined ? {} : { undone: rewind.seq }),
+    }))
     await send({
       ...base,
       status: 'done',
       rewind: rewind.seq,
       ...(plan.later === undefined ? {} : { later: plan.later.items, laterSeqs: plan.later.seqs }),
       entry: { ...ended, undone: rewind.seq },
+      ...(kept.length === 0 ? {} : { kept }),
     })
   }
 

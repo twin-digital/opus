@@ -244,6 +244,14 @@ describe('WishDock', () => {
       expect(document.activeElement).toBe(area())
     })
 
+    it('moves focus to the text when the box becomes enabled after a close while it was disabled', () => {
+      const props = draw({ canUndo: false, check, disabledReason: 'An undo runs.' })
+      view.draw(<WishDock {...props} check={undefined} />)
+      expect(document.activeElement).not.toBe(area())
+      view.draw(<WishDock {...props} check={undefined} disabledReason={undefined} />)
+      expect(document.activeElement).toBe(area())
+    })
+
     it('moves no focus when the check stays open and the dock redraws', () => {
       const props = draw({ canUndo: true })
       view.draw(<WishDock {...props} check={check} />)

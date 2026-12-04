@@ -128,9 +128,9 @@ When the wish ends, the turn shows the reply of the agent. The reply has these p
 
 When the wish made a change and the agent did not tag it, the turn shows the line `The agent did not tag its changes.`
 
-Each wish carries the last 6 wishes of the conversation with their replies. It also carries the entities and the components that you select in the product panel. The agent uses them to know what you mean. The conversation lasts for the run. When you stop the workbench, the conversation goes.
+Each wish carries the last 6 wishes of the conversation with their replies. It also carries the entity that you select in the product panel. The agent uses them to know what you mean. The conversation lasts for the run. When you stop the workbench, the conversation goes.
 
-Press `Undo last wish` to remove the changes of the last wish that is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
+Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
 
 ## Add images to your product
 

@@ -380,7 +380,7 @@ When the port reads the part `agent`, the page shows the region `Wishes` below t
 - The dock keeps its maximum height `--dock-max-height` (`min(26rem, 50vh)`). At a page width of 480 px or less, the prompt box has 1 line at least (`useNarrowDock`), so the full box shows at 320 px.
 - The conversation is the part `agent`: a reload of the page shows the same turns, and a new start of the workbench shows none.
 
-The browser tests of the region are in `tests/workbench.spec.ts`, `tests/product.spec.ts` (also at 320 px wide), and `tests/run.guide.spec.ts`.
+The browser tests of the region are in `tests/workbench.spec.ts`, `tests/product.spec.ts` (also at 320 px wide), and `tests/run.guide.spec.ts`. The test guide of the wish box is in `tests/wish-box.guide.spec.ts` (mode `--wish-box`) and `src/start.wish-box.guide.test.ts` (the Claude adapter with the fake command).
 
 ## Start the style guide
 

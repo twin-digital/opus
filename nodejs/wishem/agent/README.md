@@ -105,7 +105,7 @@ The later changes are the live inputs after `F` of another source whose type sta
 
 - With later changes and an empty `includeLater`, the undo is `refused` with the items and the `seq` of each later change (`later`, `laterSeqs`). The text ends with the notes of `copyNotes`.
 - With an `includeLater` that is not equal to the `seq` numbers of the later changes, the undo is `refused` again with the new list.
-- Otherwise the subsystem sends `hub/rewind` to `F - 1`. It then sends one report that sets the undo (`done`, `rewind`, `later`) and the entry of the wish with its end state and `undone`. When the hub rejects the rewind, the undo is `refused` with the problems of the hub.
+- Otherwise the subsystem sends `hub/rewind` to `F - 1`. It then sends one report that sets the undo (`done`, `rewind`, `later`) and the entry of the wish with its end state and `undone`. The report also carries `kept`: each entry that the rewind removed from the part, in the order of the part, except the entry of the wish. An entry with `undone` keeps `undone` (the `seq` of the rewind), and each other kept entry has 0 changes. The part adds the kept entries after its entries and their wish IDs to `used`. When the hub rejects the rewind, the undo is `refused` with the problems of the hub.
 
 ## The adapters
 

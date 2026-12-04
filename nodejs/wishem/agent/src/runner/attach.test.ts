@@ -555,6 +555,58 @@ describe('the answer', () => {
   )
 })
 
+describe('an undo with a later wish', () => {
+  const twoWishes = (secondCalls: AgentScript['calls'] = []): AgentAdapter => {
+    const first = createScriptedAdapter({ calls: [WRITE_COUNT], reply: 'Done.' })
+    const second = createScriptedAdapter({ calls: secondCalls, reply: 'Only a reply.' })
+    let count = 0
+    return {
+      name: 'two',
+      run: (request, options) => {
+        count += 1
+        return (count === 1 ? first : second).run(request, options)
+      },
+    }
+  }
+
+  it(
+    'keeps the entry of a later wish with no change, and only the undone wish shows undone',
+    async () => {
+      const { f } = await startWith(twoWishes())
+      const one = await f.wish('first')
+      await f.ended(one)
+      const two = await f.wish('second')
+      await f.ended(two)
+      expect((await f.page.submit(agentInputs.undo({ wish: one }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(one)?.undone === undefined ? undefined : true))
+      await waitFor(f.page, () => (f.part().undo?.status === 'done' ? true : undefined))
+      expect(f.part().wishes.map((item) => item.wish)).toEqual([one, two])
+      expect(f.entry(two)).toMatchObject({ status: 'done', text: 'second', changes: 0, reply: 'Only a reply.' })
+      expect(f.entry(two)?.undone).toBeUndefined()
+      expect(f.part().used).toContain(two)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps an undone later wish as undone when the wish before it is undone',
+    async () => {
+      const { f } = await startWith(twoWishes([WRITE_HOLD]))
+      const one = await f.wish('first')
+      await f.ended(one)
+      const two = await f.wish('second')
+      await f.ended(two)
+      expect((await f.page.submit(agentInputs.undo({ wish: two }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(two)?.undone === undefined ? undefined : true))
+      expect((await f.page.submit(agentInputs.undo({ wish: one }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(one)?.undone === undefined ? undefined : true))
+      expect(f.part().wishes.map((item) => item.wish)).toEqual([one, two])
+      expect(f.entry(two)?.undone).toBe(f.part().undo?.rewind)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
 describe('close', () => {
   it(
     'ends the adapter, sends no input, and resolves during a wish',

@@ -157,7 +157,7 @@ describe('an undo of a wish', () => {
       expect(two.problem).toBeUndefined()
       expect(productCode(f)['scripts/Count.ts']).toBe(await original('scripts/Count.ts'))
       expect(f.entry(first)?.undone).toBe(two.rewind)
-      expect(f.entry(second)).toBeUndefined()
+      expect(f.entry(second)?.undone).toBe(two.rewind)
     },
     TEST_TIMEOUT,
   )

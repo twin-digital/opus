@@ -105,6 +105,10 @@ export interface UndoReport {
   later?: readonly string[]
   laterSeqs?: readonly number[]
   entry?: WishReport
+  /**
+   * The entries that the rewind of the undo removed from the part. The part gets them again, after its entries.
+   */
+  kept?: readonly WishEntry[]
 }
 
 const MAX_WISHES = 100
@@ -222,12 +226,36 @@ const parseWishReport = (value: unknown): WishReport | undefined => {
   }
 }
 
+const parseKept = (value: unknown): WishEntry[] | undefined => {
+  if (!Array.isArray(value) || value.length > MAX_WISHES) {
+    return undefined
+  }
+  const kept: WishEntry[] = []
+  for (const item of value as unknown[]) {
+    const report = parseWishReport(isFields(item) ? { ...item, kind: 'wish' } : undefined)
+    const fields = fieldsOf(item)
+    const place = parsePlace(fields.place)
+    if (
+      report === undefined ||
+      typeof fields.text !== 'string' ||
+      place === undefined ||
+      !isNonNegativeInteger(fields.seq)
+    ) {
+      return undefined
+    }
+    const { kind: _kind, ...state } = report
+    kept.push({ ...state, text: fields.text, place, seq: fields.seq })
+  }
+  return kept
+}
+
 const parseUndoReport = (value: unknown): UndoReport | undefined => {
   if (!isFields(value) || value.kind !== 'undo' || typeof value.wish !== 'string') {
     return undefined
   }
   const { seq, includeLater, status, problem, rewind, later, laterSeqs } = value
   const entry = value.entry === undefined ? undefined : parseWishReport(value.entry)
+  const kept = value.kept === undefined ? undefined : parseKept(value.kept)
   if (
     !isNonNegativeInteger(seq) ||
     !isIntegers(includeLater) ||
@@ -236,7 +264,8 @@ const parseUndoReport = (value: unknown): UndoReport | undefined => {
     (rewind !== undefined && !isNonNegativeInteger(rewind)) ||
     (later !== undefined && !isStrings(later)) ||
     (laterSeqs !== undefined && !isIntegers(laterSeqs)) ||
-    (value.entry !== undefined && entry === undefined)
+    (value.entry !== undefined && entry === undefined) ||
+    (value.kept !== undefined && kept === undefined)
   ) {
     return undefined
   }
@@ -251,6 +280,7 @@ const parseUndoReport = (value: unknown): UndoReport | undefined => {
     ...(later === undefined ? {} : { later: [...later] }),
     ...(laterSeqs === undefined ? {} : { laterSeqs: [...laterSeqs] }),
     ...(entry === undefined ? {} : { entry }),
+    ...(kept === undefined ? {} : { kept }),
   }
 }
 
@@ -385,9 +415,15 @@ const applyReport = (part: AgentPart, input: RecordedInput): AgentPart => {
   if (undoReport === undefined) {
     return refuse('The report is not correct.', ['payload'])
   }
-  const { kind: _kind, entry, ...undo } = undoReport
+  const { kind: _kind, entry, kept = [], ...undo } = undoReport
   const next = entry === undefined ? part : setEntry(part, entry)
-  return { ...next, undo }
+  const again = kept.filter((item) => !next.wishes.some((current) => current.wish === item.wish))
+  return {
+    ...next,
+    wishes: [...next.wishes, ...again].slice(-MAX_WISHES),
+    used: [...next.used, ...again.map((item) => item.wish).filter((wish) => !next.used.includes(wish))],
+    undo,
+  }
 }
 
 /**

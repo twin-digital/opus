@@ -139,6 +139,11 @@ The conversation SHALL show one turn for each entry of the part `agent`, in the 
 - **WHEN** two wishes ended, and the designer reloads the page
 - **THEN** the conversation shows the two turns in the same order
 
+#### Scenario: An undo with a later wish that made no change
+
+- **WHEN** a wish with changes is followed by a wish with no change, and the designer presses `Undo last wish`
+- **THEN** the conversation shows both turns in the same order, and only the first turn shows `Undone`
+
 ### Requirement: Undo last wish undoes the last wish that has changes
 
 `Undo last wish` SHALL send `agent/undo` with the wish ID of the last entry that has changes and no undo, and with no `includeLater`. It SHALL be enabled only when such an entry exists, no wish runs, and no undo is pending. From the press until the result, the button SHALL show its loading state, and a second press SHALL send no input. After the undo, the turn of the wish SHALL show the badge `Undone`.
