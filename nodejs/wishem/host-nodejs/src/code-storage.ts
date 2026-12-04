@@ -956,7 +956,10 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         }
         setSynced(item.path, item.text ?? undefined)
         if (item.text !== null) {
-          foreign.delete(item.path)
+          // A write over a file of a person leaves the path foreign: a rewind keeps that file.
+          if (item.expected === undefined) {
+            foreign.delete(item.path)
+          }
           written.add(item.path)
         } else {
           written.delete(item.path)
