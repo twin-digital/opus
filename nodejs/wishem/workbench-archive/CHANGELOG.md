@@ -1,5 +1,79 @@
 # @thrashplay/wishem
 
+## 0.4.0
+
+### Minor Changes
+
+- b804b20: A project is a pnpm workspace with the packages `workbench` and `product`. `wishem new` writes the workspace files. `wishem workbench` makes an earlier project a workspace and installs the packages with the pinned pnpm at each start.
+
+### Patch Changes
+
+- 6576e6c: The archive and `wishem new` copy no file of the code storage, and `wishem workbench` only reads the views of the installed workbench.
+- 80aa2d4: Add the tools `writeScript` and `writeView`: each checks the code with the state, then writes the code and the sidecar as one `set-files` input of the wish. The `start` script marks the views of an installed workbench as only read.
+- 80aa2d4: Make the tools `readScript`, `readView`, `checkScript`, and `query` read the code part of the state, not the files. `readScript` and `readView` give `changedBy` and `warnings`. Update the guide and the system prompt for the tools `writeScript` and `writeView`.
+- b8aeb75: Normalize the folder and the import root of `checkCode` with `path.resolve`, so a path that ends with `/` gives the same result as the path with no `/`. Step 11 of the project guide test asserts `TS2322`.
+- c400c48: Add the wish list of the agent: the model subsystem `agent` with the inputs `agent/wish`, `agent/stop`, `agent/undo`, and `agent/report`.
+- c400c48: Add the agent subsystem (`attachAgent`): it runs each wish through an adapter, reports the tools and the end, and does the stop, the time limit, and the undo. Add the adapter interface, `wishPrompt`, and the scripted adapter.
+- c400c48: Add the Claude adapter (`createClaudeAdapter`): it runs a wish with `claude -p`, gives the command only the tool server of the wish, and stops its process group.
+- c400c48: The workbench runs wishes with the agent subsystem. The start script keeps the wish list, attaches the agent subsystem after the tool server, and has the test options `agent` and `claudeCommand`.
+- 7a943fb: Add the tool `reply` and `WishSession.answer()`: the agent gives its answer as structured data, and the session checks the tags against the changes of the wish.
+- 7a943fb: Add the wish box to the workbench page: the region `Wishes` with the conversation, `Undo last wish`, and the undo check. `ProductTool` reports its selection with `onSelection`.
+- a114674: Add the asset tools of the agent. The tool `putImage` keeps an image from a grid of pixels or from SVG text. The tools `addAsset` and `removeAsset` change the assets. The tools `addComponent` and `setEnabled` work on an asset. The tool `query` gives the assets. The guide has the topic `assets`.
+- b804b20: The scripts of a project import the packages of their side. `scriptProcessOptions` adds the package read paths of the side for a scripts folder of a project, and a link out of the project removes them. A link at `<side>/node_modules` or at `node_modules/.pnpm` counts as a link out of the project, at any target. One start walks the links once. `wishem workbench` makes the package folders and warns about each such link. `wishem build` stops for a product with `dependencies`.
+- b804b20: The designer guide, the concepts, and the glossary describe the packages of a project: the two sides, the pinned pnpm, the install at the start, and the limit of a build.
+- 0dba777: Add the guide test of a product build with packages, with the fixtures `leak`, `selfread`, `browser-only`, `native-lazy`, and `throws-at-load`.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [80aa2d4]
+- Updated dependencies [80aa2d4]
+- Updated dependencies [80aa2d4]
+- Updated dependencies [18d315e]
+- Updated dependencies [b8aeb75]
+- Updated dependencies [7f57589]
+- Updated dependencies [c400c48]
+- Updated dependencies [c400c48]
+- Updated dependencies [c400c48]
+- Updated dependencies [c400c48]
+- Updated dependencies [7a943fb]
+- Updated dependencies [7a943fb]
+- Updated dependencies [a114674]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [b804b20]
+- Updated dependencies [b804b20]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-scripts@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-host-nodejs@0.3.0
+  - @thrashplay/wishem-update@0.3.0
+  - @thrashplay/wishem-construct-manager@0.3.0
+  - @thrashplay/wishem-workbench-app@0.3.0
+  - @thrashplay/wishem-agent@0.3.0
+  - @thrashplay/wishem-clock@0.1.2
+  - @thrashplay/wishem-command@0.2.1
+  - @thrashplay/wishem-pixi-page@0.1.2
+  - @thrashplay/wishem-product-build@0.3.0
+  - @thrashplay/wishem-renderer-godot@0.2.1
+  - @thrashplay/wishem-renderer-pixi@0.2.1
+  - @thrashplay/wishem-renderer-react@0.2.1
+  - @thrashplay/wishem-sample-product@0.2.1
+  - @thrashplay/wishem-three-renderers@0.2.1
+  - @thrashplay/wishem-workbench@0.2.1
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,22 @@
 # @thrashplay/wishem-pixi-page
 
+## 0.1.2
+
+### Patch Changes
+
+- 6576e6c: Update the dependents of the packages that keep the code in the state. The documents describe the code parts, the code storages, and the replaced files.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-clock@0.1.2
+  - @thrashplay/wishem-renderer-pixi@0.2.1
+
 ## 0.1.1
 
 ### Patch Changes

@@ -1,5 +1,59 @@
 # @thrashplay/wishem-workbench-app
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Keep the code of the workbench and of the product in the state: the parts `code` and `product-code`, the repair of the code folders at the start, and the option `writeViews`.
+- 80aa2d4: Add the tools `writeScript` and `writeView`: each checks the code with the state, then writes the code and the sidecar as one `set-files` input of the wish. The `start` script marks the views of an installed workbench as only read.
+- c400c48: The workbench runs wishes with the agent subsystem. The start script keeps the wish list, attaches the agent subsystem after the tool server, and has the test options `agent` and `claudeCommand`.
+- 7a943fb: Add the wish box to the workbench page: the region `Wishes` with the conversation, `Undo last wish`, and the undo check. `ProductTool` reports its selection with `onSelection`.
+
+### Patch Changes
+
+- 6576e6c: Refuse a view file that the code part does not hold as state (a link, a file above the limit, not UTF-8, U+0000): the page server does not serve it, the product view list leaves it out, and the start script prints one line that names the file and the reason.
+- 80aa2d4: Add the test guide of the tools `writeScript` and `writeView`: a test with real processes, the mode `--write-tools` of the end-to-end server, and a browser test. Update the documents of the tool server.
+- 18d315e: Fix `describeBytes`. It now checks the full signature of a PNG and a JPEG. Bytes with a wrong signature are no image.
+- a114674: Add the asset tools of the agent. The tool `putImage` keeps an image from a grid of pixels or from SVG text. The tools `addAsset` and `removeAsset` change the assets. The tools `addComponent` and `setEnabled` work on an asset. The tool `query` gives the assets. The guide has the topic `assets`.
+- b804b20: The scripts of a project import the packages of their side. `scriptProcessOptions` adds the package read paths of the side for a scripts folder of a project, and a link out of the project removes them. A link at `<side>/node_modules` or at `node_modules/.pnpm` counts as a link out of the project, at any target. One start walks the links once. `wishem workbench` makes the package folders and warns about each such link. `wishem build` stops for a product with `dependencies`.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [80aa2d4]
+- Updated dependencies [80aa2d4]
+- Updated dependencies [18d315e]
+- Updated dependencies [b8aeb75]
+- Updated dependencies [7f57589]
+- Updated dependencies [c400c48]
+- Updated dependencies [c400c48]
+- Updated dependencies [c400c48]
+- Updated dependencies [7a943fb]
+- Updated dependencies [a114674]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [b804b20]
+- Updated dependencies [b804b20]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-scripts@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-host-nodejs@0.3.0
+  - @thrashplay/wishem-update@0.3.0
+  - @thrashplay/wishem-construct-manager@0.3.0
+  - @thrashplay/wishem-agent@0.3.0
+  - @thrashplay/wishem-clock@0.1.2
+  - @thrashplay/wishem-renderer-react@0.2.1
+  - @thrashplay/wishem-workbench@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

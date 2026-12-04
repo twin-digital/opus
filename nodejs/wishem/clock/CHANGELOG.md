@@ -1,5 +1,13 @@
 # @thrashplay/wishem-clock
 
+## 0.1.2
+
+### Patch Changes
+
+- 6576e6c: Update the dependents of the packages that keep the code in the state. The documents describe the code parts, the code storages, and the replaced files.
+- Updated dependencies [6576e6c]
+  - @thrashplay/wishem-hub@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes
