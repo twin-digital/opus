@@ -188,12 +188,4 @@ describe('the writes of the model folder storage with real files', () => {
     await eventually(() => keptTexts().some((text) => text.includes('extra')))
     expect(lines.filter((line) => line.startsWith('wishem: saves wait'))).toHaveLength(1)
   })
-
-  it('keeps a copy of a file that the storage read at the start when the first write replaces it', async () => {
-    await start()
-    await setTitle('Tool')
-    await storage.close()
-    expect(keptTexts()).toContain(textOf('Wishem'))
-    expect(lines.some((line) => line.startsWith('wishem: wrote state.json (the file before it: '))).toBe(true)
-  })
 })

@@ -221,8 +221,7 @@ describe('startConstruct gives each store a byte index', () => {
       await writeAfter(count, 'store')
       await writeAfter(0, 'product')
 
-      expect((await readdir(base)).sort()).toEqual(['.wishem', 'definitions', 'state.json'])
-      expect(await readdir(path.join(base, '.wishem'))).toEqual(['replaced'])
+      expect(await readdir(base)).toEqual(['definitions', 'state.json'])
       expect((await readdir(product)).sort()).toEqual(['definitions', 'state.json'])
     })
   })

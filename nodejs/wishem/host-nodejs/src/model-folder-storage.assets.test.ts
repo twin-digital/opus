@@ -313,8 +313,7 @@ describe('the storage subsystem and the asset files', () => {
       await written
       await storage.close()
       expect((await stateOnDisk()).assets?.map((item) => item.id)).toEqual([A1])
-      expect(await readdir(folder).then((names) => names.sort())).toEqual(['.wishem', 'definitions', 'state.json'])
-      expect(await readdir(path.join(folder, '.wishem'))).toEqual(['replaced'])
+      expect(await readdir(folder).then((names) => names.sort())).toEqual(['definitions', 'state.json'])
       expect(writes).toEqual([])
     })
 
@@ -322,8 +321,7 @@ describe('the storage subsystem and the asset files', () => {
       await start({ hidden: false })
       const end = await send(inputs.setField({ component: cid(E1, CT_LBL), field: FLD_TITLE, value: 'Changed' }))
       expect(end).toEqual({ written: [], removed: [], held: false })
-      expect(await readdir(folder).then((names) => names.sort())).toEqual(['.wishem', 'definitions', 'state.json'])
-      expect(await readdir(path.join(folder, '.wishem'))).toEqual(['replaced'])
+      expect(await readdir(folder).then((names) => names.sort())).toEqual(['definitions', 'state.json'])
     })
   })
 

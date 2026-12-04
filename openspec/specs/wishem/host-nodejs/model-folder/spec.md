@@ -233,7 +233,7 @@ When a read of the model folder replaces a part of the store that the model file
 
 ### Requirement: A write keeps the hand edit that it replaces
 
-When a write replaces `state.json` or a definition file whose text came from a read of the folder (a hand edit, including the read at the start), the storage subsystem SHALL keep the replaced file in a new folder `.wishem/replaced/<time>-<4 hex>/` and print one line that names the copy. A write that replaces a text that the storage subsystem wrote itself SHALL keep no copy.
+When a write replaces `state.json` or a definition file whose text came from a read of the folder (a hand edit), the storage subsystem SHALL keep the replaced file in a new folder `.wishem/replaced/<time>-<4 hex>/` and print one line that names the copy. A write that replaces a text that the storage subsystem wrote itself SHALL keep no copy.
 
 #### Scenario: A rewind over a hand edit of state.json
 
@@ -244,11 +244,6 @@ When a write replaces `state.json` or a definition file whose text came from a r
 
 - **WHEN** a person edits a definition file, the store follows it, and a rewind returns to the state before the edit
 - **THEN** the replaced folder holds the hand edit in `definitions/<file>`, and the terminal shows the line that names the file, the folder, and the sequence number
-
-#### Scenario: The first write after the start
-
-- **WHEN** the construct starts from a model folder, and the first write replaces `state.json`
-- **THEN** the replaced folder holds the file of the start in `model/state.json`
 
 ### Requirement: The start repairs a write that did not end
 

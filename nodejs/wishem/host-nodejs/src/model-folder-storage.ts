@@ -262,12 +262,12 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
 
   /**
    * The text of each model file (`state.json` and `definitions/*.json`) as the storage subsystem last read or wrote it.
-   * `hand`: the text came from a read (also the read at the start), not from a write.
+   * `hand`: the text came from a read after the start, not from a write or the read at the start.
    */
   const texts = new Map<string, { text: string; hand: boolean }>()
   const readFirstText = (file: string) => {
     try {
-      texts.set(file, { text: readFileSync(path.join(folder, file), 'utf8'), hand: true })
+      texts.set(file, { text: readFileSync(path.join(folder, file), 'utf8'), hand: false })
     } catch {
       // The file has no known text.
     }
