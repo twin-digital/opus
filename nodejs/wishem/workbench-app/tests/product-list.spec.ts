@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
+import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
 
@@ -20,7 +21,7 @@ interface State {
   entities: { id: string; components: { type: string; fields: Record<string, unknown> }[] }[]
 }
 
-const readState = async () => JSON.parse(await readFile(statePath, 'utf8')) as State
+const readState = async () => JSON.parse(await readLive(statePath)) as State
 
 /** The list of the deck in the `state.json` of the copy. */
 const cardsInFile = async () =>
@@ -178,7 +179,7 @@ test('a rewind before remove-reference shows the card again in the row and in st
     await expect(rows(page)).toHaveCount(2)
     await expect(rows(page).nth(1)).toContainText(/Card\s*e_3b4c5d6e/)
     await expect.poll(cardsInFile).toEqual([GOAT, OWL])
-    expect((await readFile(statePath, 'utf8')).split(OWL)).toHaveLength(3)
+    expect((await readLive(statePath)).split(OWL)).toHaveLength(3)
   } finally {
     link.close()
   }

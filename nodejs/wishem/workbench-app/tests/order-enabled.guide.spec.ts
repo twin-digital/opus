@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
+import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { isEqual } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
@@ -77,7 +78,7 @@ const workbenchLink = async () => {
   return { link, port, entry, submit }
 }
 
-const readState = async () => JSON.parse(await readFile(statePath, 'utf8')) as StateFile
+const readState = async () => JSON.parse(await readLive(statePath)) as StateFile
 
 /** The flags of `state.json`: the flag of the entity, and the flags of its components as `true true false`. */
 const flags = async () => {

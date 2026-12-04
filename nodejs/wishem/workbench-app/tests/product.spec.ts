@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile, rm, writeFile } from 'node:fs/promises'
+import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
@@ -41,7 +42,7 @@ const stateWithCount = (count: number) =>
 
 /** The count in the `state.json` of the product folder. */
 const countInFile = async (): Promise<unknown> => {
-  const state = JSON.parse(await readFile(statePath, 'utf8')) as {
+  const state = JSON.parse(await readLive(statePath)) as {
     entities: { components: { type: string; fields: Record<string, unknown> }[] }[]
   }
   return state.entities[0]?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
@@ -203,7 +204,7 @@ test('a reference blocks the removal of its entity until Clear target removes th
         fields: [{ id: TARGET_FIELD, label: 'target', type: 'reference' }],
       }),
     )
-    const state = JSON.parse(await readFile(statePath, 'utf8')) as { entities: unknown[] }
+    const state = JSON.parse(await readLive(statePath)) as { entities: unknown[] }
     state.entities.push({
       id: LINK_ENTITY,
       enabled: true,
@@ -246,7 +247,7 @@ test('text that is not a number gives an alert and sends no input', async ({ pag
 
 /** The flags of the components in the `state.json` of the product folder, in order. */
 const flagsInFile = async (): Promise<boolean[]> => {
-  const state = JSON.parse(await readFile(statePath, 'utf8')) as {
+  const state = JSON.parse(await readLive(statePath)) as {
     entities: { enabled: boolean; components: { enabled: boolean }[] }[]
   }
   return state.entities[0]?.components.map((component) => component.enabled) ?? []
@@ -300,7 +301,7 @@ test('a hand edit of the flag shows with no reload', async ({ page }) => {
   })
   const counterBox = page.getByRole('checkbox', { name: `Counter ${COUNTER_COMPONENT.slice(0, 10)} enabled` })
   await expect(counterBox).toBeChecked()
-  const state = JSON.parse(await readFile(statePath, 'utf8')) as { entities: { components: { enabled: boolean }[] }[] }
+  const state = JSON.parse(await readLive(statePath)) as { entities: { components: { enabled: boolean }[] }[] }
   state.entities[0].components[0].enabled = false
   await writeFile(statePath, JSON.stringify(state))
   await expect(counterBox).not.toBeChecked()

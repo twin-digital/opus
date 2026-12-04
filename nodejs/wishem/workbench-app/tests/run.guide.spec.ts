@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
+import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
@@ -165,11 +166,11 @@ test('steps 6, 7: an edit of the model while paused, and a hand edit while runni
   await control('Step back').click()
   await expect.poll(async () => count(stage)).toBe(100)
   await expect(status).toHaveText('Paused')
-  expect(await readFile(statePath, 'utf8')).toMatch(new RegExp(`"${COUNT_FIELD}": *100`))
+  expect(await readLive(statePath)).toMatch(new RegExp(`"${COUNT_FIELD}": *100`))
 
   await control('Resume').click()
   await expect(status).toHaveText('Running')
-  const text = await readFile(statePath, 'utf8')
+  const text = await readLive(statePath)
   await writeFile(statePath, text.replace(new RegExp(`("${COUNT_FIELD}": *)100`), '$1500'))
   await expect.poll(async () => count(stage)).toBeGreaterThanOrEqual(500)
   await expect(status).toHaveText('Running')
@@ -269,7 +270,7 @@ test('steps 2, 3, 5, 6, 7: an edit of the entities while paused keeps the count 
   const ofType = (type: string) => applied.filter((input) => input.type === type)
   const stored = () => (play.ports['guide-play'].read().store as StateFile).entities
   const edit = async (change: (entities: StateFile['entities']) => StateFile['entities']) => {
-    const state = JSON.parse(await readFile(statePath, 'utf8')) as StateFile
+    const state = JSON.parse(await readLive(statePath)) as StateFile
     state.entities = change(state.entities)
     await writeFile(statePath, `${JSON.stringify(state, null, 2)}\n`)
   }
@@ -321,7 +322,7 @@ test('steps 2, 3, 5, 6, 7: an edit of the entities while paused keeps the count 
     expect(fieldsOfType(stored()[2], COUNTER_TYPE)?.[COUNT_FIELD]).toBe(1000)
     await expectUnchanged()
     await expect
-      .poll(async () => (JSON.parse(await readFile(statePath, 'utf8')) as StateFile).entities.map((e) => e.id), WAIT)
+      .poll(async () => (JSON.parse(await readLive(statePath)) as StateFile).entities.map((e) => e.id), WAIT)
       .toEqual([THIRD, SAMPLE, SECOND])
     // A late replace-model would show now.
     await wait(1000)

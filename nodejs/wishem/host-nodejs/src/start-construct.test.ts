@@ -287,6 +287,14 @@ describe('startConstruct', () => {
     })
   })
 
+  it('puts back the state.json that a crash moved aside, before the first read', async () => {
+    await rename(path.join(folder, 'state.json'), path.join(folder, '.state.json.1a2b3c4d.wishem-old'))
+    const target = await start()
+    expect(readFileSync(path.join(folder, 'state.json'), 'utf8')).toBe(JSON.stringify(state('Wishem')))
+    expect((target.hub.read().store as Model).entities).toHaveLength(1)
+    expect(lines.some((line) => line.endsWith('was put back: a write of it did not end'))).toBe(true)
+  })
+
   it('rejects with a ModelError whose problems name their files', async () => {
     await writeFile(path.join(folder, 'state.json'), JSON.stringify({ entities: [{ id: 'bad' }] }))
     const error: unknown = await start().catch((caught: unknown) => caught)

@@ -9,6 +9,8 @@ export interface ModelFolderResult {
   problems: Problem[]
   /** The file of each item of `definitions`, in the same order. Empty when `data` is absent. */
   definitionFiles: string[]
+  /** The text of each file that the read parsed, by file, relative to the model folder. */
+  texts: Map<string, string>
 }
 
 const STATE_FILE = 'state.json'
@@ -27,7 +29,7 @@ const describeParseError = (error: unknown): string => {
   return line ? `the text is not valid JSON (line ${line[1]})` : 'the text is not valid JSON'
 }
 
-type Parsed = { ok: true; value: unknown } | { ok: false; problem: Problem }
+type Parsed = { ok: true; value: unknown; text: string } | { ok: false; problem: Problem }
 
 const readJson = async (folder: string, source: string): Promise<Parsed> => {
   let text: string
@@ -41,7 +43,7 @@ const readJson = async (folder: string, source: string): Promise<Parsed> => {
     }
   }
   try {
-    return { ok: true, value: JSON.parse(text) as unknown }
+    return { ok: true, value: JSON.parse(text) as unknown, text }
   } catch (error) {
     return { ok: false, problem: fileProblem(source, describeParseError(error)) }
   }
@@ -49,7 +51,11 @@ const readJson = async (folder: string, source: string): Promise<Parsed> => {
 
 /** Reads `definitions/*.json` and `state.json` of a model folder into the data for a core. */
 export const readModelFolder = async (folder: string): Promise<ModelFolderResult> => {
-  const failure = (...problems: Problem[]): ModelFolderResult => ({ problems, definitionFiles: [] })
+  const failure = (...problems: Problem[]): ModelFolderResult => ({
+    problems,
+    definitionFiles: [],
+    texts: new Map(),
+  })
 
   const info = await stat(folder).catch(() => undefined)
   if (!info?.isDirectory()) {
@@ -81,6 +87,11 @@ export const readModelFolder = async (folder: string): Promise<ModelFolderResult
     },
     problems: [],
     definitionFiles,
+    texts: new Map(
+      [state, ...definitions].flatMap((parsed, index) =>
+        parsed.ok ? [[index === 0 ? STATE_FILE : definitionFiles[index - 1], parsed.text] as const] : [],
+      ),
+    ),
   }
 }
 

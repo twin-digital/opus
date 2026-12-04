@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { isEqual, type Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
@@ -47,14 +48,14 @@ interface StateFile {
 
 /** The value of the field `target` in the `state.json` of the workbench model, or `'no value'`. */
 const targetInFile = async (): Promise<unknown> => {
-  const state = JSON.parse(await readFile(modelStatePath, 'utf8')) as StateFile
+  const state = JSON.parse(await readLive(modelStatePath)) as StateFile
   return (
     state.entities.find((entity) => entity.id === GENERATOR_ENTITY)?.components[0]?.fields[TARGET_FIELD] ?? 'no value'
   )
 }
 
 const assetsInFile = async (): Promise<number> =>
-  ((JSON.parse(await readFile(productStatePath, 'utf8')) as StateFile).assets ?? []).length
+  ((JSON.parse(await readLive(productStatePath)) as StateFile).assets ?? []).length
 
 /** Runs the checks again until each one holds, for at most `WAIT` ms. One call is one wait. */
 const settled = (check: () => Promise<void>) => expect(check).toPass({ timeout: WAIT, intervals: [25, 50, 100, 250] })
