@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { newWishId } from '@thrashplay/wishem-agent'
+import { readScriptDigests } from '@thrashplay/wishem-scripts/node'
 import { parseCalls, runCalls, type CallResult } from '../scripts/call-tools.js'
 import {
   countOf,
@@ -113,8 +114,15 @@ describe('the test guide of the write tools', () => {
     return { wish, call }
   }
 
-  const reloads = (guide: Guide, name: string) =>
-    guide.lines.filter((line) => SCRIPT_RELOAD.exec(line)?.[1]?.split(', ').includes(name) === true).length
+  /** Waits until `play` runs the scripts that are in the folder now (a reload of an earlier change does not count). */
+  const untilLoaded = async (guide: Guide, driven: Driven) => {
+    const { digest } = await readScriptDigests(folders.scripts)
+    await guide.until(
+      () => (driven.play.output.read().update as { digest: string } | undefined)?.digest === digest,
+      'the scripts of the folder in play',
+      RELOAD_MS,
+    )
+  }
 
   const wroteAfter = (guide: Guide, from: number, ...paths: string[]) =>
     paths.every((path) => guide.syncs.slice(from).some((sync) => [...sync.written, ...sync.removed].includes(path)))
@@ -148,7 +156,6 @@ describe('the test guide of the write tools', () => {
       return result
     }
     const syncsBefore = syncs.length
-    const reloadsBefore = reloads(guide, 'Count')
     await runCalls(callsOf('write.json'), send, (line) => resultLines.push(line))
     expect(results.map((result) => result.isError)).toEqual([false, true, false, false, false])
     const S = (results[0]?.structured as { seq: number }).seq
@@ -192,17 +199,20 @@ describe('the test guide of the write tools', () => {
     expect(read(join(folders.views, 'Count.tsx'))).toContain('Total')
 
     // Step 2 (by hand): `play` loads the new code of `Count` and counts by 10.
-    await until(() => reloads(guide, 'Count') > reloadsBefore, 'the reload of play after the writes', RELOAD_MS)
+    await untilLoaded(guide, driven)
     expect(await driven.advance()).toBe(10)
 
     // Step 3: a hand edit, saved by a rename (an editor does the same).
-    const reloadsAtEdit = reloads(guide, 'Count')
     const edited = read(countTs).replace('count + 10 }', 'count + 100 }')
     expect(edited).not.toBe(read(countTs))
     save(countTs, edited)
     await until(() => handEditOf(driven, wish, edited) !== undefined, 'the hand edit in the record', SYNC_MS)
-    await until(() => reloads(guide, 'Count') > reloadsAtEdit, 'the reload of play after the hand edit', RELOAD_MS)
-    expect(lines.filter((line) => SCRIPT_RELOAD.test(line)).at(-1)).toMatch(/\(version \d+\): Count$/)
+    await untilLoaded(guide, driven)
+    await until(
+      () => /\(version \d+\): Count$/.test(lines.filter((line) => SCRIPT_RELOAD.test(line)).at(-1) ?? ''),
+      'the line of the reload after the hand edit',
+      RELOAD_MS,
+    )
     expect(await driven.advance()).toBe(100)
     const H = await mark(workbench)
     const handEdit = handEditOf(driven, wish, edited)
@@ -243,7 +253,7 @@ describe('the test guide of the write tools', () => {
     expect(
       lines.some((line) => line.startsWith('wishem: product: the rewind replaced hand edits of scripts/Count.ts')),
     ).toBe(true)
-    await until(() => reloads(guide, 'Count') > reloadsAtEdit + 1, 'the reload after the rewind to P', RELOAD_MS)
+    await untilLoaded(guide, driven)
     expect(await driven.advance()).toBe(1)
     expect(countOf(play)).toBe(toP.before + 1)
 
@@ -256,7 +266,7 @@ describe('the test guide of the write tools', () => {
     expect(read(countTs)).toBe(edited)
     expect(existsSync(join(folders.scripts, 'Hold.ts'))).toBe(true)
     expect(read(join(folders.views, 'Count.tsx'))).toContain('Total')
-    await until(() => reloads(guide, 'Count') > reloadsAtEdit + 2, 'the reload after the rewind to H', RELOAD_MS)
+    await untilLoaded(guide, driven)
     expect(await driven.advance()).toBe(100)
 
     const toPAgain = await rewindTo(P)
