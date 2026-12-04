@@ -1,10 +1,11 @@
-import { existsSync, watch } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, unlinkSync, watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { byteIndexInputs, isEqual, storeInputs, validateModel } from '@thrashplay/wishem-core'
 import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/wishem-core'
+import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
 import { ASSETS_FOLDER, assetValues, createFileTable } from './asset-files.js'
 import type { AssetPlan, AssetValue } from './asset-files.js'
@@ -15,6 +16,8 @@ import { describeBytes } from './describe-bytes.js'
 import { describeCounts, formatProblem } from './format.js'
 import type { ModelBytes } from './model-bytes.js'
 import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
+import { copyMoved, hasHardLinks, keepMoved, makeReplacedFolder, prepareChange } from './replace-file.js'
+import type { CommitStep, OnCommitStep } from './replace-file.js'
 
 export const FILES_ID = 'files'
 export const FILES_WRITER_ID = 'files-writer'
@@ -53,6 +56,13 @@ export interface ModelFolderStorageOptions {
   onAssetScan?: (scan: AssetScan) => void
   /** For tests: called each time the queue of reads and writes becomes empty. */
   onIdle?: () => void
+  /**
+   * For tests: awaited after a write of a model file is prepared and before it is committed. `paths` are relative to the
+   * model folder.
+   */
+  holdWrite?: (paths: readonly string[], change: 'write' | 'remove') => Promise<void>
+  /** For tests: a synchronous call between two steps of a commit. */
+  onCommitStep?: OnCommitStep
 }
 
 export interface AssetScan {
@@ -92,6 +102,8 @@ interface Snapshot {
   entities: readonly Entity[]
   assets: readonly Asset[]
 }
+
+export type { CommitStep }
 
 type Step = { kind: 'definition'; definition: Definition } | { kind: 'state' } | { kind: 'remove'; id: string }
 
@@ -248,6 +260,33 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   const warned = new Set<string>()
   const bytesInputs = byteIndex === undefined ? undefined : byteIndexInputs(byteIndex)
 
+  /**
+   * The text of each model file (`state.json` and `definitions/*.json`) as the storage subsystem last read or wrote it.
+   * `hand`: the text came from a read, not from a write.
+   */
+  const texts = new Map<string, { text: string; hand: boolean }>()
+  const readFirstText = (file: string) => {
+    try {
+      texts.set(file, { text: readFileSync(path.join(folder, file), 'utf8'), hand: false })
+    } catch {
+      // The file has no known text.
+    }
+  }
+  readFirstText(STATE_FILE)
+  try {
+    for (const name of readdirSync(definitionsFolder)) {
+      if (name.endsWith('.json')) {
+        readFirstText(path.join(DEFINITIONS_FOLDER, name))
+      }
+    }
+  } catch {
+    // The folder has no definitions.
+  }
+  // Whether the folder has hard links. `undefined`: not known.
+  let hardLinks: boolean | undefined
+  // The number before the last rewind that no write job has handled.
+  let rewoundFrom: number | undefined
+
   /** The folder as the storage subsystem last read or wrote it. */
   let synced = options.first
   // The definitions of the folder: `synced.definitions`.
@@ -392,6 +431,16 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         changed = true
       }
       synced = read
+      for (const file of [...texts.keys()]) {
+        if (!result.texts.has(file)) {
+          texts.delete(file)
+        }
+      }
+      for (const [file, text] of result.texts) {
+        if (texts.get(file)?.text !== text) {
+          texts.set(file, { text, hand: true })
+        }
+      }
       if (!quiet || changed) {
         logProblems(withSource(validation.warnings, result))
       }
@@ -424,30 +473,143 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return map
   }
 
+  /** The files of the job whose previous hand edit a write replaced, with the folder that keeps their copies. */
+  let handKept: { files: string[]; folder: string } | undefined
+
+  /** Keeps the file that a commit moved aside, when it is a hand edit. Gives the place of the copy. */
+  const keepMovedFile = (moved: string, file: string, role: string, line: (place: string) => string) => {
+    let place: string | undefined
+    try {
+      const target = path.join(folder, file)
+      const move = { moved, target, folder: makeReplacedFolder(folder), role, modelFolder: folder }
+      let kept = keepMoved(move)
+      if (kept.crossDevice) {
+        kept = copyMoved(move)
+      }
+      place = kept.place
+      if (kept.error !== undefined || place === moved) {
+        log(`wishem: the file before ${displayName(file)} stays in ${String(place)}`)
+        return undefined
+      }
+    } catch (error) {
+      log(`wishem: the file before ${displayName(file)} stays in ${moved}: ${describeError(error)}`)
+      return undefined
+    }
+    if (place !== undefined) {
+      log(line(place))
+    }
+    return place
+  }
+
+  /**
+   * Writes or removes one model file with the commit step: move aside, compare with the last text, link.
+   * Gives `edit` when the disk holds a version that the storage did not write.
+   */
+  const commitFile = async (file: string, text: string | null, role: string): Promise<'done' | 'edit'> => {
+    if (hardLinks === undefined) {
+      hardLinks = await hasHardLinks(folder)
+      if (hardLinks === false) {
+        log(`wishem: the folder ${folder} has no hard links, so a save at the moment of a write can be lost`)
+      }
+    }
+    const known = texts.get(file)
+    const prepared = await prepareChange({
+      target: path.join(folder, file),
+      text,
+      expected: known?.text,
+      hardLinks: hardLinks !== false,
+      onStep: options.onCommitStep,
+    })
+    try {
+      await options.holdWrite?.([file], text === null ? 'remove' : 'write')
+    } catch (error) {
+      prepared.discard()
+      throw error
+    }
+    const result = prepared.commit()
+    if (result.aside !== undefined) {
+      log(`wishem: cannot put back ${displayName(file)}: no way to put it back worked. The file is ${result.aside}`)
+    }
+    if (result.result === 'failed') {
+      throw result.error ?? new Error('the write failed')
+    }
+    if (result.result === 'edit') {
+      if (result.moved !== undefined) {
+        keepMovedFile(
+          result.moved,
+          file,
+          role,
+          (place) =>
+            `wishem: ${displayName(file)} has a newer file, so the file of a write that did not end is in ${place}`,
+        )
+      }
+      return 'edit'
+    }
+    if (text === null) {
+      texts.delete(file)
+    } else {
+      texts.set(file, { text, hand: false })
+    }
+    if (result.moved !== undefined) {
+      if (known?.hand === true) {
+        const place = keepMovedFile(
+          result.moved,
+          file,
+          role,
+          (kept) => `wishem: wrote ${displayName(file)} (the file before it: ${kept})`,
+        )
+        if (place !== undefined) {
+          const replacedFolder = path.dirname(path.dirname(place))
+          handKept = { files: [...(handKept?.files ?? []), file], folder: replacedFolder }
+        }
+      } else {
+        try {
+          unlinkSync(result.moved)
+        } catch {
+          // The moved name stays.
+        }
+      }
+    }
+    return 'done'
+  }
+
   /** Does one step of a write job. Prints a line and gives `false` when the step fails. */
-  const perform = async (step: Step, target: Model): Promise<boolean> => {
+  const perform = async (step: Step, target: Model): Promise<boolean | 'edit'> => {
     let name = stateName
     try {
       if (step.kind === 'state') {
         const { entities, assets } = target
-        await writeAtomic(stateFile, toJson(assets.length === 0 ? { entities } : { entities, assets }))
+        const result = await commitFile(
+          STATE_FILE,
+          toJson(assets.length === 0 ? { entities } : { entities, assets }),
+          'model',
+        )
+        if (result === 'edit') {
+          return 'edit'
+        }
         synced = { ...synced, entities, assets }
       } else if (step.kind === 'definition') {
         const { definition } = step
         const file = definitionFiles?.get(definition.id) ?? path.join(DEFINITIONS_FOLDER, `${definition.id}.json`)
         name = displayName(file)
         await mkdir(definitionsFolder, { recursive: true })
-        await writeAtomic(
-          path.join(folder, file),
+        const result = await commitFile(
+          file,
           toJson({ id: definition.id, label: definition.label, fields: definition.fields }),
+          'definitions',
         )
+        if (result === 'edit') {
+          return 'edit'
+        }
         definitionFiles?.set(definition.id, file)
         disk = applyStep({ ...synced, definitions: disk }, step, target).definitions
         synced = { ...synced, definitions: disk }
       } else {
         const file = definitionFiles?.get(step.id) ?? path.join(DEFINITIONS_FOLDER, `${step.id}.json`)
         name = displayName(file)
-        await rm(path.join(folder, file), { force: true })
+        if ((await commitFile(file, null, 'definitions')) === 'edit') {
+          return 'edit'
+        }
         definitionFiles?.delete(step.id)
         disk = disk.filter((definition) => definition.id !== step.id)
         synced = { ...synced, definitions: disk }
@@ -596,6 +758,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
 
     definitionFiles ??= await listDefinitionFiles()
+    let edited = false
     const job: Job = { known, done: 0 }
     activeJob = job
     jobVersion += 1
@@ -608,7 +771,16 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
             return outcome()
           }
         }
-        if (!(await perform(step, store))) {
+        const performed = await perform(step, store)
+        if (performed === 'edit') {
+          edited = true
+          log('wishem: a file of the model folder was edited by hand at the same time, so the edit stays')
+          if (!closed) {
+            scheduleRead(false)
+          }
+          return outcome()
+        }
+        if (!performed) {
           if (index < earlySteps.length) {
             if (!held) {
               log(
@@ -639,6 +811,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     } finally {
       activeJob = undefined
       jobVersion += 1
+      if (handKept !== undefined && rewoundFrom !== undefined) {
+        log(
+          `wishem: the rewind replaced hand edits of ${handKept.files.sort().join(', ')}. They are in ${handKept.folder}. A rewind to ${String(rewoundFrom)} restores them.`,
+        )
+      }
+      handKept = undefined
+      if (!edited) {
+        rewoundFrom = undefined
+      }
     }
   }
 
@@ -660,6 +841,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
 
   writer.subscribe((event) => {
     if (event.type === 'applied') {
+      if (event.input.type === REWIND_INPUT_TYPE) {
+        rewoundFrom ??= event.input.seq - 1
+      }
       requestWrite()
     }
   })

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import type { watch as watchType } from 'node:fs'
-import { watch } from 'node:fs'
+import { existsSync, watch } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import * as fsp from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -116,7 +116,6 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
   const reads = () => vi.mocked(readModelFolder).mock.calls.length
   /** Waits until the storage has started its first read. */
   const firstRead = () => eventually(() => reads() >= 1)
-  const renames = () => vi.mocked(fsp.rename).mock.calls.length
 
   /** The next read ends when the returned function is called. It returns the file content from before the call. */
   const holdNextRead = () => {
@@ -129,15 +128,15 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     return gate.release
   }
 
+  /** The hold hooks of the storage: each write and removal of a model file, in the order of the holds. */
+  let holds: { file: string; change: 'write' | 'remove' }[]
+  let placed: { file: string; written: boolean }[]
+  let holding: { when: (n: number) => boolean; promise: Promise<void> } | undefined
+  let failures: Error[]
+  const writeCalls = () => holds.filter((hold) => hold.change === 'write').length
+
   /** The next write of a file ends when the returned function is called. */
-  const holdNextWrite = () => {
-    const gate = deferred()
-    vi.mocked(fsp.writeFile).mockImplementationOnce(async (...args: Parameters<typeof writeFile>) => {
-      await gate.promise
-      return actualFs.writeFile(...args)
-    })
-    return gate.release
-  }
+  const holdNextWrite = () => holdWrite(writeCalls() + 1)
 
   const locked: string[] = []
   /** The functions that end each hold of a test, so that a failed test leaves no hold. */
@@ -153,42 +152,29 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
   const holdWrite = (n: number) => {
     const gate = deferred()
     gates.push(gate.release)
-    let calls = 0
-    vi.mocked(fsp.writeFile).mockImplementation(async (...args: Parameters<typeof writeFile>) => {
-      calls += 1
-      if (calls === n) {
-        await gate.promise
-      }
-      return actualFs.writeFile(...args)
-    })
+    holding = { when: (count) => count === n, promise: gate.promise }
     return gate.release
   }
 
-  /** The removal of a definition file ends when the returned function is called. */
+  /** The removal of the file ends when the returned function is called. */
   const holdRemoval = () => {
     const gate = deferred()
     gates.push(gate.release)
-    vi.mocked(fsp.rm).mockImplementation(async (...args: Parameters<typeof rm>) => {
-      if (String(args[0]).endsWith('.json')) {
-        await gate.promise
-      }
-      return actualFs.rm(...args)
-    })
+    holding = { when: () => false, promise: gate.promise }
+    holdsRemoval = true
     return gate.release
+  }
+  let holdsRemoval = false
+
+  /** The next write of a file fails with the error. */
+  const failNextWrite = (error: Error) => {
+    failures.push(error)
   }
 
   /** The files whose write ended, in the order of the writes. */
-  const writtenFiles = () => {
-    const { calls, settledResults } = vi.mocked(fsp.rename).mock
-    return calls
-      .filter((_call, index) => settledResults[index]?.type === 'fulfilled')
-      .map(([, to]) => path.relative(folder, String(to)))
-  }
-  const removedFiles = () =>
-    vi
-      .mocked(fsp.rm)
-      .mock.calls.map(([target]) => path.relative(folder, String(target)))
-      .filter((name) => name.endsWith('.json'))
+  const writtenFiles = () => placed.filter((entry) => entry.written).map((entry) => entry.file)
+  const renames = () => writtenFiles().length
+  const removedFiles = () => holds.filter((hold) => hold.change === 'remove').map((hold) => hold.file)
 
   /** Emits the event of the watcher and waits for the end of the read that it starts. Gives the read. */
   const readAfterEvent = async () => {
@@ -201,7 +187,28 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   const start = (customHub?: Hub, extra: { onIdle?: () => void } = {}) => {
     hub = customHub ?? createHub({ subsystems: [createStore({ model: first })] })
-    storage = attachModelFolderStorage({ folder, hub, first, log: (line) => lines.push(line), ...extra })
+    storage = attachModelFolderStorage({
+      folder,
+      hub,
+      first,
+      log: (line) => lines.push(line),
+      holdWrite: async (paths, change) => {
+        holds.push({ file: paths[0], change })
+        const failure = change === 'write' ? failures.shift() : undefined
+        if (failure !== undefined) {
+          throw failure
+        }
+        if (holding !== undefined && (change === 'remove' ? holdsRemoval : holding.when(writeCalls()))) {
+          await holding.promise
+        }
+      },
+      onCommitStep: (step, target) => {
+        if (step === 'placed') {
+          placed.push({ file: path.relative(folder, target), written: existsSync(target) })
+        }
+      },
+      ...extra,
+    })
     hub.start()
     storage.watch()
     client = hub.attach({ id: 'client', kind: 'input' })
@@ -209,6 +216,11 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   beforeEach(async () => {
     lines = []
+    holds = []
+    placed = []
+    holding = undefined
+    holdsRemoval = false
+    failures = []
     vi.mocked(isEqual).mockClear()
     folder = await mkdtemp(path.join(tmpdir(), 'wishem-storage-'))
     await mkdir(path.join(folder, 'definitions'))
@@ -259,7 +271,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     expect(events[0]).toBe('idle after 1 reads, 0 renames')
     const release = holdNextWrite()
     await setTitle('A')
-    await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
+    await eventually(() => writeCalls() === 1)
     expect(events).toHaveLength(1)
     release()
     await eventually(() => events.length === 2)
@@ -307,7 +319,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     const release = holdNextWrite()
     gates.push(release)
     await setTitle('A')
-    await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
+    await eventually(() => writeCalls() === 1)
     const closing = storage.close()
     release()
     await closing
@@ -332,7 +344,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     await firstRead()
     const release = holdNextWrite()
     await setTitle('A')
-    await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
+    await eventually(() => writeCalls() === 1)
     const count = reads()
     await writeFile(path.join(folder, 'definitions', `${CT}.json`), JSON.stringify({ ...definition, label: 'Bar' }))
     watcher.change()
@@ -352,10 +364,10 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     await eventually(() => reads() >= 2)
     await setTitle('Queued')
     await pause(100)
-    expect(vi.mocked(fsp.writeFile)).not.toHaveBeenCalled()
+    expect(writeCalls()).toBe(0)
     release()
     await eventually(async () => (await fileTitle()) === 'Queued')
-    expect(vi.mocked(fsp.writeFile)).toHaveBeenCalledOnce()
+    expect(writeCalls()).toBe(1)
   })
 
   it('joins two writes that are requested during a write into one more write, with the newest entities', async () => {
@@ -363,13 +375,13 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     await firstRead()
     const release = holdNextWrite()
     await setTitle('A')
-    await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
+    await eventually(() => writeCalls() === 1)
     await setTitle('B')
     await setTitle('C')
     release()
     await eventually(async () => (await fileTitle()) === 'C')
     await pause(150)
-    expect(vi.mocked(fsp.writeFile)).toHaveBeenCalledTimes(2)
+    expect(writeCalls()).toBe(2)
     expect(renames()).toBe(2)
   })
 
@@ -398,10 +410,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
   it('names state.json for a write that fails, removes the temporary file, and writes again for the next change', async () => {
     start()
     await firstRead()
-    vi.mocked(fsp.writeFile).mockImplementationOnce(async (...args: Parameters<typeof writeFile>) => {
-      await actualFs.writeFile(...args)
-      throw new Error('EACCES: permission denied')
-    })
+    failNextWrite(new Error('EACCES: permission denied'))
     await setTitle('A')
     await eventually(() => lines.some((line) => line.includes('cannot write state.json')))
     expect(lines).toContain('wishem: cannot write state.json: EACCES: permission denied')
@@ -494,7 +503,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     it('writes again after a failed write when an input leaves the store as it is', async () => {
       startWithCounter()
       await firstRead()
-      vi.mocked(fsp.writeFile).mockRejectedValueOnce(new Error('EACCES: permission denied'))
+      failNextWrite(new Error('EACCES: permission denied'))
       await setTitle('A')
       await eventually(() => lines.some((line) => line.includes('cannot write state.json')))
 
@@ -876,7 +885,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     await firstRead()
     const release = holdNextWrite()
     await setTitle('A')
-    await eventually(() => vi.mocked(fsp.writeFile).mock.calls.length === 1)
+    await eventually(() => writeCalls() === 1)
     watcher.change()
     await pause(150)
     const count = reads()

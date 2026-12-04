@@ -137,7 +137,7 @@ When the model files are not correct during a run, the storage subsystem SHALL s
 
 ### Requirement: A change of the entities is written to state.json
 
-When the hub applies an input after which the entities of the store differ from the entities that were last read from or written to `state.json`, and the store has the definitions of the disk, the storage subsystem SHALL write the entities to `state.json`. A rewind SHALL be such an input. The file SHALL hold one JSON object with the key `entities`, with an indent of two spaces and a final newline. The write SHALL replace the file in one step, so that a reader never gets part of the file.
+When the hub applies an input after which the entities of the store differ from the entities that were last read from or written to `state.json`, and the store has the definitions of the disk, the storage subsystem SHALL write the entities to `state.json`. A rewind SHALL be such an input. The file SHALL hold one JSON object with the key `entities`, with an indent of two spaces and a final newline. The write SHALL replace the file in one step, so that a reader never gets part of the file. The write SHALL follow the requirement "A write loses no save of a person".
 
 #### Scenario: An input sets a title
 
@@ -172,12 +172,40 @@ When the hub applies an input after which the entities of the store differ from 
 #### Scenario: A rewind makes the definitions of the store different from the files
 
 - **WHEN** a person changed a definition file and the store followed it, and then an input subsystem sends `hub/rewind` with the sequence number before that change
-- **THEN** the storage subsystem writes the definition of the store to that file, so that the file holds the definition before the hand edit, and the terminal shows no line that names `definitions` and `state.json`
+- **THEN** the storage subsystem writes the definition of the store to that file, so that the file holds the definition before the hand edit, and keeps a copy of the hand edit as the requirement "A rewind keeps the hand edit that it replaces" says
 
 #### Scenario: An input that does not change the store
 
 - **WHEN** the hub applies an input after which the part `store` is the same object as before
 - **THEN** the storage subsystem does not write `state.json`
+
+### Requirement: A write loses no save of a person
+
+The storage subsystem SHALL write and remove `state.json` and each definition file with the commit step of the code storage (`wishem/host-nodejs/code-storage`): it moves the file at the path aside, compares the text of the moved file with the text that it last read from or wrote to that file, and places the new file with a hard link. When the text differs, the storage subsystem SHALL NOT place the new file. It SHALL put the moved file back, print one line that says that a file of the model folder was edited by hand at the same time, and read the model folder again, so that the saved version becomes an input. The next write SHALL compare with the text of that version. When the path has a newer file than the moved file, the storage subsystem SHALL keep the moved file in `.wishem/replaced/` and print one line that names it. The asset files and `asset-files.json` are not covered.
+
+#### Scenario: A save between the plan and the write of state.json
+
+- **WHEN** a person saves `state.json` after the storage subsystem plans its write and before the write replaces the file
+- **THEN** `state.json` holds the version of the person, the storage subsystem does not overwrite it, and the version becomes an input
+
+#### Scenario: A save between the plan and the write of a definition file
+
+- **WHEN** a person saves a definition file after the storage subsystem plans its write and before the write replaces the file
+- **THEN** the file holds the version of the person, and the storage subsystem does not overwrite it
+
+### Requirement: A rewind keeps the hand edit that it replaces
+
+When a write after a rewind replaces `state.json` or a definition file whose text came from a read of the folder (a hand edit), the storage subsystem SHALL keep the replaced file in a new folder `.wishem/replaced/<time>-<4 hex>/`, in the folder `model` for `state.json` or `definitions` for a definition file, with the name of the file. It SHALL print one line that names the file and its copy, and one line that names the files, the replaced folder, and the sequence number before the rewind. A rewind to that number gives the hand edit again while the record has it. A write that replaces a text that the storage subsystem wrote itself SHALL keep no copy.
+
+#### Scenario: A rewind over a hand edit of state.json
+
+- **WHEN** a person edits `state.json`, the store follows it, and an input subsystem sends `hub/rewind` with the sequence number before the edit
+- **THEN** `state.json` holds the earlier entities, the replaced folder holds the hand edit in `model/state.json`, and the terminal shows the line that names the file, the folder, and the sequence number
+
+#### Scenario: A rewind over a hand edit of a definition file
+
+- **WHEN** a person edits a definition file, the store follows it, and a rewind returns to the state before the edit
+- **THEN** the replaced folder holds the hand edit in `definitions/<file>`, and the terminal shows the line that names the file, the folder, and the sequence number
 
 ### Requirement: A write of the model folder does not come back as a change
 

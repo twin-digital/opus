@@ -2,8 +2,6 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type { CodeRole } from '@thrashplay/wishem-core'
-
 import { readCodeFileSync } from './code-folders.js'
 
 /**
@@ -254,7 +252,8 @@ export interface MoveToKeep {
   moved: string
   target: string
   folder: string
-  role: CodeRole
+  /** The name of the folder in the replaced folder: a code role, or `model` or `definitions`. */
+  role: string
   modelFolder: string
 }
 
