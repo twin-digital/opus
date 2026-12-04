@@ -128,6 +128,8 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
   const foreignRoles = new Set<CodeRole>()
   // The paths that the storage wrote: they are state, so a rewind removes them.
   const written = new Set<string>()
+  // The paths that a wish wrote over a file of a person: a rewind keeps that file.
+  const overwritten = new Set<string>()
   const unremoved = new Set<string>()
   // The hashes of the texts that the storage sent and the hub took, by path.
   const handTexts = new Map<string, Set<string>>()
@@ -356,6 +358,9 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
             !rewound.has(key)
           ) {
             rewound.set(key, event.input.seq - 1)
+          }
+          if (before !== undefined && !(key in current) && overwritten.delete(key)) {
+            foreign.add(key)
           }
         }
       }
@@ -956,13 +961,15 @@ export const attachCodeStorage = (options: CodeStorageOptions): CodeStorage => {
         }
         setSynced(item.path, item.text ?? undefined)
         if (item.text !== null) {
-          // A write over a file of a person leaves the path foreign: a rewind keeps that file.
-          if (item.expected === undefined) {
-            foreign.delete(item.path)
+          if (foreign.delete(item.path) && item.disk !== undefined) {
+            overwritten.add(item.path)
+          } else {
+            overwritten.delete(item.path)
           }
           written.add(item.path)
         } else {
           written.delete(item.path)
+          overwritten.delete(item.path)
         }
         out.done.push(item)
         ;(item.text === null ? out.removed : out.written).push(item.path)
