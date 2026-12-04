@@ -235,7 +235,8 @@ await test('the packages of a project, with the installed workbench', async (t) 
     const first = await waitFor('the first count', () => (Number.isNaN(countOf()) ? undefined : countOf()), TICK_MS)
     const second = await waitFor('a tick', () => (countOf() === first ? undefined : countOf()), TICK_MS)
     const third = await waitFor('a tick', () => (countOf() === second ? undefined : countOf()), TICK_MS)
-    assert.equal(third - second, 2)
+    // A read can miss a tick, so the step is a positive multiple of 2.
+    assert.ok(third > second && (third - second) % 2 === 0, `the step was ${String(third - second)}`)
 
     const title = await bar.submit(
       storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE_FIELD, value: 'My game' }),
