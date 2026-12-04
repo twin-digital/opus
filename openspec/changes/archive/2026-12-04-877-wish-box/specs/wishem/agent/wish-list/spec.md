@@ -4,7 +4,7 @@
 
 ### Requirement: The part agent holds the wishes of the run
 
-The model subsystem `agent` SHALL hold the wishes in the order of their `agent/wish` inputs, at most 100 (the oldest goes first). Each entry SHALL hold the wish ID, the text, the place, the `seq` of its input, the status, the tool names in the order of the calls, the number of changes, and the reply, the answer, the problem, or the `seq` of the undo when it has one. The part SHALL also hold the IDs of each wish that it applied, also of an entry that left. The first part SHALL have no wish.
+The model subsystem `agent` SHALL hold the wishes in the order of their `agent/wish` inputs, at most 100 (the oldest goes first). Each entry SHALL hold the wish ID, the text, the place, the `seq` of its input, the status, the tool names in call order, the number of changes, and the reply, the answer, the problem, or the undo `seq`. The part SHALL also hold the IDs of each applied wish, also of an entry that left. The first part SHALL have no wish.
 
 #### Scenario: A new wish
 
@@ -42,7 +42,7 @@ The part SHALL refuse `agent/wish` with a problem at the path of the payload key
 
 ### Requirement: A report sets the full state
 
-A report of the kind `wish` SHALL set the full state of the entry of its wish: the status, the tool names, the number of changes, the reply, the answer, the problem, and the `seq` of the undo. A report with no answer SHALL remove the answer of the entry. A report of the kind `undo` SHALL set `undo`, also when no undo is pending, and SHALL set the entry of its wish when it carries one. A report of the kind `undo` with `kept` SHALL add each entry of `kept` that the part lacks after the entries of the part, and the ID of each such entry to the IDs that the part applied.
+A report of the kind `wish` SHALL set the full state of the entry of its wish. A report with no answer SHALL remove the answer of the entry. A report of the kind `undo` SHALL set `undo`, also when no undo is pending, and SHALL set the entry of its wish when it carries one. A report of the kind `undo` with `kept` SHALL add each entry of `kept` that the part lacks after the entries of the part, and the ID of each such entry to the IDs that the part applied.
 
 #### Scenario: A tool call
 

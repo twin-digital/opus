@@ -41,7 +41,7 @@ Enter in the prompt box SHALL send one `agent/wish` with a new wish ID (`wish-` 
 
 ### Requirement: The dock has a maximum height
 
-The region `Wishes` SHALL have a maximum height that comes from one design token, and its conversation SHALL scroll inside that height. While the undo check is open, the check SHALL replace the conversation in the region: the conversation SHALL be hidden, and the items of the check SHALL scroll, with the title, `Cancel`, and `Undo all` in view. At a viewport of 1280 by 720 pixels, the region SHALL take at most 50 percent of the height, and the product panel and the stage SHALL stay in view.
+The region `Wishes` SHALL have a maximum height that comes from one design token, and its conversation SHALL scroll inside that height. While the undo check is open, the check SHALL replace the conversation, and its items SHALL scroll, with the title, `Cancel`, and `Undo all` in view. At 1280 by 720 pixels, the region SHALL take at most 50 percent of the height, and the product panel and the stage SHALL stay in view.
 
 #### Scenario: A long conversation at 1280 by 720
 
@@ -212,7 +212,7 @@ When the undo is refused with no later change, or the hub refuses the input, the
 
 ### Requirement: The wish dock with a keyboard
 
-The region `Wishes` SHALL come after the main area in the focus order. Tab SHALL go to `Undo last wish`, then to the conversation, which is a log that a keyboard can scroll (while the undo check is open, the scrolling list of the check, a group `Later changes` that a keyboard can scroll, takes its place), then to the text of the prompt box and its button. When the undo check opens, focus SHALL move to `Cancel`, and when it closes, focus SHALL return to `Undo last wish`, or to the text of the prompt box when that button is disabled. A check that shows at the first draw SHALL NOT take focus.
+The region `Wishes` SHALL come after the main area in the focus order. Tab SHALL go to `Undo last wish`, then to the conversation (while the undo check is open, the scrolling list of the check takes its place), then to the text of the prompt box and its button. When the undo check opens, focus SHALL move to `Cancel`, and when it closes, focus SHALL return to `Undo last wish`, or to the text of the prompt box when that button is disabled. A check that shows at the first draw SHALL NOT take focus.
 
 #### Scenario: Tab through the dock
 
