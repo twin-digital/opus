@@ -214,6 +214,28 @@ const refused = await form.submit(codeInputs('code').setFiles({ 'scripts/lib/x.t
 // { ok: false, reason: 'invalid', problems: [{ message: '...', path: ['payload', 'files', 'scripts/lib/x.ts'] }] }
 ```
 
+## The part packages
+
+The part `packages` is a model subsystem. Its part is frozen and has three fields: `files` (the text of `workbench/package.json`, `product/package.json`, and `pnpm-lock.yaml`, or `null` for a file that does not exist), `install` (the install state), and `installed` (the version of each package in `node_modules`, for each side). The part uses no Node.js API.
+
+`createPackages({ files, install?, installed? })` makes the subsystem with the ID `packages` (`PACKAGES_ID`). It throws a `ModelError` when a first text is over its limit or a first state is not correct. The default install state is `pending`, and the default `installed` is empty for both sides. The install state is one of `pending` and `running` (with `force: true` when set), `installed` (with an optional list `restart` of `{ side, name }`), `needed`, and `failed` (with `message` and at most 20 `lines`).
+
+`packagesInputs` makes the inputs:
+
+- `add({ name, range, side })`: sets `dependencies[name]`, removes `name` from `devDependencies`, sorts the keys of `dependencies`, and writes the text with 2 spaces and a final line break. The status is `pending`. It refuses a file that is not a JSON object and the same name with the same range.
+- `remove({ name, side })`: removes `name` from `dependencies` and `devDependencies`. The status is `pending`. It refuses a name that the side does not have.
+- `install({ force? })`: sets `pending`, with `force: true` when given. No file changes.
+- `setFiles(files)`, `lock({ lockfile, basis })`, and `report({ install, installed })`: only the package storage (the source `packages-files`, `PACKAGES_FILES_ID`) can send them. `setFiles` sets `needed` when a file changes. `lock` refuses a `basis` that is not the two `package.json` texts of the part. `report` replaces `install` and `installed`.
+
+An input that changes nothing gives the same part object, except for a refusal. A text of a `package.json` has at most `PACKAGE_LIMITS.manifestBytes` (262144) bytes, and the lockfile has at most `PACKAGE_LIMITS.lockfileBytes` (4194304) bytes, in UTF-8.
+
+The rules are functions that give a message, or `undefined` for a correct value. `packageNameProblem(name)` accepts an npm package name of at most 214 characters, and refuses `node_modules`, `favicon.ico`, `workbench`, and `product`. `rangeProblem(range)` accepts `latest` and a semver range of at most 64 characters (a version, `^`, `~`, a comparator, `x`, `*`, a hyphen range, and `||`). It refuses each URL, path, alias, tag, and option. `sideProblem(side)` accepts `workbench` and `product`. `manifestEntries(text)` lists the entries of `dependencies`, `devDependencies`, `optionalDependencies`, and `peerDependencies`, or gives `undefined` for a text that is not a JSON object. `manifestProblems(text, side)` applies the two rules to each entry.
+
+```ts
+await page.submit(packagesInputs.add({ name: 'simplex-noise', range: '^4.0.0', side: 'product' }))
+packageNameProblem('--registry=http://evil') // 'The name "--registry=http://evil" is not the name of an npm package.'
+```
+
 ## API
 
 - `validateModel(data, options?)`: checks data against the rules of the model, with the option `targets`. Returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`.
@@ -222,6 +244,7 @@ const refused = await form.submit(codeInputs('code').setFiles({ 'scripts/lib/x.t
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
 - `createByteIndex(options)`, `byteIndexInputs(id)`, `normalizeMediaType(text)`, and `bytesProblems(model, index, indexId)`: the byte index. See "The byte index".
 - `createCode(options)`, `codeInputs(id)`, `setFilesType(id)`, `isCodeFileName(role, name)`, `isCodePath(path)`, and `CODE_LIMITS`: the code part. See "The code part".
+- `createPackages(options)`, `packagesInputs`, `packageNameProblem`, `rangeProblem`, `sideProblem`, `manifestEntries`, `manifestProblems`, `PACKAGE_LIMITS`, `PACKAGES_ID`, and `PACKAGES_FILES_ID`: the part packages. See "The part packages".
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
 - `isBytesHash(value)`: tells whether a value is a content hash.
