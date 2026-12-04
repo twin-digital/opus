@@ -17,6 +17,19 @@ const TIME_PROBLEM = 'The wish took more than 15 minutes, so the workbench stopp
 const REWOUND = 'The wish stopped because the workbench went back to an earlier point.'
 const NOT_INSTALLED =
   'The Claude command is not installed, so the agent cannot work. Install Claude Code, log in with "claude auth login", and send the wish again.'
+const REPLY = {
+  tool: 'reply',
+  arguments: {
+    text: 'Count adds 10.',
+    changes: [{ target: 'product', text: 'Count adds 10.' }],
+    assumptions: ['Each tick.'],
+  },
+}
+const ANSWER = {
+  text: 'Count adds 10.',
+  changes: [{ target: 'product', text: 'Count adds 10.' }],
+  assumptions: ['Each tick.'],
+}
 const QUERY = { tool: 'query', arguments: { target: 'workbench' } }
 
 let fixture: AgentFixture | undefined
@@ -446,6 +459,149 @@ describe('a rewind', () => {
       ).toHaveLength(0)
       expect(next.status).toBe('done')
       expect(f.part().wishes.map((item) => item.wish)).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the answer', () => {
+  it(
+    'gives the entry the answer of the call of reply',
+    async () => {
+      const { f } = await start({ calls: [SET_COUNT, REPLY], reply: 'Done.' })
+      const entry = await f.ended(await f.wish())
+      expect(entry).toMatchObject({ status: 'done', reply: 'Done.', answer: ANSWER })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives a wish that did not call reply no answer',
+    async () => {
+      const { f } = await start({ calls: [SET_COUNT], reply: 'Done.' })
+      const entry = await f.ended(await f.wish())
+      expect(entry.status).toBe('done')
+      expect(entry).not.toHaveProperty('answer')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the answer of a wish that the designer stops after the reply',
+    async () => {
+      const { f } = await start({ calls: [WRITE_COUNT, REPLY], reply: 'never', waitAfter: 2 })
+      const wish = await f.wish()
+      await waitFor(f.page, () => (f.entry(wish)?.tools.length === 2 ? true : undefined))
+      await f.page.submit(agentInputs.stop(wish))
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({ status: 'stopped', answer: ANSWER })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the answer of a wish that fails after the reply',
+    async () => {
+      const inner = createScriptedAdapter({ calls: [SET_COUNT, REPLY], reply: 'x' })
+      const { f } = await startWith({
+        name: 'broken',
+        run: async (request, options) => {
+          await inner.run(request, options)
+          return { ok: false, problem: { code: 'not-installed', message: NOT_INSTALLED } }
+        },
+      })
+      const entry = await f.ended(await f.wish())
+      expect(entry).toMatchObject({ status: 'failed', answer: ANSWER })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives no answer for a reply that a later change of the wish made wrong',
+    async () => {
+      const { f } = await start({ calls: [WRITE_COUNT, REPLY, SET_COUNT], reply: 'Done.' })
+      const entry = await f.ended(await f.wish())
+      expect(entry.status).toBe('done')
+      expect(entry).not.toHaveProperty('answer')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the entry its answer again after a rewind to a position while the wish ran',
+    async () => {
+      const { f } = await start({ calls: [WRITE_COUNT, REPLY], reply: 'Both written.' })
+      const wish = await f.wish()
+      await f.ended(wish)
+      const write = wishInputs(f, wish)[0]
+      expect((await f.page.submit(hubInputs.rewind(write.seq))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(wish)?.answer === undefined ? undefined : true))
+      expect(f.entry(wish)).toMatchObject({ status: 'done', reply: 'Both written.', answer: ANSWER })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the answer in the entry of an undone wish',
+    async () => {
+      const { f } = await start({ calls: [WRITE_COUNT, REPLY], reply: 'Done.' })
+      const wish = await f.wish()
+      await f.ended(wish)
+      expect((await f.page.submit(agentInputs.undo({ wish }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(wish)?.undone === undefined ? undefined : true))
+      expect(f.entry(wish)).toMatchObject({ status: 'done', answer: ANSWER })
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('an undo with a later wish', () => {
+  const twoWishes = (secondCalls: AgentScript['calls'] = []): AgentAdapter => {
+    const first = createScriptedAdapter({ calls: [WRITE_COUNT], reply: 'Done.' })
+    const second = createScriptedAdapter({ calls: secondCalls, reply: 'Only a reply.' })
+    let count = 0
+    return {
+      name: 'two',
+      run: (request, options) => {
+        count += 1
+        return (count === 1 ? first : second).run(request, options)
+      },
+    }
+  }
+
+  it(
+    'keeps the entry of a later wish with no change, and only the undone wish shows undone',
+    async () => {
+      const { f } = await startWith(twoWishes())
+      const one = await f.wish('first')
+      await f.ended(one)
+      const two = await f.wish('second')
+      await f.ended(two)
+      expect((await f.page.submit(agentInputs.undo({ wish: one }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(one)?.undone === undefined ? undefined : true))
+      await waitFor(f.page, () => (f.part().undo?.status === 'done' ? true : undefined))
+      expect(f.part().wishes.map((item) => item.wish)).toEqual([one, two])
+      expect(f.entry(two)).toMatchObject({ status: 'done', text: 'second', changes: 0, reply: 'Only a reply.' })
+      expect(f.entry(two)?.undone).toBeUndefined()
+      expect(f.part().used).toContain(two)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps an undone later wish as undone when the wish before it is undone',
+    async () => {
+      const { f } = await startWith(twoWishes([WRITE_HOLD]))
+      const one = await f.wish('first')
+      await f.ended(one)
+      const two = await f.wish('second')
+      await f.ended(two)
+      expect((await f.page.submit(agentInputs.undo({ wish: two }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(two)?.undone === undefined ? undefined : true))
+      expect((await f.page.submit(agentInputs.undo({ wish: one }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(one)?.undone === undefined ? undefined : true))
+      expect(f.part().wishes.map((item) => item.wish)).toEqual([one, two])
+      expect(f.entry(two)?.undone).toBe(f.part().undo?.rewind)
     },
     TEST_TIMEOUT,
   )

@@ -1334,3 +1334,66 @@ test.describe('panel and content components', () => {
     })
   }
 })
+
+test.describe('wish dock specimens', () => {
+  const docks = [
+    ['Wish dock, empty', false],
+    ['Wish dock, working', false],
+    ['Wish dock, undo pending', false],
+    ['Wish dock, not connected', false],
+    ['Wish dock, long check', false],
+    ['Wish dock, long conversation', false],
+    ['Wish dock, narrow', true],
+    ['Wish dock, long check, narrow', true],
+  ] as const
+  const MAX = 360
+
+  for (const theme of themes) {
+    const id = `components-${theme}`
+    const dockOf = (page: Page, label: string) =>
+      page
+        .getByTestId(id)
+        .getByRole('region', { name: label, exact: true })
+        .getByRole('complementary', { name: 'Wishes' })
+
+    for (const [label, narrow] of docks) {
+      test(`${theme}: ${label} is at most the maximum height and keeps its controls inside`, async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 720 })
+        const dock = dockOf(page, label)
+        await dock.scrollIntoViewIfNeeded()
+        expect(
+          await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--dock-max-height')),
+        ).toMatch(/min\(26rem, 50vh\)/)
+        const frame = await dock.boundingBox()
+        expect(frame?.height ?? 0).toBeLessThanOrEqual(MAX)
+        if (narrow) {
+          expect(frame?.width).toBe(320)
+        }
+        const inside = async (locator: Locator, name: string) => {
+          const box = await locator.boundingBox()
+          expect(box, name).not.toBeNull()
+          expect(box?.y ?? 0, `${name} top`).toBeGreaterThanOrEqual((frame?.y ?? 0) - 0.5)
+          expect((box?.y ?? 0) + (box?.height ?? 0), `${name} bottom`).toBeLessThanOrEqual(
+            (frame?.y ?? 0) + (frame?.height ?? 0) + 0.5,
+          )
+          expect(box?.x ?? 0, `${name} left`).toBeGreaterThanOrEqual((frame?.x ?? 0) - 0.5)
+          expect((box?.x ?? 0) + (box?.width ?? 0), `${name} right`).toBeLessThanOrEqual(
+            (frame?.x ?? 0) + (frame?.width ?? 0) + 0.5,
+          )
+        }
+        await expect(dock.getByRole('textbox', { name: 'Wish' })).toBeInViewport({ ratio: 1 })
+        await inside(dock.getByRole('textbox', { name: 'Wish' }), 'the text field')
+        await expect(dock.getByRole('button', { name: /^(Make a wish|Stop)/ })).toBeInViewport({ ratio: 1 })
+        await inside(dock.getByRole('button', { name: /^(Make a wish|Stop)/ }), 'the send button')
+        if (label.includes('check') || label.includes('pending')) {
+          for (const name of ['Cancel', 'Undo all']) {
+            const button = dock.getByRole('button', { name, exact: true })
+            await expect(button).toBeInViewport({ ratio: 1 })
+            await inside(button, name)
+          }
+          await expect(dock.getByText('The undo also removes later changes')).toBeInViewport({ ratio: 1 })
+        }
+      })
+    }
+  }
+})

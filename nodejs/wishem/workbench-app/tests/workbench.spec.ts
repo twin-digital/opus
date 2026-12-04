@@ -229,7 +229,7 @@ test.describe('a change of the title in the page', () => {
     try {
       await renameInPage(page, 'Wishem', 'Wishem studio')
       await expect(heading(page, 'Wishem studio')).toBeVisible()
-      await expect(page.getByRole('textbox')).toHaveCount(0)
+      await expect(page.getByRole('textbox', { name: 'Title' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Wishem studio' })).toBeFocused()
       await expect.poll(() => readFile(statePath, 'utf8')).toContain('Wishem studio')
       const input = applied.find((recorded) => recorded.type === 'store/set-field')
@@ -262,6 +262,15 @@ test.describe('a change of the title in the page', () => {
       link.close()
     }
   })
+})
+
+test('the region Wishes is at most 360 pixels high, and the page keeps its zero state in view', async ({ page }) => {
+  const dock = page.getByRole('complementary', { name: 'Wishes' })
+  await expect(dock).toBeVisible()
+  const box = await dock.boundingBox()
+  expect(box?.height ?? Infinity).toBeLessThanOrEqual(360)
+  await expect(page.getByText('Nothing to show yet.')).toBeInViewport()
+  await expect(dock.getByRole('textbox', { name: 'Wish' })).toBeInViewport()
 })
 
 test('the mark does not change the layout', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createWishList } from '@thrashplay/wishem-agent/wishes'
 import { createStore, storeInputs } from '@thrashplay/wishem-core'
 import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
@@ -226,6 +227,93 @@ describe('Page', () => {
           value: 4,
         }).type,
       )
+    })
+  })
+
+  describe('with the part agent', () => {
+    const agentHub = (withProduct = true): Hub => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          ...(withProduct ?
+            [
+              createStore({
+                id: 'product',
+                model: {
+                  definitions: [
+                    {
+                      id: COUNTER_TYPE,
+                      label: 'Counter',
+                      fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }],
+                    },
+                  ],
+                  entities: [
+                    {
+                      id: SAMPLE_ENTITY,
+                      enabled: true,
+                      components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 })],
+                    },
+                  ],
+                },
+              }),
+            ]
+          : []),
+          createWishList(),
+        ],
+      })
+      hub.start()
+      return hub
+    }
+    const dock = () => container.querySelector('aside[aria-label="Wishes"]')
+
+    it('shows the region Wishes after the main element, outside it', () => {
+      const hub = agentHub()
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      const main = container.querySelector('main') as Node
+      expect(dock()).not.toBeNull()
+      expect(main.contains(dock())).toBe(false)
+      expect(main.compareDocumentPosition(dock() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(container.querySelector('header')?.compareDocumentPosition(main)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('shows the region Wishes for a workbench with no product', () => {
+      const hub = agentHub(false)
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      expect(dock()).not.toBeNull()
+    })
+
+    it('shows no region Wishes with no part agent', () => {
+      draw({ port: basePort(), input: undefined, views })
+      expect(dock()).toBeNull()
+    })
+
+    it('shows no region Wishes with no port', () => {
+      draw({ port: undefined, input: undefined, views })
+      expect(dock()).toBeNull()
+    })
+
+    it('sends the selected entity of the product panel with a wish', async () => {
+      const hub = agentHub()
+      const output = hub.attach({ id: 'screen', kind: 'output' })
+      const input = hub.attach({ id: 'screen-input', kind: 'input' })
+      draw({ port: output, input, views })
+      act(() => {
+        container.querySelector<HTMLButtonElement>('nav button')?.click()
+      })
+      const area = () => dock()?.querySelector('textarea') as HTMLTextAreaElement
+      const wish = async (text: string) => {
+        act(() => {
+          Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set?.call(area(), text)
+          area().dispatchEvent(new Event('input', { bubbles: true }))
+        })
+        await act(async () => {
+          area().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+          await new Promise((done) => setTimeout(done, 0))
+        })
+      }
+      await wish('first wish')
+      const first = hub.record().find((entry) => entry.type === 'agent/wish')
+      expect((first?.payload as { selection: string[] }).selection).toEqual([`product:${SAMPLE_ENTITY}`])
     })
   })
 

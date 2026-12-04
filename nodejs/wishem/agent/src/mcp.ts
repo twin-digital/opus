@@ -25,6 +25,7 @@ import {
   guideSchema,
   putImageSchema,
   querySchema,
+  replySchema,
   readScriptSchema,
   readViewSchema,
   removeAssetSchema,
@@ -41,6 +42,7 @@ import { checkScript, checkView } from './tools/check-code.js'
 import { putImage } from './tools/image-tool.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
+import { reply } from './tools/reply.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
 import { writeScript, writeView } from './tools/write-code.js'
 
@@ -218,6 +220,14 @@ const TOOLS = [
     schema: removeAssetSchema,
     run: removeAsset,
     destructive: true,
+  }),
+  defineTool({
+    name: 'reply',
+    description:
+      'Gives the answer to the designer: the reply text, each change with its target, and each assumption. Call it after your last change. Give one change for each target that the wish changed. A change after the call removes the answer, so call it again. Changes nothing in the project.',
+    schema: replySchema,
+    run: reply,
+    readOnly: true,
   }),
 ] as const
 

@@ -334,6 +334,44 @@ test('the select Model shows Product above the list, in a viewport 1280 and 390 
   expect((await model.boundingBox())?.width ?? 0).toBeGreaterThan(300)
 })
 
+test('at 1280 by 720 the region Wishes is at most 360 pixels high and the product panel is in view', async ({
+  page,
+}) => {
+  const dock = page.getByRole('complementary', { name: 'Wishes' })
+  await expect(dock).toBeVisible()
+  expect((await dock.boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(360)
+  await expect(page.getByRole('navigation', { name: 'Entities' })).toBeInViewport()
+  await expect(page.getByRole('combobox', { name: 'Model' })).toBeInViewport()
+  const group = dock.getByRole('group', { name: 'Wish' })
+  await expect(group).toBeInViewport({ ratio: 1 })
+  await expect(group).toHaveCSS('--min-lines', '2')
+})
+
+test('at 320 pixels wide the dock shows the full prompt box with one line and no clipped control', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  const dock = page.getByRole('complementary', { name: 'Wishes' })
+  await expect(dock).toBeVisible()
+  const group = dock.getByRole('group', { name: 'Wish' })
+  await expect(group).toHaveCSS('--min-lines', '1')
+  const dockBox = await dock.boundingBox()
+  expect(dockBox?.height ?? Infinity).toBeLessThanOrEqual(0.5 * 640)
+  for (const control of [
+    group,
+    group.getByRole('textbox', { name: 'Wish' }),
+    group.getByRole('button', { name: 'Make a wish' }),
+    dock.getByRole('button', { name: 'Undo last wish' }),
+  ]) {
+    await expect(control).toBeInViewport({ ratio: 1 })
+    const box = await control.boundingBox()
+    expect((box?.x ?? -1) + (box?.width ?? 0)).toBeLessThanOrEqual(320)
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(0)
+  }
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow).toBeLessThanOrEqual(0)
+})
+
 test('a viewport 390 pixels wide has no horizontal scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await selectSample(page)

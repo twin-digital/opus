@@ -107,6 +107,15 @@ test('step 2: the page before a run shows the run bar and the zero state of the 
   await expect(page.getByRole('navigation', { name: 'Entities' })).toBeVisible()
 })
 
+test('the region Wishes is at most 360 pixels high at 1280 by 720 and the stage is in view', async ({ page }) => {
+  await page.goto('/')
+  const dock = page.getByRole('complementary', { name: 'Wishes' })
+  await expect(dock).toBeVisible()
+  expect((await dock.boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(360)
+  await expect(parts(page).stage).toBeInViewport()
+  await expect(page.getByRole('navigation', { name: 'Entities' })).toBeInViewport()
+})
+
 test('steps 3, 4, 5: run, pause, step, and step back', async ({ page }) => {
   await page.goto('/')
   const { status, stage, picture, control, tick } = parts(page)

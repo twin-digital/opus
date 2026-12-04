@@ -1,0 +1,357 @@
+import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
+import { afterEach, describe, expect, it } from 'vitest'
+import { connect, sampleProductModel, SET_COUNT, startFixture, toolContext } from '../test-support.js'
+import type { Connection, Fixture } from '../test-support.js'
+import { isWishAnswer, TAG_OF } from '../wishes/answer.js'
+import type { WishAnswer } from '../wishes/answer.js'
+import { createSessionRegistry } from '../sessions.js'
+import { SESSION_CLOSED } from './change.js'
+import { addComponentType } from './definitions.js'
+import { setField } from './entities.js'
+import { reply } from './reply.js'
+import { replySchema } from './schemas.js'
+import type { ToolContext } from './types.js'
+
+let fixture: Fixture | undefined
+const connections: Connection[] = []
+
+afterEach(async () => {
+  await Promise.all(connections.splice(0).map((connection) => connection.close()))
+  await fixture?.stop()
+  fixture = undefined
+})
+
+const start = async () => {
+  fixture = await startFixture({ product: await sampleProductModel() })
+  return fixture
+}
+
+const PRODUCT_CHANGE = { target: 'product', text: 'The count grows by 10.' } as const
+const WORKBENCH_CHANGE = { target: 'workbench', text: 'The workbench has a type.' } as const
+
+const answerOf = (changes: WishAnswer['changes'] = [PRODUCT_CHANGE]): WishAnswer => ({
+  text: 'The count grows.',
+  changes,
+  assumptions: ['Ten at each tick.'],
+})
+
+/**
+ * A context whose `setAnswer` keeps the answers in a list.
+ */
+const withAnswers = (hub: Fixture['hub']): { context: ToolContext; answers: WishAnswer[] } => {
+  const answers: WishAnswer[] = []
+  const context: ToolContext = {
+    ...toolContext(hub),
+    setAnswer: (answer) => {
+      answers.push(answer)
+    },
+  }
+  return { context, answers }
+}
+
+const send = (context: ToolContext, answer: WishAnswer) =>
+  reply(context, { text: answer.text, changes: [...answer.changes], assumptions: [...answer.assumptions] })
+
+const repeat = (length: number) => 'a'.repeat(length)
+const EMPTY_ANSWER = { text: 'a', changes: [], assumptions: [] }
+const TAGGED_ANSWER = { text: 'a', changes: [{ target: 'product', text: 'a' }], assumptions: [] }
+
+interface LimitCase {
+  name: string
+  limit: number
+  over: number
+  build: (size: number) => Record<string, unknown>
+}
+
+/**
+ * Each limit of an answer, with the value written out here and not read from `ANSWER_LIMITS`.
+ */
+const LIMIT_CASES: readonly LimitCase[] = [
+  { name: 'the text', limit: 4000, over: 4001, build: (size) => ({ ...TAGGED_ANSWER, text: repeat(size) }) },
+  {
+    name: 'the number of changes',
+    limit: 50,
+    over: 51,
+    build: (size) => ({
+      ...TAGGED_ANSWER,
+      changes: Array.from({ length: size }, () => ({ target: 'product', text: 'a' })),
+    }),
+  },
+  {
+    name: 'a change text',
+    limit: 500,
+    over: 501,
+    build: (size) => ({ ...TAGGED_ANSWER, changes: [{ target: 'product', text: repeat(size) }] }),
+  },
+  {
+    name: 'the number of assumptions',
+    limit: 20,
+    over: 21,
+    build: (size) => ({ ...TAGGED_ANSWER, assumptions: Array.from({ length: size }, () => 'a') }),
+  },
+  {
+    name: 'an assumption text',
+    limit: 500,
+    over: 501,
+    build: (size) => ({ ...TAGGED_ANSWER, assumptions: [repeat(size)] }),
+  },
+]
+
+const setCount = (context: ToolContext) => setField(context, SET_COUNT.arguments as never)
+const addType = (context: ToolContext) => addComponentType(context, { target: 'workbench', label: 'Extra', fields: [] })
+
+describe('reply', () => {
+  it('keeps the answer of a wish that changed the product, and sends no input', async () => {
+    const { hub } = await start()
+    const { context, answers } = withAnswers(hub)
+    await setCount(context)
+    const before = hub.record().length
+    const answer = answerOf()
+    expect(await send(context, answer)).toEqual({ ok: true, value: { answer } })
+    expect(answers).toEqual([answer])
+    expect(hub.record()).toHaveLength(before)
+  })
+
+  it('accepts a wish with no change and a reply with no change', async () => {
+    const { hub } = await start()
+    const { context, answers } = withAnswers(hub)
+    const answer = { text: 'Nothing to change.', changes: [], assumptions: [] }
+    expect(await send(context, answer)).toEqual({ ok: true, value: { answer } })
+    expect(answers).toEqual([answer])
+  })
+
+  it('refuses a tag of a target on which the wish made no change', async () => {
+    const { hub } = await start()
+    const { context, answers } = withAnswers(hub)
+    await setCount(context)
+    const result = await send(context, answerOf([PRODUCT_CHANGE, WORKBENCH_CHANGE]))
+    expect(result).toEqual({
+      ok: false,
+      text: 'The reply tags a change "workbench", but the wish made no change of the target workbench.',
+    })
+    expect(answers).toEqual([])
+  })
+
+  it('refuses a target that has a change and no tag', async () => {
+    const { hub } = await start()
+    const { context, answers } = withAnswers(hub)
+    await addType(context)
+    await setCount(context)
+    const result = await send(context, answerOf())
+    expect(result).toEqual({
+      ok: false,
+      text: 'The wish changed the target workbench, but the reply tags no change "workbench".',
+    })
+    expect(answers).toEqual([])
+  })
+
+  it('uses the tag "game" for the product', async () => {
+    const { hub } = await start()
+    const { context } = withAnswers(hub)
+    await setCount(context)
+    expect(TAG_OF).toEqual({ product: 'game', workbench: 'workbench' })
+    expect(await reply(context, { text: 'x', changes: [], assumptions: [] })).toEqual({
+      ok: false,
+      text: 'The wish changed the target product, but the reply tags no change "game".',
+    })
+  })
+
+  it('does not count a change of another source', async () => {
+    const { hub } = await start()
+    const { context, answers } = withAnswers(hub)
+    await setCount(toolContext(hub))
+    const answer = { text: 'Nothing.', changes: [], assumptions: [] }
+    expect(await send(context, answer)).toMatchObject({ ok: true })
+    expect(answers).toEqual([answer])
+    expect(await send(context, answerOf())).toMatchObject({ ok: false })
+  })
+
+  it('has no live input for a wish whose change a rewind removed', async () => {
+    const { hub } = await start()
+    const { context, answers } = withAnswers(hub)
+    await setCount(context)
+    const rewound = await context.port.submit({ type: REWIND_INPUT_TYPE, payload: { seq: 0 } })
+    expect(rewound.ok).toBe(true)
+    const result = await send(context, answerOf())
+    expect(result).toEqual({
+      ok: false,
+      text: 'The reply tags a change "game", but the wish made no change of the target product.',
+    })
+    expect(answers).toEqual([])
+  })
+
+  it('gives the closed text and keeps no answer when the session is closed', async () => {
+    const { hub } = await start()
+    const { context, answers } = withAnswers(hub)
+    const closed = { ...context, isOpen: () => false }
+    expect(await reply(closed, { text: 'x', changes: [], assumptions: [] })).toEqual({
+      ok: false,
+      text: SESSION_CLOSED,
+    })
+    expect(answers).toEqual([])
+  })
+})
+
+describe('replySchema', () => {
+  const accepts = (value: unknown) => replySchema.safeParse(value).success
+
+  it.each([
+    ['an empty text', { ...EMPTY_ANSWER, text: '' }],
+    ['an empty change text', { ...EMPTY_ANSWER, changes: [{ target: 'product', text: '' }] }],
+    ['a target that is not known', { ...EMPTY_ANSWER, changes: [{ target: 'game', text: 'a' }] }],
+    ['an empty assumption', { ...EMPTY_ANSWER, assumptions: [''] }],
+  ])('refuses %s', (_name, value) => {
+    expect(accepts(value)).toBe(false)
+  })
+
+  it.each(LIMIT_CASES)('accepts $name at $limit and refuses it at $over', ({ name, limit, over, build }) => {
+    expect(name).toBeTruthy()
+    expect(accepts(build(limit))).toBe(true)
+    expect(accepts(build(over))).toBe(false)
+  })
+})
+
+describe('isWishAnswer', () => {
+  it('accepts an answer and refuses other values', () => {
+    expect(isWishAnswer(answerOf())).toBe(true)
+    expect(isWishAnswer({ ...answerOf(), text: '' })).toBe(false)
+    expect(isWishAnswer({ ...answerOf(), changes: [{ target: 'x', text: 'a' }] })).toBe(false)
+    expect(isWishAnswer({ ...answerOf(), assumptions: [1] })).toBe(false)
+    expect(isWishAnswer(null)).toBe(false)
+    expect(isWishAnswer('text')).toBe(false)
+  })
+
+  it.each(LIMIT_CASES)('accepts $name at $limit and refuses it at $over', ({ limit, over, build }) => {
+    expect(isWishAnswer(build(limit))).toBe(true)
+    expect(isWishAnswer(build(over))).toBe(false)
+  })
+})
+
+describe('the answer of the session', () => {
+  const call = (connection: Connection, name: string, args: Record<string, unknown>) =>
+    connection.client.callTool({ name, arguments: args })
+
+  const open = async (f: Fixture, wish: string) => {
+    const session = f.server.openSession(wish)
+    const connection = await connect(session)
+    connections.push(connection)
+    return { session, connection }
+  }
+
+  const WISH_A = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+  const WISH_B = 'wish-4c0a2e3f-7b5d-4f8c-9e16-3a2b0d7f5c84'
+  const reply1 = { text: 'The count grows.', changes: [PRODUCT_CHANGE], assumptions: ['Ten at each tick.'] }
+
+  it('keeps the answer from the call, and the call adds no input', async () => {
+    const f = await start()
+    const { session, connection } = await open(f, WISH_A)
+    expect(session.answer()).toBeUndefined()
+    await call(connection, 'setField', SET_COUNT.arguments)
+    const before = f.hub.record().length
+    const result = await call(connection, 'reply', reply1)
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toEqual({ answer: reply1 })
+    expect(session.answer()).toEqual(reply1)
+    expect(f.hub.record()).toHaveLength(before)
+  })
+
+  it('removes the answer after a write, and a new call gives a new answer', async () => {
+    const f = await start()
+    const { session, connection } = await open(f, WISH_A)
+    await call(connection, 'setField', SET_COUNT.arguments)
+    await call(connection, 'reply', reply1)
+    expect(session.answer()).toEqual(reply1)
+    await call(connection, 'setField', { ...SET_COUNT.arguments, value: 6 })
+    expect(session.answer()).toBeUndefined()
+    await call(connection, 'reply', reply1)
+    expect(session.answer()).toEqual(reply1)
+  })
+
+  it('gives no answer after a rewind that removes a tagged change', async () => {
+    const f = await start()
+    const { session, connection } = await open(f, WISH_A)
+    await call(connection, 'setField', SET_COUNT.arguments)
+    await call(connection, 'reply', reply1)
+    expect(session.answer()).toEqual(reply1)
+    const person = f.hub.attach({ id: 'person', kind: 'input' })
+    expect((await person.submit({ type: REWIND_INPUT_TYPE, payload: { seq: 0 } })).ok).toBe(true)
+    expect(session.answer()).toBeUndefined()
+  })
+
+  it('does not change the answer of the first session with a reply of a second session', async () => {
+    const f = await start()
+    const first = await open(f, WISH_A)
+    const second = await open(f, WISH_B)
+    await call(first.connection, 'setField', SET_COUNT.arguments)
+    await call(first.connection, 'reply', reply1)
+    const other = { text: 'Nothing changed.', changes: [], assumptions: [] }
+    const result = await call(second.connection, 'reply', other)
+    expect(result.isError).toBeFalsy()
+    expect(second.session.answer()).toEqual(other)
+    expect(first.session.answer()).toEqual(reply1)
+  })
+
+  it('refuses arguments that are not correct and keeps no answer', async () => {
+    const f = await start()
+    const { session, connection } = await open(f, WISH_A)
+    const result = await call(connection, 'reply', { text: '', changes: [], assumptions: [] })
+    expect(result.isError).toBe(true)
+    expect(session.answer()).toBeUndefined()
+  })
+})
+
+describe('the limits of the arguments of the tool reply', () => {
+  const WISH = 'wish-5d1b3f40-8c6e-4a9d-9f27-4b3c1e8a6d95'
+
+  it.each(LIMIT_CASES)('accepts $name at $limit and refuses it at $over', async ({ limit, over, build }) => {
+    const f = await start()
+    const session = f.server.openSession(WISH)
+    const connection = await connect(session)
+    connections.push(connection)
+    await connection.client.callTool({ name: 'setField', arguments: SET_COUNT.arguments })
+    const atLimit = await connection.client.callTool({ name: 'reply', arguments: build(limit) })
+    expect(atLimit.isError).toBeFalsy()
+    expect(session.answer()).toEqual(build(limit))
+    const overLimit = await connection.client.callTool({ name: 'reply', arguments: build(over) })
+    expect(overLimit.isError).toBe(true)
+  })
+})
+
+describe('a reply after a real session closed', () => {
+  const WISH = 'wish-6e2c4a51-9d7f-4bae-8a38-5c4d2f9b7ea6'
+
+  it('refuses the call of a closed session and keeps no answer', async () => {
+    const f = await start()
+    const session = f.server.openSession(WISH)
+    const connection = await connect(session)
+    connections.push(connection)
+    await session.close()
+    const result = await connection.client
+      .callTool({ name: 'reply', arguments: EMPTY_ANSWER })
+      .catch((error: unknown) => error)
+    expect(result).toBeInstanceOf(Error)
+    expect(session.answer()).toBeUndefined()
+  })
+
+  it('gives SESSION_CLOSED from the open state of the registry session', async () => {
+    const f = await start()
+    const registry = createSessionRegistry(f.hub, () => f.server.url, {
+      stores: { workbench: 'store', product: 'product' },
+      codeParts: { workbench: 'code', product: 'product-code' },
+    })
+    const session = registry.open(WISH)
+    const open = registry.get(WISH)
+    expect(open).toBeDefined()
+    const context: ToolContext = {
+      ...toolContext(f.hub),
+      wish: WISH,
+      isOpen: () => open?.isOpen() ?? false,
+      setAnswer: (answer) => {
+        open?.setAnswer(answer, f.hub.record().at(-1)?.seq ?? 0)
+      },
+    }
+    await session.close()
+    expect(await reply(context, EMPTY_ANSWER)).toEqual({ ok: false, text: SESSION_CLOSED })
+    expect(session.answer()).toBeUndefined()
+  })
+})

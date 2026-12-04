@@ -76,6 +76,7 @@ const reportOf = (entry: WishEntry): WishReport => ({
   tools: entry.tools,
   changes: entry.changes,
   ...(entry.reply === undefined ? {} : { reply: entry.reply }),
+  ...(entry.answer === undefined ? {} : { answer: entry.answer }),
   ...(entry.problem === undefined ? {} : { problem: entry.problem }),
   ...(entry.undone === undefined ? {} : { undone: entry.undone }),
 })
@@ -98,6 +99,7 @@ const wishKey = (report: WishReport): string =>
     report.tools,
     report.changes,
     report.reply ?? null,
+    report.answer ?? null,
     report.problem ? [report.problem.code, report.problem.message] : null,
     report.undone ?? null,
   ])
@@ -184,10 +186,13 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
     if (sent.kind === 'wish') {
       known.set(sent.wish, sent)
     } else {
-      const { entry, kind: _kind, ...undo } = sent
+      const { entry, kept, kind: _kind, ...undo } = sent
       knownUndo = { kind: 'undo', ...undo }
       if (entry !== undefined) {
         known.set(entry.wish, entry)
+      }
+      for (const item of kept ?? []) {
+        known.set(item.wish, reportOf(item))
       }
     }
   }
@@ -281,6 +286,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
     }
     ending = true
     clearTimeout(timer)
+    const answer = session.answer()
     await session.close()
     await reports
     run = undefined
@@ -317,6 +323,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       tools: used,
       changes,
       ...(reply === undefined ? {} : { reply }),
+      ...(answer === undefined ? {} : { answer }),
       ...(problem === undefined ? {} : { problem }),
     })
     const count = changesText(changes)
@@ -359,18 +366,25 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       await refuse(plan.problem, plan.later)
       return
     }
+    const removed = part.wishes.filter((item) => item.seq > plan.rewind && item.wish !== entry.wish)
     const rewind = await input.submit(hubInputs.rewind(plan.rewind))
     if (!rewind.ok) {
       await refuse(problemsOf(rewind))
       return
     }
     const ended = reportOf(entry)
+    const kept = removed.map((item) => ({
+      ...item,
+      changes: item.undone === undefined ? 0 : item.changes,
+      ...(item.undone === undefined ? {} : { undone: rewind.seq }),
+    }))
     await send({
       ...base,
       status: 'done',
       rewind: rewind.seq,
       ...(plan.later === undefined ? {} : { later: plan.later.items, laterSeqs: plan.later.seqs }),
       entry: { ...ended, undone: rewind.seq },
+      ...(kept.length === 0 ? {} : { kept }),
     })
   }
 

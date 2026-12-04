@@ -12,6 +12,7 @@ const write = (name: string, text: string) => writeFile(join(folder, name), text
 
 const context = (): ToolContext => ({
   port: undefined as never,
+  wish: 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73',
   stores: { workbench: 'store', product: 'product' },
   folders: {},
   bytes: {},
@@ -21,6 +22,7 @@ const context = (): ToolContext => ({
   checker: undefined as never,
   isOpen: () => true,
   record: () => [],
+  setAnswer: () => undefined,
 })
 
 beforeEach(async () => {

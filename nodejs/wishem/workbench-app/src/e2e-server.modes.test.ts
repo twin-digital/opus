@@ -26,6 +26,17 @@ describe('e2e-server workbench views folders', () => {
     expect(modes.find((mode) => mode.flag === 'withWriteTools')?.name).toBe('write-tools')
   })
 
+  it('has a mode for the wish box with its port, its folders, and its routes', () => {
+    expect(modes.find((mode) => mode.flag === 'withWishBox')?.name).toBe('wish-box')
+    expect(source).toMatch(/withWishBox \? 4198/)
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-wish-box-${name}-'))`)
+      expect(ignored).toContain(`.e2e-wish-box-${name}-*/`)
+    }
+    expect(source).toContain("'/__wish-requests'")
+    expect(source).toContain("'/__wish-box-syncs'")
+  })
+
   it('ignores the folder of each mode in git', () => {
     for (const mode of modes) {
       expect(ignored).toContain(`.e2e-${mode.name}-wb-views/`)

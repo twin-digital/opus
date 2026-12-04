@@ -63,6 +63,14 @@ describe('the system prompt', () => {
     expect(prompt).toMatch(/assumption/)
   })
 
+  it('tells the agent to call reply after the last change and again after a later change', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toMatch(/- `reply`: /)
+    expect(prompt).toMatch(/Call `reply` after your last change/)
+    expect(prompt).toMatch(/each change with its target/)
+    expect(prompt).toMatch(/change after the call of `reply` needs a new call/)
+  })
+
   it('tells the agent to read the topic assets before it makes an asset', async () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
   })

@@ -112,6 +112,26 @@ The isolation of the agent has limits. The options `--restricted` and `--disable
 
 The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product. A new project has none. The run area has the run controls. The stage shows the views of your product.
 
+## Make a wish
+
+The region `Wishes` is the dock at the bottom of the page. It has the header with `Undo last wish`, the conversation, and the prompt box.
+
+Type a wish in the prompt box. Press Enter to send it. Press Shift+Enter to make a new line. A wish can ask for a change to your game or to the workbench.
+
+While the agent works, the prompt box is locked and shows `Stop`. The turn shows the name of each tool that the agent calls. Press `Stop` to end the wish. The changes that the wish made stay. The turn shows `Stopped` and the line `<n> change stays. Undo removes it.` One undo removes them.
+
+When the wish ends, the turn shows the reply of the agent. The reply has these parts:
+
+- The text of the answer.
+- One tag for each change. The tag `game` is a change to your product. The tag `workbench` is a change to the workbench.
+- The assumptions: each value or meaning that the agent chose without asking you. The reply lists them under `Assumptions`.
+
+When the wish made a change and the agent did not tag it, the turn shows the line `The agent did not tag its changes.`
+
+Each wish carries the last 6 wishes of the conversation with their replies. It also carries the entity that you select in the product panel. The agent uses them to know what you mean. The conversation lasts for the run. When you stop the workbench, the conversation goes.
+
+Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
+
 ## Add images to your product
 
 You add PNG files to your product with an import. Use one of these two ways:

@@ -19,6 +19,11 @@ import {
 const id = (n: number): string => `wish-3b9f1d2e-6a4c-4e7b-8d05-${n.toString(16).padStart(12, '0')}`
 const WISH = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 const BUSY = 'A wish runs. Stop it or wait for its reply.'
+const ANSWER = {
+  text: 'The color fill flickers.',
+  changes: [{ target: 'product', text: 'The script Color picks a warm color.' }],
+  assumptions: ['Two times a second.'],
+} as const
 const BAD_ID = 'The wish ID is not correct. A wish ID has the form wish-<UUID in lowercase>.'
 
 interface Setup {
@@ -229,15 +234,59 @@ describe('agent/wish', () => {
     }
   })
 
-  it('accepts 20 turns and refuses 21', async () => {
+  it('accepts 6 turns and refuses 7', async () => {
     const s = setup()
     const turns = (n: number) => Array.from({ length: n }, (_, i) => ({ wish: id(100 + i), reply: 'r' }))
-    expect(await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a', turns: turns(20) }))).toMatchObject({
+    expect(await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a', turns: turns(6) }))).toMatchObject({
       ok: true,
     })
     await s.runner.submit(report(id(1), 'done'))
-    const result = rejected(await s.page.submit(agentInputs.wish({ wish: id(2), text: 'a', turns: turns(21) })))
-    expect(result.problems).toEqual([{ message: 'More than 20 turns are given.', path: ['payload', 'turns'] }])
+    const result = rejected(await s.page.submit(agentInputs.wish({ wish: id(2), text: 'a', turns: turns(7) })))
+    expect(result.problems).toEqual([{ message: 'More than 6 turns are given.', path: ['payload', 'turns'] }])
+  })
+
+  it('accepts a turn text of 2000 characters and refuses 2001, in the wish and in the reply', async () => {
+    const s = setup()
+    const long = 'a'.repeat(2001)
+    const limit = 'a'.repeat(2000)
+    for (const turn of [
+      { wish: long, reply: 'r' },
+      { wish: 'w', reply: long },
+    ]) {
+      const result = rejected(await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a', turns: [turn] })))
+      expect(result.problems).toEqual([
+        { message: 'A turn has a text of more than 2000 characters.', path: ['payload', 'turns'] },
+      ])
+    }
+    expect(s.part()).toEqual({ wishes: [], used: [] })
+    expect(
+      await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a', turns: [{ wish: limit, reply: limit }] })),
+    ).toMatchObject({ ok: true })
+  })
+
+  it('accepts a selected ID of 200 characters and refuses 201', async () => {
+    const s = setup()
+    const result = rejected(
+      await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a', selection: ['a'.repeat(201)] })),
+    )
+    expect(result.problems).toEqual([
+      { message: 'A selected ID has more than 200 characters.', path: ['payload', 'selection'] },
+    ])
+    expect(s.part()).toEqual({ wishes: [], used: [] })
+    expect(
+      await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a', selection: ['a'.repeat(200)] })),
+    ).toMatchObject({ ok: true })
+  })
+
+  it('accepts a componentType of 200 characters and refuses 201', async () => {
+    const s = setup()
+    const place = (n: number) => ({ kind: 'component-type', target: 'product', componentType: 'c'.repeat(n) }) as const
+    const result = rejected(await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a', place: place(201) })))
+    expect(result.problems).toEqual([{ message: 'The place is not correct.', path: ['payload', 'place'] }])
+    expect(s.part()).toEqual({ wishes: [], used: [] })
+    expect(await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a', place: place(200) }))).toMatchObject({
+      ok: true,
+    })
   })
 
   it('refuses turns that are not correct', async () => {
@@ -331,6 +380,43 @@ describe('agent/undo', () => {
       includeLater: [],
       status: 'pending',
     })
+  })
+
+  it('accepts an undo that names the last wish', async () => {
+    const s = setup()
+    await finished(s, 1, 1)
+    await finished(s, 2, 1)
+    const result = await s.page.submit(agentInputs.undo({ wish: id(2) }))
+    expect(result).toMatchObject({ ok: true })
+    expect(s.part().undo).toMatchObject({ wish: id(2), status: 'pending' })
+  })
+
+  it('refuses an undo that names an earlier wish, and changes nothing', async () => {
+    const s = setup()
+    await finished(s, 1, 1)
+    await finished(s, 2, 1)
+    const before = s.part()
+    const result = rejected(await s.page.submit(agentInputs.undo({ wish: id(1) })))
+    expect(result.problems).toEqual([
+      { message: `The wish ${id(1)} is not the last wish that has changes.`, path: ['payload', 'wish'] },
+    ])
+    expect(s.part()).toBe(before)
+  })
+
+  it('refuses an undo that names a wish that is not in the part', async () => {
+    const s = setup()
+    await finished(s, 1, 1)
+    const result = rejected(await s.page.submit(agentInputs.undo({ wish: id(9) })))
+    expect(result.problems).toEqual([
+      { message: `The wish ${id(9)} is not the last wish that has changes.`, path: ['payload', 'wish'] },
+    ])
+  })
+
+  it('refuses an undo with a wish that is not a string', async () => {
+    const s = setup()
+    await finished(s, 1, 1)
+    const result = rejected(await s.page.submit({ type: 'agent/undo', payload: { wish: 4, includeLater: [] } }))
+    expect(result.problems).toEqual([{ message: BAD_ID, path: ['payload', 'wish'] }])
   })
 
   it('skips a wish that is undone', async () => {
@@ -489,6 +575,54 @@ describe('agent/report', () => {
     expect(last).toMatchObject({ wish: WISH, text: 'a', place: { kind: 'wish-box' } })
   })
 
+  it('sets the answer of the entry, and removes it with a later report that has none', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: WISH, text: 'a' }))
+    await s.runner.submit(report(WISH, 'done', { reply: 'Done.', answer: ANSWER }))
+    expect(s.part().wishes[0]?.answer).toEqual(ANSWER)
+    await s.runner.submit(report(WISH, 'done', { reply: 'Done.' }))
+    expect(s.part().wishes[0]).not.toHaveProperty('answer')
+  })
+
+  it('refuses a report with an answer that is not correct, and changes nothing', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: WISH, text: 'a' }))
+    const before = s.part()
+    const bad: unknown[] = [
+      { ...ANSWER, changes: [{ target: 'game', text: 'x' }] },
+      { ...ANSWER, text: '' },
+      { ...ANSWER, text: 'a'.repeat(4001) },
+      { ...ANSWER, changes: Array.from({ length: 51 }, () => ({ target: 'product', text: 'x' })) },
+      { ...ANSWER, changes: [{ target: 'product', text: 'a'.repeat(501) }] },
+      { ...ANSWER, assumptions: Array.from({ length: 21 }, () => 'x') },
+      { ...ANSWER, assumptions: ['a'.repeat(501)] },
+      { ...ANSWER, assumptions: [4] },
+      'text',
+    ]
+    for (const answer of bad) {
+      const result = rejected(
+        await s.runner.submit({
+          type: 'agent/report',
+          payload: { kind: 'wish', wish: WISH, status: 'done', tools: [], changes: 0, answer },
+        }),
+      )
+      expect(result.problems).toEqual([{ message: 'The report is not correct.', path: ['payload'] }])
+      expect(s.part()).toBe(before)
+    }
+  })
+
+  it('accepts an answer at each limit', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: WISH, text: 'a' }))
+    const answer = {
+      text: 'a'.repeat(4000),
+      changes: Array.from({ length: 50 }, () => ({ target: 'workbench' as const, text: 'c'.repeat(500) })),
+      assumptions: Array.from({ length: 20 }, () => 'b'.repeat(500)),
+    }
+    await s.runner.submit(report(WISH, 'done', { answer }))
+    expect(s.part().wishes[0]?.answer).toEqual(answer)
+  })
+
   it('sets done after a stop that came too late', async () => {
     const s = setup()
     await s.page.submit(agentInputs.wish({ wish: WISH, text: 'a' }))
@@ -592,9 +726,57 @@ describe('agent/report', () => {
     expect(result.problems).toEqual([{ message: `The wish ${id(9)} is not in the part.` }])
     expect(s.part()).toBe(before)
   })
+
+  it('adds the kept entries after the entries of the part, and their IDs to used', async () => {
+    const s = setup()
+    await finished(s, 1, 2)
+    const kept = {
+      wish: id(2),
+      text: 'wish 2',
+      place: { kind: 'wish-box' },
+      seq: 9,
+      status: 'done',
+      tools: [],
+      changes: 0,
+      reply: 'reply 2',
+    }
+    const payload = { kind: 'undo', seq: 30, wish: id(1), includeLater: [], status: 'done', kept: [kept] }
+    expect(await s.runner.submit({ type: 'agent/report', payload })).toMatchObject({ ok: true })
+    expect(s.part().wishes.map((entry) => entry.wish)).toEqual([id(1), id(2)])
+    expect(s.part().wishes[1]).toEqual(kept)
+    expect(s.part().used).toEqual([id(1), id(2)])
+    expect(s.part().undo).toEqual({ seq: 30, wish: id(1), includeLater: [], status: 'done' })
+  })
+
+  it('refuses a kept entry that is not correct, and changes nothing', async () => {
+    const s = setup()
+    await finished(s, 1, 2)
+    const before = s.part()
+    const payload = {
+      kind: 'undo',
+      seq: 30,
+      wish: id(1),
+      includeLater: [],
+      status: 'done',
+      kept: [{ wish: id(2), status: 'done', tools: [], changes: 0 }],
+    }
+    expect(rejected(await s.runner.submit({ type: 'agent/report', payload })).problems).toEqual([
+      { message: 'The report is not correct.', path: ['payload'] },
+    ])
+    expect(s.part()).toBe(before)
+  })
 })
 
 describe('a replay', () => {
+  it('gives an equal part with an answer in a second hub', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a' }))
+    await s.runner.submit(report(id(1), 'done', { changes: 1, reply: 'Done.', answer: ANSWER }))
+    const copy = setup({ start: s.hub.recordStart(), inputs: s.hub.record() })
+    expect(copy.part()).toEqual(s.part())
+    expect(copy.part().wishes[0]?.answer).toEqual(ANSWER)
+  })
+
   it('gives an equal part in a second hub', async () => {
     const s = setup()
     await finished(s, 1, 2)
