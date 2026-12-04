@@ -1,5 +1,30 @@
 # @thrashplay/wishem-update
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the option `codeDigest` of `attachScripts` and of `attachScriptHost`. A rewind with a `codeDigest` runs no `reload` handler of code that the rewind undoes.
+- 6576e6c: Add `createVersionLibrary` to `update`, and `recordedLibrary` and `codeVersions` to `construct-manager`. A process with no scripts folder can replay a record that has code.
+
+### Patch Changes
+
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [b804b20]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-scripts@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-clock@0.1.2
+
 ## 0.2.0
 
 ### Minor Changes

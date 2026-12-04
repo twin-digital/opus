@@ -1,5 +1,12 @@
 # @thrashplay/wishem-docs-check
 
+## 0.1.2
+
+### Patch Changes
+
+- 6576e6c: Update the dependents of the packages that keep the code in the state. The documents describe the code parts, the code storages, and the replaced files.
+- c400c48: The workbench runs wishes with the agent subsystem. The start script keeps the wish list, attaches the agent subsystem after the tool server, and has the test options `agent` and `claudeCommand`.
+
 ## 0.1.1
 
 ### Patch Changes

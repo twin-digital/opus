@@ -1,5 +1,24 @@
 # @thrashplay/wishem-host-nodejs
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the option `code` of `startConstruct`: the parts `code` and `product-code` with a code storage for each, the repair of the code folders at the start, and a link that refuses `set-files`. Add `serveHub` option `refusedInputs`, the options `onCodeSync` and `holdCodeWrite`, and the exports `CODE_ID`, `PRODUCT_CODE_ID`, and `repairCodeFolders`.
+
+### Patch Changes
+
+- 18d315e: Fix `describeBytes`. It now checks the full signature of a PNG and a JPEG. Bytes with a wrong signature are no image.
+- 7f57589: Keep the file of a person when a wish writes over it, and report it on a rewind: a rewind to a position before the hand edit leaves the file on the disk and writes the line `is not removed: it was not state at that position`.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

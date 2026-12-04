@@ -1,5 +1,20 @@
 # @thrashplay/wishem-core
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the code part (`createCode`): a model subsystem that holds the text of the code files, with the input `set-files`.
+- edabd3e: The input `add-component` takes `asset` in place of `entity` and adds a component to an asset.
+- edabd3e: The input `remove-component` removes a component of an asset. An unknown ID gives the problem `No component has the ID "<ID>"`.
+- edabd3e: The input `remove-field` also removes the values of the field from the components of the assets.
+- edabd3e: The input `remove-component-type` also refuses the removal of a component type that a component of an asset has.
+
+### Patch Changes
+
+- Updated dependencies [6576e6c]
+  - @thrashplay/wishem-hub@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
