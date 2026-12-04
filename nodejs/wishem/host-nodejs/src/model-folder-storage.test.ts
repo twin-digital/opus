@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -8,9 +8,10 @@ import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import type { Hub, ModelSubsystem, Port } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachModelFolderStorage, FILES_ID, FILES_WRITER_ID } from './model-folder-storage.js'
-import type { ModelFolderStorage } from './model-folder-storage.js'
+import type { ModelFolderStorage, ModelFolderStorageOptions } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
 import { cid, comp } from './test/components.js'
+import { readFolderSync } from './test/model-folder.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -35,6 +36,28 @@ const actualWriteFile = actualFs.writeFile
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
+
+/** The commits of the model files that ended (`written`: a file was placed, otherwise a file was removed). */
+const commits: { target: string; written: boolean }[] = []
+/** The errors that the next writes of model files give. */
+const writeFailures: Error[] = []
+/** Called after each commit of a model file. */
+let afterCommit: ((target: string, written: boolean) => void) | undefined
+
+/** The options that record the commits and give the failures of the writes. */
+const hooks = (): Pick<ModelFolderStorageOptions, 'holdWrite' | 'onCommitStep'> => ({
+  holdWrite: (_paths, change) => {
+    const failure = change === 'write' ? writeFailures.shift() : undefined
+    return failure === undefined ? Promise.resolve() : Promise.reject(failure)
+  },
+  onCommitStep: (step, target) => {
+    if (step === 'placed') {
+      const written = existsSync(target)
+      commits.push({ target, written })
+      afterCommit?.(target, written)
+    }
+  },
+})
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -79,7 +102,7 @@ describe('the storage subsystem for files', () => {
   const stateFile = async () => JSON.parse(await stateText()) as { entities: Model['entities'] }
   const fileTitle = async () =>
     (await stateFile()).entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
-  const writes = () => vi.mocked(rename).mock.calls.length
+  const writes = () => commits.filter((commit) => commit.written).length
   const storeInputsRecorded = () => hub.record().filter((input) => input.source === FILES_ID)
   const setTitle = (value: string) => client.submit(inputs.setField({ component: cid(E, CT), field: FLD, value }))
   const definitionsFolder = () => path.join(folder, 'definitions')
@@ -107,21 +130,12 @@ describe('the storage subsystem for files', () => {
   let inputsBefore = 0
   const recordOrder = () => {
     inputsBefore = filesInputs().length
-    const note = async (step: string) => {
-      order.push(step)
-      const result = validateModel((await actualRead(folder)).data)
-      folders.push({ step, ok: result.ok, ...(result.ok ? { model: result.model } : {}) })
+    afterCommit = (target, written) => {
+      const relative = path.relative(folder, target)
+      order.push(written ? relative : `rm ${relative}`)
+      const result = readFolderSync(folder)
+      folders.push({ step: relative, ok: result.ok, ...(result.ok ? { model: result.model } : {}) })
     }
-    vi.mocked(rename).mockImplementation(async (from, to) => {
-      await actualFs.rename(from, to)
-      await note(path.relative(folder, String(to)))
-    })
-    vi.mocked(rm).mockImplementation(async (target, options) => {
-      await actualFs.rm(target, options)
-      if (String(target).includes(`${path.sep}definitions${path.sep}`) && !String(target).endsWith('.tmp')) {
-        await note(`rm ${path.relative(folder, String(target))}`)
-      }
-    })
   }
   const isProblemLine = (line: string) => line.includes('problem') || line.includes('the last correct model stays')
 
@@ -129,6 +143,9 @@ describe('the storage subsystem for files', () => {
     lines = []
     order.length = 0
     folders.length = 0
+    commits.length = 0
+    writeFailures.length = 0
+    afterCommit = undefined
     vi.mocked(rename).mockReset()
     vi.mocked(rename).mockImplementation(actualFs.rename)
     vi.mocked(rm).mockReset()
@@ -147,7 +164,13 @@ describe('the storage subsystem for files', () => {
       throw new Error('the fixture is not correct')
     }
     hub = createHub({ subsystems: [createStore({ model: result.model }), counter] })
-    storage = attachModelFolderStorage({ folder, hub, first: result.model, log: (line) => lines.push(line) })
+    storage = attachModelFolderStorage({
+      folder,
+      hub,
+      first: result.model,
+      log: (line) => lines.push(line),
+      ...hooks(),
+    })
     hub.start()
     storage.watch()
     client = hub.attach({ id: 'client', kind: 'input' })
@@ -1121,7 +1144,13 @@ describe('the storage subsystem for files', () => {
       await eventually(async () => ((await readDefinition()) as { label: string }).label === 'AppBar')
       await pause(250)
       expect(store().definitions[0]?.label).toBe('AppBar')
-      expect(lines.filter((line) => line.includes('definitions'))).toEqual([])
+      const [stamp] = await readdir(path.join(folder, '.wishem', 'replaced'))
+      const kept = path.join(folder, '.wishem', 'replaced', stamp, 'definitions', `${CT}.json`)
+      expect(JSON.parse(await readFile(kept, 'utf8'))).toEqual(definition('Bar'))
+      expect(lines.filter((line) => line.includes('definitions'))).toEqual([
+        `wishem: wrote definitions/${CT}.json (the file before it: ${kept})`,
+        `wishem: the rewind replaced hand edits of definitions/${CT}.json. They are in ${path.dirname(path.dirname(kept))}. A rewind to ${String(before + 1)} restores them.`,
+      ])
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
     })
   })
@@ -1357,12 +1386,11 @@ describe('the storage subsystem for files', () => {
 
   describe('The process reports a write that fails', () => {
     it('prints a line that names state.json, and keeps the state', async () => {
-      vi.mocked(writeFile).mockRejectedValueOnce(new Error('EACCES: permission denied'))
+      writeFailures.push(new Error('EACCES: permission denied'))
       await setTitle('Unwritten')
       await eventually(() => lines.some((line) => line.includes('cannot write state.json')))
       expect(lines).toContain('wishem: cannot write state.json: EACCES: permission denied')
       expect(title()).toBe('Unwritten')
-      vi.mocked(writeFile).mockImplementation(actualWriteFile)
       await setTitle('Written')
       await eventually(async () => (await fileTitle()) === 'Written')
     })
@@ -1376,7 +1404,7 @@ describe('the storage subsystem for files', () => {
     })
 
     it('writes state.json when an equal model arrives after a failed write', async () => {
-      vi.mocked(writeFile).mockRejectedValueOnce(new Error('EACCES: permission denied'))
+      writeFailures.push(new Error('EACCES: permission denied'))
       await setTitle('Retried')
       await eventually(() => lines.some((line) => line.includes('cannot write state.json')))
       const before = store()
@@ -1449,7 +1477,7 @@ describe('two storage subsystems on one hub', () => {
     JSON.parse(await readFile(path.join(target, 'state.json'), 'utf8')) as unknown
   const fileHas = async (target: string, text: string) => JSON.stringify(await readJson(target)).includes(text)
   const renamedInto = (target: string) =>
-    vi.mocked(rename).mock.calls.filter(([, to]) => to === path.join(target, 'state.json')).length
+    commits.filter((commit) => commit.written && commit.target === path.join(target, 'state.json')).length
   const setCount = (value: string) =>
     client.submit(productInputs.setField({ component: cid(PRODUCT_E, PRODUCT_CT), field: PRODUCT_FLD, value }))
   const setTitle = (value: string) =>
@@ -1485,7 +1513,7 @@ describe('two storage subsystems on one hub', () => {
     hub = createHub({
       subsystems: [createStore({ model: first }), createStore({ id: 'product', model: productFirst })],
     })
-    storage = attachModelFolderStorage({ folder, hub, first, log: (line) => lines.push(line) })
+    storage = attachModelFolderStorage({ folder, hub, first, log: (line) => lines.push(line), ...hooks() })
     productStorage = attachModelFolderStorage({
       folder: options.productFolder ?? productFolder,
       hub,
@@ -1494,6 +1522,7 @@ describe('two storage subsystems on one hub', () => {
       storeId: 'product',
       subsystemIds: IDS,
       absoluteSources: options.absoluteSources ?? true,
+      ...hooks(),
     })
     hub.start()
     storage.watch()
@@ -1505,6 +1534,8 @@ describe('two storage subsystems on one hub', () => {
   beforeEach(async () => {
     lines = []
     productLines = []
+    commits.length = 0
+    writeFailures.length = 0
     vi.mocked(rename).mockReset()
     vi.mocked(rename).mockImplementation(actualFs.rename)
     vi.mocked(readModelFolder).mockReset()
@@ -1528,7 +1559,6 @@ describe('two storage subsystems on one hub', () => {
       hub.stop()
     }
     vi.mocked(readModelFolder).mockImplementation(actualRead)
-    vi.mocked(writeFile).mockImplementation(actualWriteFile)
     await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
     await rm(folder, { recursive: true, force: true })
     await rm(productFolder, { recursive: true, force: true })
@@ -1698,7 +1728,7 @@ describe('two storage subsystems on one hub', () => {
 
     it('names the absolute path of state.json in the line of a write that fails', async () => {
       await attach()
-      vi.mocked(writeFile).mockRejectedValueOnce(new Error('EACCES'))
+      writeFailures.push(new Error('EACCES'))
       await setCount('2')
       await eventually(() => productLines.some((line) => line.includes('cannot write')))
       expect(productLines).toContain(`wishem: cannot write ${path.join(productFolder, 'state.json')}: EACCES`)

@@ -25,6 +25,9 @@ jobs:
     steps:
       # checkout project
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # `changeset status --since` needs the merge base with `main`.
+          fetch-depth: 0
 
       # setup tools and install dependencies
       - name: Setup dependencies
@@ -53,6 +56,12 @@ jobs:
             echo "Run \`pnpm sync\` and commit the changes."
             exit 1
           fi
+
+      # Fails on a changeset that names a package outside the workspace.
+      - name: Fail if a changeset is invalid
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          pnpm exec changeset status --since=origin/main
 
       # Per-package `pnpm lint` only runs Prettier within each package dir, so root/non-package files
       # (root README/package.json, renovate.json, CLAUDE.md, docs/) are never checked there. Gate them here.

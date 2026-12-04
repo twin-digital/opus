@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile, rm, writeFile } from 'node:fs/promises'
+import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
@@ -41,7 +42,7 @@ const stateWithCount = (count: number) =>
 
 /** The count in the `state.json` of the product folder. */
 const countInFile = async (): Promise<unknown> => {
-  const state = JSON.parse(await readFile(statePath, 'utf8')) as {
+  const state = JSON.parse(await readLive(statePath)) as {
     entities: { components: { type: string; fields: Record<string, unknown> }[] }[]
   }
   return state.entities[0]?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
@@ -203,7 +204,7 @@ test('a reference blocks the removal of its entity until Clear target removes th
         fields: [{ id: TARGET_FIELD, label: 'target', type: 'reference' }],
       }),
     )
-    const state = JSON.parse(await readFile(statePath, 'utf8')) as { entities: unknown[] }
+    const state = JSON.parse(await readLive(statePath)) as { entities: unknown[] }
     state.entities.push({
       id: LINK_ENTITY,
       enabled: true,
@@ -246,7 +247,7 @@ test('text that is not a number gives an alert and sends no input', async ({ pag
 
 /** The flags of the components in the `state.json` of the product folder, in order. */
 const flagsInFile = async (): Promise<boolean[]> => {
-  const state = JSON.parse(await readFile(statePath, 'utf8')) as {
+  const state = JSON.parse(await readLive(statePath)) as {
     entities: { enabled: boolean; components: { enabled: boolean }[] }[]
   }
   return state.entities[0]?.components.map((component) => component.enabled) ?? []
@@ -300,7 +301,7 @@ test('a hand edit of the flag shows with no reload', async ({ page }) => {
   })
   const counterBox = page.getByRole('checkbox', { name: `Counter ${COUNTER_COMPONENT.slice(0, 10)} enabled` })
   await expect(counterBox).toBeChecked()
-  const state = JSON.parse(await readFile(statePath, 'utf8')) as { entities: { components: { enabled: boolean }[] }[] }
+  const state = JSON.parse(await readLive(statePath)) as { entities: { components: { enabled: boolean }[] }[] }
   state.entities[0].components[0].enabled = false
   await writeFile(statePath, JSON.stringify(state))
   await expect(counterBox).not.toBeChecked()
@@ -332,6 +333,44 @@ test('the select Model shows Product above the list, in a viewport 1280 and 390 
   await page.setViewportSize({ width: 390, height: 844 })
   expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
   expect((await model.boundingBox())?.width ?? 0).toBeGreaterThan(300)
+})
+
+test('at 1280 by 720 the region Wishes is at most 360 pixels high and the product panel is in view', async ({
+  page,
+}) => {
+  const dock = page.getByRole('complementary', { name: 'Wishes' })
+  await expect(dock).toBeVisible()
+  expect((await dock.boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(360)
+  await expect(page.getByRole('navigation', { name: 'Entities' })).toBeInViewport()
+  await expect(page.getByRole('combobox', { name: 'Model' })).toBeInViewport()
+  const group = dock.getByRole('group', { name: 'Wish' })
+  await expect(group).toBeInViewport({ ratio: 1 })
+  await expect(group).toHaveCSS('--min-lines', '2')
+})
+
+test('at 320 pixels wide the dock shows the full prompt box with one line and no clipped control', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  const dock = page.getByRole('complementary', { name: 'Wishes' })
+  await expect(dock).toBeVisible()
+  const group = dock.getByRole('group', { name: 'Wish' })
+  await expect(group).toHaveCSS('--min-lines', '1')
+  const dockBox = await dock.boundingBox()
+  expect(dockBox?.height ?? Infinity).toBeLessThanOrEqual(0.5 * 640)
+  for (const control of [
+    group,
+    group.getByRole('textbox', { name: 'Wish' }),
+    group.getByRole('button', { name: 'Make a wish' }),
+    dock.getByRole('button', { name: 'Undo last wish' }),
+  ]) {
+    await expect(control).toBeInViewport({ ratio: 1 })
+    const box = await control.boundingBox()
+    expect((box?.x ?? -1) + (box?.width ?? 0)).toBeLessThanOrEqual(320)
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(0)
+  }
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow).toBeLessThanOrEqual(0)
 })
 
 test('a viewport 390 pixels wide has no horizontal scroll', async ({ page }) => {

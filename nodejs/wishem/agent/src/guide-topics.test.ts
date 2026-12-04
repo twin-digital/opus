@@ -5,7 +5,7 @@ import { SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
-import { addAssetSchema, addEntitySchema, putImageSchema } from './tools/schemas.js'
+import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
 
 const TOPICS = ['assets', 'model-contract', 'renderers', 'script-api', 'sidecars', 'view-api', 'workbench-and-product']
@@ -239,5 +239,27 @@ describe('workbench-and-product', () => {
     expect(body).toContain('`writeView`')
     expect(body).toMatch(/A write is live\. One undo of the wish restores the code\./)
     expect(body).toContain('A view of the installed workbench cannot be written.')
+  })
+
+  it('says to call reply after the last change and again after a later change', () => {
+    const body = text('workbench-and-product')
+    expect(body).toMatch(/Call `reply` after your last change/)
+    expect(body).toMatch(/A change after the call of `reply` needs a new call/)
+  })
+
+  it('has one json example of reply that the schema accepts', () => {
+    const blocks = blocksOf(text('workbench-and-product')).filter((block) => block.language === 'json')
+    const replies = blocks.filter((block) => block.text.includes('"assumptions"'))
+    expect(replies).toHaveLength(1)
+    expect(replySchema.safeParse(JSON.parse(replies[0]?.text ?? '')).success).toBe(true)
+  })
+
+  it('gives the lines of the context of a wish and the form of the selection', () => {
+    const body = text('workbench-and-product')
+    expect(body).toContain('The place of the wish:')
+    expect(body).toContain('The selection:')
+    expect(body).toContain('The last turns:')
+    expect(body).toContain('`product:e_7b1c2d3e-4f50-4a61-8b72-9c83d4e5f607`')
+    expect(body).toMatch(/Use the target of a selected item for a change of that entity/)
   })
 })

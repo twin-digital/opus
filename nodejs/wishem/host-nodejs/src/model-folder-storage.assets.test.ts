@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -15,6 +16,7 @@ import type { AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
 import { gif, RING, RING2, RING2_HASH, RING_HASH } from './test/bytes.js'
 import { cid, comp } from './test/components.js'
+import { readFolderSync } from './test/model-folder.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -124,6 +126,9 @@ describe('the storage subsystem and the asset files', () => {
   const setImage = (owner: string, hash: string) =>
     inputs.setField({ component: cid(owner, CT_IMG), field: FLD_BYTES, value: hash })
 
+  /** Called after each commit of a model file, with the target and whether a file was placed. */
+  let afterCommit: ((target: string, written: boolean) => void) | undefined
+
   const note = async (step: string) => {
     const result = validateModel((await actualRead(folder)).data)
     order.push(step)
@@ -132,6 +137,12 @@ describe('the storage subsystem and the asset files', () => {
 
   /** Records each rename and removal of a file of the model folder, and a read of the folder after each. */
   const recordOrder = (after?: (step: string) => Promise<void>) => {
+    afterCommit = (target, written) => {
+      const step = path.relative(folder, target)
+      const result = readFolderSync(folder)
+      order.push(written ? step : `rm ${step}`)
+      folders.push({ step, ok: result.ok })
+    }
     vi.mocked(rename).mockImplementation(async (from, to) => {
       await actualFs.rename(from, to)
       const step = path.relative(folder, String(to))
@@ -208,6 +219,11 @@ describe('the storage subsystem and the asset files', () => {
       hub,
       first: checked.model,
       log: (line) => lines.push(line),
+      onCommitStep: (step, target) => {
+        if (step === 'placed') {
+          afterCommit?.(target, existsSync(target))
+        }
+      },
       ...(byteIndex ? { byteIndex: 'bytes', firstBytes } : {}),
       onAssetWrite: (write) => {
         writes.push(write)
@@ -231,6 +247,7 @@ describe('the storage subsystem and the asset files', () => {
     waiters = []
     order.length = 0
     folders.length = 0
+    afterCommit = undefined
     vi.mocked(rename).mockReset()
     vi.mocked(rename).mockImplementation(actualFs.rename)
     vi.mocked(rm).mockReset()
@@ -286,12 +303,11 @@ describe('the storage subsystem and the asset files', () => {
     it('keeps no bytes in a storage subsystem with no byte index', async () => {
       await start({ byteIndex: false, hidden: false })
       const written = new Promise<void>((resolve) => {
-        vi.mocked(rename).mockImplementation(async (from, to) => {
-          await actualFs.rename(from, to)
-          if (String(to).endsWith('state.json')) {
+        afterCommit = (target) => {
+          if (target.endsWith('state.json')) {
             resolve()
           }
-        })
+        }
       })
       expect((await client.submit(inputs.addAsset(asset(A1, RING_HASH)))).ok).toBe(true)
       await written

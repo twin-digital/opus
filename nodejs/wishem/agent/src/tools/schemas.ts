@@ -1,6 +1,7 @@
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
 import type { FieldType } from '@thrashplay/wishem-core'
 import { z } from 'zod'
+import { ANSWER_LIMITS } from '../wishes/answer.js'
 
 export const guideSchema = z.object({
   topic: z.string().optional().describe('The name of a topic. Leave it out to get the list of topics.'),
@@ -253,3 +254,32 @@ export const putImageSchema = z.object({
 })
 
 export type PutImageArgs = z.infer<typeof putImageSchema>
+
+export const replySchema = z.object({
+  text: z
+    .string()
+    .min(1)
+    .max(ANSWER_LIMITS.text)
+    .describe('The reply to the designer, in the words of the product. 1 to 4000 characters.'),
+  changes: z
+    .array(
+      z.object({
+        target: targetSchema,
+        text: z
+          .string()
+          .min(1)
+          .max(ANSWER_LIMITS.changeText)
+          .describe('What this change did, in one sentence. 1 to 500 characters.'),
+      }),
+    )
+    .max(ANSWER_LIMITS.changes)
+    .describe(
+      'Each change of the wish with its target. Give at least one change for each target that the wish changed. At most 50.',
+    ),
+  assumptions: z
+    .array(z.string().min(1).max(ANSWER_LIMITS.assumptionText))
+    .max(ANSWER_LIMITS.assumptions)
+    .describe('Each assumption that you made. At most 20, each 1 to 500 characters.'),
+})
+
+export type ReplyArgs = z.infer<typeof replySchema>

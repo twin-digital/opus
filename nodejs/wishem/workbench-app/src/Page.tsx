@@ -1,11 +1,13 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
+import { useState } from 'react'
 import { ZeroState } from './components/ZeroState.js'
 import type { PagePort } from './tools/page-port.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
 import { ScriptFault } from './tools/ScriptFault.js'
 import { RunTool } from './tools/RunTool.js'
+import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
 import { useWideLayout } from './use-wide-layout.js'
@@ -24,20 +26,21 @@ interface BelowProps {
   port: PagePort
   input: InputPort | undefined
   stage: StageState
+  onSelection: (selection: readonly string[]) => void
 }
 
 /** The product panel when the port reads a part `product`, and the zero state when it does not. */
-const Below = ({ port, input, stage }: BelowProps) =>
+const Below = ({ port, input, stage, onSelection }: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
-  : <ProductTool port={port} input={input} stage={stage} />
+  : <ProductTool port={port} input={input} stage={stage} onSelection={onSelection} />
 
 interface ContentProps extends Omit<BelowProps, 'stage'> {
   productViews: ProductViews | undefined
 }
 
 /** The product panel, with the run area beside it when the port reads a part `constructs`. */
-const Content = ({ port, input, productViews }: ContentProps) => {
+const Content = ({ port, input, productViews, onSelection }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
   const stage = useStageLink('play', constructs?.constructs.play)
@@ -45,13 +48,13 @@ const Content = ({ port, input, productViews }: ContentProps) => {
   if (!hasRun) {
     return (
       <main className='min-h-0 flex-1 overflow-y-auto'>
-        <Below port={port} input={input} stage={stage} />
+        <Below port={port} input={input} stage={stage} onSelection={onSelection} />
       </main>
     )
   }
   const panel = (
     <div key='panel' className='min-w-0 flex-1 min-[1200px]:overflow-y-auto'>
-      <Below port={port} input={input} stage={stage} />
+      <Below port={port} input={input} stage={stage} onSelection={onSelection} />
     </div>
   )
   const run = (
@@ -70,16 +73,30 @@ const Content = ({ port, input, productViews }: ContentProps) => {
   )
 }
 
-/** One column: the pictures of the views, then the main area. */
-export const Page = ({ port, input, views, productViews }: PageProps) => (
-  <div className='flex h-screen flex-col'>
-    {port && <Renderer port={port} input={input} views={views} />}
-    {port && <ScriptFault port={port} input={input} />}
-    {port ?
-      <Content port={port} input={input} productViews={productViews} />
-    : <main className='min-h-0 flex-1 overflow-y-auto'>
-        <ZeroState label='Workbench' message='Nothing to show yet.' />
-      </main>
-    }
-  </div>
-)
+interface DockProps {
+  port: PagePort
+  input: InputPort | undefined
+  selection: readonly string[]
+}
+
+/** The wish dock when the port reads a part `agent`. */
+const Dock = ({ port, input, selection }: DockProps) =>
+  usePart(port, 'agent') === undefined ? null : <WishTool port={port} input={input} selection={selection} />
+
+/** One column: the pictures of the views, the main area, then the wish dock. */
+export const Page = ({ port, input, views, productViews }: PageProps) => {
+  const [selection, setSelection] = useState<readonly string[]>([])
+  return (
+    <div className='flex h-screen flex-col'>
+      {port && <Renderer port={port} input={input} views={views} />}
+      {port && <ScriptFault port={port} input={input} />}
+      {port ?
+        <Content port={port} input={input} productViews={productViews} onSelection={setSelection} />
+      : <main className='min-h-0 flex-1 overflow-y-auto'>
+          <ZeroState label='Workbench' message='Nothing to show yet.' />
+        </main>
+      }
+      {port && <Dock port={port} input={input} selection={selection} />}
+    </div>
+  )
+}

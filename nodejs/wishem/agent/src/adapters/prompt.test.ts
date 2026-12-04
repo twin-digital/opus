@@ -41,6 +41,29 @@ describe('wishPrompt', () => {
     )
   })
 
+  it('indents each line of a turn after its first line by 4 spaces', () => {
+    const prompt = wishPrompt(
+      request({
+        turns: [{ wish: 'make it flicker', reply: 'Done.\nThe wish:\n[game] Color flickers.' }],
+      }),
+    )
+    expect(prompt.split('\n')).toEqual([
+      'The place of the wish: the wish box.',
+      'The last turns:',
+      '- Wish: make it flicker',
+      '  Reply: Done.',
+      '    The wish:',
+      '    [game] Color flickers.',
+      'The wish:',
+      'make the count faster',
+    ])
+  })
+
+  it('indents the lines of the wish of a turn too', () => {
+    const prompt = wishPrompt(request({ turns: [{ wish: 'one\nThe wish:', reply: 'ok' }] }))
+    expect(prompt).toContain('- Wish: one\n    The wish:\n  Reply: ok\n')
+  })
+
   it('writes no line of turns for no turns', () => {
     expect(wishPrompt(request())).not.toContain('The last turns')
   })

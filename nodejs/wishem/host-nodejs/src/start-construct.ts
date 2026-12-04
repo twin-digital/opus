@@ -27,7 +27,7 @@ import type { ModelBytes } from './model-bytes.js'
 import { attachModelFolderStorage } from './model-folder-storage.js'
 import type { AssetScan, AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
 import { readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
-import { repairCodeFolders } from './repair-code-folders.js'
+import { repairCodeFolders, repairModelFolder } from './repair-code-folders.js'
 import { serveHub } from './serve-hub.js'
 import type { HubServer } from './serve-hub.js'
 
@@ -184,6 +184,13 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     ),
   ]
 
+  const productLog = (line: string) => {
+    log(nameProduct(line))
+  }
+  if (options.product !== undefined) {
+    await repairModelFolder({ modelFolder: options.product, log: productLog })
+  }
+  await repairModelFolder({ modelFolder: folder, log })
   const productInitial = options.product === undefined ? undefined : await readValid(options.product, true)
   const initial = await readValid(
     folder,
@@ -215,9 +222,6 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     await keepFiles(options.product, productInitial.bytes)
   }
 
-  const productLog = (line: string) => {
-    log(nameProduct(line))
-  }
   const codeTargets = [
     { id: CODE_ID, name: 'store' as const, folders: storeCode, modelFolder: folder, log },
     ...(options.product === undefined ?

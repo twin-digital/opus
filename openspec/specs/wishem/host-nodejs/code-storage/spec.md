@@ -322,6 +322,16 @@ A file that was on the disk and was not state while the part did not have it SHA
 - **WHEN** at the start a file is a link, a folder, a FIFO, not UTF-8 text, has U+0000, cannot be read, is above the total, is above the number of files, or is refused by the hub, a person makes it a regular small file, and a rewind returns to the start
 - **THEN** the file stays on the disk, with one line
 
+#### Scenario: A wish writes over the file of a person
+
+- **WHEN** `Leak.ts` is a link at the start, a person makes it a text file, a wish writes `Leak`, and a rewind goes to a position before the edit of the person
+- **THEN** `Leak.ts` stays on the disk with the text of the wish, and the terminal shows one line `is not removed: it was not state at that position`
+
+#### Scenario: A wish removes a file that it wrote over the file of a person
+
+- **WHEN** a person makes `Leak.ts` a text file, a wish writes `Leak`, and a wish then removes `Leak`
+- **THEN** `Leak.ts` is removed from the disk, and the terminal shows no line `is not removed`
+
 #### Scenario: A folder that cannot be read at the start
 
 - **WHEN** the scripts folder cannot be listed at the start (`EACCES` or `EMFILE`), the next job can list it, and a rewind returns to the start

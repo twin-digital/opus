@@ -38,18 +38,30 @@ The session attaches one input port with the wish ID as its ID to the hub. Each 
 
 `createWishList()` makes the model subsystem `agent`. It has no Node.js API, so a browser page can import it from the subpath `@thrashplay/wishem-agent/wishes`. The root entry exports it too.
 
-The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, and the reply, the problem, or `undone`.
+The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, and the reply, the answer, the problem, or `undone`. The answer is the `WishAnswer` of the tool `reply` (see "The tool reply").
 
 The status of an entry is `running`, `stopping`, `done`, `stopped`, or `failed`. One wish runs at a time.
 
-| Input          | Payload                                                | Effect                                                                                  |
-| -------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `agent/wish`   | `wish`, `text`, optional `place`, `selection`, `turns` | Adds an entry with the status `running`. The text has at most 20000 characters.         |
-| `agent/stop`   | `wish`                                                 | Sets the status of the running wish to `stopping`.                                      |
-| `agent/undo`   | optional `includeLater`: a list of at most 100 `seq`s  | Sets a pending undo for the last wish that has changes and is not undone.               |
-| `agent/report` | a `WishReport` or an `UndoReport`                      | Sets the full state of an entry, or `undo`. Only the source `agent-runner` can send it. |
+| Input          | Payload                                                       | Effect                                                                                                                                                                            |
+| -------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent/wish`   | `wish`, `text`, optional `place`, `selection`, `turns`        | Adds an entry with the status `running`. The text has at most 20000 characters.                                                                                                   |
+| `agent/stop`   | `wish`                                                        | Sets the status of the running wish to `stopping`.                                                                                                                                |
+| `agent/undo`   | optional `wish`, optional `includeLater` (at most 100 `seq`s) | Sets a pending undo for the last wish that has changes and is not undone. A `wish` that is not that wish gives the problem `The wish <id> is not the last wish that has changes.` |
+| `agent/report` | a `WishReport` or an `UndoReport`                             | Sets the full state of an entry, or `undo`. Only the source `agent-runner` can send it.                                                                                           |
 
 `agentInputs` makes each input. A refused input changes nothing. The hub gives the reason `invalid` and the problems.
+
+The hub caps the text that a wish carries:
+
+- At most 100 selected IDs, each with at most 200 characters.
+- At most 6 turns (`TURN_COUNT`). The wish and the reply of a turn have at most 2000 characters each (`TURN_TEXT_LIMIT`).
+- A `componentType` of the place has at most 200 characters.
+
+A report with an `answer` that is not a `WishAnswer` gives the problem `The report is not correct.` A report with no `answer` removes the answer of the entry.
+
+`lastTurns(part)` gives the turns for a new wish: the last 6 entries with the status `done`, `stopped`, or `failed`, oldest first. The wish of a turn is the text of the entry. The reply of a turn (`turnReply(entry)`) is the text of the answer, one line `[game] <text>` or `[workbench] <text>` for each change, and the line `Assumptions: <a>; <b>`. With no answer it is the reply, else `The wish failed: <problem>` or `The wish stopped: <problem>`. A stopped entry with no problem adds `The designer stopped this wish.`, and an undone entry adds `The designer undid this wish.` Each text is cut to 2000 characters: the first 1999 characters and `…`, with no split of a surrogate pair.
+
+`copyNotes(items)` gives the notes of an undo: `A copy of each code file stays in .wishem/replaced/.` for a path item, and `The model changes get no copy.` for an item that is not a path and is not `the product constructs`.
 
 ```json
 {
@@ -69,7 +81,7 @@ The subsystem handles one event at a time. For an `agent/wish` it does these ste
 1. It reports `failed` with `The wish ID "<id>" is in use.` when an input of the record has the wish ID as its source. It opens no session.
 2. It opens a wish session of the tool server and gives the adapter the wish, the place, the selection, the turns, the address and the token of the session, and the system prompt file.
 3. It reports each tool event of the adapter. The entry shows the tool names while the wish runs.
-4. It closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. `changes` is the number of live inputs of the wish.
+4. It reads the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
 
 The terminal lines are `wishem: agent: wish <id> started`, `wishem: agent: wish <id> done, <n> changes`, `wishem: agent: wish <id> stopped, <n> changes`, and `wishem: agent: wish <id> failed: <text>`.
 
@@ -91,9 +103,9 @@ For a pending undo, the subsystem finds the first live input of the wish (`F`). 
 
 The later changes are the live inputs after `F` of another source whose type starts with `store/`, `product/`, `code/`, `product-code/`, or `bytes/`, or is `constructs/start`. Each item names its target: `workbench: <path>`, `product: <path>`, `the model of the workbench`, `the model of the product`, `the asset bytes`, or `the product constructs`.
 
-- With later changes and an empty `includeLater`, the undo is `refused` with the items and the `seq` of each later change (`later`, `laterSeqs`). The text ends with ` A copy of each code file stays in .wishem/replaced/.` for a path, and with ` The model changes get no copy.` for a model or the asset bytes.
+- With later changes and an empty `includeLater`, the undo is `refused` with the items and the `seq` of each later change (`later`, `laterSeqs`). The text ends with the notes of `copyNotes`.
 - With an `includeLater` that is not equal to the `seq` numbers of the later changes, the undo is `refused` again with the new list.
-- Otherwise the subsystem sends `hub/rewind` to `F - 1`. It then sends one report that sets the undo (`done`, `rewind`, `later`) and the entry of the wish with its end state and `undone`. When the hub rejects the rewind, the undo is `refused` with the problems of the hub.
+- Otherwise the subsystem sends `hub/rewind` to `F - 1`. It then sends one report that sets the undo (`done`, `rewind`, `later`) and the entry of the wish with its end state and `undone`. The report also carries `kept`: each entry that the rewind removed from the part, in the order of the part, except the entry of the wish. An entry with `undone` keeps `undone` (the `seq` of the rewind), and each other kept entry has 0 changes. The part adds the kept entries after its entries and their wish IDs to `used`. When the hub rejects the rewind, the undo is `refused` with the problems of the hub.
 
 ## The adapters
 
@@ -115,7 +127,7 @@ The adapter starts the command in its own process group, in a new empty working 
 --tools "" --allowedTools mcp__wishem__* --permission-mode dontAsk --restricted --disable-slash-commands
 ```
 
-The wish is on the standard input (`wishPrompt`). No argument holds a text of the designer. The adapter ignores an `error` event of the standard input.
+The wish is on the standard input (`wishPrompt`). Each line of the wish or of the reply of a turn after its first line starts with 4 spaces. No argument holds a text of the designer. The adapter ignores an `error` event of the standard input.
 
 ### The token file
 
@@ -357,6 +369,27 @@ Error results:
 - `The wish session is closed.` when the session closes before `put`.
 
 `putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
+
+## The tool reply
+
+`reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`.
+
+```json
+{
+  "text": "The color fill flickers.",
+  "changes": [{ "target": "product", "text": "The script Color picks a warm color two times a second." }],
+  "assumptions": ["Two times a second."]
+}
+```
+
+The tool checks the targets against the live inputs of the wish (`liveInputs`, with the source of the wish). An input of the store or of the code part of a target is a change of that target. The tag of `product` is `game`, and the tag of `workbench` is `workbench`. The tool gives the first problem as an error result:
+
+- `The reply tags a change "<tag>", but the wish made no change of the target <target>.`
+- `The wish changed the target <target>, but the reply tags no change "<tag>".`
+
+A call on a closed session gives `The wish session is closed.` and keeps no answer.
+
+`WishSession.answer()` gives the answer of the last successful call. It gives `undefined` when the session has no answer, when the wish made a change after the call, or when the live inputs of the wish no longer pass the check (for example after a rewind that removes a tagged change). A later call replaces the answer. The answer of a session does not depend on the answer of another session.
 
 ## Use in the workbench
 

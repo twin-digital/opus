@@ -172,12 +172,87 @@ When the hub applies an input after which the entities of the store differ from 
 #### Scenario: A rewind makes the definitions of the store different from the files
 
 - **WHEN** a person changed a definition file and the store followed it, and then an input subsystem sends `hub/rewind` with the sequence number before that change
-- **THEN** the storage subsystem writes the definition of the store to that file, so that the file holds the definition before the hand edit, and the terminal shows no line that names `definitions` and `state.json`
+- **THEN** the storage subsystem writes the definition of the store to that file, so that the file holds the definition before the hand edit, and keeps a copy of the hand edit as the requirement "A write keeps the hand edit that it replaces" says
 
 #### Scenario: An input that does not change the store
 
 - **WHEN** the hub applies an input after which the part `store` is the same object as before
 - **THEN** the storage subsystem does not write `state.json`
+
+### Requirement: A write loses no save of a person
+
+The storage subsystem SHALL write or remove `state.json` and each definition file only when the file holds the text that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input.
+
+#### Scenario: A save between the plan and the write of state.json
+
+- **WHEN** a person saves `state.json` after the storage subsystem plans its write and before the write replaces the file
+- **THEN** `state.json` holds the version of the person, the storage subsystem does not overwrite it, and the version becomes an input
+
+#### Scenario: A save between the plan and the write of a definition file
+
+- **WHEN** a person saves a definition file after the storage subsystem plans its write and before the write replaces the file
+- **THEN** the file holds the version of the person, and the storage subsystem does not overwrite it
+
+#### Scenario: The commit step
+
+- **WHEN** the storage subsystem writes a model file
+- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it moves the file aside, compares the moved file with the last text, and places the new file with a hard link; when the path has a newer file than the moved file, the moved file goes to `.wishem/replaced/` with one line that names it
+
+#### Scenario: The asset files
+
+- **WHEN** the storage subsystem writes an asset file or `asset-files.json`
+- **THEN** this requirement does not apply
+
+### Requirement: A write waits for a file that is not valid
+
+While a model file that a person edited is not valid, the storage subsystem SHALL NOT overwrite it. When a write stops for that file, the storage subsystem SHALL print the line `wishem: saves wait until <file> is fixed` once.
+
+#### Scenario: An invalid state.json
+
+- **WHEN** a person saves a `state.json` that is not valid, and an input changes the store
+- **THEN** `state.json` stays as the person saved it, and the terminal shows the line for `state.json` once
+
+#### Scenario: An invalid definition file
+
+- **WHEN** a person saves a definition file that is not valid, and an input changes that definition in the store
+- **THEN** the file stays as the person saved it, and the terminal shows the line for that file once
+
+### Requirement: A read keeps the model changes that it replaces
+
+When a read of the model folder replaces a part of the store that the model files do not hold yet, the storage subsystem SHALL keep that part in `.wishem/replaced/<time>-<4 hex>/model/` and print one line that names the folder.
+
+#### Scenario: A file is fixed after a write waited
+
+- **WHEN** a write waited for an invalid `state.json`, and the person saves a valid `state.json` with different entities
+- **THEN** the store holds the entities of the file, `model/state.json` in the replaced folder holds the entities that were not saved, and the terminal shows the line that names the folder
+
+#### Scenario: A definition file is fixed after a write waited
+
+- **WHEN** a write waited for an invalid definition file, and the person saves a valid file with a different definition
+- **THEN** `model/definitions/<id>.json` in the replaced folder holds the definition that was not saved
+
+### Requirement: A write keeps the hand edit that it replaces
+
+When a write replaces `state.json` or a definition file whose text came from a read of the folder (a hand edit), the storage subsystem SHALL keep the replaced file in a new folder `.wishem/replaced/<time>-<4 hex>/` and print one line that names the copy. A write that replaces a text that the storage subsystem wrote itself SHALL keep no copy.
+
+#### Scenario: A rewind over a hand edit of state.json
+
+- **WHEN** a person edits `state.json`, the store follows it, and an input subsystem sends `hub/rewind` with the sequence number before the edit
+- **THEN** `state.json` holds the earlier entities, the replaced folder holds the hand edit in `model/state.json`, and the terminal shows the line that names the file, the folder, and the sequence number before the rewind
+
+#### Scenario: A rewind over a hand edit of a definition file
+
+- **WHEN** a person edits a definition file, the store follows it, and a rewind returns to the state before the edit
+- **THEN** the replaced folder holds the hand edit in `definitions/<file>`, and the terminal shows the line that names the file, the folder, and the sequence number
+
+### Requirement: The start repairs a write that did not end
+
+Before the first read, the process SHALL put back each `state.json` and each definition file that a stopped write left as `.<name>.<hex>.wishem-old`, with the rules for the code folders (`wishem/host-nodejs/code-storage`).
+
+#### Scenario: A stop between the move and the link
+
+- **WHEN** a process stopped after it moved `state.json` aside and before it placed the new file
+- **THEN** the next start puts the moved file back as `state.json`, and the store holds its entities
 
 ### Requirement: A write of the model folder does not come back as a change
 

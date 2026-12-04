@@ -6,6 +6,10 @@ export interface CalloutProps {
   variant: Status
   title?: string
   children: ReactNode
+  /**
+   * Lets the content shrink and scroll inside a flex column with a fixed height.
+   */
+  fill?: boolean
 }
 
 const variantClass: Record<Status, { box: string; title: string }> = {
@@ -30,13 +34,15 @@ const variantClass: Record<Status, { box: string; title: string }> = {
 /**
  * A status message with an optional bold title before the content.
  */
-export const Callout = ({ variant, title, children }: CalloutProps) => (
-  <div className={`rounded-md border border-s-[3px] px-3 py-2 break-words text-fg ${variantClass[variant].box}`}>
+export const Callout = ({ variant, title, children, fill = false }: CalloutProps) => (
+  <div
+    className={`${fill ? 'flex min-h-0 flex-col ' : ''}rounded-md border border-s-[3px] px-3 py-2 break-words text-fg ${variantClass[variant].box}`}
+  >
     {title !== undefined && title !== '' && (
-      <div data-slot='title' className={`font-bold ${variantClass[variant].title}`}>
+      <div data-slot='title' className={`shrink-0 font-bold ${variantClass[variant].title}`}>
         {title}
       </div>
     )}
-    <div>{children}</div>
+    <div className={fill ? 'flex min-h-0 flex-1 flex-col' : undefined}>{children}</div>
   </div>
 )

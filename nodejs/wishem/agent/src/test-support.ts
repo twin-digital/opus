@@ -84,18 +84,23 @@ export const toolContext = (
   hub: Hub,
   folders: ToolContext['folders'] = {},
   checker: CodeChecker = createCodeChecker(),
-): ToolContext => ({
-  port: hub.attach({ id: `wish-${randomUUID()}`, kind: 'input' }),
-  stores: { workbench: 'store', product: 'product' },
-  folders,
-  bytes: {},
-  byteIndexes: { workbench: 'bytes', product: 'product-bytes' },
-  codeParts: { workbench: 'code', product: 'product-code' },
-  guideFolder: '',
-  checker,
-  isOpen: () => true,
-  record: () => hub.record(),
-})
+): ToolContext => {
+  const wish = `wish-${randomUUID()}`
+  return {
+    port: hub.attach({ id: wish, kind: 'input' }),
+    wish,
+    stores: { workbench: 'store', product: 'product' },
+    folders,
+    bytes: {},
+    byteIndexes: { workbench: 'bytes', product: 'product-bytes' },
+    codeParts: { workbench: 'code', product: 'product-code' },
+    guideFolder: '',
+    checker,
+    isOpen: () => true,
+    record: () => hub.record(),
+    setAnswer: () => undefined,
+  }
+}
 
 export interface Fixture {
   hub: Hub

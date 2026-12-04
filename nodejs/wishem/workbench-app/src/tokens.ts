@@ -2,7 +2,7 @@ export interface TokenGroup {
   /** For example "Palette" or "Status". */
   name: string
   /** The kind of sample that the style guide draws. */
-  kind: 'fill' | 'text' | 'radius' | 'shadow'
+  kind: 'fill' | 'text' | 'radius' | 'shadow' | 'size'
   /** Names of CSS custom properties, with no leading dashes. */
   tokens: readonly string[]
 }
@@ -44,4 +44,5 @@ export const tokenGroups: readonly TokenGroup[] = [
   },
   { name: 'Radius', kind: 'radius', tokens: ['radius-sm', 'radius-md', 'radius-lg'] },
   { name: 'Shadow', kind: 'shadow', tokens: ['shadow-sm', 'shadow-md'] },
+  { name: 'Size', kind: 'size', tokens: ['dock-max-height'] },
 ]

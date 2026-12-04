@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
-export type StyleProperty = 'backgroundColor' | 'color' | 'borderTopLeftRadius' | 'boxShadow' | 'fontSize'
+export type StyleProperty = 'backgroundColor' | 'color' | 'borderTopLeftRadius' | 'boxShadow' | 'fontSize' | 'maxHeight'
 
 /**
  * Reads a computed style value of the element, in the theme of its scope.

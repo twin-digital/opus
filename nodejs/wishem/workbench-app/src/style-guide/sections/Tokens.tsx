@@ -22,6 +22,8 @@ const sampleStyle = (group: TokenGroup, name: string): CSSProperties => {
       return { borderRadius: `var(--${name})` }
     case 'shadow':
       return { boxShadow: `var(--${name})` }
+    case 'size':
+      return { maxHeight: `var(--${name})` }
   }
 }
 
@@ -35,6 +37,8 @@ const propertyOf = (kind: TokenGroup['kind']): StyleProperty | undefined => {
       return 'borderTopLeftRadius'
     case 'shadow':
       return 'boxShadow'
+    case 'size':
+      return 'maxHeight'
   }
 }
 

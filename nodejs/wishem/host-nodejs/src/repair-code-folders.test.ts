@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { hasHardLinks } from './replace-file.js'
-import { repairCodeFolders } from './repair-code-folders.js'
+import { repairCodeFolders, repairModelFolder } from './repair-code-folders.js'
 
 const posix = process.platform !== 'win32'
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -680,4 +680,52 @@ describe('repair after a kill', () => {
     expect(fs.readFileSync(path.join(folder, 'scripts', 'Color.ts'), 'utf8')).toBe(S)
     expect(lines).toHaveLength(1)
   }, 110_000)
+})
+
+describe('repairModelFolder', () => {
+  let model: string
+  let lines: string[]
+  const log = (line: string) => lines.push(line)
+  const repair = () => repairModelFolder({ modelFolder: model, log })
+
+  beforeEach(() => {
+    model = fs.mkdtempSync(path.join(os.tmpdir(), 'repair-model-'))
+    fs.mkdirSync(path.join(model, 'definitions'))
+    lines = []
+  })
+
+  afterEach(() => {
+    fs.rmSync(model, { recursive: true, force: true })
+  })
+
+  it('puts back state.json when a crash left only the moved file', async () => {
+    fs.writeFileSync(path.join(model, '.state.json.1a2b3c4d.wishem-old'), S)
+    await repair()
+    expect(fs.readFileSync(path.join(model, 'state.json'), 'utf8')).toBe(S)
+    expect(fs.readdirSync(model).sort()).toEqual(['definitions', 'state.json'])
+    expect(lines).toEqual([`wishem: ${path.join(model, 'state.json')} was put back: a write of it did not end`])
+  })
+
+  it('puts back a definition file when a crash left only the moved file', async () => {
+    const definitions = path.join(model, 'definitions')
+    fs.writeFileSync(path.join(definitions, '.ct_2.json.1a2b3c4d.wishem-old'), S)
+    await repair()
+    expect(fs.readFileSync(path.join(definitions, 'ct_2.json'), 'utf8')).toBe(S)
+    expect(fs.readdirSync(definitions)).toEqual(['ct_2.json'])
+  })
+
+  it('keeps a moved file in the replaced folder when state.json has a different file', async () => {
+    fs.writeFileSync(path.join(model, '.state.json.1a2b3c4d.wishem-old'), S)
+    fs.writeFileSync(path.join(model, 'state.json'), T3)
+    await repair()
+    expect(fs.readFileSync(path.join(model, 'state.json'), 'utf8')).toBe(T3)
+    const [stamp] = fs.readdirSync(path.join(model, '.wishem', 'replaced'))
+    expect(fs.readFileSync(path.join(model, '.wishem', 'replaced', stamp, 'model', 'state.json'), 'utf8')).toBe(S)
+  })
+
+  it('does nothing when the folders have no moved file', async () => {
+    fs.writeFileSync(path.join(model, 'state.json'), S)
+    await repair()
+    expect(lines).toEqual([])
+  })
 })

@@ -504,6 +504,12 @@ These items are **Proposed**:
 - A fault of a workbench script holds the scripts. The workbench still accepts each input of the store, so the designer can correct the model. The input `update/resume` clears the fault. The proxy does not start the workbench script process again after a failure of that process. The designer restarts the workbench. (**Proposed**)
 - A change of the scripts folder loads the scripts again in the workbench script process. The reload is the input `update/reload`. It keeps the state. (**Proposed**)
 
+### The wish box
+
+The wish box is the dock of the workbench page. It holds the conversation with the agent and the prompt box. The agent states its answer with the tool `reply`. The answer has a text, a tag `game` or `workbench` for each change, and the assumptions that the agent made. The tags and the assumptions are the form of R16 (see `rules.md`).
+
+Each wish carries the last 6 turns of the part `agent` and the selection of the page. The conversation lasts for the run. The undo of a wish runs the undo check: when the rewind also removes later changes that the wish did not make, the dock names them, and the designer confirms with `Undo all`.
+
 ## Renderers
 
 ### The renderer contract
