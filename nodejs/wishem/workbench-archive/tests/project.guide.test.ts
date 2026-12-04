@@ -334,7 +334,7 @@ await test('the project of the installed workbench', async (t) => {
           "import type { Values } from './Count.view.gen.ts'\n" +
           `interface P { count: number | undefined; wishem: ViewTools<Values> }\n${body}\nexport default V\n`
         const goodView = viewCode('const V = ({ count }: P) => { const [n] = useState(count ?? 0); return <p>{n}</p> }')
-        const wrongView = viewCode('const V = ({ count }: P) => <p>{String(count).nope}</p>')
+        const wrongView = viewCode('const V = ({ count }: P) => { const label: string = count; return <p>{label}</p> }')
         const viewSidecar = JSON.stringify({ kind: 'react', componentType: COUNT, props: { count: COUNT_FIELD } })
         const checkView = (code: string) =>
           checker.checkCode('view', 'Count', code, viewSidecar, [COUNT_DEFINITION], { folder: views })
@@ -343,7 +343,7 @@ await test('the project of the installed workbench', async (t) => {
         const wrong = await within('the wrong view', checkView(wrongView), CHECK_MS)
         assert.equal(wrong.problems[0]?.file, 'Count.tsx')
         assert.ok(wrong.problems[0]?.line !== undefined)
-        assert.match(wrong.problems[0]?.code ?? '', /^TS\d+$/)
+        assert.equal(wrong.problems[0]?.code, 'TS2322')
 
         await writeFile(helper, 'export const shade = (value: string): string => `${value}!`\n')
         const head = "import type { Handlers } from './Color.script.gen.ts'\nimport { shade } from './shade.ts'\n"
