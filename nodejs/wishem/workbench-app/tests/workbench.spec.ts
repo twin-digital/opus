@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
+import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
@@ -149,7 +150,7 @@ test('two labels that give one name give no warning and no change of the props, 
 test('a change of the label of the title field to heading keeps the title, and a change back keeps it', async ({
   page,
 }) => {
-  const definition = JSON.parse(await readFile(definitionPath, 'utf8')) as { fields: { label: string }[] }
+  const definition = JSON.parse(await readLive(definitionPath)) as { fields: { label: string }[] }
   const relabel = (label: string) =>
     writeFile(
       definitionPath,
@@ -215,7 +216,7 @@ test('an input through the link shows on the page and in state.json', async ({ p
     )
     expect(result.ok).toBe(true)
     await expect(heading(page, 'Through the link')).toBeVisible()
-    await expect.poll(() => readFile(statePath, 'utf8')).toContain('Through the link')
+    await expect.poll(() => readLive(statePath)).toContain('Through the link')
   } finally {
     link.close()
   }
@@ -231,7 +232,7 @@ test.describe('a change of the title in the page', () => {
       await expect(heading(page, 'Wishem studio')).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'Title' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Wishem studio' })).toBeFocused()
-      await expect.poll(() => readFile(statePath, 'utf8')).toContain('Wishem studio')
+      await expect.poll(() => readLive(statePath)).toContain('Wishem studio')
       const input = applied.find((recorded) => recorded.type === 'store/set-field')
       expect(input?.source).toMatch(/^page-[0-9a-f]{16}-input$/)
     } finally {
@@ -256,8 +257,8 @@ test.describe('a change of the title in the page', () => {
       const result = await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))
       expect(result.ok).toBe(true)
       await expect(heading(page, 'Wishem')).toBeVisible()
-      await expect.poll(() => readFile(statePath, 'utf8')).not.toContain('Wishem studio')
-      expect(await readFile(statePath, 'utf8')).toContain('"Wishem"')
+      await expect.poll(() => readLive(statePath)).not.toContain('Wishem studio')
+      expect(await readLive(statePath)).toContain('"Wishem"')
     } finally {
       link.close()
     }

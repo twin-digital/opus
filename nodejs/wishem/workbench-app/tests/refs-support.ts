@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { isEqual, type Model } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
@@ -71,7 +72,7 @@ export const imageIn = (model: { entities: StateFile['entities'] } | undefined):
 export const promptIn = (model: { entities: StateFile['entities'] } | undefined): unknown =>
   componentOf(model, C_GENERATOR)?.fields[PROMPT_FIELD] ?? 'no value'
 
-const readState = async (path: string) => JSON.parse(await readFile(path, 'utf8')) as StateFile
+const readState = async (path: string) => JSON.parse(await readLive(path)) as StateFile
 
 export const imageInFile = async () => imageIn(await readState(PRODUCT_STATE))
 export const promptInFile = async () => promptIn(await readState(MODEL_STATE))
