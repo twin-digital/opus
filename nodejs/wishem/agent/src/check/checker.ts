@@ -1,5 +1,6 @@
 import { fork } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
+import { resolve } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { FolderError, isCodeName } from '../tools/folders.js'
 import type { FromProcess, ToProcess } from './messages.js'
@@ -340,9 +341,14 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
       throw new CodeCheckError('failed', `The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
     }
     checkSizes(code, sidecar)
+    const normalized: CodeFiles = {
+      ...files,
+      folder: resolve(files.folder),
+      ...(files.importRoot === undefined ? {} : { importRoot: resolve(files.importRoot) }),
+    }
     pending += 1
     try {
-      return await queue.enqueue(() => run(kind, name, code, sidecar, definitions, files), checkOptions?.isWanted)
+      return await queue.enqueue(() => run(kind, name, code, sidecar, definitions, normalized), checkOptions?.isWanted)
     } catch (error) {
       if (error instanceof QueueError) {
         if (error.reason === 'busy') {
